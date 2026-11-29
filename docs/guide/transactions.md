@@ -26,7 +26,7 @@ When you need more than one account on a side (a bill paid half by cash and half
 
 ### The date a card posts a line
 
-Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). In that account's settings (the glyph on its row) set its **Date** to the day the card posts it. The entry keeps its own date everywhere, and only the card's bill counts the line by the posting date (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
+Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). In that account's settings (the glyph on its row) set its **Date** to the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
 
 ### Repeat
 

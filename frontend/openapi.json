@@ -642,6 +642,16 @@
             ],
             "title": "Closed On"
           },
+          "cycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardCycle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "details": {
             "anyOf": [
               {
@@ -763,6 +773,7 @@
           "balance_after",
           "direct",
           "bill",
+          "cycle",
           "bill_soon",
           "can_set_days",
           "is_group",
@@ -2079,6 +2090,101 @@
           "owed_total"
         ],
         "title": "CardBill",
+        "type": "object"
+      },
+      "CardCycle": {
+        "description": "One billing cycle of a card: from the day after a statement to the next statement day (`end`, which names it).\nA line belongs to the cycle the card posts it in (its posting date, else its entry's date), as the bill counts it;\nentries dated ahead are not counted. Nothing is stored.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "latest_statement": {
+            "title": "Latest Statement",
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "statement_balance": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Balance"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "current",
+          "latest_statement",
+          "spent",
+          "paid",
+          "statement_balance",
+          "due_date",
+          "previous",
+          "next"
+        ],
+        "title": "CardCycle",
         "type": "object"
       },
       "CardNoteRead": {
@@ -16471,7 +16577,7 @@
     },
     "/api/views/accounts/{account_id}": {
       "get": {
-        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before).",
+        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else.",
         "operationId": "account_view_api_views_accounts__account_id__get",
         "parameters": [
           {
@@ -16493,6 +16599,16 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cycle",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Cycle",
+              "type": "string"
             }
           }
         ],

@@ -9,6 +9,7 @@ from playwright.sync_api import Page, expect
 
 from finode.clock import local_today
 from finode.models.account import Account
+from finode.services import cards as card_dates
 
 from ..books import leg
 from .conftest import Api
@@ -263,7 +264,7 @@ def test_pay_bill_opens_the_form_with_the_card_and_the_amount(signed_in_page: Pa
         postings=[leg(books["food"], "debit", "1250"), leg(card, "credit", "1250")],
     )
     page.goto(f"/accounts/{card['id']}")
-    expect(page.get_by_role("region", name="Bill")).to_contain_text("1,250.00")
+    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("1,250.00")
     page.get_by_role("link", name="Pay bill").click()
     page.wait_for_url(re.compile(r"/transactions/new"))
     expect(page.get_by_label("Amount", exact=True)).to_have_value("1,250.00")
@@ -321,7 +322,7 @@ def test_the_days_are_asked_only_for_a_credit_card(signed_in_page: Page, books):
     page.get_by_label("Payment due day").fill("28")
     page.get_by_role("button", name="Add account").click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
-    expect(page.get_by_role("region", name="Bill")).to_contain_text("Nothing due")
+    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("Statement on")
 
 
 def test_a_new_account_without_a_kind_is_told_to_choose_one(signed_in_page: Page, books):
@@ -358,3 +359,47 @@ def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_
     row = page.get_by_role("button", name=re.compile("Refund"))
     expect(row).to_contain_text("+4.00")
     assert row.evaluate(PLUS_GAP) < 2, "the + sits right beside the amount"
+
+
+def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-11-29, option B): the cycle selector sits in the hero card's top row, as the month pill
+    does on Home; the card and the list follow it."""
+    page = signed_in_page
+    today = local_today()
+    day = 15 if today.day != 15 else 16  # never today: today's own entry would close with today's statement
+    card = api.post("/accounts/", name="Regalia", parent_id=books["roots"]["Liabilities"], statement_day=day, due_day=5)
+    this_end = card_dates.next_statement(day, today)
+    last_end = card_dates.last_statement(day, today)
+    for payee, on, amount in (("Older", card_dates.cycle_start(day, last_end), "300"), ("Newer", today, "40")):
+        api.post(
+            "/transactions/",
+            payee=payee,
+            date=on.isoformat(),
+            postings=[leg(books["food"], "debit", amount), leg(card, "credit", amount)],
+        )
+    page.goto(f"/accounts/{card['id']}")
+    hero = page.get_by_role("region", name="Balance and bill")
+    expect(hero).to_contain_text("Statement on")
+    expect(hero).to_contain_text("40.00")
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
+    label = hero.get_by_text("Spent", exact=True).bounding_box()
+    pill = hero.get_by_role("button", name="Next cycle").bounding_box()
+    card_box = hero.bounding_box()
+    assert label and pill and card_box
+    assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
+    assert card_box["x"] + card_box["width"] - (pill["x"] + pill["width"]) < 24, "the pill at the card's right"
+    expect(hero.get_by_role("button", name="Next cycle")).to_be_disabled()
+
+    hero.get_by_role("button", name="Previous cycle").click()
+    page.wait_for_url(re.compile(rf"\?cycle={last_end.isoformat()}$"))
+    expect(hero).to_contain_text(f"Statement of {last_end.day} {last_end.strftime('%b')}")
+    expect(hero).to_contain_text("300.00")
+    expect(page.get_by_role("button", name=re.compile("Older"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
+    expect(hero.get_by_role("link", name="Pay bill")).to_be_visible()
+
+    hero.get_by_role("button", name="Next cycle").click()
+    page.wait_for_url(re.compile(rf"/accounts/{card['id']}$"))
+    expect(hero).to_contain_text("Statement on")
+    assert this_end > today

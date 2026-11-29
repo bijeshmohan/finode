@@ -11,7 +11,7 @@ import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import type { AccountView } from "./queries";
 
-function dueText(due: number, dueDate: string, today: string): string {
+export function dueText(due: number, dueDate: string, today: string): string {
   if (due < 0) return `Overdue by ${String(-due)} day${due === -1 ? "" : "s"}`;
   if (due === 0) return "Due today";
   if (due <= 5) return `Due in ${String(due)} day${due === 1 ? "" : "s"}`;

@@ -1958,7 +1958,8 @@ export interface paths {
          * Account View
          * @description An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
          *     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
-         *     chunk before).
+         *     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
+         *     statement date) falls in, the current one for anything else.
          */
         get: operations["account_view_api_views_accounts__account_id__get"];
         put?: never;
@@ -2601,6 +2602,7 @@ export interface components {
             cards: components["schemas"]["AccountCard"][];
             /** Closed On */
             closed_on: string | null;
+            cycle: components["schemas"]["CardCycle"] | null;
             /** Details */
             details: string | null;
             /** Direct */
@@ -3153,6 +3155,40 @@ export interface components {
             statement_day: number;
             /** Statement Due */
             statement_due: string;
+        };
+        /**
+         * CardCycle
+         * @description One billing cycle of a card: from the day after a statement to the next statement day (`end`, which names it).
+         *     A line belongs to the cycle the card posts it in (its posting date, else its entry's date), as the bill counts it;
+         *     entries dated ahead are not counted. Nothing is stored.
+         */
+        CardCycle: {
+            /** Current */
+            current: boolean;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Latest Statement */
+            latest_statement: boolean;
+            /** Next */
+            next: string | null;
+            /** Paid */
+            paid: string;
+            /** Previous */
+            previous: string | null;
+            /** Spent */
+            spent: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Statement Balance */
+            statement_balance: string | null;
         };
         /**
          * CardNoteRead
@@ -9721,6 +9757,7 @@ export interface operations {
         parameters: {
             query?: {
                 offset?: number;
+                cycle?: string;
             };
             header?: never;
             path: {

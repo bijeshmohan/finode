@@ -141,7 +141,12 @@ def test_the_card_page_says_when_a_line_posts_and_the_bill_its_rounding(client, 
     client.patch(f"/api/accounts/{card['id']}", json={"bill_rounding": "nearest"})
     buy(client, expense_account, card, "100.40", "2026-01-10")
     buy(client, expense_account, card, "180", "2026-10-16", posted_on="2026-10-18")
-    entries = client.get(f"/api/views/accounts/{card['id']}").json()["entries"]
+    # A card's page shows one billing cycle: each line is listed in the cycle it posts in.
+    entries = [
+        r
+        for day in ("2026-01-10", "2026-10-18")
+        for r in client.get(f"/api/views/accounts/{card['id']}", params={"cycle": day}).json()["entries"]
+    ]
     assert {r["amount"]: r["posts_on"] for r in entries} == {"180.00": "2026-10-18", "100.40": None}
     assert client.get(f"/api/accounts/{card['id']}/bill").json()["rounded_by"] == "-0.40"
 

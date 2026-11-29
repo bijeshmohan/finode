@@ -6,7 +6,7 @@ same month, otherwise (a statement on the 22nd, due on the 15th) in the next one
 """
 
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 # A bill is "due soon" (amber on the card's page, a reminder in the bell) this many days before its due date.
@@ -37,6 +37,18 @@ def next_statement(statement_day: int, today: date) -> date:
     last = last_statement(statement_day, today)
     year, month = _shift(last.year, last.month, 1)
     return _on(year, month, statement_day)
+
+
+def cycle_end(statement_day: int, day: date) -> date:
+    """The statement date that closes the billing cycle `day` falls in: `day` itself on a statement day (a statement
+    closes at the end of its day), else the next one. A cycle is named by this date."""
+    last = last_statement(statement_day, day)
+    return day if last == day else next_statement(statement_day, day)
+
+
+def cycle_start(statement_day: int, end: date) -> date:
+    """The first day of the cycle the statement of `end` closes: the day after the statement before it."""
+    return last_statement(statement_day, end - timedelta(days=1)) + timedelta(days=1)
 
 
 def due_date(statement: date, statement_day: int, due_day: int) -> date:

@@ -1,7 +1,13 @@
 /* .month-pill: plain text, no box around the month. */
 .pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  /* In a hero's top row, beside an uppercase label: the period reads in plain case, on one line. */
+  color: var(--text);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
   margin-right: -0.5rem;
   padding: 0 0.15rem;
   min-height: 2.5rem;

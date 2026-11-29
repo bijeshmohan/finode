@@ -19,15 +19,16 @@ export function useAccounts() {
   });
 }
 
-/** An account's page: the first chunk carries the page; each "Load more" fetches the next chunk of its entries. */
-export function useAccount(id: string) {
+/** An account's page: the first chunk carries the page; each "Load more" fetches the next chunk of its entries. A
+ * card with its bill days shows one billing cycle: `cycle` (a statement date), or the current one when empty. */
+export function useAccount(id: string, cycle = "") {
   const api = useApi();
   return useInfiniteQuery({
-    queryKey: [...VIEWS, "account", id],
+    queryKey: [...VIEWS, "account", id, cycle],
     queryFn: ({ pageParam }) =>
       data(
         api.GET("/api/views/accounts/{account_id}", {
-          params: { path: { account_id: id }, query: { offset: pageParam } },
+          params: { path: { account_id: id }, query: { offset: pageParam, ...(cycle ? { cycle } : {}) } },
         }),
       ),
     initialPageParam: 0,

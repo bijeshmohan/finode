@@ -74,6 +74,7 @@ export function account(over: Partial<AccountView> = {}): AccountView {
     balance_after: null,
     direct: null,
     bill: null,
+    cycle: null,
     bill_soon: false,
     can_set_days: false,
     is_group: false,

@@ -2,7 +2,7 @@
 // what is dated ahead, and its entries with the running balance, a chunk at a time. The pin and the "…" menu pin, close,
 // reopen and edit it.
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useCurrency, useGrouping } from "../../app/currency";
@@ -23,6 +23,7 @@ import { AccountRows } from "./AccountRows";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import { CardBill } from "./CardBill";
+import { CardCycle } from "./CardCycle";
 import { type AccountView, useAccount, useAccountAction } from "./queries";
 import { useTabTitle } from "../../app/title";
 
@@ -127,7 +128,8 @@ export function AccountPage() {
   const grouping = useGrouping();
   const code = useCurrency();
   const toast = useToast();
-  const pages = useAccount(accountId);
+  const [params, setParams] = useSearchParams();
+  const pages = useAccount(accountId, params.get("cycle") ?? "");
   const act = useAccountAction();
   const [heroOpen, setHeroOpen] = useState<HeroOpen>(null);
   const [error, setError] = useState<string | null>(null);
@@ -210,22 +212,33 @@ export function AccountPage() {
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
           </p>
         )}
-        <div className={look.heroCard}>
-          <p className={look.heroBalance}>
-            <Figure value={view.balance} />
-          </p>
-          {view.balance_after !== null && view.upcoming.length > 0 && (
-            <p className={look.balanceAfter}>
-              {withCurrency(formatMoney(view.balance_after, grouping), code)} after the {view.upcoming.length} coming up
+        {view.cycle ? (
+          <CardCycle
+            view={view}
+            cycle={view.cycle}
+            onCycle={(end) => {
+              setParams(end ? { cycle: end } : {});
+            }}
+          />
+        ) : (
+          <div className={look.heroCard}>
+            <p className={look.heroBalance}>
+              <Figure value={view.balance} />
             </p>
-          )}
-          {view.direct !== null && !sameAmount(view.direct, "0") && (
-            <p className={look.muted}>
-              {formatMoney(view.direct, grouping)} posted directly to {view.name}; the rest is in its sub-accounts.
-            </p>
-          )}
-          <CardBill view={view} />
-        </div>
+            {view.balance_after !== null && view.upcoming.length > 0 && (
+              <p className={look.balanceAfter}>
+                {withCurrency(formatMoney(view.balance_after, grouping), code)} after the {view.upcoming.length} coming
+                up
+              </p>
+            )}
+            {view.direct !== null && !sameAmount(view.direct, "0") && (
+              <p className={look.muted}>
+                {formatMoney(view.direct, grouping)} posted directly to {view.name}; the rest is in its sub-accounts.
+              </p>
+            )}
+            <CardBill view={view} />
+          </div>
+        )}
         {error && (
           <p className={look.error} role="alert">
             {error}
@@ -265,8 +278,14 @@ export function AccountPage() {
         </>
       ) : (
         <div className={look.empty}>
-          <p>No transactions yet.</p>
-          {view.new_transaction_url && (
+          <p>
+            {view.cycle
+              ? view.cycle.current
+                ? "Nothing in this cycle yet."
+                : "Nothing in this cycle."
+              : "No transactions yet."}
+          </p>
+          {view.new_transaction_url && !(view.cycle && !view.cycle.current) && (
             <Link className={look.button} to={view.new_transaction_url}>
               Record a transaction
             </Link>
