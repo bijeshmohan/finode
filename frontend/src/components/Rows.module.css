@@ -38,6 +38,11 @@
 .row + .row {
   border-top: 1px solid var(--border);
 }
+/* The add line under rows led by icon tiles: its tile in their column, its words in line with their names. */
+.addRow {
+  gap: 1rem;
+  padding: 0.7rem 0;
+}
 .main {
   display: flex;
   flex: 1;

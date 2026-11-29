@@ -1,5 +1,7 @@
 // A category's icon, drawn from category-icons.json (copied from Lucide; the server's list of names is
 // backend/finode/category_icons.py, held equal by a test). Which icon a row leads with is the server's to say.
+import type { ReactNode } from "react";
+
 import set from "./category-icons.json";
 import styles from "./CategoryIcon.module.css";
 
@@ -18,7 +20,7 @@ export function iconLabel(name: string): string {
 }
 
 /** Decorative: the category's name is always beside it. A name this build does not know draws the generic tag. */
-export function CategoryIcon({ name, size = 20 }: { name: string; size?: 16 | 20 }) {
+export function CategoryIcon({ name, size = 20 }: { name: string; size?: 16 | 20 | 22 }) {
   const known = name in paths;
   return (
     <svg
@@ -39,12 +41,21 @@ export function CategoryIcon({ name, size = 20 }: { name: string; size?: 16 | 20
   );
 }
 
-/** The icon a list row leads with, inside a rounded square tile, so every list draws it the same way (Home,
- * Transactions, Categories). */
+/** A rounded square a list row leads with: 40px, centred on the row's text (the owner's choice, 2026-11-29: option A
+ * of https://claude.ai/artifact/XKCsATyEgYMPap7giequBM). `dashed` for the line that adds one more. */
+export function IconTile({ children, dashed = false }: { children: ReactNode; dashed?: boolean }) {
+  return (
+    <span className={dashed ? `${styles.tile} ${styles.dashed}` : styles.tile} data-icon-tile="">
+      {children}
+    </span>
+  );
+}
+
+/** A category's icon in its tile, so every list draws it the same way (Home, Transactions, Categories, Budgets). */
 export function CategoryIconTile({ name }: { name: string }) {
   return (
-    <span className={styles.tile}>
-      <CategoryIcon name={name} />
-    </span>
+    <IconTile>
+      <CategoryIcon name={name} size={22} />
+    </IconTile>
   );
 }

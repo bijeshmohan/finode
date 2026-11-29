@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { useGrouping } from "../../app/currency";
-import { CategoryIcon } from "../../components/CategoryIcon";
+import { CategoryIconTile } from "../../components/CategoryIcon";
 import { formatMoney } from "../../lib/money";
 import styles from "./Budget.module.css";
 import type { BudgetRow } from "./queries";
@@ -13,9 +13,7 @@ function Inside({ row }: { row: BudgetRow }) {
   const negative = row.available.startsWith("-");
   return (
     <>
-      <span className={styles.icon}>
-        <CategoryIcon name={row.icon} />
-      </span>
+      <CategoryIconTile name={row.icon} />
       <span className={styles.main}>
         <span className={styles.name}>{row.name}</span>
         <span className={styles.sub}>
