@@ -9,7 +9,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import { MonthPill } from "../../components/MonthPill";
-import { CategoryIconTile } from "../../components/CategoryIcon";
+import { CategoryIconTile, IconTile } from "../../components/CategoryIcon";
 import look from "../../components/Page.module.css";
 import { monthName } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
@@ -109,9 +109,11 @@ export function CategoriesPage() {
           {page.rows.length ? (
             <>
               <Rows view={page} />
-              <Link className={look.addRow} to={`/categories/new?root=${tab}`}>
-                <Icon name="plus" />
-                Add category
+              <Link className={`${look.addRow} ${styles.addRow}`} to={`/categories/new?root=${tab}`}>
+                <IconTile dashed>
+                  <Icon name="plus" />
+                </IconTile>
+                <span>Add category</span>
               </Link>
             </>
           ) : (
