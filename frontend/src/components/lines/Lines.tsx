@@ -214,7 +214,7 @@ export function Lines<S extends LinesState>({
               <div className={styles.rowLine}>
                 <button
                   type="button"
-                  className={`${styles.rowPick} ${label === null ? styles.empty : category ? styles.onCategory : styles.onAccount}`}
+                  className={`${styles.rowPick} ${label === null ? styles.empty : icon ? styles.ownIcon : category ? styles.onCategory : styles.onAccount}`}
                   aria-labelledby={`${ids[s]} ${valueId}`}
                   onClick={() => {
                     setPicking({ side: s, index });
