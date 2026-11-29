@@ -102,7 +102,9 @@ describe("a card's page, one billing cycle at a time", () => {
     expect(await screen.findByText("Spent")).toBeInTheDocument();
     expect(hero()).toHaveTextContent("1,250.00");
     expect(hero()).toHaveTextContent("Statement on 1 Dec · 1,750.00 owed in all");
-    expect(within(hero()).getByText("2 Nov – 1 Dec")).toBeInTheDocument();
+    // This cycle ends today on the picker: its statement day is still to come (the owner's choice, 2026-11-29).
+    expect(within(hero()).getByText("2 Nov – Today")).toBeInTheDocument();
+    expect(within(hero()).queryByText(/– 1 Dec/)).not.toBeInTheDocument();
     expect(within(hero()).getByRole("button", { name: "Next cycle" })).toBeDisabled();
     expect(within(hero()).getByText("Last bill")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toHaveAttribute(

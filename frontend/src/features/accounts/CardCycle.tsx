@@ -52,7 +52,7 @@ export function CardCycle({
       <div className={look.heroTop}>
         <span>{label}</span>
         <StepPill
-          label={`${day(cycle.start)} – ${day(cycle.end)}`}
+          label={`${day(cycle.start)} – ${cycle.current ? "Today" : day(cycle.end)}`}
           unit="cycle"
           onPrevious={
             previous
