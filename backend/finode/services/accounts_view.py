@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from ..schemas.account import CardBill
+from ..schemas.account import CardBill, CardCycle
 from . import cards
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
@@ -168,6 +168,8 @@ class AccountPage:
     # With entries dated ahead, the balance they leave.
     balance_after: Decimal | None
     bill: CardBill | None
+    # A card with its bill days: the billing cycle shown, whose entries are the ones listed.
+    cycle: CardCycle | None
     can_set_days: bool
     # The pin button in the header: an open account that holds entries; a group, a root or a closed account has none.
     can_pin: bool
@@ -186,12 +188,25 @@ class AccountPage:
         return f"/transactions/new?account={account.id}&back=/accounts/{account.id}"
 
 
-def account_page(accounts: AccountService, account_id: UUID, today: date, offset: int = 0) -> AccountPage:
-    """An account's (or a group's) own page: its newest entries from `offset`, what is dated ahead, its bill. LookupError
-    for an account that is not the person's."""
+def account_page(
+    accounts: AccountService, account_id: UUID, today: date, offset: int = 0, cycle: date | None = None
+) -> AccountPage:
+    """An account's (or a group's) own page: its newest entries from `offset`, what is dated ahead, its bill. A card with
+    its bill days shows one billing cycle (the one `cycle` falls in; the current one by default) and only its entries.
+    LookupError for an account that is not the person's."""
     roots, node = load(accounts, account_id)
     root = root_of(roots, node)
-    page = accounts.register_page(account_id, today, offset) or RegisterPage([], [], 0, 0, False, False)
+    bill = None
+    shown_cycle = None
+    can_set_days = False
+    if root.account.name == "Liabilities" and node.kind == "user" and node.postable:
+        if not node.account.closed_on and node.account.statement_day is not None:
+            both = accounts.bill_and_cycle(account_id, today, cycle)
+            if both is not None:
+                bill, shown_cycle = both
+        can_set_days = node.account.statement_day is None and not node.account.closed_on
+    span = (shown_cycle.start, shown_cycle.end) if shown_cycle else None
+    page = accounts.register_page(account_id, today, offset, span=span) or RegisterPage([], [], 0, 0, False, False)
     # What is dated ahead is not history: it waits in its own card, soonest first, and out of the running list.
     upcoming = [
         UpcomingItem(
@@ -207,12 +222,6 @@ def account_page(accounts: AccountService, account_id: UUID, today: date, offset
         for e in page.upcoming
     ]
     signs = {e.change > 0 for e in page.upcoming}
-    bill = None
-    can_set_days = False
-    if root.account.name == "Liabilities" and node.kind == "user" and node.postable:
-        if not node.account.closed_on and node.account.statement_day is not None:
-            bill = accounts.bill(account_id, today)
-        can_set_days = node.account.statement_day is None and not node.account.closed_on
     shown_cards = [c for c in node.children if not c.account.closed_on] if node.is_group else []
     notes = card_notes(shown_cards, *accounts.glance(today), today) if shown_cards else {}
     return AccountPage(
@@ -226,6 +235,7 @@ def account_page(accounts: AccountService, account_id: UUID, today: date, offset
         upcoming_total=sum((u.amount for u in upcoming), Decimal("0.00")) if upcoming and len(signs) == 1 else None,
         balance_after=page.upcoming[-1].balance if page.upcoming else None,
         bill=bill,
+        cycle=shown_cycle,
         can_set_days=can_set_days,
         can_pin=node.kind == "user"
         and not node.is_group

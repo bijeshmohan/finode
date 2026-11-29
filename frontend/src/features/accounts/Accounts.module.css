@@ -184,6 +184,24 @@
   font-weight: 600;
   text-decoration: none;
 }
+/* A card's cycle in its hero (CardCycle): the line under the figure, the bill's last row and its due day. */
+.cycleNote {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.cycleRows {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.cycleLeft {
+  color: var(--text);
+  font-weight: 600;
+}
+.cycleDue {
+  margin-top: 0.5rem;
+}
 .billPay.quiet {
   background: var(--surface-2);
   color: var(--text);

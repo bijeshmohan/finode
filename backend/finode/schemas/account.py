@@ -150,6 +150,29 @@ class CardBill(BaseModel):
     owed_total: Decimal
 
 
+class CardCycle(BaseModel):
+    """One billing cycle of a card: from the day after a statement to the next statement day (`end`, which names it).
+    A line belongs to the cycle the card posts it in (its posting date, else its entry's date), as the bill counts it;
+    entries dated ahead are not counted. Nothing is stored."""
+
+    start: Date
+    end: Date
+    # The cycle today falls in: its statement is still to come.
+    current: bool
+    # The cycle of the latest statement: the one the card's bill is for.
+    latest_statement: bool
+    # Purchases and charges, and payments and refunds, posted in the cycle.
+    spent: Decimal
+    paid: Decimal
+    # A closed cycle's statement: what was owed when it closed (never below zero), and when it was due. Null for the
+    # current cycle.
+    statement_balance: Decimal | None
+    due_date: Date | None
+    # The cycles either side, by their statement dates: null before the card's first line and after the current one.
+    previous: Date | None
+    next: Date | None
+
+
 class MergeRequest(BaseModel):
     # The account that takes over everything (this one is merged into it).
     into: UUID

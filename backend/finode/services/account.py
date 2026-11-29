@@ -22,7 +22,16 @@ from ..repositories import AccountRepository, CategoryRepository, ProfileReposit
 from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas import AccountCreate, AccountRead, AccountUpdate, RegisterEntry
-from ..schemas.account import AccountBase, AccountFields, AccountType, BalanceCheck, BillRounding, CardBill, MergeResult
+from ..schemas.account import (
+    AccountBase,
+    AccountFields,
+    AccountType,
+    BalanceCheck,
+    BillRounding,
+    CardBill,
+    CardCycle,
+    MergeResult,
+)
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate
 from . import cards
 from .account_types import TYPE_KEYS, TYPE_ROOTS, type_icon, type_key, type_order
@@ -733,6 +742,50 @@ class AccountService:
             owed_total=max(total, Decimal("0.00")),
         )
 
+    def bill_and_cycle(self, account_id: UUID, day: date, end: date | None = None) -> tuple[CardBill, CardCycle] | None:
+        """A card's bill and one of its billing cycles (the one whose statement falls on or after `end`; the current
+        one when `end` is None or later), from one read of its lines. None for an account that does not exist or has no
+        statement and due days."""
+        account = next((a for a in self._ensure_roots() if a.id == account_id), None)
+        if account is None or account.statement_day is None or account.due_day is None:
+            return None
+        facts = self.tr.posting_facts([account.id])
+        statement_day = cast(int, account.statement_day)
+        # The cycle still open: the one after the latest statement (on a statement day, that day's statement is closed).
+        current = cards.next_statement(statement_day, day)
+        last = min(cards.cycle_end(statement_day, end), current) if end else current
+        start = cards.cycle_start(statement_day, last)
+        owed = spent = paid = Decimal("0.00")
+        first: date | None = None
+        for fact in facts:
+            posted = fact.posted_on or fact.date
+            if posted > day:
+                continue
+            first = posted if first is None else min(first, posted)
+            credit = fact.side == PostingSide.CREDIT
+            if posted <= last:
+                owed += fact.amount if credit else -fact.amount
+            if start <= posted <= last:
+                if credit:
+                    spent += fact.amount
+                else:
+                    paid += fact.amount
+        bill = self._bill_of(account, facts, day)
+        closed = last != current
+        cycle = CardCycle(
+            start=start,
+            end=last,
+            current=not closed,
+            latest_statement=last == bill.statement_date,
+            spent=spent,
+            paid=paid,
+            statement_balance=max(owed, Decimal("0.00")) if closed else None,
+            due_date=cards.due_date(last, statement_day, cast(int, account.due_day)) if closed else None,
+            previous=start - timedelta(days=1) if first is not None and first < start else None,
+            next=cards.cycle_end(statement_day, last + timedelta(days=1)) if closed else None,
+        )
+        return bill, cycle
+
     def _bills(self, accounts: Sequence[Account], day: date) -> dict[UUID, CardBill]:
         """The bill of each open account that has its statement and due days, from one read of their lines (none when
         no account has its days)."""
@@ -767,12 +820,19 @@ class AccountService:
         return sorted(found, key=lambda pair: (pair[1].days_to_due, pair[0]))
 
     def register_page(
-        self, account_id: UUID, today: date, offset: int = 0, limit: int = REGISTER_PAGE
+        self,
+        account_id: UUID,
+        today: date,
+        offset: int = 0,
+        limit: int = REGISTER_PAGE,
+        span: tuple[date, date] | None = None,
     ) -> RegisterPage | None:
         """An account's activity for its page without reading all of it: the newest `limit` entries up to today (then
         whatever finishes the last day, so a day is never split between two chunks), starting `offset` entries in, plus
         everything dated after today. Only what is shown has its payee and other accounts read; the running balance
-        comes from the postings alone. Entries are the same as `register` gives."""
+        comes from the postings alone. Entries are the same as `register` gives. `span` (a card's billing cycle, first
+        and last day) keeps only the entries the account posts in it (its lines' posting date, else the entry's date),
+        and what is dated ahead only while the span reaches today."""
         all_accounts = self._ensure_roots()
         account = next((a for a in all_accounts if a.id == account_id), None)
         if not account:
@@ -782,10 +842,12 @@ class AccountService:
         normal_side = self._normal_side(account, accounts_by_id)
         changes: dict[UUID, Decimal] = {}
         when: dict[UUID, tuple] = {}
-        for transaction, side, amount, _posted_on, day, created, _account in self.tr.posting_facts(target_ids):
+        posts: dict[UUID, date] = {}
+        for transaction, side, amount, posted_on, day, created, _account in self.tr.posting_facts(target_ids):
             signed = amount if side == normal_side else -amount
             changes[transaction] = changes.get(transaction, Decimal("0.00")) + signed
             when[transaction] = (day, created)
+            posts[transaction] = max(posts.get(transaction, day), posted_on or day)
         ordered = sorted(changes, key=lambda transaction_id: when[transaction_id])
         balances: dict[UUID, Decimal] = {}
         running = Decimal("0.00")
@@ -794,6 +856,9 @@ class AccountService:
             balances[transaction_id] = running
         history = [transaction_id for transaction_id in reversed(ordered) if when[transaction_id][0] <= today]
         ahead = [transaction_id for transaction_id in ordered if when[transaction_id][0] > today]
+        if span is not None:
+            history = [t for t in history if span[0] <= posts[t] <= span[1]]
+            ahead = ahead if span[1] >= today else []
         chunk = history[offset : offset + limit]
         while (
             chunk and offset + len(chunk) < len(history) and when[history[offset + len(chunk)]][0] == when[chunk[-1]][0]
