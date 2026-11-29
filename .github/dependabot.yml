@@ -1,18 +1,37 @@
+# Dependabot reads this file from the default branch (main), so a change here takes effect once it reaches main.
+# Every update goes to develop and reaches main with a normal release. Patch and minor updates come as one
+# grouped PR per ecosystem each week; a major update gets a PR of its own.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: /backend
+    target-branch: develop
     schedule:
       interval: weekly
+    groups:
+      backend:
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /frontend
+    target-branch: develop
     schedule:
       interval: weekly
+    groups:
+      frontend:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directories: [/backend, /frontend]
+    target-branch: develop
     schedule:
       interval: weekly
+    groups:
+      docker:
+        update-types: [minor, patch]
