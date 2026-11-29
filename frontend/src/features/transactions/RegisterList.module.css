@@ -1,6 +1,7 @@
 /* An account's or a category's entries: the running balance
    sits small under the figure, and a line that posts on another day says so. */
-/* inline-grid keeps the "+" of money coming in on the amount's line (its baseline is the first row's). */
+/* The "+" of money coming in is part of the amount's line, so it stays beside the amount however wide the balance
+   under it is (an amount drawn apart from it sat at the balance's left edge). */
 .amount {
   display: inline-grid;
   justify-items: end;
