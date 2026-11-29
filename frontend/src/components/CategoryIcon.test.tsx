@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CategoryIcon, categoryIconGroups, iconLabel } from "./CategoryIcon";
+import { CategoryIcon, categoryIconGroups, CategoryIconTile, iconLabel } from "./CategoryIcon";
 
 describe("CategoryIcon", () => {
   it("is decorative and drawn at 20 points", () => {
@@ -38,5 +38,12 @@ describe("CategoryIcon", () => {
       "Fun and shopping",
       "Money",
     ]);
+  });
+
+  it("sits in a rounded tile when a list row leads with it", () => {
+    const { container } = render(<CategoryIconTile name="gift" />);
+    const tile = container.firstElementChild;
+    expect(tile?.className).toMatch(/tile/);
+    expect(tile?.querySelector("svg")).toHaveAttribute("data-icon", "gift");
   });
 });

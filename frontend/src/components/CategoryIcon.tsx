@@ -38,3 +38,13 @@ export function CategoryIcon({ name, size = 20 }: { name: string; size?: 16 | 20
     />
   );
 }
+
+/** The icon a list row leads with, inside a rounded square tile, so every list draws it the same way (Home,
+ * Transactions, Categories). */
+export function CategoryIconTile({ name }: { name: string }) {
+  return (
+    <span className={styles.tile}>
+      <CategoryIcon name={name} />
+    </span>
+  );
+}

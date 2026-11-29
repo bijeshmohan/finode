@@ -3,3 +3,14 @@
   display: block;
   flex: none;
 }
+/* The tile a list row's icon sits in: a rounded square with a hairline border, so names line up beside it. */
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+}

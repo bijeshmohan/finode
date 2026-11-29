@@ -8,6 +8,8 @@ import { TransactionList } from "./TransactionList";
 describe("TransactionList", () => {
   it("leads each row with the icon the server chose", async () => {
     renderInApp(<TransactionList rows={[row({ icon: "utensils" })]} onOpen={vi.fn()} />);
-    expect((await screen.findByRole("button", { name: /Swiggy/ })).querySelector("svg")).not.toBeNull();
+    const icon = (await screen.findByRole("button", { name: /Swiggy/ })).querySelector("svg");
+    expect(icon).toHaveAttribute("data-icon", "utensils");
+    expect(icon?.parentElement?.className).toMatch(/tile/);
   });
 });
