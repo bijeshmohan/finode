@@ -22,6 +22,20 @@ describe("Row", () => {
     expect(screen.getByText("300.00").className).not.toMatch(/in|out/);
   });
 
+  it("leads with its icon in a rounded tile, and draws no tile without one", () => {
+    const { container } = render(
+      <>
+        <Row title="Swiggy" icon="utensils" />
+        <Row title="Opening balance" />
+      </>,
+    );
+    const [withIcon, without] = Array.from(container.children);
+    const tile = withIcon?.firstElementChild;
+    expect(tile?.className).toMatch(/tile/);
+    expect(tile?.querySelector("svg")).toHaveAttribute("data-icon", "utensils");
+    expect(without?.querySelector("svg")).toBeNull();
+  });
+
   it("is a link when it leads somewhere", () => {
     render(
       <MemoryRouter>

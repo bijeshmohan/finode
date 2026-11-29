@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { CategoryIcon } from "./CategoryIcon";
+import { CategoryIconTile } from "./CategoryIcon";
 import styles from "./Row.module.css";
 
 export type FigureTone = "in" | "out" | "plain";
@@ -37,11 +37,7 @@ export function Row({
   const toneClass = figureTone === "plain" ? "" : styles[figureTone];
   const content = (
     <>
-      {icon !== undefined && (
-        <span className={styles.icon}>
-          <CategoryIcon name={icon} />
-        </span>
-      )}
+      {icon !== undefined && <CategoryIconTile name={icon} />}
       <span className={styles.main}>
         <span className={styles.title}>{title}</span>
         {detail !== undefined && <span className={styles.sub}>{detail}</span>}

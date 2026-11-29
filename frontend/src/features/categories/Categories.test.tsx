@@ -32,7 +32,8 @@ describe("the Categories page", () => {
 
   it("leads each category with its icon", async () => {
     renderApp("/categories", { ...SIGNED_IN, ...INR, "/api/views/categories": [200, categories()] });
-    expect((await screen.findByRole("link", { name: /Food/ })).querySelector("svg")).not.toBeNull();
+    const icon = (await screen.findByRole("link", { name: /Food/ })).querySelector("svg");
+    expect(icon?.parentElement?.className).toMatch(/tile/);
   });
 
   it("a category's page shows its icon beside its name", async () => {
