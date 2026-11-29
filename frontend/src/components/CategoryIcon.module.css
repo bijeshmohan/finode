@@ -3,16 +3,16 @@
   display: block;
   flex: none;
 }
-/* The tile a list row's icon sits in: a rounded square with a hairline border, so names line up beside it. 40px with
-   a 22px icon, centred on the row's text. */
+/* The tile a list row's icon sits in: a rounded square with a hairline border, so names line up beside it. --tile
+   (44px) with a --tile-icon (24px) icon, centred on the row's text. */
 .tile {
   display: grid;
   flex: none;
   align-self: center;
   place-items: center;
   box-sizing: border-box;
-  width: 40px;
-  height: 40px;
+  width: var(--tile);
+  height: var(--tile);
   color: var(--muted);
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
@@ -22,6 +22,6 @@
   border-style: dashed;
 }
 .tile :global(.icon) {
-  width: 22px;
-  height: 22px;
+  width: var(--tile-icon);
+  height: var(--tile-icon);
 }

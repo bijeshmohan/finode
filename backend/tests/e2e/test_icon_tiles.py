@@ -1,5 +1,6 @@
 """Category icons in their tiles (the owner's choice, 2026-11-29: option A of
-https://claude.ai/artifact/XKCsATyEgYMPap7giequBM): a 40px rounded square with a 22px icon on every list that leads with
+https://claude.ai/artifact/XKCsATyEgYMPap7giequBM, made 44px with a 24px icon by option A of
+https://claude.ai/artifact/TGUcqJ1egHMmvxCEg5yW86): a rounded square on every list that leads with
 a category's icon, Budgets included; each tile centred on its row's text, the tiles of a list in one column, and the
 Categories add line's text in line with the names above it."""
 
@@ -39,15 +40,15 @@ def spent(api, books):
 
 
 @pytest.mark.parametrize("path", ["/", "/transactions", "/categories", "/budget"])
-def test_every_list_leads_with_a_40px_tile_centred_on_its_row_in_one_column(signed_in_page: Page, spent, path: str):
+def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)
     expect(page.locator("main [data-icon-tile]").first).to_be_visible()
     tiles = page.evaluate(TILES)
     assert len(tiles) >= 2, path
     for tile in tiles:
-        assert (round(tile["width"]), round(tile["height"])) == (40, 40), f"{path}: {tile}"
-        assert [round(side) for side in tile["icon"]] == [22, 22], f"{path}: {tile}"
+        assert (round(tile["width"]), round(tile["height"])) == (44, 44), f"{path}: {tile}"
+        assert [round(side) for side in tile["icon"]] == [24, 24], f"{path}: {tile}"
         assert abs(tile["tileMiddle"] - tile["textMiddle"]) < 2, f"{path}: centred on its text, {tile}"
     assert len({round(t["left"]) for t in tiles}) == 1, f"{path}: one column, {tiles}"
 
@@ -66,7 +67,7 @@ def test_the_categories_add_line_lines_up_with_the_names(signed_in_page: Page, s
     tile = add.locator("[data-icon-tile]")
     expect(tile).to_have_count(1)
     box = tile.bounding_box()
-    assert box and (round(box["width"]), round(box["height"])) == (40, 40)
+    assert box and (round(box["width"]), round(box["height"])) == (44, 44)
 
 
 def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_page: Page, spent):
@@ -84,3 +85,28 @@ def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_
     line = swiggy.get_by_text("Checking · Groceries").bounding_box()
     assert icon and line and round(icon["width"]) == 14
     assert line["y"] <= icon["y"] and icon["y"] + icon["height"] <= line["y"] + line["height"] + 1, (icon, line)
+
+
+# Each hairline between two rows led by tiles, and the text of the row under it: where each starts and ends.
+HAIRLINES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t => {
+  const row = t.closest('li') || t.parentElement;
+  const line = getComputedStyle(row, '::before');
+  if (line.content === 'none' || line.borderTopStyle !== 'solid') return null;
+  const box = row.getBoundingClientRect();
+  return { lineLeft: box.left + parseFloat(line.left), lineRight: box.right - parseFloat(line.right),
+           rowRight: box.right, textLeft: t.nextElementSibling.getBoundingClientRect().left,
+           tileRight: t.getBoundingClientRect().right };
+}).filter(Boolean)"""
+
+
+@pytest.mark.parametrize("path", ["/", "/transactions", "/categories", "/budget"])
+def test_the_hairline_between_tiled_rows_starts_at_the_text(signed_in_page: Page, spent, path: str):
+    page = signed_in_page
+    page.goto(path)
+    expect(page.locator("main [data-icon-tile]").first).to_be_visible()
+    lines = page.evaluate(HAIRLINES)
+    assert lines, f"{path}: no hairline between tiled rows"
+    for line in lines:
+        assert line["lineLeft"] > line["tileRight"], f"{path}: clear of the tile, {line}"
+        assert abs(line["lineLeft"] - line["textLeft"]) < 2, f"{path}: from the text, {line}"
+        assert abs(line["lineRight"] - line["rowRight"]) < 1, f"{path}: to the row's end, {line}"

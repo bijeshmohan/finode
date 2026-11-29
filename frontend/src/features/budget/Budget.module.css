@@ -24,12 +24,27 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* The hairline between rows; between rows led by an icon tile it starts at the text, so the tiles stand in a clear
+   column (the owner's choice, 2026-11-29). Drawn over the row, so a hovered row does not hide it. */
 .row + .row {
+  position: relative;
+}
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
   border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+.row + .row:has([data-icon-tile])::before {
+  left: var(--tile-inset);
 }
 /* A line led by its category's icon tile: the tile has its own column; the bar runs under the name and the figure. */
 .withIcon {
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: var(--tile) minmax(0, 1fr) auto;
 }
 .withIcon .bar {
   grid-column: 2 / -1;

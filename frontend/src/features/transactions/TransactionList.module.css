@@ -27,8 +27,23 @@
   padding: 0;
   list-style: none;
 }
+/* The hairline between rows; between rows led by an icon tile it starts at the text, so the tiles stand in a clear
+   column (the owner's choice, 2026-11-29). Drawn over the row, so a hovered row does not hide it. */
 .tile > li + li {
+  position: relative;
+}
+.tile > li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
   border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+.tile > li + li:has([data-icon-tile])::before {
+  left: var(--tile-inset);
 }
 .tile :global(button),
 .tile :global(a) {
