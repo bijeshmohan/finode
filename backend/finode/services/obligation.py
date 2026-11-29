@@ -23,7 +23,7 @@ class ObligationService:
         self.tr = tr
         self.ob = ob
 
-    def _reads(self, rows: list[PartyObligation]) -> list[ObligationRead]:
+    def _reads(self, rows: builtins.list[PartyObligation]) -> builtins.list[ObligationRead]:
         settled = self.ob.settled([o.id for o in rows])
         entries = self.tr.read_many(list({o.source_transaction_id for o in rows}))
         reads = []
@@ -51,7 +51,9 @@ class ObligationService:
             )
         return reads
 
-    def list(self, contact_id: UUID, direction: str | None = None, open_only: bool = False) -> list[ObligationRead]:
+    def list(
+        self, contact_id: UUID, direction: str | None = None, open_only: bool = False
+    ) -> builtins.list[ObligationRead]:
         """A contact's obligations, oldest first (by the day of the entry that made them)."""
         reads = self._reads(self.ob.obligations(contact_id=contact_id, direction=direction))
         if open_only:

@@ -21,10 +21,10 @@ const PASSWORD_CHANGED = "Your password was changed. You are signed in.";
 
 const form = z
   .object({
-    password: z.string().min(MIN_PASSWORD_LENGTH, { message: RULES.short }),
+    password: z.string().min(MIN_PASSWORD_LENGTH, { error: RULES.short }),
     confirm_password: z.string(),
   })
-  .refine((f) => f.password === f.confirm_password, { message: RULES.mismatch, path: ["confirm_password"] });
+  .refine((f) => f.password === f.confirm_password, { error: RULES.mismatch, path: ["confirm_password"] });
 type Form = z.infer<typeof form>;
 
 export function Reset() {

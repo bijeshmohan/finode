@@ -125,7 +125,7 @@ class TransactionRepository:
             is not None
         )
 
-    def related_to(self, transaction_id: UUID) -> list[Transaction]:
+    def related_to(self, transaction_id: UUID) -> builtins.list[Transaction]:
         """The entries that point at this one, oldest first."""
         return self.db.exec(
             select(Transaction)
@@ -133,7 +133,7 @@ class TransactionRepository:
             .order_by(Transaction.date, Transaction.created)
         ).all()
 
-    def read_many(self, transaction_ids: list[UUID]) -> dict[UUID, Transaction]:
+    def read_many(self, transaction_ids: builtins.list[UUID]) -> dict[UUID, Transaction]:
         """Several transactions in one query."""
         if not transaction_ids:
             return {}
@@ -160,13 +160,13 @@ class TransactionRepository:
 
     def _matching(
         self,
-        account_ids: list[UUID] | None = None,
+        account_ids: builtins.list[UUID] | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
         text: str | None = None,
         kind: str | None = None,
-        kind_accounts: tuple[list[UUID], list[UUID]] | None = None,
-        also_ids: list[UUID] | None = None,
+        kind_accounts: tuple[builtins.list[UUID], builtins.list[UUID]] | None = None,
+        also_ids: builtins.list[UUID] | None = None,
         payee: str | None = None,
         source: str | None = None,
         external_id: str | None = None,

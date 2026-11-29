@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Keep this in step with the playwright version pinned in backend/pyproject.toml.
-VERSION="1.64.0"
+VERSION="1.65.2"
 IMAGE="mcr.microsoft.com/playwright/python:v${VERSION}-noble"
 PORT="${BROWSER_PORT:-3333}"
 NAME="finode-browser-$$"

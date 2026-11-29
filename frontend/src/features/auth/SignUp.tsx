@@ -21,14 +21,14 @@ const TICK = "Please read the notice and tick the box to continue.";
 function schema(testNotice: boolean) {
   return z
     .object({
-      email: z.string().trim().includes("@", { message: RULES.email }),
-      password: z.string().min(MIN_PASSWORD_LENGTH, { message: RULES.short }),
+      email: z.string().trim().includes("@", { error: RULES.email }),
+      password: z.string().min(MIN_PASSWORD_LENGTH, { error: RULES.short }),
       confirm_password: z.string(),
       invite_code: z.string(), // checked by the server alone ("Invalid invite code.")
       accept: z.boolean(),
     })
-    .refine((form) => form.password === form.confirm_password, { message: RULES.mismatch, path: ["confirm_password"] })
-    .refine((form) => !testNotice || form.accept, { message: TICK, path: ["accept"] });
+    .refine((form) => form.password === form.confirm_password, { error: RULES.mismatch, path: ["confirm_password"] })
+    .refine((form) => !testNotice || form.accept, { error: TICK, path: ["accept"] });
 }
 type Form = z.infer<ReturnType<typeof schema>>;
 

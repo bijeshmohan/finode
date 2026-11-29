@@ -15,7 +15,7 @@ import { RULES } from "./rules";
 import { WithOptions } from "./options";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
 
-const form = z.object({ email: z.string().trim().includes("@", { message: RULES.email }) });
+const form = z.object({ email: z.string().trim().includes("@", { error: RULES.email }) });
 type Form = z.infer<typeof form>;
 
 /** What another screen can hand over when it sends the person here (a reset link that no longer works). */

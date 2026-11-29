@@ -12,6 +12,7 @@ Budget: paying back a share of an expense that a contact paid for you is where t
 original entry touched none of your budget's accounts (a bill a friend paid for you moved no budget money then): the
 payment's line carries the expense's category. Paying back a loan's principal is not spending."""
 
+import builtins
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import NoReturn
@@ -201,7 +202,9 @@ class SettlementService:
             counted[category] = counted.get(category, ZERO) + a.amount
         return counted
 
-    def _postings(self, contact_id: UUID, data: SettlementCreate, plan: _Plan, account_id: UUID) -> list[PostingCreate]:
+    def _postings(
+        self, contact_id: UUID, data: SettlementCreate, plan: _Plan, account_id: UUID
+    ) -> builtins.list[PostingCreate]:
         ids = self.contacts.account_ids(contact_id)
         roots = self.contacts.accounts.ar.root_ids()
         received = data.direction == "received"
@@ -290,7 +293,9 @@ class SettlementService:
             raise ObligationNotFoundError
         return rows[0]
 
-    def _reads(self, contact_id: UUID, pairs: list[tuple[TransactionRead, PartyTransaction]]) -> list[SettlementRead]:
+    def _reads(
+        self, contact_id: UUID, pairs: builtins.list[tuple[TransactionRead, PartyTransaction]]
+    ) -> builtins.list[SettlementRead]:
         """Settlements with one contact, in the order given. Three queries however many there are: the contact's
         obligations, what was cleared against them, and the days of the other entries that cleared them."""
         owed = {o.id: o for o in self.ob.obligations(contact_id=contact_id)}
@@ -359,7 +364,7 @@ class SettlementService:
             raise ObligationNotFoundError
         return self._reads(party.contact_id, [(entry, party)])[0]
 
-    def list(self, contact_id: UUID) -> list[SettlementRead]:
+    def list(self, contact_id: UUID) -> builtins.list[SettlementRead]:
         """A contact's settlements, newest first."""
         self.contacts.get(contact_id)
         rows = [r for r in self.ob.party_rows(contact_id=contact_id) if r.purpose == "settlement"]
