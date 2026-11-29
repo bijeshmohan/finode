@@ -151,10 +151,10 @@ class AccountService:
             raise AccountInUseError("account has postings")
         self.ar.delete(account_id)
 
-    def ensure_roots(self) -> list[Account]:
+    def ensure_roots(self) -> builtins.list[Account]:
         return self._ensure_roots()
 
-    def _ensure_roots(self) -> list[Account]:
+    def _ensure_roots(self) -> builtins.list[Account]:
         """Return all accounts, lazily provisioning the user's system roots.
 
         Only the first request of a new user writes. A unique partial index on
@@ -216,8 +216,8 @@ class AccountService:
     def _get_descendants(
         self,
         parent_id: UUID,
-        accounts_by_parent: dict[UUID, list[Account]],
-    ) -> list[UUID]:
+        accounts_by_parent: dict[UUID, builtins.list[Account]],
+    ) -> builtins.list[UUID]:
         descendants = []
         to_visit = [parent_id]
         while to_visit:
@@ -231,8 +231,8 @@ class AccountService:
     def subtree_ids(
         self,
         account_id: UUID,
-        all_accounts: list[Account] | None = None,
-    ) -> list[UUID]:
+        all_accounts: builtins.list[Account] | None = None,
+    ) -> builtins.list[UUID]:
         if all_accounts is None:
             all_accounts = self._ensure_roots()
         accounts_by_parent: dict[UUID, list[Account]] = {}
@@ -241,7 +241,9 @@ class AccountService:
                 accounts_by_parent.setdefault(acc.parent_id, []).append(acc)
         return [account_id, *self._get_descendants(account_id, accounts_by_parent)]
 
-    def _postings_by_account(self, all_accounts: list[Account], as_of: date | None) -> dict[UUID, list[Posting]]:
+    def _postings_by_account(
+        self, all_accounts: builtins.list[Account], as_of: date | None
+    ) -> dict[UUID, builtins.list[Posting]]:
         """Every posting up to `as_of`, grouped by account, in one query: what a list of balances is computed from."""
         grouped: dict[UUID, list[Posting]] = {}
         for posting in self.tr.postings_for_accounts([a.id for a in all_accounts], date_to=as_of or local_today()):
@@ -251,9 +253,9 @@ class AccountService:
     def _balance_for(
         self,
         account: Account,
-        all_accounts: list[Account] | None = None,
+        all_accounts: builtins.list[Account] | None = None,
         as_of: date | None = None,
-        postings: dict[UUID, list[Posting]] | None = None,
+        postings: dict[UUID, builtins.list[Posting]] | None = None,
     ) -> Decimal:
         """The account's balance: postings dated up to `as_of` (today by default, so entries dated in the future
         do not count yet) on the account and everything inside it."""
@@ -282,9 +284,9 @@ class AccountService:
     def _to_read(
         self,
         account: Account,
-        all_accounts: list[Account] | None = None,
+        all_accounts: builtins.list[Account] | None = None,
         as_of: date | None = None,
-        postings: dict[UUID, list[Posting]] | None = None,
+        postings: dict[UUID, builtins.list[Posting]] | None = None,
     ) -> AccountRead:
         balance = self._balance_for(account, all_accounts, as_of, postings)
         return AccountRead(
@@ -327,7 +329,7 @@ class AccountService:
         amount: Decimal,
         payee: str,
         comment: str,
-        all_accounts: list[Account],
+        all_accounts: builtins.list[Account],
     ) -> None:
         """Post `amount` on the account against Opening Balances."""
         if amount == 0:
@@ -358,7 +360,7 @@ class AccountService:
 
     # ---- closing ---------------------------------------------------------------------------------
 
-    def _subtree(self, account_id: UUID, all_accounts: list[Account]) -> list[Account]:
+    def _subtree(self, account_id: UUID, all_accounts: builtins.list[Account]) -> builtins.list[Account]:
         children: dict[UUID, list[Account]] = {}
         for a in all_accounts:
             if a.parent_id is not None:
@@ -443,7 +445,7 @@ class AccountService:
 
     @staticmethod
     def _check_name_free(
-        name: str, parent_id: UUID | None, all_accounts: list[Account], exclude: UUID | None = None
+        name: str, parent_id: UUID | None, all_accounts: builtins.list[Account], exclude: UUID | None = None
     ) -> None:
         """Two accounts under one root may not read the same (capitals aside), whatever their types: paths such as
         Assets:HDFC name an account in the journal files and for the assistants, so they must tell accounts apart."""

@@ -151,7 +151,7 @@ class ExpenseSharingService:
             data.description, data.total_amount, data.date, data.category_id, data.split_method, people, payments
         )
 
-    def _lines(self, plan: _Plan) -> list[PostingCreate]:
+    def _lines(self, plan: _Plan) -> builtins.list[PostingCreate]:
         """The ledger lines (see the module note); they balance because shares and payments both add up to the total."""
         roots = self.contacts.accounts.ar.root_ids()
         owner = self._owner(plan)
@@ -357,7 +357,7 @@ class ExpenseSharingService:
         found = self.er.by_transaction(transaction_id)
         return self._read(found) if found is not None else None
 
-    def list(self, status: str | None = None) -> list[SharedExpenseRead]:
+    def list(self, status: str | None = None) -> builtins.list[SharedExpenseRead]:
         expenses = self.er.list(status)
         ids = [e.id for e in expenses]
         shares, paid = self.er.shares_for(ids), self.er.contributions_for(ids)

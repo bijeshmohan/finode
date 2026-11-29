@@ -8,6 +8,7 @@ services keep about it (the activity row, the obligation it leaves, the idempote
 - gift: spending (sent) or income (received) under a category; nothing is owed.
 Nothing here is an expense or income at its principal value, so the budget only moves by the money in the accounts."""
 
+import builtins
 from decimal import Decimal
 from uuid import UUID
 
@@ -64,7 +65,7 @@ class TransferService:
 
     # ---- recording ---------------------------------------------------------------------------------
 
-    def _postings(self, contact_id: UUID, data: TransferCreate, account_id: UUID) -> list[PostingCreate]:
+    def _postings(self, contact_id: UUID, data: TransferCreate, account_id: UUID) -> builtins.list[PostingCreate]:
         ids = self.contacts.account_ids(contact_id)
         amount = data.amount
         sent = data.direction == "sent"
@@ -219,7 +220,7 @@ class TransferService:
         transaction_id: UUID,
         contact_id: UUID,
         data: TransferCreate,
-        tags: list[str],
+        tags: builtins.list[str],
         related_id: UUID | None,
     ) -> TransferRead:
         """Make an existing entry a loan or a borrowing with a person, in place: the entry keeps its id, tags and related
@@ -363,7 +364,7 @@ class TransferService:
         made = self.ob.obligations(source_transaction_id=transaction_id)
         return self._read(entry, party, made[0].id if made else None)
 
-    def list(self, contact_id: UUID) -> list[TransferRead]:
+    def list(self, contact_id: UUID) -> builtins.list[TransferRead]:
         """A contact's transfers, newest first."""
         self.contacts.get(contact_id)
         rows = [r for r in self.ob.party_rows(contact_id=contact_id) if r.purpose in TRANSFER_PURPOSES]

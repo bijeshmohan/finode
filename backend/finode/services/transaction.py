@@ -273,7 +273,7 @@ class TransactionService:
     def _to_read(
         self,
         transaction: Transaction,
-        postings: list[Posting] | None = None,
+        postings: builtins.list[Posting] | None = None,
         tags: builtins.list[str] | None = None,
     ) -> TransactionRead:
         return TransactionRead(
@@ -562,7 +562,7 @@ class TransactionService:
         """Several entries by id (three queries however many); one that is not the person's is left out."""
         return {t.id: t for t in self._to_reads(list(self.tr.read_many(transaction_ids).values()))}
 
-    def related(self, transaction_id: UUID) -> list[TransactionRead]:
+    def related(self, transaction_id: UUID) -> builtins.list[TransactionRead]:
         """The entries that are related to this one, oldest first."""
         return self._to_reads(self.tr.related_to(transaction_id))
 
@@ -579,7 +579,7 @@ class TransactionService:
         """Drop what has not been saved (a refused change leaves nothing half done behind)."""
         self.tr.db.rollback()
 
-    def _account_subtree(self, account_id: UUID) -> list[UUID]:
+    def _account_subtree(self, account_id: UUID) -> builtins.list[UUID]:
         accounts = self.ar.list()
         if not any(a.id == account_id for a in accounts):
             raise ValueError(f"account '{account_id}' not found!")

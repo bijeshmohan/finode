@@ -102,7 +102,7 @@ class ContactService:
         q: str | None = None,
         owing: Literal["receivable", "payable"] | None = None,
         sort: Literal["name", "balance"] = "name",
-    ) -> list[ContactRead]:
+    ) -> builtins.list[ContactRead]:
         """The contacts, by name or by how much is outstanding (the biggest first); archived ones only when asked.
         `q` looks in the name, email, phone and notes; `owing` keeps those who owe you (`receivable`) or whom you owe
         (`payable`)."""
