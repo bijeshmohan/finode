@@ -23,6 +23,7 @@ import { AccountRows } from "./AccountRows";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import { CardBill } from "./CardBill";
+import { AccountMonth } from "./AccountMonth";
 import { CardCycle } from "./CardCycle";
 import { type AccountView, useAccount, useAccountAction } from "./queries";
 import { useTabTitle } from "../../app/title";
@@ -129,7 +130,7 @@ export function AccountPage() {
   const code = useCurrency();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const pages = useAccount(accountId, params.get("cycle") ?? "");
+  const pages = useAccount(accountId, { cycle: params.get("cycle") ?? "", month: params.get("month") ?? "" });
   const act = useAccountAction();
   const [heroOpen, setHeroOpen] = useState<HeroOpen>(null);
   const [error, setError] = useState<string | null>(null);
@@ -212,7 +213,14 @@ export function AccountPage() {
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
           </p>
         )}
-        {view.cycle ? (
+        {view.month ? (
+          <AccountMonth
+            month={view.month}
+            onMonth={(chosen) => {
+              setParams(chosen ? { month: chosen } : {});
+            }}
+          />
+        ) : view.cycle ? (
           <CardCycle
             view={view}
             cycle={view.cycle}
@@ -283,9 +291,11 @@ export function AccountPage() {
               ? view.cycle.current
                 ? "Nothing in this cycle yet."
                 : "Nothing in this cycle."
-              : "No transactions yet."}
+              : view.month && !view.month.current
+                ? "Nothing in this month."
+                : "No transactions yet."}
           </p>
-          {view.new_transaction_url && !(view.cycle && !view.cycle.current) && (
+          {view.new_transaction_url && !(view.cycle && !view.cycle.current) && !(view.month && !view.month.current) && (
             <Link className={look.button} to={view.new_transaction_url}>
               Record a transaction
             </Link>

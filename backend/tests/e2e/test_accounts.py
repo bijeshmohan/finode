@@ -2,7 +2,7 @@
 test_account_info.py, test_card_bills.py and test_fixed_parents.py)."""
 
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from playwright.sync_api import Page, expect
@@ -144,15 +144,17 @@ def test_edit_on_an_account_is_in_its_menu(signed_in_page: Page, books):
 
 
 def test_load_more_loads_the_next_chunk_in_place(signed_in_page: Page, api: Api, books):
+    """A busy month: its entries come a chunk at a time (an account's page shows one month)."""
     page = signed_in_page
+    last_month = local_today().replace(day=1) - timedelta(days=1)
     for i in range(70):
         api.post(
             "/transactions/",
             payee=f"Shop {i:02d}",
-            date=str(date.today() - timedelta(days=1 + i)),
+            date=str(last_month.replace(day=28 - i % 28)),
             postings=[leg(books["food"], "debit", "5"), leg(books["checking"], "credit", "5")],
         )
-    page.goto(f"/accounts/{books['checking']['id']}")
+    page.goto(f"/accounts/{books['checking']['id']}?month={last_month.strftime('%Y-%m')}")
     rows = page.get_by_role("button", name=re.compile(r"^Shop \d\d"))
     expect(rows.first).to_be_visible()
     first = rows.count()
@@ -403,3 +405,39 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     page.wait_for_url(re.compile(rf"/accounts/{card['id']}$"))
     expect(hero).to_contain_text("Statement on")
     assert this_end > today
+
+
+def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-11-29, option A): the month pill sits in the hero card's top row, as on Home; the card
+    shows the balance at the month's end with the money in and out, and the list holds only that month."""
+    page = signed_in_page
+    today = local_today()
+    last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=10)
+    for payee, on, amount in (("Earlier", last_month, "300"), ("Newer", today, "40")):
+        api.post(
+            "/transactions/",
+            payee=payee,
+            date=on.isoformat(),
+            postings=[leg(books["food"], "debit", amount), leg(books["checking"], "credit", amount)],
+        )
+    page.goto(f"/accounts/{books['checking']['id']}")
+    hero = page.get_by_role("region", name="Balance")
+    expect(hero).to_contain_text("Today ·")
+    expect(hero).to_contain_text("Money out40.00")
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
+    label = hero.get_by_text("Balance", exact=True).bounding_box()
+    pill = hero.get_by_role("button", name="Next month").bounding_box()
+    assert label and pill
+    assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
+    expect(hero.get_by_role("button", name="Next month")).to_be_disabled()
+
+    hero.get_by_role("button", name="Previous month").click()
+    page.wait_for_url(re.compile(rf"\?month={last_month.strftime('%Y-%m')}$"))
+    expect(hero).to_contain_text("Money out300.00")
+    expect(page.get_by_role("button", name=re.compile("Earlier"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
+
+    hero.get_by_role("button", name="Next month").click()
+    page.wait_for_url(re.compile(rf"/accounts/{books['checking']['id']}$"))
+    expect(hero).to_contain_text("Today ·")

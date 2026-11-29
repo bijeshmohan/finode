@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from .account import AccountType, CardBill, CardCycle
+from .account import AccountMonth, AccountType, CardBill, CardCycle
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
 from .shared_expense import ExpensePreview
@@ -335,6 +335,8 @@ class AccountView(BaseModel):
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown (`?cycle=`), whose entries are the ones listed.
     cycle: CardCycle | None
+    # A Bank Account, Cash or Prepaid Wallet: the month shown (`?month=`), whose entries are the ones listed.
+    month: AccountMonth | None
     # Something left to pay, due within cards.DUE_SOON_DAYS (not yet overdue): the due line turns amber.
     bill_soon: bool
     can_set_days: bool

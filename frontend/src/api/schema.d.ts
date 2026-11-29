@@ -1959,7 +1959,8 @@ export interface paths {
          * @description An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
          *     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
          *     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
-         *     statement date) falls in, the current one for anything else.
+         *     statement date) falls in, the current one for anything else. A Bank Account, Cash or Prepaid Wallet shows one month
+         *     (`month`, `YYYY-MM`; this month for anything else or later).
          */
         get: operations["account_view_api_views_accounts__account_id__get"];
         put?: never;
@@ -2479,6 +2480,27 @@ export interface components {
             /** Types */
             types: components["schemas"]["AccountTypeChoice"][];
         };
+        /**
+         * AccountMonth
+         * @description One month of a Bank Account, Cash or Prepaid Wallet: where it started and ended, and the money that came in and
+         *     went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.
+         */
+        AccountMonth: {
+            /** Closing */
+            closing: string;
+            /** Current */
+            current: boolean;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Month */
+            month: string;
+            /** Next */
+            next: string | null;
+            /** Opening */
+            opening: string;
+        };
         /** AccountRead */
         AccountRead: {
             /** Balance */
@@ -2622,6 +2644,7 @@ export interface components {
             id: string;
             /** Is Group */
             is_group: boolean;
+            month: components["schemas"]["AccountMonth"] | null;
             /** Name */
             name: string;
             /** New Transaction Url */
@@ -9758,6 +9781,7 @@ export interface operations {
             query?: {
                 offset?: number;
                 cycle?: string;
+                month?: string;
             };
             header?: never;
             path: {

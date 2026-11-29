@@ -173,6 +173,23 @@ class CardCycle(BaseModel):
     next: Date | None
 
 
+class AccountMonth(BaseModel):
+    """One month of a Bank Account, Cash or Prepaid Wallet: where it started and ended, and the money that came in and
+    went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored."""
+
+    # `YYYY-MM`.
+    month: str
+    # This month: it ends today.
+    current: bool
+    # The balance before the month's first day, and at its end (today for this month).
+    opening: Decimal
+    closing: Decimal
+    money_in: Decimal
+    money_out: Decimal
+    # The month after, while it is not one still to come.
+    next: str | None
+
+
 class MergeRequest(BaseModel):
     # The account that takes over everything (this one is merged into it).
     into: UUID

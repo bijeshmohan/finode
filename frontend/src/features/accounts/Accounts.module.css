@@ -195,6 +195,18 @@
   padding-top: 0;
   border-top: 0;
 }
+/* An account's month in its hero (AccountMonth): the money in and out, past a hairline. */
+.monthRows {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+.monthRows dd {
+  color: var(--text);
+}
+.monthRows dd.moneyIn {
+  color: var(--positive);
+}
 .cycleLeft {
   color: var(--text);
   font-weight: 600;

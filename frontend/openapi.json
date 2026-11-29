@@ -262,6 +262,61 @@
         "title": "AccountFormView",
         "type": "object"
       },
+      "AccountMonth": {
+        "description": "One month of a Bank Account, Cash or Prepaid Wallet: where it started and ended, and the money that came in and\nwent out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.",
+        "properties": {
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "money_in": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Money In",
+            "type": "string"
+          },
+          "money_out": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Money Out",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "current",
+          "opening",
+          "closing",
+          "money_in",
+          "money_out",
+          "next"
+        ],
+        "title": "AccountMonth",
+        "type": "object"
+      },
       "AccountRead": {
         "properties": {
           "balance": {
@@ -710,6 +765,16 @@
             "title": "Is Group",
             "type": "boolean"
           },
+          "month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -774,6 +839,7 @@
           "direct",
           "bill",
           "cycle",
+          "month",
           "bill_soon",
           "can_set_days",
           "is_group",
@@ -16577,7 +16643,7 @@
     },
     "/api/views/accounts/{account_id}": {
       "get": {
-        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else.",
+        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else. A Bank Account, Cash or Prepaid Wallet shows one month\n(`month`, `YYYY-MM`; this month for anything else or later).",
         "operationId": "account_view_api_views_accounts__account_id__get",
         "parameters": [
           {
@@ -16608,6 +16674,16 @@
             "schema": {
               "default": "",
               "title": "Cycle",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Month",
               "type": "string"
             }
           }
