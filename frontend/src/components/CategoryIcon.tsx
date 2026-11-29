@@ -20,7 +20,7 @@ export function iconLabel(name: string): string {
 }
 
 /** Decorative: the category's name is always beside it. A name this build does not know draws the generic tag. */
-export function CategoryIcon({ name, size = 20 }: { name: string; size?: 14 | 16 | 20 | 22 }) {
+export function CategoryIcon({ name, size = 20 }: { name: string; size?: 14 | 16 | 20 | 22 | 24 }) {
   const known = name in paths;
   return (
     <svg
@@ -41,7 +41,7 @@ export function CategoryIcon({ name, size = 20 }: { name: string; size?: 14 | 16
   );
 }
 
-/** A rounded square a list row leads with: 40px, centred on the row's text (the owner's choice, 2026-11-29: option A
+/** A rounded square a list row leads with: 44px (--tile), centred on the row's text (the owner's choice, 2026-11-29: option A
  * of https://claude.ai/artifact/XKCsATyEgYMPap7giequBM). `dashed` for the line that adds one more. */
 export function IconTile({ children, dashed = false }: { children: ReactNode; dashed?: boolean }) {
   return (
@@ -55,7 +55,7 @@ export function IconTile({ children, dashed = false }: { children: ReactNode; da
 export function CategoryIconTile({ name }: { name: string }) {
   return (
     <IconTile>
-      <CategoryIcon name={name} size={22} />
+      <CategoryIcon name={name} size={24} />
     </IconTile>
   );
 }

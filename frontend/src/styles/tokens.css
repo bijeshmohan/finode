@@ -34,6 +34,11 @@
   --tabbar-h: 62px;
   --sidebar-w: 248px;
   --tap: 44px;
+  /* The icon tile a list row leads with, its icon, and where the hairline between such rows starts: at the text,
+     past the tile and the row's 1rem gap (the owner's choice, 2026-11-29: https://claude.ai/artifact/TGUcqJ1egHMmvxCEg5yW86). */
+  --tile: 44px;
+  --tile-icon: 24px;
+  --tile-inset: calc(var(--tile) + 1rem);
   color-scheme: light;
 }
 
