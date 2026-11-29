@@ -61,6 +61,10 @@ class RegisterPage:
     next_offset: int
     has_more: bool
     has_any: bool  # whether the account has any entry at all
+    # With a span: the balance before it, and what came in and went out within it (up to today).
+    opening: Decimal = Decimal("0.00")
+    money_in: Decimal = Decimal("0.00")
+    money_out: Decimal = Decimal("0.00")
 
 
 class AccountInUseError(ValueError): ...
@@ -826,13 +830,16 @@ class AccountService:
         offset: int = 0,
         limit: int = REGISTER_PAGE,
         span: tuple[date, date] | None = None,
+        by_posting: bool = True,
     ) -> RegisterPage | None:
         """An account's activity for its page without reading all of it: the newest `limit` entries up to today (then
         whatever finishes the last day, so a day is never split between two chunks), starting `offset` entries in, plus
         everything dated after today. Only what is shown has its payee and other accounts read; the running balance
         comes from the postings alone. Entries are the same as `register` gives. `span` (a card's billing cycle, first
         and last day) keeps only the entries the account posts in it (its lines' posting date, else the entry's date),
-        and what is dated ahead only while the span reaches today."""
+        and what is dated ahead only while the span reaches today. `by_posting=False` places entries by their own date
+        instead (a month of an account that is not a card). The page then also says what the balance was before the
+        span and what came in and went out within it."""
         all_accounts = self._ensure_roots()
         account = next((a for a in all_accounts if a.id == account_id), None)
         if not account:
@@ -856,8 +863,13 @@ class AccountService:
             balances[transaction_id] = running
         history = [transaction_id for transaction_id in reversed(ordered) if when[transaction_id][0] <= today]
         ahead = [transaction_id for transaction_id in ordered if when[transaction_id][0] > today]
+        opening = money_in = money_out = Decimal("0.00")
         if span is not None:
-            history = [t for t in history if span[0] <= posts[t] <= span[1]]
+            day_of = posts if by_posting else {t: when[t][0] for t in when}
+            opening = sum((changes[t] for t in history if day_of[t] < span[0]), Decimal("0.00"))
+            history = [t for t in history if span[0] <= day_of[t] <= span[1]]
+            money_in = sum((changes[t] for t in history if changes[t] > 0), Decimal("0.00"))
+            money_out = -sum((changes[t] for t in history if changes[t] < 0), Decimal("0.00"))
             ahead = ahead if span[1] >= today else []
         chunk = history[offset : offset + limit]
         while (
@@ -903,6 +915,9 @@ class AccountService:
             next_offset=offset + len(chunk),
             has_more=offset + len(chunk) < len(history),
             has_any=bool(changes),
+            opening=opening,
+            money_in=money_in,
+            money_out=money_out,
         )
 
     def update(self, account_id: UUID, data: AccountUpdate) -> AccountRead | None:

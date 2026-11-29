@@ -20,15 +20,20 @@ export function useAccounts() {
 }
 
 /** An account's page: the first chunk carries the page; each "Load more" fetches the next chunk of its entries. A
- * card with its bill days shows one billing cycle: `cycle` (a statement date), or the current one when empty. */
-export function useAccount(id: string, cycle = "") {
+ * card with its bill days shows one billing cycle (`cycle`, a statement date), a Bank Account, Cash or Prepaid Wallet
+ * one month (`month`, `YYYY-MM`); the current one when empty. */
+export function useAccount(id: string, period: { cycle?: string; month?: string } = {}) {
   const api = useApi();
+  const { cycle = "", month = "" } = period;
   return useInfiniteQuery({
-    queryKey: [...VIEWS, "account", id, cycle],
+    queryKey: [...VIEWS, "account", id, cycle, month],
     queryFn: ({ pageParam }) =>
       data(
         api.GET("/api/views/accounts/{account_id}", {
-          params: { path: { account_id: id }, query: { offset: pageParam, ...(cycle ? { cycle } : {}) } },
+          params: {
+            path: { account_id: id },
+            query: { offset: pageParam, ...(cycle ? { cycle } : {}), ...(month ? { month } : {}) },
+          },
         }),
       ),
     initialPageParam: 0,

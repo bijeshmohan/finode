@@ -511,17 +511,21 @@ def accounts_view(accounts: Accounts):
 
 
 @router.get("/accounts/{account_id}", response_model=AccountView)
-def account_view(account_id: UUID, accounts: Accounts, offset: int = Query(default=0, ge=0), cycle: str = ""):
+def account_view(
+    account_id: UUID, accounts: Accounts, offset: int = Query(default=0, ge=0), cycle: str = "", month: str = ""
+):
     """An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
-    statement date) falls in, the current one for anything else."""
+    statement date) falls in, the current one for anything else. A Bank Account, Cash or Prepaid Wallet shows one month
+    (`month`, `YYYY-MM`; this month for anything else or later)."""
     try:
         when = date.fromisoformat(cycle) if cycle else None
     except ValueError:
         when = None
     try:
-        page = account_page(accounts, account_id, local_today(), offset, cycle=when)
+        today = local_today()
+        page = account_page(accounts, account_id, today, offset, cycle=when, month=parse_month(month, today))
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
     node, account = page.node, page.node.account
@@ -538,6 +542,7 @@ def account_view(account_id: UUID, accounts: Accounts, offset: int = Query(defau
         direct=page.direct,
         bill=page.bill,
         cycle=page.cycle,
+        month=page.month,
         bill_soon=page.bill is not None and page.bill.bill > 0 and 0 <= page.bill.days_to_due <= cards.DUE_SOON_DAYS,
         can_set_days=page.can_set_days,
         is_group=node.is_group,

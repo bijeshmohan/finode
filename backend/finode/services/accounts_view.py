@@ -4,17 +4,18 @@ and an account's balance, bill, coming-up entries and register. The finode app's
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from ..schemas.account import CardBill, CardCycle
+from ..schemas.account import AccountMonth, CardBill, CardCycle
 from . import cards
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
-from .account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS
+from .account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
 from .transaction_rows import RegisterRow, UpcomingItem, account_register_row, is_inflow
 
 # An account whose newest entry is older than this says so on its card; a newer one has nothing to add.
@@ -170,6 +171,8 @@ class AccountPage:
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown, whose entries are the ones listed.
     cycle: CardCycle | None
+    # A Bank Account, Cash or Prepaid Wallet: the month shown, whose entries are the ones listed.
+    month: AccountMonth | None
     can_set_days: bool
     # The pin button in the header: an open account that holds entries; a group, a root or a closed account has none.
     can_pin: bool
@@ -188,12 +191,28 @@ class AccountPage:
         return f"/transactions/new?account={account.id}&back=/accounts/{account.id}"
 
 
+# The accounts whose page shows a month at a time: money one holds (a card shows its billing cycles instead).
+MONTH_TYPES = ("assets.bank", "assets.cash", "assets.wallet")
+
+
+def _month_span(month: date | None, today: date) -> tuple[date, date]:
+    """The month `month` falls in (never one still to come; this month by default): its first and last day."""
+    this_month = today.replace(day=1)
+    first = min((month or this_month).replace(day=1), this_month)
+    return first, first.replace(day=calendar.monthrange(first.year, first.month)[1])
+
+
 def account_page(
-    accounts: AccountService, account_id: UUID, today: date, offset: int = 0, cycle: date | None = None
+    accounts: AccountService,
+    account_id: UUID,
+    today: date,
+    offset: int = 0,
+    cycle: date | None = None,
+    month: date | None = None,
 ) -> AccountPage:
     """An account's (or a group's) own page: its newest entries from `offset`, what is dated ahead, its bill. A card with
-    its bill days shows one billing cycle (the one `cycle` falls in; the current one by default) and only its entries.
-    LookupError for an account that is not the person's."""
+    its bill days shows one billing cycle (the one `cycle` falls in; the current one by default) and only its entries; a
+    Bank Account, Cash or Prepaid Wallet one month (the one `month` falls in; this one by default). LookupError for an account that is not the person's."""
     roots, node = load(accounts, account_id)
     root = root_of(roots, node)
     bill = None
@@ -206,7 +225,26 @@ def account_page(
                 bill, shown_cycle = both
         can_set_days = node.account.statement_day is None and not node.account.closed_on
     span = (shown_cycle.start, shown_cycle.end) if shown_cycle else None
-    page = accounts.register_page(account_id, today, offset, span=span) or RegisterPage([], [], 0, 0, False, False)
+    by_month = node.kind == "user" and not node.is_group and type_key(node.account) in MONTH_TYPES
+    if by_month:
+        span = _month_span(month, today)
+    page = accounts.register_page(account_id, today, offset, span=span, by_posting=not by_month) or RegisterPage(
+        [], [], 0, 0, False, False
+    )
+    shown_month = None
+    if by_month and span is not None:
+        first, last = span
+        current = last >= today
+        following = last + timedelta(days=1)
+        shown_month = AccountMonth(
+            month=first.strftime("%Y-%m"),
+            current=current,
+            opening=page.opening,
+            closing=page.opening + page.money_in - page.money_out,
+            money_in=page.money_in,
+            money_out=page.money_out,
+            next=None if current else following.strftime("%Y-%m"),
+        )
     # What is dated ahead is not history: it waits in its own card, soonest first, and out of the running list.
     upcoming = [
         UpcomingItem(
@@ -236,6 +274,7 @@ def account_page(
         balance_after=page.upcoming[-1].balance if page.upcoming else None,
         bill=bill,
         cycle=shown_cycle,
+        month=shown_month,
         can_set_days=can_set_days,
         can_pin=node.kind == "user"
         and not node.is_group

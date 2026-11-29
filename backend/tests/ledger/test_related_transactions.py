@@ -116,7 +116,7 @@ def test_only_the_related_entry_carries_a_pill_with_the_originals_date_and_amoun
     second = make(client, account, expense_account, "300", "Amazon refund", on="2026-10-20", related_id=first["id"])
     lists = {
         "transactions": client.get("/api/views/transactions", params={"month": "2026-10"}).json()["rows"],
-        "account": client.get(f"/api/views/accounts/{account['id']}").json()["entries"],
+        "account": client.get(f"/api/views/accounts/{account['id']}", params={"month": "2026-10"}).json()["entries"],
     }
     for name, rows in lists.items():
         marked = [r for r in rows if r["related"]]
