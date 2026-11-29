@@ -34,4 +34,8 @@ def test_account_type_icons(signed_in_page: Page, api: Api):
 
     page.goto("/transactions")
     row = page.get_by_role("button", name=re.compile("Card bill"))
-    expect(row.locator("svg[data-icon='credit-card']")).to_be_visible()
+    expect(row.locator("[data-icon-tile] svg[data-icon='credit-card']")).to_be_visible()
+    # Its second line names both accounts, each with its type's icon: "[bank] HDFC to [card] Amex".
+    expect(row).to_contain_text("HDFC to Amex")
+    expect(row.locator("svg[data-icon='credit-card']")).to_have_count(2)
+    expect(row.locator("svg[data-icon='landmark']")).to_have_count(1)

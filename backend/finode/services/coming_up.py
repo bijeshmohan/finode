@@ -61,7 +61,7 @@ class ComingUpService:
             postings: Iterable[PostingBase | PostingCreate | RecurringPostingData], side: PostingSide
         ) -> list[ComingUpLine]:
             return [
-                ComingUpLine(account_id=p.account_id, category_id=p.category_id)
+                ComingUpLine(account_id=p.account_id, category_id=p.category_id, amount=p.amount)
                 for p in postings
                 if p.side == side and p.account_id is not None
             ]
@@ -84,8 +84,12 @@ class ComingUpService:
                     debits, credits = lines(rule.postings, PostingSide.DEBIT), lines(rule.postings, PostingSide.CREDIT)
                     amount = sum((p.amount for p in rule.postings if p.side == PostingSide.DEBIT), Decimal(0))
                 elif rule.from_account_id and rule.to_account_id and rule.amount is not None:
-                    debits = [ComingUpLine(account_id=rule.to_account_id, category_id=rule.category_id)]
-                    credits = [ComingUpLine(account_id=rule.from_account_id, category_id=rule.category_id)]
+                    debits = [
+                        ComingUpLine(account_id=rule.to_account_id, category_id=rule.category_id, amount=rule.amount)
+                    ]
+                    credits = [
+                        ComingUpLine(account_id=rule.from_account_id, category_id=rule.category_id, amount=rule.amount)
+                    ]
                     amount = rule.amount
                 else:
                     continue

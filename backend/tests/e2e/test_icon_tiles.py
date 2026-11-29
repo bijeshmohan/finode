@@ -3,6 +3,7 @@ https://claude.ai/artifact/XKCsATyEgYMPap7giequBM): a 40px rounded square with a
 a category's icon, Budgets included; each tile centred on its row's text, the tiles of a list in one column, and the
 Categories add line's text in line with the names above it."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -66,3 +67,20 @@ def test_the_categories_add_line_lines_up_with_the_names(signed_in_page: Page, s
     expect(tile).to_have_count(1)
     box = tile.bounding_box()
     assert box and (round(box["width"]), round(box["height"])) == (40, 40)
+
+
+def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_page: Page, spent):
+    """A row says no more than two lines (the owner's choice, 2026-11-29), so every tile sits the same way; the account
+    on the second line has its type's icon, small and on the line's text."""
+    page = signed_in_page
+    page.goto("/transactions")
+    swiggy = page.locator("main").get_by_role("button", name=re.compile("^Swiggy"))
+    expect(swiggy).to_contain_text("Checking · Groceries")
+    heights = page.evaluate(
+        """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t => t.nextElementSibling.children.length)"""
+    )
+    assert heights and all(n <= 2 for n in heights), heights
+    icon = swiggy.locator('[data-icon="landmark"]').bounding_box()
+    line = swiggy.get_by_text("Checking · Groceries").bounding_box()
+    assert icon and line and round(icon["width"]) == 14
+    assert line["y"] <= icon["y"] and icon["y"] + icon["height"] <= line["y"] + line["height"] + 1, (icon, line)

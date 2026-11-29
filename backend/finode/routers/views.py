@@ -63,6 +63,7 @@ from ..schemas.views import (
     GlanceRead,
     HomeView,
     KindRow,
+    LinePartRead,
     LineRead,
     MoveLine,
     OpeningFormView,
@@ -119,6 +120,7 @@ from ..services.schedule import describe
 from ..services.transaction_rows import (
     PAGE_SIZE,
     AccountIndex,
+    LinePart,
     ListFilters,
     RegisterRow,
     TransactionRow,
@@ -144,20 +146,23 @@ def parse_month(month: str, today: date) -> date:
     return min(when, this_month)
 
 
+def parts_read(line: list[LinePart]) -> list[LinePartRead]:
+    return [LinePartRead(text=p.text, joint=p.joint, icon=p.icon) for p in line]
+
+
 def row_read(row: TransactionRow) -> RowRead:
     t = row.transaction
     return RowRead(
         id=t.id,
         date=t.date,
         title=row.title,
-        sub=row.sub,
+        line=parts_read(row.line),
         amount=row.amount,
         kind=row.kind,
         is_system=row.is_system,
         is_opening=row.is_opening,
         related=row.related,
         recurring=row.recurring,
-        by_assistant=row.by_assistant,
         icon=row.icon,
     )
 
@@ -209,7 +214,7 @@ def transactions_view(
                 id=u.transaction_id,
                 date=u.date,
                 title=u.title,
-                sub=u.sub,
+                line=parts_read(u.line),
                 amount=u.amount,
                 income=u.income,
                 icon=u.icon,
@@ -558,7 +563,7 @@ def account_view(
                 id=u.transaction_id,
                 date=u.date,
                 title=u.title,
-                sub=u.sub,
+                line=parts_read(u.line),
                 amount=u.amount,
                 income=u.income,
                 icon=u.icon,
@@ -769,8 +774,8 @@ def todo_view(todo: Todo):
 
 @router.get("/coming-up", response_model=ComingUpView)
 def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories, through: date | None = None):
-    """What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `sub`
-    (where the money comes from and goes), `amount`, `income`, and the `recurring_id` of a rule or the
+    """What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`
+    (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and the `recurring_id` of a rule or the
     `transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one."""
     try:
         found = coming_days(service, accounts, categories, through)
@@ -787,7 +792,7 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
                 rows=[
                     ComingRowRead(
                         title=r.title,
-                        sub=r.sub,
+                        line=parts_read(r.line),
                         amount=r.item.amount,
                         income=r.item.income,
                         recurring_id=r.item.recurring_id,

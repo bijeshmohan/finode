@@ -1,0 +1,7 @@
+/* The account type's or person's icon before a name on a row's second line: small, in the line's own colour, on
+   the line's text so the line can still end in "…". */
+.icon {
+  display: inline-block;
+  margin-right: 0.25rem;
+  vertical-align: -0.15em;
+}

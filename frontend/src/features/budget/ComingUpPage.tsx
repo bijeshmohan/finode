@@ -10,6 +10,7 @@ import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { Row } from "../../components/Row";
+import { RowLine } from "../../components/RowLine";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import list from "../transactions/TransactionList.module.css";
@@ -63,15 +64,7 @@ export function ComingUpPage() {
                         <Row
                           icon={r.icon}
                           title={r.title}
-                          detail={r.sub}
-                          extra={
-                            r.recurring_id && (
-                              <span className={list.via}>
-                                <Icon name="repeat" />
-                                Repeats
-                              </span>
-                            )
-                          }
+                          detail={<RowLine line={r.line} />}
                           figure={formatMoney(r.amount, grouping)}
                           figureTone={r.income ? "in" : "plain"}
                           to={

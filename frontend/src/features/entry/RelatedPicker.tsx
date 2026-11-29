@@ -7,6 +7,7 @@ import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { useGrouping } from "../../app/currency";
 import { Icon } from "../../components/Icon";
+import { lineText } from "../../components/RowLine";
 import { Sheet } from "../../components/Sheet";
 import { formatMoney } from "../../lib/money";
 import type { Row } from "../transactions/queries";
@@ -128,7 +129,7 @@ function RelatedSheet({
               <span>
                 {row.title}
                 <small className={styles.muted}>
-                  {dayMonth(row.date)} {row.date.slice(0, 4)} · {row.sub}
+                  {dayMonth(row.date)} {row.date.slice(0, 4)} · {lineText(row.line)}
                 </small>
               </span>
               <span className={row.kind === "income" ? styles.income : undefined}>

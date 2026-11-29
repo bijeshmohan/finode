@@ -27,7 +27,16 @@ describe("TransactionList", () => {
     renderInApp(
       <TransactionList
         rows={[
-          row({ id: "a", title: "Salary", kind: "income", amount: "50000.00", sub: "Employer → Bank" }),
+          row({
+            id: "a",
+            title: "Salary",
+            kind: "income",
+            amount: "50000.00",
+            line: [
+              { text: "Bank", joint: "", icon: "landmark" },
+              { text: "Salary", joint: " · ", icon: null },
+            ],
+          }),
           row({ id: "b", title: "Rent", amount: "900.00" }),
         ]}
         onOpen={vi.fn()}
@@ -42,8 +51,13 @@ describe("TransactionList", () => {
     renderInApp(
       <TransactionList
         rows={[
-          row({ id: "a", title: "Opening balance", sub: "Bank", ...opening }),
-          row({ id: "b", title: "Opening balance", sub: "Card", ...opening }),
+          row({ id: "a", title: "Opening balance", line: [{ text: "Bank", joint: "", icon: "landmark" }], ...opening }),
+          row({
+            id: "b",
+            title: "Opening balance",
+            line: [{ text: "Card", joint: "", icon: "credit-card" }],
+            ...opening,
+          }),
           row({ id: "c", title: "Swiggy" }),
         ]}
         onOpen={vi.fn()}
@@ -70,14 +84,27 @@ describe("TransactionList", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it("marks what a rule or an assistant added", async () => {
+  it("has two lines: the account with its type's icon, then the category; nothing under them", async () => {
     renderInApp(
       <TransactionList
-        rows={[row({ id: "a", recurring: true }), row({ id: "b", by_assistant: "Added by Claude" })]}
+        rows={[
+          row({
+            id: "a",
+            recurring: true,
+            line: [
+              { text: "HDFC Card (+1)", joint: "", icon: "credit-card" },
+              { text: "Groceries", joint: " · ", icon: null },
+            ],
+          }),
+        ]}
         onOpen={vi.fn()}
       />,
     );
-    expect(await screen.findByText("Recurring")).toBeInTheDocument();
-    expect(screen.getByText("Added by Claude")).toBeInTheDocument();
+    const entry = await screen.findByRole("button", { name: /Swiggy/ });
+    expect(entry).toHaveTextContent("HDFC Card (+1) · Groceries");
+    expect(entry).not.toHaveTextContent("→");
+    expect(entry).not.toHaveTextContent("Recurring");
+    expect(entry.querySelectorAll("[data-icon]")).toHaveLength(2); // the tile's icon and the card's
+    expect(entry.querySelector('[data-icon="credit-card"]')).not.toBeNull();
   });
 });

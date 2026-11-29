@@ -18,13 +18,22 @@ from .transaction import RelatedRef
 Kind = Literal["expense", "income", "transfer"]
 
 
+class LinePartRead(BaseModel):
+    """One piece of a row's second line (services/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
+    " · with "), then the `icon` of the account type or person it names, if any, then `text` ("HDFC Card (+1)")."""
+
+    text: str
+    joint: str
+    icon: str | None
+
+
 class RowRead(BaseModel):
     """One row of a list of transactions (services/transaction_rows.TransactionRow)."""
 
     id: UUID
     date: Date
     title: str
-    sub: str
+    line: list[LinePartRead]
     amount: Decimal
     kind: Kind
     # An opening balance or an adjustment against the system's Opening Balances account.
@@ -33,7 +42,6 @@ class RowRead(BaseModel):
     is_opening: bool
     related: RelatedRef | None
     recurring: bool
-    by_assistant: str | None
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
 
@@ -59,7 +67,7 @@ class UpcomingRead(BaseModel):
     id: UUID
     date: Date
     title: str
-    sub: str
+    line: list[LinePartRead]
     amount: Decimal
     income: bool
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
@@ -303,7 +311,6 @@ class RegisterRowRead(BaseModel):
     date: Date
     title: str
     sub: str
-    posts_on: Date | None
     related: RelatedRef | None
     amount: Decimal
     # Money coming in: green, with "+".
@@ -518,7 +525,7 @@ class TodoView(BaseModel):
 
 class ComingRowRead(BaseModel):
     title: str
-    sub: str
+    line: list[LinePartRead]
     amount: Decimal
     income: bool
     # A rule's occurrence (not recorded yet) or an entry dated ahead: one of the two.

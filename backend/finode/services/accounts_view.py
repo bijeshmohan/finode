@@ -11,12 +11,12 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from ..schemas.account import AccountMonth, CardBill, CardCycle
+from ..schemas.account import AccountMonth, CardBill, CardCycle, RegisterEntry
 from . import cards
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
 from .account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
-from .transaction_rows import RegisterRow, UpcomingItem, account_register_row, is_inflow
+from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
 # An account whose newest entry is older than this says so on its card; a newer one has nothing to add.
 STALE_DAYS = 30
@@ -245,14 +245,20 @@ def account_page(
             money_out=page.money_out,
             next=None if current else following.strftime("%Y-%m"),
         )
+
+    def upcoming_sub(e: RegisterEntry) -> str:
+        """What an entry dated ahead says under its name on the account's page: the other side and the note."""
+        counter = ", ".join(e.counter_accounts) if e.payee else ""
+        note = e.comment or ""
+        return f"{counter} · {note}" if counter and note else counter or note
+
     # What is dated ahead is not history: it waits in its own card, soonest first, and out of the running list.
     upcoming = [
         UpcomingItem(
             e.transaction_id,
             e.date,
             e.payee or ", ".join(e.counter_accounts),
-            (", ".join(e.counter_accounts) if e.payee else "")
-            + (f" · {e.comment}" if e.comment and e.payee else e.comment or ""),
+            [LinePart(sub)] if (sub := upcoming_sub(e)) else [],
             abs(e.change),
             is_inflow(root.account.name, e.change),
             e.icon,

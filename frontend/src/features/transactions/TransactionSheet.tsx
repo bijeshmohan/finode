@@ -178,7 +178,8 @@ function Content({
               ))}
             </div>
           )}
-          {byAgent ? (
+          {/* What the list rows no longer say (two lines at most): who added it and whether it repeats, both. */}
+          {byAgent && (
             <p className={styles.by}>
               <Icon name="robot" />
               <span>
@@ -186,13 +187,12 @@ function Content({
                 {d.changed_by && `${d.added_by ? " · " : ""}last changed by ${d.changed_by}`}
               </span>
             </p>
-          ) : (
-            row.recurring && (
-              <p className={styles.by}>
-                <Icon name="repeat" />
-                <Link to="/recurring">Recurring</Link>
-              </p>
-            )
+          )}
+          {row.recurring && (
+            <p className={styles.by}>
+              <Icon name="repeat" />
+              <Link to="/recurring">Recurring</Link>
+            </p>
           )}
           {d.source && (
             <dl className={styles.facts}>

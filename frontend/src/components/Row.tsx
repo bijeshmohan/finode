@@ -10,9 +10,8 @@ export type FigureTone = "in" | "out" | "plain";
 
 interface RowProps {
   title: ReactNode;
+  /** The quiet second line; a row has two lines at most, so every row's icon tile sits the same way. */
   detail?: ReactNode;
-  /** Quiet markers under the second line (Recurring, Added by an assistant). */
-  extra?: ReactNode;
   figure?: ReactNode;
   figureTone?: FigureTone;
   /** The figure draws its own "+" (one with a second line under the amount puts it on the amount, not beside both). */
@@ -26,7 +25,6 @@ interface RowProps {
 export function Row({
   title,
   detail,
-  extra,
   figure,
   figureTone = "plain",
   signInFigure = false,
@@ -41,7 +39,6 @@ export function Row({
       <span className={styles.main}>
         <span className={styles.title}>{title}</span>
         {detail !== undefined && <span className={styles.sub}>{detail}</span>}
-        {extra}
       </span>
       {figure !== undefined && (
         <span className={`${styles.figure} ${toneClass}`.trim()}>

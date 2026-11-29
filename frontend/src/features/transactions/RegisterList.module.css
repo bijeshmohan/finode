@@ -1,5 +1,4 @@
-/* An account's or a category's entries: the running balance
-   sits small under the figure, and a line that posts on another day says so. */
+/* An account's or a category's entries: the running balance sits small under the figure. */
 /* The "+" of money coming in is part of the amount's line, so it stays beside the amount however wide the balance
    under it is (an amount drawn apart from it sat at the balance's left edge). */
 .amount {
@@ -10,15 +9,4 @@
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--muted);
-}
-.posts {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-.posts :global(.icon) {
-  width: 0.8rem;
-  height: 0.8rem;
 }

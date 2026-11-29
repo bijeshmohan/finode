@@ -8,18 +8,18 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ..schemas.coming_up import ComingUpItem, ComingUpLine, ComingUpRead
+from ..schemas.coming_up import ComingUpItem, ComingUpRead
 from .account import AccountService
 from .category import CategoryService
 from .coming_up import ComingUpService
-from .transaction_rows import AccountIndex
+from .transaction_rows import AccountIndex, LinePart, row_line
 
 
 @dataclass
 class ComingRow:
     item: ComingUpItem
     title: str
-    sub: str
+    line: list[LinePart]
     # The icon the row leads with (services/row_icon.py).
     icon: str = "arrow-left-right"
 
@@ -44,20 +44,12 @@ def coming_days(
     data = service.view(through)
     index = AccountIndex.build(accounts.list(), categories.list(include_closed=True))
 
-    def names(lines: list[ComingUpLine]) -> list[str]:
-        found: list[str] = []
-        for line in lines:
-            name = index.line_name(line)
-            if name not in found:
-                found.append(name)
-        return found
-
     def row(item: ComingUpItem) -> ComingRow:
-        debits, credits = names(item.debits), names(item.credits)
+        unnamed, line = row_line(index, list(item.debits), list(item.credits), payee=bool(item.payee))
         return ComingRow(
             item=item,
-            title=item.payee or ", ".join(debits),
-            sub=f"{', '.join(credits)} → {', '.join(debits)}" if item.payee else ", ".join(credits),
+            title=item.payee or unnamed,
+            line=line,
             icon=index.icon([*item.debits, *item.credits], [line.account_id for line in item.debits]),
         )
 

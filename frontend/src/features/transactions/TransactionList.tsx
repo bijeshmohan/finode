@@ -4,6 +4,7 @@ import { useToday } from "../../app/session";
 import { useGrouping } from "../../app/currency";
 import { Icon } from "../../components/Icon";
 import { Row as ListRow } from "../../components/Row";
+import { RowLine } from "../../components/RowLine";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import type { DayTotal, Row } from "./queries";
@@ -29,23 +30,7 @@ function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: s
             {row.related && <RelatedPill related={row.related} today={today} onOpen={onOpen} />}
           </span>
         }
-        detail={row.sub}
-        extra={
-          <>
-            {row.recurring && (
-              <span className={styles.via}>
-                <Icon name="repeat" />
-                Recurring
-              </span>
-            )}
-            {row.by_assistant && (
-              <span className={styles.via}>
-                <Icon name="robot" />
-                {row.by_assistant}
-              </span>
-            )}
-          </>
-        }
+        detail={<RowLine line={row.line} />}
         figure={formatMoney(row.amount, grouping)}
         figureTone={row.kind === "income" ? "in" : "plain"}
         onClick={() => {
