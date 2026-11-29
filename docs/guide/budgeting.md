@@ -20,7 +20,7 @@ The page opens with one figure: **Ready to assign** (tap the **i** beside it for
 
 Tap the **i** beside the figure (on the Budgets page, and on Home's *Left to spend*) to see how it is worked out with your own numbers: for example, money in your accounts, minus what is set aside for card bills, minus what is left in your categories, minus what you assigned to later months.
 
-<img src="img/budget.png" alt="The Budgets page: Ready to assign, and the categories ranked with a bar and a tick for today" width="300">
+<img src="img/budget.png" alt="The Budgets page: Ready to assign, and the categories ranked with what is left in each" width="300">
 
 ## A worked example
 
@@ -34,13 +34,13 @@ You have ₹50,000 in your bank account, and no budget yet.
 ## The warnings
 
 - **Amber "Over-assigned by X"** (under the figure): you assigned more than you have. Ready to assign shows ₹0.00. Lower an assignment.
-- **Red "Overspent by X"**: you spent more than there was to spend across *all* categories together. A single overspent category is not a warning; its own bar shows it in red.
+- **Red "Overspent by X"**: you spent more than there was to spend across *all* categories together. A single overspent category is not a warning; its own row says "overspent" in red.
 - **Overspending carries a cost**: an overspent category starts next month at zero and the deficit is taken out of Ready to assign from then on. Cover it by moving money from another category.
 
 ## Using the page
 
 - Use the arrows around the month at the top (**‹ Oct 2026 ›**) to look at the next or previous month, including future ones, or tap the month itself to pick any month and year.
-- The list is ranked, **biggest budget first**. Each row has a bar showing how much is spent, with a small **notch marking how far through the month today is**: a bar ahead of the tick means you are spending faster than the month passes.
+- The list is ranked, **biggest budget first**. Each row says how much of its budget is spent ("29% spent"), or "all spent" or "overspent".
 - Every category is one row. Tapping it opens a **sheet** with **Assigned this month** (type the amount and **Save**), what was **Spent**, and **Move money** to another category.
 
 <img src="img/budget-sheet.png" alt="The category sheet: Assigned this month, Spent, Save, Move money" width="300">

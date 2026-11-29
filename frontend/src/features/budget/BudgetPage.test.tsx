@@ -77,6 +77,21 @@ describe("the Budgets list", () => {
     expect(screen.queryByRole("link", { name: /Food/ })).not.toBeInTheDocument();
   });
 
+  it("says how much is spent in words, with no bar under the row", async () => {
+    open(
+      budget({
+        rows: [
+          row({ of: "6000.00", percent: 29 }),
+          row({ category_id: ids.food, name: "Food", of: "3000.00", percent: 0 }),
+        ],
+      }),
+    );
+    const rent = await screen.findByRole("button", { name: /Rent/ });
+    expect(rent).toHaveTextContent("of 6,000.00 · 29% spent");
+    expect(screen.getByRole("button", { name: /Food/ })).toHaveTextContent("of 3,000.00 · nothing spent");
+    expect(rent.querySelector("i")).toBeNull();
+  });
+
   it("a budget below zero (money moved out) opens as it is, and Save keeps it", async () => {
     const { fetch } = open(budget({ rows: [row({ assigned: "-100.00" })] }), {
       [`/api/budget/categories/${ids.rent}`]: [200, {}],

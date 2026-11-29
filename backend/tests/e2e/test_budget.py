@@ -75,38 +75,25 @@ def test_a_card_the_budget_includes_is_in_the_sum(signed_in_page: Page, api: Api
     expect(panel).to_contain_text("380.00"), "the sum stays open and follows"
 
 
-def test_the_rows_have_no_notch_under_their_bars(signed_in_page: Page, api: Api, books):
+def test_rows_say_what_is_spent_in_words_with_no_bar(signed_in_page: Page, api: Api, books):
+    """No bar under a Budgets row (option C of https://claude.ai/artifact/RNZteb9eYtF85nMECLVnyo, the owner's choice
+    for now, 2026-11-29): its quiet line says the share, and the tile sits in the middle of the row."""
     page = signed_in_page
-    api.post("/categories/", name="Dining", kind="spending", icon="tag")
-    api.post("/categories/", name="Delivery", kind="spending", icon="tag")
-    page.goto("/budget")
-    expect(category(page, "Rent")).to_be_visible()
-    assert page.locator("main").evaluate(
-        "m => [...m.querySelectorAll('i')].every(i => i.parentElement.querySelectorAll('b').length === 0)"
-    ), "no tick on the rows' bars"
-
-
-def test_every_bar_runs_the_full_width_of_its_row(signed_in_page: Page, api: Api, books):
-    page = signed_in_page
-    api.post("/categories/", name="Dining", kind="spending", icon="tag")
-    api.post("/categories/", name="Delivery", kind="spending", icon="tag")
     api.put(f"/budget/categories/{books['rent']['id']}", amount="900")
+    api.put(f"/budget/categories/{books['food']['id']}", amount="1000")
+    api.post("/transactions/", postings=[leg(books["food"], "debit", "290"), leg(books["checking"], "credit", "290")])
     for width in (390, 1100):
         page.set_viewport_size({"width": width, "height": 800})
         page.goto("/budget")
-        expect(category(page, "Rent")).to_be_visible()
-        rows = page.locator("main button:has(> span[aria-hidden='true'])")
-        # The bar runs from where the name starts (after the category's icon) to the row's right edge.
-        edges = rows.evaluate_all(
+        expect(category(page, "Groceries")).to_contain_text("of 1,000.00 · 29% spent")
+        expect(category(page, "Rent")).to_contain_text("of 900.00 · nothing spent")
+        assert page.locator("main").evaluate("m => m.querySelectorAll('button i').length") == 0, "no bar"
+        middles = page.locator("main button:has([data-icon-tile])").evaluate_all(
             "els => els.map(e => { const r = e.getBoundingClientRect();"
-            " const bar = e.querySelector(':scope > span[aria-hidden]').getBoundingClientRect();"
-            " const name = e.querySelector(':scope > span:nth-child(2)').getBoundingClientRect();"
-            " return [Math.round(r.right), Math.round(bar.right), Math.round(name.left), Math.round(bar.left)]; })"
+            " const t = e.querySelector('[data-icon-tile]').getBoundingClientRect();"
+            " return Math.abs((t.top + t.height / 2) - (r.top + r.height / 2)); })"
         )
-        assert len(edges) >= 4, edges  # every category is a row, Dining and Delivery included
-        assert all(row == bar_right and name == bar_left for row, bar_right, name, bar_left in edges), (
-            f"at {width}px: {edges}"
-        )
+        assert middles and all(m < 2 for m in middles), f"at {width}px: {middles}"
 
 
 def test_names_and_amounts_line_up(signed_in_page: Page, api: Api, books):
@@ -116,7 +103,7 @@ def test_names_and_amounts_line_up(signed_in_page: Page, api: Api, books):
     api.put(f"/budget/categories/{delivery['id']}", amount="100")
     page.goto("/budget")
     expect(category(page, "Rent")).to_be_visible()
-    rows = page.locator("main button:has(> span[aria-hidden='true'])")
+    rows = page.locator("main button:has(> [data-icon-tile])")
     lefts = rows.evaluate_all("els => els.map(e => Math.round(e.firstElementChild.getBoundingClientRect().left))")
     rights = rows.evaluate_all("els => els.map(e => Math.round(e.children[1].getBoundingClientRect().right))")
     assert len(lefts) >= 2 and len(set(lefts)) == 1, lefts

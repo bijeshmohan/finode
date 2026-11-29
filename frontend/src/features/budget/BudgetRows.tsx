@@ -1,5 +1,7 @@
-// The rows of a budget: a category with what is left, one quiet line ("of 25,000.00 · all spent") and a bar under
-// both. How each reads is the server's (services/budget_view). A row opens the sheet where its amount is set.
+// The rows of a budget: a category with what is left and one quiet line ("of 6,000.00 · 29% spent"), with no bar
+// under them (option C of https://claude.ai/artifact/RNZteb9eYtF85nMECLVnyo, the owner's choice for now, 2026-11-29:
+// a bar beside the icon tiles drew a second line under each row). How each reads is the server's
+// (services/budget_view). A row opens the sheet where its amount is set.
 import type { ReactNode } from "react";
 
 import { useGrouping } from "../../app/currency";
@@ -7,6 +9,11 @@ import { CategoryIconTile } from "../../components/CategoryIcon";
 import { formatMoney } from "../../lib/money";
 import styles from "./Budget.module.css";
 import type { BudgetRow } from "./queries";
+
+/** How much of the budget is spent, in words: "29% spent", or "nothing spent". */
+function spentShare(percent: number): string {
+  return percent > 0 ? `${String(percent)}% spent` : "nothing spent";
+}
 
 function Inside({ row }: { row: BudgetRow }) {
   const grouping = useGrouping();
@@ -25,14 +32,12 @@ function Inside({ row }: { row: BudgetRow }) {
             </>
           )}
           {row.state === "all_spent" && " · all spent"}
+          {row.of !== null && row.state !== "overspent" && row.state !== "all_spent" && ` · ${spentShare(row.percent)}`}
           {row.hint && ` · ${row.hint}`}
         </span>
       </span>
       <span className={styles.amount}>
         <span className={negative ? styles.negative : undefined}>{formatMoney(row.available, grouping)}</span>
-      </span>
-      <span className={row.over ? `${styles.bar} ${styles.over}` : styles.bar} aria-hidden="true">
-        <i style={{ width: `${String(row.percent)}%` }} />
       </span>
     </>
   );
