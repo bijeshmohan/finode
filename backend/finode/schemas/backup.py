@@ -1,0 +1,248 @@
+"""The full-backup file: everything a user has recorded, in one JSON document (see services/backup.py)."""
+
+from datetime import date as Date
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import AliasChoices, BaseModel, Field
+
+from ..models.transaction import PostingSide
+from .account import AccountType, BillRounding
+from .day import Day
+
+FORMAT = "finode-backup"
+VERSION = 8
+# Files of version 1 (before finode kept one currency) are still read; what they carry beyond that is below.
+# Before version 5 a category was an Income or Expenses account: a restore turns those accounts into categories.
+# Version 6 adds contacts.
+# Version 7: accounts sit straight under their roots with a type (no type accounts), categories are one flat list; a
+# restore flattens an older file (services/cash_flow.py, services/flatten.py).
+READS = (1, 2, 3, 4, 5, 6, 7, 8)
+
+
+class BackupProfile(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
+    default_currency: str
+    # The four account types in the person's order (files from before have none: the starting order).
+    account_type_order: list[str] | None = None
+
+
+class BackupAccount(BaseModel):
+    id: UUID
+    parent_id: UUID | None = None
+    name: str
+    details: str | None = None
+    # Version 1 only: what the account held. Read to check it is the profile's currency, never written.
+    commodity: str | None = Field(default=None, exclude=True)
+    # Files from before the four types: whether the account was part of the budget. Read (a restore converts such a
+    # file, see services/cash_flow.py), never written: every account of a type is in the budget.
+    on_budget: bool | None = Field(default=None, exclude=True)
+    closed_on: Day | None = None
+    # A card's or loan's bill days (files from before have none).
+    statement_day: int | None = Field(default=None, ge=1, le=31)
+    due_day: int | None = Field(default=None, ge=1, le=31)
+    bill_rounding: BillRounding = "none"
+    payment_category_id: UUID | None = Field(
+        default=None, exclude=True
+    )  # a setting that was removed: read, never written
+    # Whether the account is pinned to the top of the Accounts page (older files may carry it too, or leave it out).
+    pinned: bool = False
+    # Which of the four types the account is (null for a root, Opening Balances, a person's "Due from"/"Due to").
+    type: AccountType | None = None
+    # Files from before version 7: set on the four types' own groups (and, earlier still, on Investments and Loans).
+    # Read (a restore flattens such a file), never written: there are no type accounts any more.
+    system_key: str | None = Field(default=None, exclude=True)
+    # Files from before the four types: a group's choice for the accounts made in it. Read, never written.
+    new_accounts_in_budget: bool | None = Field(default=None, exclude=True)
+    # Version 4 only: the built-in key of the category this Income or Expenses account stood for.
+    category_key: str | None = Field(default=None, exclude=True)
+
+
+class BackupCategory(BaseModel):
+    """Version 5: what money was for (Groceries, EMI, Salary). Categories are one flat list (version 7)."""
+
+    id: UUID
+    name: str
+    kind: str
+    # Files from before version 7: the group a category was in. Read (a restore flattens such a file), never written.
+    parent_id: UUID | None = Field(default=None, exclude=True)
+    details: str | None = None
+    closed_on: Day | None = None
+    # "uncategorised.spending" / "uncategorised.earning" on the built-in ones.
+    system_key: str | None = None
+    # Version 8: one of finode's category icons. An older file's categories restore with the generic tag.
+    icon: str | None = None
+
+
+class BackupPosting(BaseModel):
+    account: UUID
+    side: PostingSide
+    amount: Decimal
+    # What the line was for: a category of the file. Before version 5 this was the id of an Income or Expenses
+    # account (the same id the category got), and a line to one of those had none: a restore sorts it out.
+    category: UUID | None = None
+    # The day the account posts the line, when not the entry's own date (files from before have none).
+    posted_on: Day | None = None
+    # Version 1 only: the worth in the transaction's currency; must equal the amount.
+    value: Decimal | None = Field(default=None, exclude=True)
+
+
+class BackupTransaction(BaseModel):
+    id: UUID
+    date: Day
+    payee: str | None = None
+    comment: str | None = None
+    # Version 1 only: the transaction's currency; must be the profile's.
+    currency: str | None = Field(default=None, exclude=True)
+    created_via: str | None = None
+    updated_via: str | None = None
+    recurring_id: UUID | None = None
+    recurring_date: Day | None = None
+    related_id: UUID | None = None
+    # The entry's tags. A file before version 3 has none: its notes carry #words, which a restore turns into tags.
+    tags: list[str] = Field(default_factory=list)
+    source: str | None = None
+    external_id: str | None = None
+    source_url: str | None = None
+    postings: list[BackupPosting]
+
+
+class BackupRecurringPosting(BaseModel):
+    account: UUID
+    side: PostingSide
+    amount: Decimal
+    category: UUID | None = None
+    value: Decimal | None = Field(default=None, exclude=True)
+
+
+class BackupRecurring(BaseModel):
+    id: UUID
+    from_account: UUID | None = None
+    to_account: UUID | None = None
+    amount: Decimal | None = None
+    category: UUID | None = None
+    received_amount: Decimal | None = Field(default=None, exclude=True)
+    currency: str | None = Field(default=None, exclude=True)
+    postings: list[BackupRecurringPosting] = []
+    payee: str | None = None
+    comment: str | None = None
+    # The tags every entry the rule records gets (a file from before has none).
+    tags: list[str] = []
+    frequency: str
+    every: int = 1
+    start_date: Day
+    end_date: Day | None = None
+    next_date: Day
+    last_date: Day | None = None
+    skipped_date: Day | None = None
+    active: bool = True
+    last_error: str | None = None
+
+
+class BackupAllocation(BaseModel):
+    month: Day
+    # The category the money was assigned to (called `account_id` before version 5).
+    category_id: UUID = Field(validation_alias=AliasChoices("category_id", "account_id"))
+    amount: Decimal
+
+
+class BackupContact(BaseModel):
+    id: UUID
+    name: str
+    email: str | None = None
+    phone: str | None = None
+    notes: str | None = None
+    archived_at: datetime | None = None
+    # The ids of its "Due from" and "Due to" accounts, which are in the file's accounts.
+    receivable_account: UUID
+    payable_account: UUID
+
+
+class BackupPartyTransaction(BaseModel):
+    contact: UUID
+    transaction: UUID
+    purpose: str
+    direction: str
+
+
+class BackupObligation(BaseModel):
+    id: UUID
+    contact: UUID
+    # The entry that made it (a loan, a shared expense...).
+    transaction: UUID
+    source_type: str
+    direction: str
+    amount: Decimal
+
+
+class BackupSettlement(BaseModel):
+    obligation: UUID
+    # The entry that cleared (part of) it.
+    transaction: UUID
+    amount: Decimal
+
+
+class BackupShare(BaseModel):
+    contact: UUID | None = None
+    is_self: bool = False
+    share_amount: Decimal
+    share_value: Decimal | None = None
+
+
+class BackupContribution(BaseModel):
+    contact: UUID | None = None
+    is_self: bool = False
+    account: UUID | None = None
+    amount: Decimal
+
+
+class BackupSharedExpense(BaseModel):
+    id: UUID
+    # The entry, once confirmed; a draft has none.
+    transaction: UUID | None = None
+    description: str
+    date: Day
+    total_amount: Decimal
+    category: UUID | None = None
+    split_method: str
+    status: str
+    shares: list[BackupShare] = []
+    contributions: list[BackupContribution] = []
+
+
+class BackupFile(BaseModel):
+    format: str
+    version: int
+    exported_at: datetime | None = None
+    profile: BackupProfile
+    # Version 1 only: own assets and prices, which finode no longer keeps (a file that has any is refused).
+    commodities: list[dict] = Field(default=[], exclude=True)
+    prices: list[dict] = Field(default=[], exclude=True)
+    accounts: list[BackupAccount]
+    categories: list[BackupCategory] = []
+    contacts: list[BackupContact] = []
+    party_transactions: list[BackupPartyTransaction] = []
+    obligations: list[BackupObligation] = []
+    settlements: list[BackupSettlement] = []
+    shared_expenses: list[BackupSharedExpense] = []
+    transactions: list[BackupTransaction] = []
+    recurring: list[BackupRecurring] = []
+    allocations: list[BackupAllocation] = []
+
+
+class RestoreSummary(BaseModel):
+    """What a restore will do (or did); errors mean nothing is saved."""
+
+    errors: list[str] = Field(default_factory=list)
+    accounts: int = 0
+    categories: int = 0
+    contacts: int = 0
+    shared_expenses: int = 0
+    transactions: int = 0
+    recurring: int = 0
+    allocations: int = 0
+    tags: int = 0
+    date_from: Date | None = None
+    date_to: Date | None = None

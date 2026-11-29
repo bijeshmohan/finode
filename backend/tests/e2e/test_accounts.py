@@ -1,0 +1,443 @@
+"""The React app's Accounts page and an account's page in a browser (ports of test_accounts_page.py,
+test_account_info.py, test_card_bills.py and test_fixed_parents.py)."""
+
+import re
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from playwright.sync_api import Page, expect
+
+from finode.clock import local_today
+from finode.models.account import Account
+from finode.services import cards as card_dates
+
+from ..books import leg
+from .conftest import Api
+
+
+def cards(page: Page) -> list[str]:
+    """The names on the account rows that are shown."""
+    return page.locator("main section li a[href^='/accounts/']:not([href*='new'])").evaluate_all(
+        "els => els.map(e => e.querySelector('[class*=title]').firstChild.textContent)"
+    )
+
+
+def kind(page: Page, name: str):
+    return page.locator("main section").filter(has=page.get_by_role("heading", name=name, exact=True))
+
+
+def nested(api: Api, books):
+    """Two Prepaid Wallets and a Cash account beside the books' Bank Accounts and card."""
+    api.post("/accounts/", name="HDFC", type="assets.wallet", balance="100")
+    api.post("/accounts/", name="SBI", type="assets.wallet", balance="50")
+    api.post("/accounts/", name="Rainy", type="assets.cash")
+
+
+def test_every_kind_is_a_list_under_its_heading(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    nested(api, books)
+    page.goto("/accounts")
+    expect(kind(page, "Prepaid Wallet")).not_to_contain_text("accounts")  # the list shows how many
+    assert {"HDFC", "SBI", "Rainy", "Checking", "Cash"} <= set(cards(page))
+    assert "Opening Balances" not in cards(page), "Equity is not listed"
+    assert page.locator("main details").count() == 0, "nothing folds"
+    expect(page.locator("main h2")).to_have_text(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"])
+
+
+def test_nothing_scrolls_sideways_however_many_accounts_a_kind_holds(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-11-24): every account shows in its kind's list, and nothing on the page scrolls
+    sideways, on a phone or a desktop."""
+    page = signed_in_page
+    for number in range(8):
+        api.post("/accounts/", name=f"Wallet {number}", type="assets.wallet")
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        page.goto("/accounts")
+        wallets = kind(page, "Prepaid Wallet")
+        for number in range(8):
+            expect(wallets.get_by_role("link", name=re.compile(f"^Wallet {number}"))).to_be_visible()
+        assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+        sideways = page.locator("main *").evaluate_all(
+            "els => els.filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'"
+            " && getComputedStyle(e).overflowX !== 'hidden' && getComputedStyle(e).overflowX !== 'clip').length"
+        )
+        assert sideways == 0, f"{sideways} parts scroll sideways at {width}px"
+        rows = wallets.locator("li a[href^='/accounts/']:not([href*='new'])")
+        assert rows.evaluate_all("els => els.every(e => e.getBoundingClientRect().right <= innerWidth)")
+
+
+def test_the_kinds_have_room_between_them_and_a_heading_larger_than_an_accounts_name(
+    signed_in_page: Page, api: Api, books
+):
+    page = signed_in_page
+    nested(api, books)
+    page.goto("/accounts")
+    expect(kind(page, "Prepaid Wallet")).to_be_visible()
+    size = page.locator("main h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+    name = kind(page, "Prepaid Wallet").get_by_role("link", name=re.compile("HDFC")).locator("span").first
+    assert size > name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") + 2
+    gaps = page.locator("main section").evaluate_all(
+        "els => els.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom))"
+    )
+    assert gaps and min(gaps) >= 36, f"space between kinds: {gaps}"
+
+
+def test_a_row_opens_the_account(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    nested(api, books)
+    page.goto("/accounts")
+    kind(page, "Prepaid Wallet").get_by_role("link", name=re.compile("HDFC")).click()
+    page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
+    expect(page.get_by_role("heading", level=1, name="HDFC")).to_be_visible()
+
+
+def test_every_open_account_shows_and_only_closed_ones_are_tucked_away(signed_in_page: Page, api: Api, books, session):
+    page = signed_in_page
+    old = api.post("/accounts/", name="Old Wallet", parent_id=books["roots"]["Assets"])
+    closed = api.post("/accounts/", name="Old Card", parent_id=books["roots"]["Liabilities"])
+    api.post(f"/accounts/{closed['id']}/close")
+    table = Account.__table__
+    session.exec(
+        table.update().where(table.c.id == UUID(old["id"])).values(created=datetime.now(UTC) - timedelta(days=30))
+    )
+    session.commit()
+    page.goto("/accounts")
+    expect(page.get_by_role("link", name=re.compile("Old Wallet"))).to_be_visible()
+    assert "Old Card" not in cards(page)
+    page.get_by_role("button", name="Load more").click()
+    expect(page.get_by_role("link", name=re.compile("Old Card"))).to_contain_text("closed")
+    expect(page.get_by_role("button", name="Load more")).to_have_count(0)
+
+
+def test_closing_an_account_from_its_page(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto(f"/accounts/{books['cash']['id']}")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_label("More actions").click()
+    page.get_by_role("button", name="Close account").click()
+    page.wait_for_url(re.compile(r"/accounts$"))
+    expect(page.get_by_text("Account closed")).to_be_visible()
+    expect(page.get_by_role("link", name=re.compile("Checking"))).to_be_visible()
+    assert "Cash" not in cards(page)
+    page.get_by_role("button", name="Load more").click()
+    expect(page.get_by_role("link", name=re.compile("^Cash closed"))).to_be_visible()
+
+
+def test_the_rows_of_every_list_are_the_same_width(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    nested(api, books)
+    page.goto("/accounts")
+    expect(kind(page, "Prepaid Wallet")).to_be_visible()
+    widths = page.locator("main section li a[href^='/accounts/']").evaluate_all(
+        "els => els.map(e => Math.round(e.getBoundingClientRect().width))"
+    )
+    assert len(widths) >= 4 and len(set(widths)) == 1, widths
+
+
+def test_edit_on_an_account_is_in_its_menu(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto(f"/accounts/{books['checking']['id']}")
+    page.get_by_label("More actions").click()
+    expect(page.get_by_role("link", name="Edit", exact=True)).to_have_attribute(
+        "href", f"/accounts/{books['checking']['id']}/edit"
+    )
+
+
+def test_load_more_loads_the_next_chunk_in_place(signed_in_page: Page, api: Api, books):
+    """A busy month: its entries come a chunk at a time (an account's page shows one month)."""
+    page = signed_in_page
+    last_month = local_today().replace(day=1) - timedelta(days=1)
+    for i in range(70):
+        api.post(
+            "/transactions/",
+            payee=f"Shop {i:02d}",
+            date=str(last_month.replace(day=28 - i % 28)),
+            postings=[leg(books["food"], "debit", "5"), leg(books["checking"], "credit", "5")],
+        )
+    page.goto(f"/accounts/{books['checking']['id']}?month={last_month.strftime('%Y-%m')}")
+    rows = page.get_by_role("button", name=re.compile(r"^Shop \d\d"))
+    expect(rows.first).to_be_visible()
+    first = rows.count()
+    assert 25 <= first <= 35, first
+    expect(page.get_by_text("Shop 69")).to_have_count(0)
+    page.get_by_role("button", name="Load more").click()
+    expect(rows).not_to_have_count(first)
+    page.get_by_role("button", name="Load more").click()
+    expect(page.get_by_role("button", name="Load more")).to_have_count(0)
+    expect(page.get_by_text("Shop 69")).to_be_visible()
+    assert rows.count() == 70, "every entry once"
+
+
+def test_going_back_from_an_account_lands_on_the_accounts_page(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    api.post("/accounts/", name="Visa Gold", type="liabilities.cards", balance="50")
+    page.goto("/accounts")
+    page.get_by_role("link", name=re.compile("Visa Gold")).click()
+    page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
+    expect(page.locator("header p").first).to_have_text("Credit Card")
+    page.locator("main").get_by_role("link", name="Accounts").click()
+    page.wait_for_url(re.compile(r"/accounts$"))
+
+
+def test_saving_an_entry_started_from_an_accounts_page_comes_back_to_it(signed_in_page: Page, books):
+    page = signed_in_page
+    account = books["checking"]["id"]
+    page.goto(f"/accounts/{account}")
+    expect(page.get_by_role("heading", level=1, name="Checking")).to_be_visible()
+    page.get_by_role("navigation", name="Tab bar").get_by_role("link", name="New transaction").click()
+    page.wait_for_url(re.compile(r"/transactions/new"))
+    page.get_by_label("Amount", exact=True).fill("75")
+    page.get_by_role("button", name=re.compile("^Spent on")).click()
+    page.get_by_role("dialog", name="Spent on").get_by_role("button", name=re.compile("Groceries")).first.click()
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.wait_for_url(re.compile(rf"/accounts/{account}$"))
+    expect(page.get_by_role("button", name=re.compile("Groceries")).first).to_be_visible()
+
+
+def test_editing_an_entry_from_an_accounts_page_comes_back_to_it(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    account = books["checking"]["id"]
+    api.post(
+        "/transactions/",
+        payee="Corner shop",
+        date=str(local_today()),
+        postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
+    )
+    page.goto(f"/accounts/{account}")
+    page.get_by_role("button", name=re.compile("^Corner shop")).click()
+    page.get_by_role("dialog").get_by_role("link", name="Edit", exact=True).click()
+    page.wait_for_url(re.compile(r"/transactions/.+/edit\?back="))
+    page.get_by_label("Amount", exact=True).fill("45")
+    page.get_by_role("button", name="Save changes", exact=True).click()
+    page.wait_for_url(re.compile(rf"/accounts/{account}$"))
+    expect(page.get_by_role("dialog")).to_have_count(0)
+
+
+def test_the_pin_button_lists_the_account_in_a_pinned_row_at_the_top(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    nested(api, books)
+    hdfc = next(a for a in api.get("/accounts/") if a["name"] == "HDFC")
+    page.goto(f"/accounts/{hdfc['id']}")
+    page.get_by_role("button", name="Pin to top").click()
+    expect(page.get_by_role("button", name="Unpin")).to_be_visible()
+    page.goto("/accounts")
+    expect(page.locator("main h2").first).to_have_text("Pinned")
+    kind(page, "Pinned").get_by_role("link", name=re.compile("HDFC")).click()
+    page.get_by_role("button", name="Unpin").click()
+    expect(page.get_by_role("button", name="Pin to top")).to_be_visible()
+    page.goto("/accounts")
+    expect(page.locator("main h2").first).not_to_have_text("Pinned")
+
+
+def test_the_description_opens_from_the_i_and_gives_way_to_the_menu(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    checking = books["checking"]
+    response = page.request.patch(
+        f"/api/accounts/{checking['id']}", data={"details": "The salary account"}, headers=api.headers
+    )
+    assert response.ok, response.text()
+    page.goto(f"/accounts/{checking['id']}")
+    note = page.get_by_text("The salary account")
+    expect(note).to_be_hidden()
+    page.get_by_label("About Checking").click()
+    expect(note).to_be_visible()
+    page.get_by_label("More actions").click()
+    expect(note).to_be_hidden()
+    expect(page.get_by_role("button", name="Close account")).to_be_visible()
+    page.get_by_label("About Checking").click()
+    expect(note).to_be_visible()
+    expect(page.get_by_role("button", name="Close account")).to_be_hidden()
+
+
+def test_no_description_means_no_i(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto(f"/accounts/{books['cash']['id']}")
+    expect(page.get_by_role("heading", level=1, name="Cash")).to_be_visible()
+    expect(page.get_by_label("About Cash")).to_have_count(0)
+
+
+def test_pay_bill_opens_the_form_with_the_card_and_the_amount(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    card = api.post("/accounts/", name="Amex", parent_id=books["roots"]["Liabilities"], statement_day=1, due_day=20)
+    api.post(
+        "/transactions/",
+        payee="Flights",
+        date=str(local_today() - timedelta(days=75)),
+        postings=[leg(books["food"], "debit", "1250"), leg(card, "credit", "1250")],
+    )
+    page.goto(f"/accounts/{card['id']}")
+    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("1,250.00")
+    page.get_by_role("link", name="Pay bill").click()
+    page.wait_for_url(re.compile(r"/transactions/new"))
+    expect(page.get_by_label("Amount", exact=True)).to_have_value("1,250.00")
+    expect(page.get_by_role("button", name=re.compile("^To(?! do)"))).to_contain_text("Amex")
+
+
+def test_an_empty_page_shows_the_four_types(signed_in_page: Page):
+    page = signed_in_page
+    page.goto("/accounts")
+    expect(page.locator("main h2")).to_have_text(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"])
+
+
+def test_one_add_button_by_the_title_and_none_in_the_lists(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-11-28, option C): an add line under every list was tapped by accident, so one + sits
+    beside the title, away from the rows, and the form asks for the type."""
+    page = signed_in_page
+    nested(api, books)
+    page.goto("/accounts")
+    expect(page.locator("main h2").first).to_be_visible()
+    assert page.locator("main section").get_by_role("link", name=re.compile("^Add")).count() == 0
+    add = page.locator("main").get_by_role("link", name="Add account")
+    expect(add).to_have_count(1)
+    head = page.get_by_role("heading", level=1, name="Accounts").bounding_box()
+    box = add.bounding_box()
+    assert head and box and abs((box["y"] + box["height"] / 2) - (head["y"] + head["height"] / 2)) < 8, (
+        "beside the title"
+    )
+    assert box["width"] >= 44 and box["height"] >= 44, f"a full tap target: {box}"
+    add.click()
+    page.wait_for_url(re.compile(r"/accounts/new$"))
+    for name in ("Bank Account", "Cash", "Credit Card", "Prepaid Wallet"):
+        expect(page.get_by_role("radio", name=name)).to_have_attribute("aria-checked", "false")
+
+
+# ---- the account form ----------------------------------------------------------------------------------
+
+
+def chip(page: Page, name: str):
+    return page.get_by_role("radiogroup", name="Kind of account").get_by_role("radio", name=name, exact=True)
+
+
+def test_the_days_are_asked_only_for_a_credit_card(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto("/accounts/new")
+    days = page.get_by_label("Statement day")
+    expect(chip(page, "Credit Card")).to_be_visible()
+    expect(days).to_have_count(0)
+    chip(page, "Credit Card").click()
+    expect(days).to_be_visible()
+    chip(page, "Bank Account").click()
+    expect(days).to_have_count(0)
+    chip(page, "Credit Card").click()
+    page.get_by_label("Name").fill("Amex")
+    page.get_by_label("Statement day").fill("10")
+    page.get_by_label("Payment due day").fill("28")
+    page.get_by_role("button", name="Add account").click()
+    page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
+    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("Statement on")
+
+
+def test_a_new_account_without_a_kind_is_told_to_choose_one(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto("/accounts/new")
+    page.get_by_label("Name").fill("Nowhere")
+    page.get_by_role("button", name="Add account").click()
+    expect(page.get_by_role("alert")).to_contain_text("kind")
+
+
+# The gap between a figure's "+" and its amount, in px: the "+" text node's right edge to the amount's left edge.
+PLUS_GAP = """row => {
+  const figure = row.querySelector('[class*=figure]');
+  const walker = document.createTreeWalker(figure, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+  const plus = nodes.findIndex(n => n.textContent.trim() === '+');
+  const rect = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+  return rect(nodes[plus + 1]).left - rect(nodes[plus]).right;
+}"""
+
+
+def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_in_page: Page, api: Api, books):
+    """A small amount coming in over a much wider running balance: its "+" stays next to the amount, not at the
+    balance's left edge (the owner's report, 2026-11-29)."""
+    page = signed_in_page
+    api.post(
+        "/transactions/",
+        date=local_today().isoformat(),
+        payee="Refund",
+        postings=[leg(books["checking"], "debit", "4"), leg(books["salary"], "credit", "4")],
+    )
+    page.goto(f"/accounts/{books['checking']['id']}")
+    row = page.get_by_role("button", name=re.compile("Refund"))
+    expect(row).to_contain_text("+4.00")
+    assert row.evaluate(PLUS_GAP) < 2, "the + sits right beside the amount"
+
+
+def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-11-29, option B): the cycle selector sits in the hero card's top row, as the month pill
+    does on Home; the card and the list follow it."""
+    page = signed_in_page
+    today = local_today()
+    day = 15 if today.day != 15 else 16  # never today: today's own entry would close with today's statement
+    card = api.post("/accounts/", name="Regalia", parent_id=books["roots"]["Liabilities"], statement_day=day, due_day=5)
+    this_end = card_dates.next_statement(day, today)
+    last_end = card_dates.last_statement(day, today)
+    for payee, on, amount in (("Older", card_dates.cycle_start(day, last_end), "300"), ("Newer", today, "40")):
+        api.post(
+            "/transactions/",
+            payee=payee,
+            date=on.isoformat(),
+            postings=[leg(books["food"], "debit", amount), leg(card, "credit", amount)],
+        )
+    page.goto(f"/accounts/{card['id']}")
+    hero = page.get_by_role("region", name="Balance and bill")
+    expect(hero).to_contain_text("Statement on")
+    expect(hero).to_contain_text("40.00")
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
+    label = hero.get_by_text("Spent", exact=True).bounding_box()
+    pill = hero.get_by_role("button", name="Next cycle").bounding_box()
+    card_box = hero.bounding_box()
+    assert label and pill and card_box
+    assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
+    assert card_box["x"] + card_box["width"] - (pill["x"] + pill["width"]) < 24, "the pill at the card's right"
+    expect(hero.get_by_role("button", name="Next cycle")).to_be_disabled()
+
+    hero.get_by_role("button", name="Previous cycle").click()
+    page.wait_for_url(re.compile(rf"\?cycle={last_end.isoformat()}$"))
+    expect(hero).to_contain_text(f"Statement of {last_end.day} {last_end.strftime('%b')}")
+    expect(hero).to_contain_text("300.00")
+    expect(page.get_by_role("button", name=re.compile("Older"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
+    expect(hero.get_by_role("link", name="Pay bill")).to_be_visible()
+
+    hero.get_by_role("button", name="Next cycle").click()
+    page.wait_for_url(re.compile(rf"/accounts/{card['id']}$"))
+    expect(hero).to_contain_text("Statement on")
+    assert this_end > today
+
+
+def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-11-29, option A): the month pill sits in the hero card's top row, as on Home; the card
+    shows the balance at the month's end with the money in and out, and the list holds only that month."""
+    page = signed_in_page
+    today = local_today()
+    last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=10)
+    for payee, on, amount in (("Earlier", last_month, "300"), ("Newer", today, "40")):
+        api.post(
+            "/transactions/",
+            payee=payee,
+            date=on.isoformat(),
+            postings=[leg(books["food"], "debit", amount), leg(books["checking"], "credit", amount)],
+        )
+    page.goto(f"/accounts/{books['checking']['id']}")
+    hero = page.get_by_role("region", name="Balance")
+    expect(hero).to_contain_text("Today ·")
+    expect(hero).to_contain_text("Money out40.00")
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
+    label = hero.get_by_text("Balance", exact=True).bounding_box()
+    pill = hero.get_by_role("button", name="Next month").bounding_box()
+    assert label and pill
+    assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
+    expect(hero.get_by_role("button", name="Next month")).to_be_disabled()
+
+    hero.get_by_role("button", name="Previous month").click()
+    page.wait_for_url(re.compile(rf"\?month={last_month.strftime('%Y-%m')}$"))
+    expect(hero).to_contain_text("Money out300.00")
+    expect(page.get_by_role("button", name=re.compile("Earlier"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
+
+    hero.get_by_role("button", name="Next month").click()
+    page.wait_for_url(re.compile(rf"/accounts/{books['checking']['id']}$"))
+    expect(hero).to_contain_text("Today ·")

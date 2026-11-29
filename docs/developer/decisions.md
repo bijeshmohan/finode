@@ -6,7 +6,7 @@ The decisions that look odd until you know the reason. Each entry says what was 
 
 **Decision.** No balance, no "available", no "Ready to assign" is a column. They are computed from postings and the plan.
 **Why.** Editing, deleting or restoring a transaction can never leave a stored number stale or wrong. There is one source of truth, and `trial_balance` can re-check it.
-**Cost.** Pages must compute from many postings. This is why queries are bulk (one query for all postings, not one per account) and why `tests/test_query_counts.py` exists.
+**Cost.** Pages must compute from many postings. This is why queries are bulk (one query for all postings, not one per account) and why `backend/tests/guards/test_query_counts.py` exists.
 
 ## One currency per person
 
@@ -42,9 +42,9 @@ The decisions that look odd until you know the reason. Each entry says what was 
 
 ## The budget sits on top of the ledger
 
-**Decision.** The ledger knows nothing about budgeting. The budget stores only the plan, the targets and an `on_budget` flag.
+**Decision.** The ledger knows nothing about budgeting. The budget stores only the plan (which accounts count is their type: every account of the four types, since 2026-11-22).
 **Why.** The ledger stays correct and simple whatever the budget does, and the budget can never corrupt it.
-**Cost.** The Budget counts only what budget money paid, while the reports (Categories, breakdown, overview) count every posting to an expense account. They agree on an EMI (a payment into a loan labelled with a category is spending in that category everywhere), and differ only where that is the point: interest the lender charges to a loan is an expense in the reports but touches no budget account, so it is not in the Budget.
+**Cost.** The Budget counts only what budget money paid, while the reports (Categories, breakdown, overview) count every line posted to Expenses. They agree on an EMI (a payment into a loan labelled with a category is spending in that category everywhere), and differ only where that is the point: interest the lender charges to a loan is an expense in the reports but touches no budget account, so it is not in the Budget.
 
 ## The session remembers repeated reads
 
@@ -66,7 +66,9 @@ The decisions that look odd until you know the reason. Each entry says what was 
 **Decision.** Home's Transactions list and the Transactions page show only entries up to today. Future entries sit in one collapsed "upcoming" card, on the Transactions page and on account pages.
 **Why.** People enter EMI schedules and bills ahead of time; mixing them into the recent list buried what actually happened. Balances also count only up to today, so the list and the numbers agree.
 
-## Server-rendered HTML with htmx, no JavaScript build
+## Server-rendered HTML with htmx, no JavaScript build (superseded 2026-11-17)
+
+*Replaced by "One UI, the app, on the same address as the API" below; kept as the record of why the first UI was built this way.*
 
 **Decision.** Jinja2 templates, vendored htmx, one `app.js`.
 **Why (inferred).** One developer, a small app, and no build pipeline to maintain. Pages work without scripts where they can. (This is the documented intent; the project guidance says not to add a build step.)
@@ -127,3 +129,27 @@ The owner froze new features on 2026-10-14 and defined the MVP on 2026-10-18: co
 **Decision.** The budget plans against `budget_categories` (spending or earning, two levels), not against Expenses accounts. A category is a label on each line of a transaction (`postings.category_id`), so one entry can be split over several categories and a payment into a loan can carry "EMI" without any expense account being made up for it. (Superseded in part by "The books are pure" above: an account no longer stands for a category; the line carries it.)
 **Why.** The old design made "ghost" accounts such as `Expenses:EMI:Loans` just to hang a plan on, repeated the loan-payment rule in five places, and mixed what money was for with what the books record. The owner asked for a budgeting layer on top of the books (2026-10-28), flexible for a person who only wants to budget an EMI and for one who wants interest as a real expense.
 **Cost.** The books lose the per-account expense view (the journal export recreates it from the labels). A line names an account, or only its category (`PostingCreate`); a category's id is not accepted where an account goes (it was for a day, and removed).
+
+## One UI, the app, on the same address as the API
+
+**Decision.** The React app (`frontend/`) is finode's only UI and answers on the API's own address: Traefik sends the API's paths (`/api`, `/mcp`, `/.well-known`, the API docs) to the API's container and every other path to the app's (2026-11-17). The server-rendered Jinja/htmx pages were removed outright, not kept beside it.
+**Why.** The owner asked for the app at `finode.bijesh.me` and the old pages gone ("No dead code"). One address keeps the session cookies host-only and `SameSite=Lax` with no CORS at all: a change is accepted only from the address the request came in on, with `X-Finode: 1`. Keeping two UIs would have meant every rule about how a screen reads living twice; the views (`/api/views/…`) already hold it once.
+**Cost.** The app needs a build step (Node) and the server now serves no page of its own, so the API's health check and every API path outside `/api` must be named in `compose.yaml`, the service worker and the browser tests' server (`backend/tests/guards/test_compose_routes.py`). When the app and the API move to separate machines, one proxy in front of both keeps this single address; two addresses would bring back CORS and a cross-site cookie decision.
+
+## Two halves side by side: `backend/` and `frontend/`
+
+**Decision.** The repository holds the API in `backend/` (the `finode` package, migrations, tests, its own `pyproject.toml`, `uv.lock` and `Dockerfile`) next to the app in `frontend/` (its own `package.json` and `Dockerfile`). `compose.yaml`, the one `.env`, the `Makefile` and the docs stay at the root (2026-11-17). The package is `finode`, not `app`; sign-in lives in `finode/auth/`. The API's tests are grouped by area, and the guards on the app's CSS and icons are Vitest tests in `frontend/`.
+**Why.** After the move to React the API sat at the root while the app sat in a folder, and the Python package had a generic name. With two equal halves each tool runs from its own folder with its own lock file and image, CI and Dependabot point at one folder each, and a test lives with the code it checks. The owner asked for a layout an experienced full-stack developer would expect, with no debt left behind.
+**Cost.** Python commands run in `backend/` (or through `make` from the root). The deploy command is unchanged (`docker compose up -d --build` at the root), as are the database and its migration history; the API image is now built from `backend/`.
+
+## Cash flow, not net worth: four account types, all in the budget
+
+**Decision.** Every account a person adds is a Bank Account, Cash, a Credit Card or a Prepaid Wallet, and is part of the budget because of its type (2026-11-22). There are no accounts outside the budget, no groups of one's own, no investment or loan accounts and no net worth. A SIP, an EMI or a deposit is spending in a category; money borrowed into the bank is income under Borrowed, an investment sold income under Redeemed; a card purchase is spent when swiped. Each person orders the four types. Books from before were converted once (`services/cash_flow.py`, the command `python -m finode.commands.cash_flow`), and older backups are converted as they are restored.
+**Why.** The owner wants to see money in and out, not what things are worth, and nobody should have to decide whether an account is in the budget. The budget already counted cash flow; what changed is what can be added and what is shown.
+**Cost.** Worths (a fund's value, what is left on a loan) are not tracked at all. An account keeps its type for good (merge or close it to change). The conversion deleted entries that only kept a worth (opening balances of loans, value updates); a backup taken before still has them.
+
+## Flat accounts and categories, and no guessed types
+
+**Decision.** Every account sits straight under Assets or Liabilities with its type as a column, and categories are one flat list (2026-11-23). The person gives every account its type; finode never picks one: an untyped account in an import, a restore or the migration is refused and named, to be fixed by hand.
+**Why.** The owner is simplifying finode: the depth carried a group's own budget and screen, the "(other)" row, sub-accounts, type pages and their rules, for little use once every account is one of four types. A guessed type silently put money in the wrong place.
+**Cost.** Subcategories are gone for good (the owner flattened their own before the change; older files are flattened on the way in, a clashing name taking its group's name). The ledger export's paths lose the type (`Assets:HDFC`), so it carries a `; kind:` label instead, and an import of an account with neither the label nor the older `Assets:Bank Account:HDFC` path is refused rather than given a type.

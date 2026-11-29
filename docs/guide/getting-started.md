@@ -32,7 +32,7 @@ On a phone, the bottom bar has four tabs with a **+** in the middle:
 |---|---|
 | **Home** | one number (what is left to spend this month) and your recent transactions |
 | **Budgets** | give every rupee a job (Budgets); see what is Ready to assign |
-| **Accounts** | where your money is: banks, cash, cards, loans |
+| **Accounts** | where your money is: bank accounts, cash, credit cards and prepaid wallets |
 | **Categories** | what you spend on and earn from, and how much, month by month |
 | **+** | add a transaction |
 
@@ -45,7 +45,7 @@ On a wide screen a sidebar replaces the bar and the **+** (it has a *New transac
 1. Tap **+**.
 2. Type the **amount** at the top.
 3. Optionally type a **payee** (who you paid).
-4. Keep **Expense** selected (the default), then choose **Paid from** (the account you paid with) and **Spent on** (the category, such as Groceries). You can create an account or category right there with *+ New category…*.
+4. Keep **Expense** selected (the default), then choose **Paid from** (the account you paid with) and **Spent on** (the category, such as Groceries). You can create an account or category right there with *+ New category…* (a new category needs a name and an icon).
 5. Change the **date** if it was not today, and add a **note** if you like.
 6. **Save**.
 

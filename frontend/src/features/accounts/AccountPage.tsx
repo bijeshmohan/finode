@@ -1,0 +1,308 @@
+// An account's (or a group's) own page: its balance and kind, a card's bill, a group's accounts as a list,
+// what is dated ahead, and its entries with the running balance, a chunk at a time. The pin and the "…" menu pin, close,
+// reopen and edit it.
+import { useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+
+import { messageOf } from "../../api/messages";
+import { useCurrency, useGrouping } from "../../app/currency";
+import { useNewEntryHere } from "../../app/newEntry";
+import { useToast } from "../../app/toast";
+import { CategoryIcon } from "../../components/CategoryIcon";
+import { Figure } from "../../components/Figure";
+import { Icon } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
+import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
+import { formatMoney, withCurrency } from "../../lib/money";
+import { sameAmount } from "../../lib/split";
+import { RegisterList } from "../transactions/RegisterList";
+import { TransactionSheet } from "../transactions/TransactionSheet";
+import { UpcomingCard } from "../transactions/UpcomingCard";
+import { useOpenEntry } from "../transactions/useOpenEntry";
+import { AccountRows } from "./AccountRows";
+import look from "../../components/Page.module.css";
+import styles from "./Accounts.module.css";
+import { CardBill } from "./CardBill";
+import { AccountMonth } from "./AccountMonth";
+import { CardCycle } from "./CardCycle";
+import { type AccountView, useAccount, useAccountAction } from "./queries";
+import { useTabTitle } from "../../app/title";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** 05 Nov 2026, as the page writes the day an account was closed. */
+function longDay(iso: string): string {
+  const [year = "", month = "1", day = ""] = iso.split("-");
+  return `${day} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+}
+
+function AccountMenu({
+  view,
+  open,
+  onToggle,
+  onError,
+}: {
+  view: AccountView;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  onError: (message: string | null) => void;
+}) {
+  const grouping = useGrouping();
+  const code = useCurrency();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const act = useAccountAction();
+  const many = view.has_children;
+  const it = many ? "them" : "it";
+  return (
+    <Menu open={open} onToggle={onToggle}>
+      <Link to={`/accounts/${view.id}/edit`}>
+        <Icon name="edit" />
+        Edit
+      </Link>
+      {view.closed_on ? (
+        <>
+          <MenuNote>
+            Reopen {view.name}
+            {many ? " and everything inside it" : ""} to use {it} again.
+          </MenuNote>
+          <button
+            type="button"
+            onClick={() => {
+              onError(null);
+              act.mutate(
+                { id: view.id, action: "reopen" },
+                {
+                  onSuccess: () => {
+                    toast("Account reopened");
+                    onToggle(false);
+                  },
+                  onError: (e) => {
+                    onError(messageOf(e));
+                  },
+                },
+              );
+            }}
+          >
+            Reopen account
+          </button>
+        </>
+      ) : (
+        <>
+          <MenuNote>
+            Done with {view.name}? Closing {many ? "it and everything inside it" : "it"} removes {it} from your lists
+            and pickers. The history stays, and you can reopen {it} any time.
+            {!sameAmount(view.balance, "0") &&
+              ` It has to be empty first: it still holds ${withCurrency(formatMoney(view.balance, grouping), code)}.`}
+          </MenuNote>
+          <button
+            type="button"
+            className={menuStyles.danger}
+            onClick={() => {
+              if (!window.confirm(`Close ${view.name}? You can reopen it later.`)) return;
+              onError(null);
+              act.mutate(
+                { id: view.id, action: "close" },
+                {
+                  onSuccess: () => {
+                    toast("Account closed");
+                    void navigate("/accounts");
+                  },
+                  onError: (e) => {
+                    onToggle(false);
+                    onError(messageOf(e));
+                  },
+                },
+              );
+            }}
+          >
+            Close account
+          </button>
+        </>
+      )}
+    </Menu>
+  );
+}
+
+export function AccountPage() {
+  const { accountId = "" } = useParams();
+  const grouping = useGrouping();
+  const code = useCurrency();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const pages = useAccount(accountId, { cycle: params.get("cycle") ?? "", month: params.get("month") ?? "" });
+  const act = useAccountAction();
+  const [heroOpen, setHeroOpen] = useState<HeroOpen>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [openId, openEntry, closeEntry] = useOpenEntry();
+  useNewEntryHere(pages.data?.pages[0]?.new_transaction_url ?? null);
+  useTabTitle(pages.data?.pages[0]?.name);
+
+  if (pages.isError) return <LoadError error={pages.error} onRetry={() => void pages.refetch()} />;
+  const loaded = pages.data?.pages ?? [];
+  const view = loaded[0];
+  if (!view) return <h1 className="sr-only">Account</h1>;
+  const entries = loaded.flatMap((p) => p.entries);
+  const toggle = (which: "menu" | "info") => (open: boolean) => {
+    setHeroOpen(open ? which : null);
+  };
+
+  return (
+    <>
+      <Link className={look.back} to="/accounts">
+        <Icon name="back" />
+        Accounts
+      </Link>
+      <header className={look.accountHero}>
+        <div className={look.title}>
+          <div className={look.names}>
+            <div className={look.nameRow}>
+              {view.icon && (
+                <span className={styles.typeIcon}>
+                  <CategoryIcon name={view.icon} />
+                </span>
+              )}
+              <h1>
+                {view.name}
+                {view.badge && <span className={look.badge}>{view.badge}</span>}
+              </h1>
+              {view.details && (
+                <InfoNote
+                  open={heroOpen === "info"}
+                  onToggle={toggle("info")}
+                  label={`About ${view.name}`}
+                  text={view.details}
+                />
+              )}
+            </div>
+            <p className={look.sub}>{view.sub}</p>
+          </div>
+          <div className={look.actions}>
+            {view.can_pin && (
+              <button
+                type="button"
+                className={styles.pinButton}
+                aria-pressed={view.pinned}
+                aria-label={view.pinned ? "Unpin" : "Pin to top"}
+                title={view.pinned ? "Unpin" : "Pin to top"}
+                disabled={act.isPending}
+                onClick={() => {
+                  act.mutate(
+                    { id: view.id, action: view.pinned ? "unpin" : "pin" },
+                    {
+                      onSuccess: () => {
+                        toast(view.pinned ? "Unpinned" : "Pinned");
+                      },
+                      onError: (e) => {
+                        setError(messageOf(e));
+                      },
+                    },
+                  );
+                }}
+              >
+                <Icon name="pin" />
+              </button>
+            )}
+            {view.can_edit && (
+              <AccountMenu view={view} open={heroOpen === "menu"} onToggle={toggle("menu")} onError={setError} />
+            )}
+          </div>
+        </div>
+        {view.closed_on && (
+          <p className={look.muted}>
+            Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
+          </p>
+        )}
+        {view.month ? (
+          <AccountMonth
+            month={view.month}
+            onMonth={(chosen) => {
+              setParams(chosen ? { month: chosen } : {});
+            }}
+          />
+        ) : view.cycle ? (
+          <CardCycle
+            view={view}
+            cycle={view.cycle}
+            onCycle={(end) => {
+              setParams(end ? { cycle: end } : {});
+            }}
+          />
+        ) : (
+          <div className={look.heroCard}>
+            <p className={look.heroBalance}>
+              <Figure value={view.balance} />
+            </p>
+            {view.balance_after !== null && view.upcoming.length > 0 && (
+              <p className={look.balanceAfter}>
+                {withCurrency(formatMoney(view.balance_after, grouping), code)} after the {view.upcoming.length} coming
+                up
+              </p>
+            )}
+            {view.direct !== null && !sameAmount(view.direct, "0") && (
+              <p className={look.muted}>
+                {formatMoney(view.direct, grouping)} posted directly to {view.name}; the rest is in its sub-accounts.
+              </p>
+            )}
+            <CardBill view={view} />
+          </div>
+        )}
+        {error && (
+          <p className={look.error} role="alert">
+            {error}
+          </p>
+        )}
+      </header>
+
+      {view.is_group && (
+        <>
+          <div className={look.sectionHead}>
+            <h2>Accounts</h2>
+          </div>
+          <AccountRows cards={view.cards} withIcons />
+        </>
+      )}
+      <div className={look.sectionHead}>
+        <h2>Transactions</h2>
+      </div>
+      {view.upcoming.length > 0 && (
+        <UpcomingCard items={view.upcoming} total={view.upcoming_total} open={false} onOpen={openEntry} />
+      )}
+      {entries.length > 0 ? (
+        <>
+          <RegisterList rows={entries} onOpen={openEntry} />
+          {pages.hasNextPage && (
+            <div className={look.more}>
+              <button
+                type="button"
+                className={look.secondary}
+                disabled={pages.isFetchingNextPage}
+                onClick={() => void pages.fetchNextPage()}
+              >
+                Load more
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className={look.empty}>
+          <p>
+            {view.cycle
+              ? view.cycle.current
+                ? "Nothing in this cycle yet."
+                : "Nothing in this cycle."
+              : view.month && !view.month.current
+                ? "Nothing in this month."
+                : "No transactions yet."}
+          </p>
+          {view.new_transaction_url && !(view.cycle && !view.cycle.current) && !(view.month && !view.month.current) && (
+            <Link className={look.button} to={view.new_transaction_url}>
+              Record a transaction
+            </Link>
+          )}
+        </div>
+      )}
+      {openId && <TransactionSheet id={openId} onClose={closeEntry} onOpen={openEntry} />}
+    </>
+  );
+}

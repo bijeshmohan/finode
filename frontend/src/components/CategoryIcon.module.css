@@ -1,0 +1,27 @@
+/* A category's icon: a quiet line drawing, nothing behind it. */
+.icon {
+  display: block;
+  flex: none;
+}
+/* The tile a list row's icon sits in: a rounded square with a hairline border, so names line up beside it. 40px with
+   a 22px icon, centred on the row's text. */
+.tile {
+  display: grid;
+  flex: none;
+  align-self: center;
+  place-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+}
+/* The line that adds one more: the same tile, dashed, around its "+". */
+.dashed {
+  border-style: dashed;
+}
+.tile :global(.icon) {
+  width: 22px;
+  height: 22px;
+}

@@ -1,0 +1,220 @@
+/* The Accounts page's lists under their type headings and an account's own page (the pin button, a card's bill); the
+   parts every page shares are in components/Page.module.css. */
+/* The page's hero card: what the accounts hold, and what is owed on the cards, apart. */
+.hero {
+  margin-top: 1rem;
+}
+.kind {
+  margin-top: 2.75rem;
+}
+.kind:first-of-type {
+  margin-top: 1rem;
+}
+.kindHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.25rem 0.75rem;
+}
+.kindTitle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+/* A type's icon beside its heading, or beside an account's name on its page. */
+.typeIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  color: var(--muted);
+}
+.kindHead h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  color: var(--text);
+}
+/* A type's total, at the right of its heading; "owed" under it for what you owe. */
+.kindTotal {
+  flex: none;
+  margin: 0;
+  text-align: right;
+  font-family: var(--font-figure);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.kindTotal small {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+/* A list of accounts: the shared rows, plain on the page (look A, 2026-11-24), the add line last. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list > li + li {
+  border-top: 1px solid var(--border);
+}
+.list > li > a {
+  padding-inline: 0;
+}
+.due {
+  color: var(--negative);
+}
+/* The one + beside the page's title: away from the rows, a full tap target. */
+.addButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+.addButton :global(.icon) {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.pinButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.pinButton :global(.icon) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.pinButton[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pinButton[aria-pressed="false"] :global(.icon) {
+  color: var(--muted);
+}
+/* A card's bill */
+/* Inside the hero card, under the balance, past a hairline. */
+.bill {
+  margin: 0.9rem 0 0;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--border);
+}
+.billTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.billLabel {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.billFigure {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+}
+.billDue {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-align: right;
+}
+.billDue.warn {
+  color: var(--warn);
+}
+.billDue.over {
+  color: var(--negative);
+}
+.billRows {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.65rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.billRows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.billRows dt,
+.billRows dd {
+  margin: 0;
+}
+.billRows dd {
+  font-variant-numeric: tabular-nums;
+}
+.billPay {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.5rem;
+  margin-top: 0.75rem;
+  border-radius: 999px;
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* A card's cycle in its hero (CardCycle): the line under the figure, the bill's last row and its due day. */
+.cycleNote {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.cycleRows {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* An account's month in its hero (AccountMonth): the money in and out, past a hairline. */
+.monthRows {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+.monthRows dd {
+  color: var(--text);
+}
+.monthRows dd.moneyIn {
+  color: var(--positive);
+}
+.cycleLeft {
+  color: var(--text);
+  font-weight: 600;
+}
+.cycleDue {
+  margin-top: 0.5rem;
+}
+.billPay.quiet {
+  background: var(--surface-2);
+  color: var(--text);
+}

@@ -26,7 +26,7 @@ When you need more than one account on a side (a bill paid half by cash and half
 
 ### The date a card posts a line
 
-Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). In that account's settings (the glyph on its row) set its **Date** to the day the card posts it. The entry keeps its own date everywhere, and only the card's bill counts the line by the posting date (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
+Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). In that account's settings (the glyph on its row) set its **Date** to the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
 
 ### Repeat
 
@@ -49,7 +49,7 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 **View all** on Home (or the sidebar) opens the full list, grouped by day.
 
 - The **month pill** at the top right (the same place as on Budgets and Categories) picks the month: the arrows go back or forward, and tapping the month opens a month and year picker. Entries dated ahead wait in the *upcoming* card on the current month.
-- **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill. Recurring transactions and Recently deleted are in Settings › Your data.
+- **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill. Recurring transactions are in Settings › Your data.
 - **Tap a row** (on this page, Home, and on an account's or a category's own page) to see its details in a sheet: the accounts (*Paid from* and *Spent on* for an expense), the note (only when there is one), the entries related to it, a quiet line above the buttons when an assistant added it (*Added by Claude*, with a small square-headed robot) or a recurring rule did (*Recurring*; nothing is said for what you entered yourself), the **Edit** button, two round icon buttons (**Repeat** and **Related**, named for screen readers and as a hover tip) and **Delete**.
 
 <img src="img/transaction-sheet.png" alt="A transaction's details sheet with Edit, Repeat, Related and Delete" width="300">

@@ -1,0 +1,240 @@
+/* The parts every page of the app shares: the title row, the hero with its figure, the back link, an
+   account's or a category's title and balance, the section heads, the empty state, the add row, the badge. */
+.pageHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  margin-bottom: 1rem;
+}
+
+.pageHead h1 {
+  margin: 0;
+}
+/* The hero: the page's one card (look A, the owner's choice, 2026-11-24), its figure and what explains it; the lists
+   under it stay plain. `.heroCard` is the same card around an account's, a category's or a person's balance. */
+.hero,
+.heroCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0 0 1.25rem;
+  padding: 0.875rem 1.125rem 1.125rem;
+  background: var(--surface);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+}
+.heroCard {
+  gap: 0;
+  margin: 0.75rem 0 0;
+}
+.heroCard > :first-child {
+  margin-top: 0;
+}
+.heroCard > :last-child {
+  margin-bottom: 0;
+}
+.heroTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.figure {
+  font-family: var(--font-figure);
+  font-size: 2.5rem;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.figure small {
+  margin-left: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.heroNote {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.badge {
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.toggle {
+  margin: 1rem 0 0;
+  text-align: center;
+}
+.linkButton {
+  padding: 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+/* The line that adds one more, at the end of a plain list. */
+.addRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  min-height: var(--tap);
+  margin: 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: var(--tap);
+  margin: -0.5rem 0 0.25rem -0.35rem;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .back:hover {
+    color: var(--text);
+  }
+}
+/* An account's own page */
+.accountHero {
+  padding: 0 0 0.5rem;
+}
+.title {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.names {
+  min-width: 0;
+}
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.nameRow h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.sub {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+.heroBalance {
+  margin: 0.15rem 0 0.75rem;
+  font-family: var(--font-figure);
+  font-size: 2.5rem;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.heroBalance small {
+  margin-left: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.muted {
+  color: var(--muted);
+}
+.balanceAfter {
+  margin: -0.25rem 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.error {
+  margin: 0.5rem 0 0;
+  color: var(--negative);
+}
+.sectionHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 1.75rem 0 0.6rem;
+}
+.sectionHead h2 {
+  margin: 0;
+}
+.more {
+  display: flex;
+  justify-content: center;
+  padding: 0.25rem 0 1rem;
+}
+.secondary {
+  min-height: var(--tap);
+  padding: 0 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 1.25rem;
+  border-radius: var(--radius-button);
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+.empty p {
+  margin: 0;
+}
