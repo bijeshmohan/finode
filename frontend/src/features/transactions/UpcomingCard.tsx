@@ -2,6 +2,7 @@
 // with the date down the left. A row opens the entry's details.
 import { useGrouping } from "../../app/currency";
 import { Icon } from "../../components/Icon";
+import { RowLine } from "../../components/RowLine";
 import { formatMoney } from "../../lib/money";
 import type { TransactionsView } from "./queries";
 import styles from "./TransactionsPage.module.css";
@@ -46,7 +47,9 @@ export function UpcomingCard({ items, total, open, onOpen }: CardProps) {
                 </span>
                 <span className={styles.upMain}>
                   <span className={styles.upTitle}>{it.title}</span>
-                  <span className={styles.upSubLine}>{it.sub}</span>
+                  <span className={styles.upSubLine}>
+                    <RowLine line={it.line} />
+                  </span>
                 </span>
                 <span className={it.income ? styles.income : undefined}>
                   {it.income ? "+" : ""}

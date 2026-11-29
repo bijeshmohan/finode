@@ -3,9 +3,8 @@
 import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import type { components } from "../../api/schema";
-import { Icon } from "../../components/Icon";
 import { Row } from "../../components/Row";
-import { friendlyDate, shortDate } from "../../lib/dates";
+import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import styles from "./RegisterList.module.css";
 import { RelatedPill } from "./RelatedPill";
@@ -43,14 +42,6 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
                     </span>
                   }
                   detail={row.sub}
-                  extra={
-                    row.posts_on && (
-                      <span className={styles.posts}>
-                        <Icon name="calendar" />
-                        Posts {shortDate(row.posts_on, today)}
-                      </span>
-                    )
-                  }
                   figure={
                     <span className={styles.amount}>
                       <span>

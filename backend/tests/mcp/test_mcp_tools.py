@@ -205,8 +205,6 @@ async def test_editing_a_web_entry_marks_who_changed_it(session, client, books, 
     assert updated["created_via"] == "web" and updated["updated_via"] == "assistant (Claude)", "made in the app"
     sheet = client.get(f"/api/views/transactions/{transaction_id}").json()
     assert (sheet["added_by"], sheet["changed_by"]) == ("the app", "Claude")
-    rows = {r["id"]: r["by_assistant"] for r in client.get("/api/views/transactions").json()["rows"]}
-    assert rows[transaction_id] == "Changed by Claude"
 
 
 async def test_search_filters(session, books, secret):

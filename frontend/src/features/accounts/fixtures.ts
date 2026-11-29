@@ -101,7 +101,6 @@ export function entry(id: string, over: Partial<AccountView["entries"][number]> 
     date: "2026-11-12",
     title: "Swiggy",
     sub: "Food",
-    posts_on: null,
     related: null,
     amount: "30.00",
     inflow: false,

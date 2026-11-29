@@ -73,13 +73,13 @@ def test_rows_say_what_the_list_says(client, session, books):
     svc = services(session)
     index = AccountIndex.build(svc.accounts.list(), svc.categories.list(include_closed=True))
     expected = to_row(svc.transactions.read(UUID(made["id"])), index)
-    assert (row["title"], row["sub"], row["kind"], row["amount"]) == (
+    assert (row["title"], [(p["joint"], p["text"], p["icon"]) for p in row["line"]], row["kind"], row["amount"]) == (
         expected.title,
-        expected.sub,
+        [(p.joint, p.text, p.icon) for p in expected.line],
         expected.kind,
         "597.00",
     )
-    assert row["is_system"] is False and row["recurring"] is False and row["by_assistant"] is None
+    assert row["is_system"] is False and row["recurring"] is False
 
 
 def test_upcoming_is_apart_from_the_list(client, books):

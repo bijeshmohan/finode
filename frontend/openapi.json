@@ -2833,6 +2833,13 @@
             "title": "Income",
             "type": "boolean"
           },
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/LinePartRead"
+            },
+            "title": "Line",
+            "type": "array"
+          },
           "recurring_id": {
             "anyOf": [
               {
@@ -2844,10 +2851,6 @@
               }
             ],
             "title": "Recurring Id"
-          },
-          "sub": {
-            "title": "Sub",
-            "type": "string"
           },
           "title": {
             "title": "Title",
@@ -2868,7 +2871,7 @@
         },
         "required": [
           "title",
-          "sub",
+          "line",
           "amount",
           "income",
           "recurring_id",
@@ -2962,6 +2965,11 @@
             "title": "Account Id",
             "type": "string"
           },
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
           "category_id": {
             "anyOf": [
               {
@@ -2976,7 +2984,8 @@
           }
         },
         "required": [
-          "account_id"
+          "account_id",
+          "amount"
         ],
         "title": "ComingUpLine",
         "type": "object"
@@ -5119,6 +5128,37 @@
           "cards"
         ],
         "title": "KindRow",
+        "type": "object"
+      },
+      "LinePartRead": {
+        "description": "One piece of a row's second line (services/transaction_rows.LinePart): `joint` goes before it (\" \u00b7 \", \" to \",\n\" \u00b7 with \"), then the `icon` of the account type or person it names, if any, then `text` (\"HDFC Card (+1)\").",
+        "properties": {
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "joint": {
+            "title": "Joint",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "joint",
+          "icon"
+        ],
+        "title": "LinePartRead",
         "type": "object"
       },
       "MergeRequest": {
@@ -7513,18 +7553,6 @@
             "title": "Negative",
             "type": "boolean"
           },
-          "posts_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Posts On"
-          },
           "related": {
             "anyOf": [
               {
@@ -7549,7 +7577,6 @@
           "date",
           "title",
           "sub",
-          "posts_on",
           "related",
           "amount",
           "inflow",
@@ -7712,17 +7739,6 @@
             "title": "Amount",
             "type": "string"
           },
-          "by_assistant": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By Assistant"
-          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -7754,6 +7770,13 @@
             "title": "Kind",
             "type": "string"
           },
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/LinePartRead"
+            },
+            "title": "Line",
+            "type": "array"
+          },
           "recurring": {
             "title": "Recurring",
             "type": "boolean"
@@ -7768,10 +7791,6 @@
               }
             ]
           },
-          "sub": {
-            "title": "Sub",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -7781,14 +7800,13 @@
           "id",
           "date",
           "title",
-          "sub",
+          "line",
           "amount",
           "kind",
           "is_system",
           "is_opening",
           "related",
           "recurring",
-          "by_assistant",
           "icon"
         ],
         "title": "RowRead",
@@ -10220,9 +10238,12 @@
             "title": "Income",
             "type": "boolean"
           },
-          "sub": {
-            "title": "Sub",
-            "type": "string"
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/LinePartRead"
+            },
+            "title": "Line",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -10233,7 +10254,7 @@
           "id",
           "date",
           "title",
-          "sub",
+          "line",
           "amount",
           "income",
           "icon"
@@ -17022,7 +17043,7 @@
     },
     "/api/views/coming-up": {
       "get": {
-        "description": "What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `sub`\n(where the money comes from and goes), `amount`, `income`, and the `recurring_id` of a rule or the\n`transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one.",
+        "description": "What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`\n(where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and the `recurring_id` of a rule or the\n`transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one.",
         "operationId": "coming_up_view_api_views_coming_up_get",
         "parameters": [
           {

@@ -13,6 +13,8 @@ class ComingUpLine(BaseModel):
 
     account_id: UUID
     category_id: UUID | None = None
+    # What this line carries: the row's second line names the account, person or category with the most.
+    amount: Decimal
 
 
 class ComingUpItem(BaseModel):

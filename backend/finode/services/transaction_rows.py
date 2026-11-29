@@ -9,19 +9,19 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
+from ..category_icons import PERSON
 from ..models.transaction import PostingSide
 from ..schemas import AccountRead
 from ..schemas.account import RegisterEntry
 from ..schemas.category import CategoryRead
-from ..schemas.coming_up import ComingUpLine
 from ..schemas.transaction import PostingBase, RelatedRef, TransactionRead
 from ..tags import clean_tag
 from .account_tree import build_tree, without_contacts
 from .account_types import type_icon
-from .contact import ContactService
+from .contact import ContactService, person_name
 from .row_icon import IconLine, row_icon
 from .transaction import TransactionService
 
@@ -37,6 +37,21 @@ OPENING_BALANCES = "Opening Balances"
 STOCK_OPENING_NOTE = "Initial account balance"
 
 
+@dataclass(frozen=True)
+class LinePart:
+    """One piece of a row's second line: what joins it to the piece before (" · ", " to ", " · with "), its text
+    ("HDFC Card (+1)") and, when it names an account or a person, that account type's icon or the person mark."""
+
+    text: str
+    joint: str = ""
+    icon: str | None = None
+
+
+def plain(parts: list[LinePart]) -> str:
+    """A second line as plain text ("HDFC Card (+1) · Groceries"), for where no icons are drawn."""
+    return "".join(p.joint + p.text for p in parts)
+
+
 @dataclass
 class UpcomingItem:
     """One entry dated ahead, as the "upcoming" card shows it."""
@@ -44,7 +59,7 @@ class UpcomingItem:
     transaction_id: UUID
     date: Date
     title: str
-    sub: str
+    line: list[LinePart]
     amount: Decimal
     income: bool = False
     icon: str = "arrow-left-right"
@@ -53,19 +68,16 @@ class UpcomingItem:
 @dataclass
 class TransactionRow:
     transaction: TransactionRead
-    debits: list[str]
-    credits: list[str]
     amount: Decimal
     kind: RowKind
     # The icon the row leads with (services/row_icon.py).
     icon: str
+    # What the row is called without a payee (where the money went) and its quiet second line (`row_line`).
+    unnamed: str = ""
+    line: list[LinePart] = field(default_factory=list)
     # The earlier entry this one is related to, with its date and amount, when a list loaded it (`list_rows`).
     related: RelatedRef | None = None
-
-    @property
-    def is_system(self) -> bool:
-        """An opening balance or an adjustment: bookkeeping against the system's Opening Balances account."""
-        return OPENING_BALANCES in self.credits or OPENING_BALANCES in self.debits
+    is_system: bool = False
 
     @property
     def is_opening(self) -> bool:
@@ -75,35 +87,29 @@ class TransactionRow:
     @property
     def title(self) -> str:
         """The payee; without one, where the money went."""
-        return self.transaction.payee or ", ".join(self.debits)
+        return self.transaction.payee or self.unnamed
 
     @property
     def sub(self) -> str:
-        """The quiet second line: where the money came from (and went, when the title is a payee), then the note. An
-        opening balance or adjustment names just the account: "Opening Balances" and the stock note say nothing."""
-        t = self.transaction
-        if self.is_system:
-            line = ", ".join(n for n in self.credits + self.debits if n != OPENING_BALANCES)
-        elif t.payee:
-            line = f"{', '.join(self.credits)} \u2192 {', '.join(self.debits)}"
-        else:
-            line = ", ".join(self.credits)
-        note = "" if self.is_system and t.comment == STOCK_OPENING_NOTE else (t.comment or "")
-        return f"{line} · {note}" if note else line
+        """The second line as plain text."""
+        return plain(self.line)
 
     @property
     def recurring(self) -> bool:
         return bool(self.transaction.recurring_id) or self.transaction.created_via == "recurring"
 
+
+class Leg(Protocol):
+    """A line of an entry or of an occurrence still to come, as a row's second line reads it."""
+
     @property
-    def by_assistant(self) -> str | None:
-        """ "Added by Claude" or "Changed by Claude" when an AI assistant made or last changed the entry."""
-        made, changed = self.transaction.created_via or "", self.transaction.updated_via or ""
-        if made.startswith("mcp:"):
-            return f"Added by {made[4:]}"
-        if changed.startswith("mcp:"):
-            return f"Changed by {changed[4:]}"
-        return None
+    def account_id(self) -> UUID: ...
+
+    @property
+    def category_id(self) -> UUID | None: ...
+
+    @property
+    def amount(self) -> Decimal: ...
 
 
 @dataclass
@@ -118,6 +124,8 @@ class AccountIndex:
     opening: UUID | None = None
     # Each typed account's type icon: a transfer shows the receiving account's.
     types: dict[UUID, str] = field(default_factory=dict)
+    # The person behind each of the people's accounts ("Due from Anu" is Anu).
+    people: dict[UUID, str] = field(default_factory=dict)
 
     @classmethod
     def build(cls, accounts: list[AccountRead], categories: list[CategoryRead] | None = None) -> AccountIndex:
@@ -131,28 +139,87 @@ class AccountIndex:
             frozenset(a.id for a in accounts if a.contact_account),
             next((a.id for a in accounts if a.name == OPENING_BALANCES and roots.get(a.id) == "Equity"), None),
             {a.id: icon for a in accounts if (icon := type_icon(a))},
+            {a.id: person_name(a.name) for a in accounts if a.contact_account},
         )
 
     def icon(self, lines: list[IconLine], into: list[UUID]) -> str:
         """The icon a row of these lines leads with; `into` is the accounts on the debit side."""
         return row_icon(lines, into, self.roots, self.icons, self.contacts, self.opening, self.types)
 
-    def line_name(self, posting: PostingBase | ComingUpLine) -> str:
-        """What a line is called in a list: its category when it sits on Expenses or Income, else its account."""
-        if self.roots.get(posting.account_id) in ("Expenses", "Income"):
+    def line_name(self, posting: PostingBase) -> str:
+        """What a line is called in an entry's sheet: its category when it sits on Expenses or Income, else its
+        account."""
+        if self.is_category(posting):
             return self.categories.get(posting.category_id, "Uncategorised") if posting.category_id else "Uncategorised"
         return self.names.get(posting.account_id, "?")
 
+    def is_category(self, leg: Leg | PostingBase) -> bool:
+        return self.roots.get(leg.account_id) in ("Expenses", "Income")
+
+    def label(self, leg: Leg) -> tuple[str, str | None]:
+        """What a line is called in a list and the icon beside it: a category by its name (its icon is the row's
+        tile), a person by their name with the person mark, an account by its name with its type's icon."""
+        if self.is_category(leg):
+            name = self.categories.get(leg.category_id, "Uncategorised") if leg.category_id else "Uncategorised"
+            return name, None
+        if leg.account_id in self.people:
+            return self.people[leg.account_id], PERSON
+        return self.names.get(leg.account_id, "?"), self.types.get(leg.account_id)
+
+
+def _piece(index: AccountIndex, legs: Iterable[Leg], joint: str = "") -> LinePart | None:
+    """Several lines as one piece of the line: the name with the most money (a tie goes to the name first in the
+    alphabet), then "(+N)" for the others; lines with one name add up first."""
+    totals: dict[str, Decimal] = {}
+    icons: dict[str, str | None] = {}
+    for leg in legs:
+        name, icon = index.label(leg)
+        totals[name] = totals.get(name, Decimal(0)) + leg.amount
+        icons.setdefault(name, icon)
+    if not totals:
+        return None
+    top = min(totals, key=lambda name: (-totals[name], name.casefold()))
+    others = len(totals) - 1
+    return LinePart(f"{top} (+{others})" if others else top, joint, icons[top])
+
+
+def row_line(
+    index: AccountIndex, debits: list[Leg], credits: list[Leg], payee: bool, note: str | None = None
+) -> tuple[str, list[LinePart]]:
+    """What a row is called without a payee, and its second line (the owner's choice, 2026-11-29; reference/ui-pages.md,
+    "A row's second line"): the account the money came from or went into, with its type's icon, then the category,
+    then who a bill was shared with; money between accounts or people reads "from to"; an opening balance or adjustment
+    names just the account. Without a payee the title takes where the money went and the line the rest."""
+    if index.opening is not None and any(leg.account_id == index.opening for leg in [*debits, *credits]):
+        found = _piece(index, (leg for leg in [*debits, *credits] if leg.account_id != index.opening))
+        parts = [found] if found else []
+        title = parts[0].text if parts else ""
+    else:
+        spent = [leg for leg in debits if index.is_category(leg)]
+        earned = [leg for leg in credits if index.is_category(leg)]
+        if spent or earned:
+            spending = sum((leg.amount for leg in spent), Decimal(0)) >= sum((leg.amount for leg in earned), Decimal(0))
+            side, other = (debits, credits) if spending else (credits, debits)
+            account = _piece(index, (leg for leg in other if not index.is_category(leg)))
+            category = _piece(index, (leg for leg in side if index.is_category(leg)), " · ")
+            shared = _piece(index, (leg for leg in side if leg.account_id in index.people), " · with ")
+            # Without a payee the title is where the money went: the category of a spending, the account of an income.
+            into, rest = (category, [account, shared]) if spending else (account, [category])
+            pieces = [account, category, shared] if payee else rest
+        else:
+            source = _piece(index, credits)
+            into = _piece(index, debits, " to ")
+            pieces = [source, into] if payee else [source]
+        parts = [p for p in pieces if p is not None]
+        title = into.text if into else ""
+    if note:
+        parts.append(LinePart(note, " · "))
+    if parts and parts[0].joint:
+        parts[0] = LinePart(parts[0].text, "", parts[0].icon)
+    return title, parts
+
 
 def to_row(transaction: TransactionRead, index: AccountIndex) -> TransactionRow:
-    def side_names(side: PostingSide) -> list[str]:
-        found: list[str] = []
-        for posting in transaction.postings:
-            name = index.line_name(posting)
-            if posting.side == side and name not in found:
-                found.append(name)
-        return found
-
     def touches(root: str, side: PostingSide) -> bool:
         return any(p.side == side and index.roots.get(p.account_id) == root for p in transaction.postings)
 
@@ -168,12 +235,23 @@ def to_row(transaction: TransactionRead, index: AccountIndex) -> TransactionRow:
         (p.amount for p in transaction.postings if p.side == PostingSide.DEBIT),
         Decimal("0.00"),
     )
+    system = index.opening is not None and any(p.account_id == index.opening for p in transaction.postings)
+    # An opening balance or adjustment says nothing with the stock note.
+    note = None if system and transaction.comment == STOCK_OPENING_NOTE else transaction.comment
+    unnamed, line = row_line(
+        index,
+        [p for p in transaction.postings if p.side == PostingSide.DEBIT],
+        [p for p in transaction.postings if p.side == PostingSide.CREDIT],
+        payee=bool(transaction.payee),
+        note=note,
+    )
     return TransactionRow(
         transaction=transaction,
-        debits=side_names(PostingSide.DEBIT),
-        credits=side_names(PostingSide.CREDIT),
         amount=amount,
         kind=kind,
+        unnamed=unnamed,
+        line=line,
+        is_system=system,
         icon=index.icon(
             list(transaction.postings), [p.account_id for p in transaction.postings if p.side == PostingSide.DEBIT]
         ),
@@ -227,9 +305,7 @@ def upcoming_items(ahead: Iterable[TransactionRead], index: AccountIndex) -> lis
     items = []
     for t in sorted(ahead, key=lambda t: (t.date, t.created)):
         r = to_row(t, index)
-        sub = f"{', '.join(r.credits)} \u2192 {', '.join(r.debits)}" if t.payee else ", ".join(r.credits)
-        title = t.payee or ", ".join(r.debits)
-        items.append(UpcomingItem(t.id, t.date, title, sub, r.amount, r.kind == "income", r.icon))
+        items.append(UpcomingItem(t.id, t.date, r.title, r.line, r.amount, r.kind == "income", r.icon))
     return items
 
 
@@ -473,7 +549,7 @@ def transaction_details(
 
 @dataclass
 class RegisterRow:
-    """One entry on an account's or a category's own page: what it is called, the quiet line under it, the day it posts when that is not its own, and the figure. `inflow` is money
+    """One entry on an account's or a category's own page: what it is called, the quiet line under it and the figure. `inflow` is money
     coming in (green, "+"); `negative` a category's line that went the other way ("−"); `balance` the account's running
     balance (none on a category's page)."""
 
@@ -481,7 +557,6 @@ class RegisterRow:
     date: Date
     title: str
     sub: str
-    posts_on: Date | None
     related: RelatedRef | None
     amount: Decimal
     inflow: bool
@@ -511,7 +586,6 @@ def account_register_row(entry: RegisterEntry, root_name: str) -> RegisterRow:
         date=entry.date,
         title=entry.payee or counter or ", ".join(entry.accounts),
         sub=" · ".join(parts),
-        posts_on=entry.posted_on if entry.posted_on and entry.posted_on != entry.date else None,
         related=entry.related,
         amount=abs(entry.change),
         inflow=is_inflow(root_name, entry.change),
@@ -530,7 +604,6 @@ def category_register_row(entry: RegisterEntry, earning: bool) -> RegisterRow:
         date=entry.date,
         title=entry.payee or counter,
         sub=sub,
-        posts_on=None,
         related=entry.related,
         amount=abs(entry.change),
         inflow=earning and entry.change > 0,

@@ -76,7 +76,10 @@ def test_coming_up_days(client, accounts, root_accounts, fake_today):
     by_title = {r["title"]: r for r in rows}
     assert by_title["Landlord"]["recurring_id"] and by_title["Landlord"]["transaction_id"] is None
     assert by_title["Cab"]["transaction_id"] and by_title["Cab"]["recurring_id"] is None
-    assert by_title["Cab"]["sub"] == "Bank → Rent"
+    assert [(p["joint"], p["text"], p["icon"]) for p in by_title["Cab"]["line"]] == [
+        ("", "Bank", "landmark"),
+        (" · ", "Rent", None),
+    ]
 
 
 def test_a_mixed_day_has_no_total(client, accounts, root_accounts, fake_today):

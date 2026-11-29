@@ -6,14 +6,16 @@ export function row(overrides: Partial<Row> = {}): Row {
     id: "00000000-0000-4000-8000-000000000001",
     date: "2026-11-13",
     title: "Swiggy",
-    sub: "Card → Food",
+    line: [
+      { text: "Card", joint: "", icon: "credit-card" },
+      { text: "Food", joint: " · ", icon: null },
+    ],
     amount: "597.00",
     kind: "expense",
     is_system: false,
     is_opening: false,
     related: null,
     recurring: false,
-    by_assistant: null,
     icon: "utensils",
     ...overrides,
   };

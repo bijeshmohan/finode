@@ -29,6 +29,18 @@ from .contact_errors import (
 )
 
 RECEIVABLE, PAYABLE = "receivable", "payable"
+# What a contact's two accounts are called before the contact's name: "Due from Anu" (Anu owes you), "Due to Anu".
+DUE_FROM, DUE_TO = "Due from", "Due to"
+
+
+def person_name(account_name: str) -> str:
+    """The contact's name in one of their accounts' names ("Due from Anu" is Anu): what a list calls them."""
+    for label in (DUE_FROM, DUE_TO):
+        if account_name.startswith(f"{label} "):
+            return account_name[len(label) + 1 :]
+    return account_name
+
+
 LAST_DAY = date(2999, 12, 31)
 
 
@@ -183,7 +195,7 @@ class ContactService:
             contact = self.cr.add(
                 Contact(user_id=self.ar.uid, name=data.name, email=data.email, phone=data.phone, notes=data.notes)
             )
-            for role, root, label in ((RECEIVABLE, "Assets", "Due from"), (PAYABLE, "Liabilities", "Due to")):
+            for role, root, label in ((RECEIVABLE, "Assets", DUE_FROM), (PAYABLE, "Liabilities", DUE_TO)):
                 account = self.accounts.create_contact_account(f"{label} {data.name}", root, commit=False)
                 self.cr.link(contact.id, account.id, role)
             self.db.commit()
@@ -198,7 +210,7 @@ class ContactService:
         try:
             if "name" in values and values["name"] != contact.name:
                 self._check_name_free(values["name"], exclude=contact.id)
-                for role, label in ((RECEIVABLE, "Due from"), (PAYABLE, "Due to")):
+                for role, label in ((RECEIVABLE, DUE_FROM), (PAYABLE, DUE_TO)):
                     self.accounts.rename_contact_account(
                         self._account_ids(contact.id)[role], f"{label} {values['name']}"
                     )

@@ -21,7 +21,10 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
         rows: [
           {
             title: "Landlord",
-            sub: "Bank → Rent",
+            line: [
+              { text: "Bank", joint: "", icon: "landmark" },
+              { text: "Rent", joint: " · ", icon: null },
+            ],
             amount: "1500.00",
             income: false,
             icon: "tag",
@@ -30,7 +33,10 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
           },
           {
             title: "Cab",
-            sub: "Bank → Taxi",
+            line: [
+              { text: "Bank", joint: "", icon: "landmark" },
+              { text: "Taxi", joint: " · ", icon: null },
+            ],
             amount: "100.00",
             income: false,
             icon: "tag",
@@ -45,7 +51,10 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
         rows: [
           {
             title: "Work",
-            sub: "Salary → Bank",
+            line: [
+              { text: "Bank", joint: "", icon: "landmark" },
+              { text: "Salary", joint: " · ", icon: null },
+            ],
             amount: "500.00",
             income: true,
             icon: "tag",
@@ -86,7 +95,10 @@ describe("Coming up", () => {
     expect(within(first).getByText("1,600.00")).toBeInTheDocument();
     const rule = within(first).getByRole("link", { name: /Landlord/ });
     expect(rule).toHaveAttribute("href", `/recurring/${RULE}/edit`);
-    expect(rule).toHaveTextContent("Repeats");
+    // Two lines, no "Repeats" under them: the account (its type's icon beside it), then the category.
+    expect(rule).toHaveTextContent("Bank · Rent");
+    expect(rule).not.toHaveTextContent("Repeats");
+    expect(rule.querySelector('[data-icon="landmark"]')).not.toBeNull();
     expect(within(first).getByRole("link", { name: /Cab/ })).toHaveAttribute(
       "href",
       `/transactions/${ENTRY}/edit?back=/budget/coming-up`,
@@ -95,7 +107,7 @@ describe("Coming up", () => {
     if (!later) throw new Error("no day");
     const pay = within(later).getByRole("link", { name: /Work/ });
     expect(pay).toHaveTextContent("+500.00");
-    expect(pay).not.toHaveTextContent("Repeats");
+    expect(pay).toHaveTextContent("Bank · Salary");
   });
 
   it("says when nothing is coming up", async () => {

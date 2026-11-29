@@ -137,17 +137,20 @@ def test_the_rule_is_checked(client, card):
     assert client.patch(f"/api/accounts/{card['id']}", json={"bill_rounding": "up"}).json()["bill_rounding"] == "up"
 
 
-def test_the_card_page_says_when_a_line_posts_and_the_bill_its_rounding(client, card, expense_account):
+def test_the_card_page_lists_a_line_in_the_cycle_it_posts_in_and_the_bill_its_rounding(client, card, expense_account):
     client.patch(f"/api/accounts/{card['id']}", json={"bill_rounding": "nearest"})
     buy(client, expense_account, card, "100.40", "2026-01-10")
     buy(client, expense_account, card, "180", "2026-10-16", posted_on="2026-10-18")
     # A card's page shows one billing cycle: each line is listed in the cycle it posts in.
-    entries = [
-        r
+    # (The day it posts is the entry's sheet's to say: rows have two lines, the owner's choice, 2026-11-29.)
+    entries = {
+        day: [
+            r["amount"]
+            for r in client.get(f"/api/views/accounts/{card['id']}", params={"cycle": day}).json()["entries"]
+        ]
         for day in ("2026-01-10", "2026-10-18")
-        for r in client.get(f"/api/views/accounts/{card['id']}", params={"cycle": day}).json()["entries"]
-    ]
-    assert {r["amount"]: r["posts_on"] for r in entries} == {"180.00": "2026-10-18", "100.40": None}
+    }
+    assert entries == {"2026-01-10": ["100.40"], "2026-10-18": ["180.00"]}
     assert client.get(f"/api/accounts/{card['id']}/bill").json()["rounded_by"] == "-0.40"
 
 

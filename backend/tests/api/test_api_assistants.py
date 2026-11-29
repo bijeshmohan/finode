@@ -144,4 +144,5 @@ def test_only_an_assistant_is_named_on_an_entry(client: TestClient, root_account
     assert saved.status_code == 201, saved.text
     made = client.get(f"/api/transactions/{saved.json()['transaction_id']}").json()
     assert made["created_via"] == "web", "the person's own entry, made in the app"
-    assert all(r["by_assistant"] is None for r in client.get("/api/views/transactions").json()["rows"])
+    sheet = client.get(f"/api/views/transactions/{made['id']}").json()
+    assert sheet["added_by"] is None and sheet["changed_by"] is None

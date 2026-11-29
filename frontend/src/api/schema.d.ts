@@ -2084,8 +2084,8 @@ export interface paths {
         };
         /**
          * Coming Up View
-         * @description What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `sub`
-         *     (where the money comes from and goes), `amount`, `income`, and the `recurring_id` of a rule or the
+         * @description What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`
+         *     (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and the `recurring_id` of a rule or the
          *     `transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one.
          */
         get: operations["coming_up_view_api_views_coming_up_get"];
@@ -3442,10 +3442,10 @@ export interface components {
             icon: string;
             /** Income */
             income: boolean;
+            /** Line */
+            line: components["schemas"]["LinePartRead"][];
             /** Recurring Id */
             recurring_id: string | null;
-            /** Sub */
-            sub: string;
             /** Title */
             title: string;
             /** Transaction Id */
@@ -3486,6 +3486,8 @@ export interface components {
              * Format: uuid
              */
             account_id: string;
+            /** Amount */
+            amount: string;
             /** Category Id */
             category_id?: string | null;
         };
@@ -4256,6 +4258,19 @@ export interface components {
              * @enum {string}
              */
             type: "assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet";
+        };
+        /**
+         * LinePartRead
+         * @description One piece of a row's second line (services/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
+         *     " · with "), then the `icon` of the account type or person it names, if any, then `text` ("HDFC Card (+1)").
+         */
+        LinePartRead: {
+            /** Icon */
+            icon: string | null;
+            /** Joint */
+            joint: string;
+            /** Text */
+            text: string;
         };
         /** MergeRequest */
         MergeRequest: {
@@ -5119,8 +5134,6 @@ export interface components {
             inflow: boolean;
             /** Negative */
             negative: boolean;
-            /** Posts On */
-            posts_on: string | null;
             related: components["schemas"]["RelatedRef"] | null;
             /** Sub */
             sub: string;
@@ -5232,8 +5245,6 @@ export interface components {
         RowRead: {
             /** Amount */
             amount: string;
-            /** By Assistant */
-            by_assistant: string | null;
             /**
              * Date
              * Format: date
@@ -5255,11 +5266,11 @@ export interface components {
              * @enum {string}
              */
             kind: "expense" | "income" | "transfer";
+            /** Line */
+            line: components["schemas"]["LinePartRead"][];
             /** Recurring */
             recurring: boolean;
             related: components["schemas"]["RelatedRef"] | null;
-            /** Sub */
-            sub: string;
             /** Title */
             title: string;
         };
@@ -6098,8 +6109,8 @@ export interface components {
             id: string;
             /** Income */
             income: boolean;
-            /** Sub */
-            sub: string;
+            /** Line */
+            line: components["schemas"]["LinePartRead"][];
             /** Title */
             title: string;
         };

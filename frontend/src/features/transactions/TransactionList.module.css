@@ -1,4 +1,4 @@
-/* The day sections: .tx-list, .tx-day, .tx-day-head, the tile, .tx-fold, .tx-pill, .tx-via. */
+/* The day sections: .tx-list, .tx-day, .tx-day-head, the tile, .tx-fold, .tx-pill. */
 .list {
   display: flex;
   flex-direction: column;
@@ -65,17 +65,6 @@
 .pill :global(.icon) {
   width: 0.85em;
   height: 0.85em;
-}
-.via {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--auto);
-}
-.via :global(.icon) {
-  width: 1em;
-  height: 1em;
 }
 .fold > details > summary {
   display: flex;

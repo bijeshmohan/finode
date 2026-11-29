@@ -22,7 +22,7 @@ For INR the whole part of an amount is grouped the Indian way (`12,34,567.00`), 
 
 ## The rupee sign and what was added automatically
 
-For INR the unit is the rupee sign, **in front**; in a large figure (`components/Figure`: Home, Budgets' Ready to assign, an account's balance) it is smaller (0.62 of the digits), muted and raised. Other currencies keep their code after the amount; the amounts in lists carry no unit. The sign comes from our own fonts (both IBM Plex files carry U+20B9). What an assistant or a recurring rule added is **violet** (`--auto`): the "Recurring" / "Added by Claude" line under a row and the matching facts in the details sheet.
+For INR the unit is the rupee sign, **in front**; in a large figure (`components/Figure`: Home, Budgets' Ready to assign, an account's balance) it is smaller (0.62 of the digits), muted and raised. Other currencies keep their code after the amount; the amounts in lists carry no unit. The sign comes from our own fonts (both IBM Plex files carry U+20B9). What an assistant or a recurring rule added is **violet** (`--auto`) in the details sheet ("Added by Claude", "Recurring"); list rows do not say it (they have two lines, below).
 
 ## Signs and the pace notch
 
@@ -71,7 +71,7 @@ Every colour is a token in `frontend/src/styles/tokens.css`. Both dark blocks (t
 Every screen is made of the same parts (`frontend/src/components/`), so none looks like it came from another app:
 
 - **Switcher** (`Chips`): one segmented control for every "which list" (Spending · Earning on Categories, the Add screen's Expense · Income · Transfer).
-- **Row** (`Row`): a title, a quiet second line, the figure at the right. An entry with no payee leads with where the money went. Rows open a screen or a sheet; destructive actions live there, never on rows, and deleting is for good (the app asks first).
+- **Row** (`Row`): a title, a quiet second line, the figure at the right, and **never a third line** (no "Recurring", "Added by…", "Posts…" or "Repeats" under it: the sheet says those), so every row's icon tile sits the same way (the owner's choice, 2026-11-29). An entry with no payee leads with where the money went. A transaction's second line is the server's (`row_line`, drawn by `components/RowLine`; see ui-pages.md, "A row's second line"). Rows open a screen or a sheet; destructive actions live there, never on rows, and deleting is for good (the app asks first).
 - **Head** (`components/Page.module.css`): the title row (with the month pill, `MonthPill`, where the screen has a month), a label over one large figure (`Figure`) and one quiet line under it; Accounts, Categories and Budgets open the same way.
 - **Month pill** (`MonthPill`): ‹ Nov 2026 › as plain text, with the native month picker laid invisibly over the name.
 - **Empty state** (`EmptyState`): a sentence and one pill button.

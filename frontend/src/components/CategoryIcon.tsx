@@ -20,7 +20,7 @@ export function iconLabel(name: string): string {
 }
 
 /** Decorative: the category's name is always beside it. A name this build does not know draws the generic tag. */
-export function CategoryIcon({ name, size = 20 }: { name: string; size?: 16 | 20 | 22 }) {
+export function CategoryIcon({ name, size = 20 }: { name: string; size?: 14 | 16 | 20 | 22 }) {
   const known = name in paths;
   return (
     <svg
