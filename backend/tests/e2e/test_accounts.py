@@ -330,3 +330,31 @@ def test_a_new_account_without_a_kind_is_told_to_choose_one(signed_in_page: Page
     page.get_by_label("Name").fill("Nowhere")
     page.get_by_role("button", name="Add account").click()
     expect(page.get_by_role("alert")).to_contain_text("kind")
+
+
+# The gap between a figure's "+" and its amount, in px: the "+" text node's right edge to the amount's left edge.
+PLUS_GAP = """row => {
+  const figure = row.querySelector('[class*=figure]');
+  const walker = document.createTreeWalker(figure, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+  const plus = nodes.findIndex(n => n.textContent.trim() === '+');
+  const rect = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+  return rect(nodes[plus + 1]).left - rect(nodes[plus]).right;
+}"""
+
+
+def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_in_page: Page, api: Api, books):
+    """A small amount coming in over a much wider running balance: its "+" stays next to the amount, not at the
+    balance's left edge (the owner's report, 2026-11-29)."""
+    page = signed_in_page
+    api.post(
+        "/transactions/",
+        date=local_today().isoformat(),
+        payee="Refund",
+        postings=[leg(books["checking"], "debit", "4"), leg(books["salary"], "credit", "4")],
+    )
+    page.goto(f"/accounts/{books['checking']['id']}")
+    row = page.get_by_role("button", name=re.compile("Refund"))
+    expect(row).to_contain_text("+4.00")
+    assert row.evaluate(PLUS_GAP) < 2, "the + sits right beside the amount"

@@ -50,4 +50,9 @@ describe("Row", () => {
     const { container } = render(<Row title="HDFC" figure="10.00" />);
     expect(container.querySelector("svg")).toBeNull();
   });
+
+  it("leaves the + to a figure that draws its own", () => {
+    render(<Row title="Refund" figure={<span>+4.00</span>} figureTone="in" signInFigure />);
+    expect(screen.getByText("+4.00").parentElement).toHaveTextContent(/^\+4\.00$/);
+  });
 });

@@ -15,13 +15,25 @@ interface RowProps {
   extra?: ReactNode;
   figure?: ReactNode;
   figureTone?: FigureTone;
+  /** The figure draws its own "+" (one with a second line under the amount puts it on the amount, not beside both). */
+  signInFigure?: boolean;
   to?: string;
   onClick?: () => void;
   /** The icon the row leads with (a category's, or the server's mark for the entry), quiet, before the name. */
   icon?: string | undefined;
 }
 
-export function Row({ title, detail, extra, figure, figureTone = "plain", to, onClick, icon }: RowProps) {
+export function Row({
+  title,
+  detail,
+  extra,
+  figure,
+  figureTone = "plain",
+  signInFigure = false,
+  to,
+  onClick,
+  icon,
+}: RowProps) {
   const toneClass = figureTone === "plain" ? "" : styles[figureTone];
   const content = (
     <>
@@ -37,7 +49,7 @@ export function Row({ title, detail, extra, figure, figureTone = "plain", to, on
       </span>
       {figure !== undefined && (
         <span className={`${styles.figure} ${toneClass}`.trim()}>
-          {figureTone === "in" ? "+" : ""}
+          {figureTone === "in" && !signInFigure ? "+" : ""}
           {figure}
         </span>
       )}

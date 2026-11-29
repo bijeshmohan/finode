@@ -54,6 +54,7 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
                   figure={
                     <span className={styles.amount}>
                       <span>
+                        {row.inflow ? "+" : ""}
                         {row.negative ? "−" : ""}
                         {formatMoney(row.amount, grouping)}
                       </span>
@@ -61,6 +62,7 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
                     </span>
                   }
                   figureTone={row.inflow ? "in" : "plain"}
+                  signInFigure
                   onClick={() => {
                     onOpen(row.id);
                   }}
