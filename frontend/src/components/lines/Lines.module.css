@@ -102,6 +102,10 @@
 .onCategory {
   --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4h8l10 10-8 8z'/%3E%3Ccircle cx='7.5' cy='8.5' r='1.2'/%3E%3C/svg%3E");
 }
+/* A category that has its own icon shows that one alone, not the generic tag beside it. */
+.rowPick.ownIcon::before {
+  content: none;
+}
 .rowPick.empty {
   color: var(--muted);
   font-weight: 500;

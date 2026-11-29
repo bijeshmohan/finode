@@ -372,7 +372,7 @@ GLYPH = """(e) => { const b = getComputedStyle(e, '::before');
   return {content: b.content, dashed: b.borderTopStyle, mask: b.maskImage || b.webkitMaskImage, weight: getComputedStyle(e).fontWeight}; }"""
 
 
-def test_the_rows_read_a_plus_until_chosen_then_a_glyph(signed_in_page: Page, books):
+def test_the_rows_read_a_plus_until_chosen_then_a_glyph_or_the_categorys_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
     for title in ("Paid from", "Spent on"):
@@ -383,5 +383,6 @@ def test_the_rows_read_a_plus_until_chosen_then_a_glyph(signed_in_page: Page, bo
     choose(page, "Spent on", "Groceries")
     account, category = side(page, "Paid from").evaluate(GLYPH), side(page, "Spent on").evaluate(GLYPH)
     assert "M3 10l9-6" in account["mask"], "a bank for an account"
-    assert "M3 12V4h8" in category["mask"], "a tag for a category"
+    assert category["content"] == "none", "a category shows its own icon alone, not a generic tag beside it"
+    assert side(page, "Spent on").locator("svg").count() == 1, "the category's own icon"
     assert account["weight"] == "600"
