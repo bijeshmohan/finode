@@ -19,8 +19,10 @@ TILES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t =
   const box = t.getBoundingClientRect();
   const icon = t.querySelector('svg').getBoundingClientRect();
   const text = t.nextElementSibling.getBoundingClientRect();
+  const row = t.parentElement.getBoundingClientRect();
   return { left: box.left, top: box.top, width: box.width, height: box.height, icon: [icon.width, icon.height],
-           tileMiddle: box.top + box.height / 2, textMiddle: text.top + text.height / 2 };
+           tileMiddle: box.top + box.height / 2, textMiddle: text.top + text.height / 2,
+           rowMiddle: row.top + row.height / 2 };
 })"""
 
 
@@ -49,7 +51,9 @@ def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(sign
     for tile in tiles:
         assert (round(tile["width"]), round(tile["height"])) == (44, 44), f"{path}: {tile}"
         assert [round(side) for side in tile["icon"]] == [24, 24], f"{path}: {tile}"
-        assert abs(tile["tileMiddle"] - tile["textMiddle"]) < 2, f"{path}: centred on its text, {tile}"
+        # A Budgets row's second line is its bar: the tile is centred on the whole row (name and bar).
+        middle = tile["rowMiddle"] if path == "/budget" else tile["textMiddle"]
+        assert abs(tile["tileMiddle"] - middle) < 2, f"{path}: centred on its text, {tile}"
     assert len({round(t["left"]) for t in tiles}) == 1, f"{path}: one column, {tiles}"
 
 

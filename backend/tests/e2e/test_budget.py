@@ -117,7 +117,8 @@ def test_names_and_amounts_line_up(signed_in_page: Page, api: Api, books):
     expect(category(page, "Rent")).to_be_visible()
     rows = page.locator("main button:has(> [data-icon-tile])")
     lefts = rows.evaluate_all("els => els.map(e => Math.round(e.firstElementChild.getBoundingClientRect().left))")
-    rights = rows.evaluate_all("els => els.map(e => Math.round(e.children[1].getBoundingClientRect().right))")
+    # The figures ("spent / what there was", each its own width) end at one edge; the names start at one.
+    rights = rows.evaluate_all("els => els.map(e => Math.round(e.children[2].getBoundingClientRect().right))")
     assert len(lefts) >= 2 and len(set(lefts)) == 1, lefts
     assert len(set(rights)) == 1, rights
 
