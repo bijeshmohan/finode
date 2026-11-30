@@ -51,14 +51,6 @@
   font-size: 0.75rem;
   letter-spacing: 0;
 }
-/* An account's type icon beside its name on its own page. */
-.typeIcon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  color: var(--muted);
-}
 /* A list of accounts: the shared rows, plain on the page (look A, 2026-11-24), the add line last. */
 .list {
   margin: 0;

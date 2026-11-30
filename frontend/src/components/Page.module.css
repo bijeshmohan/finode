@@ -137,6 +137,15 @@
 .names {
   min-width: 0;
 }
+/* An account's or a category's own page leads with the tile its rows have, beside the name and its type line (option A of
+   https://claude.ai/artifact/HGun8TSmv3s7V7jG5v7qDB, the owner's choice, 2026-11-30). */
+.withTile {
+  align-items: center;
+  gap: 1rem;
+}
+.withTile .names {
+  flex: 1;
+}
 .nameRow {
   display: flex;
   align-items: center;
