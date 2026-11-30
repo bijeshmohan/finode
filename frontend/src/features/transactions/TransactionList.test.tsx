@@ -84,7 +84,7 @@ describe("TransactionList", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it("has two lines: the account with its type's icon, then the category; nothing under them", async () => {
+  it("has two lines: the category, then the account with its type's icon; nothing under them", async () => {
     renderInApp(
       <TransactionList
         rows={[
@@ -92,8 +92,8 @@ describe("TransactionList", () => {
             id: "a",
             recurring: true,
             line: [
-              { text: "HDFC Card (+1)", joint: "", icon: "credit-card" },
-              { text: "Groceries", joint: " · ", icon: null },
+              { text: "Groceries", joint: "", icon: null },
+              { text: "HDFC Card (+1)", joint: " · ", icon: "credit-card" },
             ],
           }),
         ]}
@@ -101,7 +101,7 @@ describe("TransactionList", () => {
       />,
     );
     const entry = await screen.findByRole("button", { name: /Swiggy/ });
-    expect(entry).toHaveTextContent("HDFC Card (+1) · Groceries");
+    expect(entry).toHaveTextContent("Groceries · HDFC Card (+1)");
     expect(entry).not.toHaveTextContent("→");
     expect(entry).not.toHaveTextContent("Recurring");
     expect(entry.querySelectorAll("[data-icon]")).toHaveLength(2); // the tile's icon and the card's

@@ -63,13 +63,13 @@ def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_
     page = signed_in_page
     page.goto("/transactions")
     swiggy = page.locator("main").get_by_role("button", name=re.compile("^Swiggy"))
-    expect(swiggy).to_contain_text("Checking · Groceries")
+    expect(swiggy).to_contain_text("Groceries · Checking")
     heights = page.evaluate(
         """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t => t.nextElementSibling.children.length)"""
     )
     assert heights and all(n <= 2 for n in heights), heights
     icon = swiggy.locator('[data-icon="landmark"]').bounding_box()
-    line = swiggy.get_by_text("Checking · Groceries").bounding_box()
+    line = swiggy.get_by_text("Groceries · Checking").bounding_box()
     assert icon and line and round(icon["width"]) == 14
     assert line["y"] <= icon["y"] and icon["y"] + icon["height"] <= line["y"] + line["height"] + 1, (icon, line)
 

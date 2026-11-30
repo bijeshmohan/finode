@@ -29,10 +29,10 @@ def test_a_row_names_itself_as_the_list_does(client, session, root_accounts):
     noted = entry(client, payee="Cafe", comment="lunch", postings=[leg(food, "debit", "5"), leg(bank, "credit", "5")])
 
     swiggy = row_of(session, paid)
-    assert (swiggy.title, swiggy.sub, swiggy.kind, swiggy.is_system) == ("Swiggy", "Card · Food", "expense", False)
+    assert (swiggy.title, swiggy.sub, swiggy.kind, swiggy.is_system) == ("Swiggy", "Food · Card", "expense", False)
     unnamed = row_of(session, plain)
     assert (unnamed.title, unnamed.sub) == ("Food", "Card")
-    assert row_of(session, noted).sub == "Bank · Food · lunch"
+    assert row_of(session, noted).sub == "Food · Bank · lunch"
 
     opening = next(
         t for t in client.get("/api/transactions/").json() if t["payee"] == "Opening balance" and t["comment"]

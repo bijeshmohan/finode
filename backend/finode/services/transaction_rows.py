@@ -48,7 +48,7 @@ class LinePart:
 
 
 def plain(parts: list[LinePart]) -> str:
-    """A second line as plain text ("HDFC Card (+1) · Groceries"), for where no icons are drawn."""
+    """A second line as plain text ("Groceries · HDFC Card (+1)"), for where no icons are drawn."""
     return "".join(p.joint + p.text for p in parts)
 
 
@@ -186,9 +186,9 @@ def _piece(index: AccountIndex, legs: Iterable[Leg], joint: str = "") -> LinePar
 def row_line(
     index: AccountIndex, debits: list[Leg], credits: list[Leg], payee: bool, note: str | None = None
 ) -> tuple[str, list[LinePart]]:
-    """What a row is called without a payee, and its second line (the owner's choice, 2026-11-29; reference/ui-pages.md,
-    "A row's second line"): the account the money came from or went into, with its type's icon, then the category,
-    then who a bill was shared with; money between accounts or people reads "from to"; an opening balance or adjustment
+    """What a row is called without a payee, and its second line (the owner's choice, 2026-11-29, category first since
+    2026-11-30; reference/ui-pages.md, "A row's second line"): the category, then the account the money came from or
+    went into, with its type's icon, then who a bill was shared with; money between accounts or people reads "from to"; an opening balance or adjustment
     names just the account. Without a payee the title takes where the money went and the line the rest."""
     if index.opening is not None and any(leg.account_id == index.opening for leg in [*debits, *credits]):
         found = _piece(index, (leg for leg in [*debits, *credits] if leg.account_id != index.opening))
@@ -200,12 +200,12 @@ def row_line(
         if spent or earned:
             spending = sum((leg.amount for leg in spent), Decimal(0)) >= sum((leg.amount for leg in earned), Decimal(0))
             side, other = (debits, credits) if spending else (credits, debits)
-            account = _piece(index, (leg for leg in other if not index.is_category(leg)))
-            category = _piece(index, (leg for leg in side if index.is_category(leg)), " · ")
+            account = _piece(index, (leg for leg in other if not index.is_category(leg)), " · ")
+            category = _piece(index, (leg for leg in side if index.is_category(leg)))
             shared = _piece(index, (leg for leg in side if leg.account_id in index.people), " · with ")
             # Without a payee the title is where the money went: the category of a spending, the account of an income.
             into, rest = (category, [account, shared]) if spending else (account, [category])
-            pieces = [account, category, shared] if payee else rest
+            pieces = [category, account, shared] if payee else rest
         else:
             source = _piece(index, credits)
             into = _piece(index, debits, " to ")

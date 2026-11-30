@@ -1,5 +1,5 @@
 // A list row's second line as the server says it (services/transaction_rows.row_line): each piece with what joins
-// it to the one before, and the icon of the account type or person it names ("[card] HDFC Card (+1) · Groceries").
+// it to the one before, and the icon of the account type or person it names ("Groceries · [card] HDFC Card (+1)").
 // The owner's choice, 2026-11-29: https://claude.ai/artifact/PSDymjojSdZqDYMESHr6Qe.
 import type { components } from "../api/schema";
 import { CategoryIcon } from "./CategoryIcon";
