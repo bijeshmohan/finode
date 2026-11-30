@@ -4,57 +4,59 @@
 .hero {
   margin-top: 1rem;
 }
+/* A type's section (option D of https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe, the owner's choice, 2026-11-30): the
+   accounts take the stage; the type is a small grey label with a hairline running to its total, quiet above them. */
 .kind {
-  margin-top: 2.75rem;
+  margin-top: 1.875rem;
 }
 .kind:first-of-type {
-  margin-top: 1rem;
+  margin-top: 1.375rem;
 }
 .kindHead {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0 0.25rem 0.75rem;
+  gap: 0.625rem;
+  padding: 0 0 0.25rem;
 }
-.kindTitle {
+.kindHead::after {
+  content: "";
+  order: 2;
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.kindHead h2 {
+  order: 1;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
+/* A type's total, at the end of its hairline; "owed" beside it for what you owe. */
+.kindTotal {
   display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.45rem;
+  flex: none;
+  order: 3;
+  align-items: baseline;
+  gap: 0.3rem;
+  margin: 0;
+  font-family: var(--font-figure);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--muted);
 }
-/* A type's icon beside its heading, or beside an account's name on its page. */
+.kindTotal small {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+/* An account's type icon beside its name on its own page. */
 .typeIcon {
   display: grid;
   flex: none;
   place-items: center;
   width: 22px;
-  color: var(--muted);
-}
-.kindHead h2 {
-  margin: 0;
-  font-size: 1.45rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.005em;
-  color: var(--text);
-}
-/* A type's total, at the right of its heading; "owed" under it for what you owe. */
-.kindTotal {
-  flex: none;
-  margin: 0;
-  text-align: right;
-  font-family: var(--font-figure);
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  color: var(--text);
-}
-.kindTotal small {
-  display: block;
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  letter-spacing: 0;
   color: var(--muted);
 }
 /* A list of accounts: the shared rows, plain on the page (look A, 2026-11-24), the add line last. */
@@ -63,8 +65,19 @@
   padding: 0;
   list-style: none;
 }
+/* Between two accounts the hairline starts at the text, clear of the tiles' column (as on every list with tiles). */
 .list > li + li {
+  position: relative;
+}
+.list > li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--tile-inset);
+  z-index: 1;
   border-top: 1px solid var(--border);
+  pointer-events: none;
 }
 .list > li > a {
   padding-inline: 0;

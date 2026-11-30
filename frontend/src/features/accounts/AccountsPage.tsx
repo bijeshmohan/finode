@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { useGrouping } from "../../app/currency";
-import { CategoryIcon } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
@@ -51,14 +50,9 @@ export function AccountsPage() {
           {page.pinned.length > 0 && (
             <section className={styles.kind}>
               <div className={styles.kindHead}>
-                <div className={styles.kindTitle}>
-                  <span className={styles.typeIcon}>
-                    <Icon name="pin" />
-                  </span>
-                  <h2>Pinned</h2>
-                </div>
+                <h2>Pinned</h2>
               </div>
-              <AccountRows cards={page.pinned} withIcons />
+              <AccountRows cards={page.pinned} />
             </section>
           )}
           {page.kinds
@@ -66,12 +60,7 @@ export function AccountsPage() {
             .map((k) => (
               <section key={k.type} className={styles.kind}>
                 <div className={styles.kindHead}>
-                  <div className={styles.kindTitle}>
-                    <span className={styles.typeIcon}>
-                      <CategoryIcon name={k.icon} />
-                    </span>
-                    <h2>{k.name}</h2>
-                  </div>
+                  <h2>{k.name}</h2>
                   <p className={styles.kindTotal}>
                     <span>{formatMoney(k.total, grouping)}</span>
                     {k.owed && <small>owed</small>}

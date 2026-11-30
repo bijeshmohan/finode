@@ -18,7 +18,7 @@ function noteText(note: NonNullable<AccountCardData["note"]>, today: string): st
   return `No entry since ${note.on ? shortDate(note.on, today) : ""}`;
 }
 
-function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boolean }) {
+function AccountRow({ card }: { card: AccountCardData }) {
   const grouping = useGrouping();
   const today = useToday();
   const note = card.closed ? null : card.note;
@@ -26,7 +26,7 @@ function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boole
   return (
     <Row
       to={`/accounts/${card.id}`}
-      icon={withIcon ? (card.icon ?? undefined) : undefined}
+      icon={card.icon ?? undefined}
       title={
         <>
           {card.name}
@@ -44,14 +44,15 @@ function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boole
   );
 }
 
-/** `withIcons`: each row leads with its type's icon (where the types are mixed, as in Pinned); under a type's heading
- * the heading carries it once. */
-export function AccountRows({ cards, withIcons = false }: { cards: AccountCardData[]; withIcons?: boolean }) {
+/** Each row leads with its type's icon in a tile, as the rows of every other list do (option D of
+ * https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe, the owner's choice, 2026-11-30: the accounts take the stage, the
+ * type's heading above them is a quiet label). */
+export function AccountRows({ cards }: { cards: AccountCardData[] }) {
   return (
     <ul className={styles.list}>
       {cards.map((c) => (
         <li key={c.id}>
-          <AccountRow card={c} withIcon={withIcons} />
+          <AccountRow card={c} />
         </li>
       ))}
     </ul>
