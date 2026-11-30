@@ -97,14 +97,14 @@ describe("the Categories page", () => {
     expect(within(sheet).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("a category's page shows its icon beside its name", async () => {
+  it("a category's page leads with its icon in the row's tile (option A)", async () => {
     renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
       ...INR,
       [`/api/views/categories/${ids.food}`]: [200, category()],
     });
     const heading = await screen.findByRole("heading", { level: 1, name: /Food/ });
-    expect(heading.parentElement?.querySelector("svg")).not.toBeNull();
+    expect(heading.closest("header")?.querySelector("[data-icon-tile] svg[data-icon]")).not.toBeNull();
   });
 
   it("the tab lives in the address, and Edit comes back to it", async () => {

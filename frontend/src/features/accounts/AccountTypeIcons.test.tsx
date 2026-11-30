@@ -27,16 +27,17 @@ describe("account type icons", () => {
     expect(within(section).getAllByRole("link").map(drawn)).toEqual(["landmark", "credit-card"]);
   });
 
-  it("sits beside an account's name on its page", async () => {
+  it("leads an account's page in the row's tile, beside its name (option A)", async () => {
     renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account()] });
     const heading = await screen.findByRole("heading", { level: 1, name: "HDFC" });
-    expect(drawn(heading.parentElement)).toBe("landmark");
+    expect(drawn(heading.closest("header")?.querySelector("[data-icon-tile]"))).toBe("landmark");
+    expect(drawn(heading.parentElement)).toBeUndefined();
   });
 
   it("is left out for an account with no type", async () => {
     renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account({ icon: null, badge: "system" })] });
     const heading = await screen.findByRole("heading", { level: 1, name: /HDFC/ });
-    expect(drawn(heading.parentElement)).toBeUndefined();
+    expect(drawn(heading.closest("header"))).toBeUndefined();
   });
 
   it("show on each kind of the new account form", async () => {
