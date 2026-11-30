@@ -3062,8 +3062,8 @@ export interface components {
         };
         /**
          * BudgetRowRead
-         * @description One row of the Budgets page (services/budget_view): a category with what is left, how its second line reads and
-         *     how far its bar runs.
+         * @description One row of the Budgets page (services/budget_view): a category, what was spent (`activity`) of what there was to
+         *     spend (`of`), and how far its bar runs.
          */
         BudgetRowRead: {
             /** Activity */
@@ -3077,8 +3077,6 @@ export interface components {
              * Format: uuid
              */
             category_id: string;
-            /** Hint */
-            hint: string;
             /** Icon */
             icon: string;
             /** Name */
@@ -3091,8 +3089,6 @@ export interface components {
             overspent_last_month: string;
             /** Percent */
             percent: number;
-            /** State */
-            state: ("overspent" | "all_spent") | null;
         };
         /**
          * BudgetSum

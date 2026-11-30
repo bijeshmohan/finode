@@ -99,7 +99,8 @@ HAIRLINES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map
 }).filter(Boolean)"""
 
 
-@pytest.mark.parametrize("path", ["/", "/transactions", "/categories", "/budget"])
+# Budgets has no hairline between its rows: its bars part them (tests/e2e/test_budget.py).
+@pytest.mark.parametrize("path", ["/", "/transactions", "/categories"])
 def test_the_hairline_between_tiled_rows_starts_at_the_text(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)

@@ -42,39 +42,58 @@
 .row + .row:has([data-icon-tile])::before {
   left: var(--tile-inset);
 }
-/* A line led by its category's icon tile: the tile has its own column, centred on the name and its quiet line. */
+/* A line led by its category's icon tile: the tile has its own column, centred on the row; the name and what was
+   spent of what there was on the first line, the bar under both. The bars part the rows: no hairline between them. */
 .withIcon {
   grid-template-columns: var(--tile) minmax(0, 1fr) auto;
   align-items: center;
 }
-.main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
+.withIcon > [data-icon-tile] {
+  grid-row: 1 / span 2;
+}
+.withIcon + .withIcon::before {
+  display: none;
 }
 .name {
-  font-weight: 500;
-}
-.sub {
   overflow: hidden;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.negative {
-  color: var(--negative);
-}
-.amount {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  min-width: 7.5rem;
-  font-weight: 500;
+.spentOf {
   font-family: var(--font-figure);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.spent {
+  font-weight: 600;
+}
+.of {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bar {
+  display: block;
+  grid-column: 2 / -1;
+  height: var(--bar-h);
+  margin: 0.55rem 0 0;
+  border-radius: calc(var(--bar-h) / 2);
+  background: var(--surface-2);
+}
+.bar i {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  border-radius: calc(var(--bar-h) / 2);
+  background: var(--accent);
+}
+.bar.over i {
+  background: var(--danger);
+}
+.negative {
+  color: var(--negative);
 }
 .pace {
   position: absolute;

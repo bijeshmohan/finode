@@ -1872,7 +1872,7 @@
         "type": "object"
       },
       "BudgetRowRead": {
-        "description": "One row of the Budgets page (services/budget_view): a category with what is left, how its second line reads and\nhow far its bar runs.",
+        "description": "One row of the Budgets page (services/budget_view): a category, what was spent (`activity`) of what there was to\nspend (`of`), and how far its bar runs.",
         "properties": {
           "activity": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -1892,10 +1892,6 @@
           "category_id": {
             "format": "uuid",
             "title": "Category Id",
-            "type": "string"
-          },
-          "hint": {
-            "title": "Hint",
             "type": "string"
           },
           "icon": {
@@ -1930,21 +1926,6 @@
           "percent": {
             "title": "Percent",
             "type": "integer"
-          },
-          "state": {
-            "anyOf": [
-              {
-                "enum": [
-                  "overspent",
-                  "all_spent"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "State"
           }
         },
         "required": [
@@ -1955,8 +1936,6 @@
           "available",
           "overspent_last_month",
           "of",
-          "state",
-          "hint",
           "percent",
           "over",
           "icon"

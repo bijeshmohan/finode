@@ -440,8 +440,8 @@ class CategoryFormView(BaseModel):
 
 
 class BudgetRowRead(BaseModel):
-    """One row of the Budgets page (services/budget_view): a category with what is left, how its second line reads and
-    how far its bar runs."""
+    """One row of the Budgets page (services/budget_view): a category, what was spent (`activity`) of what there was to
+    spend (`of`), and how far its bar runs."""
 
     category_id: UUID
     name: str
@@ -449,11 +449,8 @@ class BudgetRowRead(BaseModel):
     activity: Decimal
     available: Decimal
     overspent_last_month: Decimal
-    # "of 25,000.00"; none when nothing is assigned, spent or left ("nothing assigned").
+    # What there was to spend (assigned plus carried in, never below zero); none when nothing is assigned, spent or left.
     of: Decimal | None
-    state: Literal["overspent", "all_spent"] | None
-    # What needs a look ("500.00 overspent last month"), or nothing.
-    hint: str
     # How far the bar runs (100 when over).
     percent: int
     over: bool

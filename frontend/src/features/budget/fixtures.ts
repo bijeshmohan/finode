@@ -18,8 +18,6 @@ export function row(over: Partial<BudgetRow> = {}): BudgetRow {
     available: "500.00",
     overspent_last_month: "0.00",
     of: "500.00",
-    state: null,
-    hint: "",
     percent: 0,
     over: false,
     ...over,

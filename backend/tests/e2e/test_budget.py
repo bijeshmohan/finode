@@ -75,9 +75,10 @@ def test_a_card_the_budget_includes_is_in_the_sum(signed_in_page: Page, api: Api
     expect(panel).to_contain_text("380.00"), "the sum stays open and follows"
 
 
-def test_rows_say_what_is_spent_in_words_with_no_bar(signed_in_page: Page, api: Api, books):
-    """No bar under a Budgets row (option C of https://claude.ai/artifact/RNZteb9eYtF85nMECLVnyo, the owner's choice
-    for now, 2026-11-29): its quiet line says the share, and the tile sits in the middle of the row."""
+def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_page: Page, api: Api, books):
+    """A Budgets row is its name, "spent / what there was" and a bar under both (option A of
+    https://claude.ai/artifact/JraLBXuJVmR6N8tw9SgiYj, the owner's choice, 2026-11-30): no words, and the bars part
+    the rows, so no hairline between them; the tile sits in the middle of the row."""
     page = signed_in_page
     api.put(f"/budget/categories/{books['rent']['id']}", amount="900")
     api.put(f"/budget/categories/{books['food']['id']}", amount="1000")
@@ -85,15 +86,26 @@ def test_rows_say_what_is_spent_in_words_with_no_bar(signed_in_page: Page, api: 
     for width in (390, 1100):
         page.set_viewport_size({"width": width, "height": 800})
         page.goto("/budget")
-        expect(category(page, "Groceries")).to_contain_text("of 1,000.00 · 29% spent")
-        expect(category(page, "Rent")).to_contain_text("of 900.00 · nothing spent")
-        assert page.locator("main").evaluate("m => m.querySelectorAll('button i').length") == 0, "no bar"
-        middles = page.locator("main button:has([data-icon-tile])").evaluate_all(
-            "els => els.map(e => { const r = e.getBoundingClientRect();"
-            " const t = e.querySelector('[data-icon-tile]').getBoundingClientRect();"
-            " return Math.abs((t.top + t.height / 2) - (r.top + r.height / 2)); })"
+        expect(category(page, "Groceries")).to_contain_text("290.00 / 1,000.00")
+        expect(category(page, "Rent")).to_contain_text("0.00 / 900.00")
+        expect(page.locator("main")).not_to_contain_text("spent")
+        rows = page.locator("main button:has([data-icon-tile])")
+        found = rows.evaluate_all(
+            """els => els.map(e => { const r = e.getBoundingClientRect();
+                 const t = e.querySelector('[data-icon-tile]').getBoundingClientRect();
+                 const bar = e.querySelector('[aria-hidden] > i')?.parentElement.getBoundingClientRect();
+                 const name = e.children[1].getBoundingClientRect();
+                 const line = getComputedStyle(e, '::before');
+                 return { middle: Math.abs((t.top + t.height / 2) - (r.top + r.height / 2)),
+                          bar: bar && [Math.round(bar.left - name.left), Math.round(r.right - bar.right)],
+                          hairline: line.content !== 'none' && line.display !== 'none' && line.borderTopStyle === 'solid' };
+               })"""
         )
-        assert middles and all(m < 2 for m in middles), f"at {width}px: {middles}"
+        assert len(found) >= 2, found
+        for row in found:
+            assert row["middle"] < 2, f"at {width}px: tile centred, {row}"
+            assert row["bar"] == [0, 0], f"at {width}px: the bar runs from the name to the row's end, {row}"
+            assert not row["hairline"], f"at {width}px: the bars part the rows, {row}"
 
 
 def test_names_and_amounts_line_up(signed_in_page: Page, api: Api, books):

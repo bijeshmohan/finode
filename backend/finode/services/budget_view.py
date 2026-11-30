@@ -4,20 +4,15 @@ finode app's views (/api/views/budget) read from here."""
 from __future__ import annotations
 
 import calendar
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Literal
 
 from ..clock import month_progress
 from ..schemas.budget import BudgetLine, BudgetRead
 from .budget import BudgetService, month_start
 
 ZERO = Decimal("0.00")
-
-# How an amount is written in the person's currency (formatting.money with their grouping).
-Money = Callable[[Decimal], str]
 
 
 def parse_month(value: str) -> date:
@@ -36,21 +31,15 @@ def by_assigned(lines: list[BudgetLine]) -> list[BudgetLine]:
     return sorted(lines, key=lambda ln: (-ln.assigned, ln.name.lower()))
 
 
-def hint(line: BudgetLine, money: Money) -> str:
-    """The small line under a category's name: what needs a look (last month's overspending). `money` writes an amount
-    as the person's currency is written."""
-    if line.overspent_last_month:
-        return f"{money(line.overspent_last_month)} overspent last month"
-    return ""
-
-
 @dataclass
 class Reading:
-    """How a row reads: "of 25,000.00" or "nothing assigned", whether it is overspent or all spent, and
-    how far its bar runs."""
+    """How a row reads: what was spent of what there was to spend ("1,761.00 / 6,000.00", the owner's choice,
+    2026-11-30: option A of https://claude.ai/artifact/JraLBXuJVmR6N8tw9SgiYj), how far its bar runs, and whether it
+    is over (red). No words: "overspent" and "all spent" went with it."""
 
+    # What there was to spend (assigned plus what was carried in), never below zero; none when nothing is assigned,
+    # spent or left.
     of: Decimal | None
-    state: Literal["overspent", "all_spent"] | None
     percent: int
     over: bool
 
@@ -58,23 +47,17 @@ class Reading:
 def reading(line: BudgetLine) -> Reading:
     total = line.activity + line.available
     if line.assigned or line.available or line.activity:
-        of: Decimal | None = total if total > 0 else line.activity
+        of: Decimal | None = max(total, ZERO)
     else:
         of = None
-    state: Literal["overspent", "all_spent"] | None = None
-    if line.available < 0:
-        state = "overspent"
-    elif line.available == 0 and line.activity > 0:
-        state = "all_spent"
     over = line.available < 0
     percent = 100 if over else (int(round(line.activity / total * 100, 0)) if total > 0 else 0)
-    return Reading(of, state, percent, over)
+    return Reading(of, percent, over)
 
 
 @dataclass
 class Row:
     line: BudgetLine
-    hint: str
     reading: Reading
 
 
@@ -96,13 +79,13 @@ class BudgetPage:
         return f"{calendar.month_name[self.month.month]} {self.month.year}"
 
 
-def budget_page(budget: BudgetService, month: date, money: Money) -> BudgetPage:
+def budget_page(budget: BudgetService, month: date) -> BudgetPage:
     data = budget.view(month)
     current = data.month == month_start(None)
     return BudgetPage(
         budget=data,
         month=data.month,
-        rows=[Row(ln, hint(ln, money), reading(ln)) for ln in by_assigned(data.lines)],
+        rows=[Row(ln, reading(ln)) for ln in by_assigned(data.lines)],
         show_intro=not budget.started(),
         overspent=-data.available if data.available < 0 else ZERO,
         is_current=current,
