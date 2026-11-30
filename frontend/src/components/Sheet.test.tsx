@@ -4,6 +4,61 @@ import { describe, expect, it, vi } from "vitest";
 import { Sheet } from "./Sheet";
 
 describe("Sheet", () => {
+  it("a press on an inner sheet's Save saves that sheet's form once, not the outer one's", () => {
+    const outer = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    const inner = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    render(
+      <Sheet open onClose={vi.fn()} title="New category">
+        <form onSubmit={outer}>
+          <button type="submit">Create</button>
+        </form>
+        <Sheet open onClose={vi.fn()} title="Icon">
+          <form onSubmit={inner}>
+            <p>Icons</p>
+            <button type="submit">Use</button>
+          </form>
+        </Sheet>
+      </Sheet>,
+    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Use" }));
+    fireEvent.click(screen.getByText("Icons"));
+    expect(inner).toHaveBeenCalledOnce();
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  it("a press that starts on Save saves, even when the sheet moves before it ends", () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    const onClose = vi.fn();
+    render(
+      <Sheet open onClose={onClose} title="Groceries">
+        <form onSubmit={onSubmit}>
+          <p>Spent</p>
+          <button type="submit">Save</button>
+        </form>
+      </Sheet>,
+    );
+    // The keyboard closing moved the sheet: the finger lifts over another part of it, so the click lands there.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByText("Spent"));
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    // Or past the sheet, onto the page: still Save.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(document.body);
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+    // A press that started elsewhere is an ordinary click.
+    fireEvent.pointerDown(screen.getByText("Spent"));
+    fireEvent.click(screen.getByText("Spent"));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
   it("opens with its title and content", () => {
     render(
       <Sheet open onClose={vi.fn()} title="Coffee">

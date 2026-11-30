@@ -144,7 +144,14 @@ def test_save_works_on_the_first_tap_even_when_the_sheet_moves_under_the_finger(
     assert area
     page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
     page.mouse.down()
-    page.evaluate("document.querySelector('dialog[open]').style.transform = 'translateY(-160px)'")
+    # Wait for the sheet to have moved (its transition starts on the next frame) before the finger lifts, so the
+    # lift really lands off Save, as on a phone when the keyboard closes.
+    page.evaluate(
+        """() => new Promise(done => {
+             document.querySelector('dialog[open]').style.transform = 'translateY(-160px)';
+             requestAnimationFrame(() => requestAnimationFrame(done));
+           })"""
+    )
     page.mouse.up()
     expect(sheet(page, "Groceries")).to_have_count(0)
     expect(ready(page)).to_have_text("₹3,800.00")
