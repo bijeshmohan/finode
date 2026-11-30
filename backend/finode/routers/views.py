@@ -102,7 +102,7 @@ from ..services.accounts_view import (
     edit_account_form,
     new_account_form,
 )
-from ..services.budget import BudgetError, BudgetService
+from ..services.budget import BudgetError
 from ..services.categories_view import TABS, categories_page, category_form, category_page
 from ..services.coming_up_view import coming_days
 from ..services.entry_form import EditStart, EntryStart, edit_start, new_start
@@ -684,11 +684,6 @@ def category_form_view(categories: Categories, category_id: UUID | None = None, 
 # ---- Budgets ----------------------------------------------------------------------------------------------------------
 
 
-def _budget_money(budget: BudgetService):
-    style = grouping_for(budget.accounts.currency().code)
-    return lambda value: money(value, style)
-
-
 def _budget_row(row: budget_view.Row) -> BudgetRowRead:
     line, r = row.line, row.reading
     return BudgetRowRead(
@@ -699,8 +694,6 @@ def _budget_row(row: budget_view.Row) -> BudgetRowRead:
         available=line.available,
         overspent_last_month=line.overspent_last_month,
         of=r.of,
-        state=r.state,
-        hint=row.hint,
         percent=r.percent,
         over=r.over,
         icon=line.icon,
@@ -712,7 +705,7 @@ def budget_page_view(budget: Budget, month: str = ""):
     """The Budgets page for a month (`YYYY-MM`; this month for anything else): Ready to assign and the sum behind it,
     what copying last month would assign, and the categories biggest budget first, each with how its row reads (`of`,
     `state`, `hint`, the bar's `percent`)."""
-    page = budget_view.budget_page(budget, budget_view.parse_month(month), _budget_money(budget))
+    page = budget_view.budget_page(budget, budget_view.parse_month(month))
     data = page.budget
     return BudgetView(
         month=page.month.strftime("%Y-%m"),

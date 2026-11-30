@@ -73,14 +73,31 @@ def test_the_rows_read_as_the_page(client, setup):
     seen = view(client)
     assert [r["name"] for r in seen["rows"]] == ["Rent", "Food"], "biggest budget first"
     rent, food = rows(seen)["Rent"], rows(seen)["Food"]
-    assert (rent["of"], rent["state"], rent["percent"], rent["over"]) == ("500.00", None, 0, False)
-    assert (food["of"], food["state"], food["percent"], food["available"]) == ("100.00", "all_spent", 100, "0.00")
+    # Spent / what there was to spend (option A of https://claude.ai/artifact/JraLBXuJVmR6N8tw9SgiYj): no words.
+    assert (rent["activity"], rent["of"], rent["percent"], rent["over"]) == ("0.00", "500.00", 0, False)
+    assert (food["activity"], food["of"], food["percent"], food["available"]) == ("100.00", "100.00", 100, "0.00")
+    assert "state" not in rent and "hint" not in rent, "no wording on a row"
     assert "is_group" not in rent and "unused" not in rent and "unused_count" not in seen
 
 
 def test_nothing_assigned_reads_so(client, setup):
     seen = view(client)
-    assert rows(seen)["Food"]["of"] is None and rows(seen)["Food"]["hint"] == ""
+    assert rows(seen)["Food"]["of"] is None
+
+
+def test_spending_with_nothing_assigned_is_spent_of_nothing(client, setup):
+    client.post(
+        "/api/transactions/",
+        json={
+            "date": date.today().isoformat(),
+            "postings": [
+                {"category_id": setup["food"]["id"], "side": "debit", "amount": "120"},
+                {"account_id": setup["bank"]["id"], "side": "credit", "amount": "120"},
+            ],
+        },
+    )
+    food = rows(view(client))["Food"]
+    assert (food["activity"], food["of"], food["over"]) == ("120.00", "0.00", True), "120.00 / 0.00, in red"
 
 
 def test_the_move_view(client, setup):
@@ -126,6 +143,7 @@ def test_one_overspent_category_is_not_overspending_overall_but_more_spent_than_
     assign(client, setup["rent"], "500")
     move(client, setup["bank"], setup["food"], "150")
     seen = view(client)
-    assert seen["overspent"] == "0.00" and rows(seen)["Food"]["state"] == "overspent"
+    food = rows(seen)["Food"]
+    assert seen["overspent"] == "0.00" and food["over"] and (food["activity"], food["of"]) == ("150.00", "100.00")
     move(client, setup["bank"], setup["food"], "600")
     assert view(client)["overspent"] == "150.00"

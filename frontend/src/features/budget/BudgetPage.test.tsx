@@ -63,33 +63,26 @@ describe("the Budgets head", () => {
 });
 
 describe("the Budgets list", () => {
-  it("a row reads as the server says, and every row opens its sheet", async () => {
+  it("a row reads spent / what there was, with its bar and no words", async () => {
     open(
       budget({
         rows: [
-          row({ state: "overspent", available: "-20.00", over: true, percent: 100, of: "100.00" }),
-          row({ category_id: ids.food, name: "Food", of: null }),
-        ],
-      }),
-    );
-    expect(await screen.findByRole("button", { name: /Rent/ })).toHaveTextContent("of 100.00 · overspent");
-    expect(screen.getByRole("button", { name: /Food/ })).toHaveTextContent("nothing assigned");
-    expect(screen.queryByRole("link", { name: /Food/ })).not.toBeInTheDocument();
-  });
-
-  it("says how much is spent in words, with no bar under the row", async () => {
-    open(
-      budget({
-        rows: [
-          row({ of: "6000.00", percent: 29 }),
-          row({ category_id: ids.food, name: "Food", of: "3000.00", percent: 0 }),
+          row({ activity: "1761.00", of: "6000.00", percent: 29 }),
+          row({ category_id: ids.food, name: "Food", activity: "120.00", of: "100.00", over: true, percent: 100 }),
+          row({ category_id: ids.travel, name: "Fuel", activity: "0.00", of: null }),
         ],
       }),
     );
     const rent = await screen.findByRole("button", { name: /Rent/ });
-    expect(rent).toHaveTextContent("of 6,000.00 · 29% spent");
-    expect(screen.getByRole("button", { name: /Food/ })).toHaveTextContent("of 3,000.00 · nothing spent");
-    expect(rent.querySelector("i")).toBeNull();
+    expect(rent).toHaveTextContent("1,761.00 / 6,000.00");
+    expect(rent.querySelector("i")).toHaveStyle({ width: "29%" });
+    const food = screen.getByRole("button", { name: /Food/ });
+    expect(food).toHaveTextContent("120.00 / 100.00");
+    expect(food).not.toHaveTextContent(/overspent|all spent|of /);
+    const fuel = screen.getByRole("button", { name: /Fuel/ });
+    expect(fuel).toHaveTextContent(/Fuel\s*0\.00$/);
+    expect(fuel.querySelector("i")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Food/ })).not.toBeInTheDocument();
   });
 
   it("a budget below zero (money moved out) opens as it is, and Save keeps it", async () => {

@@ -91,6 +91,7 @@ describe("the style sheets", () => {
     const budget = readFileSync("src/features/budget/Budget.module.css", "utf8");
     const home = readFileSync("src/features/home/Home.module.css", "utf8");
     for (const [sheet, selector] of [
+      [budget, ".bar"],
       [budget, ".glanceBar"],
       [home, ".glanceBar"],
     ] as const) {

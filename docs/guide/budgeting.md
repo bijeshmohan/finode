@@ -34,13 +34,13 @@ You have ₹50,000 in your bank account, and no budget yet.
 ## The warnings
 
 - **Amber "Over-assigned by X"** (under the figure): you assigned more than you have. Ready to assign shows ₹0.00. Lower an assignment.
-- **Red "Overspent by X"**: you spent more than there was to spend across *all* categories together. A single overspent category is not a warning; its own row says "overspent" in red.
+- **Red "Overspent by X"**: you spent more than there was to spend across *all* categories together. A single overspent category is not a warning; its own row turns red.
 - **Overspending carries a cost**: an overspent category starts next month at zero and the deficit is taken out of Ready to assign from then on. Cover it by moving money from another category.
 
 ## Using the page
 
 - Use the arrows around the month at the top (**‹ Oct 2026 ›**) to look at the next or previous month, including future ones, or tap the month itself to pick any month and year.
-- The list is ranked, **biggest budget first**. Each row says how much of its budget is spent ("29% spent"), or "all spent" or "overspent".
+- The list is ranked, **biggest budget first**. Each row shows what you have spent of what there was to spend ("1,761.00 / 6,000.00") and a bar under it; a category you have spent more on than it had turns red.
 - Every category is one row. Tapping it opens a **sheet** with **Assigned this month** (type the amount and **Save**), what was **Spent**, and **Move money** to another category.
 
 <img src="img/budget-sheet.png" alt="The category sheet: Assigned this month, Spent, Save, Move money" width="300">
