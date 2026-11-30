@@ -2585,8 +2585,12 @@
         "type": "object"
       },
       "CategoryRowRead": {
-        "description": "One row of the Categories page: a category and its note (the row's second line); no figures.",
+        "description": "One row of the Categories page: a category and its note (the row's second line); no figures. `built_in` (the\nbuilt-in Uncategorised) cannot be deleted: its sheet offers no Delete.",
         "properties": {
+          "built_in": {
+            "title": "Built In",
+            "type": "boolean"
+          },
           "details": {
             "anyOf": [
               {
@@ -2616,7 +2620,8 @@
           "id",
           "name",
           "icon",
-          "details"
+          "details",
+          "built_in"
         ],
         "title": "CategoryRowRead",
         "type": "object"
@@ -16890,7 +16895,7 @@
     },
     "/api/views/categories": {
       "get": {
-        "description": "The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note.",
+        "description": "The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note and\nwhether it is built in.",
         "operationId": "categories_view_api_views_categories_get",
         "parameters": [
           {

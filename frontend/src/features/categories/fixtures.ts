@@ -11,9 +11,9 @@ export function categories(over: Partial<CategoriesView> = {}): CategoriesView {
   return {
     tab: "expense",
     rows: [
-      { id: ids.food, name: "Food", icon: "utensils", details: null },
-      { id: ids.rent, name: "Rent", icon: "house", details: "Flat in Indiranagar, paid on the 5th" },
-      { id: ids.groceries, name: "Travel", icon: "plane", details: null },
+      { id: ids.food, name: "Food", icon: "utensils", details: null, built_in: false },
+      { id: ids.rent, name: "Rent", icon: "house", details: "Flat in Indiranagar, paid on the 5th", built_in: false },
+      { id: ids.groceries, name: "Uncategorised", icon: "circle-dashed", details: null, built_in: true },
     ],
     ...over,
   };

@@ -1,6 +1,9 @@
 // The Categories page: Spending or Earning, the categories by name, each with its note as the row's second line. No
 // month and no figures: the Budgets page has them (the owner's choice, 2026-11-30, mock-ups
-// https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx). The + by the title adds one; the tab lives in the address.
+// https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx). The page is for adding, changing and removing categories: a row
+// opens its sheet (Edit, Delete; https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B), the + by the title adds
+// one. The tab lives in the address.
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { CategoryIconTile } from "../../components/CategoryIcon";
@@ -9,6 +12,7 @@ import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import styles from "../../components/Rows.module.css";
+import { CategorySheet } from "./CategorySheet";
 import { type CategoriesView, useCategories } from "./queries";
 
 const TABS = [
@@ -16,18 +20,26 @@ const TABS = [
   { value: "income", label: "Earning" },
 ] as const;
 
-function Rows({ view }: { view: CategoriesView }) {
-  const back = encodeURIComponent(view.tab === "income" ? "/categories?tab=income" : "/categories");
+type Row = CategoriesView["rows"][number];
+
+function Rows({ view, onOpen }: { view: CategoriesView; onOpen: (row: Row) => void }) {
   return (
     <div className={styles.tile}>
       {view.rows.map((r) => (
-        <Link key={r.id} className={styles.row} to={`/categories/${r.id}?back=${back}`}>
+        <button
+          key={r.id}
+          type="button"
+          className={styles.row}
+          onClick={() => {
+            onOpen(r);
+          }}
+        >
           <CategoryIconTile name={r.icon} />
           <span className={styles.main}>
             <span className={styles.name}>{r.name}</span>
             {r.details && <span className={styles.rowSub}>{r.details}</span>}
           </span>
-        </Link>
+        </button>
       ))}
     </div>
   );
@@ -38,7 +50,9 @@ export function CategoriesPage() {
   const tab = params.get("tab") === "income" ? "income" : "expense";
   const view = useCategories(tab);
   const page = view.data;
-  const add = `/categories/new?root=${tab}`;
+  const [open, setOpen] = useState<Row | null>(null);
+  const here = tab === "income" ? "/categories?tab=income" : "/categories";
+  const add = `/categories/new?root=${tab}&back=${encodeURIComponent(here)}`;
   return (
     <>
       <div className={look.pageHead}>
@@ -60,7 +74,7 @@ export function CategoriesPage() {
       {view.isError && <LoadError error={view.error} onRetry={() => void view.refetch()} />}
       {page &&
         (page.rows.length ? (
-          <Rows view={page} />
+          <Rows view={page} onOpen={setOpen} />
         ) : (
           <div className={look.empty}>
             <p>No {tab === "income" ? "earning" : "spending"} categories yet.</p>
@@ -69,6 +83,15 @@ export function CategoriesPage() {
             </Link>
           </div>
         ))}
+      {open && (
+        <CategorySheet
+          row={open}
+          tab={tab}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
     </>
   );
 }

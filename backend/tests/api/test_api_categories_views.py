@@ -62,6 +62,13 @@ def test_categories_are_listed_by_name_with_their_note_and_no_figures(client, bo
         ("Travel", None),
     ]
     assert not {"total", "share"} & set(seen["rows"][0])
+    assert {r["built_in"] for r in seen["rows"]} == {False}
+
+
+def test_the_built_in_uncategorised_says_so(client, books, session):
+    uncategorised = services(session).categories.uncategorised("spending")
+    [row] = [r for r in view(client)["rows"] if r["id"] == str(uncategorised.id)]
+    assert row["built_in"] is True, "it cannot be deleted: the sheet offers no Delete"
 
 
 def test_the_earning_tab(client, books):

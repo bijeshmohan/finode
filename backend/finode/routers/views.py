@@ -584,12 +584,13 @@ def account_view(
 
 @router.get("/categories", response_model=CategoriesView)
 def categories_view(categories: Categories, tab: str = "expense"):
-    """The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note."""
+    """The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note and
+    whether it is built in."""
     shown = tab if tab in TABS else "expense"
     return CategoriesView(
         tab="income" if shown == "income" else "expense",
         rows=[
-            CategoryRowRead(id=c.id, name=c.name, icon=c.icon, details=c.details)
+            CategoryRowRead(id=c.id, name=c.name, icon=c.icon, details=c.details, built_in=c.system_key is not None)
             for c in categories_page(categories, TABS[shown])
         ],
     )

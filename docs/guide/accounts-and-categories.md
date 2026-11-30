@@ -59,7 +59,7 @@ An account that holds a balance cannot be closed. A closed account keeps its his
 
 ## Categories page
 
-**Categories** lists your categories by name: pick **Spending** or **Earning**. Each row shows the category's icon, its name and, under it, its note (add one on the category's form). There are no amounts here: what you spent and what is left are on **Budgets**. The round **+** beside the title adds a category. Tap a row to see the category's page: for a spending category its budget for the month (what is left, Assigned with **Save**, Move money), and for any category the month's transactions. On a category's page the month pill sits beside the back link, and the round **+** in the tab bar adds a transaction in this category.
+**Categories** lists your categories by name: pick **Spending** or **Earning**. Each row shows the category's icon, its name and, under it, its note (add one on the category's form). There are no amounts here: what you spent and what is left are on **Budgets**. The round **+** beside the title adds a category. Tap a row to open its card: its icon, name, kind and note, with **Edit** (change the name, icon or note) and **Delete** (it asks first; the built-in Uncategorised cannot be deleted). A spending category's own page, with its budget and the month's transactions, opens from its row on **Budgets**.
 
 <img src="img/categories.png" alt="The Categories page: Spending and Earning, the categories by name with their notes" width="300">
 

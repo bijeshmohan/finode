@@ -20,7 +20,7 @@ def test_new_category_icon_shows_on_budgets_and_transactions(signed_in_page: Pag
     expect(page.get_by_role("button", name=re.compile("shopping cart.*Change"))).to_be_visible()
     expect(page.get_by_role("dialog", name="Icon")).to_be_hidden()
     page.get_by_role("button", name="Add category").click()
-    page.wait_for_url(re.compile(r"/categories/[0-9a-f-]{36}$"))
+    page.wait_for_url(re.compile(r"/categories\?tab=expense$"))
 
     pantry = next(c for c in api.get("/categories/") if c["name"] == "Pantry")
     assert pantry["icon"] == "shopping-cart"

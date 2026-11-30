@@ -19,19 +19,82 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string, 
 describe("the Categories page", () => {
   it("lists the categories with their note and no figures; the + by the title adds one", async () => {
     renderApp("/categories", { ...SIGNED_IN, ...INR, "/api/views/categories": [200, categories()] });
-    const rent = await screen.findByRole("link", { name: /Rent/ });
+    const rent = await screen.findByRole("button", { name: /Rent/ });
     expect(rent).toHaveTextContent("Flat in Indiranagar, paid on the 5th");
-    expect(rent).toHaveAttribute("href", `/categories/${ids.rent}?back=%2Fcategories`);
-    expect(screen.getByRole("link", { name: /Food/ })).toHaveTextContent(/^Food$/);
+    expect(screen.getByRole("button", { name: /Food/ })).toHaveTextContent(/^Food$/);
     expect(screen.queryByText(/%|Spent so far|₹/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /November|month/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add category" })).toHaveAttribute("href", "/categories/new?root=expense");
+    expect(screen.getByRole("link", { name: "Add category" })).toHaveAttribute(
+      "href",
+      "/categories/new?root=expense&back=%2Fcategories",
+    );
   });
 
   it("leads each category with its icon", async () => {
     renderApp("/categories", { ...SIGNED_IN, ...INR, "/api/views/categories": [200, categories()] });
-    const icon = (await screen.findByRole("link", { name: /Food/ })).querySelector("svg");
+    const icon = (await screen.findByRole("button", { name: /Food/ })).querySelector("svg");
     expect(icon?.parentElement?.className).toMatch(/tile/);
+  });
+
+  it("a row opens its sheet: the icon, name, kind and note, then Edit and Delete (option B)", async () => {
+    renderApp("/categories", { ...SIGNED_IN, "/api/views/categories": [200, categories()] });
+    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Rent" });
+    expect(within(sheet).getByRole("heading", { name: "Rent" })).toBeInTheDocument();
+    expect(sheet).toHaveTextContent("Spending");
+    expect(sheet).toHaveTextContent("Flat in Indiranagar, paid on the 5th");
+    expect(within(sheet).getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      `/categories/${ids.rent}/edit?back=%2Fcategories`,
+    );
+    expect(within(sheet).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Rent/ })).not.toBeInTheDocument();
+  });
+
+  it("Delete asks first, deletes and closes the sheet", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { fetch } = renderApp("/categories", {
+      ...SIGNED_IN,
+      "/api/views/categories": [200, categories()],
+      [`/api/categories/${ids.rent}/delete`]: [200, { outcome: "closed" }],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Rent" })).getByRole("button", { name: "Delete" }),
+    );
+    expect(confirm).toHaveBeenCalledWith(
+      "Delete Rent? If there are entries, they stay in your history and reports, but it leaves your lists and pickers.",
+    );
+    await waitFor(() => {
+      expect(calledPaths(fetch)).toContain(`/api/categories/${ids.rent}/delete`);
+    });
+    expect(await screen.findByText("Category deleted")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Rent" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("Delete said no to sends nothing; a refusal stays in the sheet", async () => {
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const { fetch } = renderApp("/categories", {
+      ...SIGNED_IN,
+      "/api/views/categories": [200, categories()],
+      [`/api/categories/${ids.rent}/delete`]: [400, { detail: "Rent is used by a recurring rule" }],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Rent" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+    expect(calledPaths(fetch)).not.toContain(`/api/categories/${ids.rent}/delete`);
+    await userEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent("Rent is used by a recurring rule");
+  });
+
+  it("the built-in Uncategorised has no Delete", async () => {
+    renderApp("/categories", { ...SIGNED_IN, "/api/views/categories": [200, categories()] });
+    await userEvent.click(await screen.findByRole("button", { name: /Uncategorised/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Uncategorised" });
+    expect(within(sheet).getByRole("link", { name: "Edit" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   it("a category's page shows its icon beside its name", async () => {
@@ -44,7 +107,7 @@ describe("the Categories page", () => {
     expect(heading.parentElement?.querySelector("svg")).not.toBeNull();
   });
 
-  it("the tab lives in the address, and a row comes back to it", async () => {
+  it("the tab lives in the address, and Edit comes back to it", async () => {
     const asked: string[] = [];
     const { router } = renderApp("/categories?tab=income", {
       ...SIGNED_IN,
@@ -53,12 +116,15 @@ describe("the Categories page", () => {
         return [200, categories({ tab: "income" })];
       },
     });
-    expect(await screen.findByRole("link", { name: /Rent/ })).toHaveAttribute(
+    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Rent" });
+    expect(sheet).toHaveTextContent("Earning");
+    expect(within(sheet).getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
-      `/categories/${ids.rent}?back=%2Fcategories%3Ftab%3Dincome`,
+      `/categories/${ids.rent}/edit?back=%2Fcategories%3Ftab%3Dincome`,
     );
     expect(asked[0]).toBe("?tab=income");
-    expect(screen.getByRole("link", { name: "Add category" })).toHaveAttribute("href", "/categories/new?root=income");
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("radio", { name: "Spending" }));
     await waitFor(() => {
       expect(router.state.location.search).toBe("?tab=expense");
@@ -300,7 +366,30 @@ describe("the category form", () => {
       details: null,
     });
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/categories/${ids.groceries}`);
+      expect(router.state.location.pathname + router.state.location.search).toBe("/categories?tab=expense");
+    });
+  });
+
+  it("an edit opened from the sheet goes back to Categories, saved or not", async () => {
+    const back = encodeURIComponent("/categories?tab=income");
+    const { router } = renderApp(`/categories/${ids.food}/edit?back=${back}`, {
+      ...SIGNED_IN,
+      "/api/views/category-form": [
+        200,
+        categoryForm({ editing: true, kind: "earning", name: "Salary", icon: "briefcase" }),
+      ],
+      [`/api/categories/${ids.food}`]: [200, { id: ids.food }],
+      "/api/views/categories": [200, categories({ tab: "income" })],
+    });
+    await screen.findByLabelText("Name");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Categories" })).toHaveAttribute(
+      "href",
+      "/categories?tab=income",
+    );
+    await userEvent.type(screen.getByLabelText("Name"), " (Acme)");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname + router.state.location.search).toBe("/categories?tab=income");
     });
   });
 });
