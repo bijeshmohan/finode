@@ -77,8 +77,8 @@ def test_coming_up_days(client, accounts, root_accounts, fake_today):
     assert by_title["Landlord"]["recurring_id"] and by_title["Landlord"]["transaction_id"] is None
     assert by_title["Cab"]["transaction_id"] and by_title["Cab"]["recurring_id"] is None
     assert [(p["joint"], p["text"], p["icon"]) for p in by_title["Cab"]["line"]] == [
-        ("", "Bank", "landmark"),
-        (" · ", "Rent", None),
+        ("", "Rent", None),
+        (" · ", "Bank", "landmark"),
     ]
 
 
