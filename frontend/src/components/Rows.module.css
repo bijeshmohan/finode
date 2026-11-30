@@ -53,11 +53,6 @@
 .row + .row:has([data-icon-tile])::before {
   left: var(--tile-inset);
 }
-/* The add line under rows led by icon tiles: its tile in their column, its words in line with their names. */
-.addRow {
-  gap: 1rem;
-  padding: 0.7rem 0;
-}
 .main {
   display: flex;
   flex: 1;

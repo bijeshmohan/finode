@@ -238,3 +238,21 @@
 .empty p {
   margin: 0;
 }
+
+/* The + by a page's title that adds one (Accounts, Categories). */
+.addButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+.addButton :global(.icon) {
+  width: 1.25rem;
+  height: 1.25rem;
+}

@@ -12,11 +12,12 @@ import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { tidyAmount } from "../../lib/amount";
 import { monthName } from "../../lib/dates";
+import { safeNext } from "../../lib/safeNext";
 import form from "../../components/Forms.module.css";
 import { Picker } from "../../components/lines/Picker";
 import { type BudgetMoveView, useBudgetMove, useMoveMoney } from "./queries";
 
-function Body({ view }: { view: BudgetMoveView }) {
+function Body({ view, back }: { view: BudgetMoveView; back: string | null }) {
   const grouping = useGrouping();
   const places = usePlaces();
   const toast = useToast();
@@ -33,6 +34,8 @@ function Body({ view }: { view: BudgetMoveView }) {
       options: view.lines.map((l) => ({ id: l.category_id, label: l.name, budget: false, balance: l.available })),
     },
   ];
+  // Opened from a category's page, it goes back there (only an address inside the app); otherwise to Budgets.
+  const leave = back ? safeNext(back) : `/budget?month=${view.month}`;
   const nameOf = (id: string | null) => view.lines.find((l) => l.category_id === id)?.name ?? "Choose…";
   const field = (label: "From" | "To", value: string | null) => (
     <div className={form.field}>
@@ -53,9 +56,9 @@ function Body({ view }: { view: BudgetMoveView }) {
 
   return (
     <>
-      <Link className={look.back} to={`/budget?month=${view.month}`}>
+      <Link className={look.back} to={leave}>
         <Icon name="back" />
-        Budgets
+        {back ? "Back" : "Budgets"}
       </Link>
       <h1 className={form.title}>Move money</h1>
       <p className={look.muted}>
@@ -82,7 +85,7 @@ function Body({ view }: { view: BudgetMoveView }) {
             {
               onSuccess: () => {
                 toast("Money moved");
-                void navigate(`/budget?month=${view.month}`);
+                void navigate(leave);
               },
               onError: (e) => {
                 setProblem(messageOf(e));
@@ -134,11 +137,11 @@ function Body({ view }: { view: BudgetMoveView }) {
   );
 }
 
-/** /budget/move (?month=, ?source=). */
+/** /budget/move (?month=, ?source=, ?back=). */
 export function MovePage() {
   const [params] = useSearchParams();
   const query = useBudgetMove(params.get("month"), params.get("source"));
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data) return <h1 className="sr-only">Move money</h1>;
-  return <Body view={query.data} />;
+  return <Body view={query.data} back={params.get("back")} />;
 }

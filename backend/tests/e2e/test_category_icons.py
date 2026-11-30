@@ -32,7 +32,7 @@ def test_new_category_icon_shows_on_budgets_and_transactions(signed_in_page: Pag
     )
 
     page.goto("/budget")
-    line = page.get_by_role("button", name=re.compile("^Pantry"))
+    line = page.locator("main").get_by_role("link", name=re.compile("^Pantry"))
     expect(line).to_be_visible()
     expect(line.locator("svg")).to_have_count(1)
 

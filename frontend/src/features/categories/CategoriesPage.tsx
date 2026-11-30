@@ -1,19 +1,13 @@
-// The Categories page: one month, Spending or Earning, what each category came to, biggest first, with its share of
-// the month. The month and the tab live in the address.
+// The Categories page: Spending or Earning, the categories by name, each with its note as the row's second line. No
+// month and no figures: the Budgets page has them (the owner's choice, 2026-11-30, mock-ups
+// https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx). The + by the title adds one; the tab lives in the address.
 import { Link, useSearchParams } from "react-router";
 
-import { useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
+import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Chips } from "../../components/Chips";
-import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
-import { MonthPill } from "../../components/MonthPill";
-import { CategoryIconTile, IconTile } from "../../components/CategoryIcon";
 import look from "../../components/Page.module.css";
-import { monthName } from "../../lib/dates";
-import { formatMoney } from "../../lib/money";
-import { positive, sameAmount } from "../../lib/split";
 import styles from "../../components/Rows.module.css";
 import { type CategoriesView, useCategories } from "./queries";
 
@@ -23,60 +17,35 @@ const TABS = [
 ] as const;
 
 function Rows({ view }: { view: CategoriesView }) {
-  const grouping = useGrouping();
-  const earning = view.tab === "income";
+  const back = encodeURIComponent(view.tab === "income" ? "/categories?tab=income" : "/categories");
   return (
     <div className={styles.tile}>
-      {view.rows.map((r) => {
-        const empty = sameAmount(r.total, "0");
-        const sub = empty ? "Nothing yet" : r.share ? `${r.share} of ${earning ? "earnings" : "spending"}` : "";
-        return (
-          <Link key={r.id} className={styles.row} to={`/categories/${r.id}?month=${view.month}`}>
-            <CategoryIconTile name={r.icon} />
-            <span className={styles.main}>
-              <span className={styles.name}>{r.name}</span>
-              <span className={styles.rowSub}>{sub}</span>
-            </span>
-            <span className={styles.amount}>
-              {empty ? (
-                <span className={styles.dash}>–</span>
-              ) : (
-                <span className={earning && positive(r.total) ? styles.income : undefined}>
-                  {formatMoney(r.total, grouping)}
-                </span>
-              )}
-            </span>
-          </Link>
-        );
-      })}
+      {view.rows.map((r) => (
+        <Link key={r.id} className={styles.row} to={`/categories/${r.id}?back=${back}`}>
+          <CategoryIconTile name={r.icon} />
+          <span className={styles.main}>
+            <span className={styles.name}>{r.name}</span>
+            {r.details && <span className={styles.rowSub}>{r.details}</span>}
+          </span>
+        </Link>
+      ))}
     </div>
   );
 }
 
 export function CategoriesPage() {
-  const today = useToday();
   const [params, setParams] = useSearchParams();
-  const month = params.get("month");
   const tab = params.get("tab") === "income" ? "income" : "expense";
-  const view = useCategories(month, tab);
-  const shown = view.data?.month ?? month ?? today.slice(0, 7);
-  const go = (next: { month?: string; tab?: string }) => {
-    setParams(new URLSearchParams({ month: next.month ?? shown, tab: next.tab ?? tab }));
-  };
+  const view = useCategories(tab);
   const page = view.data;
-  const label =
-    (tab === "income" ? "Earned" : "Spent") + (page && !page.is_current ? ` in ${monthName(shown)}` : " so far");
+  const add = `/categories/new?root=${tab}`;
   return (
     <>
       <div className={look.pageHead}>
         <h1>Categories</h1>
-        <MonthPill
-          month={shown}
-          max={today.slice(0, 7)}
-          onChange={(m) => {
-            go({ month: m });
-          }}
-        />
+        <Link className={look.addButton} to={add} aria-label="Add category">
+          <Icon name="plus" />
+        </Link>
       </div>
       <div className={styles.catBar}>
         <Chips
@@ -84,48 +53,22 @@ export function CategoriesPage() {
           options={TABS}
           value={tab}
           onChange={(t) => {
-            go({ tab: t });
+            setParams(new URLSearchParams({ tab: t }));
           }}
         />
       </div>
       {view.isError && <LoadError error={view.error} onRetry={() => void view.refetch()} />}
-      {page && (
-        <>
-          <div className={look.hero}>
-            <div className={look.heroTop}>
-              <span>{label}</span>
-            </div>
-            <span className={look.figure}>
-              <Figure value={page.grand} />
-            </span>
-            <span className={look.heroNote}>
-              <span>
-                {page.rows.length
-                  ? `${String(page.rows.length)} categor${page.rows.length === 1 ? "y" : "ies"}`
-                  : "No categories yet"}
-              </span>
-            </span>
+      {page &&
+        (page.rows.length ? (
+          <Rows view={page} />
+        ) : (
+          <div className={look.empty}>
+            <p>No {tab === "income" ? "earning" : "spending"} categories yet.</p>
+            <Link className={look.button} to={add}>
+              Add a category
+            </Link>
           </div>
-          {page.rows.length ? (
-            <>
-              <Rows view={page} />
-              <Link className={`${look.addRow} ${styles.addRow}`} to={`/categories/new?root=${tab}`}>
-                <IconTile dashed>
-                  <Icon name="plus" />
-                </IconTile>
-                <span>Add category</span>
-              </Link>
-            </>
-          ) : (
-            <div className={look.empty}>
-              <p>No {tab === "income" ? "earning" : "spending"} categories yet.</p>
-              <Link className={look.button} to={`/categories/new?root=${tab}`}>
-                Add a category
-              </Link>
-            </div>
-          )}
-        </>
-      )}
+        ))}
     </>
   );
 }

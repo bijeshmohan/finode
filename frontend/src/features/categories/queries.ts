@@ -1,4 +1,4 @@
-// The Categories area's server data: the Categories page and a category's page for a month, where the category form
+// The Categories area's server data: the Categories page and a category's page for a month (with its budget), where the category form
 // starts, and what the page and the form change. Every change refreshes all views.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -12,11 +12,11 @@ export type CategoryView = components["schemas"]["CategoryView"];
 export type CategoryFormView = components["schemas"]["CategoryFormView"];
 export type CategoryUpdate = components["schemas"]["CategoryUpdate"];
 
-export function useCategories(month: string | null, tab: string) {
+export function useCategories(tab: string) {
   const api = useApi();
   return useQuery({
-    queryKey: [...VIEWS, "categories", month ?? "", tab],
-    queryFn: () => data(api.GET("/api/views/categories", { params: { query: { ...(month ? { month } : {}), tab } } })),
+    queryKey: [...VIEWS, "categories", tab],
+    queryFn: () => data(api.GET("/api/views/categories", { params: { query: { tab } } })),
   });
 }
 

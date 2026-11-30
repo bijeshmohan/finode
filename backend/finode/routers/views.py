@@ -31,6 +31,7 @@ from ..dependencies import (
 from ..formatting import grouping_for, money
 from ..repositories.transaction import SYSTEM_PAYEES
 from ..schemas.account import AccountType
+from ..schemas.budget import BudgetLine
 from ..schemas.entry import EntryForm, ExpenseShare
 from ..schemas.views import (
     AccountCard,
@@ -47,6 +48,7 @@ from ..schemas.views import (
     BudgetView,
     CardNoteRead,
     CategoriesView,
+    CategoryBudgetRead,
     CategoryFormView,
     CategoryRowRead,
     CategoryView,
@@ -580,43 +582,44 @@ def account_view(
 # ---- Categories -------------------------------------------------------------------------------------------------------
 
 
-def _month_span(month: str) -> tuple[date, date, bool]:
-    """The month asked for (this month for anything else, never one that has not started) and the days it counts: up to
-    today for this month."""
-    today = local_today()
-    when = parse_month(month, today)
-    last = when.replace(day=calendar.monthrange(when.year, when.month)[1])
-    return when, min(last, today), when == today.replace(day=1)
-
-
 @router.get("/categories", response_model=CategoriesView)
-def categories_view(categories: Categories, reports: Reports, month: str = "", tab: str = "expense"):
-    """The Categories page for a month (`YYYY-MM`; this month by default) and a tab (`expense` or `income`): what each
-    category came to, biggest first, with its share of the month."""
-    when, end, is_current = _month_span(month)
+def categories_view(categories: Categories, tab: str = "expense"):
+    """The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note."""
     shown = tab if tab in TABS else "expense"
-    rows, grand = categories_page(categories, reports, TABS[shown], when, end)
     return CategoriesView(
-        month=when.strftime("%Y-%m"),
-        is_current=is_current,
         tab="income" if shown == "income" else "expense",
-        grand=grand,
         rows=[
-            CategoryRowRead(id=r.category.id, name=r.category.name, total=r.total, share=r.share, icon=r.category.icon)
-            for r in rows
+            CategoryRowRead(id=c.id, name=c.name, icon=c.icon, details=c.details)
+            for c in categories_page(categories, TABS[shown])
         ],
     )
 
 
+def _category_budget(line: BudgetLine) -> CategoryBudgetRead:
+    r = budget_view.reading(line)
+    return CategoryBudgetRead(
+        assigned=line.assigned,
+        activity=line.activity,
+        available=line.available,
+        overspent_last_month=line.overspent_last_month,
+        of=r.of,
+        percent=r.percent,
+        over=r.over,
+    )
+
+
 @router.get("/categories/{category_id}", response_model=CategoryView)
-def category_view(category_id: UUID, categories: Categories, reports: Reports, month: str = ""):
-    """A category's own page for a month: its figure and its entries newest first."""
-    when, end, is_current = _month_span(month)
-    try:
-        page = category_page(categories, reports, category_id, when, end)
-    except LookupError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from None
-    category = page.category
+def category_view(category_id: UUID, categories: Categories, budget: Budget, month: str = ""):
+    """A category's own page for a month: its figure, its entries newest first and, for a spending category, its
+    `budget` that month. A spending category's month may be a later one (its budget is planned ahead, as on Budgets);
+    an earning one's never is."""
+    category = categories.read(category_id)
+    if category is None:
+        raise HTTPException(status_code=404, detail="category not found")
+    today = local_today()
+    when = parse_month(month, today) if category.kind == "earning" else budget_view.parse_month(month)
+    last = when.replace(day=calendar.monthrange(when.year, when.month)[1])
+    page = category_page(categories, budget, category, when, min(last, today))
     return CategoryView(
         id=category.id,
         name=category.name,
@@ -626,11 +629,12 @@ def category_view(category_id: UUID, categories: Categories, reports: Reports, m
         built_in=category.system_key is not None,
         closed_on=category.closed_on,
         month=when.strftime("%Y-%m"),
-        is_current=is_current,
+        is_current=when == today.replace(day=1),
         total=page.total,
         can_delete=category.system_key is None and category.closed_on is None,
         new_transaction_url=page.new_transaction_url,
         entries=[register_read(r) for r in page.entries],
+        budget=_category_budget(page.budget) if page.budget else None,
     )
 
 

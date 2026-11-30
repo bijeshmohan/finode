@@ -28,7 +28,7 @@ export function AccountsPage() {
     <>
       <div className={look.pageHead}>
         <h1>Accounts</h1>
-        <Link className={styles.addButton} to="/accounts/new" aria-label="Add account">
+        <Link className={look.addButton} to="/accounts/new" aria-label="Add account">
           <Icon name="plus" />
         </Link>
       </div>

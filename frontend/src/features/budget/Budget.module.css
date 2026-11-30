@@ -234,75 +234,44 @@
 .over {
   color: var(--danger);
 }
-/* The sheet of a category or a group */
-.sheetTitle {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.sheetTitle h2 {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.sheetTitle p {
-  margin: 0.15rem 0 0;
+/* A category's page (CategoryBudget): the card's label, its bar and what was spent of what there was, then the form. */
+.budgetLabel {
   color: var(--muted);
   font-size: 0.875rem;
 }
-.sheetAmount {
-  font-size: 1.625rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.sheetAmount small {
+.heroBar {
   display: block;
+  height: var(--bar-h);
+  border-radius: calc(var(--bar-h) / 2);
+  background: var(--surface-2);
+}
+.heroBar i {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  border-radius: calc(var(--bar-h) / 2);
+  background: var(--accent);
+}
+.heroBar.over i {
+  background: var(--danger);
+}
+.budgetSpent {
+  margin: 0.65rem 0 0;
   color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 400;
-  text-align: right;
+  font-size: 0.875rem;
 }
-.sheetAmount.over {
-  color: var(--negative);
+.budgetSpent b {
+  color: var(--text);
+  font-family: var(--font-figure);
+  font-weight: 600;
 }
-.sheetForm {
+.assignForm {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  margin-top: 1rem;
-}
-.facts {
-  margin: 0.35rem 0 0;
-  border-top: 1px solid var(--border);
-}
-.facts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.9375rem;
-}
-.facts dt {
-  flex: none;
-  color: var(--muted);
-}
-.facts dd {
-  margin: 0;
-  font-weight: 500;
-  text-align: right;
-}
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  margin-top: 0.2rem;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.5rem;
 }
 .save {
-  flex: 1;
   min-height: 3.125rem;
   margin: 0;
   border: 1px solid transparent;
@@ -313,31 +282,22 @@
   font-weight: 600;
   cursor: pointer;
 }
+/* Move money under Save: a quiet link, not a second button (a form ends in one primary button). */
 .moveLink {
   display: inline-flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
-  min-height: 3.125rem;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button);
-  background: var(--surface);
+  gap: 0.4rem;
+  min-height: var(--tap);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
-  white-space: nowrap;
 }
-.sheetError {
+.moveLink :global(.icon) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.formError {
   margin: 0;
   color: var(--negative);
-}
-/* While a field is being typed in, the sheet shows only what is needed, so it fits above the keyboard. */
-:global(dialog[data-typing]:not([data-side-panel])) .facts,
-:global(dialog[data-typing]:not([data-side-panel])) .sheetTitle p,
-:global(dialog[data-typing]:not([data-side-panel])) .sheetAmount small {
-  display: none;
-}
-:global(dialog[data-typing]) .sheetForm {
-  margin-top: 0.5rem;
 }

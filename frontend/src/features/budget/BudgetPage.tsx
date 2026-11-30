@@ -1,6 +1,6 @@
 // The Budgets page: Ready to assign with the sum behind it, Copy last month's amounts,
-// a first-time welcome, the overspent warning, and the month's categories biggest budget first, each opening the sheet
-// where its amount is set.
+// a first-time welcome, the overspent warning, and the month's categories biggest budget first, each opening the
+// category's page for the month, where its amount is set.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -18,8 +18,7 @@ import { formatMoney, withCurrency } from "../../lib/money";
 import { positive } from "../../lib/split";
 import styles from "./Budget.module.css";
 import { BudgetRows } from "./BudgetRows";
-import { CategorySheet } from "./CategorySheet";
-import { type BudgetRow, type BudgetView, useBudget, useComingUp, useCopyLastMonth } from "./queries";
+import { type BudgetView, useBudget, useComingUp, useCopyLastMonth } from "./queries";
 
 function ComingNote() {
   const grouping = useGrouping();
@@ -111,7 +110,6 @@ export function BudgetPage() {
   const [params, setParams] = useSearchParams();
   const query = useBudget(params.get("month"));
   const copy = useCopyLastMonth();
-  const [open, setOpen] = useState<BudgetRow | null>(null);
   const view = query.data;
   const month = view?.month ?? params.get("month") ?? today.slice(0, 7);
 
@@ -181,7 +179,7 @@ export function BudgetPage() {
             </div>
           )}
           {view.rows.length > 0 ? (
-            <BudgetRows rows={view.rows} onOpen={setOpen} />
+            <BudgetRows rows={view.rows} month={view.month} />
           ) : (
             view.has_budget_accounts && (
               <div className={look.empty}>
@@ -192,16 +190,6 @@ export function BudgetPage() {
                 </Link>
               </div>
             )
-          )}
-          {open && (
-            <CategorySheet
-              row={open}
-              month={view.month}
-              monthName={`${monthName(view.month)} ${view.month.slice(0, 4)}`}
-              onClose={() => {
-                setOpen(null);
-              }}
-            />
           )}
         </>
       )}

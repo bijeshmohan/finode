@@ -1,5 +1,6 @@
-"""The React app's Budgets page and its category sheet in a browser (ports of test_budget_page.py, and the head and month
-pill comparisons step 5 left for Budgets)."""
+"""The React app's Budgets page in a browser, and a category's page where a row leads to set its amount and move money
+(ports of test_budget_page.py, and the head and month pill comparisons step 5 left for Budgets). How a sheet behaves
+under a finger and over a keyboard is in test_sheets.py."""
 
 import re
 from datetime import date, timedelta
@@ -18,31 +19,42 @@ def ready(page: Page):
 
 
 def category(page: Page, name: str):
-    return page.locator("main").get_by_role("button", name=re.compile(f"^{name}"))
+    return page.locator("main").get_by_role("link", name=re.compile(f"^{name}"))
 
 
-def sheet(page: Page, name: str):
-    return page.get_by_role("dialog", name=name)
+def assigned(page: Page):
+    return page.get_by_label(re.compile("^Assigned in "))
 
 
-def assign_in_sheet(page: Page, name: str, amount: str) -> None:
-    """Tap a category, type what to assign in its sheet and save."""
+def open_category(page: Page, name: str) -> None:
+    """Tap a Budgets row: the category's page for the month."""
     category(page, name).first.click()
-    box = sheet(page, name).get_by_label("Assigned this month")
-    expect(box).to_be_visible()
-    box.fill(amount)
-    sheet(page, name).get_by_role("button", name="Save").click()
-    expect(sheet(page, name)).to_have_count(0)
+    page.wait_for_url(re.compile(r"/categories/[0-9a-f-]{36}\?month="))
+    expect(assigned(page)).to_be_visible()
+
+
+def back_to_budgets(page: Page) -> None:
+    page.locator("main").get_by_role("link", name="Budgets").click()
+    page.wait_for_url(re.compile(r"/budget\?month="))
+
+
+def assign_on_its_page(page: Page, name: str, amount: str) -> None:
+    """Tap a category, type what to assign on its page, save and come back to Budgets."""
+    open_category(page, name)
+    assigned(page).fill(amount)
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Budget saved")).to_be_visible()
+    back_to_budgets(page)
 
 
 def test_assigning_changes_ready_to_assign_without_a_reload(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/budget")
     expect(ready(page)).to_have_text("₹5,000.00")
-    assign_in_sheet(page, "Groceries", "1200")
+    assign_on_its_page(page, "Groceries", "1200")
     expect(ready(page)).to_have_text("₹3,800.00")
-    category(page, "Groceries").click()
-    expect(sheet(page, "Groceries").get_by_label("Assigned this month")).to_have_value("1,200.00")
+    open_category(page, "Groceries")
+    expect(assigned(page)).to_have_value("1,200.00")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
 
 
@@ -55,8 +67,8 @@ def test_copying_last_months_amounts(signed_in_page: Page, api: Api, books):
     expect(button).to_contain_text("1,200.00")
     button.click()
     expect(button).to_have_count(0)
-    category(page, "Rent").click()
-    expect(sheet(page, "Rent").get_by_label("Assigned this month")).to_have_value("900.00")
+    open_category(page, "Rent")
+    expect(assigned(page)).to_have_value("900.00")
 
 
 def test_a_card_the_budget_includes_is_in_the_sum(signed_in_page: Page, api: Api, books):
@@ -70,9 +82,10 @@ def test_a_card_the_budget_includes_is_in_the_sum(signed_in_page: Page, api: Api
     panel = page.get_by_role("region", name="How this is worked out")
     expect(panel).to_contain_text("Set aside for card bills")
     expect(panel).to_contain_text("120.00")
-    assign_in_sheet(page, "Rent", "500")
+    assign_on_its_page(page, "Rent", "500")
     expect(ready(page)).to_have_text("₹4,500.00")
-    expect(panel).to_contain_text("380.00"), "the sum stays open and follows"
+    page.get_by_label("How what is ready to assign is worked out").click()
+    expect(panel).to_contain_text("380.00"), "the sum follows"
 
 
 def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_page: Page, api: Api, books):
@@ -89,7 +102,7 @@ def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_
         expect(category(page, "Groceries")).to_contain_text("290.00 / 1,000.00")
         expect(category(page, "Rent")).to_contain_text("0.00 / 900.00")
         expect(page.locator("main")).not_to_contain_text("spent")
-        rows = page.locator("main button:has([data-icon-tile])")
+        rows = page.locator("main a:has([data-icon-tile])")
         found = rows.evaluate_all(
             """els => els.map(e => { const r = e.getBoundingClientRect();
                  const t = e.querySelector('[data-icon-tile]').getBoundingClientRect();
@@ -115,7 +128,7 @@ def test_names_and_amounts_line_up(signed_in_page: Page, api: Api, books):
     api.put(f"/budget/categories/{delivery['id']}", amount="100")
     page.goto("/budget")
     expect(category(page, "Rent")).to_be_visible()
-    rows = page.locator("main button:has(> [data-icon-tile])")
+    rows = page.locator("main a:has(> [data-icon-tile])")
     lefts = rows.evaluate_all("els => els.map(e => Math.round(e.firstElementChild.getBoundingClientRect().left))")
     # The figures ("spent / what there was", each its own width) end at one edge; the names start at one.
     rights = rows.evaluate_all("els => els.map(e => Math.round(e.children[2].getBoundingClientRect().right))")
@@ -135,121 +148,35 @@ def test_the_i_opens_the_sum_behind_ready_to_assign(signed_in_page: Page, books)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-def test_save_works_on_the_first_tap_even_when_the_sheet_moves_under_the_finger(signed_in_page: Page, books):
+def test_a_categorys_page_reads_as_its_row_and_fits_a_phone(signed_in_page: Page, api: Api, books):
+    """What a Budgets row says, its page says in its card (option A of https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx,
+    the owner's choice, 2026-11-30): what is left, the bar, what was spent of what there was; Save spans the page."""
     page = signed_in_page
-    page.goto("/budget")
-    category(page, "Groceries").click()
-    sheet(page, "Groceries").get_by_label("Assigned this month").fill("1200")
-    area = sheet(page, "Groceries").get_by_role("button", name="Save").bounding_box()
-    assert area
-    page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
-    page.mouse.down()
-    # Wait for the sheet to have moved (its transition starts on the next frame) before the finger lifts, so the
-    # lift really lands off Save, as on a phone when the keyboard closes.
-    page.evaluate(
-        """() => new Promise(done => {
-             document.querySelector('dialog[open]').style.transform = 'translateY(-160px)';
-             requestAnimationFrame(() => requestAnimationFrame(done));
-           })"""
-    )
-    page.mouse.up()
-    expect(sheet(page, "Groceries")).to_have_count(0)
-    expect(ready(page)).to_have_text("₹3,800.00")
+    api.put(f"/budget/categories/{books['food']['id']}", amount="1000")
+    api.post("/transactions/", postings=[leg(books["food"], "debit", "290"), leg(books["checking"], "credit", "290")])
+    for width in (320, 390, 1100):
+        page.set_viewport_size({"width": width, "height": 800})
+        page.goto("/budget")
+        open_category(page, "Groceries")
+        expect(page.get_by_text(re.compile("^Left in "))).to_be_visible()
+        expect(page.get_by_text("₹710.00", exact=True)).to_be_visible()
+        expect(page.get_by_test_id("budget-spent")).to_have_text("290.00 spent of 1,000.00")
+        bar = page.get_by_test_id("budget-bar").locator("i").evaluate("e => e.style.width")
+        assert bar == "29%", bar
+        save = page.get_by_role("button", name="Save").bounding_box()
+        field = assigned(page).bounding_box()
+        assert save and field and abs(save["width"] - field["width"]) < 40, (save, field)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+        expect(page.get_by_role("heading", name="Transactions")).to_be_visible()
 
 
-FAKE_KEYBOARD = """
-const vv = new EventTarget();
-Object.assign(vv, {width: innerWidth, height: innerHeight, offsetTop: 0, offsetLeft: 0, scale: 1});
-Object.defineProperty(window, "visualViewport", {value: vv, configurable: true});
-window.__keyboard = (px) => { vv.height = innerHeight - px; vv.dispatchEvent(new Event("resize")); };
-"""
-
-
-def with_keyboard(page: Page, size, keyboard):
-    """A phone of `size` where a soft keyboard of `keyboard` px takes the bottom of the screen when a field has focus."""
-    page.set_viewport_size(size)
-    page.add_init_script(FAKE_KEYBOARD)
-    page.goto("/budget")
-    category(page, "Groceries").click()
-    box = sheet(page, "Groceries").get_by_label("Assigned this month")
-    expect(box).to_be_visible()
-    box.click()
-    page.evaluate(f"window.__keyboard({keyboard})")
-    page.wait_for_timeout(150)
-    return box
-
-
-def test_save_is_above_the_keyboard_and_tappable_on_a_phone_and_a_small_phone(signed_in_page: Page, books, api: Api):
+def test_a_later_months_budget_is_set_from_its_page(signed_in_page: Page, api: Api, books):
     page = signed_in_page
-    for size, keyboard in (({"width": 390, "height": 844}, 340), ({"width": 320, "height": 568}, 290)):
-        box = with_keyboard(page, size, keyboard)
-        box.fill("1200")
-        save = sheet(page, "Groceries").get_by_role("button", name="Save")
-        area = save.bounding_box()
-        assert area
-        visible_bottom = size["height"] - keyboard
-        assert area["y"] >= 0 and area["y"] + area["height"] <= visible_bottom, f"Save under the keyboard: {area}"
-        x, y = area["x"] + area["width"] / 2, area["y"] + area["height"] / 2
-        assert (
-            page.evaluate("([x, y]) => document.elementFromPoint(x, y).closest('button')?.textContent.trim()", [x, y])
-            == "Save"
-        )
-        page.mouse.click(x, y)
-        expect(sheet(page, "Groceries")).to_have_count(0)
-        expect(ready(page)).to_have_text("₹3,800.00")
-        page.evaluate("window.__keyboard(0)")
-        api.put(f"/budget/categories/{books['food']['id']}", amount="0")
-
-
-def test_a_tap_beside_the_sheet_while_typing_only_puts_the_keyboard_away(signed_in_page: Page, books):
-    page = signed_in_page
-    box = with_keyboard(page, {"width": 390, "height": 844}, 340)
-    box.fill("77")
-    page.mouse.click(195, 20)  # the dim area above the sheet
-    expect(sheet(page, "Groceries")).to_be_visible()
-    expect(box).not_to_be_focused()
-    expect(box).to_have_value("77.00"), "what was typed is kept, written out with its decimals"
-    page.mouse.click(195, 20)
-    expect(sheet(page, "Groceries")).to_have_count(0)
-
-
-def test_save_works_after_the_keyboard_is_put_away_with_its_own_button(signed_in_page: Page, books):
-    page = signed_in_page
-    box = with_keyboard(page, {"width": 390, "height": 844}, 340)
-    box.fill("1234")
-    page.evaluate("document.activeElement.blur()")  # no viewport event, as on iOS
-    page.wait_for_timeout(400)
-    save = sheet(page, "Groceries").get_by_role("button", name="Save")
-    area = save.bounding_box()
-    assert area and area["y"] + area["height"] > 844 - 340, "the sheet is back down"
-    save.click()
-    expect(sheet(page, "Groceries")).to_have_count(0)
-
-
-def test_tapping_the_amount_in_a_sheet_focuses_it_and_does_not_close_the_sheet(
-    signed_in_page: Page, books, server: str
-):
-    """On a phone, focusing the amount makes the sheet change shape and the release can land on the dim area, which used
-    to close the sheet."""
-    page = signed_in_page
-    phone = page.context.browser.new_context(
-        base_url=server, has_touch=True, is_mobile=True, viewport={"width": 390, "height": 780}
-    )
-    phone.add_cookies(page.context.cookies())
-    try:
-        mobile = phone.new_page()
-        mobile.set_default_timeout(8000)
-        mobile.goto("/budget")
-        category(mobile, "Groceries").tap()
-        box = sheet(mobile, "Groceries").get_by_label("Assigned this month")
-        expect(box).to_be_visible()
-        mobile.wait_for_timeout(700)  # the sheet has finished sliding in
-        box.tap()
-        mobile.wait_for_timeout(300)
-        expect(sheet(mobile, "Groceries")).to_be_visible()
-        expect(box).to_be_focused()
-    finally:
-        phone.close()
+    later = (THIS_MONTH + timedelta(days=40)).replace(day=1).strftime("%Y-%m")
+    page.goto(f"/budget?month={later}")
+    assign_on_its_page(page, "Rent", "700")
+    assert page.url.endswith(f"/budget?month={later}"), page.url
+    expect(category(page, "Rent")).to_contain_text("700.00")
 
 
 def test_the_month_pill_sits_on_the_same_line_on_home_and_the_other_pages(signed_in_page: Page, api: Api, books):
@@ -261,7 +188,7 @@ def test_the_month_pill_sits_on_the_same_line_on_home_and_the_other_pages(signed
     for width in (390, 1280):
         page.set_viewport_size({"width": width, "height": 800})
         tops, ends = {}, {}
-        for path in ("/", "/budget", "/categories", "/transactions"):
+        for path in ("/", "/budget", "/transactions"):
             page.goto(path)
             pill = page.get_by_label("Choose a month").locator("xpath=../..")
             expect(pill).to_have_count(1)
@@ -269,20 +196,22 @@ def test_the_month_pill_sits_on_the_same_line_on_home_and_the_other_pages(signed
             assert box
             tops[path], ends[path] = round(box["y"]), round(box["x"] + box["width"])
         assert len(set(tops.values())) == 1, (width, tops)
-        assert len({ends[p] for p in ("/budget", "/categories", "/transactions")}) == 1, (width, ends)
+        assert len({ends[p] for p in ("/budget", "/transactions")}) == 1, (width, ends)
 
 
 def test_the_head_is_the_same_on_accounts_categories_and_budgets(signed_in_page: Page, books):
     page = signed_in_page
     spots = {}
+    # Categories has no hero (the owner's choice, 2026-11-30): only its title lines up.
     for path, label in (
         ("/accounts", "In your accounts"),
-        ("/categories", "Spent so far"),
+        ("/categories", None),
         ("/budget", "Ready to assign"),
     ):
         page.goto(path)
+        expect(page.locator("main h1").first).to_be_visible()
         title = page.locator("main h1").first.bounding_box()
-        top = page.get_by_text(label, exact=True).bounding_box()
+        top = page.get_by_text(label, exact=True).bounding_box() if label else {"y": 0}
         assert title and top
         spots[path] = (round(title["y"]), round(top["y"]))
     assert len({s[0] for s in spots.values()}) == 1, f"the titles line up: {spots}"
@@ -317,10 +246,20 @@ def test_move_money_without_both_categories_says_so(signed_in_page: Page, books)
     expect(page.get_by_role("alert")).to_contain_text("Choose the category")
 
 
-def test_moving_from_a_category_sheet_starts_from_it(signed_in_page: Page, books):
+def test_moving_from_a_categorys_page_starts_from_it_and_comes_back(signed_in_page: Page, api: Api, books):
     page = signed_in_page
+    api.put(f"/budget/categories/{books['rent']['id']}", amount="300")
     page.goto("/budget")
-    category(page, "Rent").click()
-    sheet(page, "Rent").get_by_role("link", name="Move money").click()
+    open_category(page, "Rent")
+    here = page.url
+    page.get_by_role("link", name="Move money").click()
     page.wait_for_url(re.compile(r"/budget/move\?"))
     expect(page.get_by_role("button", name=re.compile("^From"))).to_have_text("Rent")
+    page.get_by_label("Amount").fill("100")
+    page.get_by_role("button", name=re.compile("^To(?! do)")).click()
+    page.get_by_role("dialog", name="To").get_by_role("button", name=re.compile("Groceries")).click()
+    page.get_by_role("button", name="Move money").click()
+    page.wait_for_url(here)
+    expect(page.get_by_test_id("budget-spent")).to_have_text("0.00 spent of 200.00")
+    back_to_budgets(page)
+    expect(category(page, "Groceries")).to_contain_text("0.00 / 100.00")

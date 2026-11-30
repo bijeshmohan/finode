@@ -73,60 +73,23 @@ describe("the Budgets list", () => {
         ],
       }),
     );
-    const rent = await screen.findByRole("button", { name: /Rent/ });
+    const rent = await screen.findByRole("link", { name: /Rent/ });
     expect(rent).toHaveTextContent("1,761.00 / 6,000.00");
     expect(rent.querySelector("i")).toHaveStyle({ width: "29%" });
-    const food = screen.getByRole("button", { name: /Food/ });
+    const food = screen.getByRole("link", { name: /Food/ });
     expect(food).toHaveTextContent("120.00 / 100.00");
     expect(food).not.toHaveTextContent(/overspent|all spent|of /);
-    const fuel = screen.getByRole("button", { name: /Fuel/ });
+    const fuel = screen.getByRole("link", { name: /Fuel/ });
     expect(fuel).toHaveTextContent(/Fuel\s*0\.00$/);
     expect(fuel.querySelector("i")).toBeNull();
-    expect(screen.queryByRole("link", { name: /Food/ })).not.toBeInTheDocument();
   });
 
-  it("a budget below zero (money moved out) opens as it is, and Save keeps it", async () => {
-    const { fetch } = open(budget({ rows: [row({ assigned: "-100.00" })] }), {
-      [`/api/budget/categories/${ids.rent}`]: [200, {}],
-    });
-    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Rent" });
-    expect(within(sheet).getByLabelText("Assigned this month")).toHaveValue("-100.00");
-    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    expect(await sent(fetch, `/api/budget/categories/${ids.rent}`, "PUT")).toEqual({
-      month: "2026-11-01",
-      amount: "-100.00",
-    });
-  });
-
-  it("assigning sends the amount and closes the sheet", async () => {
-    const { fetch } = open(budget(), { [`/api/budget/categories/${ids.rent}`]: [200, {}] });
-    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Rent" });
-    const field = within(sheet).getByLabelText("Assigned this month");
-    expect(field).toHaveValue("500.00");
-    await userEvent.clear(field);
-    await userEvent.type(field, "1200");
-    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    expect(await sent(fetch, `/api/budget/categories/${ids.rent}`, "PUT")).toEqual({
-      month: "2026-11-01",
-      amount: "1200.00",
-    });
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Rent" })).not.toBeInTheDocument();
-    });
-  });
-
-  it("a refusal stays in the sheet", async () => {
-    open(budget(), { [`/api/budget/categories/${ids.rent}`]: [400, { detail: "too many decimals for INR" }] });
-    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Rent" });
-    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    expect(await within(sheet).findByRole("alert")).toHaveTextContent("too many decimals for INR");
-    expect(screen.getByRole("dialog", { name: "Rent" })).toBeInTheDocument();
-    expect(within(sheet).getByRole("link", { name: "Move money" })).toHaveAttribute(
+  it("a row opens the category's page for the month, which comes back here", async () => {
+    open();
+    const back = encodeURIComponent("/budget?month=2026-11");
+    expect(await screen.findByRole("link", { name: /Rent/ })).toHaveAttribute(
       "href",
-      `/budget/move?month=2026-11&source=${ids.rent}`,
+      `/categories/${ids.rent}?month=2026-11&back=${back}`,
     );
   });
 

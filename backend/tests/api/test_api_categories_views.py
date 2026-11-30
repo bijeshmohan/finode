@@ -1,5 +1,5 @@
 """/api/views/categories and /api/views/categories/{category_id}: what the finode app's Categories page and a category's
-page show for a month, worked out by services/categories_view.py."""
+page show (a category's for a month), worked out by services/categories_view.py."""
 
 from datetime import date, timedelta
 
@@ -48,37 +48,68 @@ def view(client, path="/api/views/categories", **params):
     return response.json()
 
 
-def test_categories_are_ranked_with_their_share(client, books):
-    entry(client, books["groceries"], books["bank"], "300", THIS_MONTH)
-    entry(client, books["dining"], books["bank"], "100", THIS_MONTH)
+def test_categories_are_listed_by_name_with_their_note_and_no_figures(client, books):
     entry(client, books["rent"], books["bank"], "600", THIS_MONTH)
+    note = {"details": "Flat in Indiranagar, paid on the 5th"}
+    assert client.patch(f"/api/categories/{books['rent']['id']}", json=note).status_code == 200
     seen = view(client)
-    assert (seen["tab"], seen["month"], seen["is_current"], seen["grand"]) == (
-        "expense",
-        THIS_MONTH.strftime("%Y-%m"),
-        True,
-        "1000.00",
-    )
-    assert [(r["name"], r["total"], r["share"]) for r in seen["rows"]] == [
-        ("Rent", "600.00", "60%"),
-        ("Groceries", "300.00", "30%"),
-        ("Dining", "100.00", "10%"),
-        ("Food", "0.00", "0%"),
-        ("Travel", "0.00", "0%"),
+    assert seen["tab"] == "expense" and not {"month", "is_current", "grand"} & set(seen)
+    assert [(r["name"], r["details"]) for r in seen["rows"]] == [
+        ("Dining", None),
+        ("Food", None),
+        ("Groceries", None),
+        ("Rent", "Flat in Indiranagar, paid on the 5th"),
+        ("Travel", None),
     ]
-    page = view(client, f"/api/views/categories/{books['groceries']['id']}")
-    assert page["total"] == "300.00" and not {"subs", "group", "own_here", "can_add_child"} & set(page)
+    assert not {"total", "share"} & set(seen["rows"][0])
 
 
-def test_every_category_is_listed_even_with_nothing_in_the_month(client, books):
-    assert {r["name"] for r in view(client)["rows"]} == {"Food", "Groceries", "Dining", "Rent", "Travel"}
+def test_the_earning_tab(client, books):
+    seen = view(client, tab="income")
+    assert seen["tab"] == "income" and [r["name"] for r in seen["rows"]] == ["Salary"]
 
 
-def test_the_earning_tab_and_a_past_month(client, books):
+def test_a_spending_categorys_page_carries_its_budget_for_the_month(client, books):
+    groceries = books["groceries"]["id"]
+    body = {"amount": "1000", "month": THIS_MONTH.isoformat()}
+    assert client.put(f"/api/budget/categories/{groceries}", json=body).is_success
+    entry(client, books["groceries"], books["bank"], "300", THIS_MONTH)
+    page = view(client, f"/api/views/categories/{groceries}")
+    assert page["total"] == "300.00"
+    assert page["budget"] == {
+        "assigned": "1000.00",
+        "activity": "300.00",
+        "available": "700.00",
+        "overspent_last_month": "0.00",
+        "of": "1000.00",
+        "percent": 30,
+        "over": False,
+    }
+
+
+def test_a_categorys_page_over_its_budget_and_with_none(client, books):
+    dining = books["dining"]["id"]
+    entry(client, books["dining"], books["bank"], "120", THIS_MONTH)
+    budget = view(client, f"/api/views/categories/{dining}")["budget"]
+    assert (budget["assigned"], budget["available"], budget["of"], budget["over"]) == ("0.00", "-120.00", "0.00", True)
+    assert view(client, f"/api/views/categories/{books['travel']['id']}")["budget"]["of"] is None
+
+
+def test_a_spending_categorys_page_can_be_a_later_month_an_earning_ones_cannot(client, books):
+    later = (THIS_MONTH + timedelta(days=40)).replace(day=1)
+    rent = books["rent"]["id"]
+    assert client.put(f"/api/budget/categories/{rent}", json={"amount": "500", "month": later.isoformat()}).is_success
+    page = view(client, f"/api/views/categories/{rent}", month=later.strftime("%Y-%m"))
+    assert (page["month"], page["is_current"], page["entries"]) == (later.strftime("%Y-%m"), False, [])
+    assert page["budget"]["assigned"] == "500.00"
+    salary = view(client, f"/api/views/categories/{books['salary']['id']}", month=later.strftime("%Y-%m"))
+    assert salary["month"] == THIS_MONTH.strftime("%Y-%m") and salary["budget"] is None
+
+
+def test_an_earning_categorys_page_has_its_month(client, books):
     entry(client, books["bank"], books["salary"], "5000", LAST_MONTH)
-    seen = view(client, tab="income", month=LAST_MONTH.strftime("%Y-%m"))
-    assert seen["tab"] == "income" and seen["is_current"] is False
-    assert [(r["name"], r["total"]) for r in seen["rows"]] == [("Salary", "5000.00")]
+    page = view(client, f"/api/views/categories/{books['salary']['id']}", month=LAST_MONTH.strftime("%Y-%m"))
+    assert (page["total"], page["is_current"], page["budget"]) == ("5000.00", False, None)
 
 
 def test_a_closed_category_starts_no_entry(client, books):
@@ -98,8 +129,9 @@ def test_an_entry_on_a_category_page(client, books):
 
 
 def test_a_bad_month_is_this_month_and_a_stranger_is_not_found(client, books):
-    assert view(client, month="13-2026")["month"] == THIS_MONTH.strftime("%Y-%m")
-    assert view(client, month="2999-01")["is_current"] is True, "never the future"
+    salary = f"/api/views/categories/{books['salary']['id']}"
+    assert view(client, salary, month="13-2026")["month"] == THIS_MONTH.strftime("%Y-%m")
+    assert view(client, salary, month="2999-01")["is_current"] is True, "never the future"
     with signed_in_as(B_USER):
         assert client.get(f"/api/views/categories/{books['rent']['id']}").status_code == 404
         assert "Rent" not in client.get("/api/views/categories").text
@@ -137,9 +169,9 @@ def test_a_strangers_category_form_is_not_found(client, books):
 def test_a_used_category_deleted_stays_in_its_month_leaves_the_pickers_and_comes_back(client, books):
     entry(client, books["groceries"], books["bank"], "300", LAST_MONTH.replace(day=3))
     assert client.post(f"/api/categories/{books['groceries']['id']}/delete").status_code == 200
-    assert "Groceries" not in [r["name"] for r in view(client)["rows"]], "not listed where it has nothing"
-    last = view(client, month=LAST_MONTH.strftime("%Y-%m"))
-    assert "Groceries" in [r["name"] for r in last["rows"]], "still in the month it was used"
+    assert "Groceries" not in [r["name"] for r in view(client)["rows"]], "a deleted category is not listed"
+    last = view(client, f"/api/views/categories/{books['groceries']['id']}", month=LAST_MONTH.strftime("%Y-%m"))
+    assert last["total"] == "300.00", "its page still has the month it was used"
     offered = {o["id"] for g in view(client, "/api/views/entry-form")["groups"] for o in g["options"]}
     assert books["groceries"]["id"] not in offered, "the Add screen does not offer it"
     assert client.post(f"/api/categories/{books['groceries']['id']}/reopen").status_code == 200
@@ -159,13 +191,3 @@ def test_a_category_that_was_spent_in_can_be_deleted_without_emptying_it_first(c
     assert client.post(f"/api/accounts/{books['bank']['id']}/close").status_code == 400, (
         "an account holding money is not"
     )
-
-
-def test_share_rounding_edges():
-    from decimal import Decimal
-
-    from finode.services.categories_view import share as _share
-
-    assert _share(Decimal(0), Decimal(100)) == "0%" and _share(Decimal(0), Decimal(0)) == "0%"
-    assert _share(Decimal("0.4"), Decimal(100)) == "<1%" and _share(Decimal(25), Decimal(100)) == "25%"
-    assert _share(Decimal(5), Decimal(0)) == "", "no total to take a share of"
