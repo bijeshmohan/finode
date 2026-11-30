@@ -4,6 +4,30 @@ import { describe, expect, it, vi } from "vitest";
 import { Sheet } from "./Sheet";
 
 describe("Sheet", () => {
+  it("a press that starts on Save saves, even when the sheet moves before it ends", () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    const onClose = vi.fn();
+    render(
+      <Sheet open onClose={onClose} title="Groceries">
+        <form onSubmit={onSubmit}>
+          <p>Spent</p>
+          <button type="submit">Save</button>
+        </form>
+      </Sheet>,
+    );
+    // The keyboard closing moved the sheet: the finger lifts over another part of it, so the click lands there.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByText("Spent"));
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    // A press that started elsewhere is an ordinary click.
+    fireEvent.pointerDown(screen.getByText("Spent"));
+    fireEvent.click(screen.getByText("Spent"));
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
   it("opens with its title and content", () => {
     render(
       <Sheet open onClose={vi.fn()} title="Coffee">

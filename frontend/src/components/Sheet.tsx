@@ -73,6 +73,9 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
   // A press that began inside never closes the sheet, even when the sheet moves under the finger and the release lands
   // on the dimmed area; a tap on the dimmed area while typing only puts the keyboard away.
   const pressedInside = useRef(false);
+  // The Save a press started on: the keyboard opening or closing can move the sheet before the finger lifts, and the
+  // browser then sends the click to whatever is under it, so Save needed a second tap. Such a click still saves.
+  const pressedSubmit = useRef<HTMLButtonElement | null>(null);
   const wasTyping = useRef(false);
 
   useEffect(() => {
@@ -123,6 +126,19 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
         if (event.target === event.currentTarget && open) onClose();
       }}
       data-typing={typing ? "" : undefined}
+      onPointerDownCapture={(event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        pressedSubmit.current = target?.closest<HTMLButtonElement>('button[type="submit"]') ?? null;
+      }}
+      onClickCapture={(event) => {
+        const button = pressedSubmit.current;
+        pressedSubmit.current = null;
+        if (!button?.isConnected || button.disabled || !(event.target instanceof Node)) return;
+        if (button.contains(event.target) || !event.currentTarget.contains(event.target)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.form?.requestSubmit(button);
+      }}
       onPointerDown={(event) => {
         const field = document.activeElement;
         pressedInside.current = event.target !== event.currentTarget;
