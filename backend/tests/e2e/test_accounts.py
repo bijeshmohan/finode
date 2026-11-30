@@ -66,20 +66,47 @@ def test_nothing_scrolls_sideways_however_many_accounts_a_kind_holds(signed_in_p
         assert rows.evaluate_all("els => els.every(e => e.getBoundingClientRect().right <= innerWidth)")
 
 
-def test_the_kinds_have_room_between_them_and_a_heading_larger_than_an_accounts_name(
+def test_a_types_heading_is_a_quiet_label_on_a_hairline_and_the_accounts_take_the_stage(
     signed_in_page: Page, api: Api, books
 ):
+    """Option D of https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe (the owner's choice, 2026-11-30): the type is a
+    small grey label with a hairline running to its total; each account leads with its tile; the hairline between two
+    accounts starts at the text."""
     page = signed_in_page
     nested(api, books)
-    page.goto("/accounts")
-    expect(kind(page, "Prepaid Wallet")).to_be_visible()
-    size = page.locator("main h2").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
-    name = kind(page, "Prepaid Wallet").get_by_role("link", name=re.compile("HDFC")).locator("span").first
-    assert size > name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") + 2
-    gaps = page.locator("main section").evaluate_all(
-        "els => els.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom))"
-    )
-    assert gaps and min(gaps) >= 36, f"space between kinds: {gaps}"
+    for width in (390, 1100):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto("/accounts")
+        expect(kind(page, "Prepaid Wallet")).to_be_visible()
+        heading = page.locator("main h2").first
+        name = (
+            kind(page, "Prepaid Wallet")
+            .get_by_role("link", name=re.compile("HDFC"))
+            .locator("[data-icon-tile] + span span")
+            .first
+        )
+        size = heading.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+        assert size < name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"), "the label is smaller than a name"
+        muted = page.evaluate(
+            "() => { const p = document.createElement('p'); p.style.color = 'var(--muted)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }"
+        )
+        assert heading.evaluate("e => getComputedStyle(e).color") == muted, "the label is grey"
+        line = heading.evaluate(
+            """h => { const head = h.closest('section').firstElementChild; const s = getComputedStyle(head, '::after');
+                 const b = head.getBoundingClientRect(); return { style: s.borderTopStyle, width: parseFloat(s.width), head: b.width }; }"""
+        )
+        assert line["style"] == "solid" and line["width"] > line["head"] / 4, f"a hairline runs to the total: {line}"
+        tiles = page.locator("main section li [data-icon-tile]")
+        assert tiles.count() >= 3
+        boxes = tiles.evaluate_all(
+            "els => els.map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left)]; })"
+        )
+        assert {(w, h) for w, h, _ in boxes} == {(44, 44)} and len({x for _, _, x in boxes}) == 1, boxes
+        gaps = page.locator("main section").evaluate_all(
+            "els => els.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom))"
+        )
+        assert gaps and min(gaps) >= 20, f"space between kinds: {gaps}"
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 def test_a_row_opens_the_account(signed_in_page: Page, api: Api, books):

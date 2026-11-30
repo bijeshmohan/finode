@@ -259,7 +259,7 @@ export function AccountPage() {
           <div className={look.sectionHead}>
             <h2>Accounts</h2>
           </div>
-          <AccountRows cards={view.cards} withIcons />
+          <AccountRows cards={view.cards} />
         </>
       )}
       <div className={look.sectionHead}>

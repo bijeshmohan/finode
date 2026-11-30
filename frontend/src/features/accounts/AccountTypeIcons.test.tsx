@@ -1,4 +1,4 @@
-// Each account type's icon, as the server names it: the Accounts page's headings and cards, an account's own page and
+// Each account type's icon, as the server names it: the Accounts page's rows (in their tiles), an account's own page and
 // the new account form's kinds.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -11,13 +11,12 @@ const drawn = (element: Element | null | undefined) =>
   element?.querySelector("svg[data-icon]")?.getAttribute("data-icon");
 
 describe("account type icons", () => {
-  it("lead each type's heading on the Accounts page, and not again on each of its rows", async () => {
+  it("lead each account's row in its tile; a type's heading is a quiet label without one (option D)", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const heading = await screen.findByRole("heading", { name: "Credit Card" });
-    expect(drawn(heading.parentElement)).toBe("credit-card");
-    expect(drawn(screen.getByRole("heading", { name: "Bank Account" }).parentElement)).toBe("landmark");
-    expect(drawn(screen.getByRole("link", { name: /Visa/ }))).toBeUndefined();
-    expect(drawn(screen.getByRole("link", { name: /HDFC/ }))).toBeUndefined();
+    expect(drawn(heading.parentElement)).toBeUndefined();
+    expect(drawn(screen.getByRole("link", { name: /Visa/ }).querySelector("[data-icon-tile]"))).toBe("credit-card");
+    expect(drawn(screen.getByRole("link", { name: /HDFC/ }).querySelector("[data-icon-tile]"))).toBe("landmark");
   });
 
   it("lead each pinned row, where the types are mixed", async () => {
