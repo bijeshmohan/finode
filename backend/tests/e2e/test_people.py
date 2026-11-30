@@ -216,7 +216,7 @@ def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: 
     page.goto("/people")
     person_row = page.locator("main").get_by_role("link", name=re.compile("^Alice")).bounding_box()
     page.goto("/categories")
-    category_row = page.locator("main").get_by_role("link", name=re.compile("^Groceries")).bounding_box()
+    category_row = page.locator("main").get_by_role("button", name=re.compile("^Groceries")).bounding_box()
     assert person_row and category_row and abs(person_row["height"] - category_row["height"]) <= 2
     page.goto(f"/people/{who['id']}")
     size = figure(page).evaluate("e => getComputedStyle(e).fontSize")

@@ -1,4 +1,5 @@
-// Adding or editing a category: its name, its icon and a note. An edit sends only what changed.
+// Adding or editing a category: its name, its icon and a note. An edit sends only what changed. Opened with `back` (the
+// Categories page's sheet and +, a category's page) it goes back there; otherwise to Categories.
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -10,9 +11,18 @@ import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import form from "../../components/Forms.module.css";
 import { useAddCategory } from "../../components/lines/queries";
+import { safeNext } from "../../lib/safeNext";
 import { type CategoryFormView, type CategoryUpdate, useCategoryChange, useCategoryForm } from "./queries";
 
-function FormBody({ view, categoryId }: { view: CategoryFormView; categoryId: string | undefined }) {
+function FormBody({
+  view,
+  categoryId,
+  from,
+}: {
+  view: CategoryFormView;
+  categoryId: string | undefined;
+  from: string | null;
+}) {
   const toast = useToast();
   const navigate = useNavigate();
   const add = useAddCategory();
@@ -24,7 +34,8 @@ function FormBody({ view, categoryId }: { view: CategoryFormView; categoryId: st
   const [icon, setIcon] = useState<string | null>(view.icon ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const tab = view.kind === "earning" ? "income" : "expense";
-  const back = editing && categoryId ? `/categories/${categoryId}` : `/categories?tab=${tab}`;
+  const back = from ? safeNext(from) : `/categories?tab=${tab}`;
+  const backName = back.startsWith("/categories?") || back === "/categories" ? "Categories" : view.name;
 
   const submit = () => {
     setProblem(null);
@@ -40,9 +51,9 @@ function FormBody({ view, categoryId }: { view: CategoryFormView; categoryId: st
       add.mutate(
         { name: name.trim(), kind: view.kind, icon, details },
         {
-          onSuccess: (made) => {
+          onSuccess: () => {
             toast("Category added");
-            void navigate(`/categories/${made.id}`, { replace: true });
+            void navigate(back, { replace: true });
           },
           onError: failed,
         },
@@ -73,7 +84,7 @@ function FormBody({ view, categoryId }: { view: CategoryFormView; categoryId: st
     <>
       <Link className={look.back} to={back}>
         <Icon name="back" />
-        {editing ? view.name : "Categories"}
+        {backName}
       </Link>
       <h1 className={form.title}>{editing ? "Edit category" : "Add category"}</h1>
       <form
@@ -173,7 +184,7 @@ function FormBody({ view, categoryId }: { view: CategoryFormView; categoryId: st
   );
 }
 
-/** /categories/new (?root=) and /categories/:categoryId/edit. */
+/** /categories/new (?root=, ?back=) and /categories/:categoryId/edit (?back=). */
 export function CategoryForm() {
   const { categoryId } = useParams();
   const [params] = useSearchParams();
@@ -183,5 +194,5 @@ export function CategoryForm() {
   const view = useCategoryForm(query);
   if (view.isError) return <LoadError error={view.error} onRetry={() => void view.refetch()} />;
   if (!view.data) return <h1 className="sr-only">{categoryId ? "Edit category" : "Add category"}</h1>;
-  return <FormBody key={JSON.stringify(query)} view={view.data} categoryId={categoryId} />;
+  return <FormBody key={JSON.stringify(query)} view={view.data} categoryId={categoryId} from={params.get("back")} />;
 }

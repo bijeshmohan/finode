@@ -363,12 +363,14 @@ class AccountView(BaseModel):
 
 
 class CategoryRowRead(BaseModel):
-    """One row of the Categories page: a category and its note (the row's second line); no figures."""
+    """One row of the Categories page: a category and its note (the row's second line); no figures. `built_in` (the
+    built-in Uncategorised) cannot be deleted: its sheet offers no Delete."""
 
     id: UUID
     name: str
     icon: str
     details: str | None
+    built_in: bool
 
 
 class CategoriesView(BaseModel):

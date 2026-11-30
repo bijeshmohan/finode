@@ -2023,7 +2023,8 @@ export interface paths {
         };
         /**
          * Categories View
-         * @description The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note.
+         * @description The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note and
+         *     whether it is built in.
          */
         get: operations["categories_view_api_views_categories_get"];
         put?: never;
@@ -3348,9 +3349,12 @@ export interface components {
         };
         /**
          * CategoryRowRead
-         * @description One row of the Categories page: a category and its note (the row's second line); no figures.
+         * @description One row of the Categories page: a category and its note (the row's second line); no figures. `built_in` (the
+         *     built-in Uncategorised) cannot be deleted: its sheet offers no Delete.
          */
         CategoryRowRead: {
+            /** Built In */
+            built_in: boolean;
             /** Details */
             details: string | null;
             /** Icon */

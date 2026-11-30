@@ -50,7 +50,7 @@ function CategoryMenu({
   const earning = view.kind === "earning";
   return (
     <Menu open={open} onToggle={onToggle}>
-      <Link to={`/categories/${view.id}/edit`}>
+      <Link to={`/categories/${view.id}/edit?back=${encodeURIComponent(`/categories/${view.id}?month=${view.month}`)}`}>
         <Icon name="edit" />
         Edit
       </Link>
