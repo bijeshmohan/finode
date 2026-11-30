@@ -363,22 +363,30 @@ class AccountView(BaseModel):
 
 
 class CategoryRowRead(BaseModel):
-    """One row of the Categories page: a category, its month and its share."""
+    """One row of the Categories page: a category and its note (the row's second line); no figures."""
 
     id: UUID
     name: str
-    total: Decimal
-    # Its part of the month ("34%", "<1%", "0%"; empty when the month adds up to nothing).
-    share: str
     icon: str
+    details: str | None
 
 
 class CategoriesView(BaseModel):
-    month: str
-    is_current: bool
     tab: Literal["expense", "income"]
-    grand: Decimal
     rows: list[CategoryRowRead]
+
+
+class CategoryBudgetRead(BaseModel):
+    """A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
+    spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading)."""
+
+    assigned: Decimal
+    activity: Decimal
+    available: Decimal
+    overspent_last_month: Decimal
+    of: Decimal | None
+    percent: int
+    over: bool
 
 
 class CategoryRef(BaseModel):
@@ -404,6 +412,8 @@ class CategoryView(BaseModel):
     # Where the bar's "+" starts an entry on this page (for this category, coming back here); none once it is closed.
     new_transaction_url: str | None
     entries: list[RegisterRowRead]
+    # A spending category's budget that month (assigned and moved from the page); none for an earning one.
+    budget: CategoryBudgetRead | None
 
 
 class AccountTypeChoice(BaseModel):

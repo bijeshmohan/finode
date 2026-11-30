@@ -215,6 +215,11 @@ class Api:
         assert response.ok, f"{path}: {response.status} {response.text()}"
         return response.json()
 
+    def patch(self, path: str, **body):
+        response = self.request.patch(f"/api{path}", data=body, headers=self.headers)
+        assert response.ok, f"{path}: {response.status} {response.text()}"
+        return response.json()
+
     def delete(self, path: str):
         response = self.request.delete(f"/api{path}", headers=self.headers)
         assert response.ok, f"{path}: {response.status} {response.text()}"

@@ -1,6 +1,7 @@
-"""What the Categories page and a category's own page show: for one kind (spending or earning), what each category came
-to in a month, ranked, with its share; for one category, its month and its entries. The finode app's views
-(/api/views/categories) read from here."""
+"""What the Categories page and a category's own page show: the categories of one kind (spending or earning) by name,
+each with its note and no figures (the Budgets page has them; the owner's choice, 2026-11-30, mock-ups
+https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx); for one category, its month, its entries and, for a spending one,
+its budget that month, set and moved from the page. The finode app's views (/api/views/categories) read from here."""
 
 from __future__ import annotations
 
@@ -9,9 +10,10 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
+from ..schemas.budget import BudgetLine
 from ..schemas.category import CategoryRead
+from .budget import BudgetService
 from .category import CategoryService
-from .report import ReportService
 from .transaction_rows import RegisterRow, category_register_row
 
 # The chips on the Categories page, and the kind each one shows.
@@ -19,37 +21,9 @@ TABS = {"expense": "spending", "income": "earning"}
 ZERO = Decimal("0.00")
 
 
-def share(total: Decimal, grand: Decimal) -> str:
-    """What part of the month's total a category is: '34%', '<1%', '0%' for one with nothing in the month (so every row
-    has one), or nothing when the categories cancel out to no total at all."""
-    if not total:
-        return "0%"
-    if not grand:
-        return ""
-    percent = abs(total) / abs(grand) * 100
-    return "<1%" if percent < 1 else f"{round(percent)}%"
-
-
-@dataclass
-class CategoryRow:
-    """One row of the Categories page: a category, its month and its share of the month."""
-
-    category: CategoryRead
-    total: Decimal
-    share: str
-
-
-def categories_page(
-    categories: CategoryService, reports: ReportService, kind: str, when: date, end: date
-) -> tuple[list[CategoryRow], Decimal]:
-    """The page's rows, biggest first (a closed category only with something in the month), and the month's total."""
-    own = reports.category_totals(kind, when, end)
-    shown = [
-        c for c in categories.list(kind, include_closed=True) if c.closed_on is None or own.get(c.id, ZERO) != ZERO
-    ]
-    grand = sum((own.get(c.id, ZERO) for c in shown), ZERO)
-    ranked = sorted(shown, key=lambda c: (-abs(own.get(c.id, ZERO)), c.name.lower()))
-    return [CategoryRow(c, own.get(c.id, ZERO), share(own.get(c.id, ZERO), grand)) for c in ranked], grand
+def categories_page(categories: CategoryService, kind: str) -> list[CategoryRead]:
+    """The page's rows: the open categories of a kind, by name."""
+    return sorted(categories.list(kind), key=lambda c: c.name.lower())
 
 
 @dataclass
@@ -59,6 +33,8 @@ class CategoryPage:
     total: Decimal
     # What was labelled with it, newest first.
     entries: list[RegisterRow]
+    # A spending category's line of the month's budget (none for an earning one or one the budget does not list).
+    budget: BudgetLine | None
 
     @property
     def new_transaction_url(self) -> str | None:
@@ -69,18 +45,17 @@ class CategoryPage:
 
 
 def category_page(
-    categories: CategoryService, reports: ReportService, category_id: UUID, when: date, end: date
+    categories: CategoryService, budget: BudgetService, category: CategoryRead, when: date, end: date
 ) -> CategoryPage:
-    """A category's own page for one month. LookupError for a category that is not the person's."""
-    category = categories.read(category_id)
-    if category is None:
-        raise LookupError("category not found")
-    entries = [e for e in categories.register(category_id) if when <= e.date <= end]
+    """A category's own page for one month (`end`: its last day counted, today in this month)."""
+    entries = [e for e in categories.register(category.id) if when <= e.date <= end]
     earning = category.kind == "earning"
+    line = None if earning else next((ln for ln in budget.view(when).lines if ln.category_id == category.id), None)
     return CategoryPage(
         category=category,
         total=sum((e.change for e in entries), ZERO),
         entries=[category_register_row(e, earning) for e in reversed(entries)],
+        budget=line,
     )
 
 

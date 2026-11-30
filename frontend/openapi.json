@@ -2272,19 +2272,6 @@
       },
       "CategoriesView": {
         "properties": {
-          "grand": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Grand",
-            "type": "string"
-          },
-          "is_current": {
-            "title": "Is Current",
-            "type": "boolean"
-          },
-          "month": {
-            "title": "Month",
-            "type": "string"
-          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/CategoryRowRead"
@@ -2302,13 +2289,66 @@
           }
         },
         "required": [
-          "month",
-          "is_current",
           "tab",
-          "grand",
           "rows"
         ],
         "title": "CategoriesView",
+        "type": "object"
+      },
+      "CategoryBudgetRead": {
+        "description": "A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).",
+        "properties": {
+          "activity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Activity",
+            "type": "string"
+          },
+          "assigned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Assigned",
+            "type": "string"
+          },
+          "available": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Available",
+            "type": "string"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "over": {
+            "title": "Over",
+            "type": "boolean"
+          },
+          "overspent_last_month": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Overspent Last Month",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assigned",
+          "activity",
+          "available",
+          "overspent_last_month",
+          "of",
+          "percent",
+          "over"
+        ],
+        "title": "CategoryBudgetRead",
         "type": "object"
       },
       "CategoryCreate": {
@@ -2545,8 +2585,19 @@
         "type": "object"
       },
       "CategoryRowRead": {
-        "description": "One row of the Categories page: a category, its month and its share.",
+        "description": "One row of the Categories page: a category and its note (the row's second line); no figures.",
         "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
           "icon": {
             "title": "Icon",
             "type": "string"
@@ -2559,23 +2610,13 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "share": {
-            "title": "Share",
-            "type": "string"
-          },
-          "total": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Total",
-            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "total",
-          "share",
-          "icon"
+          "icon",
+          "details"
         ],
         "title": "CategoryRowRead",
         "type": "object"
@@ -2624,6 +2665,16 @@
       "CategoryView": {
         "description": "A category's own page for one month.",
         "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryBudgetRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "built_in": {
             "title": "Built In",
             "type": "boolean"
@@ -2721,7 +2772,8 @@
           "total",
           "can_delete",
           "new_transaction_url",
-          "entries"
+          "entries",
+          "budget"
         ],
         "title": "CategoryView",
         "type": "object"
@@ -16838,19 +16890,9 @@
     },
     "/api/views/categories": {
       "get": {
-        "description": "The Categories page for a month (`YYYY-MM`; this month by default) and a tab (`expense` or `income`): what each\ncategory came to, biggest first, with its share of the month.",
+        "description": "The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note.",
         "operationId": "categories_view_api_views_categories_get",
         "parameters": [
-          {
-            "in": "query",
-            "name": "month",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Month",
-              "type": "string"
-            }
-          },
           {
             "in": "query",
             "name": "tab",
@@ -16897,7 +16939,7 @@
     },
     "/api/views/categories/{category_id}": {
       "get": {
-        "description": "A category's own page for a month: its figure and its entries newest first.",
+        "description": "A category's own page for a month: its figure, its entries newest first and, for a spending category, its\n`budget` that month. A spending category's month may be a later one (its budget is planned ahead, as on Budgets);\nan earning one's never is.",
         "operationId": "category_view_api_views_categories__category_id__get",
         "parameters": [
           {

@@ -2,8 +2,9 @@
 // part in ink), with the bar on the row's second line; no words ("overspent", "all spent"): a row over its budget is
 // red (option A of https://claude.ai/artifact/JraLBXuJVmR6N8tw9SgiYj, the owner's choice, 2026-11-30). The bars part the
 // rows, so Budgets draws no hairline between them. How each reads is the server's (services/budget_view). A row opens
-// the sheet where its amount is set.
+// the category's page for the month, where its amount is set and money moved (and which comes back here).
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 import { useGrouping } from "../../app/currency";
 import { CategoryIconTile } from "../../components/CategoryIcon";
@@ -32,20 +33,18 @@ function Inside({ row }: { row: BudgetRow }) {
   );
 }
 
-export function BudgetRows({ rows, onOpen }: { rows: BudgetRow[]; onOpen: (row: BudgetRow) => void }): ReactNode {
+export function BudgetRows({ rows, month }: { rows: BudgetRow[]; month: string }): ReactNode {
+  const back = encodeURIComponent(`/budget?month=${month}`);
   return (
     <div className={styles.list}>
       {rows.map((r) => (
-        <button
+        <Link
           key={r.category_id}
-          type="button"
           className={`${styles.row} ${styles.withIcon}`}
-          onClick={() => {
-            onOpen(r);
-          }}
+          to={`/categories/${r.category_id}?month=${month}&back=${back}`}
         >
           <Inside row={r} />
-        </button>
+        </Link>
       ))}
     </div>
   );

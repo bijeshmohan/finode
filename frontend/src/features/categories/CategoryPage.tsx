@@ -1,5 +1,7 @@
-// A category's own page: its month (the month pill beside the way back) and its entries. The menu edits, deletes or
-// restores it.
+// A category's own page: its month (the month pill beside the way back), for a spending category its budget that month
+// (set and moved here: a Budgets row leads here, option A of https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx), and its
+// entries. Opened from Budgets it goes back there (`back`), otherwise to Categories. The menu edits, deletes or restores
+// it.
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -15,6 +17,8 @@ import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../compo
 import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthName } from "../../lib/dates";
+import { safeNext } from "../../lib/safeNext";
+import { CategoryBudget } from "../budget/CategoryBudget";
 import { RegisterList } from "../transactions/RegisterList";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
@@ -122,6 +126,7 @@ export function CategoryPage() {
   const today = useToday();
   const [params, setParams] = useSearchParams();
   const asked = params.get("month");
+  const back = params.get("back");
   const query = useCategory(categoryId, asked);
   const [heroOpen, setHeroOpen] = useState<HeroOpen>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +138,8 @@ export function CategoryPage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   if (!view) return <h1 className="sr-only">Category</h1>;
   const earning = view.kind === "earning";
-  const tab = earning ? "income" : "expense";
+  const leave = back ? safeNext(back) : earning ? "/categories?tab=income" : "/categories";
+  const leaveName = leave.startsWith("/budget") ? "Budgets" : "Categories";
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);
   };
@@ -141,15 +147,16 @@ export function CategoryPage() {
   return (
     <>
       <div className={styles.nav}>
-        <Link className={look.back} to={`/categories?month=${view.month}&tab=${tab}`}>
+        <Link className={look.back} to={leave}>
           <Icon name="back" />
-          Categories
+          {leaveName}
         </Link>
         <MonthPill
           month={view.month}
-          max={today.slice(0, 7)}
+          // A budget is planned ahead, as on Budgets; what came in is never ahead.
+          {...(earning ? { max: today.slice(0, 7) } : {})}
           onChange={(m) => {
-            setParams(new URLSearchParams({ month: m }));
+            setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
           }}
         />
       </div>
@@ -185,11 +192,18 @@ export function CategoryPage() {
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.
           </p>
         )}
-        <div className={look.heroCard}>
-          <p className={look.heroBalance}>
-            <Figure value={view.total} />
-          </p>
-        </div>
+        {view.budget ? (
+          <CategoryBudget categoryId={view.id} month={view.month} budget={view.budget} />
+        ) : (
+          <div className={look.heroCard}>
+            <span className={look.muted}>
+              {earning ? "Earned" : "Spent"} in {monthName(view.month)}
+            </span>
+            <p className={look.heroBalance}>
+              <Figure value={view.total} />
+            </p>
+          </div>
+        )}
         {error && (
           <p className={look.error} role="alert">
             {error}

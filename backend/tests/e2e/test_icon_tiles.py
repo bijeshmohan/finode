@@ -57,23 +57,6 @@ def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(sign
     assert len({round(t["left"]) for t in tiles}) == 1, f"{path}: one column, {tiles}"
 
 
-def test_the_categories_add_line_lines_up_with_the_names(signed_in_page: Page, spent):
-    page = signed_in_page
-    page.goto("/categories")
-    add = page.get_by_role("link", name="Add category")
-    expect(add).to_be_visible()
-    left_of = (
-        """e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; }"""
-    )
-    name = page.get_by_text("Groceries", exact=True).first
-    text = add.get_by_text("Add category", exact=True)
-    assert abs(text.evaluate(left_of) - name.evaluate(left_of)) < 2
-    tile = add.locator("[data-icon-tile]")
-    expect(tile).to_have_count(1)
-    box = tile.bounding_box()
-    assert box and (round(box["width"]), round(box["height"])) == (44, 44)
-
-
 def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_page: Page, spent):
     """A row says no more than two lines (the owner's choice, 2026-11-29), so every tile sits the same way; the account
     on the second line has its type's icon, small and on the line's text."""

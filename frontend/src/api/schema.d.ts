@@ -2023,8 +2023,7 @@ export interface paths {
         };
         /**
          * Categories View
-         * @description The Categories page for a month (`YYYY-MM`; this month by default) and a tab (`expense` or `income`): what each
-         *     category came to, biggest first, with its share of the month.
+         * @description The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note.
          */
         get: operations["categories_view_api_views_categories_get"];
         put?: never;
@@ -2044,7 +2043,9 @@ export interface paths {
         };
         /**
          * Category View
-         * @description A category's own page for a month: its figure and its entries newest first.
+         * @description A category's own page for a month: its figure, its entries newest first and, for a spending category, its
+         *     `budget` that month. A spending category's month may be a later one (its budget is planned ahead, as on Budgets);
+         *     an earning one's never is.
          */
         get: operations["category_view_api_views_categories__category_id__get"];
         put?: never;
@@ -3227,12 +3228,6 @@ export interface components {
         };
         /** CategoriesView */
         CategoriesView: {
-            /** Grand */
-            grand: string;
-            /** Is Current */
-            is_current: boolean;
-            /** Month */
-            month: string;
             /** Rows */
             rows: components["schemas"]["CategoryRowRead"][];
             /**
@@ -3240,6 +3235,27 @@ export interface components {
              * @enum {string}
              */
             tab: "expense" | "income";
+        };
+        /**
+         * CategoryBudgetRead
+         * @description A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
+         *     spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).
+         */
+        CategoryBudgetRead: {
+            /** Activity */
+            activity: string;
+            /** Assigned */
+            assigned: string;
+            /** Available */
+            available: string;
+            /** Of */
+            of: string | null;
+            /** Over */
+            over: boolean;
+            /** Overspent Last Month */
+            overspent_last_month: string;
+            /** Percent */
+            percent: number;
         };
         /** CategoryCreate */
         CategoryCreate: {
@@ -3332,9 +3348,11 @@ export interface components {
         };
         /**
          * CategoryRowRead
-         * @description One row of the Categories page: a category, its month and its share.
+         * @description One row of the Categories page: a category and its note (the row's second line); no figures.
          */
         CategoryRowRead: {
+            /** Details */
+            details: string | null;
             /** Icon */
             icon: string;
             /**
@@ -3344,10 +3362,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Share */
-            share: string;
-            /** Total */
-            total: string;
         };
         /** CategoryUpdate */
         CategoryUpdate: {
@@ -3363,6 +3377,7 @@ export interface components {
          * @description A category's own page for one month.
          */
         CategoryView: {
+            budget: components["schemas"]["CategoryBudgetRead"] | null;
             /** Built In */
             built_in: boolean;
             /** Can Delete */
@@ -9884,7 +9899,6 @@ export interface operations {
     categories_view_api_views_categories_get: {
         parameters: {
             query?: {
-                month?: string;
                 tab?: string;
             };
             header?: never;

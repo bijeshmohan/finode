@@ -50,6 +50,25 @@ describe("Move money", () => {
     expect(router.state.location.search).toBe("?month=2026-11");
   });
 
+  it("opened from a category's page it goes back there, after moving too", async () => {
+    const back = `/categories/${ids.rent}?month=2026-11`;
+    const { router } = renderApp(`/budget/move?month=2026-11&source=${ids.rent}&back=${encodeURIComponent(back)}`, {
+      ...SIGNED_IN,
+      ...MOVE,
+      "/api/budget/move": [200, {}],
+    });
+    expect(await screen.findByRole("link", { name: "Back" })).toHaveAttribute("href", back);
+    await userEvent.type(screen.getByLabelText("Amount"), "10");
+    await userEvent.click(screen.getByRole("button", { name: /^To(?! do)/ }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "To" })).getByRole("button", { name: /Dining/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Move money" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname + router.state.location.search).toBe(back);
+    });
+  });
+
   it("needs both categories", async () => {
     const { fetch } = renderApp("/budget/move", { ...SIGNED_IN, ...MOVE });
     await userEvent.type(await screen.findByLabelText("Amount"), "10");

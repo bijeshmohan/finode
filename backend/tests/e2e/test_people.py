@@ -162,6 +162,7 @@ def test_the_figures_carry_the_rupee_sign_and_the_short_hands_sit_on_one_row(sig
     page = signed_in_page
     who = alice_of(api)
     lend(api, books, who)
+    api.patch(f"/categories/{books['food']['id']}", details="The market and the shop")  # two lines, as a person's
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/people")
     expect(page.get_by_test_id("people-figure")).to_contain_text("₹")
@@ -210,6 +211,7 @@ def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: 
             {"account_id": books["checking"]["id"], "side": "credit", "amount": "40"},
         ],
     )
+    api.patch(f"/categories/{books['food']['id']}", details="The market and the shop")  # two lines, as a person's
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/people")
     person_row = page.locator("main").get_by_role("link", name=re.compile("^Alice")).bounding_box()
