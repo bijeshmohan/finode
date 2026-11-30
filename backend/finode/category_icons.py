@@ -25,6 +25,8 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "shopping-basket",
             "store",
             "milk",
+            "carrot",
+            "apple",
             "croissant",
             "ice-cream-cone",
             "wine",
