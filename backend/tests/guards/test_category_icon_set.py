@@ -21,6 +21,10 @@ def test_server_and_app_sets_are_the_same():
 
 def test_check_icon():
     assert check_icon("tag") == "tag"
+    # Some of the icons added on 2026-11-30, one per group.
+    for added in ("wine", "car-taxi-front", "school", "gamepad-2", "church"):
+        assert check_icon(added) == added
+    assert len(CHOOSABLE) == 105
     for bad in ("rocket", "layers", ""):
         with pytest.raises(ValueError, match=f"'{bad}' is not one of finode's category icons"):
             check_icon(bad)
