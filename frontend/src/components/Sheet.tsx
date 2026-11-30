@@ -76,6 +76,24 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
   // The Save a press started on: the keyboard opening or closing can move the sheet before the finger lifts, and the
   // browser then sends the click to whatever is under it, so Save needed a second tap. Such a click still saves.
   const pressedSubmit = useRef<HTMLButtonElement | null>(null);
+  // The click that ends such a press, wherever the browser sends it: into the sheet, or past it onto the page (the
+  // dimmed area around a modal sheet can count as the page). Listened for on the document, before anything else.
+  useEffect(() => {
+    if (!open) return;
+    const click = (event: MouseEvent) => {
+      const button = pressedSubmit.current;
+      pressedSubmit.current = null;
+      if (!button?.isConnected || button.disabled) return;
+      if (event.target instanceof Node && button.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      button.form?.requestSubmit(button);
+    };
+    document.addEventListener("click", click, true);
+    return () => {
+      document.removeEventListener("click", click, true);
+    };
+  }, [open]);
   const wasTyping = useRef(false);
 
   useEffect(() => {
@@ -127,17 +145,10 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
       }}
       data-typing={typing ? "" : undefined}
       onPointerDownCapture={(event) => {
+        // Only this sheet's own Save: a press in a sheet opened from inside this one passes through here too.
         const target = event.target instanceof Element ? event.target : null;
-        pressedSubmit.current = target?.closest<HTMLButtonElement>('button[type="submit"]') ?? null;
-      }}
-      onClickCapture={(event) => {
-        const button = pressedSubmit.current;
-        pressedSubmit.current = null;
-        if (!button?.isConnected || button.disabled || !(event.target instanceof Node)) return;
-        if (button.contains(event.target) || !event.currentTarget.contains(event.target)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        button.form?.requestSubmit(button);
+        const button = target?.closest<HTMLButtonElement>('button[type="submit"]') ?? null;
+        pressedSubmit.current = button?.closest("dialog") === event.currentTarget ? button : null;
       }}
       onPointerDown={(event) => {
         const field = document.activeElement;
