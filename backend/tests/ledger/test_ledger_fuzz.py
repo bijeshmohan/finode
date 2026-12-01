@@ -8,7 +8,7 @@ one worked out here straight from the stored postings.
 import itertools
 import json
 import random
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -212,13 +212,20 @@ def month_of(day):
     return day.replace(day=1)
 
 
+def months_from_now(count: int) -> date:
+    """The first of the month `count` months from this one. Counted in months: 31-day steps skip a month near a
+    month's ends (31 days before 1 December is 31 October), so the run would differ from day to day."""
+    today = local_today()
+    year, index = divmod(today.month - 1 + count, 12)
+    return date(today.year + year, index + 1, 1)
+
+
 def budget_checks(session, s, label: str) -> None:
     from finode.models.budget import BudgetAllocation
 
-    today = month_of(local_today())
     rows = list(session.exec(select(BudgetAllocation).where(BudgetAllocation.user_id == TEST_USER_ID)).all())
     for offset in (-2, -1, 0, 1, 2):
-        month = month_of(today + timedelta(days=31 * offset))
+        month = months_from_now(offset)
         view = s.budget.view(month)
         assert view.ready_to_assign == (
             view.money_in_accounts - view.reserved_for_cards - view.available - view.assigned_to_later_months
@@ -242,7 +249,7 @@ def run_budget(session, seed: int, steps: int) -> int:
     done = 0
     for step in range(steps):
         s = services(session)
-        month = month_of(local_today() + timedelta(days=31 * rng.randint(-2, 2)))
+        month = months_from_now(rng.randint(-2, 2))
         op = rng.choice(["assign"] * 4 + ["move"] * 3 + ["spend"] * 4 + ["card"] * 2 + ["income"] + ["copy"])
         label = f"budget seed {seed} step {step} {op}"
         try:

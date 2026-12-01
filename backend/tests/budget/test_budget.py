@@ -181,7 +181,8 @@ def test_an_overspent_category_starts_the_next_month_at_zero(client, setup):
 
 
 def test_a_month_shows_the_state_at_its_end(client, setup):
-    move(client, setup["salary"], setup["bank"], "500", on=THIS_MONTH.replace(day=2).isoformat())
+    # The month's first day: never ahead of today, so the money has arrived whatever day the test runs.
+    move(client, setup["salary"], setup["bank"], "500", on=THIS_MONTH.isoformat())
     assert budget(client, LAST_MONTH)["ready_to_assign"] == "0.00", "the opening balance arrived this month"
     assert budget(client, THIS_MONTH)["ready_to_assign"] == "1500.00"
 

@@ -4,9 +4,12 @@ any of these and back, all saved through /api/entries and the people routes the 
 
 import pytest
 
+from finode.clock import local_today
 from tests.books import category, post_account
 
 OK = (200, 201)
+# What the Add screen saves is dated today: this month (which the breakdown reports by default) and never ahead.
+TODAY = local_today().isoformat()
 
 
 @pytest.fixture
@@ -118,7 +121,7 @@ def rows(bank, who, sent=True, amount="300"):
         "account": [bank["id"], who["id"]] if sent else [who["id"], bank["id"]],
         "side": ["credit", "debit"],
         "amount": [amount, amount],
-        "date": "2026-11-01",
+        "date": TODAY,
         "comment": "Cab money",
     }
 
@@ -129,7 +132,7 @@ def people_form(bank, dining, who, method="equal", total="1500", **extra):
         "mode": "split",
         "total": total,
         "payee": "Dinner",
-        "date": "2026-11-08",
+        "date": TODAY,
         "category_id": dining["id"],
         "account_id": bank["id"],
         "split_method": method,
@@ -146,7 +149,7 @@ def income_form(bank, rent, who, **extra):
         "kind": "income",
         "total": "10000",
         "payee": "Rent, Flat 4B",
-        "date": "2026-11-08",
+        "date": TODAY,
         "income_category_id": rent["id"],
         "income_account_id": bank["id"],
     }
@@ -392,7 +395,7 @@ def test_an_existing_entry_becomes_a_loan_in_place(client, bank):
     done = save(client, {**rows(bank, alice), "kind": "transfer", "tags": ["trip"], "payee": "Cab"}, entry["id"])
     assert done.status_code in OK, done.text
     same = client.get(f"/api/transactions/{entry['id']}").json()
-    assert (same["id"], same["payee"], same["tags"], same["date"]) == (entry["id"], "Alice", ["trip"], "2026-11-01")
+    assert (same["id"], same["payee"], same["tags"], same["date"]) == (entry["id"], "Alice", ["trip"], TODAY)
     assert {p["account_id"] for p in same["postings"]} == {bank["id"], alice["receivable_account_id"]}
     owed = client.get(f"/api/contacts/{alice['id']}/obligations").json()
     assert [(o["source_type"], float(o["outstanding_amount"])) for o in owed] == [("loan", 300.0)]
@@ -420,7 +423,7 @@ def plain(bank, misc, amount="300", **extra):
         "account": [bank["id"], misc["id"]],
         "side": ["credit", "debit"],
         "amount": [amount, amount],
-        "date": "2026-11-01",
+        "date": TODAY,
         **extra,
     }
 
@@ -702,7 +705,7 @@ def test_shared_income_is_edited_in_place_and_back_into_an_ordinary_one(client, 
         client,
         {
             "kind": "income",
-            "date": "2026-11-08",
+            "date": TODAY,
             "payee": "Rent, Flat 4B",
             "account": [rent["id"], bank["id"]],
             "side": ["credit", "debit"],
@@ -752,7 +755,7 @@ def test_shared_income_shows_on_the_persons_page_and_can_be_reversed_there(clien
 
 def test_a_transfer_with_a_person_is_a_loan_whatever_the_split_says(client, bank):
     alice = person(client)
-    lent = save(client, {"mode": "split", "kind": "transfer", "date": "2026-11-01", **rows(bank, alice)})
+    lent = save(client, {"mode": "split", "kind": "transfer", "date": TODAY, **rows(bank, alice)})
     assert lent.status_code in OK, lent.text
     assert float(contact(client, alice)["receivable"]) == 300
 
