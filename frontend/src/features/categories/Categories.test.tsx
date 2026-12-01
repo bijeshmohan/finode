@@ -216,10 +216,9 @@ describe("a category's page", () => {
       [path]: [200, category({ month: "2026-12", is_current: false })],
     });
     await screen.findByRole("heading", { level: 1, name: "Food" });
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "Budgets" })).toHaveAttribute(
-      "href",
-      "/budget?month=2026-12",
-    );
+    expect(
+      within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Budgets" }),
+    ).toHaveAttribute("href", "/budget?month=2026-12");
   });
 
   it("an earning category shows what came in and nothing to assign", async () => {
@@ -229,10 +228,9 @@ describe("a category's page", () => {
       [path]: [200, category({ name: "Salary", kind: "earning", total: "5000.00", budget: null })],
     });
     expect(await screen.findByText("Earned in November")).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "Categories" })).toHaveAttribute(
-      "href",
-      "/categories?tab=income",
-    );
+    expect(
+      within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Categories" }),
+    ).toHaveAttribute("href", "/categories?tab=income");
     expect(screen.queryByLabelText(/Assigned/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Move money" })).not.toBeInTheDocument();
   });
@@ -382,10 +380,9 @@ describe("the category form", () => {
       "/api/views/categories": [200, categories({ tab: "income" })],
     });
     await screen.findByLabelText("Name");
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "Categories" })).toHaveAttribute(
-      "href",
-      "/categories?tab=income",
-    );
+    expect(
+      within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Categories" }),
+    ).toHaveAttribute("href", "/categories?tab=income");
     await userEvent.type(screen.getByLabelText("Name"), " (Acme)");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => {

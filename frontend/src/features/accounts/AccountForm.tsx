@@ -11,6 +11,7 @@ import { useToast } from "../../app/toast";
 import { AmountField } from "../../components/AmountField";
 import { Chips } from "../../components/Chips";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { groupAmount, tidyAmount } from "../../lib/amount";
 import { sameAmount } from "../../lib/split";
@@ -124,10 +125,12 @@ function FormBody({ view, accountId }: { view: AccountFormView; accountId: strin
 
   return (
     <>
-      <Link className={look.back} to={back}>
-        <Icon name="back" />
-        {editing ? view.name : "Accounts"}
-      </Link>
+      <InBar>
+        <Link className={look.back} to={back}>
+          <Icon name="back" />
+          {editing ? view.name : "Accounts"}
+        </Link>
+      </InBar>
       <h1 className={form.title}>{editing ? "Edit account" : "Add account"}</h1>
       <form
         className={form.form}

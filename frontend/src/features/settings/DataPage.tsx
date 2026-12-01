@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router";
 import { messageOf } from "../../api/messages";
 import { useToast } from "../../app/toast";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { useDataOptions, useDeleteAccount, useErase } from "./dataQueries";
@@ -77,10 +78,12 @@ export function DataPage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <Link className={look.back} to="/settings">
-        <Icon name="back" />
-        Settings
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/settings">
+          <Icon name="back" />
+          Settings
+        </Link>
+      </InBar>
       <div className={look.pageHead}>
         <h1>Your data</h1>
       </div>

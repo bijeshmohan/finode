@@ -1,8 +1,11 @@
 // The frame of every signed-in screen: on phones a top bar and a tab bar with the "+" docked in the middle; from 60rem a
-// sidebar instead.
+// sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
+// link); the name finode stays only in the sidebar.
+import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
 
 import { Icon, type IconName } from "../components/Icon";
+import { BarSlotProvider } from "../components/TopBar";
 import { TodoBell } from "../features/todo/TodoBell";
 import styles from "./Layout.module.css";
 import { NewEntryProvider, useNewEntryUrl } from "./newEntry";
@@ -40,16 +43,17 @@ export function Layout() {
 
 function Frame() {
   const newEntry = useNewEntryUrl();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
-    <div>
-      <header className={styles.topbar}>
-        <NavLink to="/" className={styles.brand}>
-          finode
-        </NavLink>
-        <TodoBell place="bar" />
-        <NavLink to="/settings" className={styles.avatar} aria-label="Settings">
-          <Icon name="gear" />
-        </NavLink>
+    <BarSlotProvider slot={slot}>
+      <header className={styles.topbar} aria-label="Top bar">
+        <div className={styles.slot} ref={setSlot} />
+        <div className={styles.global}>
+          <TodoBell place="bar" />
+          <NavLink to="/settings" className={styles.avatar} aria-label="Settings">
+            <Icon name="gear" />
+          </NavLink>
+        </div>
       </header>
 
       <aside className={styles.sidebar}>
@@ -84,6 +88,6 @@ function Frame() {
         <PageLink page={ACCOUNTS} />
         <PageLink page={CATEGORIES} />
       </nav>
-    </div>
+    </BarSlotProvider>
   );
 }

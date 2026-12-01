@@ -113,7 +113,7 @@
   align-items: center;
   gap: 0.25rem;
   min-height: var(--tap);
-  margin: -0.5rem 0 0.25rem -0.35rem;
+  margin-left: -0.35rem;
   color: var(--muted);
   text-decoration: none;
   font-weight: 500;
@@ -246,6 +246,16 @@
 }
 .empty p {
   margin: 0;
+}
+
+/* A page's month at the right, on its own row under the top bar (Budgets, Transactions, a category's page), where Home
+   has its own: with its arrows it is too wide to share the bar on a phone. */
+.pillRow {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-bottom: 1rem;
 }
 
 /* The + by a page's title that adds one (Accounts, Categories). */

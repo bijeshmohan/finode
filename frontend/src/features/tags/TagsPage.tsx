@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { type Tag, useTags } from "./queries";
@@ -16,10 +17,12 @@ export function TagsPage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <Link className={look.back} to="/settings">
-        <Icon name="back" />
-        Settings
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/settings">
+          <Icon name="back" />
+          Settings
+        </Link>
+      </InBar>
       <div className={look.pageHead}>
         <h1>Tags</h1>
       </div>

@@ -1,13 +1,5 @@
-/* The Add screen's form look (.back, .form-actions, .danger-zone, the payee and its chips, the
+/* The Add screen's form look (.form-actions, .danger-zone, the payee and its chips, the
    meta row, the note and the tags), shared with the recurring form. The rows have their own (Lines.module.css). */
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-bottom: 0.75rem;
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
 .form {
   display: flex;
   flex-direction: column;

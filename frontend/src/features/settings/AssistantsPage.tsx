@@ -9,6 +9,7 @@ import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { friendlyDate } from "../../lib/dates";
@@ -296,10 +297,12 @@ export function AssistantsPage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <Link className={look.back} to="/settings">
-        <Icon name="back" />
-        Settings
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/settings">
+          <Icon name="back" />
+          Settings
+        </Link>
+      </InBar>
       <div className={look.pageHead}>
         <h1>AI assistants</h1>
       </div>

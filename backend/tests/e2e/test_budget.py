@@ -34,7 +34,7 @@ def open_category(page: Page, name: str) -> None:
 
 
 def back_to_budgets(page: Page) -> None:
-    page.locator("main").get_by_role("link", name="Budgets").click()
+    page.get_by_role("banner", name="Top bar").get_by_role("link", name="Budgets").click()
     page.wait_for_url(re.compile(r"/budget\?month="))
 
 
@@ -209,14 +209,14 @@ def test_the_head_is_the_same_on_accounts_categories_and_budgets(signed_in_page:
         ("/budget", "Ready to assign"),
     ):
         page.goto(path)
-        expect(page.locator("main h1").first).to_be_visible()
-        title = page.locator("main h1").first.bounding_box()
+        expect(page.get_by_role("banner", name="Top bar").locator("h1")).to_be_visible()
+        title = page.get_by_role("banner", name="Top bar").locator("h1").bounding_box()
         top = page.get_by_text(label, exact=True).bounding_box() if label else {"y": 0}
         assert title and top
         spots[path] = (round(title["y"]), round(top["y"]))
     assert len({s[0] for s in spots.values()}) == 1, f"the titles line up: {spots}"
-    # Accounts has no count under its title any more (the owner's choice, 2026-11-28): its hero sits where Budgets' does.
-    assert spots["/accounts"][1] == spots["/budget"][1], f"the heroes line up: {spots}"
+    # The titles sit in the top bar (option B, 2026-12-01): Accounts' hero leads its page; Budgets' month comes first.
+    assert spots["/accounts"][1] < spots["/budget"][1], f"the heroes: {spots}"
 
 
 def test_move_money_picks_in_our_sheet_with_what_each_has_left(signed_in_page: Page, api: Api, books):

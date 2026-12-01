@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { useGrouping } from "../../app/currency";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { formatMoney } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
@@ -25,12 +26,12 @@ export function AccountsPage() {
   const page = view.data;
   return (
     <>
-      <div className={look.pageHead}>
+      <InBar>
         <h1>Accounts</h1>
         <Link className={look.addButton} to="/accounts/new" aria-label="Add account">
           <Icon name="plus" />
         </Link>
-      </div>
+      </InBar>
       {page && (
         <>
           <section className={`${look.hero} ${styles.hero}`} data-testid="accounts-hero">

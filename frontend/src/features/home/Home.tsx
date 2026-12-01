@@ -16,6 +16,7 @@ import { Figure } from "../../components/Figure";
 import { GetStarted } from "./GetStarted";
 import styles from "./Home.module.css";
 import { HOME_MORE, type HomeView, useHome, useHomeList } from "./queries";
+import { InBar } from "../../components/TopBar";
 
 const MONTH_NAMES = [
   "January",
@@ -117,7 +118,9 @@ export function Home() {
   if (!view) {
     return (
       <>
-        <h1 className="sr-only">Home</h1>
+        <InBar>
+          <h1>Home</h1>
+        </InBar>
         {home.isError && <LoadError error={home.error} onRetry={() => void home.refetch()} />}
       </>
     );
@@ -135,7 +138,9 @@ export function Home() {
 
   return (
     <>
-      <h1 className="sr-only">Home</h1>
+      <InBar>
+        <h1>Home</h1>
+      </InBar>
       <div className={styles.cols}>
         {!view.has_recorded ? (
           <section className={styles.empty}>

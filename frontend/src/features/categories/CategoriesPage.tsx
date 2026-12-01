@@ -9,6 +9,7 @@ import { Link, useSearchParams } from "react-router";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Chips } from "../../components/Chips";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import styles from "../../components/Rows.module.css";
@@ -55,12 +56,12 @@ export function CategoriesPage() {
   const add = `/categories/new?root=${tab}&back=${encodeURIComponent(here)}`;
   return (
     <>
-      <div className={look.pageHead}>
+      <InBar>
         <h1>Categories</h1>
         <Link className={look.addButton} to={add} aria-label="Add category">
           <Icon name="plus" />
         </Link>
-      </div>
+      </InBar>
       <div className={styles.catBar}>
         <Chips
           label="What to show"

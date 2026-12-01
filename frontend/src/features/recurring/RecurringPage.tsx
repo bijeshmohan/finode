@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { Row } from "../../components/Row";
@@ -55,10 +56,12 @@ export function RecurringPage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <Link className={look.back} to="/settings">
-        <Icon name="back" />
-        Settings
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/settings">
+          <Icon name="back" />
+          Settings
+        </Link>
+      </InBar>
       <div className={look.pageHead}>
         <h1>Recurring</h1>
       </div>

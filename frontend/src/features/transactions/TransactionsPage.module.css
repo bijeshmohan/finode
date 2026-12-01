@@ -1,16 +1,5 @@
 /* The Transactions page: .page-head, .tx-filterbar, .tx-applied, the Filter sheet, .upcoming,
    .tx-more, .more-row and .tx-end. */
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  min-height: 2.75rem;
-  margin-bottom: 1rem;
-}
-.head h1 {
-  margin: 0;
-}
 .error {
   color: var(--danger);
   background: var(--danger-soft);

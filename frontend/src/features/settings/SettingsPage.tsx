@@ -7,13 +7,13 @@ import { useCurrencies, useProfile } from "../../app/currency";
 import { useAuthOptions } from "../../app/options";
 import { useSession } from "../../app/session";
 import { useToast } from "../../app/toast";
-import look from "../../components/Page.module.css";
 import { TestNotice } from "../../components/TestNotice";
 import { chooseTheme, readTheme, type Theme } from "../../lib/theme";
 import { useLeaveSignedIn, useSignOut, useUpdateProfile } from "./queries";
 import { SettingLink, SettingRow } from "./SettingRow";
 import styles from "./Settings.module.css";
 import { TypeOrderRow } from "./TypeOrderRow";
+import { InBar } from "../../components/TopBar";
 
 const THEMES: [Theme, string][] = [
   ["auto", "Match device"],
@@ -171,9 +171,9 @@ export function SettingsPage() {
   const notice = options.data?.test_notice ?? false;
   return (
     <>
-      <div className={look.pageHead}>
+      <InBar>
         <h1>Settings</h1>
-      </div>
+      </InBar>
       {p && (
         <div className={styles.tile}>
           <NameRow first={p.first_name ?? ""} last={p.last_name ?? ""} email={session.email ?? null} />

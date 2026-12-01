@@ -1,6 +1,5 @@
-/* The named rows with a figure at the right in one tile, the switcher bar above them
-   (.cat-bar) and the way back with a month pill beside it (.acct-nav): Categories, a category's page, Budgets' group
-   page and People. The page head, hero and title are Page.module.css. */
+/* The named rows with a figure at the right in one tile and the switcher bar above them (.cat-bar): Categories, a
+   category's page, Budgets' group page and People. The page head, hero and title are Page.module.css. */
 .catBar {
   display: flex;
   flex-wrap: wrap;
@@ -11,16 +10,6 @@
 }
 .catBar > * {
   flex: 1 1 auto;
-}
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0 0 0.9rem;
-}
-.nav > a {
-  margin: 0 0 0 -0.35rem;
 }
 /* Plain on the page (look A, 2026-11-24): only the hero is a card; the rows part with a hairline. */
 .tile {
