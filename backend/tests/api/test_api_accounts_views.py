@@ -141,18 +141,21 @@ def test_an_accounts_page_view(client, tree):
 
 
 def test_load_more_never_repeats_or_drops_an_entry(client, tree):
+    # A bank account's page shows one month: the entries fill last month (24 days of it), which this month's first days
+    # could not hold.
+    last_day = local_today().replace(day=1) - timedelta(days=1)
     for day in range(70):
-        transfer(client, tree["hdfc"], tree["rent"], "1", local_today() - timedelta(days=day // 3))
+        transfer(client, tree["hdfc"], tree["rent"], "1", last_day - timedelta(days=day // 3))
     seen, ids, offset = [], set(), 0
     while True:
-        page = view(client, f"/api/views/accounts/{tree['hdfc']}", offset=offset)
+        page = view(client, f"/api/views/accounts/{tree['hdfc']}", offset=offset, month=last_day.strftime("%Y-%m"))
         seen += page["entries"]
         ids |= {r["id"] for r in page["entries"]}
         if not page["has_more"]:
             break
         offset = page["next_offset"]
-    assert len(seen) == 71 and len(ids) == 71, "every entry once (the opening balance too)"
-    assert seen[0]["balance"] == "4930.00"
+    assert len(seen) == 70 and len(ids) == 70, "every entry once"
+    assert seen[0]["balance"] == "-70.00", "the opening balance, dated today, comes after last month"
     running(seen)
 
 
@@ -270,7 +273,12 @@ def test_a_cards_quiet_line_follows_its_newest_entry_and_ignores_one_dated_ahead
 
 
 def test_a_card_with_nothing_to_pay_says_no_bill(client, tree):
-    made = post_account(client, {"name": "Visa", "parent_id": tree["cards"], "statement_day": 1, "due_day": 20}).json()
+    # Never today's statement day (a spend on it would close into the bill), whatever day the test runs.
+    statement = local_today().day % 28 + 1
+    made = post_account(
+        client,
+        {"name": "Visa", "parent_id": tree["cards"], "statement_day": statement, "due_day": (statement + 17) % 28 + 1},
+    ).json()
     assert transfer(client, made["id"], tree["hdfc"], "10", local_today()).status_code == 201
     note = cards_of(view(client))["Visa"]["note"]
     assert note is None or note["kind"] not in ("due", "overdue")

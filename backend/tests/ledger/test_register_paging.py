@@ -12,15 +12,20 @@ from finode.services.account import REGISTER_PAGE
 from tests.books import post_account
 from tests.svc import plain, services
 
+# The entries fill last month, which a bank account's page shows whole: dated back from today, they would leave this
+# month nearly empty on its first days (on the 1st, only the opening balance).
+LAST_DAY = local_today().replace(day=1) - timedelta(days=1)
+LAST_MONTH = LAST_DAY.strftime("%Y-%m")
+
 
 @pytest.fixture
 def busy(client, root_accounts):
-    """A bank account with many entries over many days (three on some days), and what it was spent on."""
+    """A bank account with many entries over many days of last month (three a day), and what it was spent on."""
     bank = post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "10000"}).json()["id"]
     food = post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]}).json()["id"]
     made = []
     for i in range(80):
-        day = local_today() - timedelta(days=1 + i // 3)  # three entries a day
+        day = LAST_DAY - timedelta(days=i // 3)  # three entries a day, 27 days: inside any month
         r = client.post(
             "/api/transactions/",
             json={
@@ -37,8 +42,9 @@ def busy(client, root_accounts):
     return bank, food, made
 
 
-def page(client, bank, offset=0):
-    answer = client.get(f"/api/views/accounts/{bank}", params={"offset": offset} if offset else {})
+def page(client, bank, offset=0, month=LAST_MONTH):
+    params = {"month": month} | ({"offset": offset} if offset else {})
+    answer = client.get(f"/api/views/accounts/{bank}", params=params)
     assert answer.status_code == 200, answer.text
     return answer.json()
 
@@ -86,7 +92,8 @@ def test_entries_dated_ahead_still_all_show_in_their_card(client, busy):
                 ],
             },
         )
-    assert sorted(u["title"] for u in page(client, bank)["upcoming"]) == ["Later 0", "Later 1", "Later 2"]
+    upcoming = page(client, bank, month=local_today().strftime("%Y-%m"))["upcoming"]
+    assert sorted(u["title"] for u in upcoming) == ["Later 0", "Later 1", "Later 2"]
 
 
 def test_a_small_account_has_nothing_more_to_load(client, root_accounts):
