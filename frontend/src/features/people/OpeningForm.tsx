@@ -8,6 +8,7 @@ import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
 import form from "../../components/Forms.module.css";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { groupAmount, tidyAmount } from "../../lib/amount";
@@ -78,10 +79,12 @@ function FormBody({
 
   return (
     <>
-      <Link className={look.back} to={back}>
-        <Icon name="back" />
-        {name}
-      </Link>
+      <InBar>
+        <Link className={look.back} to={back}>
+          <Icon name="back" />
+          {name}
+        </Link>
+      </InBar>
       <h1 className={form.title}>{view.editing ? "Edit opening balance" : "Opening balance"}</h1>
       {view.editing ? (
         view.paid && (

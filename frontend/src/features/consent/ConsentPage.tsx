@@ -10,6 +10,7 @@ import { useApi } from "../../api/context";
 import { messageOf } from "../../api/messages";
 import { leaveTo } from "../../app/leave";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import look from "../../components/Page.module.css";
 import { Access, type AccessLevel } from "./Access";
 import styles from "./Consent.module.css";
@@ -19,10 +20,12 @@ const NO_ID = "This page is opened by an app that wants to connect. Start from t
 function CantConnect({ message }: { message: string }) {
   return (
     <>
-      <Link className={look.back} to="/profile/assistants">
-        <Icon name="back" />
-        AI assistants
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/profile/assistants">
+          <Icon name="back" />
+          AI assistants
+        </Link>
+      </InBar>
       <h1>Can&apos;t connect</h1>
       <p className={styles.error} role="alert">
         {message}

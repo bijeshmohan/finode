@@ -202,7 +202,7 @@ def test_going_back_from_an_account_lands_on_the_accounts_page(signed_in_page: P
     page.get_by_role("link", name=re.compile("Visa Gold")).click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
     expect(page.locator("header p").first).to_have_text("Credit Card")
-    page.locator("main").get_by_role("link", name="Accounts").click()
+    page.get_by_role("banner", name="Top bar").get_by_role("link", name="Accounts").click()
     page.wait_for_url(re.compile(r"/accounts$"))
 
 
@@ -314,7 +314,7 @@ def test_one_add_button_by_the_title_and_none_in_the_lists(signed_in_page: Page,
     page.goto("/accounts")
     expect(page.locator("main h2").first).to_be_visible()
     assert page.locator("main section").get_by_role("link", name=re.compile("^Add")).count() == 0
-    add = page.locator("main").get_by_role("link", name="Add account")
+    add = page.get_by_role("banner", name="Top bar").get_by_role("link", name="Add account")
     expect(add).to_have_count(1)
     head = page.get_by_role("heading", level=1, name="Accounts").bounding_box()
     box = add.bounding_box()

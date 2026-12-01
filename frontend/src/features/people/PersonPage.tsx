@@ -12,6 +12,7 @@ import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { type HeroOpen, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import look from "../../components/Page.module.css";
@@ -132,10 +133,12 @@ export function PersonPage() {
 
   return (
     <>
-      <Link className={look.back} to="/people">
-        <Icon name="back" />
-        People
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/people">
+          <Icon name="back" />
+          People
+        </Link>
+      </InBar>
       <header className={look.accountHero}>
         <div className={look.title}>
           <div className={look.names}>

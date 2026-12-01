@@ -85,7 +85,7 @@ def test_the_hero_is_the_one_card_on_every_page_that_has_one(signed_in_page: Pag
     page = signed_in_page
     for path in hero_pages(filled):
         page.goto(path)
-        expect(page.locator("main h1").first).to_be_attached()
+        expect(page.locator("h1").first).to_be_attached()
         page.wait_for_load_state("networkidle")
         cards = page.evaluate(CARDS)
         assert len(cards) == 1, f"{path}: one card, the hero; found {cards}"
@@ -95,7 +95,7 @@ def test_the_hero_is_the_one_card_on_every_page_that_has_one(signed_in_page: Pag
 def test_a_page_with_no_hero_has_no_card(signed_in_page: Page, filled, path: str):
     page = signed_in_page
     page.goto(path)
-    expect(page.locator("main h1").first).to_be_attached()
+    expect(page.locator("h1").first).to_be_attached()
     page.wait_for_load_state("networkidle")
     assert page.evaluate(CARDS) == [], path
 

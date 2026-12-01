@@ -10,6 +10,7 @@ import { useToday } from "../../app/session";
 import { CalcButton, CalcPanel } from "../../components/CalcInfo";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
@@ -115,8 +116,10 @@ export function BudgetPage() {
 
   return (
     <>
-      <div className={look.pageHead}>
+      <InBar>
         <h1>Budgets</h1>
+      </InBar>
+      <div className={look.pillRow}>
         <MonthPill
           month={month}
           onChange={(m) => {

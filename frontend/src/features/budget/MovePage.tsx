@@ -8,6 +8,7 @@ import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
 import { AmountField } from "../../components/AmountField";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { tidyAmount } from "../../lib/amount";
@@ -56,10 +57,12 @@ function Body({ view, back }: { view: BudgetMoveView; back: string | null }) {
 
   return (
     <>
-      <Link className={look.back} to={leave}>
-        <Icon name="back" />
-        {back ? "Back" : "Budgets"}
-      </Link>
+      <InBar>
+        <Link className={look.back} to={leave}>
+          <Icon name="back" />
+          {back ? "Back" : "Budgets"}
+        </Link>
+      </InBar>
       <h1 className={form.title}>Move money</h1>
       <p className={look.muted}>
         {monthName(view.month)} {view.month.slice(0, 4)} · from one category&apos;s available money to another. Ready to

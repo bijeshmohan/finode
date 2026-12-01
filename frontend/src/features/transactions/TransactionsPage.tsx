@@ -9,11 +9,13 @@ import { useToday } from "../../app/session";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadError } from "../../components/LoadError";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { MonthPill } from "../../components/MonthPill";
 import { formatMoney } from "../../lib/money";
 import { type Chosen, FilterSheet, type FilterKey } from "./FilterSheet";
 import { type ListFilters, PAGE_SIZE, useTransactionsPages } from "./queries";
 import { TransactionList } from "./TransactionList";
+import look from "../../components/Page.module.css";
 import styles from "./TransactionsPage.module.css";
 import { TransactionSheet } from "./TransactionSheet";
 import { UpcomingCard } from "./UpcomingCard";
@@ -80,8 +82,10 @@ export function TransactionsPage() {
 
   return (
     <>
-      <div className={styles.head}>
+      <InBar>
         <h1>Transactions</h1>
+      </InBar>
+      <div className={look.pillRow}>
         <MonthPill
           month={month}
           max={thisMonth}

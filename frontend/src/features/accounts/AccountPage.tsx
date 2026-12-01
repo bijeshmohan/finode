@@ -11,6 +11,7 @@ import { useToast } from "../../app/toast";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { formatMoney, withCurrency } from "../../lib/money";
@@ -149,10 +150,12 @@ export function AccountPage() {
 
   return (
     <>
-      <Link className={look.back} to="/accounts">
-        <Icon name="back" />
-        Accounts
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/accounts">
+          <Icon name="back" />
+          Accounts
+        </Link>
+      </InBar>
       <header className={look.accountHero}>
         <div className={view.icon ? `${look.title} ${look.withTile}` : look.title}>
           {view.icon && <CategoryIconTile name={view.icon} />}

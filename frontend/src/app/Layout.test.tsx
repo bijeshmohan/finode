@@ -42,10 +42,24 @@ describe("the plus", () => {
   });
 });
 
-describe("the brand", () => {
-  it("says finode and leads home", async () => {
+describe("the top bar (option B, the owner's choice, 2026-12-01)", () => {
+  it("holds a main page's title and its +, not the name finode, which stays in the sidebar", async () => {
     renderApp("/accounts");
-    const brands = await screen.findAllByRole("link", { name: "finode" });
-    expect(brands[0]).toHaveAttribute("href", "/");
+    await screen.findByRole("link", { name: "Add account" });
+    const bar = screen.getByRole("banner", { name: "Top bar" });
+    expect(within(bar).getByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "Add account" })).toHaveAttribute("href", "/accounts/new");
+    expect(within(bar).queryByRole("link", { name: "finode" })).toBeNull();
+    const side = screen.getByRole("complementary");
+    expect(within(side).getByRole("link", { name: "finode" })).toHaveAttribute("href", "/");
+  });
+
+  it("holds the back link of a page opened from another, the page keeping its own title", async () => {
+    renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [`/api/views/accounts/${ids.hdfc}`]: [200, account()] });
+    const heading = await screen.findByRole("heading", { level: 1, name: "HDFC" });
+    const bar = screen.getByRole("banner", { name: "Top bar" });
+    expect(within(bar).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/accounts");
+    expect(bar).not.toContainElement(heading);
+    expect(screen.getByRole("main")).toContainElement(heading);
   });
 });

@@ -10,6 +10,8 @@ import { useGrouping, usePlaces } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
+import look from "../../components/Page.module.css";
 import { DateChip } from "../../components/lines/DateChip";
 import form from "../../components/lines/Form.module.css";
 import { Lines, linesBody, type LinesState, useLines } from "../../components/lines/Lines";
@@ -220,10 +222,12 @@ function RuleScreen({ view, recurringId }: { view: RecurringFormView; recurringI
 
   return (
     <>
-      <Link className={form.back} to="/recurring">
-        <Icon name="back" />
-        Recurring
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/recurring">
+          <Icon name="back" />
+          Recurring
+        </Link>
+      </InBar>
       <h1>{editing ? "Edit recurring transaction" : "New recurring transaction"}</h1>
       {editing && <p className={styles.origin}>{origin(view, today)}</p>}
       {editing && view.last_error && (

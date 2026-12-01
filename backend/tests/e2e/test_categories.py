@@ -77,7 +77,7 @@ def test_the_earning_tab_and_an_earning_categorys_sheet(signed_in_page: Page, bo
     sheet = page.get_by_role("dialog", name="Salary")
     expect(sheet).to_contain_text("Earning")
     sheet.get_by_role("link", name="Edit").click()
-    page.locator("main").get_by_role("link", name="Categories").click()
+    page.get_by_role("banner", name="Top bar").get_by_role("link", name="Categories").click()
     page.wait_for_url(re.compile(r"/categories\?tab=income$"))
 
 
@@ -99,11 +99,13 @@ def test_the_plus_sits_by_the_title_as_on_accounts(signed_in_page: Page, books):
     spots = {}
     for path, name in (("/accounts", "Add account"), ("/categories", "Add category")):
         page.goto(path)
-        plus = page.locator("main").get_by_role("link", name=name, exact=True).bounding_box()
-        title = page.locator("main h1").first.bounding_box()
+        plus = page.get_by_role("banner", name="Top bar").get_by_role("link", name=name, exact=True).bounding_box()
+        title = page.get_by_role("banner", name="Top bar").locator("h1").bounding_box()
         assert plus and title
         assert abs((title["y"] + title["height"] / 2) - (plus["y"] + plus["height"] / 2)) < 4, f"{path}: beside"
-        spots[path] = (round(plus["x"]), round(plus["y"]), round(plus["width"]), round(plus["height"]))
+        # In the top bar the + follows the title (option B, the owner's choice, 2026-12-01).
+        assert 0 <= plus["x"] - (title["x"] + title["width"]) <= 16, f"{path}: right after the title"
+        spots[path] = (round(plus["y"]), round(plus["width"]), round(plus["height"]))
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert len(set(spots.values())) == 1, spots
     page.goto("/categories")

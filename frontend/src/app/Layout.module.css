@@ -11,6 +11,27 @@
   background: var(--bg);
 }
 
+/* The page's side of the bar: its title (and its "+") on a main page, its back link on a page opened from another. */
+.slot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.slot h1 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.global {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -140,9 +161,16 @@
 
 /* Wide screens: a sidebar replaces the top bar and the tab bar, and the page is one calm column. */
 @media (min-width: 60rem) {
-  .topbar,
-  .tabbar {
+  .tabbar,
+  .global {
     display: none;
+  }
+  /* The bar keeps the page's title or back link, over the page's column; the bell and Settings are in the sidebar. */
+  .topbar {
+    max-width: 44rem;
+    margin-left: max(calc(var(--sidebar-w) + 1rem), calc(50vw + var(--sidebar-w) / 2 - 22rem));
+    margin-right: auto;
+    padding: 0 2rem;
   }
   .sidebar {
     position: fixed;
@@ -198,9 +226,10 @@
   .main {
     margin-left: max(calc(var(--sidebar-w) + 1rem), calc(50vw + var(--sidebar-w) / 2 - 22rem));
     margin-right: auto;
-    padding: 3rem 2rem 4rem;
+    padding: 1rem 2rem 4rem;
   }
   /* A transaction's details open beside the list: the column moves over to make room. */
+  :global(body):has(dialog[data-side-panel][open]) .topbar,
   :global(body):has(dialog[data-side-panel][open]) .main {
     margin-left: calc(var(--sidebar-w) + 2rem);
     max-width: 38rem;

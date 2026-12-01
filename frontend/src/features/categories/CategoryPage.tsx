@@ -12,6 +12,7 @@ import { useToast } from "../../app/toast";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { MonthPill } from "../../components/MonthPill";
@@ -22,7 +23,6 @@ import { CategoryBudget } from "../budget/CategoryBudget";
 import { RegisterList } from "../transactions/RegisterList";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
-import styles from "../../components/Rows.module.css";
 import { type CategoryView, useCategory, useCategoryChange } from "./queries";
 import { useTabTitle } from "../../app/title";
 
@@ -146,11 +146,13 @@ export function CategoryPage() {
 
   return (
     <>
-      <div className={styles.nav}>
+      <InBar>
         <Link className={look.back} to={leave}>
           <Icon name="back" />
           {leaveName}
         </Link>
+      </InBar>
+      <div className={look.pillRow}>
         <MonthPill
           month={view.month}
           // A budget is planned ahead, as on Budgets; what came in is never ahead.

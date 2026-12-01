@@ -10,6 +10,8 @@ import { useSubmitOnce } from "../../api/useSubmitOnce";
 import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
+import look from "../../components/Page.module.css";
 import { DateChip } from "../../components/lines/DateChip";
 import type { Kind } from "../../components/lines/kinds";
 import { Lines, linesBody, type LinesState, useLines } from "../../components/lines/Lines";
@@ -190,10 +192,12 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
 
   return (
     <>
-      <Link className={styles.back} to={back ? safeNext(back) : "/transactions"}>
-        <Icon name="back" />
-        Back
-      </Link>
+      <InBar>
+        <Link className={look.back} to={back ? safeNext(back) : "/transactions"}>
+          <Icon name="back" />
+          Back
+        </Link>
+      </InBar>
       <h1 className="sr-only">{editing ? "Edit transaction" : "New transaction"}</h1>
       <form
         className={styles.form}

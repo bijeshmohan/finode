@@ -9,6 +9,7 @@ import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import form from "../../components/Forms.module.css";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { tidyAmount } from "../../lib/amount";
@@ -76,10 +77,12 @@ function FormBody({ start, contactId }: { start: Details | null; contactId: stri
 
   return (
     <>
-      <Link className={look.back} to={back}>
-        <Icon name="back" />
-        {editing ? (start?.name ?? "") : "People"}
-      </Link>
+      <InBar>
+        <Link className={look.back} to={back}>
+          <Icon name="back" />
+          {editing ? (start?.name ?? "") : "People"}
+        </Link>
+      </InBar>
       <h1 className={form.title}>{editing ? "Edit person" : "Add person"}</h1>
       <form
         className={form.form}

@@ -7,6 +7,7 @@ import { useGrouping } from "../../app/currency";
 import { Chips } from "../../components/Chips";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import rows from "../../components/Rows.module.css";
@@ -62,10 +63,12 @@ export function PeoplePage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <Link className={look.back} to="/settings">
-        <Icon name="back" />
-        Settings
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/settings">
+          <Icon name="back" />
+          Settings
+        </Link>
+      </InBar>
       <div className={look.pageHead}>
         <h1>People</h1>
       </div>

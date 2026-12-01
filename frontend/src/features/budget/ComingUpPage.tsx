@@ -7,6 +7,7 @@ import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { Row } from "../../components/Row";
@@ -24,10 +25,12 @@ export function ComingUpPage() {
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <Link className={look.back} to="/budget">
-        <Icon name="back" />
-        Budgets
-      </Link>
+      <InBar>
+        <Link className={look.back} to="/budget">
+          <Icon name="back" />
+          Budgets
+        </Link>
+      </InBar>
       <div className={look.pageHead}>
         <h1>Coming up</h1>
       </div>

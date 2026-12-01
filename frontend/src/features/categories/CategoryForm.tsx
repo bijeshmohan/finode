@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { messageOf } from "../../api/messages";
 import { useToast } from "../../app/toast";
 import { Icon } from "../../components/Icon";
+import { InBar } from "../../components/TopBar";
 import { IconPicker } from "../../components/IconPicker";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
@@ -82,10 +83,12 @@ function FormBody({
 
   return (
     <>
-      <Link className={look.back} to={back}>
-        <Icon name="back" />
-        {backName}
-      </Link>
+      <InBar>
+        <Link className={look.back} to={back}>
+          <Icon name="back" />
+          {backName}
+        </Link>
+      </InBar>
       <h1 className={form.title}>{editing ? "Edit category" : "Add category"}</h1>
       <form
         className={form.form}
