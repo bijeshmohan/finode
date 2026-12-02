@@ -59,6 +59,14 @@ class Home:
         return not all(step.done for step in self.steps)
 
 
+def greeting(hour: int, first_name: str | None) -> str:
+    """What Home says in the top bar (the owner's choice, 2026-12-01): the time of day, by finode's clock, and the
+    person's first name when they gave one ("Good morning, Bijesh")."""
+    part = "morning" if 5 <= hour < 12 else "afternoon" if 12 <= hour < 17 else "evening"
+    name = (first_name or "").strip()
+    return f"Good {part}, {name}" if name else f"Good {part}"
+
+
 def home_view(
     when: date,
     accounts: AccountService,

@@ -29,9 +29,9 @@
 }
 /* The month at a glance: Home's hero, its one card (look A, the owner's choice, 2026-11-24). */
 .glance {
-  /* Raised by its border and top padding, so its month pill sits on the line every other page's pill sits on. */
-  margin: calc(-0.5rem - 1px) 0 1.25rem;
-  padding: 0.5rem 1.125rem 1.125rem;
+  /* The same card as every hero (look.hero), so Home's and Budgets' months sit on one line in their heroes. */
+  margin: 0 0 1.25rem;
+  padding: 0.875rem 1.125rem 1.125rem;
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);

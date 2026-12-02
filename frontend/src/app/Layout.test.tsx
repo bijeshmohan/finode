@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { account, ids } from "../features/accounts/fixtures";
@@ -43,12 +43,14 @@ describe("the plus", () => {
 });
 
 describe("the top bar (option B, the owner's choice, 2026-12-01)", () => {
-  it("holds a main page's title and its +, not the name finode, which stays in the sidebar", async () => {
+  it("holds a main page's title alone, not the name finode, which stays in the sidebar", async () => {
     renderApp("/accounts");
-    await screen.findByRole("link", { name: "Add account" });
+    await waitFor(() => {
+      const bar = screen.getByRole("banner", { name: "Top bar" });
+      expect(within(bar).getByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();
+    });
     const bar = screen.getByRole("banner", { name: "Top bar" });
-    expect(within(bar).getByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();
-    expect(within(bar).getByRole("link", { name: "Add account" })).toHaveAttribute("href", "/accounts/new");
+    expect(within(bar).queryByRole("link", { name: "Add account" })).toBeNull();
     expect(within(bar).queryByRole("link", { name: "finode" })).toBeNull();
     const side = screen.getByRole("complementary");
     expect(within(side).getByRole("link", { name: "finode" })).toHaveAttribute("href", "/");

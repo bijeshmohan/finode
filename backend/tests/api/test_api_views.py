@@ -4,7 +4,10 @@ own rows (services/transaction_rows.py)."""
 from datetime import timedelta
 from uuid import UUID
 
+import pytest
+
 from finode.clock import local_today
+from finode.services.home import greeting
 from finode.services.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
 from tests.books import into, leg, post_account
@@ -184,6 +187,27 @@ def home(client, **params):
     response = client.get("/api/views/home", params=params)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+@pytest.mark.parametrize(
+    ("hour", "name", "said"),
+    [
+        (5, "Bijesh", "Good morning, Bijesh"),
+        (11, None, "Good morning"),
+        (12, "Bijesh", "Good afternoon, Bijesh"),
+        (16, "  ", "Good afternoon"),
+        (17, "Bijesh", "Good evening, Bijesh"),
+        (2, "Bijesh", "Good evening, Bijesh"),
+    ],
+)
+def test_the_greeting_follows_the_time_of_day_and_the_first_name(hour, name, said):
+    assert greeting(hour, name) == said
+
+
+def test_home_greets_by_the_first_name_from_settings(client, root_accounts):
+    assert home(client)["greeting"].startswith("Good ")
+    assert client.patch("/api/profile/", json={"first_name": "Bijesh"}).status_code == 200
+    assert home(client)["greeting"].endswith(", Bijesh")
 
 
 def test_home_with_nothing_recorded(client, root_accounts):

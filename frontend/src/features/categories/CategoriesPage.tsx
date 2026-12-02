@@ -58,9 +58,6 @@ export function CategoriesPage() {
     <>
       <InBar>
         <h1>Categories</h1>
-        <Link className={look.addButton} to={add} aria-label="Add category">
-          <Icon name="plus" />
-        </Link>
       </InBar>
       <div className={styles.catBar}>
         <Chips
@@ -75,7 +72,14 @@ export function CategoriesPage() {
       {view.isError && <LoadError error={view.error} onRetry={() => void view.refetch()} />}
       {page &&
         (page.rows.length ? (
-          <Rows view={page} onOpen={setOpen} />
+          <>
+            <Rows view={page} onOpen={setOpen} />
+            {/* One add line after the list, not by the title (the owner's choice, 2026-12-01). */}
+            <Link className={look.addRow} to={add}>
+              <Icon name="plus" />
+              Add category
+            </Link>
+          </>
         ) : (
           <div className={look.empty}>
             <p>No {tab === "income" ? "earning" : "spending"} categories yet.</p>

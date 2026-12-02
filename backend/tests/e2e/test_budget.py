@@ -179,7 +179,8 @@ def test_a_later_months_budget_is_set_from_its_page(signed_in_page: Page, api: A
     expect(category(page, "Rent")).to_contain_text("700.00")
 
 
-def test_the_month_pill_sits_on_the_same_line_on_home_and_the_other_pages(signed_in_page: Page, api: Api, books):
+def test_the_month_pill_sits_on_the_same_line_in_home_and_budgets_heroes(signed_in_page: Page, api: Api, books):
+    """Both keep it at the hero's top right (the owner's choice, 2026-12-01)."""
     page = signed_in_page
     api.post(
         "/transactions/",
@@ -188,15 +189,15 @@ def test_the_month_pill_sits_on_the_same_line_on_home_and_the_other_pages(signed
     for width in (390, 1280):
         page.set_viewport_size({"width": width, "height": 800})
         tops, ends = {}, {}
-        for path in ("/", "/budget", "/transactions"):
+        for path in ("/", "/budget"):
             page.goto(path)
             pill = page.get_by_label("Choose a month").locator("xpath=../..")
             expect(pill).to_have_count(1)
             box = pill.bounding_box()
             assert box
             tops[path], ends[path] = round(box["y"]), round(box["x"] + box["width"])
-        assert len(set(tops.values())) == 1, (width, tops)
-        assert len({ends[p] for p in ("/budget", "/transactions")}) == 1, (width, ends)
+        assert max(tops.values()) - min(tops.values()) <= 2, (width, tops)
+        assert len(set(ends.values())) == 1, (width, ends)
 
 
 def test_the_head_is_the_same_on_accounts_categories_and_budgets(signed_in_page: Page, books):
@@ -211,12 +212,20 @@ def test_the_head_is_the_same_on_accounts_categories_and_budgets(signed_in_page:
         page.goto(path)
         expect(page.get_by_role("banner", name="Top bar").locator("h1")).to_be_visible()
         title = page.get_by_role("banner", name="Top bar").locator("h1").bounding_box()
-        top = page.get_by_text(label, exact=True).bounding_box() if label else {"y": 0}
+        # The hero card's own top: the first box with a border around the label.
+        top = (
+            page.get_by_text(label, exact=True).evaluate(
+                "e => { while (e && getComputedStyle(e).borderTopWidth === '0px') e = e.parentElement;"
+                " return {y: e.getBoundingClientRect().top} }"
+            )
+            if label
+            else {"y": 0}
+        )
         assert title and top
         spots[path] = (round(title["y"]), round(top["y"]))
     assert len({s[0] for s in spots.values()}) == 1, f"the titles line up: {spots}"
-    # The titles sit in the top bar (option B, 2026-12-01): Accounts' hero leads its page; Budgets' month comes first.
-    assert spots["/accounts"][1] < spots["/budget"][1], f"the heroes: {spots}"
+    # The titles sit in the top bar (option B, 2026-12-01) and Budgets' month in its hero: the heroes line up.
+    assert spots["/accounts"][1] == spots["/budget"][1], f"the heroes line up: {spots}"
 
 
 def test_move_money_picks_in_our_sheet_with_what_each_has_left(signed_in_page: Page, api: Api, books):

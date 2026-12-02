@@ -10,6 +10,7 @@ type HomeView = components["schemas"]["HomeView"];
 
 function home(overrides: Partial<HomeView> = {}): HomeView {
   return {
+    greeting: "Good morning, Bijesh",
     month: "2026-11",
     is_current: true,
     has_recorded: true,
@@ -102,6 +103,13 @@ describe("Home", () => {
     expect(
       screen.getByRole("img", { name: /100% of what there was to spend is spent, and 43% of the month/ }),
     ).toBeInTheDocument();
+  });
+
+  it("greets in the top bar instead of saying Home (the owner's choice, 2026-12-01)", async () => {
+    renderApp("/", { ...SIGNED_IN, ...INR, "/api/views/home": [200, home()] });
+    await screen.findByText("Left to spend");
+    const bar = screen.getByRole("banner", { name: "Top bar" });
+    expect(within(bar).getByRole("heading", { level: 1 })).toHaveTextContent("Good morning, Bijesh");
   });
 
   it("with money left, the figure is plain", async () => {

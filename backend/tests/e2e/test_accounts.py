@@ -306,22 +306,21 @@ def test_an_empty_page_shows_the_four_types(signed_in_page: Page):
     expect(page.locator("main h2")).to_have_text(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"])
 
 
-def test_one_add_button_by_the_title_and_none_in_the_lists(signed_in_page: Page, api: Api, books):
-    """The owner's choice (2026-11-28, option C): an add line under every list was tapped by accident, so one + sits
-    beside the title, away from the rows, and the form asks for the type."""
+def test_one_add_line_after_the_lists_and_none_in_them(signed_in_page: Page, api: Api, books):
+    """An add line under every list was tapped by accident (2026-11-28), so there is one; since 2026-12-01 (the owner's
+    choice) it is not by the title but after the last list. The form asks for the type."""
     page = signed_in_page
     nested(api, books)
     page.goto("/accounts")
     expect(page.locator("main h2").first).to_be_visible()
     assert page.locator("main section").get_by_role("link", name=re.compile("^Add")).count() == 0
-    add = page.get_by_role("banner", name="Top bar").get_by_role("link", name="Add account")
+    assert page.get_by_role("banner", name="Top bar").get_by_role("link", name=re.compile("^Add")).count() == 0
+    add = page.locator("main").get_by_role("link", name="Add account")
     expect(add).to_have_count(1)
-    head = page.get_by_role("heading", level=1, name="Accounts").bounding_box()
+    last = page.locator("main section").last.bounding_box()
     box = add.bounding_box()
-    assert head and box and abs((box["y"] + box["height"] / 2) - (head["y"] + head["height"] / 2)) < 8, (
-        "beside the title"
-    )
-    assert box["width"] >= 44 and box["height"] >= 44, f"a full tap target: {box}"
+    assert last and box and box["y"] >= last["y"] + last["height"] - 1, "after the last list"
+    assert box["height"] >= 44, f"a full tap target: {box}"
     add.click()
     page.wait_for_url(re.compile(r"/accounts/new$"))
     for name in ("Bank Account", "Cash", "Credit Card", "Prepaid Wallet"):

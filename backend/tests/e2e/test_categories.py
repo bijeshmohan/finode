@@ -94,20 +94,18 @@ def test_a_categorys_page_from_budgets_adds_a_transaction_and_comes_back(signed_
     expect(page.get_by_role("link", name="See in Budgets")).to_be_visible()
 
 
-def test_the_plus_sits_by_the_title_as_on_accounts(signed_in_page: Page, books):
+def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, books):
+    """Not by the title (the owner's choice, 2026-12-01): one line after the list, as on Accounts."""
     page = signed_in_page
-    spots = {}
     for path, name in (("/accounts", "Add account"), ("/categories", "Add category")):
         page.goto(path)
-        plus = page.get_by_role("banner", name="Top bar").get_by_role("link", name=name, exact=True).bounding_box()
-        title = page.get_by_role("banner", name="Top bar").locator("h1").bounding_box()
-        assert plus and title
-        assert abs((title["y"] + title["height"] / 2) - (plus["y"] + plus["height"] / 2)) < 4, f"{path}: beside"
-        # In the top bar the + follows the title (option B, the owner's choice, 2026-12-01).
-        assert 0 <= plus["x"] - (title["x"] + title["width"]) <= 16, f"{path}: right after the title"
-        spots[path] = (round(plus["y"]), round(plus["width"]), round(plus["height"]))
+        expect(page.locator("main").get_by_role("link", name=name, exact=True)).to_have_count(1)
+        assert page.get_by_role("banner", name="Top bar").get_by_role("link", name=name).count() == 0
+        link = page.locator("main").get_by_role("link", name=name, exact=True)
+        rows = link.locator("xpath=preceding::*[self::a or self::button][1]").bounding_box()  # the last row of the list
+        add = link.bounding_box()
+        assert rows and add and add["y"] >= rows["y"] + rows["height"] - 1, f"{path}: after the list"
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    assert len(set(spots.values())) == 1, spots
     page.goto("/categories")
     chips = page.get_by_role("radiogroup", name="What to show").bounding_box()
     assert chips and chips["width"] > page.viewport_size["width"] - 60, "the switcher spans the page"

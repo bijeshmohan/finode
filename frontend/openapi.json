@@ -4631,6 +4631,10 @@
           "glance": {
             "$ref": "#/components/schemas/GlanceRead"
           },
+          "greeting": {
+            "title": "Greeting",
+            "type": "string"
+          },
           "has_recorded": {
             "title": "Has Recorded",
             "type": "boolean"
@@ -4672,6 +4676,7 @@
           }
         },
         "required": [
+          "greeting",
           "month",
           "is_current",
           "has_recorded",
@@ -17360,7 +17365,7 @@
     },
     "/api/views/home": {
       "get": {
-        "description": "Home for a month (`YYYY-MM`, never ahead): the budget at a glance and a new person's first steps while some are\nleft. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together.",
+        "description": "Home for a month (`YYYY-MM`, never ahead): a greeting, the budget at a glance and a new person's first steps\nwhile some are left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together.",
         "operationId": "home_api_views_home_get",
         "parameters": [
           {

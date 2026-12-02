@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import ValidationError
 
 from ..auth.identity import require_authenticated_user
-from ..clock import local_today
+from ..clock import local_now, local_today
 from ..dependencies import (
     Accounts,
     Budget,
@@ -20,6 +20,7 @@ from ..dependencies import (
     Contacts,
     ContactSummaries,
     Obligations,
+    Profiles,
     Recurring,
     Reports,
     SharedExpenses,
@@ -109,7 +110,7 @@ from ..services.categories_view import TABS, categories_page, category_form, cat
 from ..services.coming_up_view import coming_days
 from ..services.entry_form import EditStart, EntryStart, edit_start, new_start
 from ..services.entry_share import expense_create, expense_start, income_create, income_start
-from ..services.home import home_view
+from ..services.home import greeting, home_view
 from ..services.pickers import (
     category_groups,
     people_group,
@@ -280,14 +281,16 @@ def home(
     transactions: Transactions,
     recurring: Recurring,
     budget: Budget,
+    profiles: Profiles,
     month: str = "",
 ):
-    """Home for a month (`YYYY-MM`, never ahead): the budget at a glance and a new person's first steps while some are
-    left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together."""
+    """Home for a month (`YYYY-MM`, never ahead): a greeting, the budget at a glance and a new person's first steps
+    while some are left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together."""
     recurring.catch_up()  # record what has fallen due before Home is read
     found = home_view(parse_month(month, local_today()), accounts, categories, reports, transactions, budget)
     g = found.glance
     return HomeView(
+        greeting=greeting(local_now().hour, profiles.read().first_name),
         month=found.when.strftime("%Y-%m"),
         is_current=found.is_current,
         has_recorded=found.has_recorded,

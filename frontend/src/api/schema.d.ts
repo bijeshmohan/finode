@@ -2153,8 +2153,8 @@ export interface paths {
         };
         /**
          * Home
-         * @description Home for a month (`YYYY-MM`, never ahead): the budget at a glance and a new person's first steps while some are
-         *     left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together.
+         * @description Home for a month (`YYYY-MM`, never ahead): a greeting, the budget at a glance and a new person's first steps
+         *     while some are left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together.
          */
         get: operations["home_api_views_home_get"];
         put?: never;
@@ -4055,6 +4055,8 @@ export interface components {
         /** HomeView */
         HomeView: {
             glance: components["schemas"]["GlanceRead"];
+            /** Greeting */
+            greeting: string;
             /** Has Recorded */
             has_recorded: boolean;
             /** Is Current */
