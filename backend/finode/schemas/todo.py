@@ -19,7 +19,7 @@ class TodoCard(BaseModel):
     """A card's (or loan's) bill that is due within a few days or overdue, and still not paid."""
 
     account_id: UUID
-    # The account's path, e.g. Liabilities:Credit Card:Visa.
+    # The account's path, e.g. Liabilities:Credit:Visa.
     path: str
     bill: Decimal
     due_date: Date

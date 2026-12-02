@@ -124,7 +124,7 @@ def test_only_a_credit_card_takes_days(client, root_accounts):
         client,
         {"name": "Bank", "parent_id": root_accounts["Assets"], "statement_day": 1, "due_day": 5},
     )
-    assert response.status_code == 400 and "belong to a Credit Card" in response.text
+    assert response.status_code == 400 and "belong to a Credit account" in response.text
 
 
 def test_days_are_changed_and_cleared(client, card):
@@ -148,7 +148,7 @@ async def test_assistants_read_a_bill_and_set_the_days(session, client, root_acc
         updated = payload(await c.call_tool("update_account", {"account": "Visa", "statement_day": 22, "due_day": 15}))
         assert updated["updated"]["statement_day"] == 22 and updated["updated"]["due_day"] == 15
         bill = payload(await c.call_tool("get_card_bill", {"account": "Visa"}))
-        assert bill["bill"] == "400.00" and bill["account"] == "Liabilities:Visa"
+        assert bill["bill"] == "400.00" and bill["account"] == "Liabilities:Credit:Visa"
     assert visa["id"]
 
 

@@ -11,7 +11,7 @@ Only these things are stored:
 | Stored | Where |
 |---|---|
 | The plan: how much each expense category is *assigned* in each month | `budget_allocations` (user, month = first day, category, amount; unique per month and category) |
-| Which accounts are part of the budget | nothing: every account of the four types is (`account_types.in_budget`) |
+| Which accounts are part of the budget | nothing: every account of a type is (`account_types.in_budget`) |
 
 Everything else is **derived on demand** from postings and the plan, so editing a transaction can never leave the budget stale.
 
@@ -57,8 +57,8 @@ The Budgets page (then Plans) was once three sections, Spend, Build (money moved
 
 | Kind of account | Effect |
 |---|---|
-| Bank Account, Cash, Prepaid Wallet | Its balance is the cash you can assign. |
-| Credit Card | Purchases count as category spending the day they are made; the debt is subtracted from cash and shown under **Cards to pay**. |
+| Cash (bank accounts, cash, wallets) | Its balance is the cash you can assign. |
+| Credit | Purchases count as category spending the day they are made; the debt is subtracted from cash and shown under **Cards to pay**. |
 
 Every account is one of these four and part of the budget; there are no tracking accounts, no net worth, and no investment or loan accounts. An EMI, a SIP or a deposit is spending in its category; money borrowed into the bank is income under Borrowed, an investment sold income under Redeemed. Reports: the breakdown, the Categories page and the overview's `spent` and `expenses` are the same money, by category; the overview's `cash_on_hand` replaces net worth.
 

@@ -48,7 +48,7 @@ def test_a_page_opened_from_another_has_its_way_back_in_the_bar_and_its_title_on
 ):
     page = signed_in_page
     page.set_viewport_size({"width": 390, "height": 800})
-    account = api.post("/accounts/", name="HDFC Savings", type="assets.bank", balance="5000")
+    account = api.post("/accounts/", name="HDFC Savings", type="assets.cash", balance="5000")
     page.goto(f"/accounts/{account['id']}")
     bar = page.get_by_role("banner", name="Top bar")
     expect(page.locator("main h1")).to_have_text("HDFC Savings")

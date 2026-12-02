@@ -4,7 +4,7 @@
 
 Money is always *somewhere* and always *for something*. finode keeps both as accounts in one tree:
 
-- **Accounts** are where money is, and each is one of four kinds: a **Bank Account**, **Cash**, a **Credit Card** or a **Prepaid Wallet** (a meal card, FASTag, a gift card, an app wallet). Equity holds the system's *Opening Balances*; tap the chosen chip again to reach it, together with Expense and Income, the books' side of your categories.
+- **Accounts** are where money is, and each is one of two kinds: **Cash** (a bank account, cash in hand, or a prepaid wallet such as a meal card, FASTag, a gift card or an app wallet) or **Credit** (a credit card). Equity holds the system's *Opening Balances*; tap the chosen chip again to reach it, together with Expense and Income, the books' side of your categories.
 - **Categories** are what money is for: Expenses (Food, Rent) and Income (Salary).
 
 Every transaction moves an amount *from* one place *to* another, and the books stay balanced because both sides are recorded. You never have to think about debits and credits to use it.
@@ -15,20 +15,20 @@ finode follows your **cash flow**: what came in, what went out and where you sta
 
 ## Accounts page
 
-**Accounts** is one page: a card saying what is **in your accounts** (your bank accounts, cash and prepaid wallets) and, under it, what you owe on your cards: two figures, kept apart. Your **pinned** accounts come first. Under them come the four kinds, each with a small grey label (its name, a thin line, and its total at the right) over a **list** of its accounts, one line each, each led by its kind's icon. The kinds come in your order (**Settings › Order of account types**; it starts Bank Account, Cash, Credit Card, Prepaid Wallet), and all four show even before they hold an account. Credit cards show what you **owe** ("22,570.00 owed" on the label), never a minus sign. A line shows the account's name and its balance. It adds one quiet line only when there is something to say: a credit card with a bill says **Bill due 15 Nov** (in red once it is close or overdue); an account with no entry for a month says **No entry since 12 Sep**; an empty one says **No entries yet**. Every account shows: nothing runs past the edge of the screen. **+ Add account**, after the last list, adds one. Things to know:
+**Accounts** is one page: a card saying what is **in your accounts** (your bank accounts, cash and prepaid wallets) and, under it, what you owe on your cards: two figures, kept apart. Your **pinned** accounts come first. Under them come the kinds, each with a small grey label (its name, a thin line, and its total at the right) over a **list** of its accounts, one line each, each led by its kind's icon. The kinds come in your order (**Settings › Order of account types**; it starts Cash, Credit), and both show even before they hold an account. Credit cards show what you **owe** ("22,570.00 owed" on the label), never a minus sign. A line shows the account's name and its balance. It adds one quiet line only when there is something to say: a credit card with a bill says **Bill due 15 Nov** (in red once it is close or overdue); an account with no entry for a month says **No entry since 12 Sep**; an empty one says **No entries yet**. Every account shows: nothing runs past the edge of the screen. **+ Add account**, after the last list, adds one. Things to know:
 
 - Every open account is listed, used or not. Closed ones are tucked behind one **Load more** button at the bottom (they carry a *closed* badge).
 - An account belongs to its kind for good, and holds no accounts of its own.
 
 ### Add an account
 
-Tap the **+** beside the Accounts title. The form asks for a **Name**, the **Kind** (Bank Account, Cash, Credit Card or Prepaid Wallet; you choose one), an optional **Current balance** (**Amount you owe now** for a credit card) and an optional note (behind *+ Add a note*). The balance is recorded as an *Opening balance* entry against the system's Opening Balances account, and you will see it in your transactions.
+Tap the **+** beside the Accounts title. The form asks for a **Name**, the **Kind** (Cash or Credit; you choose one), an optional **Current balance** (**Amount you owe now** for a credit card) and an optional note (behind *+ Add a note*). The balance is recorded as an *Opening balance* entry against the system's Opening Balances account, and you will see it in your transactions.
 
 <img src="img/accounts.png" alt="The Accounts page: a list of accounts under each kind" width="300">
 
 An account page shows its balance (the **+** at the bottom adds an entry for this account), a small **i** beside the name when you wrote a description for the account (tap it to read the note), a **…** menu (Edit, close it), and its transactions (the newest 30, then **Load more**). Entries dated in the future are in one **upcoming** card at the top of that list.
 
-Each kind has its own icon, shown before each of its accounts and when you choose a kind for a new account: a bank building for Bank Account, a banknote for Cash, a card for Credit Card and a wallet for Prepaid Wallet. A transfer between your accounts shows the icon of the account the money went into (paying your card bill shows the card). The kinds are headings, not pages: an account sits straight under Assets or Liabilities (as `Assets:HDFC` in an export) and the Accounts page groups it under its kind.
+Each kind has its own icon, shown before each of its accounts and when you choose a kind for a new account: a banknote for Cash and a card for Credit. A transfer between your accounts shows the icon of the account the money went into (paying your card bill shows the card). Each kind is also an account of its own that holds yours: an account sits under its kind (as `Assets:Cash:HDFC` in an export), and the kind's total is the sum of its accounts. You cannot rename, close or record an entry on a kind itself.
 
 <img src="img/account-page.png" alt="An account page: balance, Add transaction, upcoming card, transactions" width="300">
 

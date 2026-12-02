@@ -19,8 +19,7 @@ class ProfileUpdate(BaseModel):
     last_name: str | None = Field(default=None, max_length=40)
     # Code of the currency the whole ledger is kept in (ISO 4217, e.g. "INR"). Changing it relabels every amount; nothing is converted.
     default_currency: str | None = Field(default=None, max_length=20)
-    # The four account types in the person's order: each key once (assets.bank, assets.cash, liabilities.cards,
-    # assets.wallet).
+    # The account types in the person's order: each key once (assets.cash, liabilities.cards).
     account_type_order: list[AccountType] | None = None
 
     @field_validator("first_name", "last_name")
@@ -33,7 +32,7 @@ class ProfileUpdate(BaseModel):
         if "default_currency" in self.model_fields_set and not self.default_currency:
             raise ValueError("the field 'default_currency' must not be empty!")
         if self.account_type_order is not None and sorted(self.account_type_order) != sorted(get_args(AccountType)):
-            raise ValueError("give each of the four types once!")
+            raise ValueError("give each of the account types once!")
         return self
 
 

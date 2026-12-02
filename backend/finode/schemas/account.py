@@ -28,8 +28,8 @@ def clean_name(value: str) -> str:
 BillRounding = Literal["none", "nearest", "up"]
 
 
-# The four account types (services/account_types.py TYPE_KEYS).
-AccountType = Literal["assets.bank", "assets.cash", "liabilities.cards", "assets.wallet"]
+# The account types (services/account_types.py TYPE_KEYS).
+AccountType = Literal["assets.cash", "liabilities.cards"]
 
 
 class AccountFields(BaseModel):
@@ -58,13 +58,17 @@ class AccountBase(AccountFields):
     """An account with its place: the root it sits under and its type (what the repository writes and a read returns)."""
 
     parent_id: UUID | None = None
-    # Which of the four types it is (Bank Account, Cash, Credit Card, Prepaid Wallet), or null for anything else: a
-    # root, a person's "Due from" or "Due to", Opening Balances. Every account with a type is in the budget.
+    # Which type it is (Cash, Credit), or null for anything else: a root, a type's own parent, a person's "Due from" or
+    # "Due to", Opening Balances. Every account with a type sits under that type's parent and is in the budget.
     type: AccountType | None = None
+    # Set on a type's own parent account (Assets › Cash, Liabilities › Credit): finode makes it, nothing posts to it,
+    # and its balance is the sum of the accounts under it.
+    system_key: AccountType | None = None
 
 
 class AccountCreate(AccountFields):
-    # Which of the four types it is: Bank Account, Cash, Credit Card or Prepaid Wallet. Every account is in the budget.
+    # Which type it is: Cash (a bank account, cash, a prepaid wallet) or Credit (a credit card). It goes under that
+    # type's parent, keeps the type for good and is in the budget.
     type: AccountType
     balance: Decimal = Field(
         default=Decimal("0.00"),
@@ -174,7 +178,7 @@ class CardCycle(BaseModel):
 
 
 class AccountMonth(BaseModel):
-    """One month of a Bank Account, Cash or Prepaid Wallet: where it started and ended, and the money that came in and
+    """One month of a Cash account: where it started and ended, and the money that came in and
     went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored."""
 
     # `YYYY-MM`.

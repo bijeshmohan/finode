@@ -1934,8 +1934,8 @@ export interface paths {
         };
         /**
          * Accounts View
-         * @description The Accounts page: the pinned accounts, and a row of cards per type (Bank Account, Cash, Credit Card, Prepaid
-         *     Wallet, in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for
+         * @description The Accounts page: the pinned accounts, and a row of cards per type (Cash, Credit,
+         *     in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for
          *     a month). Closed accounts are listed too, marked, for "Load more".
          */
         get: operations["accounts_view_api_views_accounts_get"];
@@ -1959,7 +1959,7 @@ export interface paths {
          * @description An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
          *     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
          *     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
-         *     statement date) falls in, the current one for anything else. A Bank Account, Cash or Prepaid Wallet shows one month
+         *     statement date) falls in, the current one for anything else. A Cash account shows one month
          *     (`month`, `YYYY-MM`; this month for anything else or later).
          */
         get: operations["account_view_api_views_accounts__account_id__get"];
@@ -2456,7 +2456,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet";
+            type: "assets.cash" | "liabilities.cards";
         };
         /** AccountFormView */
         AccountFormView: {
@@ -2478,13 +2478,13 @@ export interface components {
             /** Statement Day */
             statement_day: number | null;
             /** Type */
-            type: ("assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet") | null;
+            type: ("assets.cash" | "liabilities.cards") | null;
             /** Types */
             types: components["schemas"]["AccountTypeChoice"][];
         };
         /**
          * AccountMonth
-         * @description One month of a Bank Account, Cash or Prepaid Wallet: where it started and ended, and the money that came in and
+         * @description One month of a Cash account: where it started and ended, and the money that came in and
          *     went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.
          */
         AccountMonth: {
@@ -2545,8 +2545,10 @@ export interface components {
             pinned: boolean;
             /** Statement Day */
             statement_day?: number | null;
+            /** System Key */
+            system_key?: ("assets.cash" | "liabilities.cards") | null;
             /** Type */
-            type?: ("assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet") | null;
+            type?: ("assets.cash" | "liabilities.cards") | null;
             /**
              * Updated
              * Format: date-time
@@ -2555,7 +2557,7 @@ export interface components {
         };
         /**
          * AccountTypeChoice
-         * @description One of the four types a new account can be (the form's switcher).
+         * @description One of the account types a new account can be (the form's switcher).
          */
         AccountTypeChoice: {
             /** Icon */
@@ -2564,13 +2566,13 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet";
+            key: "assets.cash" | "liabilities.cards";
             /** Name */
             name: string;
         };
         /**
          * AccountTypeOption
-         * @description What a new account made from the Add screen's "New account" sheet can be: one of the four types.
+         * @description What a new account made from the Add screen's "New account" sheet can be: one of the account types.
          */
         AccountTypeOption: {
             /** Icon */
@@ -2579,7 +2581,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet";
+            key: "assets.cash" | "liabilities.cards";
             /** Name */
             name: string;
             /** Root */
@@ -4255,7 +4257,7 @@ export interface components {
         };
         /**
          * KindRow
-         * @description One row of cards on the Accounts page: one of the four types and its accounts.
+         * @description One row of cards on the Accounts page: one of the account types and its accounts.
          */
         KindRow: {
             /** All Closed */
@@ -4274,7 +4276,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet";
+            type: "assets.cash" | "liabilities.cards";
         };
         /**
          * LinePartRead
@@ -4784,7 +4786,7 @@ export interface components {
         /** ProfileRead */
         ProfileRead: {
             /** Account Type Order */
-            account_type_order: ("assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet")[];
+            account_type_order: ("assets.cash" | "liabilities.cards")[];
             /**
              * Created
              * Format: date-time
@@ -4805,7 +4807,7 @@ export interface components {
         /** ProfileUpdate */
         ProfileUpdate: {
             /** Account Type Order */
-            account_type_order?: ("assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet")[] | null;
+            account_type_order?: ("assets.cash" | "liabilities.cards")[] | null;
             /** Default Currency */
             default_currency?: string | null;
             /** First Name */

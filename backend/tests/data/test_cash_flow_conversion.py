@@ -50,7 +50,7 @@ def _build(session, user=TEST_USER_ID):
     # of the budget.
     groups = {}
     for key, name, root in (
-        ("assets.bank", "Bank Accounts", "Assets"),
+        ("assets.cash", "Bank Accounts", "Assets"),
         ("liabilities.cards", "Credit Cards", "Liabilities"),
         ("assets.investments", "Investments", "Assets"),
         ("liabilities.loans", "Loans", "Liabilities"),
@@ -61,8 +61,8 @@ def _build(session, user=TEST_USER_ID):
     def made(name, parent_id, **extra):
         return ar.create(AccountBase(name=name, parent_id=parent_id, **extra))
 
-    hdfc = made("HDFC", groups["assets.bank"].id)
-    old_sbi = made("Old SBI", groups["assets.bank"].id)
+    hdfc = made("HDFC", groups["assets.cash"].id)
+    old_sbi = made("Old SBI", groups["assets.cash"].id)
     card = made("Amex", groups["liabilities.cards"].id, statement_day=5, due_day=25)
     loan = made("Home Loan", groups["liabilities.loans"].id)
     fund = made("Axis Bluechip", groups["assets.investments"].id)
@@ -142,7 +142,7 @@ def books(session, monkeypatch):
 
     def plan(**extra):
         """The plan a restore makes, the person's own Wallets given a type unless said otherwise."""
-        chosen = {"types": {ids.wallets: "assets.wallet"}, "retire_ids": set(outside), **extra}
+        chosen = {"types": {ids.wallets: "assets.cash"}, "retire_ids": set(outside), **extra}
         return conversion.plan(ids.keys, **chosen)
 
     def kept():
@@ -242,19 +242,21 @@ def test_lines_land_in_the_right_categories(books):
     ], "the loan's opening balance is gone; the kept accounts' stay"
 
 
-def test_kept_accounts_sit_under_their_roots_with_their_types(books):
+def test_kept_accounts_sit_under_their_types_parents(books):
     books.put_old_sbi_in_budget()
     _convert(books)
     by_id = {a.id: a for a in books.s.accounts.ar.list()}
     roots = books.s.accounts.ar.root_ids()
     kept = (books.ids.hdfc, books.ids.old_sbi, books.ids.card, books.ids.paytm)
     assert {i: by_id[i].type for i in kept} == {
-        books.ids.hdfc: "assets.bank",
-        books.ids.old_sbi: "assets.bank",
+        books.ids.hdfc: "assets.cash",
+        books.ids.old_sbi: "assets.cash",
         books.ids.card: "liabilities.cards",
-        books.ids.paytm: "assets.wallet",
+        books.ids.paytm: "assets.cash",
     }, "the type of the built-in group each sat in, or the one chosen"
-    assert {by_id[i].parent_id for i in kept} <= {roots["Assets"], roots["Liabilities"]}
+    parents = {a.system_key: a.id for a in by_id.values() if a.system_key}
+    assert {i: by_id[i].parent_id for i in kept} == {i: parents[by_id[i].type] for i in kept}
+    assert {by_id[p].parent_id for p in parents.values()} == {roots["Assets"], roots["Liabilities"]}
     assert all(in_budget(by_id[i]) for i in kept)
     asha = by_id[books.ids.asha.receivable_account_id]
     assert asha.parent_id == roots["Assets"] and asha.type is None, "a person's account stays untyped"
@@ -349,11 +351,11 @@ def test_a_closed_retired_account_is_retired_too(books):
 def test_chosen_accounts_are_retired_and_chosen_types_kept(books):
     plan = books.plan(retire_ids={books.ids.old_sbi})
     assert plan.undecided_accounts == []
-    assert "Assets:Wallets:Paytm → Assets:Paytm" in [f"{m.path} → {m.becomes}" for m in plan.moved]
+    assert "Assets:Wallets:Paytm → Assets:Cash:Paytm" in [f"{m.path} → {m.becomes}" for m in plan.moved]
     books.conversion.apply(plan)
     by_id = {a.id: a for a in books.s.accounts.ar.list()}
     assert books.ids.old_sbi not in by_id
-    assert by_id[books.ids.paytm].type == "assets.wallet"
+    assert by_id[books.ids.paytm].type == "assets.cash"
     assert (
         books.lines_of("Opening balance").count([("Old SBI", "debit", None), ("Opening Balances", "credit", None)]) == 0
     )
@@ -361,13 +363,13 @@ def test_chosen_accounts_are_retired_and_chosen_types_kept(books):
 
 def test_a_chosen_type_wins_over_the_group(books):
     books.put_old_sbi_in_budget()
-    _convert(books, types={books.ids.wallets: "assets.wallet", books.ids.old_sbi: "assets.cash"})
+    _convert(books, types={books.ids.wallets: "assets.cash", books.ids.old_sbi: "assets.cash"})
     by_id = {a.id: a for a in books.s.accounts.ar.list()}
     assert by_id[books.ids.old_sbi].type == "assets.cash" and in_budget(by_id[books.ids.old_sbi])
 
 
 def test_a_type_that_does_not_fit_the_root_is_refused(books):
-    with pytest.raises(ValueError, match="cannot be a Credit Card"):
+    with pytest.raises(ValueError, match="cannot be a Credit"):
         books.plan(types={books.ids.wallets: "liabilities.cards"})
 
 

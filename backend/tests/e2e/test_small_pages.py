@@ -142,7 +142,7 @@ def test_coming_up_opens_from_the_sum_and_lists_what_is_ahead(signed_in_page: Pa
     # Two lines (the owner's choice, 2026-11-29): the account with its type's icon, then the category; no "Repeats".
     expect(landlord).to_contain_text("Rent · Checking")
     expect(landlord).not_to_contain_text("Repeats")
-    expect(landlord.locator('[data-icon="landmark"]')).to_have_count(1)
+    expect(landlord.locator('[data-icon="banknote"]')).to_have_count(1)
     cab.click()
     page.wait_for_url(re.compile(r"/transactions/.+/edit\?back=/budget/coming-up"))
 

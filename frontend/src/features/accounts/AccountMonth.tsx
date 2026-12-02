@@ -1,4 +1,4 @@
-// The hero of a Bank Account, Cash or Prepaid Wallet, one month at a time (the owner's choice, 2026-11-29: option A of
+// The hero of a Cash account, one month at a time (the owner's choice, 2026-11-29: option A of
 // https://claude.ai/artifact/8MYimQXEbKfToBDbZrRNxj). The month pill sits in the card's top row, as on Home, and the
 // card follows it: the balance at the month's end (today for this month), what it started at, and the money that came
 // in and went out. The figures are the server's (`AccountView.month`).

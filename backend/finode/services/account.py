@@ -1,4 +1,4 @@
-"""Accounts: each straight under its root with one of the four types, the rules (no posting to roots but Expenses and
+"""Accounts: each under its type's parent (root › type › account) with its type, the rules (no posting to roots but Expenses and
 Income), balances derived from postings, closing, reopening, deleting, merging, pinning and the account register."""
 
 import builtins
@@ -34,7 +34,7 @@ from ..schemas.account import (
 )
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate
 from . import cards
-from .account_types import TYPE_KEYS, TYPE_ROOTS, type_icon, type_key, type_order
+from .account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_icon, type_key, type_order
 from .row_icon import row_icon
 from .simple import label_simple
 
@@ -47,7 +47,7 @@ DEBIT_ROOT_NAMES = frozenset({"Assets", "Expenses"})
 # Assets and liabilities are real holdings and stay leaf-only.
 GROUP_POSTING_ROOT_NAMES = frozenset({"Income", "Expenses"})
 
-# The roots a person's accounts sit under: each one of the four types, or a person's "Due from"/"Due to".
+# The roots a person's accounts sit under: each of a type (under that type's parent), or a person's "Due from"/"Due to".
 UNTYPED_ROOTS = ("Assets", "Liabilities")
 
 
@@ -116,6 +116,16 @@ class AccountService:
         return account.parent_id is None and account.name in ROOT_ACCOUNT_NAMES
 
     @staticmethod
+    def is_type_parent(account: Account | AccountRead) -> bool:
+        """A type's own parent account (Assets › Cash, Liabilities › Credit): finode makes it and keeps it."""
+        return account.system_key is not None
+
+    @staticmethod
+    def type_parent(all_accounts: Sequence[Account], key: str) -> Account:
+        """The parent account of type `key` (made with the roots, see `_ensure_roots`)."""
+        return next(a for a in all_accounts if a.system_key == key)
+
+    @staticmethod
     def is_opening_balances(account: Account | AccountRead, all_accounts: Sequence[Account | AccountRead]) -> bool:
         if account.name != OPENING_BALANCES_ACCOUNT_NAME or account.parent_id is None:
             return False
@@ -123,11 +133,16 @@ class AccountService:
         return parent is not None and parent.name == "Equity" and parent.parent_id is None
 
     def untyped(self, all_accounts: Sequence[Account]) -> builtins.list[Account]:
-        """Accounts under Assets or Liabilities with none of the four types that are not a person's "Due from"/"Due
+        """Accounts under Assets or Liabilities with no type that are not a type's parent or a person's "Due from"/"Due
         to": what has to be given a type by hand (finode never picks one)."""
         roots = {a.id for a in all_accounts if a.parent_id is None and a.name in UNTYPED_ROOTS}
+        parents = {a.id for a in all_accounts if a.system_key is not None}
         people = self.ar.contact_account_ids()
-        return [a for a in all_accounts if a.parent_id in roots and type_key(a) is None and a.id not in people]
+        return [
+            a
+            for a in all_accounts
+            if a.parent_id in roots | parents and type_key(a) is None and a.id not in people and a.id not in parents
+        ]
 
     def _refuse_contact(self, account: Account, what: str) -> None:
         """ "Due from X" and "Due to X" belong to a contact: they follow the contact, never the accounts screens."""
@@ -164,17 +179,36 @@ class AccountService:
         all_accounts = self.ar.list()
         roots = {a.name: a for a in all_accounts if a.parent_id is None}
         missing = [name for name in ROOT_ACCOUNT_NAMES if name not in roots]
-        if not missing:
+        if missing:
+            for name in missing:
+                roots[name] = Account(
+                    name=name,
+                    details=f"System root account for {name}",
+                    parent_id=None,
+                    user_id=self.ar.uid,
+                )
+                self.ar.db.add(roots[name])
+            try:
+                self.ar.db.commit()
+            except IntegrityError:
+                self.ar.db.rollback()
+            all_accounts = self.ar.list()
+            roots = {a.name: a for a in all_accounts if a.parent_id is None}
+        # Each type's own parent account, under its root (a unique partial index on the key keeps it to one).
+        have = {a.system_key for a in all_accounts if a.system_key is not None}
+        wanted = [key for key in TYPE_KEYS if key not in have]
+        if not wanted:
             return all_accounts
-
-        for name in missing:
-            roots[name] = Account(
-                name=name,
-                details=f"System root account for {name}",
-                parent_id=None,
-                user_id=self.ar.uid,
+        for key in wanted:
+            self.ar.db.add(
+                Account(
+                    name=TYPE_NAMES[key],
+                    details=f"Your {TYPE_NAMES[key]} accounts",
+                    parent_id=roots[TYPE_ROOTS[key]].id,
+                    system_key=key,
+                    user_id=self.ar.uid,
+                )
             )
-            self.ar.db.add(roots[name])
         try:
             self.ar.db.commit()
         except IntegrityError:
@@ -296,6 +330,7 @@ class AccountService:
             parent_id=account.parent_id,
             balance=balance,
             type=cast(AccountType | None, type_key(account)),
+            system_key=cast(AccountType | None, account.system_key if account.system_key in TYPE_KEYS else None),
             closed_on=account.closed_on,
             statement_day=account.statement_day,
             due_day=account.due_day,
@@ -383,7 +418,7 @@ class AccountService:
             raise ValueError("account not found!")
         if self._is_root(account):
             raise RootAccountError("cannot close system root accounts!")
-        if self.is_opening_balances(account, all_accounts):
+        if self.is_opening_balances(account, all_accounts) or self.is_type_parent(account):
             raise SystemAccountError(f"cannot close system account '{account.name}'!")
         self._refuse_contact(account, "closed")
         subtree = self._subtree(account_id, all_accounts)
@@ -406,8 +441,9 @@ class AccountService:
 
     @staticmethod
     def order_key(account: Account | AccountRead, order: Sequence[str] = TYPE_KEYS) -> tuple:
-        """How accounts under a root are listed: by type, in the person's order, then by name; untyped ones last."""
-        kind = account.type or ""
+        """How accounts are listed: by type, in the person's order (a type's parent in its type's place), then by name;
+        untyped ones last."""
+        kind = account.type or account.system_key or ""
         return (order.index(kind) if kind in order else len(order), account.name.lower())
 
     def reopen(self, account_id: UUID) -> AccountRead:
@@ -436,6 +472,7 @@ class AccountService:
         if (
             account.parent_id is None
             or self.is_opening_balances(account, all_accounts)
+            or self.is_type_parent(account)
             or account.id in self.ar.contact_account_ids()
             or self._get_root_name(account, by_id) not in ("Assets", "Liabilities")
         ):
@@ -443,32 +480,43 @@ class AccountService:
         if account.closed_on is not None:
             raise ValueError(f"'{account.name}' is closed: reopen it to pin it!")
 
-    @staticmethod
+    @classmethod
     def _check_name_free(
-        name: str, parent_id: UUID | None, all_accounts: builtins.list[Account], exclude: UUID | None = None
+        cls, name: str, parent_id: UUID | None, all_accounts: builtins.list[Account], exclude: UUID | None = None
     ) -> None:
-        """Two accounts under one root may not read the same (capitals aside), whatever their types: paths such as
-        Assets:HDFC name an account in the journal files and for the assistants, so they must tell accounts apart."""
+        """Two accounts under one root may not read the same (capitals aside), whatever their types or parents: a
+        person names an account by its name alone (HDFC) as well as by its path (Assets:Cash:HDFC), so the name must
+        tell accounts apart. A type's own parent and a root are not counted."""
+        by_id = {a.id: a for a in all_accounts}
+        parent = by_id.get(parent_id) if parent_id is not None else None
+        if parent is None:
+            return
+        root = cls.root_name(parent, by_id)
         wanted = name.casefold()
         for other in all_accounts:
-            if other.parent_id == parent_id and other.id != exclude and other.name.casefold() == wanted:
-                parent = next((a.name for a in all_accounts if a.id == parent_id), None)
-                raise ValueError(f"{parent or 'there'} already has an account called '{other.name}'!")
+            if (
+                other.id != exclude
+                and other.parent_id is not None
+                and other.system_key is None
+                and other.name.casefold() == wanted
+                and cls.root_name(other, by_id) == root
+            ):
+                raise ValueError(f"{root} already has an account called '{other.name}'!")
 
     def _check_bill_days(self, root: str, statement_day: int | None, due_day: int | None) -> None:
-        """A statement day and a due day belong to a liability account (a Credit Card)."""
+        """A statement day and a due day belong to a liability account (a Credit account)."""
         if statement_day is None and due_day is None:
             return
         if root != "Liabilities":
-            raise ValueError("statement and due days belong to a Credit Card!")
+            raise ValueError("statement and due days belong to a Credit account!")
 
     def create(self, account: AccountCreate, *, commit: bool = True) -> AccountRead:
-        """Add an account of one of the four types (`account.type`); every account is part of the budget."""
+        """Add an account of a type (`account.type`), under that type's parent; every account is part of the budget."""
         all_accounts = self._ensure_roots()
-        root = next(a for a in all_accounts if a.parent_id is None and a.name == TYPE_ROOTS[account.type])
+        parent = self.type_parent(all_accounts, account.type)
         fields = account.model_dump(include=set(AccountFields.model_fields))
         return self._create(
-            AccountBase(**fields, parent_id=root.id, type=account.type), account.balance, all_accounts, commit
+            AccountBase(**fields, parent_id=parent.id, type=account.type), account.balance, all_accounts, commit
         )
 
     def create_contact_account(self, name: str, root: str, *, commit: bool = True) -> AccountRead:
@@ -629,7 +677,7 @@ class AccountService:
         for account in (source, target):
             if self._is_root(account):
                 raise RootAccountError("cannot merge a top-level account!")
-            if self.is_opening_balances(account, all_accounts):
+            if self.is_opening_balances(account, all_accounts) or self.is_type_parent(account):
                 raise SystemAccountError(f"cannot merge system account '{account.name}'!")
         self._refuse_contact(source, "merged")
         self._refuse_contact(target, "merged")
@@ -929,7 +977,7 @@ class AccountService:
             raise ValueError(f"account '{account_id}' not found!")
 
         is_system_root = self._is_root(account)
-        is_opening = self.is_opening_balances(account, all_accounts)
+        is_opening = self.is_opening_balances(account, all_accounts) or self.is_type_parent(account)
         if data.model_fields_set:
             self._refuse_contact(account, "changed")
 
@@ -1031,7 +1079,7 @@ class AccountService:
         if is_system_root:
             raise RootAccountError("cannot delete system root accounts!")
 
-        if self.is_opening_balances(account, all_accounts):
+        if self.is_opening_balances(account, all_accounts) or self.is_type_parent(account):
             raise SystemAccountError(f"cannot delete system account '{account.name}'!")
         self._refuse_contact(account, "deleted")
 

@@ -128,7 +128,7 @@ def run(session, seed: int, steps: int) -> list[str]:
         try:
             if op == "account":
                 made += 1
-                kind = rng.choice(["assets.bank", "assets.cash", "liabilities.cards", "assets.wallet"])
+                kind = rng.choice(["assets.cash", "assets.cash", "liabilities.cards", "assets.cash"])
                 s.accounts.create(
                     AccountCreate(name=f"A{made}", type=kind, balance=rng.choice([Decimal(0), money(rng)]))
                 )
@@ -239,7 +239,7 @@ def budget_checks(session, s, label: str) -> None:
 def run_budget(session, seed: int, steps: int) -> int:
     rng = random.Random(seed)
     s = services(session)
-    bank = s.accounts.create(AccountCreate(name="Bank", type="assets.bank", balance=Decimal(5000)))
+    bank = s.accounts.create(AccountCreate(name="Bank", type="assets.cash", balance=Decimal(5000)))
     card = s.accounts.create(AccountCreate(name="Card", type="liabilities.cards"))
     salary = s.categories.create(CategoryCreate(name="Salary", kind="earning", icon="tag"))
     cats = [

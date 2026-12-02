@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 
-const START = ["assets.bank", "assets.cash", "liabilities.cards", "assets.wallet"];
+const START = ["assets.cash", "liabilities.cards"];
 const profile = (order: string[]) => ({
   first_name: "Ada",
   last_name: null,
@@ -28,48 +28,46 @@ function names(list: HTMLElement) {
 }
 
 describe("the order of the account types", () => {
-  it("lists the four in the person's order, with up and down buttons where they can move", async () => {
+  it("lists the types in the person's order, with up and down buttons where they can move", async () => {
     open({ "/api/profile/": [200, profile(START)] });
     const list = await screen.findByRole("list", { name: "Order of account types" });
-    expect(names(list)).toEqual(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"]);
+    expect(names(list)).toEqual(["Cash", "Credit"]);
     expect(
       within(list)
         .getAllByRole("listitem")
         .map((li) => li.querySelector("svg[data-icon]")?.getAttribute("data-icon")),
-    ).toEqual(["landmark", "banknote", "credit-card", "wallet"]);
-    expect(within(list).queryByRole("button", { name: "Move Bank Account up" })).not.toBeInTheDocument();
-    expect(within(list).getByRole("button", { name: "Move Bank Account down" })).toBeInTheDocument();
-    expect(within(list).getByRole("button", { name: "Move Prepaid Wallet up" })).toBeInTheDocument();
-    expect(within(list).queryByRole("button", { name: "Move Prepaid Wallet down" })).not.toBeInTheDocument();
+    ).toEqual(["banknote", "credit-card"]);
+    expect(within(list).queryByRole("button", { name: "Move Cash up" })).not.toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Move Cash down" })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Move Credit up" })).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Move Credit down" })).not.toBeInTheDocument();
   });
 
   it("a move saves at once", async () => {
     let saved = START;
     const { fetch } = open({
       "/api/profile/": (_url: URL, request: Request) => {
-        if (request.method === "PATCH") saved = ["assets.wallet", "assets.bank", "assets.cash", "liabilities.cards"];
+        if (request.method === "PATCH") saved = ["liabilities.cards", "assets.cash"];
         return [200, profile(saved)];
       },
     });
     const list = await screen.findByRole("list", { name: "Order of account types" });
-    await userEvent.click(within(list).getByRole("button", { name: "Move Prepaid Wallet up" }));
+    await userEvent.click(within(list).getByRole("button", { name: "Move Credit up" }));
     await waitFor(() => {
       expect(fetch.mock.calls.some(([r]) => r.method === "PATCH")).toBe(true);
     });
     const call = fetch.mock.calls.find(([r]) => r.method === "PATCH");
-    expect(await call?.[0].clone().json()).toEqual({
-      account_type_order: ["assets.bank", "assets.cash", "assets.wallet", "liabilities.cards"],
-    });
+    expect(await call?.[0].clone().json()).toEqual({ account_type_order: ["liabilities.cards", "assets.cash"] });
   });
 
   it("a refusal shows the server's words and keeps the order", async () => {
     open({
       "/api/profile/": (_url: URL, request: Request) =>
-        request.method === "PATCH" ? [422, { detail: "give each of the four types once!" }] : [200, profile(START)],
+        request.method === "PATCH" ? [422, { detail: "give each of the account types once!" }] : [200, profile(START)],
     });
     const list = await screen.findByRole("list", { name: "Order of account types" });
-    await userEvent.click(within(list).getByRole("button", { name: "Move Cash up" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("give each of the four types once!");
-    expect(names(list)).toEqual(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"]);
+    await userEvent.click(within(list).getByRole("button", { name: "Move Credit up" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("give each of the account types once!");
+    expect(names(list)).toEqual(["Cash", "Credit"]);
   });
 });

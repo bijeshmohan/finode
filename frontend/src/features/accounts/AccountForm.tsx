@@ -1,5 +1,5 @@
-// Adding or editing an account. A new one picks its type first (Bank Account, Cash, Credit Card or Prepaid Wallet, in
-// the person's order); an account keeps its type. A Credit Card takes its bill days. Every account is part of the
+// Adding or editing an account. A new one picks its type first (Cash or Credit, in the person's order) and sits under
+// that type (Assets › Cash › HDFC); an account keeps its type. A Credit account takes its bill days. Every account is part of the
 // budget. An edit sends only what changed: a new balance records an adjustment against Opening Balances, so it is never
 // sent unchanged.
 import { useState } from "react";

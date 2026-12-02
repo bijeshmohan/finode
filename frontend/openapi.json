@@ -143,10 +143,8 @@
           },
           "type": {
             "enum": [
-              "assets.bank",
               "assets.cash",
-              "liabilities.cards",
-              "assets.wallet"
+              "liabilities.cards"
             ],
             "title": "Type",
             "type": "string"
@@ -227,10 +225,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "assets.bank",
                   "assets.cash",
-                  "liabilities.cards",
-                  "assets.wallet"
+                  "liabilities.cards"
                 ],
                 "type": "string"
               },
@@ -263,7 +259,7 @@
         "type": "object"
       },
       "AccountMonth": {
-        "description": "One month of a Bank Account, Cash or Prepaid Wallet: where it started and ended, and the money that came in and\nwent out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.",
+        "description": "One month of a Cash account: where it started and ended, and the money that came in and\nwent out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.",
         "properties": {
           "closing": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -421,14 +417,27 @@
             ],
             "title": "Statement Day"
           },
+          "system_key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "assets.cash",
+                  "liabilities.cards"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Key"
+          },
           "type": {
             "anyOf": [
               {
                 "enum": [
-                  "assets.bank",
                   "assets.cash",
-                  "liabilities.cards",
-                  "assets.wallet"
+                  "liabilities.cards"
                 ],
                 "type": "string"
               },
@@ -455,7 +464,7 @@
         "type": "object"
       },
       "AccountTypeChoice": {
-        "description": "One of the four types a new account can be (the form's switcher).",
+        "description": "One of the account types a new account can be (the form's switcher).",
         "properties": {
           "icon": {
             "title": "Icon",
@@ -463,10 +472,8 @@
           },
           "key": {
             "enum": [
-              "assets.bank",
               "assets.cash",
-              "liabilities.cards",
-              "assets.wallet"
+              "liabilities.cards"
             ],
             "title": "Key",
             "type": "string"
@@ -485,7 +492,7 @@
         "type": "object"
       },
       "AccountTypeOption": {
-        "description": "What a new account made from the Add screen's \"New account\" sheet can be: one of the four types.",
+        "description": "What a new account made from the Add screen's \"New account\" sheet can be: one of the account types.",
         "properties": {
           "icon": {
             "title": "Icon",
@@ -493,10 +500,8 @@
           },
           "key": {
             "enum": [
-              "assets.bank",
               "assets.cash",
-              "liabilities.cards",
-              "assets.wallet"
+              "liabilities.cards"
             ],
             "title": "Key",
             "type": "string"
@@ -5118,7 +5123,7 @@
         "type": "object"
       },
       "KindRow": {
-        "description": "One row of cards on the Accounts page: one of the four types and its accounts.",
+        "description": "One row of cards on the Accounts page: one of the account types and its accounts.",
         "properties": {
           "all_closed": {
             "title": "All Closed",
@@ -5150,10 +5155,8 @@
           },
           "type": {
             "enum": [
-              "assets.bank",
               "assets.cash",
-              "liabilities.cards",
-              "assets.wallet"
+              "liabilities.cards"
             ],
             "title": "Type",
             "type": "string"
@@ -6468,10 +6471,8 @@
           "account_type_order": {
             "items": {
               "enum": [
-                "assets.bank",
                 "assets.cash",
-                "liabilities.cards",
-                "assets.wallet"
+                "liabilities.cards"
               ],
               "type": "string"
             },
@@ -6537,10 +6538,8 @@
               {
                 "items": {
                   "enum": [
-                    "assets.bank",
                     "assets.cash",
-                    "liabilities.cards",
-                    "assets.wallet"
+                    "liabilities.cards"
                   ],
                   "type": "string"
                 },
@@ -16678,7 +16677,7 @@
     },
     "/api/views/accounts": {
       "get": {
-        "description": "The Accounts page: the pinned accounts, and a row of cards per type (Bank Account, Cash, Credit Card, Prepaid\nWallet, in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for\na month). Closed accounts are listed too, marked, for \"Load more\".",
+        "description": "The Accounts page: the pinned accounts, and a row of cards per type (Cash, Credit,\nin the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for\na month). Closed accounts are listed too, marked, for \"Load more\".",
         "operationId": "accounts_view_api_views_accounts_get",
         "responses": {
           "200": {
@@ -16705,7 +16704,7 @@
     },
     "/api/views/accounts/{account_id}": {
       "get": {
-        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else. A Bank Account, Cash or Prepaid Wallet shows one month\n(`month`, `YYYY-MM`; this month for anything else or later).",
+        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else. A Cash account shows one month\n(`month`, `YYYY-MM`; this month for anything else or later).",
         "operationId": "account_view_api_views_accounts__account_id__get",
         "parameters": [
           {

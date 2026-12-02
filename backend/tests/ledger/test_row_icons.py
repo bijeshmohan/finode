@@ -89,7 +89,7 @@ AHEAD = date(2999, 11, 2)
 @pytest.fixture
 def books(client, root_accounts):
     """HDFC with an opening balance, Food (utensils), Asha (a contact) lent 300, a card paid from HDFC, a meal."""
-    hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.bank", "balance": "5000"}).json()
+    hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "5000"}).json()
     amex = client.post("/api/accounts/", json={"name": "Amex", "type": "liabilities.cards"}).json()
     food = client.post("/api/categories/", json={"name": "Food", "kind": "spending", "icon": "utensils"}).json()
     asha = client.post("/api/contacts/", json={"name": "Asha"}).json()
@@ -182,7 +182,7 @@ def test_picker_options_carry_icons(client, books):
     groups = client.get("/api/views/entry-form").json()["groups"]
     options = {o["label"]: o["icon"] for g in groups for o in g["options"]}
     assert options["Food"] == "utensils"
-    assert options["HDFC"] == "landmark"
+    assert options["HDFC"] == "banknote"
 
 
 def test_account_upcoming_rows_carry_icons(client, books):

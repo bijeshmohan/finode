@@ -27,9 +27,9 @@ def kind(page: Page, name: str):
 
 
 def nested(api: Api, books):
-    """Two Prepaid Wallets and a Cash account beside the books' Bank Accounts and card."""
-    api.post("/accounts/", name="HDFC", type="assets.wallet", balance="100")
-    api.post("/accounts/", name="SBI", type="assets.wallet", balance="50")
+    """Three more Cash accounts beside the books' own and its card."""
+    api.post("/accounts/", name="HDFC", type="assets.cash", balance="100")
+    api.post("/accounts/", name="SBI", type="assets.cash", balance="50")
     api.post("/accounts/", name="Rainy", type="assets.cash")
 
 
@@ -37,11 +37,11 @@ def test_every_kind_is_a_list_under_its_heading(signed_in_page: Page, api: Api, 
     page = signed_in_page
     nested(api, books)
     page.goto("/accounts")
-    expect(kind(page, "Prepaid Wallet")).not_to_contain_text("accounts")  # the list shows how many
+    expect(kind(page, "Cash")).not_to_contain_text("accounts")  # the list shows how many
     assert {"HDFC", "SBI", "Rainy", "Checking", "Cash"} <= set(cards(page))
     assert "Opening Balances" not in cards(page), "Equity is not listed"
     assert page.locator("main details").count() == 0, "nothing folds"
-    expect(page.locator("main h2")).to_have_text(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"])
+    expect(page.locator("main h2")).to_have_text(["Cash", "Credit"])
 
 
 def test_nothing_scrolls_sideways_however_many_accounts_a_kind_holds(signed_in_page: Page, api: Api, books):
@@ -49,11 +49,11 @@ def test_nothing_scrolls_sideways_however_many_accounts_a_kind_holds(signed_in_p
     sideways, on a phone or a desktop."""
     page = signed_in_page
     for number in range(8):
-        api.post("/accounts/", name=f"Wallet {number}", type="assets.wallet")
+        api.post("/accounts/", name=f"Wallet {number}", type="assets.cash")
     for width in (390, 1280):
         page.set_viewport_size({"width": width, "height": 800})
         page.goto("/accounts")
-        wallets = kind(page, "Prepaid Wallet")
+        wallets = kind(page, "Cash")
         for number in range(8):
             expect(wallets.get_by_role("link", name=re.compile(f"^Wallet {number}"))).to_be_visible()
         assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
@@ -77,10 +77,10 @@ def test_a_types_heading_is_a_quiet_label_on_a_hairline_and_the_accounts_take_th
     for width in (390, 1100):
         page.set_viewport_size({"width": width, "height": 900})
         page.goto("/accounts")
-        expect(kind(page, "Prepaid Wallet")).to_be_visible()
+        expect(kind(page, "Cash")).to_be_visible()
         heading = page.locator("main h2").first
         name = (
-            kind(page, "Prepaid Wallet")
+            kind(page, "Cash")
             .get_by_role("link", name=re.compile("HDFC"))
             .locator("[data-icon-tile] + span span")
             .first
@@ -113,7 +113,7 @@ def test_a_row_opens_the_account(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     nested(api, books)
     page.goto("/accounts")
-    kind(page, "Prepaid Wallet").get_by_role("link", name=re.compile("HDFC")).click()
+    kind(page, "Cash").get_by_role("link", name=re.compile("HDFC")).click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
     expect(page.get_by_role("heading", level=1, name="HDFC")).to_be_visible()
 
@@ -154,7 +154,7 @@ def test_the_rows_of_every_list_are_the_same_width(signed_in_page: Page, api: Ap
     page = signed_in_page
     nested(api, books)
     page.goto("/accounts")
-    expect(kind(page, "Prepaid Wallet")).to_be_visible()
+    expect(kind(page, "Cash")).to_be_visible()
     widths = page.locator("main section li a[href^='/accounts/']").evaluate_all(
         "els => els.map(e => Math.round(e.getBoundingClientRect().width))"
     )
@@ -201,7 +201,7 @@ def test_going_back_from_an_account_lands_on_the_accounts_page(signed_in_page: P
     page.goto("/accounts")
     page.get_by_role("link", name=re.compile("Visa Gold")).click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
-    expect(page.locator("header p").first).to_have_text("Credit Card")
+    expect(page.locator("header p").first).to_have_text("Credit")
     page.get_by_role("banner", name="Top bar").get_by_role("link", name="Accounts").click()
     page.wait_for_url(re.compile(r"/accounts$"))
 
@@ -300,10 +300,10 @@ def test_pay_bill_opens_the_form_with_the_card_and_the_amount(signed_in_page: Pa
     expect(page.get_by_role("button", name=re.compile("^To(?! do)"))).to_contain_text("Amex")
 
 
-def test_an_empty_page_shows_the_four_types(signed_in_page: Page):
+def test_an_empty_page_shows_the_types(signed_in_page: Page):
     page = signed_in_page
     page.goto("/accounts")
-    expect(page.locator("main h2")).to_have_text(["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"])
+    expect(page.locator("main h2")).to_have_text(["Cash", "Credit"])
 
 
 def test_one_add_line_after_the_lists_and_none_in_them(signed_in_page: Page, api: Api, books):
@@ -323,7 +323,7 @@ def test_one_add_line_after_the_lists_and_none_in_them(signed_in_page: Page, api
     assert box["height"] >= 44, f"a full tap target: {box}"
     add.click()
     page.wait_for_url(re.compile(r"/accounts/new$"))
-    for name in ("Bank Account", "Cash", "Credit Card", "Prepaid Wallet"):
+    for name in ("Cash", "Credit"):
         expect(page.get_by_role("radio", name=name)).to_have_attribute("aria-checked", "false")
 
 
@@ -334,17 +334,17 @@ def chip(page: Page, name: str):
     return page.get_by_role("radiogroup", name="Kind of account").get_by_role("radio", name=name, exact=True)
 
 
-def test_the_days_are_asked_only_for_a_credit_card(signed_in_page: Page, books):
+def test_the_days_are_asked_only_for_credit(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/accounts/new")
     days = page.get_by_label("Statement day")
-    expect(chip(page, "Credit Card")).to_be_visible()
+    expect(chip(page, "Credit")).to_be_visible()
     expect(days).to_have_count(0)
-    chip(page, "Credit Card").click()
+    chip(page, "Credit").click()
     expect(days).to_be_visible()
-    chip(page, "Bank Account").click()
+    chip(page, "Cash").click()
     expect(days).to_have_count(0)
-    chip(page, "Credit Card").click()
+    chip(page, "Credit").click()
     page.get_by_label("Name").fill("Amex")
     page.get_by_label("Statement day").fill("10")
     page.get_by_label("Payment due day").fill("28")

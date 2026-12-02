@@ -20,8 +20,7 @@ export function useAccounts() {
 }
 
 /** An account's page: the first chunk carries the page; each "Load more" fetches the next chunk of its entries. A
- * card with its bill days shows one billing cycle (`cycle`, a statement date), a Bank Account, Cash or Prepaid Wallet
- * one month (`month`, `YYYY-MM`); the current one when empty. */
+ * card with its bill days shows one billing cycle (`cycle`, a statement date), a Cash account one month (`month`, `YYYY-MM`); the current one when empty. */
 export function useAccount(id: string, period: { cycle?: string; month?: string } = {}) {
   const api = useApi();
   const { cycle = "", month = "" } = period;

@@ -32,7 +32,7 @@ from ..schemas.data import ImportSummary
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names
 from .account import GROUP_POSTING_ROOT_NAMES, OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import TYPE_NAMES, TYPE_ROOTS
+from .account_types import TYPE_NAMES, TYPE_ROOTS, current_key
 from .flatten import flat_category_names
 
 MAX_REPORTED_ERRORS = 20
@@ -49,17 +49,21 @@ ROOT_ALIASES = {
     "expense": "Expenses",
 }
 OPENING_BALANCE_NAMES = {"opening balances", "opening balance"}
-# The four account types by the names a file may give them, the old plural group names included.
+# The account types by the names a file may give them: their own, and the older types folded into them
+# (Bank Account and Prepaid Wallet are Cash now, Credit Card is Credit).
 TYPE_ALIASES = {
     **{name.casefold(): name for name in TYPE_NAMES.values()},
-    "bank accounts": "Bank Account",
-    "credit cards": "Credit Card",
+    "credits": "Credit",
+    "bank account": "Cash",
+    "bank accounts": "Cash",
+    "prepaid wallet": "Cash",
+    "prepaid wallets": "Cash",
+    "credit card": "Credit",
+    "credit cards": "Credit",
 }
 TYPE_ROOT_OF = {name: TYPE_ROOTS[key] for key, name in TYPE_NAMES.items()}
 TYPE_KEY_OF = {name: key for key, name in TYPE_NAMES.items()}
-NOT_A_TYPE = (
-    "accounts go under Cash, Bank Account, Credit Card or Prepaid Wallet; record investments and loans as categories"
-)
+NOT_A_TYPE = "accounts go under Assets:Cash or Liabilities:Credit; record investments and loans as categories"
 PLACEHOLDER = UUID(int=1)  # stands in for account ids while validating transactions
 Key = tuple[str, ...]
 
@@ -143,7 +147,7 @@ def _resolve(path: str) -> Key:
 
 
 def _journal_key(account: Account, by_id: dict[UUID, Account]) -> Key:
-    """An account as the journal names it: its root and its name (`Assets:HDFC`)."""
+    """An account as the journal names it: its path from the root (`Assets:Cash:HDFC`)."""
     names = [_segment(account.name)]
     current = account
     while current.parent_id is not None and current.parent_id in by_id:
@@ -152,21 +156,14 @@ def _journal_key(account: Account, by_id: dict[UUID, Account]) -> Key:
     return tuple(reversed(names))
 
 
-def _typed_key(account: Account, by_id: dict[UUID, Account]) -> Key:
-    """How the import knows an account: one of the four types with its type between the root and its name
-    (`Assets:Bank Account:HDFC`, the form older exports wrote), anything else as the journal names it."""
-    key = _journal_key(account, by_id)
-    return (key[0], TYPE_NAMES[account.type], *key[1:]) if account.type in TYPE_NAMES else key
-
-
 def _kind_name(label: str) -> str | None:
-    """The type a `; kind:` label names (its name, a plural of it or its key), or None."""
-    return TYPE_ALIASES.get(label.strip().casefold()) or TYPE_NAMES.get(label.strip())
+    """The type a `; kind:` label names (its name, a plural of it, an older type's name or a key), or None."""
+    return TYPE_ALIASES.get(label.strip().casefold()) or TYPE_NAMES.get(current_key(label.strip()) or "")
 
 
 def _account_place_error(key: Key) -> str | None:
     """Why an account path cannot be an account any more (None when it can): under Assets and Liabilities an account is
-    one of the four types ("Assets:Bank Account:HDFC"); under Equity there is only Opening Balances."""
+    under its type ("Assets:Cash:HDFC"); under Equity there is only Opening Balances."""
     if key[0] == "Equity":
         return None if key[1:] == (OPENING_BALANCES_ACCOUNT_NAME,) or len(key) == 1 else NOT_A_TYPE
     if key[0] not in ("Assets", "Liabilities") or len(key) == 1:
@@ -257,7 +254,7 @@ class DataService:
         decls = [
             AccountDecl(paths[a.id], a.details, kind=TYPE_NAMES.get(a.type or ""))
             for a in sorted(accounts, key=lambda a: paths[a.id])
-            if a.parent_id is not None
+            if a.parent_id is not None and a.system_key is None  # a type's parent is finode's own: not written
         ] + [
             AccountDecl(
                 ("Expenses" if c.kind == "spending" else "Income")
@@ -330,11 +327,7 @@ class DataService:
     def _existing_keys(self) -> dict[Key, UUID]:
         accounts = self.accounts.ensure_roots()
         by_id = {a.id: a for a in accounts}
-        keys: dict[Key, UUID] = {_typed_key(a, by_id): a.id for a in accounts}
-        for a in accounts:  # a type's segment (Assets:Bank Account) stands for its root
-            if a.parent_id is None and a.name in ("Assets", "Liabilities"):
-                keys |= {(a.name, TYPE_NAMES[k]): a.id for k, root in TYPE_ROOTS.items() if root == a.name}
-        return keys
+        return {_journal_key(a, by_id): a.id for a in accounts}
 
     def _plan(self, text: str) -> _Plan:
         plan = _Plan()
@@ -355,7 +348,7 @@ class DataService:
             """Amounts may be written bare, or with the code or sign of the person's own currency."""
             return label is None or label.casefold() in {currency.code.casefold(), (currency.symbol or "").casefold()}
 
-        # An account straight under Assets or Liabilities is known by its type (Assets:Bank Account:HDFC): the type an
+        # An account under Assets or Liabilities sits under its type (Assets:Cash:HDFC): the type an
         # account here already has, or the one its `; kind:` label names. finode never picks one.
         labels: dict[Key, str] = {}
         for decl in journal.accounts:
@@ -367,10 +360,7 @@ class DataService:
                 continue  # reported below
             kind = _kind_name(decl.kind)
             if kind is None:
-                errors.append(
-                    f"line {decl.line}: '{decl.kind}' is not a kind of account: use Bank Account, Cash, Credit Card or "
-                    "Prepaid Wallet"
-                )
+                errors.append(f"line {decl.line}: '{decl.kind}' is not a kind of account: use Cash or Credit")
             elif TYPE_ROOT_OF[kind] != labelled[0]:
                 errors.append(f"line {decl.line}: '{':'.join(labelled)}' cannot be a {kind}")
             else:
@@ -387,7 +377,7 @@ class DataService:
                 return flat_existing[key]
             if key in labels:
                 return (key[0], labels[key], key[1])
-            if key[1] in TYPE_ROOT_OF:
+            if key[1] in TYPE_ROOT_OF or key[1].casefold() in TYPE_ALIASES:  # Cash, or an older type's name
                 if posted and key not in kinds_posted:
                     kinds_posted.add(key)
                     errors.append(
@@ -399,8 +389,7 @@ class DataService:
             if key not in untyped:
                 untyped.add(key)
                 errors.append(
-                    f"line {line}: '{':'.join(key)}' has no type: add `; kind: Bank Account` (or Cash, Credit Card, "
-                    "Prepaid Wallet) to its `account` line"
+                    f"line {line}: '{':'.join(key)}' has no type: add `; kind: Cash` (or Credit) to its `account` line"
                 )
             return key
 
@@ -492,8 +481,8 @@ class DataService:
 
         new = sorted((key for key in known if key not in existing), key=lambda k: (len(k), k))
         for key in new:
-            if key in untyped or (len(key) == 2 and key[1] in TYPE_ROOT_OF):
-                continue  # refused above; a type's own segment (Assets:Bank Account) is not an account
+            if key in untyped or (len(key) == 2 and (key[1] in TYPE_ROOT_OF or key[1].casefold() in TYPE_ALIASES)):
+                continue  # refused above; a type's own parent (Assets:Cash) is finode's
             note = declared.get(key, (None, 0))[0]
             try:
                 AccountBase(name=key[-1], details=note, parent_id=PLACEHOLDER)

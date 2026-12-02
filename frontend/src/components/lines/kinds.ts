@@ -7,7 +7,7 @@ export type Kind = "expense" | "income" | "transfer" | "other";
 export type Side = "credit" | "debit";
 
 // The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order.
-export const ACCOUNT_GROUPS = ["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"];
+export const ACCOUNT_GROUPS = ["Cash", "Credit"];
 const ACCOUNTS = ACCOUNT_GROUPS;
 const CATEGORIES = ["Expenses", "Income"];
 

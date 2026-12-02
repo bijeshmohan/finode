@@ -3,17 +3,15 @@
 import pytest
 
 ICONS = {
-    "assets.bank": "landmark",
     "assets.cash": "banknote",
     "liabilities.cards": "credit-card",
-    "assets.wallet": "wallet",
 }
 
 
 @pytest.fixture
 def books(client, root_accounts):
     made = {}
-    for name, kind in (("HDFC", "assets.bank"), ("Purse", "assets.cash"), ("Amex", "liabilities.cards")):
+    for name, kind in (("HDFC", "assets.cash"), ("Purse", "assets.cash"), ("Amex", "liabilities.cards")):
         made[name] = client.post("/api/accounts/", json={"name": name, "type": kind, "balance": "10"}).json()
     pinned = client.patch(f"/api/accounts/{made['Purse']['id']}", json={"pinned": True})
     assert pinned.status_code in (200, 204), pinned.text
@@ -26,7 +24,7 @@ def test_accounts_page_types_and_cards_carry_icons(client, books):
         k: v for k, v in ICONS.items() if k in {k["type"] for k in page["kinds"]}
     }
     cards = {c["name"]: c["icon"] for k in page["kinds"] for c in k["cards"]}
-    assert cards == {"HDFC": "landmark", "Purse": "banknote", "Amex": "credit-card"}
+    assert cards == {"HDFC": "banknote", "Purse": "banknote", "Amex": "credit-card"}
     assert [(c["name"], c["icon"]) for c in page["pinned"]] == [("Purse", "banknote")]
 
 
@@ -53,5 +51,5 @@ def test_new_account_sheet_types_carry_icons(client, books):
 def test_picker_accounts_carry_their_types_icon(client, books):
     groups = client.get("/api/views/entry-form").json()["groups"]
     options = {o["label"]: o["icon"] for g in groups for o in g["options"]}
-    assert options["HDFC"] == "landmark" and options["Purse"] == "banknote" and options["Amex"] == "credit-card"
+    assert options["HDFC"] == "banknote" and options["Purse"] == "banknote" and options["Amex"] == "credit-card"
     assert options["Opening Balances"] is None

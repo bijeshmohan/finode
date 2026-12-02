@@ -11,7 +11,7 @@ def made(client, name, kind="spending", **extra):
 
 
 def bank(client, balance="1000"):
-    response = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.bank", "balance": balance})
+    response = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": balance})
     assert response.status_code == 201, response.text
     return response.json()
 

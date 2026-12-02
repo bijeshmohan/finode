@@ -18,7 +18,7 @@ export function card(over: Partial<AccountCardData> = {}): AccountCardData {
     closed: false,
     pinned: false,
     note: null,
-    icon: "landmark",
+    icon: "banknote",
     ...over,
   };
 }
@@ -30,16 +30,16 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
     pinned: [],
     kinds: [
       {
-        name: "Bank Account",
-        type: "assets.bank",
-        icon: "landmark",
+        name: "Cash",
+        type: "assets.cash",
+        icon: "banknote",
         total: "5000.00",
         owed: false,
         all_closed: false,
         cards: [card(), card({ id: ids.old, name: "Old Savings", balance: "0.00", closed: true })],
       },
       {
-        name: "Credit Card",
+        name: "Credit",
         type: "liabilities.cards",
         icon: "credit-card",
         total: "300.00",
@@ -65,10 +65,10 @@ export function account(over: Partial<AccountView> = {}): AccountView {
   return {
     id: ids.hdfc,
     name: "HDFC",
-    icon: "landmark",
+    icon: "banknote",
     details: null,
     badge: null,
-    sub: "Bank Account",
+    sub: "Cash",
     closed_on: null,
     balance: "5000.00",
     balance_after: null,
@@ -111,10 +111,8 @@ export function entry(id: string, over: Partial<AccountView["entries"][number]> 
 }
 
 export const types: components["schemas"]["AccountTypeChoice"][] = [
-  { key: "assets.bank", name: "Bank Account", icon: "landmark" },
   { key: "assets.cash", name: "Cash", icon: "banknote" },
-  { key: "liabilities.cards", name: "Credit Card", icon: "credit-card" },
-  { key: "assets.wallet", name: "Prepaid Wallet", icon: "wallet" },
+  { key: "liabilities.cards", name: "Credit", icon: "credit-card" },
 ];
 
 export function accountForm(

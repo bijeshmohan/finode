@@ -79,7 +79,7 @@ KIND_LABEL = re.compile(r"(?:^|[\s,])(?:kind|type):\s*([^,;]+)", re.IGNORECASE)
 
 
 def _take_kind(comment: str | None) -> tuple[str | None, str | None]:
-    """An account's `kind: Bank Account` label (`type:` is read too) and what is left of its comment."""
+    """An account's `kind: Cash` label (`type:` is read too) and what is left of its comment."""
     if not comment:
         return None, None
     found = KIND_LABEL.search(comment)

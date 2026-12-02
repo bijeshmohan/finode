@@ -13,10 +13,10 @@ const drawn = (element: Element | null | undefined) =>
 describe("account type icons", () => {
   it("lead each account's row in its tile; a type's heading is a quiet label without one (option D)", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
-    const heading = await screen.findByRole("heading", { name: "Credit Card" });
+    const heading = await screen.findByRole("heading", { name: "Credit" });
     expect(drawn(heading.parentElement)).toBeUndefined();
     expect(drawn(screen.getByRole("link", { name: /Visa/ }).querySelector("[data-icon-tile]"))).toBe("credit-card");
-    expect(drawn(screen.getByRole("link", { name: /HDFC/ }).querySelector("[data-icon-tile]"))).toBe("landmark");
+    expect(drawn(screen.getByRole("link", { name: /HDFC/ }).querySelector("[data-icon-tile]"))).toBe("banknote");
   });
 
   it("lead each pinned row, where the types are mixed", async () => {
@@ -24,13 +24,13 @@ describe("account type icons", () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts({ pinned })] });
     const section = (await screen.findByRole("heading", { name: "Pinned" })).closest("section");
     if (!section) throw new Error("no section");
-    expect(within(section).getAllByRole("link").map(drawn)).toEqual(["landmark", "credit-card"]);
+    expect(within(section).getAllByRole("link").map(drawn)).toEqual(["banknote", "credit-card"]);
   });
 
   it("leads an account's page in the row's tile, beside its name (option A)", async () => {
     renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account()] });
     const heading = await screen.findByRole("heading", { level: 1, name: "HDFC" });
-    expect(drawn(heading.closest("header")?.querySelector("[data-icon-tile]"))).toBe("landmark");
+    expect(drawn(heading.closest("header")?.querySelector("[data-icon-tile]"))).toBe("banknote");
     expect(drawn(heading.parentElement)).toBeUndefined();
   });
 
@@ -43,7 +43,7 @@ describe("account type icons", () => {
   it("show on each kind of the new account form", async () => {
     renderApp("/accounts/new", { ...SIGNED_IN, "/api/views/account-form": [200, accountForm()] });
     const kinds = await screen.findByRole("radiogroup", { name: "Kind of account" });
-    expect(within(kinds).getAllByRole("radio").map(drawn)).toEqual(["landmark", "banknote", "credit-card", "wallet"]);
-    expect(within(kinds).getByRole("radio", { name: "Credit Card" })).toBeInTheDocument();
+    expect(within(kinds).getAllByRole("radio").map(drawn)).toEqual(["banknote", "credit-card"]);
+    expect(within(kinds).getByRole("radio", { name: "Credit" })).toBeInTheDocument();
   });
 });

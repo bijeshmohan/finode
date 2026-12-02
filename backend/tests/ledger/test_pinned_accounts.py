@@ -5,13 +5,12 @@ from tests.books import post_account
 
 
 def group(client, key):
-    """Where an account of the type `key` goes: its root (there are no type accounts)."""
-    root = "Liabilities" if key.startswith("liabilities") else "Assets"
-    return next(a for a in client.get("/api/accounts/").json() if a["parent_id"] is None and a["name"] == root)
+    """Where an account of the type `key` goes: the type's own parent account (Assets › Cash)."""
+    return next(a for a in client.get("/api/accounts/").json() if a["system_key"] == key)
 
 
 def bank(client, name="HDFC"):
-    return post_account(client, {"name": name, "parent_id": group(client, "assets.bank")["id"]}).json()
+    return post_account(client, {"name": name, "parent_id": group(client, "assets.cash")["id"]}).json()
 
 
 def pin(client, account, value=True):
@@ -74,7 +73,7 @@ def test_an_accounts_page_says_whether_it_is_pinned_and_can_be(client):
 
 
 def test_a_group_or_a_closed_account_cannot_be_pinned(client):
-    mine = group(client, "assets.wallet")
+    mine = group(client, "assets.cash")
     assert client.get(f"/api/views/accounts/{mine['id']}").json()["can_pin"] is False
     assert pin(client, mine).status_code == 400
     account = bank(client)
@@ -85,5 +84,5 @@ def test_a_group_or_a_closed_account_cannot_be_pinned(client):
 def test_a_pinned_card_is_marked_on_its_groups_page_too(client):
     account = bank(client)
     pin(client, account)
-    cards = client.get(f"/api/views/accounts/{group(client, 'assets.bank')['id']}").json()["cards"]
+    cards = client.get(f"/api/views/accounts/{group(client, 'assets.cash')['id']}").json()["cards"]
     assert [c["pinned"] for c in cards if c["name"] == "HDFC"] == [True]

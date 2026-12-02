@@ -64,7 +64,7 @@ class BudgetRead(BaseModel):
     money_in_accounts: Decimal = Money
     reserved_for_cards: Decimal = Money
     cards: list[BudgetCard] = []
-    # The accounts whose money is budgeted: every account of the four types.
+    # The accounts whose money is budgeted: every account of the account types.
     budget_accounts: list[str]
     lines: list[BudgetLine]
 

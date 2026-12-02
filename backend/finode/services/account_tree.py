@@ -16,7 +16,7 @@ ROOT_ORDER = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
 class Node:
     account: AccountRead
     depth: int = 0
-    kind: str = "user"  # root | system | user
+    kind: str = "user"  # root | type (a type's own parent) | system | user
     path: str = ""
     postable: bool = False
     children: list[Node] = field(default_factory=list)
@@ -29,8 +29,8 @@ class Node:
 
     @property
     def is_group(self) -> bool:
-        """A root holding accounts (an account holds none)."""
-        return bool(self.children)
+        """A root or a type's parent: a shelf of accounts (a person's account holds none)."""
+        return self.kind == "type" or bool(self.children)
 
     def walk(self):
         yield self
@@ -39,7 +39,8 @@ class Node:
 
 
 def build_tree(accounts: list[AccountRead], order: list[str] | None = None) -> list[Node]:
-    """The accounts under their roots, each root's accounts by type in the person's `order`, then by name."""
+    """The accounts under their roots (root › type › account under Assets and Liabilities), the types in the person's
+    `order`, accounts by name."""
     nodes = {a.id: Node(a) for a in accounts}
     roots: list[Node] = []
     for node in nodes.values():
@@ -51,10 +52,12 @@ def build_tree(accounts: list[AccountRead], order: list[str] | None = None) -> l
             parent.children.append(node)
             if AccountService.is_opening_balances(node.account, accounts):
                 node.kind = "system"
+            elif AccountService.is_type_parent(node.account):
+                node.kind = "type"
 
     def finish(node: Node, depth: int, parent_path: str = "") -> None:
         node.depth = depth
-        node.postable = node.kind != "root" and node.is_leaf
+        node.postable = node.kind not in ("root", "type") and node.is_leaf
         node.path = f"{parent_path} › {node.account.name}" if parent_path else node.account.name
         node.children.sort(key=lambda n: AccountService.order_key(n.account, order or TYPE_KEYS))
         for child in node.children:
