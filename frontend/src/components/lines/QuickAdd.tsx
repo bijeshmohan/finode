@@ -1,5 +1,5 @@
-// A new account or category made from the Add screen's picker: an account is one of the four types (those of the side
-// the picker was opened for come first), a category goes under a group or none. The server checks the name; once made,
+// A new account or category made from the Add screen's picker: an account is one of the types (the one the side
+// the picker was opened for comes first), a category goes under a group or none. The server checks the name; once made,
 // it is chosen on the row the picker was opened from.
 import { useState } from "react";
 
@@ -29,7 +29,7 @@ export function QuickAdd({ making, accountTypes, onMade, onClose }: QuickAddProp
   const account = making.what === "account";
   const title = account ? "New account" : "New category";
   const [name, setName] = useState("");
-  // All four types, starting on the one the side was opened for (its first heading: "Bank Account" for Paid from).
+  // Every type, starting on the one the side was opened for (its first heading: "Cash" for Paid from).
   const offered = accountTypes;
   const [type, setType] = useState<AccountTypeOption["key"] | "">(
     account ? (offered.find((t) => t.name === making.root)?.key ?? offered[0]?.key ?? "") : "",

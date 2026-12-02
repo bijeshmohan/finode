@@ -276,7 +276,7 @@ def test_a_blank_form(client, books):
     )
     assert [r["choice"] for r in seen["from_rows"]] == [None] and [r["choice"] for r in seen["to_rows"]] == [None]
     titles = [g["title"] for g in seen["groups"]]
-    assert "Bank Account" in titles and "Expenses" in titles and "Income" in titles, "accounts by their type"
+    assert "Cash" in titles and "Expenses" in titles and "Income" in titles, "accounts by their type"
     bank = next(o for g in seen["groups"] for o in g["options"] if o["id"] == books["bank"]["id"])
     assert bank["balance"] == "5000.00" and bank["budget"] is True
 
@@ -364,7 +364,7 @@ def test_related_entries(client, books):
 def test_the_form_offers_only_what_can_be_posted_to(client, root_accounts):
     food = post_account(client, {"name": "food", "parent_id": root_accounts["Expenses"]}).json()
     dining = post_account(client, {"name": "dining", "parent_id": food["id"]}).json()
-    hdfc = post_account(client, {"name": "hdfc", "type": "assets.bank"}).json()
+    hdfc = post_account(client, {"name": "hdfc", "type": "assets.cash"}).json()
     options = {o["id"]: o["label"] for g in form_view(client)["groups"] for o in g["options"]}
     assert food["id"] in options and options[dining["id"]].endswith("dining"), "a category group and its subcategory"
     assert hdfc["id"] in options

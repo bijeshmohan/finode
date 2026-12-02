@@ -18,7 +18,7 @@ flowchart TD
     Eq[Equity] --> OB["Opening Balances (system)"]
 ```
 
-**Assets and Liabilities** hold the accounts, each one of **four types** (Bank Account, Cash and Prepaid Wallet under Assets, Credit Card under Liabilities; every one part of the budget), and **Equity** holds Opening Balances. **Expenses and Income are single accounts that nothing is made under**: an expense debits `Expenses`, an income credits `Income`, and the line says what it was for with a **budget category** (`postings.category_id`, a table of its own, one flat list: Groceries, Rent). A category is a label, not an account; there are no ghost accounts such as `Expenses:EMI:Loans`. The journal export writes a category as `Expenses:Groceries` so other ledger tools can read it.
+**Assets and Liabilities** hold the accounts, each of a **type** (Cash under Assets, Credit under Liabilities; every one part of the budget) and sitting under that type's own parent account (`Assets:Cash:HDFC`), and **Equity** holds Opening Balances. **Expenses and Income are single accounts that nothing is made under**: an expense debits `Expenses`, an income credits `Income`, and the line says what it was for with a **budget category** (`postings.category_id`, a table of its own, one flat list: Groceries, Rent). A category is a label, not an account; there are no ghost accounts such as `Expenses:EMI:Loans`. The journal export writes a category as `Expenses:Groceries` so other ledger tools can read it.
 
 Rules enforced by `AccountService`:
 

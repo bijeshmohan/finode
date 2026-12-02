@@ -37,10 +37,8 @@ def test_every_account_type_has_a_drawn_icon():
     app = json.loads((ROOT / "frontend/src/components/category-icons.json").read_text())
     assert set(TYPE_ICONS) == set(TYPE_KEYS)
     assert TYPE_ICONS == {
-        "assets.bank": "landmark",
         "assets.cash": "banknote",
         "liabilities.cards": "credit-card",
-        "assets.wallet": "wallet",
     }
     assert set(TYPE_ICONS.values()) <= set(app["paths"])
     # The app's copy, for the one screen that shows a type without a view saying its icon (Settings' type order).

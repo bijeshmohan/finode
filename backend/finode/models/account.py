@@ -1,4 +1,5 @@
-"""The accounts table: the places money is kept or owed, each straight under one of five roots per person."""
+"""The accounts table: the places money is kept or owed, under five roots per person: root › type › account under
+Assets and Liabilities (the types are parent accounts), straight under the root otherwise."""
 
 from datetime import date as Date
 from uuid import UUID, uuid4
@@ -21,11 +22,17 @@ class Account(TimestampMixin, table=True):
             sqlite_where=text("parent_id IS NULL"),
             postgresql_where=text("parent_id IS NULL"),
         ),
-        # Which of the four types an account is (services/account_types.py TYPE_KEYS); NULL for a root, Opening
+        # Which type an account is (services/account_types.py TYPE_KEYS); NULL for a root, a type's parent, Opening
         # Balances and a person's "Due from"/"Due to".
-        CheckConstraint(
-            "type IS NULL OR type IN ('assets.bank', 'assets.cash', 'liabilities.cards', 'assets.wallet')",
-            name="ck_accounts_type",
+        CheckConstraint("type IS NULL OR type IN ('assets.cash', 'liabilities.cards')", name="ck_accounts_type"),
+        # One parent account of each type per person (services/account_types.py; AccountService.type_parents).
+        Index(
+            "uq_accounts_user_system_key",
+            "user_id",
+            "system_key",
+            unique=True,
+            sqlite_where=text("system_key IS NOT NULL"),
+            postgresql_where=text("system_key IS NOT NULL"),
         ),
         # A card's bill days (see services/cards.py): 1 to 31, both or neither.
         CheckConstraint("statement_day IS NULL OR statement_day BETWEEN 1 AND 31", name="ck_accounts_statement_day"),
@@ -41,14 +48,17 @@ class Account(TimestampMixin, table=True):
     parent_id: UUID | None = Field(default=None, foreign_key="accounts.id", nullable=True)
     # The day the account was closed: no longer offered or posted to, history kept (see AccountService.close).
     closed_on: Date | None = Field(default=None)
-    # A Credit Card's day of the month the bank closes a bill and the day it must be paid by.
+    # A Credit account's day of the month the bank closes a bill and the day it must be paid by.
     statement_day: int | None = Field(default=None)
     due_day: int | None = Field(default=None)
     # How the bank rounds the bill: "none" (to the paisa), "nearest" or "up" (to a whole unit of the currency).
     bill_rounding: str = Field(default="none", max_length=8, sa_column_kwargs={"server_default": "none"})
-    # The account's type: assets.bank (Bank Account), assets.cash (Cash), liabilities.cards (Credit Card) or
-    # assets.wallet (Prepaid Wallet). Every account with a type sits straight under its root and is part of the budget.
+    # The account's type: assets.cash (Cash) or liabilities.cards (Credit). Every account with a type sits under that
+    # type's parent and is part of the budget.
     type: str | None = Field(default=None, max_length=20)
+    # Set on a type's own parent account (its type key): finode makes it; it cannot be renamed, closed, deleted, merged
+    # or posted to, and its balance is the sum of the accounts under it.
+    system_key: str | None = Field(default=None, max_length=40)
     # Whether the person pinned this account: the Accounts page lists pinned ones again in a row at its top.
     pinned: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
 

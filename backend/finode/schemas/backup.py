@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 from ..models.transaction import PostingSide
 from .account import AccountType, BillRounding
@@ -49,7 +49,9 @@ class BackupAccount(BaseModel):
     )  # a setting that was removed: read, never written
     # Whether the account is pinned to the top of the Accounts page (older files may carry it too, or leave it out).
     pinned: bool = False
-    # Which of the four types the account is (null for a root, Opening Balances, a person's "Due from"/"Due to").
+    # Which type the account is (null for a root, Opening Balances, a person's "Due from"/"Due to"). The file names its
+    # root as its parent; a restore puts it under its type's parent. Files of 2026-11-23 to 2026-12-02 may name a type
+    # that folded into Cash (assets.bank, assets.wallet): it is read as Cash.
     type: AccountType | None = None
     # Files from before version 7: set on the four types' own groups (and, earlier still, on Investments and Loans).
     # Read (a restore flattens such a file), never written: there are no type accounts any more.
@@ -58,6 +60,12 @@ class BackupAccount(BaseModel):
     new_accounts_in_budget: bool | None = Field(default=None, exclude=True)
     # Version 4 only: the built-in key of the category this Income or Expenses account stood for.
     category_key: str | None = Field(default=None, exclude=True)
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def folded_types_are_cash(cls, value: object) -> object:
+        """Bank Account and Prepaid Wallet folded into Cash on 2026-12-02 (migration c3e5a7b9d1f2)."""
+        return "assets.cash" if value in ("assets.bank", "assets.wallet") else value
 
 
 class BackupCategory(BaseModel):

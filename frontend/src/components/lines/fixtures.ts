@@ -14,11 +14,11 @@ export const ids = {
 
 export const groups: PickGroup[] = [
   {
-    title: "Bank Account",
+    title: "Cash",
     options: [{ id: ids.bank, label: "Bank", budget: true, balance: "5000.00" }],
   },
   {
-    title: "Credit Card",
+    title: "Credit",
     options: [
       { id: ids.card, label: "Visa", budget: true, balance: "-200.00" },
       { id: ids.loan, label: "Amex", budget: true, balance: "-90000.00" },

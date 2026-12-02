@@ -19,7 +19,7 @@ describe("the Accounts page", () => {
   it("says no count of accounts, no net worth and no budget key", async () => {
     renderApp("/accounts", { ...SIGNED_IN, ...INR, "/api/views/accounts": [200, accounts()] });
     expect(await screen.findByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();
-    await screen.findByRole("heading", { name: "Bank Account" });
+    await screen.findByRole("heading", { name: "Cash" });
     expect(screen.queryByText(/\d accounts?$|No accounts yet/)).not.toBeInTheDocument(); // the lists show it
     expect(screen.queryByText("Net worth")).not.toBeInTheDocument();
     expect(screen.queryByText("in the budget")).not.toBeInTheDocument();
@@ -27,31 +27,28 @@ describe("the Accounts page", () => {
 
   it("each type is a list under its heading, in the order given, with its total", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
-    const banks = sectionOf(await screen.findByRole("heading", { name: "Bank Account" }));
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Bank Account",
-      "Credit Card",
-    ]);
+    const banks = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cash", "Credit"]);
     expect(within(banks).queryByText(/\d accounts?$/)).not.toBeInTheDocument(); // the list shows how many
     expect(within(banks).getAllByText("5,000.00")).toHaveLength(2); // the total, and HDFC's row
-    expect(within(banks).queryByRole("link", { name: "Bank Account" })).not.toBeInTheDocument(); // no type pages
+    expect(within(banks).queryByRole("link", { name: "Cash" })).not.toBeInTheDocument(); // no type pages
     expect(within(banks).getByRole("link", { name: /HDFC/ })).toHaveAttribute("href", `/accounts/${ids.hdfc}`);
     expect(within(banks).queryByRole("link", { name: /^Add/ })).not.toBeInTheDocument();
-    const cards = sectionOf(screen.getByRole("heading", { name: "Credit Card" }));
+    const cards = sectionOf(screen.getByRole("heading", { name: "Credit" }));
     expect(within(cards).getByText("owed")).toBeInTheDocument();
     expect(within(cards).getByText("Bill due 20 Nov")).toBeInTheDocument();
   });
 
   it("lists every account as a row: its name, then its balance", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
-    const banks = sectionOf(await screen.findByRole("heading", { name: "Bank Account" }));
+    const banks = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     const hdfc = within(banks).getByRole("link", { name: /HDFC/ });
     expect(hdfc).toHaveTextContent("HDFC5,000.00");
   });
 
   it("closed accounts show only after Load more", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
-    await screen.findByRole("heading", { name: "Bank Account" });
+    await screen.findByRole("heading", { name: "Cash" });
     expect(screen.queryByRole("link", { name: /Old Savings/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(screen.getByRole("link", { name: /Old Savings/ })).toHaveTextContent("closed");
@@ -63,16 +60,16 @@ describe("the Accounts page", () => {
     const [first] = view.kinds as [AccountsView["kinds"][number]];
     const closedOnly = {
       ...first,
-      name: "Prepaid Wallet",
-      type: "assets.wallet" as const,
+      name: "Credit",
+      type: "liabilities.cards" as const,
       all_closed: true,
       cards: [card({ name: "Paytm", closed: true })],
     };
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, { ...view, kinds: [closedOnly] }] });
     await screen.findByRole("button", { name: "Load more" });
-    expect(screen.queryByRole("heading", { name: "Prepaid Wallet" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Credit" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(screen.getByRole("heading", { name: "Prepaid Wallet" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Credit" })).toBeInTheDocument();
   });
 
   it("pinned accounts come first, with no total and no add card", async () => {
@@ -88,7 +85,7 @@ describe("the Accounts page", () => {
 
   it("has one add line, after the lists and not by the title, that opens the form with no type chosen", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
-    await screen.findByRole("heading", { name: "Bank Account" });
+    await screen.findByRole("heading", { name: "Cash" });
     const adds = screen.getAllByRole("link", { name: /^Add/ });
     expect(adds).toHaveLength(1);
     expect(adds[0]).toHaveAccessibleName("Add account");

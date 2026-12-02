@@ -21,7 +21,7 @@ def test_create_account(client: TestClient, root_accounts: dict[str, str]):
     data = response.json()
     assert data["name"] == "checking"
     assert data["details"] == "main account"
-    assert data["type"] == "assets.bank"
+    assert data["type"] == "assets.cash"
     assert data["balance"] == "100.50"
     assert "id" in data
 
@@ -79,8 +79,8 @@ def test_list_accounts(client: TestClient, account: dict, other_account: dict):
     response = client.get("/api/accounts/")
     assert response.status_code == 200
     data = response.json()
-    # 5 root accounts + 2 created by fixtures
-    assert len(data) == 7
+    # 5 root accounts, the Cash and Credit parents, and 2 created by fixtures
+    assert len(data) == 9
     aids = {item["id"] for item in data}
     assert account["id"] in aids
     assert other_account["id"] in aids
@@ -104,12 +104,12 @@ def test_filter_accounts_by_invalid_type(client: TestClient):
 
 
 def test_list_accounts_empty(client: TestClient):
-    # Empty books list the 5 system root accounts
+    # Empty books list the 5 system root accounts and the parents of the two types
     response = client.get("/api/accounts/")
     assert response.status_code == 200
     data = response.json()
     names = {item["name"] for item in data}
-    assert names == {"Assets", "Expenses", "Equity", "Income", "Liabilities"}
+    assert names == {"Assets", "Expenses", "Equity", "Income", "Liabilities", "Cash", "Credit"}
 
 
 def test_update_account_metadata(client: TestClient, account: dict):
@@ -191,7 +191,7 @@ def test_system_root_modifications_fail(client: TestClient, root_accounts: dict[
 def test_root_accounts_are_provisioned_once(client: TestClient):
     first = client.get("/api/accounts/").json()
     second = client.get("/api/accounts/").json()
-    assert len(first) == len(second) == 5
+    assert len(first) == len(second) == 7
     assert {a["id"] for a in first} == {a["id"] for a in second}
 
 
@@ -296,6 +296,6 @@ def test_saving_an_account_unchanged_records_nothing(client, root_accounts, acco
 
 
 def test_every_new_account_is_in_the_budget_whatever_was_asked(client: TestClient):
-    asked = post_account(client, {"name": "Old SBI", "type": "assets.bank", "on_budget": False}).json()
-    assert asked["type"] == "assets.bank"
+    asked = post_account(client, {"name": "Old SBI", "type": "assets.cash", "on_budget": False}).json()
+    assert asked["type"] == "assets.cash"
     assert "on_budget" not in asked, "there is no flag left to read"

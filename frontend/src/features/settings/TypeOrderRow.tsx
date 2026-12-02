@@ -1,4 +1,4 @@
-// The order of the four account types: the Accounts page's rows, the pickers' headings and the assistants' list follow
+// The order of the account types (Cash, Credit): the Accounts page's rows, the pickers' headings and the assistants' list follow
 // it. Each move saves at once; a refusal shows the server's words and the order stays as it was.
 import { messageOf } from "../../api/messages";
 import { useProfile } from "../../app/currency";
@@ -8,13 +8,11 @@ import { useUpdateProfile } from "./queries";
 import { SettingRow } from "./SettingRow";
 import styles from "./Settings.module.css";
 
-type TypeKey = "assets.bank" | "assets.cash" | "liabilities.cards" | "assets.wallet";
+type TypeKey = "assets.cash" | "liabilities.cards";
 
 const NAMES: Record<TypeKey, string> = {
-  "assets.bank": "Bank Account",
   "assets.cash": "Cash",
-  "liabilities.cards": "Credit Card",
-  "assets.wallet": "Prepaid Wallet",
+  "liabilities.cards": "Credit",
 };
 
 /** The order with the type at `index` moved one place up (`step` -1) or down (`step` 1). */

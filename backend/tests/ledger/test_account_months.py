@@ -32,7 +32,7 @@ def entry(client, debit, credit, amount, on, payee, **line):
 def history(client, account, expense_account, income_account):
     """Checking across three months, a transfer to another account of the person's, a line posted a few days after its
     date, and an entry dated ahead."""
-    wallet = post_account(client, {"name": "Paytm", "type": "assets.wallet"}).json()
+    wallet = post_account(client, {"name": "Paytm", "type": "assets.cash"}).json()
     entry(client, account, income_account, "1000", "2026-09-15", "September pay")
     entry(client, account, income_account, "500", "2026-10-05", "October pay")
     entry(client, expense_account, account, "200", "2026-10-20", "Groceries")

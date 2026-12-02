@@ -116,7 +116,7 @@ def test_saving_a_split_does_not_ask_more_as_it_gets_longer(client, root_account
     """Checking each posting's account used to cost two queries per row."""
     grow(client, root_accounts, accounts=14, transactions=0)
     accounts = client.get("/api/accounts/").json()
-    assets = [a["id"] for a in accounts if a.get("type") == "assets.bank"]
+    assets = [a["id"] for a in accounts if a.get("type") == "assets.cash"]
     expenses = [c["id"] for c in client.get("/api/categories/").json()]
 
     def save(rows: int):
@@ -380,7 +380,7 @@ def test_making_or_changing_an_account_does_not_read_once_per_account(client, ro
         assert made.status_code == 201, made.text
         return {
             "making an account": _selects(
-                session, client, "POST", "/api/accounts/", json={"name": label, "type": "assets.bank"}
+                session, client, "POST", "/api/accounts/", json={"name": label, "type": "assets.cash"}
             ),
             "changing an account": _selects(
                 session, client, "PATCH", f"/api/accounts/{made.json()['id']}", json={"name": f"Renamed {label}"}

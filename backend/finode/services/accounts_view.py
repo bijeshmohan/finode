@@ -1,4 +1,4 @@
-"""What the Accounts page and an account's own page show: the four types as rows of cards, each card's quiet line,
+"""What the Accounts page and an account's own page show: the account types as rows of cards, each card's quiet line,
 and an account's balance, bill, coming-up entries and register. The finode app's views
 (/api/views/accounts) read from here."""
 
@@ -24,7 +24,7 @@ STALE_DAYS = 30
 
 @dataclass
 class Kind:
-    """One row of cards on the Accounts page: one of the four types (Bank Account, Cash...) and its accounts."""
+    """One row of cards on the Accounts page: one of the types (Cash, Credit) and its accounts."""
 
     name: str
     root: str  # Assets or Liabilities: a liability reads "owed"
@@ -72,8 +72,8 @@ def load(accounts: AccountService, account_id: UUID) -> tuple[list[Node], Node]:
 
 def kinds(roots: list[Node], order: list[str] | None = None) -> list[Kind]:
     """The accounts as the page lists them: a row per type in the person's order (an empty one too), its total what
-    its accounts hold (or, for Credit Card, owe)."""
-    typed = [n for r in roots for n in r.children if n.account.type in TYPE_KEYS]
+    its accounts hold (or, for Credit, owe)."""
+    typed = [n for r in roots for n in r.walk() if n.account.type in TYPE_KEYS]
     rows = []
     for key in order or list(TYPE_KEYS):
         items = [n for n in typed if n.account.type == key]
@@ -122,7 +122,7 @@ class AccountsPage:
     notes: dict[UUID, CardNote]
     # Whether any account is closed: "Load more" then shows them.
     has_closed: bool
-    # The hero card: what the Bank, Cash and Prepaid Wallet accounts hold, and what is owed on the cards, apart (never
+    # The hero card: what the Cash accounts hold, and what is owed on the cards, apart (never
     # one net figure: finode counts cash flow, not worth).
     in_accounts: Decimal
     owed_on_cards: Decimal
@@ -146,7 +146,7 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
 
 
 def sub_line(node: Node, root: Node) -> str:
-    """What an account's page says under its name: the type it is (Bank Account, Credit Card...); for a root, what it
+    """What an account's page says under its name: the type it is (Cash, Credit); for a root or a type's parent, what it
     holds."""
     owed = root.account.name == "Liabilities"
     if node.account.type in TYPE_NAMES:
@@ -171,7 +171,7 @@ class AccountPage:
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown, whose entries are the ones listed.
     cycle: CardCycle | None
-    # A Bank Account, Cash or Prepaid Wallet: the month shown, whose entries are the ones listed.
+    # A Cash account: the month shown, whose entries are the ones listed.
     month: AccountMonth | None
     can_set_days: bool
     # The pin button in the header: an open account that holds entries; a group, a root or a closed account has none.
@@ -192,7 +192,7 @@ class AccountPage:
 
 
 # The accounts whose page shows a month at a time: money one holds (a card shows its billing cycles instead).
-MONTH_TYPES = ("assets.bank", "assets.cash", "assets.wallet")
+MONTH_TYPES = ("assets.cash",)
 
 
 def _month_span(month: date | None, today: date) -> tuple[date, date]:
@@ -212,7 +212,7 @@ def account_page(
 ) -> AccountPage:
     """An account's (or a group's) own page: its newest entries from `offset`, what is dated ahead, its bill. A card with
     its bill days shows one billing cycle (the one `cycle` falls in; the current one by default) and only its entries; a
-    Bank Account, Cash or Prepaid Wallet one month (the one `month` falls in; this one by default). LookupError for an account that is not the person's."""
+    Cash account one month (the one `month` falls in; this one by default). LookupError for an account that is not the person's."""
     roots, node = load(accounts, account_id)
     root = root_of(roots, node)
     bill = None
@@ -301,7 +301,7 @@ def account_page(
 @dataclass
 class AccountForm:
     """Where the account form starts: the account being edited (none for a new one), its type (or the one a new account
-    was opened for: a type's own "+ Add account"), and the four types in the person's order for a new account to pick."""
+    was opened for: a type's own "+ Add account"), and the account types in the person's order for a new account to pick."""
 
     node: Node | None
     type: str | None

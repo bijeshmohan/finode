@@ -21,9 +21,9 @@ def _tile_leads_the_header(page: Page, name: str, icon: str, sub: str) -> None:
 
 
 def test_account_page_leads_with_its_tile(signed_in_page: Page, api: Api):
-    account = api.post("/accounts/", name="HDFC Savings", type="assets.bank", balance="5000")
+    account = api.post("/accounts/", name="HDFC Savings", type="assets.cash", balance="5000")
     signed_in_page.goto(f"/accounts/{account['id']}")
-    _tile_leads_the_header(signed_in_page, "HDFC Savings", "landmark", "Bank Account")
+    _tile_leads_the_header(signed_in_page, "HDFC Savings", "banknote", "Cash")
 
 
 def test_category_page_leads_with_its_tile(signed_in_page: Page, api: Api):

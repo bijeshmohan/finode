@@ -33,7 +33,7 @@ class AccountDecl:
     name: str
     note: str | None = None
     line: int = 0
-    # Which of the four kinds an account under Assets or Liabilities is ("Bank Account"), from a `; kind:` label.
+    # Which kind an account under Assets or Liabilities is ("Cash"), from a `; kind:` label.
     kind: str | None = None
     # A category's icon ("shopping-cart"), from an `; icon:` label.
     icon: str | None = None

@@ -99,7 +99,11 @@ class BackupService:
 
     def export(self) -> dict:
         profile = self.pr.get_or_create()
-        accounts = self.accounts.ensure_roots()
+        every = self.accounts.ensure_roots()
+        # A type's parent (Assets › Cash) is finode's, not the person's: the file leaves it out and names each account's
+        # root as its parent, as files have since version 7; a restore puts the account back under its type's parent.
+        parents = {a.id: a.parent_id for a in every if a.system_key is not None}
+        accounts = [a for a in every if a.id not in parents]
         postings: dict[UUID, list] = {}
         for p in sorted(self.tr.all_postings(), key=lambda p: (p.side != PostingSide.DEBIT, p.created)):
             postings.setdefault(p.transaction_id, []).append(p)
@@ -118,7 +122,7 @@ class BackupService:
             accounts=[
                 BackupAccount(
                     id=a.id,
-                    parent_id=a.parent_id,
+                    parent_id=parents.get(a.parent_id, a.parent_id) if a.parent_id is not None else None,
                     name=a.name,
                     details=a.details,
                     closed_on=a.closed_on,
@@ -287,7 +291,11 @@ class BackupService:
     def can_restore(self) -> bool:
         """Only an empty ledger can be restored into: nothing recorded, no accounts of the user's own."""
         accounts = self.accounts.ensure_roots()
-        own = [a for a in accounts if a.parent_id is not None and not self.accounts.is_opening_balances(a, accounts)]
+        own = [
+            a
+            for a in accounts
+            if a.parent_id is not None and a.system_key is None and not self.accounts.is_opening_balances(a, accounts)
+        ]
         return (
             not own
             and not self.cr.list()
@@ -754,7 +762,9 @@ class BackupService:
             db.add(profile)
             self.accounts.reset_defaults()
 
-            roots = {a.name: a for a in self.accounts.ensure_roots() if a.parent_id is None}
+            every = self.accounts.ensure_roots()
+            roots = {a.name: a for a in every if a.parent_id is None}
+            type_parents = {a.system_key: a.id for a in every if a.system_key is not None}
             by_old = {a.id: a for a in file.accounts}
             ids: dict[UUID, UUID] = {}
             for a in file.accounts:
@@ -777,7 +787,8 @@ class BackupService:
                     AccountBase(
                         name=a.name,
                         details=a.details,
-                        parent_id=ids[a.parent_id],
+                        # an account of a type goes under that type's parent; the file names its root
+                        parent_id=type_parents[a.type] if a.type is not None else ids[a.parent_id],
                         statement_day=a.statement_day,
                         due_day=a.due_day,
                         bill_rounding=a.bill_rounding,
@@ -912,7 +923,7 @@ class BackupService:
             # become today's books by the same conversion a person's books went through (deciding what it cannot ask).
             db.flush()
             # An account the file kept outside the budget (a home loan, a fund, a property) tracked a worth: it is retired
-            # like an investment or a loan, never put in the budget as a Bank Account or a Credit Card.
+            # like an investment or a loan, never put in the budget as Cash or Credit.
             people = {a for c in file.contacts for a in (c.receivable_account, c.payable_account)}
             parents = {a.parent_id for a in file.accounts if a.parent_id is not None}
             groups = {

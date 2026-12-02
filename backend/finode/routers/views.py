@@ -430,7 +430,7 @@ def _pick_groups(groups: Iterable[tuple[str, list]]) -> list[PickGroupRead]:
 
 
 def _account_types() -> list[AccountTypeOption]:
-    """What a new account can be from the pickers' "＋ New": the four types, each with the root it sits under."""
+    """What a new account can be from the pickers' "＋ New": the account types, each with the root it sits under."""
     return [
         AccountTypeOption(key=cast(AccountType, key), name=TYPE_NAMES[key], icon=TYPE_ICONS[key], root=TYPE_ROOTS[key])
         for key in TYPE_KEYS
@@ -496,8 +496,8 @@ def register_read(row: RegisterRow) -> RegisterRowRead:
 
 @router.get("/accounts", response_model=AccountsView)
 def accounts_view(accounts: Accounts):
-    """The Accounts page: the pinned accounts, and a row of cards per type (Bank Account, Cash, Credit Card, Prepaid
-    Wallet, in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for
+    """The Accounts page: the pinned accounts, and a row of cards per type (Cash, Credit,
+    in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for
     a month). Closed accounts are listed too, marked, for "Load more"."""
     page = accounts_page(accounts, local_today())
     return AccountsView(
@@ -527,7 +527,7 @@ def account_view(
     """An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
-    statement date) falls in, the current one for anything else. A Bank Account, Cash or Prepaid Wallet shows one month
+    statement date) falls in, the current one for anything else. A Cash account shows one month
     (`month`, `YYYY-MM`; this month for anything else or later)."""
     try:
         when = date.fromisoformat(cycle) if cycle else None

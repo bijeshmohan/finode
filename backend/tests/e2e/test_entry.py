@@ -31,11 +31,11 @@ def offered(page: Page, title: str) -> list[str]:
 def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    assert (offered(page, "Paid from"), offered(page, "Spent on")) == (["Bank Account", "Credit Card"], ["Expenses"])
+    assert (offered(page, "Paid from"), offered(page, "Spent on")) == (["Cash", "Credit"], ["Expenses"])
     page.get_by_role("button", name="Income", exact=True).click()
-    assert (offered(page, "Earned from"), offered(page, "Paid into")) == (["Income"], ["Bank Account", "Credit Card"])
+    assert (offered(page, "Earned from"), offered(page, "Paid into")) == (["Income"], ["Cash", "Credit"])
     page.get_by_role("button", name="Transfer", exact=True).click()
-    assert offered(page, "From") == ["Bank Account", "Credit Card"]
+    assert offered(page, "From") == ["Cash", "Credit"]
     page.get_by_role("button", name="Transfer", exact=True).click()  # tapping the selected kind again selects nothing
     expect(page.locator("[aria-pressed=true]", has_text="Transfer")).to_have_count(0)
     assert len(offered(page, "From")) == 5, "no kind offers every account"

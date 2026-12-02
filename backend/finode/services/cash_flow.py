@@ -1,5 +1,5 @@
-"""Converting a person's books to cash flow: every account they keep is one of the four types and part of the budget,
-and investment and loan accounts become categories.
+"""Converting a person's books to cash flow: every account they keep is one of the account types (Cash, Credit), sits
+under that type's own parent account and is part of the budget, and investment and loan accounts become categories.
 
 `plan` works out everything and changes nothing; `apply` carries a plan out in one go. Its one caller is the restore of
 a backup made before the four types: the file's accounts are written as they were, with the built-in groups' keys
@@ -33,7 +33,7 @@ from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.cash_flow import AccountMove, ConversionPlan, ConversionResult, EntryChange
 from ..schemas.category import CategoryRead
 from .account import AccountService
-from .account_types import RETIRED_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
+from .account_types import RETIRED_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, current_key, type_key
 from .category import CategoryService
 
 LOAN_INCOME = "Borrowed"
@@ -52,6 +52,7 @@ class ConversionRefused(ValueError): ...
 @dataclass
 class _Work:
     roots: dict[str, UUID]
+    type_parents: dict[str, UUID] = field(default_factory=dict)  # each type's own parent account, by key
     places: list[tuple[UUID, str, str]] = field(default_factory=list)  # account, type key, name
     retargets: list[tuple[UUID, Target, CategoryRef | None]] = field(default_factory=list)
     deletes: list[UUID] = field(default_factory=list)
@@ -90,7 +91,10 @@ class CashFlowConversion:
         accounts = self.ar.list()
         by_id = {a.id: a for a in accounts}
         roots = {a.name: a.id for a in accounts if a.parent_id is None}
+        # Each type's own parent (Assets › Cash): finode's, never converted; a kept account of the type goes under it.
+        type_parents = {a.system_key: a.id for a in accounts if a.system_key in TYPE_KEYS}
         contacts = self.ar.contact_account_ids()
+        skip = contacts | frozenset(type_parents.values())  # contacts and the type parents are not groups or leaves
         children: dict[UUID, builtins.list[Account]] = defaultdict(builtins.list)
         for a in accounts:
             if a.parent_id is not None:
@@ -127,7 +131,7 @@ class CashFlowConversion:
             a
             for a in accounts
             if a.parent_id in holding_roots
-            and a.id not in contacts
+            and a.id not in skip
             and a.id not in retired
             and (a.id in keys or a.id in group_ids or children[a.id])
         ]
@@ -136,14 +140,14 @@ class CashFlowConversion:
             a
             for a in accounts
             if a.parent_id is not None
-            and a.id not in contacts
+            and a.id not in skip
             and a.id not in retired
             and a.id not in group_ids
             and root_name(a) in ("Assets", "Liabilities")
         ]
         kept = {a.id for a in leaves}
 
-        work = _Work(roots=roots)
+        work = _Work(roots=roots, type_parents=type_parents)
         plan = ConversionPlan()
 
         # Where each kept account goes: straight under its root, with its type; a name already taken under the root
@@ -151,15 +155,15 @@ class CashFlowConversion:
         taken: dict[str, set[str]] = defaultdict(set)
         for a in leaves:
             parent = by_id[a.parent_id] if a.parent_id else None
-            chosen = types.get(a.id) or (types.get(a.parent_id) if a.parent_id else None)
+            chosen = current_key(types.get(a.id) or (types.get(a.parent_id) if a.parent_id else None))
             if chosen is not None and (chosen not in TYPE_KEYS or TYPE_ROOTS[chosen] != root_name(a)):
                 raise ValueError(f"'{path(a)}' cannot be a {TYPE_NAMES.get(chosen, chosen)}!")
-            here = keys.get(a.parent_id) if a.parent_id else None
+            here = current_key(keys.get(a.parent_id)) if a.parent_id else None
             key = chosen or (here if here in TYPE_KEYS else None) or type_key(a)
             if key is None:
                 plan.undecided_accounts.append(path(a))
                 continue
-            if a.parent_id == roots.get(root_name(a)) and a.type == key:
+            if a.parent_id == type_parents.get(key) and a.type == key:
                 taken[root_name(a)].add(a.name.casefold())
                 continue  # already where it belongs
             name = a.name
@@ -167,7 +171,9 @@ class CashFlowConversion:
                 name = f"{a.name} ({parent.name if parent else root_name(a)})"[:NAME_LIMIT]
             taken[root_name(a)].add(name.casefold())
             work.places.append((a.id, key, name))
-            plan.moved.append(AccountMove(account_id=a.id, path=path(a), becomes=f"{root_name(a)}:{name}"))
+            plan.moved.append(
+                AccountMove(account_id=a.id, path=path(a), becomes=f"{root_name(a)}:{TYPE_NAMES[key]}:{name}")
+            )
 
         # Categories: found by name and kind among the top-level ones (open or closed) before one is made.
         categories = {c.id: c for c in self.categories.list(include_closed=True)}
@@ -310,7 +316,7 @@ class CashFlowConversion:
         if plan.undecided_accounts:
             raise ConversionRefused(
                 f"These accounts have no type: {', '.join(plan.undecided_accounts)}. Restore a newer backup, or give "
-                "them a type in the file (move each under Bank Accounts, Cash or Credit Cards) and restore again."
+                "them a type in the file (move each under Cash or Credit) and restore again."
             )
         result = ConversionResult()
 
@@ -331,7 +337,7 @@ class CashFlowConversion:
             return made[ref]
 
         for account_id, key, name in work.places:
-            self.ar.place(account_id, work.roots[TYPE_ROOTS[key]], name, key)
+            self.ar.place(account_id, work.type_parents.get(key) or work.roots[TYPE_ROOTS[key]], name, key)
 
         targets = {"Expenses": work.roots["Expenses"], "Income": work.roots["Income"]}
         if any(target == "Opening Balances" for _, target, _ in work.retargets):

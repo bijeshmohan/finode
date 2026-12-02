@@ -350,7 +350,7 @@ def test_restoring_rebuilds_the_same_books_for_someone_else(client, rich):
 
 
 def test_the_order_of_the_types_survives_a_backup_and_an_older_file_starts_in_the_starting_order(client, rich):
-    mine = ["assets.wallet", "liabilities.cards", "assets.cash", "assets.bank"]
+    mine = ["liabilities.cards", "assets.cash"]
     assert client.patch("/api/profile/", json={"account_type_order": mine}).status_code == 200
     doc = client.get("/api/backup").json()
     assert doc["profile"]["account_type_order"] == mine
@@ -359,7 +359,7 @@ def test_the_order_of_the_types_survives_a_backup_and_an_older_file_starts_in_th
     try:
         for user, file, expected in (
             (OTHER, doc, mine),
-            (THIRD, older, ["assets.bank", "assets.cash", "liabilities.cards", "assets.wallet"]),
+            (THIRD, older, ["assets.cash", "liabilities.cards"]),
         ):
             as_user(user)
             done = client.post("/api/restore", files={"file": ("b.json", json.dumps(file), "application/json")})

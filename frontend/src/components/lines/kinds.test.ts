@@ -9,7 +9,7 @@ const titles = (kind: Parameters<typeof offered>[0], side: "credit" | "debit") =
 describe("what each kind offers", () => {
   it("an expense is paid from accounts and spent on categories", () => {
     expect([KINDS.expense.credit.title, KINDS.expense.debit.title]).toEqual(["Paid from", "Spent on"]);
-    expect(titles("expense", "credit")).toEqual(["Bank Account", "Credit Card"]);
+    expect(titles("expense", "credit")).toEqual(["Cash", "Credit"]);
     expect(titles("expense", "debit")).toEqual(["Expenses"]);
   });
 
@@ -21,7 +21,7 @@ describe("what each kind offers", () => {
   });
 
   it("a transfer moves between accounts and people; other offers everything", () => {
-    expect(titles("transfer", "debit")).toEqual(["Bank Account", "Credit Card", "People"]);
+    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "People"]);
     expect(titles("other", "credit")).toEqual(groups.map((g) => g.title));
   });
 

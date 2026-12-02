@@ -222,6 +222,10 @@ class TransactionService:
                 )
             if account.closed_on is not None and account.id not in keep_closed:
                 raise InvalidPostingAccountError(f"account '{account.name}' is closed: reopen it to use it!")
+            if account.system_key is not None:
+                raise InvalidPostingAccountError(
+                    f"cannot post to '{account.name}': it holds your {account.name} accounts, pick one of them!"
+                )
             if account.id in has_children:
                 raise InvalidPostingAccountError(
                     f"cannot post to account '{account.name}' because it is a group of accounts!"

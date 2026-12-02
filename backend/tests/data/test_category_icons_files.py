@@ -16,7 +16,7 @@ def _icons(client):
 
 
 def test_export_writes_icons_and_import_reads_them(client):
-    hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.bank", "balance": "100"}).json()
+    hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "100"}).json()
     food = client.post("/api/categories/", json={"name": "Groceries", "kind": "spending", "icon": "shopping-cart"})
     body = {"postings": [leg(food.json(), "debit", "40"), leg(hdfc, "credit", "40")]}
     assert client.post("/api/transactions/", json=body).status_code == 201
@@ -65,14 +65,14 @@ def test_kind_and_icon_labels_do_not_mix(client):
     )
     done = _import(client, text)
     assert done.status_code == 200, done.text
-    assert {a["name"]: a["type"] for a in client.get("/api/accounts/").json() if a["type"]} == {"HDFC": "assets.bank"}
+    assert {a["name"]: a["type"] for a in client.get("/api/accounts/").json() if a["type"]} == {"HDFC": "assets.cash"}
     assert _icons(client)["Fuel"] == "fuel"
 
 
 def test_books_with_uncategorised_export_and_import_again(client, root_accounts):
     """The built-in Uncategorised's mark is not a category icon a file can give: the export leaves it out, and a file
     that still has it (an export from before this fix) imports with the generic tag."""
-    hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.bank", "balance": "100"}).json()
+    hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "100"}).json()
     body = {"postings": [leg({"id": root_accounts["Expenses"]}, "debit", "40"), leg(hdfc, "credit", "40")]}
     assert client.post("/api/transactions/", json=body).status_code == 201
     text = client.get("/api/export", params={"format": "ledger"}).text

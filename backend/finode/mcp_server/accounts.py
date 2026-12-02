@@ -38,7 +38,8 @@ class Entry:
 
     @property
     def postable(self) -> bool:
-        return not self.is_root and not self.has_children
+        """Not a root and not a type's own parent (Assets:Cash), which only holds accounts."""
+        return not self.is_root and not self.has_children and self.account.system_key is None
 
 
 class AccountIndex:

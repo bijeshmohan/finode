@@ -208,7 +208,7 @@ class PickGroupRead(BaseModel):
 
 
 class AccountTypeOption(BaseModel):
-    """What a new account made from the Add screen's "New account" sheet can be: one of the four types."""
+    """What a new account made from the Add screen's "New account" sheet can be: one of the account types."""
 
     key: AccountType
     name: str
@@ -283,7 +283,7 @@ class AccountCard(BaseModel):
 
 
 class KindRow(BaseModel):
-    """One row of cards on the Accounts page: one of the four types and its accounts."""
+    """One row of cards on the Accounts page: one of the account types and its accounts."""
 
     name: str
     type: AccountType
@@ -297,7 +297,7 @@ class KindRow(BaseModel):
 
 
 class AccountsView(BaseModel):
-    # The hero card: what the Bank, Cash and Prepaid Wallet accounts hold, and what is owed on the cards, apart.
+    # The hero card: what the Cash accounts hold, and what is owed on the cards, apart.
     in_accounts: Decimal
     owed_on_cards: Decimal
     pinned: list[AccountCard]
@@ -344,7 +344,7 @@ class AccountView(BaseModel):
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown (`?cycle=`), whose entries are the ones listed.
     cycle: CardCycle | None
-    # A Bank Account, Cash or Prepaid Wallet: the month shown (`?month=`), whose entries are the ones listed.
+    # A Cash account: the month shown (`?month=`), whose entries are the ones listed.
     month: AccountMonth | None
     # Something left to pay, due within cards.DUE_SOON_DAYS (not yet overdue): the due line turns amber.
     bill_soon: bool
@@ -421,7 +421,7 @@ class CategoryView(BaseModel):
 
 
 class AccountTypeChoice(BaseModel):
-    """One of the four types a new account can be (the form's switcher)."""
+    """One of the account types a new account can be (the form's switcher)."""
 
     key: AccountType
     name: str
@@ -514,7 +514,7 @@ class BudgetMoveView(BaseModel):
 
 class TodoBill(BaseModel):
     account_id: UUID
-    # The card's own name: "Visa" for Liabilities:Credit Card:Visa.
+    # The card's own name: "Visa" for Liabilities:Credit:Visa.
     name: str
     bill: Decimal
     due_date: Date

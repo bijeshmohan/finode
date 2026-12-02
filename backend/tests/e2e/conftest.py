@@ -199,12 +199,14 @@ class Api:
                 }
                 made = self.post("/categories/", **send)
                 return {**made, "id": made["id"]}
-            # Before the four types an account went under a root or inside another account: it is now one of the
-            # types (straight under Assets: a Bank Account; Liabilities: a Credit Card; inside one: that one's type).
+            # Before the account types an account went under a root or inside another account: it is now of a type
+            # (straight under Assets: Cash; Liabilities: Credit; inside an account or a type's parent: that type).
             every = self.get("/accounts/")
-            types = {x["id"]: x["type"] for x in every if x.get("type")}
+            types = {
+                x["id"]: x.get("type") or x.get("system_key") for x in every if x.get("type") or x.get("system_key")
+            }
             if roots.get(parent) in ("Assets", "Liabilities") or parent in types:
-                key = types.get(parent) or ("assets.bank" if roots[parent] == "Assets" else "liabilities.cards")
+                key = types.get(parent) or ("assets.cash" if roots[parent] == "Assets" else "liabilities.cards")
                 body = {k: v for k, v in body.items() if k not in ("parent_id", "on_budget")} | {"type": key}
         response = self.request.post(f"/api{path}", data=body, headers=self.headers)
         assert response.ok, f"{path}: {response.status} {response.text()}"

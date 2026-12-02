@@ -29,7 +29,7 @@ class ReportService:
         period_start: date | None = None,
         period_end: date | None = None,
     ) -> SummaryRead:
-        """Cash on hand now (the four types' balances, cards taken off) plus income and expenses for a period.
+        """Cash on hand now (the account types' balances, cards taken off) plus income and expenses for a period.
 
         The period defaults to the current month so far.
         """

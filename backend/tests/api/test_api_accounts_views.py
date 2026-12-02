@@ -25,10 +25,10 @@ def tree(client, root_accounts, session):
         return made.json()["id"]
 
     ids = {"banks": roots["Assets"], "cards": roots["Liabilities"], "food": roots["Assets"]}
-    ids |= {"hdfc": make("HDFC", "assets.bank", balance="5000"), "old": make("Old Savings", "assets.bank")}
+    ids |= {"hdfc": make("HDFC", "assets.cash", balance="5000"), "old": make("Old Savings", "assets.cash")}
     ids["amex"] = make("Amex", "liabilities.cards", balance="300")
-    ids["groceries"] = make("Groceries", "assets.wallet")
-    ids["snacks"] = make("Snacks", "assets.wallet")
+    ids["groceries"] = make("Groceries", "assets.cash")
+    ids["snacks"] = make("Snacks", "assets.cash")
     ids["rent"] = make("Rent", "assets.cash")
     return ids
 
@@ -78,16 +78,14 @@ def test_the_accounts_page_view(client, session, tree):
     age(session, "Old Savings", "Snacks", days=40)
     seen = view(client)
     assert [(k["name"], k["type"]) for k in seen["kinds"]] == [
-        ("Bank Account", "assets.bank"),
         ("Cash", "assets.cash"),
-        ("Credit Card", "liabilities.cards"),
-        ("Prepaid Wallet", "assets.wallet"),
-    ], "the four types in their starting order"
+        ("Credit", "liabilities.cards"),
+    ], "the types in their starting order"
     banks = seen["kinds"][0]
-    assert (banks["total"], banks["owed"]) == ("4890.00", False)
+    assert (banks["total"], banks["owed"]) == ("5000.00", False), "moves between Cash accounts leave its total"
     assert "add_url" not in banks, "one add button by the page's title, the same for every type"
     assert "open_count" not in banks, "the list shows how many accounts a type holds"
-    assert seen["kinds"][2]["owed"] is True
+    assert seen["kinds"][1]["owed"] is True
     assert "net_worth" not in seen and "has_budget_accounts" not in seen
     cards = cards_of(seen)
     assert cards["Old Savings"]["note"] == {"kind": "empty", "on": None, "soon": False}
@@ -114,11 +112,12 @@ def test_pinned_never_holds_a_closed_account(client, tree):
     assert seen["has_closed"] is True and cards_of(seen)["Old Savings"]["closed"] is True
 
 
-def test_a_kind_whose_accounts_are_all_closed_says_so(client, tree):
-    for name in ("groceries", "snacks"):
-        assert client.post(f"/api/accounts/{tree[name]}/close").status_code == 200
-    wallets = next(k for k in view(client)["kinds"] if k["name"] == "Prepaid Wallet")
-    assert wallets["all_closed"] is True
+def test_a_kind_whose_accounts_are_all_closed_says_so(client, root_accounts):
+    post_account(client, {"name": "HDFC", "type": "assets.cash", "balance": "10"})
+    card = post_account(client, {"name": "Old card", "type": "liabilities.cards"}).json()
+    assert client.post(f"/api/accounts/{card['id']}/close").status_code == 200
+    kinds = {k["name"]: k for k in view(client)["kinds"]}
+    assert kinds["Credit"]["all_closed"] is True and kinds["Cash"]["all_closed"] is False
 
 
 def test_an_accounts_page_view(client, tree):
@@ -126,7 +125,7 @@ def test_an_accounts_page_view(client, tree):
     transfer(client, tree["rent"], tree["hdfc"], "30", local_today())
     transfer(client, tree["hdfc"], tree["rent"], "5", local_today() + timedelta(days=3))
     seen = view(client, f"/api/views/accounts/{tree['hdfc']}")
-    assert (seen["name"], seen["sub"], seen["balance"]) == ("HDFC", "Bank Account", "4930.00")
+    assert (seen["name"], seen["sub"], seen["balance"]) == ("HDFC", "Cash", "4930.00")
     assert seen["can_pin"] is True and seen["can_edit"] is True and seen["is_group"] is False
     assert seen["balance_after"] == "4925.00" and [u["amount"] for u in seen["upcoming"]] == ["5.00"]
     rows = seen["entries"]
@@ -162,8 +161,8 @@ def test_load_more_never_repeats_or_drops_an_entry(client, tree):
 def test_an_accounts_page_says_its_type(client, tree):
     """There are no type pages: an account's own page names its type under its name, and holds no accounts."""
     seen = view(client, f"/api/views/accounts/{tree['hdfc']}")
-    assert seen["sub"] == "Bank Account" and seen["is_group"] is False and "add_url" not in seen
-    assert view(client, f"/api/views/accounts/{tree['amex']}")["sub"] == "Credit Card"
+    assert seen["sub"] == "Cash" and seen["is_group"] is False and "add_url" not in seen
+    assert view(client, f"/api/views/accounts/{tree['amex']}")["sub"] == "Credit"
 
 
 def test_a_cards_bill_and_the_days_to_set(client, tree):
@@ -194,18 +193,16 @@ def test_a_new_account_form_by_type(client, tree):
     blank = form(client)
     assert blank["editing"] is False and blank["type"] is None
     assert [(t["key"], t["name"]) for t in blank["types"]] == [
-        ("assets.bank", "Bank Account"),
         ("assets.cash", "Cash"),
-        ("liabilities.cards", "Credit Card"),
-        ("assets.wallet", "Prepaid Wallet"),
+        ("liabilities.cards", "Credit"),
     ]
     assert form(client, type="liabilities.cards")["type"] == "liabilities.cards"
-    assert form(client, type="liabilities.loans")["type"] is None, "only the four"
+    assert form(client, type="liabilities.loans")["type"] is None, "only the types"
 
 
 def test_an_edit_form(client, tree):
     hdfc = form(client, account_id=tree["hdfc"])
-    assert (hdfc["editing"], hdfc["name"], hdfc["balance"], hdfc["type"]) == (True, "HDFC", "5000.00", "assets.bank")
+    assert (hdfc["editing"], hdfc["name"], hdfc["balance"], hdfc["type"]) == (True, "HDFC", "5000.00", "assets.cash")
     assert hdfc["types"] == [], "an account keeps its type"
     assert client.get("/api/views/account-form", params={"account_id": tree["banks"]}).status_code == 404
 

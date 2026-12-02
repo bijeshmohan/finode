@@ -112,7 +112,7 @@ def root_accounts(client: TestClient) -> dict[str, str]:
 def account(client: TestClient, root_accounts: dict[str, str]) -> dict:
     response = post_account(
         client,
-        {"name": "checking", "details": None, "type": "assets.bank"},
+        {"name": "checking", "details": None, "type": "assets.cash"},
     )
     assert response.status_code == 201
     return response.json()
@@ -122,7 +122,7 @@ def account(client: TestClient, root_accounts: dict[str, str]) -> dict:
 def other_account(client: TestClient, root_accounts: dict[str, str]) -> dict:
     response = post_account(
         client,
-        {"name": "savings", "details": None, "type": "assets.bank"},
+        {"name": "savings", "details": None, "type": "assets.cash"},
     )
     assert response.status_code == 201
     return response.json()

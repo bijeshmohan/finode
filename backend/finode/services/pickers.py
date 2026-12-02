@@ -31,7 +31,7 @@ PickGroups = list[tuple[str, list[PickOption]]]
 def posting_groups(
     roots: list[Node], keep: Collection[UUID] = frozenset(), order: list[str] | None = None
 ) -> PickGroups:
-    """Accounts that transactions may post to: a group per type in the person's `order` (Bank Account, Cash...),
+    """Accounts that transactions may post to: a group per type in the person's `order` (Cash, Credit),
     then what else can be posted to by its root (Equity's Opening Balances). Closed accounts are left out, except those
     in `keep` (what an entry being edited already uses)."""
     groups: PickGroups = []
@@ -48,7 +48,7 @@ def posting_groups(
             icon=type_icon(n.account),
         )
 
-    typed = [n for r in roots for n in r.children if n.account.type in TYPE_KEYS and shown(n)]
+    typed = [n for r in roots for n in r.walk() if n.account.type in TYPE_KEYS and shown(n)]
     for key in order or list(TYPE_KEYS):
         options = [option(n) for n in typed if n.account.type == key]
         if options:

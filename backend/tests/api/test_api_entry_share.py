@@ -138,13 +138,11 @@ def test_split_with_a_person_starts_ticked(client, root_accounts):
     assert form_view(client)["mode"] == "simple"
 
 
-def test_a_new_account_from_the_pickers_is_one_of_the_four_types(client):
+def test_a_new_account_from_the_pickers_is_one_of_the_types(client):
     seen = form_view(client)
     assert [(t["key"], t["name"], t["root"]) for t in seen["account_types"]] == [
-        ("assets.bank", "Bank Account", "Assets"),
         ("assets.cash", "Cash", "Assets"),
-        ("liabilities.cards", "Credit Card", "Liabilities"),
-        ("assets.wallet", "Prepaid Wallet", "Assets"),
+        ("liabilities.cards", "Credit", "Liabilities"),
     ]
     assert "category_parents" not in form_view(client), "categories are flat: a new one goes nowhere in particular"
 

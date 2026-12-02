@@ -61,11 +61,11 @@ async def test_overview_and_accounts(session, books, secret):
         assert "net_worth" not in overview
         accounts = await call(c, "list_accounts")
         paths = {a["path"]: a for a in accounts["accounts"]}
-        assert paths["Assets:HDFC"]["balance"] == "10000.00"
-        assert "Assets:Bank Account" not in paths, "the type is the account's kind, not an account"
-        assert paths["Assets:HDFC"]["account_kind"] == "Bank Account"
+        assert paths["Assets:Cash:HDFC"]["balance"] == "10000.00"
+        assert paths["Assets:Cash"]["can_post"] is False, "a type's parent only holds accounts"
+        assert paths["Assets:Cash:HDFC"]["account_kind"] == "Cash"
         assert "Expenses:Food" not in paths, "categories are listed by list_categories, not here"
-        assert "holds" not in paths["Assets:HDFC"] and accounts["currency"] == "INR"
+        assert "holds" not in paths["Assets:Cash:HDFC"] and accounts["currency"] == "INR"
         only = await call(c, "list_accounts", type="Income")
         assert [a["path"] for a in only["accounts"]] == ["Income"]
 
@@ -80,10 +80,10 @@ async def test_record_by_short_names_and_read_it_back(session, client, books, se
         assert recorded["total"] == "450.00" and recorded["payee"] == "DMart"
         assert {(p["account"], p["side"]) for p in recorded["postings"]} == {
             ("Expenses:Groceries", "debit"),
-            ("Assets:HDFC", "credit"),
+            ("Assets:Cash:HDFC", "credit"),
         }
         assert recorded["created_via"] == "assistant (Claude)"
-        account = await call(c, "get_account", account="Assets:HDFC")
+        account = await call(c, "get_account", account="Assets:Cash:HDFC")
         assert account["balance"] == "9550.00" and account["recent"][0]["payee"] == "DMart"
 
     stored = client.get(f"/api/transactions/{recorded['id']}").json()
@@ -248,17 +248,15 @@ async def test_spending_breakdown(session, books, secret):
 
 async def test_create_account(session, client, books, secret):
     async with running_app(session), mcp_client(secret) as c:
-        created = (await call(c, "create_account", name="Savings", kind="Bank Account", opening_balance="10"))[
-            "created"
-        ]
+        created = (await call(c, "create_account", name="Savings", kind="Cash", opening_balance="10"))["created"]
         assert {k: v for k, v in created.items() if k != "id"} == {
-            "path": "Assets:Savings",
+            "path": "Assets:Cash:Savings",
             "balance": "10.00",
         }
         with pytest.raises(ToolFailed, match="already has an account named 'Savings'"):
-            await call(c, "create_account", name="savings", kind="Bank Account")
-        wallet = (await call(c, "create_account", name="Pluxee", kind="Prepaid Wallet"))["created"]
-        assert wallet["path"] == "Assets:Pluxee"
+            await call(c, "create_account", name="savings", kind="Cash")
+        card = (await call(c, "create_account", name="Pluxee", kind="Credit"))["created"]
+        assert card["path"] == "Liabilities:Credit:Pluxee"
         with pytest.raises(ToolFailed):
             await call(c, "create_account", name="Fund", kind="Investments")
 
@@ -300,7 +298,7 @@ async def test_assistants_can_list_create_and_stop_recurring_transactions(sessio
                 },
             )
         )["created"]
-        assert made["from"] == "Assets:Bank" and made["to"] == "Expenses:Rent" and made["next_due"] == "2999-01-01"
+        assert made["from"] == "Assets:Cash:Bank" and made["to"] == "Expenses:Rent" and made["next_due"] == "2999-01-01"
         assert made["tags"] == ["rent", "home"]
         listed = payload(await c.call_tool("list_recurring", {}))["recurring"]
         assert listed[0]["id"] == made["id"] and listed[0]["every"] == "monthly" and listed[0]["status"] == "active"
@@ -335,7 +333,7 @@ async def test_assistants_can_check_the_books(session, root_accounts, client):
         result = payload(await c.call_tool("check_books", {}))
         assert result["balanced"] and result["problems"] == []
         assert (result["currency"], result["total_debit"], result["total_credit"]) == ("INR", "250.00", "250.00")
-        assert {a["account"] for a in result["accounts"]} == {"Assets:Bank", "Equity:Opening Balances"}
+        assert {a["account"] for a in result["accounts"]} == {"Assets:Cash:Bank", "Equity:Opening Balances"}
         with pytest.raises(ToolFailed, match="YYYY-MM-DD"):
             payload(await c.call_tool("check_books", {"as_of": "yesterday"}))
 
@@ -347,7 +345,7 @@ async def test_assistants_can_read_and_plan_the_budget(session, root_accounts, c
     post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
         start = payload(await c.call_tool("get_budget", {}))
-        assert start["ready_to_assign"] == "1000.00" and start["budget_accounts"] == ["Assets:Bank"]
+        assert start["ready_to_assign"] == "1000.00" and start["budget_accounts"] == ["Assets:Cash:Bank"]
         assert [x["category"] for x in start["categories"]] == ["Food", "Rent"]
 
         after = payload(await c.call_tool("assign_to_category", {"category": "Food", "amount": "300"}))
@@ -412,7 +410,7 @@ async def test_the_budget_lists_a_credit_card_with_its_id(session, root_accounts
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="read")) as c:
         data = payload(await c.call_tool("get_budget", {}))
         [listed] = data["credit_cards"]
-        assert listed["card_id"] == card["id"] and listed["card"] == "Liabilities:Visa"
+        assert listed["card_id"] == card["id"] and listed["card"] == "Liabilities:Credit:Visa"
         assert (listed["to_pay"], listed["charged_this_month"]) == ("40.00", "40.00")
 
 
@@ -457,7 +455,7 @@ async def test_assistants_can_create_split_recurring_transactions_and_skip_one(s
         assert {p["account"] for p in listed["postings"]} == {
             "Expenses:Rent",
             "Expenses:Water",
-            "Assets:Bank",
+            "Assets:Cash:Bank",
         }
         with pytest.raises(ToolFailed, match="not both"):
             payload(
@@ -603,14 +601,14 @@ async def test_a_read_only_connection_refuses_the_new_tools(session, books):
 async def test_ids_and_account_facts_are_listed(session, books, secret):
     async with running_app(session), mcp_client(secret) as c:
         accounts = {a["path"]: a for a in (await call(c, "list_accounts"))["accounts"]}
-        hdfc = accounts["Assets:HDFC"]
-        assert hdfc["id"] == books["hdfc"]["id"] and hdfc["type"] == "Assets" and hdfc["account_kind"] == "Bank Account"
+        hdfc = accounts["Assets:Cash:HDFC"]
+        assert hdfc["id"] == books["hdfc"]["id"] and hdfc["type"] == "Assets" and hdfc["account_kind"] == "Cash"
         assert "details" in hdfc and "Expenses:Food" not in accounts
         by_id = await call(c, "get_account", account=hdfc["id"])
-        assert by_id["id"] == hdfc["id"] and by_id["path"] == "Assets:HDFC"
+        assert by_id["id"] == hdfc["id"] and by_id["path"] == "Assets:Cash:HDFC"
         made = await call(c, "record_transaction", amount="10", from_account=hdfc["id"], to_account="Groceries")
         assert made["recorded"]["postings"][0]["account_id"] in {hdfc["id"], books["groceries"]["id"]}
-        created = await call(c, "create_account", name="Amex", kind="Credit Card")
+        created = await call(c, "create_account", name="Amex", kind="Credit")
         assert created["created"]["id"]
 
 

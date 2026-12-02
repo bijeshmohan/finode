@@ -11,10 +11,8 @@ const NEW = "00000000-0000-4000-8000-0000000000n1";
 
 const PARENTS: Partial<EntryFormView> = {
   account_types: [
-    { key: "assets.bank", name: "Bank Account", icon: "landmark", root: "Assets" },
     { key: "assets.cash", name: "Cash", icon: "banknote", root: "Assets" },
-    { key: "liabilities.cards", name: "Credit Card", icon: "credit-card", root: "Liabilities" },
-    { key: "assets.wallet", name: "Prepaid Wallet", icon: "wallet", root: "Assets" },
+    { key: "liabilities.cards", name: "Credit", icon: "credit-card", root: "Liabilities" },
   ],
 };
 
@@ -95,18 +93,16 @@ describe("adding from the picker", () => {
         .getAllByRole("radio")
         .map((o) => [o.textContent, o.querySelector("svg")?.getAttribute("data-icon")]),
     ).toEqual([
-      ["Bank Account", "landmark"],
       ["Cash", "banknote"],
-      ["Credit Card", "credit-card"],
-      ["Prepaid Wallet", "wallet"],
+      ["Credit", "credit-card"],
     ]);
-    await userEvent.click(within(kind).getByRole("radio", { name: "Prepaid Wallet" }));
+    await userEvent.click(within(kind).getByRole("radio", { name: "Cash" }));
     await userEvent.type(within(sheet).getByLabelText("Name"), "Pluxee");
     await userEvent.type(within(sheet).getByLabelText(/Current balance/), "500");
     await userEvent.click(within(sheet).getByRole("button", { name: "Add account" }));
     expect(await sent(fetch, "/api/accounts/")).toMatchObject({
       name: "Pluxee",
-      type: "assets.wallet",
+      type: "assets.cash",
       balance: "500.00",
     });
   });

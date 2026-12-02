@@ -9,7 +9,7 @@ from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import OTHER, as_user, rich  # noqa: F401  # rich is a fixture
 
 
-def _old_shape(doc: dict, wallets_key: str | None = "assets.wallet") -> dict:
+def _old_shape(doc: dict, wallets_key: str | None = "assets.cash") -> dict:
     """The file as finode wrote it before: Investments with a fund outside the budget, a SIP into it, and a group
     holding a wallet: the Prepaid Wallet type's own account (`wallets_key`), or, with none, a group of the person's
     own."""
@@ -63,13 +63,13 @@ def test_a_file_from_before_the_four_types_restores_into_them(client, rich):
         names = {a["name"] for a in accounts}
         assert not names & {"Investments", "Axis Bluechip", "Wallets"}
         paytm = next(a for a in accounts if a["name"] == "Paytm")
-        roots = {a["id"]: a["name"] for a in accounts if a["parent_id"] is None}
-        assert paytm["type"] == "assets.wallet" and roots[paytm["parent_id"]] == "Assets", "straight under its root"
+        parents = {a["id"]: a["system_key"] for a in accounts if a["system_key"]}
+        assert paytm["type"] == "assets.cash" and parents[paytm["parent_id"]] == "assets.cash", "under Cash"
         assert all(
-            a["type"] and a["parent_id"] in roots
+            a["type"] and parents.get(a["parent_id"]) == a["type"]
             for a in accounts
-            if a["parent_id"] and not a["contact_account"] and a["name"] != "Opening Balances"
-        ), "every account kept is one of the four types, straight under its root"
+            if a["parent_id"] and not a["system_key"] and not a["contact_account"] and a["name"] != "Opening Balances"
+        ), "every account kept is of a type, under that type's parent"
         sip = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "SIP")
         categories = {c["id"]: c["name"] for c in client.get("/api/categories/").json()}
         assert {categories.get(p["category_id"]) for p in sip["postings"]} == {"Axis Bluechip", None}
@@ -83,7 +83,9 @@ def test_an_account_the_file_gives_no_type_is_refused(client, rich):
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(old), "application/json")})
         assert done.status_code == 400 and "These accounts have no type: Assets:Wallets:Paytm." in done.text
-        assert [a for a in client.get("/api/accounts/").json() if a["parent_id"]] == [], "nothing was restored"
+        assert [a for a in client.get("/api/accounts/").json() if a["parent_id"] and not a["system_key"]] == [], (
+            "nothing was restored"
+        )
     finally:
         as_user(TEST_USER_ID)
 
@@ -140,10 +142,10 @@ def _version_6(doc: dict) -> dict:
     roots = {a["name"]: a["id"] for a in old["accounts"] if a["parent_id"] is None}
     nodes: dict[str, str] = {}
     for key, name, root in (
-        ("assets.bank", "Bank Account", "Assets"),
+        ("assets.cash", "Bank Account", "Assets"),
         ("assets.cash", "Cash", "Assets"),
         ("liabilities.cards", "Credit Card", "Liabilities"),
-        ("assets.wallet", "Prepaid Wallet", "Assets"),
+        ("assets.cash", "Prepaid Wallet", "Assets"),
     ):
         nodes[key] = str(uuid4())
         old["accounts"].append({"id": nodes[key], "parent_id": roots[root], "name": name, "system_key": key})
@@ -173,10 +175,13 @@ def test_a_version_6_file_restores_flat(client, rich):
         assert done.status_code == 200, done.text
         accounts = client.get("/api/accounts/").json()
         roots = {a["id"] for a in accounts if a["parent_id"] is None}
-        assert all(a["parent_id"] in roots for a in accounts if a["parent_id"]), "straight under the roots"
+        parents = {a["id"] for a in accounts if a["system_key"]}
+        assert all(a["parent_id"] in (parents if a["type"] else roots) for a in accounts if a["parent_id"]), (
+            "a typed account under its type, anything else under its root"
+        )
         assert {a["name"]: a["type"] for a in accounts if a["type"]} == types
         assert {a["name"] for a in accounts if a["closed_on"]} == closed, "a closed account stays closed"
-        assert not {a["name"] for a in accounts} & {"Bank Account", "Cash", "Credit Card", "Prepaid Wallet"}
+        assert {a["name"] for a in accounts if a["system_key"]} == {"Cash", "Credit"}, "only finode's own parents"
         names = {c["name"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
         assert {"Groceries", "Dairy", "Stay"} <= names and "Travel" not in names
         assert client.get("/api/budget/").json()["ready_to_assign"] == ready
@@ -193,7 +198,9 @@ def test_a_version_7_file_with_an_untyped_account_is_refused(client, rich):
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
         assert done.status_code == 400 and "These accounts have no type: Assets:Loose." in done.text
-        assert [a for a in client.get("/api/accounts/").json() if a["parent_id"]] == [], "nothing was restored"
+        assert [a for a in client.get("/api/accounts/").json() if a["parent_id"] and not a["system_key"]] == [], (
+            "nothing was restored"
+        )
     finally:
         as_user(TEST_USER_ID)
 
@@ -203,16 +210,15 @@ def test_a_type_that_does_not_fit_its_root_is_refused(client, rich):
     roots = {a["name"]: a["id"] for a in doc["accounts"] if a["parent_id"] is None}
     doc["accounts"] += [
         {"id": str(uuid4()), "parent_id": roots["Assets"], "name": "Amex", "type": "liabilities.cards"},
-        {"id": str(uuid4()), "parent_id": roots["Equity"], "name": "Weird", "type": "assets.bank"},
+        {"id": str(uuid4()), "parent_id": roots["Equity"], "name": "Weird", "type": "assets.cash"},
     ]
     try:
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
         assert done.status_code == 400
-        assert (
-            "'Assets:Amex' cannot be a Credit Card" in done.text
-            and "'Equity:Weird' cannot be a Bank Account" in done.text
+        assert "'Assets:Amex' cannot be a Credit" in done.text and "'Equity:Weird' cannot be a Cash" in done.text
+        assert [a for a in client.get("/api/accounts/").json() if a["parent_id"] and not a["system_key"]] == [], (
+            "nothing was restored"
         )
-        assert [a for a in client.get("/api/accounts/").json() if a["parent_id"]] == [], "nothing was restored"
     finally:
         as_user(TEST_USER_ID)

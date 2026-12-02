@@ -42,7 +42,7 @@ def test_dry_run_reports_without_saving(client: TestClient):
     body = response.json()
     assert body["errors"] == [] and body["transactions"] == 3
     assert body["date_from"] == "2026-09-01" and body["date_to"] == "2026-09-30"
-    assert "Assets:Bank Account:HDFC" in body["new_accounts"]
+    assert "Assets:Cash:HDFC" in body["new_accounts"]
     assert client.get("/api/transactions/").json() == []
 
 
@@ -138,7 +138,7 @@ def test_export_formats_and_headers(client: TestClient):
     assert response.headers["content-disposition"].startswith('attachment; filename="finode-')
     assert response.headers["content-disposition"].endswith('.ledger"')
     text = response.text
-    assert "account Assets:HDFC  ; kind: Bank Account\n    note Salary account" in text
+    assert "account Assets:Cash:HDFC  ; kind: Cash\n    note Salary account" in text
     assert "2026-09-03 DMart\n    ; weekly groceries\n" in text
     assert "Expenses:Food" in text and "-1250.50" in text
 
@@ -155,7 +155,9 @@ def test_the_csv_keeps_every_decimal_the_currency_has(client: TestClient):
     client.patch("/api/profile/", json={"default_currency": "KWD"})
     _import(client, "2026-01-01 Souk\n    Expenses:Food  1.005\n    Assets:Bank Account:Bank\n")
     lines = client.get("/api/export", params={"format": "csv"}).text.splitlines()
-    assert "2026-01-01,Souk,,,Expenses:Food,Food,1.005," in lines and "2026-01-01,Souk,,,Assets:Bank,,,1.005" in lines
+    assert (
+        "2026-01-01,Souk,,,Expenses:Food,Food,1.005," in lines and "2026-01-01,Souk,,,Assets:Cash:Bank,,,1.005" in lines
+    )
 
 
 def test_csv_neutralises_spreadsheet_formulas(client: TestClient):
@@ -323,11 +325,11 @@ def test_imports_are_marked(client):
 )
 def test_an_account_outside_the_four_types_is_refused(client: TestClient, path):
     errors = _import(client, f"2026-01-01 x\n    {path}  5\n    Assets:Cash:Wallet\n").json()["detail"]["errors"]
-    assert any("Cash, Bank Account, Credit Card or Prepaid Wallet" in e for e in errors), errors
+    assert any("accounts go under Assets:Cash or Liabilities:Credit" in e for e in errors), errors
 
 
 def test_the_old_group_names_are_read_as_the_types(client: TestClient):
     text = "2026-01-01 x\n    Liabilities:Credit Cards:Amex  -5\n    Assets:Bank Accounts:HDFC  5\n"
     assert _import(client, text).status_code == 200
     paths = {a["name"]: a["type"] for a in client.get("/api/accounts/").json()}
-    assert (paths["Amex"], paths["HDFC"]) == ("liabilities.cards", "assets.bank")
+    assert (paths["Amex"], paths["HDFC"]) == ("liabilities.cards", "assets.cash")

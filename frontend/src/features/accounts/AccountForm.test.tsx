@@ -22,28 +22,23 @@ function open(path: string, answers: Answers) {
 }
 
 describe("the new account form", () => {
-  it("offers the four types and asks for a card's bill days only for a Credit Card", async () => {
+  it("offers the types and asks for a card's bill days only for Credit", async () => {
     open("/accounts/new", { [FORM]: [200, accountForm()] });
     const kinds = await screen.findByRole("radiogroup", { name: "Kind of account" });
-    expect(Array.from(kinds.querySelectorAll("button")).map((b) => b.textContent)).toEqual([
-      "Bank Account",
-      "Cash",
-      "Credit Card",
-      "Prepaid Wallet",
-    ]);
+    expect(Array.from(kinds.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Cash", "Credit"]);
     expect(screen.queryByRole("checkbox", { name: /Part of the budget/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Bank Account" }));
-    expect(screen.getByRole("radio", { name: "Bank Account" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("radio", { name: "Cash" }));
+    expect(screen.getByRole("radio", { name: "Cash" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByLabelText("Current balance")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Statement day/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Credit Card" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Credit" }));
     expect(screen.getByLabelText("Amount you owe now")).toBeInTheDocument();
     expect(screen.getByLabelText(/Statement day/)).toBeInTheDocument();
   });
 
   it("opened for a type, it starts on it", async () => {
-    open("/accounts/new?type=assets.wallet", { [FORM]: [200, accountForm({ type: "assets.wallet" })] });
-    expect(await screen.findByRole("radio", { name: "Prepaid Wallet" })).toHaveAttribute("aria-checked", "true");
+    open("/accounts/new?type=liabilities.cards", { [FORM]: [200, accountForm({ type: "liabilities.cards" })] });
+    expect(await screen.findByRole("radio", { name: "Credit" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("adds the account and opens it", async () => {
@@ -51,7 +46,7 @@ describe("the new account form", () => {
       [FORM]: [200, accountForm()],
       "/api/accounts/": [201, { id: NEW, name: "Amex" }],
     });
-    await userEvent.click(await screen.findByRole("radio", { name: "Credit Card" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Credit" }));
     await userEvent.type(screen.getByLabelText("Name"), "Amex");
     await userEvent.type(screen.getByLabelText(/Statement day/), "10");
     await userEvent.type(screen.getByLabelText(/Payment due day/), "28");
@@ -81,9 +76,9 @@ describe("the new account form", () => {
   it("a refusal shows the server's words", async () => {
     open("/accounts/new", {
       [FORM]: [200, accountForm()],
-      "/api/accounts/": [400, { detail: "'Bank Account' already has an account called 'HDFC'!" }],
+      "/api/accounts/": [400, { detail: "Assets already has an account called 'HDFC'!" }],
     });
-    await userEvent.click(await screen.findByRole("radio", { name: "Bank Account" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Cash" }));
     await userEvent.type(screen.getByLabelText("Name"), "HDFC");
     await userEvent.click(screen.getByRole("button", { name: "Add account" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("already has an account called 'HDFC'!");
@@ -95,7 +90,7 @@ describe("editing an account", () => {
     editing: true,
     name: "HDFC",
     balance: "5000.00",
-    type: "assets.bank",
+    type: "assets.cash",
     types: [],
   });
   const path = `/accounts/${ids.hdfc}/edit`;

@@ -1,4 +1,4 @@
-// The Accounts page: the pinned accounts, then a list per type (Bank Account, Cash, Credit Card, Prepaid Wallet, in
+// The Accounts page: the pinned accounts, then a list per type (Cash, Credit, in
 // the person's order), each under its heading with its total. Every account is part of the budget. Closed accounts wait
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
 // the form asks for its type (the owner's choice, 2026-11-28: an add line under every list was tapped by accident).

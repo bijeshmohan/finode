@@ -45,14 +45,15 @@ from .context import Services, services
 INSTRUCTIONS = """\
 finode is the user's personal double-entry ledger.
 
-- Accounts sit straight under Assets and Liabilities (and Equity's Opening Balances); spending and income post to
+- Accounts sit under their type: Assets:Cash (bank accounts, cash, wallets such as a meal card or FASTag) and
+  Liabilities:Credit (credit cards), plus Equity's Opening Balances; spending and income post to
   the single Expenses and Income accounts and are told apart by a budget category (Food, Rent, Salary: call
-  list_categories; categories are one flat list). Refer to an account by its path (Assets:HDFC) or just its name
+  list_categories; categories are one flat list). Refer to an account by its path (Assets:Cash:HDFC) or just its name
   when that is unique (HDFC); a category (Expenses:Food, or just Food) works wherever an account goes. Call
   list_accounts when unsure; never invent an account: ask the user, or create it with create_account if they agree.
-  Every account the user adds is one of four kinds, shown as account_kind: Bank Account, Cash, Prepaid Wallet
-  (a meal card, FASTag, a gift card) under Assets and Credit Card under Liabilities; the kind must be given when one
-  is created (never guess it: ask). All of them are part of the budget. Investments and loans are not accounts: a SIP, an EMI or a deposit is spending in a category, money
+  Every account the user adds is one of two kinds, shown as account_kind: Cash (a bank account, cash, a meal card,
+  FASTag, a gift card) or Credit (a credit card); the kind must be given when one is created (never guess it: ask).
+  Cash and Credit themselves only hold the user's accounts and are never posted to. All of them are part of the budget. Investments and loans are not accounts: a SIP, an EMI or a deposit is spending in a category, money
   borrowed into the bank is income under "Borrowed", and an investment sold is income under "Redeemed".
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.
@@ -311,8 +312,8 @@ def list_accounts(
     ] = False,
 ) -> dict[str, Any]:
     """Every account with its id, path, type, balance and what it is for (details). Top-level accounts show the total of everything inside.
-    An account the user added says which of the four kinds it is (account_kind: Bank Account, Cash, Credit Card or
-    Prepaid Wallet); every one of them is part of the budget."""
+    An account the user added says which kind it is (account_kind: Cash or Credit); every one of them is part of the
+    budget. Assets:Cash and Liabilities:Credit hold them and are never posted to."""
     with services() as s:
         index = _index(s)
         place = {key: i for i, key in enumerate(s.accounts.type_order())}
@@ -1031,9 +1032,9 @@ def delete_transaction(
 def create_account(
     name: Annotated[str, Field(max_length=40, description="The new account's own name, without ':'")],
     kind: Annotated[
-        Literal["Bank Account", "Cash", "Credit Card", "Prepaid Wallet"],
+        Literal["Cash", "Credit"],
         Field(
-            description="Which of the four kinds it is. Investments and loans are not accounts: record payments into them as spending in a category"
+            description="Cash for a bank account, cash or a prepaid wallet; Credit for a credit card. Investments and loans are not accounts: record payments into them as spending in a category"
         ),
     ],
     opening_balance: Annotated[
@@ -1052,15 +1053,26 @@ def create_account(
         Field(description="Cards and loans: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
     ] = None,
 ) -> dict[str, Any]:
-    """Add an account: a Bank Account, Cash, a Credit Card or a Prepaid Wallet; every account is part of the budget.
+    """Add an account of the kind Cash (a bank account, cash, a wallet) or Credit (a credit card); every account is
+    part of the budget.
     Check list_accounts first so you don't create a duplicate."""
     with services() as s:
         index = _index(s)
         key = next(k for k, n in TYPE_NAMES.items() if n == kind)
         root = next(e for e in index.entries.values() if e.is_root and e.account.name == TYPE_ROOTS[key])
+        parent = next(e for e in index.entries.values() if e.account.system_key == key)
         name = name.strip()
-        siblings = [e for e in index.entries.values() if e.account.parent_id == root.account.id]
-        twin = next((e for e in siblings if e.account.name.casefold() == name.casefold()), None)
+        # Names are unique under a root, whichever type holds them.
+        twin = next(
+            (
+                e
+                for e in index.entries.values()
+                if e.path.startswith(f"{root.path}:")
+                and e.account.system_key is None
+                and e.account.name.casefold() == name.casefold()
+            ),
+            None,
+        )
         if twin:
             raise ToolError(f"'{root.path}' already has an account named '{twin.account.name}': use {twin.path}!")
         created = s.accounts.create(
@@ -1077,7 +1089,7 @@ def create_account(
         return {
             "created": {
                 "id": str(created.id),
-                "path": f"{root.path}:{created.name}",
+                "path": f"{parent.path}:{created.name}",
                 "balance": text(created.balance),
             }
         }
@@ -1107,7 +1119,7 @@ def update_account(
     ] = None,
 ) -> dict[str, Any]:
     """Rename an account, change its note, pin it, or change a credit card's bill settings. It keeps its kind, its history
-    and its id. The four kinds themselves, the top-level accounts and Opening Balances cannot be changed. Tell the user
+    and its id. Cash and Credit themselves, the top-level accounts and Opening Balances cannot be changed. Tell the user
     what you are changing first."""
     with services() as s:
         index = _index(s)
@@ -1385,9 +1397,7 @@ def _budget(data: BudgetRead) -> dict[str, Any]:
             for line in data.lines
         ],
         **(
-            {
-                "note_accounts": "The user has no account yet: add a Bank Account, Cash, a Credit Card or a Prepaid Wallet."
-            }
+            {"note_accounts": "The user has no account yet: add a Cash or a Credit account."}
             if not data.budget_accounts
             else {}
         ),

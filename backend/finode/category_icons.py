@@ -148,7 +148,8 @@ SEVERAL = "layers"  # an entry spread over several categories
 TRANSFER = "arrow-left-right"  # money between accounts when none has a type
 PERSON = "user"  # a loan, a borrowing, a settlement with a person
 OPENING = "flag"  # an opening balance or an adjustment
-# The account types' own (services/account_types.TYPE_ICONS); the other two types' icons are in the Money group.
+# The account types' own (services/account_types.TYPE_ICONS); landmark and wallet, once types of their own, are in the
+# Money group.
 CASH = "banknote"
 CARD = "credit-card"
 SYSTEM: frozenset[str] = frozenset({UNCATEGORISED, SEVERAL, TRANSFER, PERSON, OPENING, CASH, CARD})
