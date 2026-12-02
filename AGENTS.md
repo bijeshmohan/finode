@@ -16,6 +16,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 | MCP server, tokens, OAuth, tools | `docs/developer/reference/assistants.md` |
 | Contacts, shared expenses, settlements | `docs/developer/reference/people.md` |
 | Features removed on purpose | `docs/developer/reference/removed.md` |
+| The agreed next model (account types as parents, Investment and Loan outside the budget, contacts inside it, net worth, linked contacts) | `docs/developer/budget-boundary.md` |
 | JSON API routes | `docs/developer/api.md` |
 | Architecture with diagrams, user guide | `docs/index.md` |
 
@@ -53,6 +54,8 @@ Python commands run in `backend/` (`cd backend`), npm commands in `frontend/`; `
 
 ## Ledger invariants (detail in `reference/ledger.md`)
 
+**Planned change (2026-12-02, agreed with the owner, not built):** four types Cash, Credit, Investment and Loan as parent accounts (root › type › account), the type decides the budget (Investment and Loan outside), a category on everything that crosses the boundary, contact accounts under `Contacts` inside the budget, and net worth at cost. It is built step by step from `docs/developer/budget-boundary.md`; **the invariants below hold until a step changes them**, and that step updates them.
+
 - Accounts sit **straight under** five per-user roots (`Assets`, `Liabilities`, `Equity`, `Income`, `Expenses`): root › account, nothing deeper, an account holds no accounts. **Every account a person adds is one of four types**, a column on the account (`accounts.type`; `services/account_types.py`: `assets.bank` Bank Account, `assets.cash` Cash, `liabilities.cards` Credit Card, `assets.wallet` Prepaid Wallet), and **is part of the budget because of it**: there is no budget flag, no account outside the budget, no group, no investment or loan account (cash flow, not net worth; a SIP or an EMI is spending in a category). **The person gives every account its type; finode never picks one**: whatever arrives untyped (an import, a restore, a migration) is refused and named. An account keeps its type, and names are unique per root. Roots and `Opening Balances` (the system equity account for opening balances and adjustments) cannot be renamed, moved or deleted; a person's "Due from"/"Due to" accounts are the only untyped ones under Assets/Liabilities.
 - A transaction has ≥ 2 postings, positive amounts, debits = credits, all accounts the user's own; no postings to roots except Expenses/Income (`GROUP_POSTING_ROOT_NAMES`); an account is never on both sides of one entry. Balances are derived from postings (up to `as_of`, today by default), never stored.
 - **Categories are not accounts** (`budget_categories`): spending and income post to the `Expenses` / `Income` root and the line carries `category_id`. Nothing can be created under Expenses or Income. **Categories are one flat list** (no groups or subcategories); a name is unique per kind. An older file's subcategories are flattened on the way in by `services/flatten.py`. **A category's icon comes only from the fixed set** (`backend/finode/category_icons.py` / `frontend/src/components/category-icons.json`, held equal by `backend/tests/guards/test_category_icon_set.py`); a new category must name one, and which icon a row leads with is the server's (`services/row_icon.py`).
@@ -77,6 +80,8 @@ Python commands run in `backend/` (`cd backend`), npm commands in `frontend/`; `
 - Behaviour that needs a real browser gets a test in `backend/tests/e2e/` (fixtures `page`, `signed_in_page`, `api`, `books`; `backend/tests/e2e/server.py` serves the built app and the API on one address, only Supabase stood in for; `scripts/browser-tests.sh` builds the app first). Browser tests run with reduced motion.
 
 ## Removed on purpose: do not bring back without the owner asking
+
+Coming back at the owner's request (2026-12-02, planned in `docs/developer/budget-boundary.md`): net worth, investment and loan accounts, accounts outside the budget, and type accounts (as fixed parents). They stay out until their step lands. Groups of one's own, sub-accounts a person makes and groups of categories stay removed.
 
 History, undo and Recently deleted · savings goals · budget targets and notes · the period lock · the Advanced switch · Build and Earn on the budget · search box and "Recently used" on Accounts · charts and colours on Categories · quick amounts on the Add screen · pre-filled accounts or categories (payee chips fill only the name) · ordering single accounts / Move up/down · per-person depth limits · multiple currencies, prices and conversions · net worth, accounts outside the budget, investment and loan accounts, groups of one's own · type accounts and sub-accounts · groups of categories (subcategories, a group's own budget and screen). Details: `reference/removed.md` and the reference pages.
 

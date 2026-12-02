@@ -12,6 +12,8 @@ Envelope budgeting on top of the ledger, the Budgets page, categories, Coming up
 
 ## Budget (envelope budgeting)
 
+> **Planned change (2026-12-02):** Investment and Loan accounts outside the budget, a category required on everything that crosses its boundary, and contact accounts inside it. Not built yet; this section describes finode as it is. See [the budget boundary](../budget-boundary.md).
+
 `services/budget.py` (`BudgetService`) gives every unit of money a job, YNAB-style, **on top of the ledger without changing it**. The only stored things are the plan (`budget_allocations`: user, month = first day, **category**, amount; unique per month and category) and the flag `accounts.on_budget` (asset or liability accounts holding a currency; new asset accounts holding a currency default to yes, a card is opted in; the migration switched on existing asset leaves). Everything else is derived on demand, so editing the ledger can never leave it stale:
 
 - *cash* = debits minus credits on the budget's accounts, **every account of the four types** (a Credit Card counts as money owed; `account_types.in_budget`), up to the month's last day, **and for the current month only up to today** (`BudgetService._compute` caps `through`; 2026-11-02: what is dated later this month is not in cash or in any category's activity until its day, so the sum agrees with every account page, and Ready to assign barely moves because a payment out of the budget also leaves its category; other months are counted to their last day, and a later month counts what was dated ahead in the one before);

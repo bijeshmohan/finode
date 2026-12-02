@@ -1,0 +1,80 @@
+# The budget boundary (planned, 2026-12-02)
+
+**Status: agreed with the owner, not built.** This page is the target. Until a step below is marked done, the code and the reference pages describe how finode works today, and their rules still hold. Each step updates its reference pages, `AGENTS.md` and [removed.md](reference/removed.md) when it lands.
+
+The owner's aim: finode covers a person's finances broadly (budgeting, saving, net worth, investments, loans, money with people) while the budget stays simple. Someone who only adds budget accounts sees no change; someone who adds investments and loans gets more out of the app. The diagram from the brainstorm: <https://claude.ai/artifact/3GxVWSwTmokYUPsovxCL9S>.
+
+## The model
+
+### Four account types, each a parent account
+
+| Type | Root | Budget | For example |
+|---|---|---|---|
+| **Cash** | Assets | inside | bank accounts, cash, wallets, FASTag, meal cards |
+| **Credit** | Liabilities | inside | credit cards, buy now pay later, overdrafts |
+| **Investment** | Assets | outside | mutual funds, stocks, FDs, PPF, EPF, NPS, gold |
+| **Loan** | Liabilities | outside | home, car and personal loans, card spend turned into an EMI |
+
+- These four replace today's Bank Account, Cash, Prepaid Wallet and Credit Card. Bank Account, Cash and Prepaid Wallet fold into Cash.
+- Each type is a **parent account** under its root: `Assets › Cash › HDFC`, `Liabilities › Loan › Home loan`. The tree is root › parent › account, nothing deeper. A parent holds no entries of its own; its balance is the sum of the accounts under it.
+- The person picks the type when they add an account. **The type never changes afterwards.** To change it, they open a new account and move the money across (as YNAB does).
+- **The type decides the budget.** Cash and Credit are always inside, Investment and Loan always outside. There is no separate in-budget choice, so no account ever moves across the boundary. (A per-account choice that could change over time was considered and dropped: moving an account carries its balance across the boundary and changes past budgets.)
+
+### What crosses the boundary carries a category
+
+Every entry is one of three kinds, judged by the accounts it touches:
+
+- **Within the budget** (Cash ↔ Credit, Cash ↔ a contact): a transfer, **no category**. Paying the card bill is one.
+- **Crossing the boundary**: money leaving the budget (to Expenses, an Investment, a Loan) or entering it (from Income, an Investment, a Loan). **It must carry a budget category** on the outside line: what it was spent on (Groceries, EMI, SIP) or where it came from (Salary, Borrowed, Redeemed). A refund takes the category it gives money back to.
+- **Outside the budget** (Investment ↔ Loan, Loan → Expenses for interest, Income → Investment for EPF): recorded, never counted by the budget. Budget income is take-home pay.
+
+Income and Expenses stay the roots they are today, labelled by categories.
+
+### Contacts
+
+- Each person has **two accounts**: `Assets › Contacts › Ravi` (Ravi owes you) and `Liabilities › Contacts › Ravi` (you owe Ravi). They replace "Due from Ravi" and "Due to Ravi". `Contacts` is a parent finode makes, not a type a person picks. On screen, say "Ravi owes you ₹200" or "You owe Ravi ₹200", not just "Ravi".
+- **Contact accounts are inside the budget**, like Credit. When a friend pays ₹500 for your dinner, the entry is `Liabilities › Contacts › Ravi → Expenses` with the category Dining, counted on the day. (Today they are outside the budget and the spending is counted when you pay back.)
+- **Settling up is a transfer** with no category. On a shared bill only your own share gets a category; the others' shares go to their contact accounts.
+- **Evening out stays** (`services/netting.py`): only one of a person's two accounts ever has a balance. A single signed account per person was considered and declined: the owner prefers the plain asset and liability pair.
+- **Forgiving a debt crosses the boundary** and needs a category: what Ravi lets you off is an inflow (e.g. Gifts received), what you let Ravi off is an outflow (e.g. Gifts given).
+
+### Net worth
+
+Every account counts, inside the budget or not, **at what was paid**: assets minus liabilities, contacts included. Market value and revaluation are out of scope for now.
+
+### Contacts who use finode
+
+- A contact is always the owner's own private record, whether or not the person uses finode. Nobody's ledger depends on another user existing.
+- Being on finode is an **optional link** between two contacts (one in each person's books), made only by invite and accept. No automatic matching by phone or email.
+- A shared bill from a linked person arrives as a **proposal** that must be accepted. The receiver picks their own account and category. Nobody writes into another person's ledger.
+- **Against spam:** only linked people can send proposals; declining is quiet; unlink and block on the contact's page; invites are capped per day and expire; nobody can look up whether a phone or email is on finode.
+- Joining later: invite, accept, sync from then on; past history stays with each person. Deleting an account ends its links and cancels pending proposals; the other person's contact and history are untouched.
+
+## Known limits
+
+- A savings account is Cash, so an emergency fund in it must be budgeted to a category. Keeping it out of the budget means an Investment (an FD or a liquid fund).
+- A loan's balance drifts unless an EMI is split into principal and interest, or the balance is corrected to the lender's statement.
+- A house, a car or jewellery has no type; net worth leaves it out.
+- Investments stay at what was paid, so net worth shows no growth.
+
+## Open questions
+
+- Moving contacts inside the budget moves spending a friend paid from the month it was paid back to the month of the bill. Accept the one-time shift, or apply the rule from a cutover date?
+- Folding Bank Account, Cash and Prepaid Wallet into Cash loses their own icons and places in the type order. Is one Cash type enough, or does an account keep a sub-kind for its icon?
+- A backup of version 6 or older turns investment and loan accounts into categories (`services/cash_flow.py`). Should a restore now keep them as Investment and Loan accounts?
+- Assistant prompts and API callers that name `Assets:HDFC` break when the path becomes `Assets:Cash:HDFC`. Accept both for a while?
+
+## Steps
+
+One pull request each, to `develop`, in this order. Steps 1 to 5 can ship as one release; step 6 is its own project.
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Write the model down: this page, `decisions.md`, notes on the reference pages and `removed.md`, `AGENTS.md` | done |
+| 2 | Account types as parent accounts: the four new types, the parents, one level deeper, paths, pickers, backup, merge | planned |
+| 3 | Investment and Loan outside the budget: `in_budget` by type, a category required on every crossing, creating them | planned |
+| 4 | Contacts inside the budget: rename and move under Contacts, count on the day, settling as a transfer, Forgive | planned |
+| 5 | Net worth: the figure, a view route, an assistant tool | planned |
+| 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | planned |
+
+The gap between this page and `develop` as of 2 December 2026 (commit `63cd0bd`) is set out in the plan doc: <https://claude.ai/artifact/PVwytpX7nq28zCiX1ydrWW>.

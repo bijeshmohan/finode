@@ -40,6 +40,7 @@ Read in this order:
 - Reference, area by area (the detail behind `AGENTS.md`): [ledger](developer/reference/ledger.md), [budget](developer/reference/budget.md), [UI look](developer/reference/ui-look.md), [UI pages](developer/reference/ui-pages.md), [data and operations](developer/reference/data-and-ops.md), [assistants](developer/reference/assistants.md), [people](developer/reference/people.md), [removed on purpose](developer/reference/removed.md)
 - [Conventions and how-tos](developer/conventions.md): the rules, adding a page, a tool, a migration, a setting
 - [Why it is built this way](developer/decisions.md): the decisions that look odd until you know the reason
+- [The budget boundary](developer/budget-boundary.md): the agreed next model for accounts, the budget and contacts (planned)
 
 ## About these docs
 
