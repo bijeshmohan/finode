@@ -57,12 +57,12 @@ Every account counts, inside the budget or not, **at what was paid**: assets min
 - A house, a car or jewellery has no type; net worth leaves it out.
 - Investments stay at what was paid, so net worth shows no growth.
 
-## Open questions
+## Settled questions (2026-12-02)
 
-- Moving contacts inside the budget moves spending a friend paid from the month it was paid back to the month of the bill. Accept the one-time shift, or apply the rule from a cutover date?
-- Folding Bank Account, Cash and Prepaid Wallet into Cash loses their own icons and places in the type order. Is one Cash type enough, or does an account keep a sub-kind for its icon?
-- A backup of version 6 or older turns investment and loan accounts into categories (`services/cash_flow.py`). Should a restore now keep them as Investment and Loan accounts?
-- Assistant prompts and API callers that name `Assets:HDFC` break when the path becomes `Assets:Cash:HDFC`. Accept both for a while?
+- **Past budgets shift once.** When contacts move inside the budget, spending a friend paid moves from the month it was paid back to the month of the bill, for all history. No cutover date.
+- **One Cash type** for bank accounts, cash and prepaid wallets. No sub-kind or separate icon.
+- **Old backups stay as they are.** A backup of version 6 or older still turns investment and loan accounts into categories on restore (`services/cash_flow.py`).
+- **Old paths stop working.** `Assets:HDFC` becomes `Assets:Cash:HDFC` with no period where both work; ids never change.
 
 ## Steps
 
