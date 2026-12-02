@@ -86,14 +86,19 @@ describe("the Accounts page", () => {
     expect(screen.queryByRole("link", { name: "New group" })).not.toBeInTheDocument();
   });
 
-  it("has one add button, beside the title, that opens the form with no type chosen", async () => {
+  it("has one add line, after the lists and not by the title, that opens the form with no type chosen", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     await screen.findByRole("heading", { name: "Bank Account" });
     const adds = screen.getAllByRole("link", { name: /^Add/ });
     expect(adds).toHaveLength(1);
     expect(adds[0]).toHaveAccessibleName("Add account");
     expect(adds[0]).toHaveAttribute("href", "/accounts/new");
-    expect(screen.getByRole("heading", { level: 1, name: "Accounts" }).parentElement).toContainElement(adds[0] ?? null);
+    // The owner's choice, 2026-12-01: not on the title's line, one line after the last list.
+    expect(screen.getByRole("heading", { level: 1, name: "Accounts" }).parentElement).not.toContainElement(
+      adds[0] ?? null,
+    );
+    const lists = screen.getAllByRole("list");
+    expect(lists.at(-1)?.compareDocumentPosition(adds[0] as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("leads with a hero card: what the accounts hold, and what is owed on the cards apart", async () => {

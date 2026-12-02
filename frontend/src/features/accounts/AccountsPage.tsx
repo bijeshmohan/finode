@@ -28,13 +28,10 @@ export function AccountsPage() {
     <>
       <InBar>
         <h1>Accounts</h1>
-        <Link className={look.addButton} to="/accounts/new" aria-label="Add account">
-          <Icon name="plus" />
-        </Link>
       </InBar>
       {page && (
         <>
-          <section className={`${look.hero} ${styles.hero}`} data-testid="accounts-hero">
+          <section className={look.hero} data-testid="accounts-hero">
             <div className={look.heroTop}>
               <span>In your accounts</span>
             </div>
@@ -70,6 +67,11 @@ export function AccountsPage() {
                 <AccountRows cards={k.cards.filter((c) => showClosed || !c.closed)} />
               </section>
             ))}
+          {/* One add line after the lists, not by the title (the owner's choice, 2026-12-01). */}
+          <Link className={look.addRow} to="/accounts/new">
+            <Icon name="plus" />
+            Add account
+          </Link>
 
           {page.has_closed && !showClosed && (
             <p className={look.toggle}>

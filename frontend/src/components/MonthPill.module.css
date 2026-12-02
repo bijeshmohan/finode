@@ -17,7 +17,8 @@
 .arrow {
   display: grid;
   place-items: center;
-  width: 2.5rem;
+  /* Slim enough to sit beside "Ready to assign" in Budgets' hero on a 390px phone, as beside Home's label. */
+  width: 2.25rem;
   height: 2.25rem;
   padding: 0;
   color: var(--muted);
@@ -41,7 +42,7 @@
   display: grid;
   place-items: center;
   min-height: 2.25rem;
-  padding: 0 0.6rem;
+  padding: 0 0.4rem;
   border-radius: 999px;
   color: var(--text);
   cursor: pointer;

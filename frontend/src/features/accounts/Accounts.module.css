@@ -1,9 +1,5 @@
 /* The Accounts page's lists under their type headings and an account's own page (the pin button, a card's bill); the
    parts every page shares are in components/Page.module.css. */
-/* The page's hero card: what the accounts hold, and what is owed on the cards, apart. */
-.hero {
-  margin-top: 1rem;
-}
 /* A type's section (option D of https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe, the owner's choice, 2026-11-30): the
    accounts take the stage; the type is a small grey label with a hairline running to its total, quiet above them. */
 .kind {

@@ -167,6 +167,8 @@ class StepRead(BaseModel):
 
 
 class HomeView(BaseModel):
+    # What the top bar says on Home: "Good morning, Bijesh" (finode's clock, the first name from Settings).
+    greeting: str
     month: str
     is_current: bool
     has_recorded: bool

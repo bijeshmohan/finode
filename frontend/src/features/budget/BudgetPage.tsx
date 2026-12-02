@@ -1,7 +1,7 @@
 // The Budgets page: Ready to assign with the sum behind it, Copy last month's amounts,
 // a first-time welcome, the overspent warning, and the month's categories biggest budget first, each opening the
 // category's page for the month, where its amount is set.
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
@@ -43,7 +43,8 @@ function ComingNote() {
   );
 }
 
-function Head({ view }: { view: BudgetView }) {
+// The month sits at the hero's top right, as on Home (the owner's choice, 2026-12-01).
+function Head({ view, pill }: { view: BudgetView; pill: ReactNode }) {
   const grouping = useGrouping();
   const code = useCurrency();
   const symbol = useSymbol();
@@ -64,6 +65,7 @@ function Head({ view }: { view: BudgetView }) {
             }}
           />
         </div>
+        {pill}
       </div>
       <span className={look.figure} data-testid="ready-figure">
         <Figure value={positive(rta) ? rta : "0"} />
@@ -119,18 +121,20 @@ export function BudgetPage() {
       <InBar>
         <h1>Budgets</h1>
       </InBar>
-      <div className={look.pillRow}>
-        <MonthPill
-          month={month}
-          onChange={(m) => {
-            setParams(new URLSearchParams({ month: m }));
-          }}
-        />
-      </div>
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
       {view && (
         <>
-          <Head view={view} />
+          <Head
+            view={view}
+            pill={
+              <MonthPill
+                month={month}
+                onChange={(m) => {
+                  setParams(new URLSearchParams({ month: m }));
+                }}
+              />
+            }
+          />
           {positive(view.copyable) && (
             <div className={styles.copy}>
               <button

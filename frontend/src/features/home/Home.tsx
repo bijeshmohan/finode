@@ -119,7 +119,7 @@ export function Home() {
     return (
       <>
         <InBar>
-          <h1>Home</h1>
+          <h1 className="sr-only">Home</h1>
         </InBar>
         {home.isError && <LoadError error={home.error} onRetry={() => void home.refetch()} />}
       </>
@@ -138,8 +138,9 @@ export function Home() {
 
   return (
     <>
+      {/* Home greets instead of naming itself (the owner's choice, 2026-12-01); the server says the time of day. */}
       <InBar>
-        <h1>Home</h1>
+        <h1>{view.greeting}</h1>
       </InBar>
       <div className={styles.cols}>
         {!view.has_recorded ? (
