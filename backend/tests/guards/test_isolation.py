@@ -31,6 +31,7 @@ from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_a
 from tests.svc import plain, services
 
 B_USER = UUID("00000000-0000-4000-8000-0000000000b2")
+MISSING = "00000000-0000-4000-8000-0000000000aa"
 
 # What only A has: names and words that must never show up in anything B receives.
 A_WORDS = [
@@ -106,6 +107,7 @@ LISTS = {
     ("GET", "/api/transactions/payees"),
     ("GET", "/api/tags/"),
     ("GET", "/api/budget/coming-up"),
+    ("GET", "/api/proposals"),
 }
 
 # Routes that take A's ids or names inside the request: refused (see `test_b_cannot_use_a_s_things_in_requests`).
@@ -134,6 +136,10 @@ REFERENCES = {
     ("POST", "/api/invites/open"),
     ("POST", "/api/invites/accept"),
     ("POST", "/api/invites/decline"),
+    # a bill sent to someone is answered by them alone, found by its id among those addressed to them
+    ("POST", "/api/proposals/accept"),
+    ("POST", "/api/proposals/decline"),
+    ("GET", "/api/views/proposal-form"),
 }
 
 
@@ -509,6 +515,20 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             json={"token": world.invite_token, "contact_id": world.contact_ids[0]},
         )
         refused("opening a made-up invite", "POST", "/api/invites/open", json={"token": "x" * 43})
+        refused("the form of a bill sent to nobody", "GET", "/api/views/proposal-form", params={"proposal_id": MISSING})
+        refused(
+            "accepting a bill not sent to B",
+            "POST",
+            "/api/proposals/accept",
+            json={"proposal_id": MISSING, "category_id": bills},
+        )
+        refused("declining a bill not sent to B", "POST", "/api/proposals/decline", json={"proposal_id": MISSING})
+        refused(
+            "sending A's entry as a bill",
+            "POST",
+            f"/api/contacts/{world.b_contact['id']}/proposals",
+            json={"transaction_id": world.transaction_ids[0]},
+        )
         refused(
             "a settlement of A's contact",
             "POST",

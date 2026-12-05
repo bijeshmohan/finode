@@ -24,6 +24,7 @@ from ..tags import clean_tag
 from .account import AccountRepository
 from .cache import remember, remembered
 from .category import ROOT_KINDS, CategoryRepository
+from .contact_link import LinkRepository
 
 # What the application writes itself (an opening balance, an adjustment): not a merchant to filter by.
 SYSTEM_PAYEES = ("Opening balance", "Balance adjustment")
@@ -836,6 +837,7 @@ class TransactionRepository:
             )
         ).all():
             self.db.delete(link)
+        LinkRepository(self.db, self.uid).withdraw(transaction_id)  # a bill sent from it to a linked person
         self.set_tags(transaction_id, [])
         self.db.delete(transaction)
         self.db.flush()

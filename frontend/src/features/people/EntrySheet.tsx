@@ -11,7 +11,7 @@ import { Sheet } from "../../components/Sheet";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import styles from "./People.module.css";
-import { usePersonEntry, useReverseEntry } from "./queries";
+import { usePersonEntry, useReverseEntry, useSendBill } from "./queries";
 
 interface SheetProps {
   contactId: string;
@@ -28,6 +28,7 @@ export function EntrySheet({ contactId, name, transactionId, title, onClose }: S
   const toast = useToast();
   const query = usePersonEntry(contactId, transactionId);
   const reverse = useReverseEntry(contactId);
+  const send = useSendBill(contactId);
   const sheet = query.data;
   return (
     <Sheet open onClose={onClose} title={sheet?.title ?? title} showTitle={false}>
@@ -56,6 +57,35 @@ export function EntrySheet({ contactId, name, transactionId, title, onClose }: S
             <p className={styles.error} role="alert">
               {messageOf(reverse.error)}
             </p>
+          )}
+          {sheet.send === "sent" && <p className={styles.hint}>Sent to {name} on finode.</p>}
+          {sheet.send === "can_send" && (
+            <>
+              <p className={styles.hint}>
+                {name} is on finode: send them this bill to add to their own books. They choose their own category.
+              </p>
+              {send.isError && (
+                <p className={styles.error} role="alert">
+                  {messageOf(send.error)}
+                </p>
+              )}
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={send.isPending}
+                  onClick={() => {
+                    send.mutate(transactionId, {
+                      onSuccess: () => {
+                        toast(`Sent to ${name}`);
+                      },
+                    });
+                  }}
+                >
+                  Send to {name}
+                </button>
+              </div>
+            </>
           )}
           {sheet.can_edit && (
             <div className={styles.actions}>

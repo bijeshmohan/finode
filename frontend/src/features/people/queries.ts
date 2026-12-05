@@ -248,3 +248,62 @@ export function useAnswerInvite(token: string) {
     onSuccess: () => refresh([...VIEWS, "invite", token]),
   });
 }
+
+export type ProposalRead = components["schemas"]["ProposalRead"];
+export type ProposalFormView = components["schemas"]["ProposalFormView"];
+
+/** Send a bill shared with this person alone to them on finode. */
+export function useSendBill(contactId: string) {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (transactionId: string) =>
+      data(
+        api.POST("/api/contacts/{contact_id}/proposals", {
+          params: { path: { contact_id: contactId } },
+          body: { transaction_id: transactionId },
+        }),
+      ),
+    onSuccess: () => refresh(),
+  });
+}
+
+/** Bills linked people sent you, waiting for your answer. */
+export function useWaitingBills() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "waiting-bills"],
+    queryFn: () => data(api.GET("/api/proposals")),
+  });
+}
+
+export function useProposalForm(proposalId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "proposal-form", proposalId],
+    queryFn: () => data(api.GET("/api/views/proposal-form", { params: { query: { proposal_id: proposalId } } })),
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+export function useAnswerBill(proposalId: string) {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (
+      answer: { accept: true; category_id: string; account_id: string | null } | { accept: false },
+    ): Promise<void> => {
+      if (!answer.accept) {
+        await data(api.POST("/api/proposals/decline", { body: { proposal_id: proposalId } }));
+        return;
+      }
+      await data(
+        api.POST("/api/proposals/accept", {
+          body: { proposal_id: proposalId, category_id: answer.category_id, account_id: answer.account_id },
+        }),
+      );
+    },
+    onSuccess: () => refresh([...VIEWS, "proposal-form", proposalId]),
+  });
+}

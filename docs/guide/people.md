@@ -75,6 +75,8 @@ If someone you deal with uses finode too, you can link your record of them with 
 
 When they open it, they choose who you are among their own people (or add you), and the two of you are linked: their page shows **on finode**. Nothing in your books or theirs changes, and neither of you sees the other's books. If they say **No, thanks**, you aren't told; the invite just runs out.
 
+Once linked, a bill you shared with them alone (just the two of you) can be sent to them: open it on their page and choose **Send to …**. It shows up on their **People** page under **Shared with you**. They choose their own category (and the account they paid from, if they paid some of it) and **Accept**, and it's added to their own books: their share as their spending, and what one of you owes the other. Or they say **No, thanks**, and nothing is recorded. Either way you only see *Sent*. If you change or reverse the bill, what you sent is withdrawn; a changed bill can be sent again. A bill shared with more than two people can't be sent yet.
+
 Either of you can **Unlink** from the **…** menu; what you did together stays. **Unlink and block** also keeps them from linking with you again until you **Lift the block**. Linking is done only in the app, not by assistants.
 
 ## Archiving and removing

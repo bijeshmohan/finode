@@ -6250,6 +6250,10 @@
             },
             "title": "Shows",
             "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
@@ -6261,7 +6265,8 @@
           "owe_total",
           "difference",
           "label",
-          "rows"
+          "rows",
+          "waiting"
         ],
         "title": "PeopleView",
         "type": "object"
@@ -6311,6 +6316,21 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "send": {
+            "anyOf": [
+              {
+                "enum": [
+                  "can_send",
+                  "sent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send"
           },
           "title": {
             "title": "Title",
@@ -6550,6 +6570,13 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Receivable",
             "type": "string"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRead"
+            },
+            "title": "Waiting",
+            "type": "array"
           }
         },
         "required": [
@@ -6565,7 +6592,8 @@
           "open",
           "activity",
           "more_activity",
-          "link"
+          "link",
+          "waiting"
         ],
         "title": "PersonView",
         "type": "object"
@@ -6962,6 +6990,195 @@
           }
         },
         "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "ProposalAccept": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "category_id"
+        ],
+        "title": "ProposalAccept",
+        "type": "object"
+      },
+      "ProposalAccepted": {
+        "properties": {
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id"
+        ],
+        "title": "ProposalAccepted",
+        "type": "object"
+      },
+      "ProposalDecline": {
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id"
+        ],
+        "title": "ProposalDecline",
+        "type": "object"
+      },
+      "ProposalFormView": {
+        "description": "Where accepting a shared bill starts: the bill in your terms, your spending categories, and (only when you paid\nsome of it) your accounts to say which one.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/PickGroupRead"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/PickGroupRead"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/ProposalRead"
+          }
+        },
+        "required": [
+          "proposal",
+          "categories",
+          "accounts"
+        ],
+        "title": "ProposalFormView",
+        "type": "object"
+      },
+      "ProposalRead": {
+        "description": "A shared bill a linked person sent you, in your terms: the whole bill, your `share` of it (what you would spend),\nwhat you `paid` of it, and `owed`: your share less what you paid (above zero you owe them, below they owe you).",
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "contact_name": {
+            "title": "Contact Name",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Owed",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "share": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Share",
+            "type": "string"
+          },
+          "total_amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_name",
+          "contact_id",
+          "contact_name",
+          "description",
+          "date",
+          "total_amount",
+          "share",
+          "paid",
+          "owed"
+        ],
+        "title": "ProposalRead",
+        "type": "object"
+      },
+      "ProposalSend": {
+        "properties": {
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id"
+        ],
+        "title": "ProposalSend",
+        "type": "object"
+      },
+      "ProposalSent": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "const": "sent",
+            "default": "sent",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ProposalSent",
         "type": "object"
       },
       "RecurringCreate": {
@@ -13718,6 +13935,65 @@
         ]
       }
     },
+    "/api/contacts/{contact_id}/proposals": {
+      "post": {
+        "description": "Send a bill you shared with this person alone (its entry, `transaction_id`) to them on finode, to accept into\ntheir own books. Once per bill, at most `FINODE_MAX_PROPOSALS_PER_DAY` a day, only while linked. Whether they\naccept or decline is not told. Reversing the entry withdraws it.",
+        "operationId": "send_bill_api_contacts__contact_id__proposals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Bill",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/api/contacts/{contact_id}/restore": {
       "post": {
         "operationId": "restore_contact_api_contacts__contact_id__restore_post",
@@ -14896,6 +15172,153 @@
         "summary": "Currencies",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/proposals": {
+      "get": {
+        "description": "Bills linked people sent you, waiting for your answer, oldest first, in your terms (`share`, `paid`, `owed`).\n`contact_id` keeps those from one person.",
+        "operationId": "waiting_bills_api_proposals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contact_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalRead"
+                  },
+                  "title": "Response Waiting Bills Api Proposals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Waiting Bills",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/proposals/accept": {
+      "post": {
+        "description": "Record a bill sent to you as your own shared expense with the sender: your share under your spending\n`category_id`, what you paid from your `account_id` (needed only when you paid some), and what is owed between you.\n404 for one that is not waiting for you.",
+        "operationId": "accept_bill_api_proposals_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Bill",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/proposals/decline": {
+      "post": {
+        "description": "Say no, quietly: nothing is recorded, and the sender is not told.",
+        "operationId": "decline_bill_api_proposals_decline_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalDecline"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Bill",
+        "tags": [
+          "contacts"
         ]
       }
     },
@@ -18476,7 +18899,7 @@
     },
     "/api/views/people/{contact_id}/entries/{transaction_id}": {
       "get": {
-        "description": "One entry done with a person, as its sheet shows it: `title`, the `notes` under it, and whether it can be edited\n(an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs.",
+        "description": "One entry done with a person, as its sheet shows it: `title`, the `notes` under it, whether it can be edited\n(an opening balance) or reversed (everything but an evened-out entry), and for a bill shared with them alone while\nlinked, whether it can be sent to them on finode (`send`). 404 for an entry that is not theirs.",
         "operationId": "person_entry_view_api_views_people__contact_id__entries__transaction_id__get",
         "parameters": [
           {
@@ -18577,6 +19000,55 @@
           }
         ],
         "summary": "Forgive Form View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/proposal-form": {
+      "get": {
+        "description": "Where accepting a shared bill sent to you starts: the bill in your terms, your spending categories, and your\nCash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you.",
+        "operationId": "proposal_form_view_api_views_proposal_form_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalFormView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Proposal Form View",
         "tags": [
           "views"
         ]

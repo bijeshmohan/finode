@@ -20,6 +20,7 @@ import rows from "../../components/Rows.module.css";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { positive, sameAmount } from "../../lib/split";
+import { BillRow } from "./BillPages";
 import { EntrySheet } from "./EntrySheet";
 import styles from "./People.module.css";
 import {
@@ -251,6 +252,19 @@ export function PersonPage() {
           <Link to={`/transactions/new?move=borrow&with=${view.id}${go}`}>Borrow</Link>
           {owes && <Link to={`/transactions/new?move=settle&with=${view.id}${go}`}>Settle</Link>}
         </div>
+      )}
+
+      {view.waiting.length > 0 && (
+        <>
+          <div className={look.sectionHead}>
+            <h2>Shared with you</h2>
+          </div>
+          <div className={rows.tile}>
+            {view.waiting.map((b) => (
+              <BillRow key={b.id} bill={b} />
+            ))}
+          </div>
+        </>
       )}
 
       {view.open.length > 0 && (

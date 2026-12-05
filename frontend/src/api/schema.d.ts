@@ -953,6 +953,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contacts/{contact_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Bill
+         * @description Send a bill you shared with this person alone (its entry, `transaction_id`) to them on finode, to accept into
+         *     their own books. Once per bill, at most `FINODE_MAX_PROPOSALS_PER_DAY` a day, only while linked. Whether they
+         *     accept or decline is not told. Reversing the entry withdraws it.
+         */
+        post: operations["send_bill_api_contacts__contact_id__proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contacts/{contact_id}/restore": {
         parameters: {
             query?: never;
@@ -1361,6 +1383,69 @@ export interface paths {
         get: operations["currencies_api_profile_currencies_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Waiting Bills
+         * @description Bills linked people sent you, waiting for your answer, oldest first, in your terms (`share`, `paid`, `owed`).
+         *     `contact_id` keeps those from one person.
+         */
+        get: operations["waiting_bills_api_proposals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Bill
+         * @description Record a bill sent to you as your own shared expense with the sender: your share under your spending
+         *     `category_id`, what you paid from your `account_id` (needed only when you paid some), and what is owed between you.
+         *     404 for one that is not waiting for you.
+         */
+        post: operations["accept_bill_api_proposals_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Bill
+         * @description Say no, quietly: nothing is recorded, and the sender is not told.
+         */
+        post: operations["decline_bill_api_proposals_decline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2437,8 +2522,9 @@ export interface paths {
         };
         /**
          * Person Entry View
-         * @description One entry done with a person, as its sheet shows it: `title`, the `notes` under it, and whether it can be edited
-         *     (an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs.
+         * @description One entry done with a person, as its sheet shows it: `title`, the `notes` under it, whether it can be edited
+         *     (an opening balance) or reversed (everything but an evened-out entry), and for a bill shared with them alone while
+         *     linked, whether it can be sent to them on finode (`send`). 404 for an entry that is not theirs.
          */
         get: operations["person_entry_view_api_views_people__contact_id__entries__transaction_id__get"];
         put?: never;
@@ -2463,6 +2549,27 @@ export interface paths {
          *     ones when they let you off what you owe. 404 for a person who is not the caller's.
          */
         get: operations["forgive_form_view_api_views_people__contact_id__forgive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/proposal-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proposal Form View
+         * @description Where accepting a shared bill sent to you starts: the bill in your terms, your spending categories, and your
+         *     Cash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you.
+         */
+        get: operations["proposal_form_view_api_views_proposal_form_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4944,6 +5051,8 @@ export interface components {
             show: "all" | "owed" | "owe" | "archived";
             /** Shows */
             shows: components["schemas"]["ShowChoice"][];
+            /** Waiting */
+            waiting: number;
         };
         /** PersonChip */
         PersonChip: {
@@ -4970,6 +5079,8 @@ export interface components {
             date: string;
             /** Notes */
             notes: string[];
+            /** Send */
+            send?: ("can_send" | "sent") | null;
             /** Title */
             title: string;
             /**
@@ -5062,6 +5173,8 @@ export interface components {
             phone: string | null;
             /** Receivable */
             receivable: string;
+            /** Waiting */
+            waiting: components["schemas"]["ProposalRead"][];
         };
         /**
          * PickGroupRead
@@ -5184,6 +5297,107 @@ export interface components {
             first_name?: string | null;
             /** Last Name */
             last_name?: string | null;
+        };
+        /** ProposalAccept */
+        ProposalAccept: {
+            /** Account Id */
+            account_id?: string | null;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+        };
+        /** ProposalAccepted */
+        ProposalAccepted: {
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
+        };
+        /** ProposalDecline */
+        ProposalDecline: {
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+        };
+        /**
+         * ProposalFormView
+         * @description Where accepting a shared bill starts: the bill in your terms, your spending categories, and (only when you paid
+         *     some of it) your accounts to say which one.
+         */
+        ProposalFormView: {
+            /** Accounts */
+            accounts: components["schemas"]["PickGroupRead"][];
+            /** Categories */
+            categories: components["schemas"]["PickGroupRead"][];
+            proposal: components["schemas"]["ProposalRead"];
+        };
+        /**
+         * ProposalRead
+         * @description A shared bill a linked person sent you, in your terms: the whole bill, your `share` of it (what you would spend),
+         *     what you `paid` of it, and `owed`: your share less what you paid (above zero you owe them, below they owe you).
+         */
+        ProposalRead: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Contact Name */
+            contact_name: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Description */
+            description: string;
+            /** From Name */
+            from_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Owed */
+            owed: string;
+            /** Paid */
+            paid: string;
+            /** Share */
+            share: string;
+            /** Total Amount */
+            total_amount: string;
+        };
+        /** ProposalSend */
+        ProposalSend: {
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
+        };
+        /** ProposalSent */
+        ProposalSent: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @default sent
+             * @constant
+             */
+            state: "sent";
         };
         /** RecurringCreate */
         RecurringCreate: {
@@ -8251,6 +8465,41 @@ export interface operations {
             };
         };
     };
+    send_bill_api_contacts__contact_id__proposals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalSent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restore_contact_api_contacts__contact_id__restore_post: {
         parameters: {
             query?: never;
@@ -9000,6 +9249,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrencyRead"][];
+                };
+            };
+        };
+    };
+    waiting_bills_api_proposals_get: {
+        parameters: {
+            query?: {
+                contact_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_bill_api_proposals_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_bill_api_proposals_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalDecline"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10980,6 +11324,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForgiveFormView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposal_form_view_api_views_proposal_form_get: {
+        parameters: {
+            query: {
+                proposal_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalFormView"];
                 };
             };
             /** @description Validation Error */

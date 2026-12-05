@@ -33,6 +33,7 @@ from .services.backup import BackupService
 from .services.category import CategoryService
 from .services.contact import ContactService
 from .services.contact_link import LinkService
+from .services.contact_proposal import ProposalService
 from .services.contact_summary import ContactSummaryService
 from .services.entry import EntryService
 from .services.erase import EraseService
@@ -288,11 +289,19 @@ def get_entry_service(
     return EntryService(transactions, accounts, categories, contacts, transfers, expenses, incomes)
 
 
+def get_proposal_service(
+    links: LinkService = Depends(get_link_service),
+    expenses: ExpenseSharingService = Depends(get_expense_sharing_service),
+) -> ProposalService:
+    return ProposalService(links, expenses)
+
+
 Accounts = Annotated[AccountService, Depends(get_account_service)]
 Categories = Annotated[CategoryService, Depends(get_category_service)]
 ContactSummaries = Annotated[ContactSummaryService, Depends(get_contact_summary_service)]
 Contacts = Annotated[ContactService, Depends(get_contact_service)]
 Links = Annotated[LinkService, Depends(get_link_service)]
+Proposals = Annotated[ProposalService, Depends(get_proposal_service)]
 Obligations = Annotated[ObligationService, Depends(get_obligation_service)]
 Settlements = Annotated[SettlementService, Depends(get_settlement_service)]
 SharedExpenses = Annotated[ExpenseSharingService, Depends(get_expense_sharing_service)]
