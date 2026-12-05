@@ -144,7 +144,9 @@
           "type": {
             "enum": [
               "assets.cash",
-              "liabilities.cards"
+              "liabilities.cards",
+              "assets.investment",
+              "liabilities.loan"
             ],
             "title": "Type",
             "type": "string"
@@ -226,7 +228,9 @@
               {
                 "enum": [
                   "assets.cash",
-                  "liabilities.cards"
+                  "liabilities.cards",
+                  "assets.investment",
+                  "liabilities.loan"
                 ],
                 "type": "string"
               },
@@ -422,7 +426,9 @@
               {
                 "enum": [
                   "assets.cash",
-                  "liabilities.cards"
+                  "liabilities.cards",
+                  "assets.investment",
+                  "liabilities.loan"
                 ],
                 "type": "string"
               },
@@ -437,7 +443,9 @@
               {
                 "enum": [
                   "assets.cash",
-                  "liabilities.cards"
+                  "liabilities.cards",
+                  "assets.investment",
+                  "liabilities.loan"
                 ],
                 "type": "string"
               },
@@ -473,7 +481,9 @@
           "key": {
             "enum": [
               "assets.cash",
-              "liabilities.cards"
+              "liabilities.cards",
+              "assets.investment",
+              "liabilities.loan"
             ],
             "title": "Key",
             "type": "string"
@@ -501,7 +511,9 @@
           "key": {
             "enum": [
               "assets.cash",
-              "liabilities.cards"
+              "liabilities.cards",
+              "assets.investment",
+              "liabilities.loan"
             ],
             "title": "Key",
             "type": "string"
@@ -5156,7 +5168,9 @@
           "type": {
             "enum": [
               "assets.cash",
-              "liabilities.cards"
+              "liabilities.cards",
+              "assets.investment",
+              "liabilities.loan"
             ],
             "title": "Type",
             "type": "string"
@@ -6472,7 +6486,9 @@
             "items": {
               "enum": [
                 "assets.cash",
-                "liabilities.cards"
+                "liabilities.cards",
+                "assets.investment",
+                "liabilities.loan"
               ],
               "type": "string"
             },
@@ -6539,7 +6555,9 @@
                 "items": {
                   "enum": [
                     "assets.cash",
-                    "liabilities.cards"
+                    "liabilities.cards",
+                    "assets.investment",
+                    "liabilities.loan"
                   ],
                   "type": "string"
                 },

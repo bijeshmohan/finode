@@ -25,6 +25,7 @@ import {
   iconOf,
   labelOf,
   offered,
+  rowCategoryShown,
   screenOrder,
   type Side,
 } from "./kinds";
@@ -81,10 +82,17 @@ function quickKind(kind: Kind, side: Side): QuickKind {
 
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
+/** The categories a crossing row can say: what money going into an Investment or a Loan was for (a spending one), where
+ * money coming out of one came from (an earning one). */
+function crossingGroups(side: Side, groups: PickGroup[]): PickGroup[] {
+  return groups.filter((g) => g.title === (side === "debit" ? "Expenses" : "Income"));
+}
+
 /** The rows as the server takes them, or what is missing ("Enter the amount.", "every posting needs an account!",
  * "amount is required!"). */
 export function linesBody(
   state: LinesState,
+  groups: PickGroup[],
   places: number,
 ): { rows: EntryRow[]; problem?: undefined } | { rows?: undefined; problem: string } {
   const amount = tidyAmount(state.total, places).replace(/,/g, "");
@@ -98,11 +106,12 @@ export function linesBody(
       if (r.choice === null || typed === "") {
         return { problem: r.choice === null ? "every posting needs an account!" : "amount is required!" };
       }
+      const shown = rowCategoryShown(r.choice, firstChoice(state[other(s)]), groups);
       rows.push({
         choice: r.choice,
         side: s,
         amount: tidyAmount(typed, places).replace(/,/g, ""),
-        category_id: null,
+        category_id: shown ? r.category : null,
         posted_on: r.postedOn,
       });
     }
@@ -144,7 +153,7 @@ export function Lines<S extends LinesState>({
   const symbol = useSymbol();
   const code = useCurrency();
   const today = useToday();
-  const [picking, setPicking] = useState<{ side: Side; index: number } | null>(null);
+  const [picking, setPicking] = useState<{ side: Side; index: number; category: boolean } | null>(null);
   const [tuning, setTuning] = useState<{ side: Side; index: number } | null>(null);
   const [making, setMaking] = useState<{ side: Side; index: number; kind: QuickKind } | null>(null);
   const ids = { credit: useId(), debit: useId() };
@@ -157,7 +166,7 @@ export function Lines<S extends LinesState>({
     update((now) => {
       const kind: Kind = tapped === now.kind ? "other" : tapped;
       const keep = (side: Side): RowState[] =>
-        now[side].map((r) => (keepsChoice(kind, side, r.choice, groups) ? r : { ...r, choice: null }));
+        now[side].map((r) => (keepsChoice(kind, side, r.choice, groups) ? r : { ...r, choice: null, category: null }));
       const after = { ...now, kind, credit: keep("credit"), debit: keep("debit") };
       return onKind ? onKind(after, now) : after;
     });
@@ -173,6 +182,8 @@ export function Lines<S extends LinesState>({
     }));
   };
 
+  const shownCategory = (side: Side, row: RowState): boolean =>
+    rowCategoryShown(row.choice, firstChoice(state[other(side)]), groups);
   const amountAt = (side: Side, index: number) => amountOf(state[side], index, state.total, places);
 
   const describe = (s: Side, index: number, r: RowState): { when: string; amount: string } => {
@@ -217,7 +228,7 @@ export function Lines<S extends LinesState>({
                   className={`${styles.rowPick} ${label === null ? styles.empty : icon ? styles.ownIcon : category ? styles.onCategory : styles.onAccount}`}
                   aria-labelledby={`${ids[s]} ${valueId}`}
                   onClick={() => {
-                    setPicking({ side: s, index });
+                    setPicking({ side: s, index, category: false });
                   }}
                 >
                   <span id={valueId} className={styles.rowName}>
@@ -245,6 +256,20 @@ export function Lines<S extends LinesState>({
                   />
                 )}
               </div>
+              {shownCategory(s, r) && (
+                <button
+                  type="button"
+                  className={styles.rowCategory}
+                  onClick={() => {
+                    setPicking({ side: s, index, category: true });
+                  }}
+                >
+                  <span>{s === "debit" ? "What for" : "Where from"}</span>
+                  <span className={r.category ? undefined : styles.placeholder}>
+                    {labelOf(r.category, groups) ?? "Category…"}
+                  </span>
+                </button>
+              )}
             </div>
           );
         })}
@@ -258,7 +283,11 @@ export function Lines<S extends LinesState>({
   };
 
   const [first, second] = screenOrder(state.kind);
-  const pickingGroups = picking ? offered(state.kind, picking.side, groups) : [];
+  const pickingGroups = picking
+    ? picking.category
+      ? crossingGroups(picking.side, groups)
+      : offered(state.kind, picking.side, groups)
+    : [];
   const tunedRow = tuning ? state[tuning.side][tuning.index] : undefined;
 
   return (
@@ -330,18 +359,30 @@ export function Lines<S extends LinesState>({
           {picking && (
             <Picker
               open
-              title={KINDS[state.kind][picking.side].title}
+              title={picking.category ? "Category" : KINDS[state.kind][picking.side].title}
               groups={pickingGroups}
-              value={state[picking.side][picking.index]?.choice ?? null}
-              otherSide={firstChoice(state[other(picking.side)])}
-              onNew={{
-                noun: quickKind(state.kind, picking.side).what,
-                open: () => {
-                  setMaking({ ...picking, kind: quickKind(state.kind, picking.side) });
-                },
-              }}
+              value={
+                picking.category
+                  ? (state[picking.side][picking.index]?.category ?? null)
+                  : (state[picking.side][picking.index]?.choice ?? null)
+              }
+              otherSide={picking.category ? null : firstChoice(state[other(picking.side)])}
+              {...(picking.category
+                ? {}
+                : {
+                    onNew: {
+                      noun: quickKind(state.kind, picking.side).what,
+                      open: () => {
+                        setMaking({ ...picking, kind: quickKind(state.kind, picking.side) });
+                      },
+                    },
+                  })}
               onChange={(id) => {
-                changeRow(picking.side, picking.index, { choice: id });
+                changeRow(
+                  picking.side,
+                  picking.index,
+                  picking.category ? { category: id } : { choice: id, category: null },
+                );
               }}
               onClose={() => {
                 setPicking(null);
@@ -353,7 +394,7 @@ export function Lines<S extends LinesState>({
               making={making.kind}
               accountTypes={accountTypes}
               onMade={(id) => {
-                changeRow(making.side, making.index, { choice: id });
+                changeRow(making.side, making.index, { choice: id, category: null });
               }}
               onClose={() => {
                 setMaking(null);

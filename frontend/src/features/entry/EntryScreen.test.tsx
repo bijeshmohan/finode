@@ -82,6 +82,37 @@ describe("the Add screen", () => {
     expect(screen.queryByRole("button", { name: /^Category/ })).not.toBeInTheDocument();
   });
 
+  it("money into an Investment says what it was for, and the category goes on that row", async () => {
+    const { fetch } = await screenWith();
+    await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    await userEvent.type(screen.getByLabelText("Amount"), "500");
+    await choose("From", "Bank");
+    await choose("To", "Index fund");
+    await userEvent.click(screen.getByRole("button", { name: /^What for/ }));
+    expect(screen.queryByRole("heading", { name: "Income" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calledPaths(fetch)).toContain("/api/entries");
+    });
+    expect(await bodySent(fetch)).toMatchObject({
+      rows: [
+        { choice: ids.bank, side: "credit", category_id: null },
+        { choice: ids.fund, side: "debit", category_id: ids.emi },
+      ],
+    });
+  });
+
+  it("money out of a Loan into the bank asks where it came from, from the earning categories", async () => {
+    await screenWith();
+    await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    await choose("From", "Home loan");
+    await choose("To", "Bank");
+    await userEvent.click(screen.getByRole("button", { name: /^Where from/ }));
+    expect(await screen.findByRole("heading", { name: "Income" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Expenses" })).not.toBeInTheDocument();
+  });
+
   it("two quick taps on Save send one entry", async () => {
     const { fetch } = await screenWith(view(), { "/api/entries": "never" });
     await userEvent.type(screen.getByLabelText("Amount"), "30");

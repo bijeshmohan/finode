@@ -24,7 +24,10 @@ class Account(TimestampMixin, table=True):
         ),
         # Which type an account is (services/account_types.py TYPE_KEYS); NULL for a root, a type's parent, Opening
         # Balances and a person's "Due from"/"Due to".
-        CheckConstraint("type IS NULL OR type IN ('assets.cash', 'liabilities.cards')", name="ck_accounts_type"),
+        CheckConstraint(
+            "type IS NULL OR type IN ('assets.cash', 'liabilities.cards', 'assets.investment', 'liabilities.loan')",
+            name="ck_accounts_type",
+        ),
         # One parent account of each type per person (services/account_types.py; AccountService.type_parents).
         Index(
             "uq_accounts_user_system_key",
@@ -53,8 +56,9 @@ class Account(TimestampMixin, table=True):
     due_day: int | None = Field(default=None)
     # How the bank rounds the bill: "none" (to the paisa), "nearest" or "up" (to a whole unit of the currency).
     bill_rounding: str = Field(default="none", max_length=8, sa_column_kwargs={"server_default": "none"})
-    # The account's type: assets.cash (Cash) or liabilities.cards (Credit). Every account with a type sits under that
-    # type's parent and is part of the budget.
+    # The account's type: assets.cash (Cash), liabilities.cards (Credit), assets.investment (Investment) or
+    # liabilities.loan (Loan). Every account with a type sits under that type's parent; Cash and Credit are part of the
+    # budget, Investment and Loan are not (services/account_types.in_budget).
     type: str | None = Field(default=None, max_length=20)
     # Set on a type's own parent account (its type key): finode makes it; it cannot be renamed, closed, deleted, merged
     # or posted to, and its balance is the sum of the accounts under it.

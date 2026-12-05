@@ -74,6 +74,27 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
     assert {(p["side"], p["amount"]) for p in entry["postings"]} == {("debit", "250.00"), ("credit", "250.00")}
 
 
+def test_a_sip_into_an_investment_says_what_it_was_for(signed_in_page: Page, books, api: Api):
+    """Money from the budget into an Investment crosses the budget's edge: the Investment's row asks what it was for,
+    and the category goes on that line (2026-12-05)."""
+    page = signed_in_page
+    fund = api.post("/accounts/", name="Index fund", type="assets.investment")
+    sip = api.post("/categories/", name="SIP", kind="spending", icon="trending-up")
+    page.goto("/transactions/new")
+    page.get_by_role("button", name="Transfer", exact=True).click()
+    page.get_by_label("Amount", exact=True).fill("500")
+    choose(page, "From", "Checking")
+    choose(page, "To", "Index fund")
+    side(page, "What for").click()
+    page.get_by_role("dialog", name="Category").get_by_role("button", name=re.compile("SIP")).first.click()
+    page.get_by_placeholder("Payee or Merchant?").fill("Monthly SIP")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.wait_for_url(re.compile(r"/transactions(\?|$)"))
+    [entry] = [t for t in api.get("/transactions/") if t["payee"] == "Monthly SIP"]
+    into = next(p for p in entry["postings"] if p["account_id"] == fund["id"])
+    assert into["category_id"] == sip["id"]
+
+
 def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")

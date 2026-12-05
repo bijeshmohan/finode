@@ -167,7 +167,7 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
       });
       return;
     }
-    const lines = linesBody(state, places);
+    const lines = linesBody(state, groups, places);
     if (lines.problem !== undefined) {
       setProblem(lines.problem);
       return;

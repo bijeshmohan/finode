@@ -146,13 +146,17 @@ def _version_6(doc: dict) -> dict:
         ("assets.cash", "Cash", "Assets"),
         ("liabilities.cards", "Credit Card", "Liabilities"),
         ("assets.cash", "Prepaid Wallet", "Assets"),
+        ("assets.investments", "Investments", "Assets"),
+        ("liabilities.loans", "Loans", "Liabilities"),
     ):
         nodes[key] = str(uuid4())
         old["accounts"].append({"id": nodes[key], "parent_id": roots[root], "name": name, "system_key": key})
+    # Version 6 kept investments and loans in groups of their own (the plural keys), outside the budget.
+    older = {"assets.investment": "assets.investments", "liabilities.loan": "liabilities.loans"}
     for a in old["accounts"]:
         kind = a.pop("type", None)
         if kind:
-            a["parent_id"] = nodes[kind]
+            a["parent_id"] = nodes[older.get(kind, kind)]
     groceries = next(c for c in old["categories"] if c["name"] == "Groceries")
     travel = str(uuid4())
     old["categories"] += [
@@ -166,7 +170,8 @@ def _version_6(doc: dict) -> dict:
 def test_a_version_6_file_restores_flat(client, rich):
     doc = client.get("/api/backup").json()
     assert doc["version"] == 8
-    types = {a["name"]: a["type"] for a in doc["accounts"] if a.get("type")}
+    budget_types = ("assets.cash", "liabilities.cards")
+    types = {a["name"]: a["type"] for a in doc["accounts"] if a.get("type") in budget_types}
     closed = {a["name"] for a in doc["accounts"] if a["closed_on"]}
     ready = client.get("/api/budget/").json()["ready_to_assign"]
     try:
@@ -179,9 +184,16 @@ def test_a_version_6_file_restores_flat(client, rich):
         assert all(a["parent_id"] in (parents if a["type"] else roots) for a in accounts if a["parent_id"]), (
             "a typed account under its type, anything else under its root"
         )
-        assert {a["name"]: a["type"] for a in accounts if a["type"]} == types
+        assert {a["name"]: a["type"] for a in accounts if a["type"]} == types, (
+            "a version 6 file's investments and loans become categories, as they always have"
+        )
         assert {a["name"] for a in accounts if a["closed_on"]} == closed, "a closed account stays closed"
-        assert {a["name"] for a in accounts if a["system_key"]} == {"Cash", "Credit"}, "only finode's own parents"
+        assert {a["name"] for a in accounts if a["system_key"]} == {
+            "Cash",
+            "Credit",
+            "Investment",
+            "Loan",
+        }, "only finode's own parents"
         names = {c["name"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
         assert {"Groceries", "Dairy", "Stay"} <= names and "Travel" not in names
         assert client.get("/api/budget/").json()["ready_to_assign"] == ready

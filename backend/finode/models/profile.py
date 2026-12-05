@@ -6,7 +6,7 @@ from sqlmodel import Field
 
 from .utils import TimestampMixin
 
-DEFAULT_TYPE_ORDER = "assets.cash,liabilities.cards"
+DEFAULT_TYPE_ORDER = "assets.cash,liabilities.cards,assets.investment,liabilities.loan"
 
 
 class Profile(TimestampMixin, table=True):

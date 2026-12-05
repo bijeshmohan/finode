@@ -51,9 +51,11 @@ def test_each_type_has_one_parent_under_its_root(s):
     assert {k: (p.name, p.parent_id, p.type) for k, p in parents.items()} == {
         "assets.cash": ("Cash", roots["Assets"], None),
         "liabilities.cards": ("Credit", roots["Liabilities"], None),
+        "assets.investment": ("Investment", roots["Assets"], None),
+        "liabilities.loan": ("Loan", roots["Liabilities"], None),
     }
     s.accounts.ensure_roots()
-    assert len(_parents(s)) == 2, "made once"
+    assert len(_parents(s)) == 4, "made once"
 
 
 def test_a_parents_balance_is_the_sum_of_its_accounts(s):
@@ -114,7 +116,12 @@ def test_type_and_budget_come_from_the_column(s):
     ContactService(s.accounts).create(ContactCreate(name="Asha"))
     by_id = {a.id: a for a in s.accounts.ar.list()}
     assert {key: type_key(by_id[a.id]) for key, a in made.items()} == {key: key for key in TYPE_KEYS}
-    assert all(in_budget(by_id[a.id]) for a in made.values())
+    assert {key: in_budget(by_id[a.id]) for key, a in made.items()} == {
+        "assets.cash": True,
+        "liabilities.cards": True,
+        "assets.investment": False,
+        "liabilities.loan": False,
+    }, "the type decides the budget: Investment and Loan are outside it"
     owed = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
     assert len(owed) == 2 and not any(in_budget(a) or type_key(a) for a in owed)
     assert {a.parent_id for a in owed} <= set(_roots(s).values()), "a person's accounts sit under the roots too"

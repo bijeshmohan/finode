@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { groups, ids } from "./fixtures";
-import { canSwap, KINDS, keepsChoice, offered, screenOrder } from "./kinds";
+import { canSwap, KINDS, keepsChoice, offered, rowCategoryShown, screenOrder } from "./kinds";
 
 const titles = (kind: Parameters<typeof offered>[0], side: "credit" | "debit") =>
   offered(kind, side, groups).map((g) => g.title);
@@ -21,7 +21,8 @@ describe("what each kind offers", () => {
   });
 
   it("a transfer moves between accounts and people; other offers everything", () => {
-    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "People"]);
+    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "Investment", "Loan", "People"]);
+    expect(titles("expense", "credit")).toEqual(["Cash", "Credit"]);
     expect(titles("other", "credit")).toEqual(groups.map((g) => g.title));
   });
 
@@ -38,5 +39,19 @@ describe("what each kind offers", () => {
     expect(keepsChoice("transfer", "credit", ids.bank, groups)).toBe(true);
     expect(keepsChoice("income", "credit", ids.bank, groups)).toBe(false);
     expect(keepsChoice("income", "credit", null, groups)).toBe(true);
+  });
+});
+
+describe("money across the budget's edge", () => {
+  it("a row on an Investment or a Loan says what for when the other side is Cash or Credit", () => {
+    expect(rowCategoryShown(ids.fund, ids.bank, groups)).toBe(true);
+    expect(rowCategoryShown(ids.home, ids.card, groups)).toBe(true);
+  });
+
+  it("not on a budget account, nor between two accounts outside the budget, nor with nothing chosen", () => {
+    expect(rowCategoryShown(ids.bank, ids.fund, groups)).toBe(false);
+    expect(rowCategoryShown(ids.fund, ids.home, groups)).toBe(false);
+    expect(rowCategoryShown(ids.fund, null, groups)).toBe(false);
+    expect(rowCategoryShown(ids.fund, ids.ada, groups)).toBe(false);
   });
 });

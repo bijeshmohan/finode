@@ -5,8 +5,8 @@ import pytest
 from tests.books import post_account
 from tests.mcputil import make_token, mcp_client, payload, running_app
 
-START = ["assets.cash", "liabilities.cards"]
-MINE = ["liabilities.cards", "assets.cash"]
+START = ["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
+MINE = ["liabilities.loan", "liabilities.cards", "assets.cash", "assets.investment"]
 
 
 def order(client):
@@ -24,7 +24,7 @@ def test_a_saved_order_shapes_accounts_and_the_pickers(client):
     assert order(client) == MINE
     assert [k["type"] for k in client.get("/api/views/accounts").json()["kinds"]] == MINE
     titles = [g["title"] for g in client.get("/api/views/entry-form").json()["groups"]]
-    assert titles[:2] == ["Credit", "Cash"]
+    assert titles[:2] == ["Credit", "Cash"], "a type with no account has no heading"
     form = client.get("/api/views/account-form").json()
     assert [t["key"] for t in form["types"]] == MINE
 
@@ -38,10 +38,10 @@ def test_a_type_with_no_account_has_no_heading(client):
 @pytest.mark.parametrize(
     "bad",
     [
-        ["assets.cash"],
-        ["assets.cash", "assets.cash"],
-        ["assets.cash", "liabilities.cards", "assets.investments"],
-        ["assets.bank", "liabilities.cards"],
+        ["assets.cash", "liabilities.cards"],
+        ["assets.cash", "assets.cash", "assets.investment", "liabilities.loan"],
+        ["assets.cash", "liabilities.cards", "assets.investments", "liabilities.loan"],
+        ["assets.bank", "liabilities.cards", "assets.investment", "liabilities.loan"],
     ],
 )
 def test_an_order_that_is_not_the_types_once_each_is_refused(client, bad):
@@ -62,3 +62,15 @@ async def test_the_assistants_list_follows_the_order(session, client):
             a["path"] for a in payload(await c.call_tool("list_accounts", {}))["accounts"] if a.get("account_kind")
         ]
     assert listed == ["Liabilities:Credit:Amex", "Assets:Cash:HDFC"]
+
+
+def test_a_saved_order_from_before_the_new_types_gets_them_at_its_end():
+    from finode.services.account_types import type_order
+
+    assert type_order("liabilities.cards,assets.cash") == [
+        "liabilities.cards",
+        "assets.cash",
+        "assets.investment",
+        "liabilities.loan",
+    ]
+    assert type_order("assets.wallet,liabilities.cards,assets.bank,bogus") == START

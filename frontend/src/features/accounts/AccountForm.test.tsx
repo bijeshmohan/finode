@@ -25,7 +25,12 @@ describe("the new account form", () => {
   it("offers the types and asks for a card's bill days only for Credit", async () => {
     open("/accounts/new", { [FORM]: [200, accountForm()] });
     const kinds = await screen.findByRole("radiogroup", { name: "Kind of account" });
-    expect(Array.from(kinds.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Cash", "Credit"]);
+    expect(Array.from(kinds.querySelectorAll("button")).map((b) => b.textContent)).toEqual([
+      "Cash",
+      "Credit",
+      "Investment",
+      "Loan",
+    ]);
     expect(screen.queryByRole("checkbox", { name: /Part of the budget/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Cash" }));
     expect(screen.getByRole("radio", { name: "Cash" })).toHaveAttribute("aria-checked", "true");
@@ -34,6 +39,9 @@ describe("the new account form", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Credit" }));
     expect(screen.getByLabelText("Amount you owe now")).toBeInTheDocument();
     expect(screen.getByLabelText(/Statement day/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Loan" }));
+    expect(screen.getByLabelText("Amount you owe now")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Statement day/)).not.toBeInTheDocument();
   });
 
   it("opened for a type, it starts on it", async () => {

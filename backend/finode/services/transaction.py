@@ -36,7 +36,7 @@ from ..schemas.transaction import (
 )
 from ..tags import clean_name, clean_tag
 from .account import GROUP_POSTING_ROOT_NAMES, AccountService
-from .account_types import in_budget
+from .account_types import in_budget, outside_type
 
 # How many recent entries the payee suggestions look at.
 PAYEE_HISTORY = 300
@@ -149,8 +149,9 @@ class TransactionService:
         keep_categories: Collection[UUID] = frozenset(),
     ) -> None:
         """A category named on a line is the person's own, open (unless the entry already used it) and fits the line:
-        a spending category goes on Expenses or on a payment out of the budget into an account
-        outside it, an earning category on Income, and nothing goes on Equity."""
+        a spending category goes on Expenses or on an account outside the budget (an Investment, a Loan, a person's),
+        an earning category on Income or on money coming out of an Investment or a Loan (a credit: Redeemed,
+        Borrowed), and nothing goes on Equity or on an account inside the budget."""
         named = [p for p in postings if p.category_id is not None]
         if not named:
             return
@@ -176,9 +177,26 @@ class TransactionService:
                     f"'{account.name}' is part of the budget: a category goes on the other side of the entry, "
                     "the account the money was spent on!"
                 )
-            elif category.kind != "spending":
+            elif category.kind != "spending" and not (outside_type(account) and posting.side == PostingSide.CREDIT):
                 raise InvalidPostingError(
-                    f"'{category.name}' is an earning category: it can only go on a line to Income!"
+                    f"'{category.name}' is an earning category: it can only go on a line to Income, or on money "
+                    "coming out of an Investment or a Loan!"
+                )
+
+    @staticmethod
+    def _check_crossing(postings: Sequence[PostingCreate], accounts_by_id: dict[UUID, Account]) -> None:
+        """Money that crosses the budget's edge says what it was for: in an entry that touches a Cash or Credit account,
+        every line on an Investment or a Loan carries a category (SIP, EMI; Redeemed, Borrowed). An entry wholly
+        inside or wholly outside the budget needs none."""
+        if not any(in_budget(accounts_by_id[p.target]) for p in postings):
+            return
+        for posting in postings:
+            account = accounts_by_id[posting.target]
+            if outside_type(account) and posting.category_id is None:
+                way = "into" if posting.side == PostingSide.DEBIT else "out of"
+                raise InvalidPostingError(
+                    f"money {way} '{account.name}' crosses the budget's edge: give that line a category "
+                    f"({'what it was for, such as SIP or EMI' if way == 'into' else 'where it came from, such as Redeemed or Borrowed'})!"
                 )
 
     def _resolve(
@@ -237,6 +255,7 @@ class TransactionService:
                 )
 
         self._check_categories(postings, accounts_by_id, keep_categories)
+        self._check_crossing(postings, accounts_by_id)
 
         # Expenses and Income take many lines (one per category), so on them it is the same category on both sides that
         # moves money from itself to itself; any other account may not be on both sides at all.

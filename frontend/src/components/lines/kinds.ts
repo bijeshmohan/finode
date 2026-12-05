@@ -6,8 +6,10 @@ import type { PickGroup } from "./queries";
 export type Kind = "expense" | "income" | "transfer" | "other";
 export type Side = "credit" | "debit";
 
-// The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order.
+// The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order. Cash and
+// Credit are the budget's; Investment and Loan are outside it, so only a transfer (or "other") reaches them.
 export const ACCOUNT_GROUPS = ["Cash", "Credit"];
+export const OUTSIDE_GROUPS = ["Investment", "Loan"];
 const ACCOUNTS = ACCOUNT_GROUPS;
 const CATEGORIES = ["Expenses", "Income"];
 
@@ -15,8 +17,8 @@ export const KINDS: Record<Kind, Record<Side, { roots: string[] | null; title: s
   expense: { credit: { roots: ACCOUNTS, title: "Paid from" }, debit: { roots: ["Expenses"], title: "Spent on" } },
   income: { credit: { roots: ["Income"], title: "Earned from" }, debit: { roots: ACCOUNTS, title: "Paid into" } },
   transfer: {
-    credit: { roots: [...ACCOUNTS, "People"], title: "From" },
-    debit: { roots: [...ACCOUNTS, "People"], title: "To" },
+    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "From" },
+    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "To" },
   },
   other: { credit: { roots: null, title: "From" }, debit: { roots: null, title: "To" } },
 };
@@ -57,6 +59,15 @@ export function iconOf(id: string | null, groups: PickGroup[]): string | null {
   return optionOf(id, groups)?.option.icon ?? null;
 }
 
+/** Money between the budget and an Investment or a Loan crosses the budget's edge: the row on the Investment or Loan
+ * says what it was for (SIP, EMI going in; Redeemed, Borrowed coming out). True when `choice` is outside the budget and
+ * `other` (the first choice on the other side) is a Cash or Credit account. */
+export function rowCategoryShown(choice: string | null, other: string | null, groups: PickGroup[]): boolean {
+  const mine = optionOf(choice, groups);
+  const theirs = optionOf(other, groups);
+  return mine !== null && OUTSIDE_GROUPS.includes(mine.group) && theirs !== null && ACCOUNTS.includes(theirs.group);
+}
+
 /** The name a row shows for its choice. */
 export function labelOf(id: string | null, groups: PickGroup[]): string | null {
   return optionOf(id, groups)?.option.label ?? null;
@@ -66,5 +77,5 @@ export function labelOf(id: string | null, groups: PickGroup[]): string | null {
  * its own. */
 export function isAccount(id: string | null, groups: PickGroup[]): boolean {
   const found = optionOf(id, groups);
-  return found !== null && [...ACCOUNTS, "Equity"].includes(found.group);
+  return found !== null && [...ACCOUNTS, ...OUTSIDE_GROUPS, "Equity"].includes(found.group);
 }

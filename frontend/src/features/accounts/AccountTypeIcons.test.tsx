@@ -43,7 +43,12 @@ describe("account type icons", () => {
   it("show on each kind of the new account form", async () => {
     renderApp("/accounts/new", { ...SIGNED_IN, "/api/views/account-form": [200, accountForm()] });
     const kinds = await screen.findByRole("radiogroup", { name: "Kind of account" });
-    expect(within(kinds).getAllByRole("radio").map(drawn)).toEqual(["banknote", "credit-card"]);
+    expect(within(kinds).getAllByRole("radio").map(drawn)).toEqual([
+      "banknote",
+      "credit-card",
+      "trending-up",
+      "landmark",
+    ]);
     expect(within(kinds).getByRole("radio", { name: "Credit" })).toBeInTheDocument();
   });
 });

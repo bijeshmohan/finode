@@ -8,7 +8,7 @@ from uuid import UUID
 
 from ..schemas.category import CategoryRead
 from .account_tree import Node
-from .account_types import TYPE_KEYS, TYPE_NAMES, type_icon
+from .account_types import TYPE_KEYS, TYPE_NAMES, in_budget, type_icon
 from .contact import ContactService
 
 
@@ -31,7 +31,7 @@ PickGroups = list[tuple[str, list[PickOption]]]
 def posting_groups(
     roots: list[Node], keep: Collection[UUID] = frozenset(), order: list[str] | None = None
 ) -> PickGroups:
-    """Accounts that transactions may post to: a group per type in the person's `order` (Cash, Credit),
+    """Accounts that transactions may post to: a group per type in the person's `order` (Cash, Credit, Investment, Loan),
     then what else can be posted to by its root (Equity's Opening Balances). Closed accounts are left out, except those
     in `keep` (what an entry being edited already uses)."""
     groups: PickGroups = []
@@ -43,7 +43,7 @@ def posting_groups(
         return PickOption(
             n.account.id,
             n.account.name,
-            budget=n.account.type is not None,
+            budget=in_budget(n.account),
             balance=n.account.balance,
             icon=type_icon(n.account),
         )

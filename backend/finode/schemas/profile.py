@@ -19,7 +19,8 @@ class ProfileUpdate(BaseModel):
     last_name: str | None = Field(default=None, max_length=40)
     # Code of the currency the whole ledger is kept in (ISO 4217, e.g. "INR"). Changing it relabels every amount; nothing is converted.
     default_currency: str | None = Field(default=None, max_length=20)
-    # The account types in the person's order: each key once (assets.cash, liabilities.cards).
+    # The account types in the person's order: each key once (assets.cash, liabilities.cards, assets.investment,
+    # liabilities.loan).
     account_type_order: list[AccountType] | None = None
 
     @field_validator("first_name", "last_name")

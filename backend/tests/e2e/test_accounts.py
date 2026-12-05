@@ -41,7 +41,7 @@ def test_every_kind_is_a_list_under_its_heading(signed_in_page: Page, api: Api, 
     assert {"HDFC", "SBI", "Rainy", "Checking", "Cash"} <= set(cards(page))
     assert "Opening Balances" not in cards(page), "Equity is not listed"
     assert page.locator("main details").count() == 0, "nothing folds"
-    expect(page.locator("main h2")).to_have_text(["Cash", "Credit"])
+    expect(page.locator("main h2")).to_have_text(["Cash", "Credit", "Investment", "Loan"])
 
 
 def test_nothing_scrolls_sideways_however_many_accounts_a_kind_holds(signed_in_page: Page, api: Api, books):
@@ -303,7 +303,7 @@ def test_pay_bill_opens_the_form_with_the_card_and_the_amount(signed_in_page: Pa
 def test_an_empty_page_shows_the_types(signed_in_page: Page):
     page = signed_in_page
     page.goto("/accounts")
-    expect(page.locator("main h2")).to_have_text(["Cash", "Credit"])
+    expect(page.locator("main h2")).to_have_text(["Cash", "Credit", "Investment", "Loan"])
 
 
 def test_one_add_line_after_the_lists_and_none_in_them(signed_in_page: Page, api: Api, books):
@@ -323,7 +323,7 @@ def test_one_add_line_after_the_lists_and_none_in_them(signed_in_page: Page, api
     assert box["height"] >= 44, f"a full tap target: {box}"
     add.click()
     page.wait_for_url(re.compile(r"/accounts/new$"))
-    for name in ("Cash", "Credit"):
+    for name in ("Cash", "Credit", "Investment", "Loan"):
         expect(page.get_by_role("radio", name=name)).to_have_attribute("aria-checked", "false")
 
 

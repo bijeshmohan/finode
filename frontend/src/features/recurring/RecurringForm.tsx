@@ -190,7 +190,7 @@ function RuleScreen({ view, recurringId }: { view: RecurringFormView; recurringI
 
   const send = () => {
     setProblem(null);
-    const lines = linesBody(state, places);
+    const lines = linesBody(state, view.groups, places);
     if (lines.problem !== undefined) {
       setProblem(lines.problem);
       return;

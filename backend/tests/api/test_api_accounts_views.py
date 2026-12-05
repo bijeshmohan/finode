@@ -80,6 +80,8 @@ def test_the_accounts_page_view(client, session, tree):
     assert [(k["name"], k["type"]) for k in seen["kinds"]] == [
         ("Cash", "assets.cash"),
         ("Credit", "liabilities.cards"),
+        ("Investment", "assets.investment"),
+        ("Loan", "liabilities.loan"),
     ], "the types in their starting order"
     banks = seen["kinds"][0]
     assert (banks["total"], banks["owed"]) == ("5000.00", False), "moves between Cash accounts leave its total"
@@ -195,6 +197,8 @@ def test_a_new_account_form_by_type(client, tree):
     assert [(t["key"], t["name"]) for t in blank["types"]] == [
         ("assets.cash", "Cash"),
         ("liabilities.cards", "Credit"),
+        ("assets.investment", "Investment"),
+        ("liabilities.loan", "Loan"),
     ]
     assert form(client, type="liabilities.cards")["type"] == "liabilities.cards"
     assert form(client, type="liabilities.loans")["type"] is None, "only the types"
