@@ -16,12 +16,11 @@ function sectionOf(heading: HTMLElement): HTMLElement {
 const INR = { "/api/profile/": [200, { default_currency: "INR" }] as [number, unknown] };
 
 describe("the Accounts page", () => {
-  it("says no count of accounts, no net worth and no budget key", async () => {
+  it("says no count of accounts and no budget key", async () => {
     renderApp("/accounts", { ...SIGNED_IN, ...INR, "/api/views/accounts": [200, accounts()] });
     expect(await screen.findByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();
     await screen.findByRole("heading", { name: "Cash" });
     expect(screen.queryByText(/\d accounts?$|No accounts yet/)).not.toBeInTheDocument(); // the lists show it
-    expect(screen.queryByText("Net worth")).not.toBeInTheDocument();
     expect(screen.queryByText("in the budget")).not.toBeInTheDocument();
   });
 
@@ -98,12 +97,23 @@ describe("the Accounts page", () => {
     expect(lists.at(-1)?.compareDocumentPosition(adds[0] as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("leads with a hero card: what the accounts hold, and what is owed on the cards apart", async () => {
+  it("leads with net worth, what the accounts hold and what is owed on the cards under it", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const hero = await screen.findByTestId("accounts-hero");
-    expect(hero).toHaveTextContent("In your accounts");
-    expect(hero).toHaveTextContent("5,000.00");
-    expect(hero).toHaveTextContent("300.00 owed on cards");
+    expect(hero).toHaveTextContent("Net worth");
+    expect(screen.getByTestId("net-worth")).toHaveTextContent("54,700.00");
+    expect(hero).toHaveTextContent("5,000.00 in your accounts · 300.00 owed on cards");
+  });
+
+  it("shows the sum behind net worth, leaving out what is empty", async () => {
+    renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
+    await userEvent.click(await screen.findByRole("button", { name: "How net worth is worked out" }));
+    const panel = screen.getByRole("region", { name: "How this is worked out" });
+    expect(panel).toHaveTextContent("Cash");
+    expect(panel).toHaveTextContent("Investment");
+    expect(panel).toHaveTextContent("Credit");
+    expect(panel).not.toHaveTextContent("Loan");
+    expect(panel).not.toHaveTextContent("People owe you");
   });
 
   it("says nothing of cards when nothing is owed on them", async () => {

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from .account import AccountMonth, AccountType, CardBill, CardCycle
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
+from .report import NetWorthLine
 from .shared_expense import ExpensePreview
 from .shared_income import IncomePreview
 from .todo import TodoRule
@@ -297,7 +298,10 @@ class KindRow(BaseModel):
 
 
 class AccountsView(BaseModel):
-    # The hero card: what the Cash accounts hold, and what is owed on the cards, apart.
+    # The hero card: net worth (every account at what was paid, people's included) and the sum behind it, with what
+    # the Cash accounts hold and what is owed on the cards under it.
+    net_worth: Decimal
+    net_worth_lines: list[NetWorthLine]
     in_accounts: Decimal
     owed_on_cards: Decimal
     pinned: list[AccountCard]

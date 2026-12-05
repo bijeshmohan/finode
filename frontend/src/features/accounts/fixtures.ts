@@ -25,6 +25,15 @@ export function card(over: Partial<AccountCardData> = {}): AccountCardData {
 
 export function accounts(over: Partial<AccountsView> = {}): AccountsView {
   return {
+    net_worth: "54700.00",
+    net_worth_lines: [
+      { key: "assets.cash", name: "Cash", amount: "5000.00", owed: false },
+      { key: "assets.investment", name: "Investment", amount: "50000.00", owed: false },
+      { key: "assets.contacts", name: "People owe you", amount: "0.00", owed: false },
+      { key: "liabilities.cards", name: "Credit", amount: "300.00", owed: true },
+      { key: "liabilities.loan", name: "Loan", amount: "0.00", owed: true },
+      { key: "liabilities.contacts", name: "You owe people", amount: "0.00", owed: true },
+    ],
     in_accounts: "5000.00",
     owed_on_cards: "300.00",
     pinned: [],

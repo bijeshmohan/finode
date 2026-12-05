@@ -1,11 +1,13 @@
-// The Accounts page: the pinned accounts, then a list per type (Cash, Credit, in
-// the person's order), each under its heading with its total. Every account is part of the budget. Closed accounts wait
+// The Accounts page: net worth as its figure (every account at what was paid, people's included; the "i" shows the
+// sum), then the pinned accounts, then a list per type (Cash, Credit, Investment, Loan, in the person's order), each
+// under its heading with its total. Closed accounts wait
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
 // the form asks for its type (the owner's choice, 2026-11-28: an add line under every list was tapped by accident).
 import { useState } from "react";
 import { Link } from "react-router";
 
 import { useGrouping } from "../../app/currency";
+import { CalcButton, CalcPanel } from "../../components/CalcInfo";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
@@ -21,6 +23,7 @@ export function AccountsPage() {
   const grouping = useGrouping();
   const view = useAccounts();
   const [showClosed, setShowClosed] = useState(false);
+  const [explaining, setExplaining] = useState(false);
 
   if (view.isError) return <LoadError error={view.error} onRetry={() => void view.refetch()} />;
   const page = view.data;
@@ -33,15 +36,36 @@ export function AccountsPage() {
         <>
           <section className={look.hero} data-testid="accounts-hero">
             <div className={look.heroTop}>
-              <span>In your accounts</span>
+              <div className={styles.calcRow}>
+                <span>Net worth</span>
+                <CalcButton
+                  what="net worth"
+                  open={explaining}
+                  onToggle={() => {
+                    setExplaining((open) => !open);
+                  }}
+                />
+              </div>
             </div>
-            <span className={look.figure}>
-              <Figure value={page.in_accounts} />
+            <span className={look.figure} data-testid="net-worth">
+              <Figure value={page.net_worth} />
             </span>
-            {!sameAmount(page.owed_on_cards, "0") && (
-              <span className={look.heroNote}>
-                <span>{formatMoney(page.owed_on_cards, grouping)} owed on cards</span>
+            <span className={look.heroNote}>
+              <span>
+                {formatMoney(page.in_accounts, grouping)} in your accounts
+                {!sameAmount(page.owed_on_cards, "0") &&
+                  ` · ${formatMoney(page.owed_on_cards, grouping)} owed on cards`}
               </span>
+            </span>
+            {explaining && (
+              <CalcPanel
+                lines={page.net_worth_lines
+                  .filter((l) => !sameAmount(l.amount, "0"))
+                  .map((l) => ({ label: l.name, amount: l.amount, sign: l.owed ? "−" : "+" }))}
+                totalLabel="Net worth"
+                total={page.net_worth}
+                note="Everything you own less everything you owe, inside the budget or not, at what you paid. Investments are not valued at today's prices."
+              />
             )}
           </section>
 

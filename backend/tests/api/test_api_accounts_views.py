@@ -88,7 +88,7 @@ def test_the_accounts_page_view(client, session, tree):
     assert "add_url" not in banks, "one add button by the page's title, the same for every type"
     assert "open_count" not in banks, "the list shows how many accounts a type holds"
     assert seen["kinds"][1]["owed"] is True
-    assert "net_worth" not in seen and "has_budget_accounts" not in seen
+    assert "has_budget_accounts" not in seen
     cards = cards_of(seen)
     assert cards["Old Savings"]["note"] == {"kind": "empty", "on": None, "soon": False}
     assert cards["Groceries"]["note"]["kind"] == "stale"
@@ -285,13 +285,14 @@ def test_a_card_with_nothing_to_pay_says_no_bill(client, tree):
     assert note is None or note["kind"] not in ("due", "overdue")
 
 
-def test_the_accounts_page_hero_says_what_is_in_the_accounts_and_owed_on_cards(client, tree):
-    """The hero card (2026-11-24): what the Bank, Cash and Prepaid Wallet accounts hold, and what is owed on the
-    cards, apart: never one net figure."""
+def test_the_accounts_page_hero_is_net_worth_with_the_accounts_and_cards_under_it(client, tree):
+    """The hero card: net worth (2026-12-05, every account at what was paid) and the sum behind it, with what the Cash
+    accounts hold and what is owed on the cards under it, apart."""
     page = client.get("/api/views/accounts").json()
     assert Decimal(page["in_accounts"]) == Decimal("5000")
     assert Decimal(page["owed_on_cards"]) == Decimal("300")
-    assert "net_worth" not in page
+    assert Decimal(page["net_worth"]) == Decimal("4700")
+    assert page["net_worth_lines"] == client.get("/api/reports/net-worth").json()["lines"]
 
 
 def test_an_empty_accounts_page_hero_says_nothing_held_or_owed(client, root_accounts):

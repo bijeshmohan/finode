@@ -1,4 +1,4 @@
-"""JSON API for the reports (`/api/reports`): the trial balance, the summary and the breakdown."""
+"""JSON API for the reports (`/api/reports`): the trial balance, net worth, the summary and the breakdown."""
 
 from datetime import date
 from typing import Literal
@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Reports
-from ..schemas.report import BreakdownRead, SummaryRead, TrialBalanceRead
+from ..schemas.report import BreakdownRead, NetWorthRead, SummaryRead, TrialBalanceRead
 
 router = APIRouter(
     prefix="/reports",
@@ -20,6 +20,14 @@ router = APIRouter(
 def get_trial_balance(reports: Reports, as_of: date | None = None):
     """Every account's debits and credits, plus a check that the books are sound."""
     return reports.trial_balance(as_of)
+
+
+@router.get("/net-worth", response_model=NetWorthRead)
+def get_net_worth(reports: Reports, as_of: date | None = None):
+    """Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what
+    was paid (no market value). `lines` is the sum behind it: Cash, Investment and what people owe you, then Credit,
+    Loan and what you owe people (`owed`, taken off)."""
+    return reports.net_worth(as_of)
 
 
 @router.get("/summary", response_model=SummaryRead)

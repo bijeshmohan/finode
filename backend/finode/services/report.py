@@ -1,4 +1,4 @@
-"""Read-only reports computed from postings: summary, per-account breakdown, account totals and the trial balance that re-checks the books."""
+"""Read-only reports computed from postings: net worth, summary, per-account breakdown, account totals and the trial balance that re-checks the books."""
 
 from datetime import date
 from decimal import Decimal
@@ -11,12 +11,15 @@ from ..schemas.account import AccountRead
 from ..schemas.report import (
     BreakdownLine,
     BreakdownRead,
+    NetWorthLine,
+    NetWorthRead,
     SummaryRead,
     TrialBalanceLine,
     TrialBalanceRead,
 )
 from .account import AccountService
 from .account_types import MONEY_KEYS
+from .net_worth import net_worth
 
 
 class ReportService:
@@ -24,6 +27,19 @@ class ReportService:
         self.accounts = accounts
         self.tr = tr
         self.cr = CategoryRepository(tr.db, tr.uid)
+
+    def net_worth(self, as_of: date | None = None) -> NetWorthRead:
+        """Net worth on a day (today by default): every account at what was paid, people's included."""
+        day = as_of or local_today()
+        found = net_worth(self.accounts.list(as_of=day))
+        return NetWorthRead(
+            currency=self.accounts.currency().code,
+            as_of=day,
+            net_worth=found.total,
+            assets=found.assets,
+            liabilities=found.liabilities,
+            lines=[NetWorthLine(**vars(line)) for line in found.lines],
+        )
 
     def summary(
         self,

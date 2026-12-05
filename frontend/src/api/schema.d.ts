@@ -1391,6 +1391,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/net-worth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Net Worth
+         * @description Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what
+         *     was paid (no market value). `lines` is the sum behind it: Cash, Investment and what people owe you, then Credit,
+         *     Loan and what you owe people (`owed`, taken off).
+         */
+        get: operations["get_net_worth_api_reports_net_worth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/summary": {
         parameters: {
             query?: never;
@@ -1958,9 +1980,10 @@ export interface paths {
         };
         /**
          * Accounts View
-         * @description The Accounts page: the pinned accounts, and a row of cards per type (Cash, Credit,
-         *     in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for
-         *     a month). Closed accounts are listed too, marked, for "Load more".
+         * @description The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
+         *     it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its
+         *     one quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for "Load
+         *     more".
          */
         get: operations["accounts_view_api_views_accounts_get"];
         put?: never;
@@ -2720,6 +2743,10 @@ export interface components {
             in_accounts: string;
             /** Kinds */
             kinds: components["schemas"]["KindRow"][];
+            /** Net Worth */
+            net_worth: string;
+            /** Net Worth Lines */
+            net_worth_lines: components["schemas"]["NetWorthLine"][];
             /** Owed On Cards */
             owed_on_cards: string;
             /** Pinned */
@@ -4423,6 +4450,38 @@ export interface components {
             category_id: string;
             /** Name */
             name: string;
+        };
+        /** NetWorthLine */
+        NetWorthLine: {
+            /** Amount */
+            amount: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Owed */
+            owed: boolean;
+        };
+        /**
+         * NetWorthRead
+         * @description Everything owned less everything owed, inside the budget or not, at what was paid (no market value).
+         */
+        NetWorthRead: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Assets */
+            assets: string;
+            /** Currency */
+            currency: string;
+            /** Liabilities */
+            liabilities: string;
+            /** Lines */
+            lines: components["schemas"]["NetWorthLine"][];
+            /** Net Worth */
+            net_worth: string;
         };
         /** ObligationRead */
         ObligationRead: {
@@ -8794,6 +8853,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreakdownRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_net_worth_api_reports_net_worth_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetWorthRead"];
                 };
             };
             /** @description Validation Error */

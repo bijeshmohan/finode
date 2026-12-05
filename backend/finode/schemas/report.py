@@ -21,6 +21,27 @@ class SummaryRead(BaseModel):
     net_income: Decimal
 
 
+class NetWorthLine(BaseModel):
+    # The parent it sums: a type (assets.cash…) or a person's accounts (assets.contacts, liabilities.contacts).
+    key: str
+    # Cash, Investment, People owe you, Credit, Loan, You owe people.
+    name: str
+    # What the accounts under it hold, or (`owed`) owe: an owed amount is taken off.
+    amount: Decimal
+    owed: bool
+
+
+class NetWorthRead(BaseModel):
+    """Everything owned less everything owed, inside the budget or not, at what was paid (no market value)."""
+
+    currency: str
+    as_of: Date
+    net_worth: Decimal
+    assets: Decimal
+    liabilities: Decimal
+    lines: list[NetWorthLine]
+
+
 class BreakdownLine(BaseModel):
     # The category's name, e.g. "Groceries".
     account: str
