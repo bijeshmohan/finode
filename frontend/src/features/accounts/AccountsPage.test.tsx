@@ -110,7 +110,7 @@ describe("the Accounts page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "How net worth is worked out" }));
     const panel = screen.getByRole("region", { name: "How this is worked out" });
     expect(panel).toHaveTextContent("Cash");
-    expect(panel).toHaveTextContent("Investment");
+    expect(panel).toHaveTextContent("Reserve");
     expect(panel).toHaveTextContent("Credit");
     expect(panel).not.toHaveTextContent("Loan");
     expect(panel).not.toHaveTextContent("People owe you");

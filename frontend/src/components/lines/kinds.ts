@@ -7,9 +7,9 @@ export type Kind = "expense" | "income" | "transfer" | "other";
 export type Side = "credit" | "debit";
 
 // The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order. Cash and
-// Credit are the budget's; Investment and Loan are outside it, so only a transfer (or "other") reaches them.
+// Credit are the budget's; Reserve and Loan are outside it, so only a transfer (or "other") reaches them.
 export const ACCOUNT_GROUPS = ["Cash", "Credit"];
-export const OUTSIDE_GROUPS = ["Investment", "Loan"];
+export const OUTSIDE_GROUPS = ["Reserve", "Loan"];
 const ACCOUNTS = ACCOUNT_GROUPS;
 const CATEGORIES = ["Expenses", "Income"];
 
@@ -59,7 +59,7 @@ export function iconOf(id: string | null, groups: PickGroup[]): string | null {
   return optionOf(id, groups)?.option.icon ?? null;
 }
 
-/** Money between the budget and an Investment or a Loan crosses the budget's edge: the row on the Investment or Loan
+/** Money between the budget and a Reserve or a Loan crosses the budget's edge: the row on the Reserve or Loan
  * says what it was for (SIP, EMI going in; Redeemed, Borrowed coming out). True when `choice` is outside the budget and
  * `other` (the first choice on the other side) is a Cash or Credit account. */
 export function rowCategoryShown(choice: string | null, other: string | null, groups: PickGroup[]): boolean {

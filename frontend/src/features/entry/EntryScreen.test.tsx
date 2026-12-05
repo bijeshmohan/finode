@@ -82,7 +82,7 @@ describe("the Add screen", () => {
     expect(screen.queryByRole("button", { name: /^Category/ })).not.toBeInTheDocument();
   });
 
-  it("money into an Investment says what it was for, and the category goes on that row", async () => {
+  it("money into a Reserve says what it was for, and the category goes on that row", async () => {
     const { fetch } = await screenWith();
     await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
     await userEvent.type(screen.getByLabelText("Amount"), "500");

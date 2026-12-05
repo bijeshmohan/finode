@@ -1,4 +1,4 @@
-"""Investment and Loan accounts sit outside the budget; Cash and Credit inside. Money that crosses the edge carries a
+"""Reserve and Loan accounts sit outside the budget; Cash and Credit inside. Money that crosses the edge carries a
 category on the outside line: a spending one going out (SIP, EMI), an earning one coming back (Redeemed, Borrowed).
 An entry wholly inside or wholly outside needs none, and the budget never counts one wholly outside."""
 
@@ -38,7 +38,7 @@ def books(client):
 
 def test_investment_and_loan_sit_under_their_own_parents(client, books):
     every = {a["id"]: a for a in client.get("/api/accounts/").json()}
-    assert every[books["fund"]["parent_id"]]["name"] == "Investment"
+    assert every[books["fund"]["parent_id"]]["name"] == "Reserve"
     assert every[books["home"]["parent_id"]]["name"] == "Loan"
     assert _budget(client)["budget_accounts"] == ["Assets:Cash:HDFC"], "only Cash and Credit are in the budget"
 

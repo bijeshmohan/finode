@@ -1,5 +1,5 @@
 """Net worth: everything owned less everything owed, inside the budget or not, at what was paid. Read from the
-parents finode makes, so every account counts once: Cash, Investment and what people owe you, less Credit, Loan and
+parents finode makes, so every account counts once: Cash, Reserve and what people owe you, less Credit, Loan and
 what you owe people."""
 
 from tests.books import category, leg
@@ -32,7 +32,7 @@ def test_every_account_counts_at_what_was_paid(client):
     lines = {line["key"]: (line["name"], float(line["amount"]), line["owed"]) for line in found["lines"]}
     assert lines == {
         "assets.cash": ("Cash", 8500, False),
-        "assets.investment": ("Investment", 50000, False),
+        "assets.investment": ("Reserve", 50000, False),
         "assets.contacts": ("People owe you", 1500, False),
         "liabilities.cards": ("Credit", 400, True),
         "liabilities.loan": ("Loan", 30000, True),

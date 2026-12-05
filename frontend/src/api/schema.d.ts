@@ -1637,7 +1637,7 @@ export interface paths {
         /**
          * Get Net Worth
          * @description Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what
-         *     was paid (no market value). `lines` is the sum behind it: Cash, Investment and what people owe you, then Credit,
+         *     was paid (no market value). `lines` is the sum behind it: Cash, Reserve and what people owe you, then Credit,
          *     Loan and what you owe people (`owed`, taken off).
          */
         get: operations["get_net_worth_api_reports_net_worth_get"];

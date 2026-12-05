@@ -28,7 +28,7 @@ describe("the new account form", () => {
     expect(Array.from(kinds.querySelectorAll("button")).map((b) => b.textContent)).toEqual([
       "Cash",
       "Credit",
-      "Investment",
+      "Reserve",
       "Loan",
     ]);
     expect(screen.queryByRole("checkbox", { name: /Part of the budget/ })).not.toBeInTheDocument();

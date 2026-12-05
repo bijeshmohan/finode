@@ -57,10 +57,10 @@ class Account(TimestampMixin, table=True):
     due_day: int | None = Field(default=None)
     # How the bank rounds the bill: "none" (to the paisa), "nearest" or "up" (to a whole unit of the currency).
     bill_rounding: str = Field(default="none", max_length=8, sa_column_kwargs={"server_default": "none"})
-    # The account's type: assets.cash (Cash), liabilities.cards (Credit), assets.investment (Investment) or
+    # The account's type: assets.cash (Cash), liabilities.cards (Credit), assets.investment (Reserve) or
     # liabilities.loan (Loan); assets.contacts / liabilities.contacts for a person's two accounts (under Contacts). Every
     # account with a type sits under that type's parent; Cash, Credit and a person's accounts are part of the budget,
-    # Investment and Loan are not (services/account_types.in_budget).
+    # Reserve and Loan are not (services/account_types.in_budget).
     type: str | None = Field(default=None, max_length=20)
     # Set on a type's own parent account (its type key): finode makes it; it cannot be renamed, closed, deleted, merged
     # or posted to, and its balance is the sum of the accounts under it.

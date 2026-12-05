@@ -321,16 +321,16 @@ def test_imports_are_marked(client):
 
 @pytest.mark.parametrize(
     "path",
-    ["Assets:HDFC", "Assets:Banks:HDFC", "Liabilities:Investment:Axis", "Assets:Loan:Home", "Equity:Capital"],
+    ["Assets:HDFC", "Assets:Banks:HDFC", "Liabilities:Reserve:Axis", "Assets:Loan:Home", "Equity:Capital"],
 )
 def test_an_account_outside_the_four_types_is_refused(client: TestClient, path):
     errors = _import(client, f"2026-01-01 x\n    {path}  5\n    Assets:Cash:Wallet\n").json()["detail"]["errors"]
-    assert any("accounts go under Assets:Cash, Assets:Investment, Liabilities:Credit" in e for e in errors), errors
+    assert any("accounts go under Assets:Cash, Assets:Reserve, Liabilities:Credit" in e for e in errors), errors
 
 
 def test_investments_and_loans_import_as_their_types_and_cross_with_a_category(client: TestClient):
-    """A plural group name reads as the type; money between the budget and an Investment or a Loan carries a
-    category on the outside line (SIP going in, Redeemed or Borrowed coming out), and one without it is refused."""
+    """A plural group name, or the type's old name (Investment), reads as the type; money between the budget and a
+    Reserve or a Loan carries a category on the outside line (SIP going in, Redeemed or Borrowed coming out), and one without it is refused."""
     bare = "2026-01-01 SIP\n    Assets:Investments:Axis  5\n    Assets:Cash:Wallet\n"
     errors = _import(client, bare).json()["detail"]["errors"]
     assert any("crosses the budget's edge" in e for e in errors), errors
@@ -339,7 +339,7 @@ def test_investments_and_loans_import_as_their_types_and_cross_with_a_category(c
         "2026-01-01 SIP\n    Assets:Investments:Axis  5  ; category: SIP\n    Assets:Cash:Wallet\n\n"
         "2026-01-02 Sold\n    Assets:Cash:Wallet  2\n    Assets:Investment:Axis  -2  ; category: Redeemed\n\n"
         "2026-01-03 Loan\n    Assets:Cash:Wallet  100\n    Liabilities:Loans:Home  -100  ; category: Borrowed\n\n"
-        "2026-01-04 Within\n    Liabilities:Loan:Home  1\n    Assets:Investment:Axis  -1\n"
+        "2026-01-04 Within\n    Liabilities:Loan:Home  1\n    Assets:Reserve:Axis  -1\n"
     )
     response = _import(client, text)
     assert response.status_code == 200, response.text
@@ -347,6 +347,7 @@ def test_investments_and_loans_import_as_their_types_and_cross_with_a_category(c
     assert (types["Axis"], types["Home"]) == ("assets.investment", "liabilities.loan")
     exported = client.get("/api/export").text
     assert "category: Redeemed" in exported and "category: SIP" in exported
+    assert "Assets:Reserve:Axis" in exported and "Assets:Investment" not in exported
 
 
 def test_the_old_group_names_are_read_as_the_types(client: TestClient):

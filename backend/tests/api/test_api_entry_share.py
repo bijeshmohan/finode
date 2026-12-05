@@ -143,7 +143,7 @@ def test_a_new_account_from_the_pickers_is_one_of_the_types(client):
     assert [(t["key"], t["name"], t["root"]) for t in seen["account_types"]] == [
         ("assets.cash", "Cash", "Assets"),
         ("liabilities.cards", "Credit", "Liabilities"),
-        ("assets.investment", "Investment", "Assets"),
+        ("assets.investment", "Reserve", "Assets"),
         ("liabilities.loan", "Loan", "Liabilities"),
     ]
     assert "category_parents" not in form_view(client), "categories are flat: a new one goes nowhere in particular"

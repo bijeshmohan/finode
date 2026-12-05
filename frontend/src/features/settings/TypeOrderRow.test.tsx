@@ -32,7 +32,7 @@ describe("the order of the account types", () => {
   it("lists the types in the person's order, with up and down buttons where they can move", async () => {
     open({ "/api/profile/": [200, profile(START)] });
     const list = await screen.findByRole("list", { name: "Order of account types" });
-    expect(names(list)).toEqual(["Cash", "Credit", "Investment", "Loan"]);
+    expect(names(list)).toEqual(["Cash", "Credit", "Reserve", "Loan"]);
     expect(
       within(list)
         .getAllByRole("listitem")
@@ -70,6 +70,6 @@ describe("the order of the account types", () => {
     const list = await screen.findByRole("list", { name: "Order of account types" });
     await userEvent.click(within(list).getByRole("button", { name: "Move Credit up" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("give each of the account types once!");
-    expect(names(list)).toEqual(["Cash", "Credit", "Investment", "Loan"]);
+    expect(names(list)).toEqual(["Cash", "Credit", "Reserve", "Loan"]);
   });
 });

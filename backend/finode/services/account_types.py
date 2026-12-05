@@ -1,7 +1,7 @@
 """The kinds of account a person can add (`accounts.type`), in their starting order, and the two built-in groups that
 cash flow retired in older books (see services/cash_flow.py).
 
-The type decides the budget: Cash and Credit are inside it, Investment and Loan outside (`BUDGET_KEYS`, `in_budget`).
+The type decides the budget: Cash and Credit are inside it, Reserve and Loan outside (`BUDGET_KEYS`, `in_budget`).
 An account never changes type, so no account ever moves across the budget's edge.
 
 Each type is also a parent account, made by finode under the type's root (`accounts.system_key` = the type's key):
@@ -20,7 +20,7 @@ TYPE_KEYS: tuple[str, ...] = ("assets.cash", "liabilities.cards", "assets.invest
 TYPE_NAMES: dict[str, str] = {
     "assets.cash": "Cash",
     "liabilities.cards": "Credit",
-    "assets.investment": "Investment",
+    "assets.investment": "Reserve",
     "liabilities.loan": "Loan",
 }
 # A person's accounts: what they owe you (under Assets › Contacts) and what you owe them (under Liabilities › Contacts).
@@ -50,7 +50,7 @@ TYPE_ROOTS: dict[str, str] = {
 # import label or saved order that names one means Cash.
 LEGACY_KEYS: dict[str, str] = {"assets.bank": "assets.cash", "assets.wallet": "assets.cash"}
 # The built-in Investments and Loans groups of older books (version 6 or older): their accounts are converted into
-# categories and the groups go. Not the Investment and Loan types of today, whose keys differ.
+# categories and the groups go. Not the Reserve and Loan types of today, whose keys differ.
 RETIRED_KEYS: tuple[str, ...] = ("assets.investments", "liabilities.loans")
 
 
@@ -78,7 +78,7 @@ def type_icon(account: _Typed) -> str | None:
 
 def in_budget(account: _Typed) -> bool:
     """Whether the account's money is part of the budget: a Cash or Credit account and a person's account are, an
-    Investment or Loan is not (nor a type's own parent, a root or Opening Balances)."""
+    Reserve or Loan is not (nor a type's own parent, a root or Opening Balances)."""
     return account.type in BUDGET_KEYS
 
 
@@ -88,7 +88,7 @@ def contact_type(account: _Typed) -> bool:
 
 
 def outside_type(account: _Typed) -> bool:
-    """An Investment or a Loan: an account of a type that is outside the budget, so money crossing to or from it
+    """A Reserve or a Loan: an account of a type that is outside the budget, so money crossing to or from it
     carries a category."""
     return account.type in TYPE_KEYS and account.type not in BUDGET_KEYS
 

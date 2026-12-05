@@ -4,16 +4,16 @@
 
 Money is always *somewhere* and always *for something*. finode keeps both as accounts in one tree:
 
-- **Accounts** are where money is, and each is one of four kinds: **Cash** (a bank account, cash in hand, or a prepaid wallet such as a meal card, FASTag, a gift card or an app wallet), **Credit** (a credit card), **Investment** (a fund, shares, a deposit, EPF) or **Loan** (a home, car or personal loan). Equity holds the system's *Opening Balances*; tap the chosen chip again to reach it, together with Expense and Income, the books' side of your categories.
+- **Accounts** are where money is, and each is one of four kinds: **Cash** (a bank account, cash in hand, or a prepaid wallet such as a meal card, FASTag, a gift card or an app wallet), **Credit** (a credit card), **Reserve** (a fund, shares, a deposit, EPF) or **Loan** (a home, car or personal loan). Equity holds the system's *Opening Balances*; tap the chosen chip again to reach it, together with Expense and Income, the books' side of your categories.
 - **Categories** are what money is for: Expenses (Food, Rent) and Income (Salary).
 
 Every transaction moves an amount *from* one place *to* another, and the books stay balanced because both sides are recorded. You never have to think about debits and credits to use it.
 
 ## Your budget and your net worth
 
-finode follows your **cash flow**: what came in, what went out and where you stand. The **Accounts** page leads with your **net worth**: everything you own less everything you owe, investments, loans and what people owe you included, at what you paid (finode does not look up today's prices). Tap the **i** beside it to see the sum; under it are what your Cash accounts hold and what you owe on cards. Every account is one of four types, and the type decides whether it is in the budget: **Cash** (bank accounts, cash, wallets) and **Credit** (credit cards) are; **Investment** (funds, shares, deposits, EPF) and **Loan** (a home, car or personal loan) are not. What people owe you, and what you owe them (see People), is in the budget too. There is nothing to switch on, and an account keeps its type for good.
+finode follows your **cash flow**: what came in, what went out and where you stand. The **Accounts** page leads with your **net worth**: everything you own less everything you owe, investments, loans and what people owe you included, at what you paid (finode does not look up today's prices). Tap the **i** beside it to see the sum; under it are what your Cash accounts hold and what you owe on cards. Every account is one of four types, and the type decides whether it is in the budget: **Cash** (bank accounts, cash, wallets) and **Credit** (credit cards) are; **Reserve** (funds, shares, deposits, EPF) and **Loan** (a home, car or personal loan) are not. What people owe you, and what you owe them (see People), is in the budget too. There is nothing to switch on, and an account keeps its type for good.
 
-Money that moves between the budget and an Investment or a Loan says what it was for. A SIP or an EMI from your bank is a **transfer** with a spending category such as *SIP* or *EMI* (the budget counts it like any other spending); money coming back, such as a fund you sold or a loan paid into your bank, takes an earning category such as *Redeemed* or *Borrowed* (it becomes money to assign). The Add screen asks for it on the Investment's or the Loan's line. A move between two accounts outside the budget, such as interest added to a loan from your fund, needs no category and the budget never sees it. (You don't have to add investments or loans at all: a SIP or an EMI can still be plain spending in a category.)
+Money that moves between the budget and a Reserve or a Loan says what it was for. A SIP or an EMI from your bank is a **transfer** with a spending category such as *SIP* or *EMI* (the budget counts it like any other spending); money coming back, such as a fund you sold or a loan paid into your bank, takes an earning category such as *Redeemed* or *Borrowed* (it becomes money to assign). The Add screen asks for it on the Reserve's or the Loan's line. A move between two accounts outside the budget, such as interest added to a loan from your fund, needs no category and the budget never sees it. (You don't have to add investments or loans at all: a SIP or an EMI can still be plain spending in a category.)
 
 ## Accounts page
 
@@ -24,7 +24,7 @@ Money that moves between the budget and an Investment or a Loan says what it was
 
 ### Add an account
 
-Tap the **+** beside the Accounts title. The form asks for a **Name**, the **Kind** (Cash, Credit, Investment or Loan; you choose one), an optional **Current balance** (**Amount you owe now** for a credit card or a loan) and an optional note (behind *+ Add a note*). The balance is recorded as an *Opening balance* entry against the system's Opening Balances account, and you will see it in your transactions.
+Tap the **+** beside the Accounts title. The form asks for a **Name**, the **Kind** (Cash, Credit, Reserve or Loan; you choose one), an optional **Current balance** (**Amount you owe now** for a credit card or a loan) and an optional note (behind *+ Add a note*). The balance is recorded as an *Opening balance* entry against the system's Opening Balances account, and you will see it in your transactions.
 
 <img src="img/accounts.png" alt="The Accounts page: a list of accounts under each kind" width="300">
 

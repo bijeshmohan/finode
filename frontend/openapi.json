@@ -15886,7 +15886,7 @@
     },
     "/api/reports/net-worth": {
       "get": {
-        "description": "Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what\nwas paid (no market value). `lines` is the sum behind it: Cash, Investment and what people owe you, then Credit,\nLoan and what you owe people (`owed`, taken off).",
+        "description": "Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what\nwas paid (no market value). `lines` is the sum behind it: Cash, Reserve and what people owe you, then Credit,\nLoan and what you owe people (`owed`, taken off).",
         "operationId": "get_net_worth_api_reports_net_worth_get",
         "parameters": [
           {

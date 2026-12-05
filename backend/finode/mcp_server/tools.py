@@ -46,22 +46,22 @@ INSTRUCTIONS = """\
 finode is the user's personal double-entry ledger.
 
 - Accounts sit under their type: Assets:Cash (bank accounts, cash, wallets such as a meal card or FASTag),
-  Liabilities:Credit (credit cards), Assets:Investment (funds, shares, deposits, EPF) and Liabilities:Loan (a home or
-  car loan), plus Equity's Opening Balances; spending and income post to
+  Liabilities:Credit (credit cards), Assets:Reserve (money set aside outside the budget: funds, shares, deposits,
+  EPF) and Liabilities:Loan (a home or car loan), plus Equity's Opening Balances; spending and income post to
   the single Expenses and Income accounts and are told apart by a budget category (Food, Rent, Salary: call
   list_categories; categories are one flat list). Refer to an account by its path (Assets:Cash:HDFC) or just its name
   when that is unique (HDFC); a category (Expenses:Food, or just Food) works wherever an account goes. Call
   list_accounts when unsure; never invent an account: ask the user, or create it with create_account if they agree.
   Every account the user adds is one of four kinds, shown as account_kind: Cash (a bank account, cash, a meal card,
-  FASTag, a gift card), Credit (a credit card), Investment or Loan; the kind must be given when one is created (never
+  FASTag, a gift card), Credit (a credit card), Reserve or Loan; the kind must be given when one is created (never
   guess it: ask), and it never changes. The kinds themselves only hold the user's accounts and are never posted to.
-  Cash and Credit are the budget; Investment and Loan are outside it. Money that crosses between them needs a category
-  on the Investment or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
+  Cash and Credit are the budget; Reserve and Loan are outside it. Money that crosses between them needs a category
+  on the Reserve or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
   (Redeemed, Borrowed). Moves wholly inside or wholly outside the budget need none.
   A person the user deals with has two accounts under Contacts: Assets:Contacts:Asha (what Asha owes the user) and
   Liabilities:Contacts:Asha (what the user owes Asha). They are part of the budget, and only the app's People screens
   write to them: never post to them.
-- get_net_worth gives net worth: every account at what was paid, Investment, Loan and people included.
+- get_net_worth gives net worth: every account at what was paid, Reserve, Loan and people included.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.
 - Call get_status first when unsure what this connection may do, how much room is left today, or when the books
@@ -73,7 +73,7 @@ finode is the user's personal double-entry ledger.
   need access to manage accounts.
 - Categories say what money was for (Groceries, EMI, Salary), apart from the accounts. list_categories shows them
   with their paths; spending ones are what the budget plans against, earning ones label income. Spending sent
-  to a category (to=Groceries) already carries it. When money goes into a Loan or an Investment, pass category (EMI, SIP)
+  to a category (to=Groceries) already carries it. When money goes into a Loan or a Reserve, pass category (EMI, SIP)
   to record_transaction, or on a row of record_split: that is what the budget counts; money coming back out of one
   into Cash or Credit takes an earning category (Redeemed, Borrowed). A row may name only a category
   instead of an account. create_category makes one and needs an icon: use the one the person names, else choose the
@@ -150,7 +150,7 @@ CategoryParam = Annotated[
     str | None,
     Field(
         description="What the money was for, a category such as EMI or Groceries (see list_categories). Say it for an "
-        "expense or an income, and whenever money moves between Cash or Credit and an Investment or a Loan: a spending "
+        "expense or an income, and whenever money moves between Cash or Credit and a Reserve or a Loan: a spending "
         "one going in (EMI, SIP), an earning one coming out (Redeemed, Borrowed). Nothing is filled in for you: an "
         "expense or income left without one is Uncategorised, and a move across the budget's edge is refused"
     ),
@@ -260,7 +260,7 @@ def _categories(s: Services) -> CategoryIndex:
 
 def _category_id(places: Places, text: str | None) -> UUID | None:
     """The category a tool call names, or None when it names none: a spending one when the name fits both kinds, an
-    earning one (Redeemed, Borrowed) only for money coming out of an Investment or a Loan, which the entry's checks
+    earning one (Redeemed, Borrowed) only for money coming out of a Reserve or a Loan, which the entry's checks
     hold to."""
     if text is None or not text.strip():
         return None
@@ -323,7 +323,7 @@ def get_net_worth(
     as_of: Annotated[date | None, Field(description="The day (YYYY-MM-DD); today when left out")] = None,
 ) -> dict[str, Any]:
     """Net worth: everything the user owns less everything they owe, inside the budget or not, at what was paid (no
-    market value), with the sum behind it: Cash, Investment and what people owe the user, less Credit, Loan and what
+    market value), with the sum behind it: Cash, Reserve and what people owe the user, less Credit, Loan and what
     the user owes people."""
     with services() as s:
         found = s.reports.net_worth(as_of)
@@ -345,8 +345,8 @@ def list_accounts(
     ] = False,
 ) -> dict[str, Any]:
     """Every account with its id, path, type, balance and what it is for (details). Top-level accounts show the total of everything inside.
-    An account the user added says which kind it is (account_kind: Cash, Credit, Investment or Loan); Cash and Credit
-    are part of the budget, Investment and Loan are not. The kinds' own accounts (Assets:Cash…) hold them and are
+    An account the user added says which kind it is (account_kind: Cash, Credit, Reserve or Loan); Cash and Credit
+    are part of the budget, Reserve and Loan are not. The kinds' own accounts (Assets:Cash…) hold them and are
     never posted to."""
     with services() as s:
         index = _index(s)
@@ -808,7 +808,7 @@ class PostingIn(BaseModel):
     category: str | None = Field(
         default=None,
         description="What the row was for (see list_categories). Needed when there is no account; otherwise only on "
-        "an Investment or Loan row when another row is Cash or Credit (SIP, EMI going in; Redeemed, Borrowed out)",
+        "a Reserve or Loan row when another row is Cash or Credit (SIP, EMI going in; Redeemed, Borrowed out)",
     )
     side: Literal["debit", "credit"] = Field(
         description="debit: money into an asset or expense (or paying down a liability); credit: the other way"
@@ -1066,11 +1066,12 @@ def delete_transaction(
 def create_account(
     name: Annotated[str, Field(max_length=40, description="The new account's own name, without ':'")],
     kind: Annotated[
-        Literal["Cash", "Credit", "Investment", "Loan"],
+        Literal["Cash", "Credit", "Reserve", "Loan", "Investment"],
         Field(
             description="Cash for a bank account, cash or a prepaid wallet; Credit for a credit card (both part of the "
-            "budget); Investment for a fund, shares, a deposit or EPF; Loan for money owed on a loan (both outside the "
-            "budget). It cannot be changed later"
+            "budget); Reserve for money set aside outside the budget (a fund, shares, a deposit, EPF; Investment, its "
+            "name until December 2026, means the same); Loan for money owed on a loan (both outside the budget). It "
+            "cannot be changed later"
         ),
     ],
     opening_balance: Annotated[
@@ -1089,12 +1090,13 @@ def create_account(
         Field(description="Credit cards: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
     ] = None,
 ) -> dict[str, Any]:
-    """Add an account of the kind Cash (a bank account, cash, a wallet), Credit (a credit card), Investment or Loan.
-    Cash and Credit are part of the budget; Investment and Loan are outside it.
+    """Add an account of the kind Cash (a bank account, cash, a wallet), Credit (a credit card), Reserve or Loan.
+    Cash and Credit are part of the budget; Reserve and Loan are outside it.
     Check list_accounts first so you don't create a duplicate."""
     with services() as s:
         index = _index(s)
-        key = next(k for k, n in TYPE_NAMES.items() if n == kind)
+        wanted = "Reserve" if kind == "Investment" else kind  # its name until 2026-12-05
+        key = next(k for k, n in TYPE_NAMES.items() if n == wanted)
         root = next(e for e in index.entries.values() if e.is_root and e.account.name == TYPE_ROOTS[key])
         parent = next(e for e in index.entries.values() if e.account.system_key == key)
         name = name.strip()
@@ -1155,7 +1157,7 @@ def update_account(
     ] = None,
 ) -> dict[str, Any]:
     """Rename an account, change its note, pin it, or change a credit card's bill settings. It keeps its kind, its history
-    and its id. The types themselves (Cash, Credit, Investment, Loan), the top-level accounts and Opening Balances cannot be changed. Tell the user
+    and its id. The types themselves (Cash, Credit, Reserve, Loan), the top-level accounts and Opening Balances cannot be changed. Tell the user
     what you are changing first."""
     with services() as s:
         index = _index(s)

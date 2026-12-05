@@ -25,7 +25,7 @@ def get_trial_balance(reports: Reports, as_of: date | None = None):
 @router.get("/net-worth", response_model=NetWorthRead)
 def get_net_worth(reports: Reports, as_of: date | None = None):
     """Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what
-    was paid (no market value). `lines` is the sum behind it: Cash, Investment and what people owe you, then Credit,
+    was paid (no market value). `lines` is the sum behind it: Cash, Reserve and what people owe you, then Credit,
     Loan and what you owe people (`owed`, taken off)."""
     return reports.net_worth(as_of)
 

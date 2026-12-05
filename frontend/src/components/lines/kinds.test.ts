@@ -21,7 +21,7 @@ describe("what each kind offers", () => {
   });
 
   it("a transfer moves between accounts and people; other offers everything", () => {
-    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "Investment", "Loan", "People"]);
+    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "Reserve", "Loan", "People"]);
     expect(titles("expense", "credit")).toEqual(["Cash", "Credit"]);
     expect(titles("other", "credit")).toEqual(groups.map((g) => g.title));
   });
@@ -43,7 +43,7 @@ describe("what each kind offers", () => {
 });
 
 describe("money across the budget's edge", () => {
-  it("a row on an Investment or a Loan says what for when the other side is Cash or Credit", () => {
+  it("a row on a Reserve or a Loan says what for when the other side is Cash or Credit", () => {
     expect(rowCategoryShown(ids.fund, ids.bank, groups)).toBe(true);
     expect(rowCategoryShown(ids.home, ids.card, groups)).toBe(true);
   });

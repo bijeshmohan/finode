@@ -1,4 +1,4 @@
-// The order of the account types (Cash, Credit, Investment, Loan): the Accounts page's rows, the pickers' headings and the assistants' list follow
+// The order of the account types (Cash, Credit, Reserve, Loan): the Accounts page's rows, the pickers' headings and the assistants' list follow
 // it. Each move saves at once; a refusal shows the server's words and the order stays as it was.
 import { messageOf } from "../../api/messages";
 import { useProfile } from "../../app/currency";
@@ -13,7 +13,7 @@ type TypeKey = "assets.cash" | "liabilities.cards" | "assets.investment" | "liab
 const NAMES: Record<TypeKey, string> = {
   "assets.cash": "Cash",
   "liabilities.cards": "Credit",
-  "assets.investment": "Investment",
+  "assets.investment": "Reserve",
   "liabilities.loan": "Loan",
 };
 

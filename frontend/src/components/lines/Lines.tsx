@@ -82,7 +82,7 @@ function quickKind(kind: Kind, side: Side): QuickKind {
 
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
-/** The categories a crossing row can say: what money going into an Investment or a Loan was for (a spending one), where
+/** The categories a crossing row can say: what money going into a Reserve or a Loan was for (a spending one), where
  * money coming out of one came from (an earning one). */
 function crossingGroups(side: Side, groups: PickGroup[]): PickGroup[] {
   return groups.filter((g) => g.title === (side === "debit" ? "Expenses" : "Income"));
