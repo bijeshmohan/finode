@@ -68,7 +68,7 @@ class AccountBase(AccountFields):
     """An account with its place: the root it sits under and its type (what the repository writes and a read returns)."""
 
     parent_id: UUID | None = None
-    # Which type it is (Cash, Credit, Investment, Loan), or null for anything else: a root, a type's own parent, a
+    # Which type it is (Cash, Credit, Reserve, Loan), or null for anything else: a root, a type's own parent, a
     # person's account, Opening Balances. Every account with a type sits under that type's parent.
     type: AccountType | None = None
     # Set on a type's own parent account (Assets › Cash, Liabilities › Credit, and the two Contacts): finode makes it,
@@ -77,7 +77,7 @@ class AccountBase(AccountFields):
 
 
 class AccountCreate(AccountFields):
-    # Which type it is: Cash (a bank account, cash, a prepaid wallet), Credit (a credit card), Investment or Loan. It
+    # Which type it is: Cash (a bank account, cash, a prepaid wallet), Credit (a credit card), Reserve or Loan. It
     # goes under that type's parent and keeps the type for good; Cash and Credit are in the budget, the other two not.
     type: AccountType
     balance: Decimal = Field(

@@ -117,7 +117,7 @@ def test_list_accounts_empty(client: TestClient):
         "Liabilities",
         "Cash",
         "Credit",
-        "Investment",
+        "Reserve",
         "Loan",
         "Contacts",
     }

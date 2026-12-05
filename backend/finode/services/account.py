@@ -531,7 +531,7 @@ class AccountService:
 
     def create(self, account: AccountCreate, *, commit: bool = True) -> AccountRead:
         """Add an account of a type (`account.type`), under that type's parent. Cash and Credit are part of the budget,
-        Investment and Loan are not (the type decides; it never changes)."""
+        Reserve and Loan are not (the type decides; it never changes)."""
         all_accounts = self._ensure_roots()
         parent = self.type_parent(all_accounts, account.type)
         fields = account.model_dump(include=set(AccountFields.model_fields))

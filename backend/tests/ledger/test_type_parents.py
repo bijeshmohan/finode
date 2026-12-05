@@ -51,7 +51,7 @@ def test_each_type_has_one_parent_under_its_root(s):
     assert {k: (p.name, p.parent_id, p.type) for k, p in parents.items()} == {
         "assets.cash": ("Cash", roots["Assets"], None),
         "liabilities.cards": ("Credit", roots["Liabilities"], None),
-        "assets.investment": ("Investment", roots["Assets"], None),
+        "assets.investment": ("Reserve", roots["Assets"], None),
         "liabilities.loan": ("Loan", roots["Liabilities"], None),
         "assets.contacts": ("Contacts", roots["Assets"], None),
         "liabilities.contacts": ("Contacts", roots["Liabilities"], None),
@@ -123,7 +123,7 @@ def test_type_and_budget_come_from_the_column(s):
         "liabilities.cards": True,
         "assets.investment": False,
         "liabilities.loan": False,
-    }, "the type decides the budget: Investment and Loan are outside it"
+    }, "the type decides the budget: Reserve and Loan are outside it"
     owed = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
     assert len(owed) == 2 and all(in_budget(a) and not type_key(a) for a in owed), (
         "a person's accounts are inside the budget, though not of a type a person picks"

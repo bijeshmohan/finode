@@ -1,5 +1,5 @@
 // The Accounts page: net worth as its figure (every account at what was paid, people's included; the "i" shows the
-// sum), then the pinned accounts, then a list per type (Cash, Credit, Investment, Loan, in the person's order), each
+// sum), then the pinned accounts, then a list per type (Cash, Credit, Reserve, Loan, in the person's order), each
 // under its heading with its total. Closed accounts wait
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
 // the form asks for its type (the owner's choice, 2026-11-28: an add line under every list was tapped by accident).
@@ -64,7 +64,7 @@ export function AccountsPage() {
                   .map((l) => ({ label: l.name, amount: l.amount, sign: l.owed ? "−" : "+" }))}
                 totalLabel="Net worth"
                 total={page.net_worth}
-                note="Everything you own less everything you owe, inside the budget or not, at what you paid. Investments are not valued at today's prices."
+                note="Everything you own less everything you owe, inside the budget or not, at what you paid: funds and shares are not valued at today's prices."
               />
             )}
           </section>

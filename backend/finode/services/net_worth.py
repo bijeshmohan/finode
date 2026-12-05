@@ -1,5 +1,5 @@
 """Net worth: everything a person owns less everything they owe, inside the budget or not, counted at what was paid
-(no market value). It is read from the parents finode makes, so every account counts once: Cash, Investment and what
+(no market value). It is read from the parents finode makes, so every account counts once: Cash, Reserve and what
 people owe you on one side, Credit, Loan and what you owe people on the other. Nothing is stored."""
 
 from dataclasses import dataclass

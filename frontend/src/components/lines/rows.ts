@@ -8,7 +8,7 @@ import type { FormRow } from "./queries";
 export interface RowState {
   key: string;
   choice: string | null;
-  /** What a row on an Investment or a Loan was for, when the money crosses the budget's edge (rowCategoryShown). */
+  /** What a row on a Reserve or a Loan was for, when the money crosses the budget's edge (rowCategoryShown). */
   category: string | null;
   /** What was typed for the row (only a touched row has one). */
   amount: string;

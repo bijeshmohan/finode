@@ -26,7 +26,7 @@ export const groups: PickGroup[] = [
       { id: ids.loan, label: "Amex", budget: true, balance: "-90000.00" },
     ],
   },
-  { title: "Investment", options: [{ id: ids.fund, label: "Index fund", budget: false, balance: "1000.00" }] },
+  { title: "Reserve", options: [{ id: ids.fund, label: "Index fund", budget: false, balance: "1000.00" }] },
   { title: "Loan", options: [{ id: ids.home, label: "Home loan", budget: false, balance: "-50000.00" }] },
   { title: "People", options: [{ id: ids.ada, label: "Ada", budget: false, balance: "0.00" }] },
   { title: "Income", options: [{ id: ids.salary, label: "Salary", budget: false, balance: null, icon: "wallet" }] },

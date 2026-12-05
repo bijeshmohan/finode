@@ -80,7 +80,7 @@ def test_the_accounts_page_view(client, session, tree):
     assert [(k["name"], k["type"]) for k in seen["kinds"]] == [
         ("Cash", "assets.cash"),
         ("Credit", "liabilities.cards"),
-        ("Investment", "assets.investment"),
+        ("Reserve", "assets.investment"),
         ("Loan", "liabilities.loan"),
     ], "the types in their starting order"
     banks = seen["kinds"][0]
@@ -197,7 +197,7 @@ def test_a_new_account_form_by_type(client, tree):
     assert [(t["key"], t["name"]) for t in blank["types"]] == [
         ("assets.cash", "Cash"),
         ("liabilities.cards", "Credit"),
-        ("assets.investment", "Investment"),
+        ("assets.investment", "Reserve"),
         ("liabilities.loan", "Loan"),
     ]
     assert form(client, type="liabilities.cards")["type"] == "liabilities.cards"

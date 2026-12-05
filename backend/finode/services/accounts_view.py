@@ -25,7 +25,7 @@ STALE_DAYS = 30
 
 @dataclass
 class Kind:
-    """One row of cards on the Accounts page: one of the types (Cash, Credit, Investment, Loan) and its accounts."""
+    """One row of cards on the Accounts page: one of the types (Cash, Credit, Reserve, Loan) and its accounts."""
 
     name: str
     root: str  # Assets or Liabilities: a liability reads "owed"
@@ -124,10 +124,10 @@ class AccountsPage:
     # Whether any account is closed: "Load more" then shows them.
     has_closed: bool
     # The hero card: what the Cash accounts hold, and what is owed on the cards, apart (never one net figure). Only
-    # the budget's types: Investments and Loans are listed below it, not in it.
+    # the budget's types: Reserve and Loan are listed below it, not in it.
     in_accounts: Decimal
     owed_on_cards: Decimal
-    # The page's figure: every account at what was paid, Investment, Loan and people's included, and its sum.
+    # The page's figure: every account at what was paid, Reserve, Loan and people's included, and its sum.
     net_worth: NetWorth
 
 
@@ -151,7 +151,7 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
 
 
 def sub_line(node: Node, root: Node) -> str:
-    """What an account's page says under its name: the type it is (Cash, Credit, Investment, Loan); for a root or a type's parent, what it
+    """What an account's page says under its name: the type it is (Cash, Credit, Reserve, Loan); for a root or a type's parent, what it
     holds."""
     owed = root.account.name == "Liabilities"
     if node.account.type in TYPE_NAMES:

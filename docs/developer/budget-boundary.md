@@ -12,21 +12,23 @@ The owner's aim: finode covers a person's finances broadly (budgeting, saving, n
 |---|---|---|---|
 | **Cash** | Assets | inside | bank accounts, cash, wallets, FASTag, meal cards |
 | **Credit** | Liabilities | inside | credit cards, buy now pay later, overdrafts |
-| **Investment** | Assets | outside | mutual funds, stocks, FDs, PPF, EPF, NPS, gold |
+| **Reserve** | Assets | outside | mutual funds, stocks, FDs, PPF, EPF, NPS, gold |
 | **Loan** | Liabilities | outside | home, car and personal loans, card spend turned into an EMI |
+
+> **Renamed (2026-12-05, the owner's choice):** the type first called Investment is called **Reserve**, since it also holds money set aside such as an emergency fund. Its key stays `assets.investment`; migration `b8d0f2a4c6e7` renames each person's parent account (`Assets:Investment` becomes `Assets:Reserve`), and imports and the assistant's `create_account` still accept the old name.
 
 - These four replace today's Bank Account, Cash, Prepaid Wallet and Credit Card. Bank Account, Cash and Prepaid Wallet fold into Cash.
 - Each type is a **parent account** under its root: `Assets › Cash › HDFC`, `Liabilities › Loan › Home loan`. The tree is root › parent › account, nothing deeper. A parent holds no entries of its own; its balance is the sum of the accounts under it.
 - The person picks the type when they add an account. **The type never changes afterwards.** To change it, they open a new account and move the money across (as YNAB does).
-- **The type decides the budget.** Cash and Credit are always inside, Investment and Loan always outside. There is no separate in-budget choice, so no account ever moves across the boundary. (A per-account choice that could change over time was considered and dropped: moving an account carries its balance across the boundary and changes past budgets.)
+- **The type decides the budget.** Cash and Credit are always inside, Reserve and Loan always outside. There is no separate in-budget choice, so no account ever moves across the boundary. (A per-account choice that could change over time was considered and dropped: moving an account carries its balance across the boundary and changes past budgets.)
 
 ### What crosses the boundary carries a category
 
 Every entry is one of three kinds, judged by the accounts it touches:
 
 - **Within the budget** (Cash ↔ Credit, Cash ↔ a contact): a transfer, **no category**. Paying the card bill is one.
-- **Crossing the boundary**: money leaving the budget (to Expenses, an Investment, a Loan) or entering it (from Income, an Investment, a Loan). **It must carry a budget category** on the outside line: what it was spent on (Groceries, EMI, SIP) or where it came from (Salary, Borrowed, Redeemed). A refund takes the category it gives money back to.
-- **Outside the budget** (Investment ↔ Loan, Loan → Expenses for interest, Income → Investment for EPF): recorded, never counted by the budget. Budget income is take-home pay.
+- **Crossing the boundary**: money leaving the budget (to Expenses, a Reserve, a Loan) or entering it (from Income, a Reserve, a Loan). **It must carry a budget category** on the outside line: what it was spent on (Groceries, EMI, SIP) or where it came from (Salary, Borrowed, Redeemed). A refund takes the category it gives money back to.
+- **Outside the budget** (Reserve ↔ Loan, Loan → Expenses for interest, Income → Reserve for EPF): recorded, never counted by the budget. Budget income is take-home pay.
 
 Income and Expenses stay the roots they are today, labelled by categories.
 
@@ -53,7 +55,7 @@ Every account counts, inside the budget or not, **at what was paid**: assets min
 
 ## Known limits
 
-- A savings account is Cash, so an emergency fund in it must be budgeted to a category. Keeping it out of the budget means an Investment (an FD or a liquid fund).
+- A savings account is Cash, so an emergency fund in it must be budgeted to a category. Keeping it out of the budget means a Reserve (an FD or a liquid fund).
 - A loan's balance drifts unless an EMI is split into principal and interest, or the balance is corrected to the lender's statement.
 - A house, a car or jewellery has no type; net worth leaves it out.
 - Investments stay at what was paid, so net worth shows no growth.
@@ -73,7 +75,7 @@ One pull request each, to `develop`, in this order. Steps 1 to 5 can ship as one
 |---|---|---|
 | 1 | Write the model down: this page, `decisions.md`, notes on the reference pages and `removed.md`, `AGENTS.md` | done |
 | 2 | Account types as parent accounts: Cash and Credit (Bank Account and Prepaid Wallet folded into Cash), the parents, one level deeper, paths, pickers, backup, merge | done |
-| 3 | Investment and Loan outside the budget: their types and parents, `in_budget` by type, a category required on every crossing, creating them | done |
+| 3 | Reserve and Loan outside the budget: their types and parents, `in_budget` by type, a category required on every crossing, creating them | done |
 | 4 | Contacts inside the budget: rename and move under Contacts, count on the day, settling as a transfer, Forgive | done |
 | 5 | Net worth: the figure, a view route, an assistant tool | done |
 | 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | 6a (links and invites) done; 6b (shared bills as proposals) done |

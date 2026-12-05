@@ -193,7 +193,7 @@ def test_a_version_6_file_restores_flat(client, rich):
         assert {a["name"] for a in accounts if a["system_key"]} == {
             "Cash",
             "Credit",
-            "Investment",
+            "Reserve",
             "Loan",
             "Contacts",
         }, "only finode's own parents"

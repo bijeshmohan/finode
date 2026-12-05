@@ -261,14 +261,16 @@ async def test_create_account(session, client, books, secret):
             await call(c, "create_account", name="Fund", kind="Investments")
 
 
-async def test_an_investment_is_outside_the_budget_and_money_into_it_needs_a_category(session, client, books, secret):
+async def test_a_reserve_is_outside_the_budget_and_money_into_it_needs_a_category(session, client, books, secret):
     from tests.books import category
 
     category(client, "SIP")
     category(client, "Redeemed", kind="earning")
     async with running_app(session), mcp_client(secret) as c:
-        fund = (await call(c, "create_account", name="Axis fund", kind="Investment"))["created"]
-        assert fund["path"] == "Assets:Investment:Axis fund"
+        fund = (await call(c, "create_account", name="Axis fund", kind="Reserve"))["created"]
+        assert fund["path"] == "Assets:Reserve:Axis fund"
+        epf = (await call(c, "create_account", name="EPF", kind="Investment"))["created"]
+        assert epf["path"] == "Assets:Reserve:EPF", "the type's old name still works"
         loan = (await call(c, "create_account", name="Home loan", kind="Loan"))["created"]
         assert loan["path"] == "Liabilities:Loan:Home loan"
         with pytest.raises(ToolFailed, match="crosses the budget's edge"):

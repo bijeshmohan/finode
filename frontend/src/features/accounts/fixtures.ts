@@ -28,7 +28,7 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
     net_worth: "54700.00",
     net_worth_lines: [
       { key: "assets.cash", name: "Cash", amount: "5000.00", owed: false },
-      { key: "assets.investment", name: "Investment", amount: "50000.00", owed: false },
+      { key: "assets.investment", name: "Reserve", amount: "50000.00", owed: false },
       { key: "assets.contacts", name: "People owe you", amount: "0.00", owed: false },
       { key: "liabilities.cards", name: "Credit", amount: "300.00", owed: true },
       { key: "liabilities.loan", name: "Loan", amount: "0.00", owed: true },
@@ -122,7 +122,7 @@ export function entry(id: string, over: Partial<AccountView["entries"][number]> 
 export const types: components["schemas"]["AccountTypeChoice"][] = [
   { key: "assets.cash", name: "Cash", icon: "banknote" },
   { key: "liabilities.cards", name: "Credit", icon: "credit-card" },
-  { key: "assets.investment", name: "Investment", icon: "trending-up" },
+  { key: "assets.investment", name: "Reserve", icon: "trending-up" },
   { key: "liabilities.loan", name: "Loan", icon: "landmark" },
 ];
 

@@ -75,7 +75,7 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
 
 
 def test_a_sip_into_an_investment_says_what_it_was_for(signed_in_page: Page, books, api: Api):
-    """Money from the budget into an Investment crosses the budget's edge: the Investment's row asks what it was for,
+    """Money from the budget into a Reserve crosses the budget's edge: the Reserve's row asks what it was for,
     and the category goes on that line (2026-12-05)."""
     page = signed_in_page
     fund = api.post("/accounts/", name="Index fund", type="assets.investment")

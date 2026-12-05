@@ -15,7 +15,7 @@ finode has an **MCP server**, so an assistant such as Claude can read your books
 | `payee_defaults` | which accounts you usually use for a payee, so an assistant books it the way you do |
 | `get_net_worth` | your net worth (on a day, today by default): everything you own less everything you owe, investments, loans and people included, at what you paid, with the sum behind it |
 | `get_overview` | your cash on hand (bank, cash and wallets less what you owe on cards), this month's money in and out, your currency |
-| `list_accounts`, `get_account` | your accounts (with their ids, their kind: Cash, Credit, Investment or Loan, and what they are for) and one account's balance and recent activity |
+| `list_accounts`, `get_account` | your accounts (with their ids, their kind: Cash, Credit, Reserve or Loan, and what they are for) and one account's balance and recent activity |
 | `search_transactions`, `get_transaction` | find and open entries; a search also counts and totals everything it matched |
 | `spending_breakdown` | where the money went, by category |
 | `list_categories` | your categories (spending ones are budgeted, earning ones label income), with their paths |

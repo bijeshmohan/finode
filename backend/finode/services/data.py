@@ -60,13 +60,15 @@ TYPE_ALIASES = {
     "prepaid wallets": "Cash",
     "credit card": "Credit",
     "credit cards": "Credit",
-    "investments": "Investment",
+    "investment": "Reserve",  # the type's name until 2026-12-05
+    "investments": "Reserve",
+    "reserves": "Reserve",
     "loans": "Loan",
 }
 TYPE_ROOT_OF = {name: TYPE_ROOTS[key] for key, name in TYPE_NAMES.items()}
 TYPE_KEY_OF = {name: key for key, name in TYPE_NAMES.items()}
-NOT_A_TYPE = "accounts go under Assets:Cash, Assets:Investment, Liabilities:Credit or Liabilities:Loan"
-# A journal path's place against the budget: the types' own names (Cash and Credit inside, Investment and Loan outside).
+NOT_A_TYPE = "accounts go under Assets:Cash, Assets:Reserve, Liabilities:Credit or Liabilities:Loan"
+# A journal path's place against the budget: the types' own names (Cash and Credit inside, Reserve and Loan outside).
 INSIDE_NAMES = frozenset(TYPE_NAMES[k] for k in MONEY_KEYS)
 OUTSIDE_NAMES = frozenset(TYPE_NAMES.values()) - INSIDE_NAMES
 PLACEHOLDER = UUID(int=1)  # stands in for account ids while validating transactions
@@ -367,7 +369,7 @@ class DataService:
             kind = _kind_name(decl.kind)
             if kind is None:
                 errors.append(
-                    f"line {decl.line}: '{decl.kind}' is not a kind of account: use Cash, Credit, Investment or Loan"
+                    f"line {decl.line}: '{decl.kind}' is not a kind of account: use Cash, Credit, Reserve or Loan"
                 )
             elif TYPE_ROOT_OF[kind] != labelled[0]:
                 errors.append(f"line {decl.line}: '{':'.join(labelled)}' cannot be a {kind}")
@@ -653,7 +655,7 @@ class DataService:
         """The category a line names (`; category: EMI`) as its journal path (`Expenses:EMI`, or `Income:Redeemed` for
         an earning one), checked: it must be a category of the file or the books, a line to a category's own path can
         only name that category, none goes on an account inside the budget, and an earning one only on money coming
-        out of an Investment or a Loan."""
+        out of a Reserve or a Loan."""
         if not posting.category:
             return None
         try:
@@ -678,7 +680,7 @@ class DataService:
                 return spending
             errors.append(
                 f"line {posting.line}: '{posting.category}' is an earning category: it labels only money coming out "
-                "of an Investment or a Loan"
+                "of a Reserve or a Loan"
             )
         elif named == spending and coming_out and earning in known:
             return earning
