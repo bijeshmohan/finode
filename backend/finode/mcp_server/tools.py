@@ -61,6 +61,7 @@ finode is the user's personal double-entry ledger.
   A person the user deals with has two accounts under Contacts: Assets:Contacts:Asha (what Asha owes the user) and
   Liabilities:Contacts:Asha (what the user owes Asha). They are part of the budget, and only the app's People screens
   write to them: never post to them.
+- get_net_worth gives net worth: every account at what was paid, Investment, Loan and people included.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.
 - Call get_status first when unsure what this connection may do, how much room is left today, or when the books
@@ -314,6 +315,25 @@ def get_overview() -> dict[str, Any]:
                 "spent": text(summary.spent),
                 "net": text(summary.net_income),
             },
+        }
+
+
+@_tool_errors
+def get_net_worth(
+    as_of: Annotated[date | None, Field(description="The day (YYYY-MM-DD); today when left out")] = None,
+) -> dict[str, Any]:
+    """Net worth: everything the user owns less everything they owe, inside the budget or not, at what was paid (no
+    market value), with the sum behind it: Cash, Investment and what people owe the user, less Credit, Loan and what
+    the user owes people."""
+    with services() as s:
+        found = s.reports.net_worth(as_of)
+        return {
+            "currency": found.currency,
+            "as_of": found.as_of.isoformat(),
+            "net_worth": text(found.net_worth),
+            "assets": text(found.assets),
+            "liabilities": text(found.liabilities),
+            "lines": [{"name": line.name, "amount": text(line.amount), "taken_off": line.owed} for line in found.lines],
         }
 
 
@@ -1711,6 +1731,7 @@ MANAGE_TOOLS: list[tuple[Callable, ToolAnnotations]] = [
 READ_TOOLS = [
     get_status,
     get_overview,
+    get_net_worth,
     list_accounts,
     get_account,
     search_transactions,

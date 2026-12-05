@@ -896,6 +896,18 @@
             "title": "Kinds",
             "type": "array"
           },
+          "net_worth": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Worth",
+            "type": "string"
+          },
+          "net_worth_lines": {
+            "items": {
+              "$ref": "#/components/schemas/NetWorthLine"
+            },
+            "title": "Net Worth Lines",
+            "type": "array"
+          },
           "owed_on_cards": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Owed On Cards",
@@ -910,6 +922,8 @@
           }
         },
         "required": [
+          "net_worth",
+          "net_worth_lines",
           "in_accounts",
           "owed_on_cards",
           "pinned",
@@ -5408,6 +5422,81 @@
           "available"
         ],
         "title": "MoveLine",
+        "type": "object"
+      },
+      "NetWorthLine": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owed": {
+            "title": "Owed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "amount",
+          "owed"
+        ],
+        "title": "NetWorthLine",
+        "type": "object"
+      },
+      "NetWorthRead": {
+        "description": "Everything owned less everything owed, inside the budget or not, at what was paid (no market value).",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "assets": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Assets",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "liabilities": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Liabilities",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/NetWorthLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "net_worth": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Worth",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "as_of",
+          "net_worth",
+          "assets",
+          "liabilities",
+          "lines"
+        ],
+        "title": "NetWorthRead",
         "type": "object"
       },
       "ObligationRead": {
@@ -14822,6 +14911,62 @@
         ]
       }
     },
+    "/api/reports/net-worth": {
+      "get": {
+        "description": "Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what\nwas paid (no market value). `lines` is the sum behind it: Cash, Investment and what people owe you, then Credit,\nLoan and what you owe people (`owed`, taken off).",
+        "operationId": "get_net_worth_api_reports_net_worth_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetWorthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Net Worth",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/reports/summary": {
       "get": {
         "description": "Cash on hand now, plus income and expenses for a period (the current month so far by default).",
@@ -16881,7 +17026,7 @@
     },
     "/api/views/accounts": {
       "get": {
-        "description": "The Accounts page: the pinned accounts, and a row of cards per type (Cash, Credit,\nin the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for\na month). Closed accounts are listed too, marked, for \"Load more\".",
+        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its\none quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for \"Load\nmore\".",
         "operationId": "accounts_view_api_views_accounts_get",
         "responses": {
           "200": {

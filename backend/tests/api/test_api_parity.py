@@ -211,6 +211,12 @@ def test_move_and_copy_budget_money(client, books):
     assert float(line(client.get("/api/budget/", params={"month": next_month}).json(), "Food")["assigned"]) == 70
 
 
+def test_net_worth(client, books):
+    found = client.get("/api/reports/net-worth").json()
+    assert found["net_worth"] == "5000.00" and found["lines"][0]["name"] == "Cash"
+    assert client.get("/api/views/accounts").json()["net_worth"] == "5000.00"
+
+
 def test_summary_and_breakdown(client, books):
     entry(client, books, "30")
     entry(client, books, "70", to="rent")

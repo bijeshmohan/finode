@@ -35,6 +35,7 @@ from ..repositories.transaction import SYSTEM_PAYEES
 from ..schemas.account import AccountType
 from ..schemas.budget import BudgetLine
 from ..schemas.entry import EntryForm, ExpenseShare
+from ..schemas.report import NetWorthLine
 from ..schemas.views import (
     AccountCard,
     AccountFormView,
@@ -498,11 +499,14 @@ def register_read(row: RegisterRow) -> RegisterRowRead:
 
 @router.get("/accounts", response_model=AccountsView)
 def accounts_view(accounts: Accounts):
-    """The Accounts page: the pinned accounts, and a row of cards per type (Cash, Credit,
-    in the person's order), each card with its balance and its one quiet line (a bill, no entries yet, none for
-    a month). Closed accounts are listed too, marked, for "Load more"."""
+    """The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
+    it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its
+    one quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for "Load
+    more"."""
     page = accounts_page(accounts, local_today())
     return AccountsView(
+        net_worth=page.net_worth.total,
+        net_worth_lines=[NetWorthLine(**vars(line)) for line in page.net_worth.lines],
         in_accounts=page.in_accounts,
         owed_on_cards=page.owed_on_cards,
         pinned=[_card(n, page.notes) for n in page.pinned],

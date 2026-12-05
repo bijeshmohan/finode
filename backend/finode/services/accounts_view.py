@@ -16,6 +16,7 @@ from . import cards
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
 from .account_types import MONEY_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
+from .net_worth import NetWorth, net_worth
 from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
 # An account whose newest entry is older than this says so on its card; a newer one has nothing to add.
@@ -126,10 +127,13 @@ class AccountsPage:
     # the budget's types: Investments and Loans are listed below it, not in it.
     in_accounts: Decimal
     owed_on_cards: Decimal
+    # The page's figure: every account at what was paid, Investment, Loan and people's included, and its sum.
+    net_worth: NetWorth
 
 
 def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
-    roots = without_contacts(build_tree(accounts.list()))
+    listed = accounts.list()
+    roots = without_contacts(build_tree(listed))
     mark_closed(roots)
     shown = [r for r in roots if r.account.name in ("Assets", "Liabilities")]
     leaves = [n for r in shown for n in r.walk() if n.depth > 0 and not n.is_group]
@@ -142,6 +146,7 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
         has_closed=any(n.closed for n in leaves),
         in_accounts=sum((k.total for k in rows if not k.owed and k.type in MONEY_KEYS), Decimal("0.00")),
         owed_on_cards=sum((k.total for k in rows if k.owed and k.type in MONEY_KEYS), Decimal("0.00")),
+        net_worth=net_worth(listed),
     )
 
 

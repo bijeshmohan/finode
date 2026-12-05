@@ -205,7 +205,7 @@ def test_the_head_is_the_same_on_accounts_categories_and_budgets(signed_in_page:
     spots = {}
     # Categories has no hero (the owner's choice, 2026-11-30): only its title lines up.
     for path, label in (
-        ("/accounts", "In your accounts"),
+        ("/accounts", "Net worth"),
         ("/categories", None),
         ("/budget", "Ready to assign"),
     ):

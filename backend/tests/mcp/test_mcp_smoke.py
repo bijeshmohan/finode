@@ -113,6 +113,7 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
     calls: dict[str, list[dict]] = {
         "get_status": [{}],
         "get_overview": [{}],
+        "get_net_worth": [{}, {"as_of": "2026-01-31"}],
         "list_accounts": [{}, {"include_closed": True}, {"type": "Liabilities"}],
         "get_account": [{"account": a["id"], "recent": 5} for a in (bank, ledger["fund"], card, loan)],
         "search_transactions": [{}, {"tag": "pay"}, {"text_contains": "Dinner"}, {"account": card["id"]}],

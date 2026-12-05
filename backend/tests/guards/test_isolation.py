@@ -102,6 +102,7 @@ LISTS = {
     ("GET", "/api/profile/currencies"),
     ("GET", "/api/reports/breakdown"),
     ("GET", "/api/reports/summary"),
+    ("GET", "/api/reports/net-worth"),
     ("GET", "/api/transactions/payees"),
     ("GET", "/api/tags/"),
     ("GET", "/api/budget/coming-up"),

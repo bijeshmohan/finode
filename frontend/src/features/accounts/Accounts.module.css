@@ -203,3 +203,8 @@
   background: var(--surface-2);
   color: var(--text);
 }
+.calcRow {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
