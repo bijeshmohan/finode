@@ -15,7 +15,9 @@ import { MovePage } from "../features/budget/MovePage";
 import { CategoriesPage } from "../features/categories/CategoriesPage";
 import { CategoryForm } from "../features/categories/CategoryForm";
 import { CategoryPage } from "../features/categories/CategoryPage";
+import { AcceptInvitePage } from "../features/people/AcceptInvitePage";
 import { ForgiveForm } from "../features/people/ForgiveForm";
+import { InvitePage } from "../features/people/InvitePage";
 import { OpeningForm } from "../features/people/OpeningForm";
 import { PeoplePage } from "../features/people/PeoplePage";
 import { PersonForm } from "../features/people/PersonForm";
@@ -99,6 +101,8 @@ export const routes: RouteObject[] = [
               { path: "/people/:contactId/edit", element: <PersonForm />, handle: { title: "Edit person" } },
               { path: "/people/:contactId/opening", element: <OpeningForm />, handle: { title: "Opening balance" } },
               { path: "/people/:contactId/forgive", element: <ForgiveForm />, handle: { title: "Forgive" } },
+              { path: "/people/:contactId/invite", element: <InvitePage />, handle: { title: "Invite" } },
+              { path: "/invite/:token", element: <AcceptInvitePage />, handle: { title: "Invite" } },
               {
                 path: "/people/:contactId/opening/:transactionId/edit",
                 element: <OpeningForm />,

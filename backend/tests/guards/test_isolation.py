@@ -130,6 +130,10 @@ REFERENCES = {
     ("POST", "/api/views/entry-share-preview"),
     ("POST", "/api/budget/copy"),
     ("POST", "/api/budget/move"),
+    # an invite's token is the one way across: holding it lets anyone see and answer that invite, nothing else
+    ("POST", "/api/invites/open"),
+    ("POST", "/api/invites/accept"),
+    ("POST", "/api/invites/decline"),
 }
 
 
@@ -229,6 +233,8 @@ def world(client: TestClient, session, rich) -> World:
     w.expense_ids = [e["id"] for e in doc["shared_expenses"]]
     w.obligation_ids = [o["id"] for o in doc["obligations"]]
     w.token_id, w.grant_id = str(w.token.id), str(w.grant.id)
+    made = [client.post(f"/api/contacts/{c}/invite") for c in w.contact_ids]
+    w.invite_token = next(m.json()["token"] for m in made if m.status_code == 201)
     w.markers = A_WORDS + [
         str(i)
         for i in (
@@ -496,6 +502,13 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             json={"direction": "receivable", "amount": "1", "category_id": a["Groceries"]},
         )
         refused("forgive form of A's person", "GET", f"/api/views/people/{world.contact_ids[0]}/forgive")
+        refused(
+            "linking A's contact through an invite",
+            "POST",
+            "/api/invites/accept",
+            json={"token": world.invite_token, "contact_id": world.contact_ids[0]},
+        )
+        refused("opening a made-up invite", "POST", "/api/invites/open", json={"token": "x" * 43})
         refused(
             "a settlement of A's contact",
             "POST",

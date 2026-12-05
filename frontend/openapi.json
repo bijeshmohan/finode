@@ -5255,6 +5255,130 @@
         "title": "IncomeShare",
         "type": "object"
       },
+      "InviteAnswer": {
+        "properties": {
+          "contact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "token": {
+            "maxLength": 100,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "InviteAnswer",
+        "type": "object"
+      },
+      "InvitePerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "InvitePerson",
+        "type": "object"
+      },
+      "InviteRead": {
+        "description": "A new invite. `token` is shown this once (only its hash is kept): `path` is the address to send, on the app's\nown address.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "path",
+          "expires_at"
+        ],
+        "title": "InviteRead",
+        "type": "object"
+      },
+      "InviteToken": {
+        "properties": {
+          "token": {
+            "maxLength": 100,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "InviteToken",
+        "type": "object"
+      },
+      "InviteView": {
+        "description": "What an invite shows the person who opens it: who sent it (the name they gave in their profile), until when it\nholds, and their own contacts it could be linked with (those not linked already).",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "inviter_name": {
+            "title": "Inviter Name",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/InvitePerson"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "inviter_name",
+          "expires_at",
+          "people"
+        ],
+        "title": "InviteView",
+        "type": "object"
+      },
       "KindRow": {
         "description": "One row of cards on the Accounts page: one of the account types and its accounts.",
         "properties": {
@@ -5338,6 +5462,37 @@
           "icon"
         ],
         "title": "LinePartRead",
+        "type": "object"
+      },
+      "LinkStatus": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "invited",
+              "linked",
+              "blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "LinkStatus",
         "type": "object"
       },
       "MergeRequest": {
@@ -6341,6 +6496,9 @@
             "title": "Id",
             "type": "string"
           },
+          "link": {
+            "$ref": "#/components/schemas/LinkStatus"
+          },
           "more_activity": {
             "title": "More Activity",
             "type": "integer"
@@ -6406,7 +6564,8 @@
           "net",
           "open",
           "activity",
-          "more_activity"
+          "more_activity",
+          "link"
         ],
         "title": "PersonView",
         "type": "object"
@@ -10466,6 +10625,17 @@
         "title": "TrialBalanceRead",
         "type": "object"
       },
+      "Unlink": {
+        "properties": {
+          "block": {
+            "default": false,
+            "title": "Block",
+            "type": "boolean"
+          }
+        },
+        "title": "Unlink",
+        "type": "object"
+      },
       "UpcomingRead": {
         "description": "An entry dated ahead, as the \"upcoming\" card lists it.",
         "properties": {
@@ -13249,6 +13419,144 @@
         ]
       }
     },
+    "/api/contacts/{contact_id}/invite": {
+      "delete": {
+        "description": "Stop the contact's open invite from opening.",
+        "operationId": "cancel_invite_api_contacts__contact_id__invite_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Invite",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "post": {
+        "description": "A one-time invite to link the contact with the person themselves, to send them yourself (finode sends\nnothing). Its `path` on the app's address opens it; `token` is shown only now. It replaces the contact's open\ninvite, holds for `FINODE_INVITE_DAYS` days, and needs your first name in Settings (the invite shows it). At most\n`FINODE_MAX_INVITES_PER_DAY` a day; refused for a contact linked or blocked already (409).",
+        "operationId": "invite_contact_api_contacts__contact_id__invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Invite Contact",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/contacts/{contact_id}/link": {
+      "get": {
+        "description": "How the contact stands: `none`, `invited` (an open invite, until `expires_at`; a declined one looks the same),\n`linked` or `blocked`.",
+        "operationId": "link_status_api_contacts__contact_id__link_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Link Status",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/api/contacts/{contact_id}/obligations": {
       "get": {
         "description": "What the contact owes you and what you owe them, one row per amount, oldest first, each with how much of it\nhas been settled and how much is left. `open_only` leaves out the settled ones.",
@@ -13824,6 +14132,114 @@
         ]
       }
     },
+    "/api/contacts/{contact_id}/unblock": {
+      "post": {
+        "description": "Lift a block made from this contact.",
+        "operationId": "unblock_contact_api_contacts__contact_id__unblock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unblock Contact",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/contacts/{contact_id}/unlink": {
+      "post": {
+        "description": "End the link for both people; the contact and everything done with them stay. `block` keeps the two from\nlinking again, and their invites from opening for you, until you lift it.",
+        "operationId": "unlink_contact_api_contacts__contact_id__unlink_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unlink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Contact",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/api/data-options": {
       "get": {
         "description": "What the data page offers: import and restore need empty books; the word Erase and Delete ask you to type.",
@@ -14141,6 +14557,140 @@
         "summary": "Import Data",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/invites/accept": {
+      "post": {
+        "description": "Link the sender with one of your contacts (`contact_id`) or a new one (`name`). Nothing in either person's books\nchanges.",
+        "operationId": "accept_invite_api_invites_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Invite",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/invites/decline": {
+      "post": {
+        "description": "Say no, quietly: the invite stops opening, and its sender sees it run out as usual.",
+        "operationId": "decline_invite_api_invites_decline_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Invite",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/invites/open": {
+      "post": {
+        "description": "What an invite shows the person who opens it: who sent it, until when, and their own contacts it could be\nlinked with. 404, the same for every reason, for one that is unknown, used, run out, declined or blocked.",
+        "operationId": "open_invite_api_invites_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Invite",
+        "tags": [
+          "contacts"
         ]
       }
     },

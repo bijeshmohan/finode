@@ -73,6 +73,7 @@ export function person(over: Partial<PersonView> = {}): PersonView {
       },
     ],
     more_activity: 0,
+    link: { state: "none", expires_at: null },
     ...over,
   };
 }

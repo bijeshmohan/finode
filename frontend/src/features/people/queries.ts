@@ -183,3 +183,68 @@ export function useForgive(contactId: string) {
     onSuccess: () => refresh(),
   });
 }
+
+export type LinkStatus = components["schemas"]["LinkStatus"];
+export type InviteView = components["schemas"]["InviteView"];
+export type InviteAnswer = components["schemas"]["InviteAnswer"];
+
+/** A new one-time invite to link a person with themselves on finode (it replaces their open one). */
+export function useMakeInvite(contactId: string) {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () =>
+      data(api.POST("/api/contacts/{contact_id}/invite", { params: { path: { contact_id: contactId } } })),
+    onSuccess: () => refresh(),
+  });
+}
+
+export type LinkAction = "cancel" | "unlink" | "unlink-block" | "unblock";
+
+/** Stopping an invite, unlinking (and blocking), lifting a block. */
+export function useLinkAction(contactId: string) {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (action: LinkAction): Promise<void> => {
+      const params = { path: { contact_id: contactId } };
+      if (action === "cancel") await data(api.DELETE("/api/contacts/{contact_id}/invite", { params }));
+      else if (action === "unblock") await data(api.POST("/api/contacts/{contact_id}/unblock", { params }));
+      else
+        await data(
+          api.POST("/api/contacts/{contact_id}/unlink", { params, body: { block: action === "unlink-block" } }),
+        );
+    },
+    onSuccess: () => refresh(),
+  });
+}
+
+/** What an invite shows the person who opens it. The token travels in the body, so it stays out of the server's logs. */
+export function useOpenInvite(token: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "invite", token],
+    queryFn: () => data(api.POST("/api/invites/open", { body: { token } })),
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+export function useAnswerInvite(token: string) {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (answer: { accept: true; contact_id?: string; name?: string } | { accept: false }) => {
+      if (!answer.accept) {
+        await data(api.POST("/api/invites/decline", { body: { token } }));
+        return;
+      }
+      await data(
+        api.POST("/api/invites/accept", {
+          body: { token, contact_id: answer.contact_id ?? null, name: answer.name ?? null },
+        }),
+      );
+    },
+    onSuccess: () => refresh([...VIEWS, "invite", token]),
+  });
+}
