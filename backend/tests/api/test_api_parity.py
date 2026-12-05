@@ -192,6 +192,24 @@ def test_forgiving_a_debt_and_reversing_it(client, books):
     assert client.get("/api/reports/trial-balance").json()["balanced"]
 
 
+def test_linking_a_contact_who_uses_finode(client):
+    from tests.people.test_links import BEA, signed_in_as
+
+    client.patch("/api/profile/", json={"first_name": "Ann"})
+    bea = client.post("/api/contacts/", json={"name": "Bea"}).json()
+    made = client.post(f"/api/contacts/{bea['id']}/invite").json()
+    assert client.get(f"/api/contacts/{bea['id']}/link").json()["state"] == "invited"
+    assert client.delete(f"/api/contacts/{bea['id']}/invite").status_code == 204
+    assert client.get(f"/api/contacts/{bea['id']}/link").json()["state"] == "none"
+    made = client.post(f"/api/contacts/{bea['id']}/invite").json()
+    with signed_in_as(BEA):
+        assert client.post("/api/invites/open", json={"token": made["token"]}).json()["inviter_name"] == "Ann"
+        assert client.post("/api/invites/accept", json={"token": made["token"], "name": "Ann"}).status_code == 200
+    assert client.get(f"/api/views/people/{bea['id']}").json()["link"]["state"] == "linked"
+    assert client.post(f"/api/contacts/{bea['id']}/unlink", json={"block": True}).json()["state"] == "blocked"
+    assert client.post(f"/api/contacts/{bea['id']}/unblock").json()["state"] == "none"
+
+
 def test_move_and_copy_budget_money(client, books):
     client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "100"})
     moved = client.post(

@@ -20,6 +20,7 @@ from ..dependencies import (
     ComingUp,
     Contacts,
     ContactSummaries,
+    Links,
     Obligations,
     Profiles,
     Recurring,
@@ -908,7 +909,9 @@ def people_view(contacts: Contacts, accounts: Accounts, show: str = "all"):
 
 
 @router.get("/people/{contact_id}", response_model=PersonView)
-def person_view(contact_id: UUID, contacts: Contacts, obligations: Obligations, summaries: ContactSummaries):
+def person_view(
+    contact_id: UUID, contacts: Contacts, obligations: Obligations, summaries: ContactSummaries, links: Links
+):
     """A person's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are
     owed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,
     `income`), with how many older ones are not listed."""
@@ -952,6 +955,7 @@ def person_view(contact_id: UUID, contacts: Contacts, obligations: Obligations, 
             for a in found.activity
         ],
         more_activity=found.more_activity,
+        link=links.status(contact_id),
     )
 
 

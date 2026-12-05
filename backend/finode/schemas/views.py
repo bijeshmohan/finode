@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from .account import AccountMonth, AccountType, CardBill, CardCycle
+from .contact_link import LinkStatus
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
 from .report import NetWorthLine
@@ -691,6 +692,8 @@ class PersonView(BaseModel):
     activity: list[ActivityRowRead]
     # How many older entries are not listed.
     more_activity: int
+    # Whether they are linked with you on finode, invited, or blocked.
+    link: LinkStatus
 
 
 class PersonEntryView(BaseModel):

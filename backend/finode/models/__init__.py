@@ -14,6 +14,7 @@ from .contact import (
     PartyTransaction,
     SharedExpense,
 )
+from .contact_link import ContactBlock, ContactInvite, ContactLink
 from .oauth_grant import OAuthGrant
 from .profile import Profile
 from .recurring import RecurringPosting, RecurringTransaction
@@ -29,6 +30,9 @@ __all__ = [
     "CategoryKind",
     "Contact",
     "ContactAccount",
+    "ContactBlock",
+    "ContactInvite",
+    "ContactLink",
     "ContactRequest",
     "ExpenseContribution",
     "ExpenseShare",

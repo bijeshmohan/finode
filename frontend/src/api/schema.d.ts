@@ -861,6 +861,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contacts/{contact_id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite Contact
+         * @description A one-time invite to link the contact with the person themselves, to send them yourself (finode sends
+         *     nothing). Its `path` on the app's address opens it; `token` is shown only now. It replaces the contact's open
+         *     invite, holds for `FINODE_INVITE_DAYS` days, and needs your first name in Settings (the invite shows it). At most
+         *     `FINODE_MAX_INVITES_PER_DAY` a day; refused for a contact linked or blocked already (409).
+         */
+        post: operations["invite_contact_api_contacts__contact_id__invite_post"];
+        /**
+         * Cancel Invite
+         * @description Stop the contact's open invite from opening.
+         */
+        delete: operations["cancel_invite_api_contacts__contact_id__invite_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contacts/{contact_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Link Status
+         * @description How the contact stands: `none`, `invited` (an open invite, until `expires_at`; a declined one looks the same),
+         *     `linked` or `blocked`.
+         */
+        get: operations["link_status_api_contacts__contact_id__link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contacts/{contact_id}/obligations": {
         parameters: {
             query?: never;
@@ -1017,6 +1065,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contacts/{contact_id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unblock Contact
+         * @description Lift a block made from this contact.
+         */
+        post: operations["unblock_contact_api_contacts__contact_id__unblock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contacts/{contact_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink Contact
+         * @description End the link for both people; the contact and everything done with them stay. `block` keeps the two from
+         *     linking again, and their invites from opening for you, until you lift it.
+         */
+        post: operations["unlink_contact_api_contacts__contact_id__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-options": {
         parameters: {
             query?: never;
@@ -1148,6 +1237,68 @@ export interface paths {
         put?: never;
         /** Import Data */
         post: operations["import_data_api_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invite
+         * @description Link the sender with one of your contacts (`contact_id`) or a new one (`name`). Nothing in either person's books
+         *     changes.
+         */
+        post: operations["accept_invite_api_invites_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Invite
+         * @description Say no, quietly: the invite stops opening, and its sender sees it run out as usual.
+         */
+        post: operations["decline_invite_api_invites_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Invite
+         * @description What an invite shows the person who opens it: who sent it, until when, and their own contacts it could be
+         *     linked with. 404, the same for every reason, for one that is unknown, used, run out, declined or blocked.
+         */
+        post: operations["open_invite_api_invites_open_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4375,6 +4526,62 @@ export interface components {
             /** People */
             people?: components["schemas"]["IncomePart-Output"][];
         };
+        /** InviteAnswer */
+        InviteAnswer: {
+            /** Contact Id */
+            contact_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Token */
+            token: string;
+        };
+        /** InvitePerson */
+        InvitePerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * InviteRead
+         * @description A new invite. `token` is shown this once (only its hash is kept): `path` is the address to send, on the app's
+         *     own address.
+         */
+        InviteRead: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Path */
+            path: string;
+            /** Token */
+            token: string;
+        };
+        /** InviteToken */
+        InviteToken: {
+            /** Token */
+            token: string;
+        };
+        /**
+         * InviteView
+         * @description What an invite shows the person who opens it: who sent it (the name they gave in their profile), until when it
+         *     holds, and their own contacts it could be linked with (those not linked already).
+         */
+        InviteView: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Inviter Name */
+            inviter_name: string;
+            /** People */
+            people: components["schemas"]["InvitePerson"][];
+        };
         /**
          * KindRow
          * @description One row of cards on the Accounts page: one of the account types and its accounts.
@@ -4410,6 +4617,16 @@ export interface components {
             joint: string;
             /** Text */
             text: string;
+        };
+        /** LinkStatus */
+        LinkStatus: {
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "invited" | "linked" | "blocked";
         };
         /** MergeRequest */
         MergeRequest: {
@@ -4828,6 +5045,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            link: components["schemas"]["LinkStatus"];
             /** More Activity */
             more_activity: number;
             /** Name */
@@ -6258,6 +6476,14 @@ export interface components {
             lines: components["schemas"]["TrialBalanceLine"][];
             /** Problems */
             problems: string[];
+        };
+        /** Unlink */
+        Unlink: {
+            /**
+             * Block
+             * @default false
+             */
+            block: boolean;
         };
         /**
          * UpcomingRead
@@ -7862,6 +8088,97 @@ export interface operations {
             };
         };
     };
+    invite_contact_api_contacts__contact_id__invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_invite_api_contacts__contact_id__invite_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_status_api_contacts__contact_id__link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     contact_obligations_api_contacts__contact_id__obligations_get: {
         parameters: {
             query?: {
@@ -8169,6 +8486,72 @@ export interface operations {
             };
         };
     };
+    unblock_contact_api_contacts__contact_id__unblock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_contact_api_contacts__contact_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unlink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     data_options_api_data_options_get: {
         parameters: {
             query?: never;
@@ -8372,6 +8755,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invite_api_invites_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_invite_api_invites_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteToken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_invite_api_invites_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteToken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteView"];
                 };
             };
             /** @description Validation Error */

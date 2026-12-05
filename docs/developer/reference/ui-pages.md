@@ -55,7 +55,7 @@ The to-do bell sits in the top bar (in the sidebar on a wide screen) with a coun
 
 ## People (`/people`, `features/people`)
 
-See [people.md](people.md): the list (All · Owe you · You owe, and Archived once someone is), a person's page with the short-hands to Add (Lend, Settle), what is open and what happened, each entry in its sheet (reversing asks first), the person form with an opening balance, the opening balance's own form, and the Forgive form ("Forgive X" or "X let you off" in the … menu while something is owed: the amount owed to start with, a category of that side, the date and a note).
+See [people.md](people.md): the list (All · Owe you · You owe, and Archived once someone is), a person's page with the short-hands to Add (Lend, Settle), what is open and what happened, each entry in its sheet (reversing asks first), the person form with an opening balance, the opening balance's own form, and the Forgive form ("Forgive X" or "X let you off" in the … menu while something is owed: the amount owed to start with, a category of that side, the date and a note), and *Invite to finode* / *Unlink* for linking a person who uses finode (`/people/{id}/invite`, `/invite/{token}`).
 
 ## Recurring (`/recurring`, `features/recurring`)
 

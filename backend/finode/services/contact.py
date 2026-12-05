@@ -17,6 +17,7 @@ from ..limits import ensure_room
 from ..models.contact import Contact, PartyTransaction
 from ..models.utils import utc_now
 from ..repositories.contact import ContactRepository
+from ..repositories.contact_link import LinkRepository
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.contact import ContactCreate, ContactDeleteResult, ContactRead, ContactUpdate
@@ -262,6 +263,7 @@ class ContactService:
         ):
             return ContactDeleteResult(outcome="archived", contact=self.archive(contact_id))
         try:
+            LinkRepository(self.db, self.ar.uid).forget_contact(contact.id)
             self.cr.delete(contact)
             for account_id in ids:
                 self.accounts.delete_contact_account(account_id)

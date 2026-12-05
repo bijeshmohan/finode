@@ -69,6 +69,14 @@ Nobody is ever owed both ways. If you lend someone money while you owe them, or 
 
 **Reverse** (in an entry's sheet) removes a loan, a shared expense, a settlement or a forgiven debt for good, as if it never happened. It can't be reversed while something has been paid back against it: reverse the payment first. Entries made this way can't be edited or deleted from Transactions; their sheet there points to the person's page instead.
 
+## People who use finode
+
+If someone you deal with uses finode too, you can link your record of them with them. Choose **Invite to finode** in their **…** menu, then **Make a link** and send it to them yourself (the share sheet, or copy it into WhatsApp or a message). finode sends nothing itself, and nobody can find out from finode whether a phone number or email is on it. The link works once and for a week; making a new one replaces it, and **Stop the invite** cancels it.
+
+When they open it, they choose who you are among their own people (or add you), and the two of you are linked: their page shows **on finode**. Nothing in your books or theirs changes, and neither of you sees the other's books. If they say **No, thanks**, you aren't told; the invite just runs out.
+
+Either of you can **Unlink** from the **…** menu; what you did together stays. **Unlink and block** also keeps them from linking with you again until you **Lift the block**. Linking is done only in the app, not by assistants.
+
 ## Archiving and removing
 
 From the **…** menu: **Archive** hides someone you're done with (only when nothing is owed either way; their history stays and you can restore them under the **Archived** chip). **Remove** deletes someone you never did anything with, and archives anyone else.
