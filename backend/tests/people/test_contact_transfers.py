@@ -106,11 +106,11 @@ def test_an_archived_or_unknown_contact_takes_no_transfer(client, bank, alice):
     assert send(client, {"id": MISSING}, bank).status_code == 404
 
 
-def test_lending_moves_ready_to_assign_but_no_category(client, bank, alice):
+def test_lending_is_a_transfer_inside_the_budget(client, bank, alice):
     before = float(client.get("/api/budget/").json()["ready_to_assign"])
     send(client, alice, bank)
     after = client.get("/api/budget/").json()
-    assert float(after["ready_to_assign"]) == before - 5000, "the money left the budget"
+    assert float(after["ready_to_assign"]) == before, "the money moved from the bank to Alice, both inside the budget"
     assert all(float(l["activity"]) == 0 for l in after["lines"]), "lending is not spending"
     assert client.get("/api/todo/").json()["count"] == 0
 

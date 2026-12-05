@@ -53,9 +53,11 @@ def test_each_type_has_one_parent_under_its_root(s):
         "liabilities.cards": ("Credit", roots["Liabilities"], None),
         "assets.investment": ("Investment", roots["Assets"], None),
         "liabilities.loan": ("Loan", roots["Liabilities"], None),
+        "assets.contacts": ("Contacts", roots["Assets"], None),
+        "liabilities.contacts": ("Contacts", roots["Liabilities"], None),
     }
     s.accounts.ensure_roots()
-    assert len(_parents(s)) == 4, "made once"
+    assert len(_parents(s)) == 6, "made once"
 
 
 def test_a_parents_balance_is_the_sum_of_its_accounts(s):
@@ -123,8 +125,11 @@ def test_type_and_budget_come_from_the_column(s):
         "liabilities.loan": False,
     }, "the type decides the budget: Investment and Loan are outside it"
     owed = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
-    assert len(owed) == 2 and not any(in_budget(a) or type_key(a) for a in owed)
-    assert {a.parent_id for a in owed} <= set(_roots(s).values()), "a person's accounts sit under the roots too"
+    assert len(owed) == 2 and all(in_budget(a) and not type_key(a) for a in owed), (
+        "a person's accounts are inside the budget, though not of a type a person picks"
+    )
+    parents = _parents(s)
+    assert {a.parent_id for a in owed} == {parents["assets.contacts"].id, parents["liabilities.contacts"].id}
 
 
 def test_accounts_of_different_types_do_not_merge(s):

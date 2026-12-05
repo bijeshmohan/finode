@@ -181,9 +181,11 @@ def test_a_version_6_file_restores_flat(client, rich):
         accounts = client.get("/api/accounts/").json()
         roots = {a["id"] for a in accounts if a["parent_id"] is None}
         parents = {a["id"] for a in accounts if a["system_key"]}
-        assert all(a["parent_id"] in (parents if a["type"] else roots) for a in accounts if a["parent_id"]), (
-            "a typed account under its type, anything else under its root"
-        )
+        assert all(
+            a["parent_id"] in (parents if a["type"] or a["contact_account"] else roots)
+            for a in accounts
+            if a["parent_id"]
+        ), "a typed account under its type, a person's under Contacts, anything else under its root"
         assert {a["name"]: a["type"] for a in accounts if a["type"]} == types, (
             "a version 6 file's investments and loans become categories, as they always have"
         )
@@ -193,6 +195,7 @@ def test_a_version_6_file_restores_flat(client, rich):
             "Credit",
             "Investment",
             "Loan",
+            "Contacts",
         }, "only finode's own parents"
         names = {c["name"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
         assert {"Groceries", "Dairy", "Stay"} <= names and "Travel" not in names

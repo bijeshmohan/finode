@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..clock import local_today
 from .day import Day
 
-MAX_NAME = 30  # "Due from " takes 9 of an account name's 40 characters
+MAX_NAME = 30  # kept from when "Due from " took 9 of an account name's 40 characters
 
 
 def clean_contact_name(value: str) -> str:
@@ -71,7 +71,7 @@ class ContactRead(ContactBase):
     name: str
     archived: bool
     archived_at: datetime | None
-    # The ledger accounts behind the contact: "Due from X" (they owe you) and "Due to X" (you owe them).
+    # The ledger accounts behind the contact: Assets:Contacts:X (they owe you) and Liabilities:Contacts:X (you owe them).
     receivable_account_id: UUID
     payable_account_id: UUID
     # What the books say (entries dated ahead included): `receivable` is what they owe you, `payable` what you owe them,
@@ -121,8 +121,8 @@ class TransferCreate(BaseModel):
 
 
 class OpeningBalanceCreate(BaseModel):
-    """What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). It touches none
-    of your accounts or budgets."""
+    """What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
+    own accounts move; the person's accounts are inside the budget, so it counts in Ready to assign."""
 
     direction: ObligationDirection
     amount: Decimal = Field(decimal_places=8, max_digits=24)
@@ -144,6 +144,30 @@ class OpeningBalanceCreate(BaseModel):
 
 
 ContactCreate.model_rebuild()
+
+
+class ForgiveCreate(BaseModel):
+    """Letting a debt go. `receivable`: what the person owes you and you will not ask back, spending in a spending
+    category (Gifts given). `payable`: what you owed them and they let you off, earning in an earning category (Gifts
+    received). It clears what is owed oldest first, never beyond it, and moves the budget through the category."""
+
+    direction: ObligationDirection
+    amount: Decimal = Field(decimal_places=8, max_digits=24)
+    category_id: UUID
+    date: Day = Field(default_factory=local_today)
+    description: str | None = Field(default=None, max_length=200)
+
+    @field_validator("amount")
+    @classmethod
+    def _positive(cls, value: Decimal) -> Decimal:
+        if value <= 0:
+            raise ValueError("amount must be positive!")
+        return value
+
+    @field_validator("description")
+    @classmethod
+    def _tidy_description(cls, value: str | None) -> str | None:
+        return _tidy(value)
 
 
 class OpeningBalanceUpdate(BaseModel):
@@ -285,7 +309,7 @@ class SettlementRead(BaseModel):
 
 
 ActivityPurpose = Literal[
-    "loan", "borrowing", "advance", "gift", "expense", "settlement", "opening", "netoff", "income"
+    "loan", "borrowing", "advance", "gift", "expense", "settlement", "opening", "netoff", "income", "forgiven"
 ]
 
 
@@ -306,7 +330,7 @@ class ActivityPage(BaseModel):
 
 class ContactSummary(BaseModel):
     contact_id: UUID
-    # The ledger is the authority: receivable and payable are the balances of "Due from" and "Due to".
+    # The ledger is the authority: receivable and payable are the balances of the two accounts.
     total_receivable: Decimal
     total_payable: Decimal
     net_balance: Decimal

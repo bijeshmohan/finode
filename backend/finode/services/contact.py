@@ -1,7 +1,7 @@
 """Contacts: the people the owner lends to, borrows from and shares expenses with.
 
-A contact is not an account. Its ledger side is two ordinary accounts made through the account service, "Due from X"
-(an asset: X owes you) and "Due to X" (a liability: you owe X), both outside the budget. What X owes in all is read
+A contact is not an account. Its ledger side is two accounts made through the account service, named after the contact:
+Assets › Contacts › X (X owes you) and Liabilities › Contacts › X (you owe X), both inside the budget. What X owes in all is read
 from those accounts, never stored. A contact with entries is archived rather than deleted, and only once nothing is
 owed either way. The account service refuses to rename, close, delete or merge the two accounts by themselves: they
 follow the contact."""
@@ -29,12 +29,13 @@ from .contact_errors import (
 )
 
 RECEIVABLE, PAYABLE = "receivable", "payable"
-# What a contact's two accounts are called before the contact's name: "Due from Anu" (Anu owes you), "Due to Anu".
+# What a contact's two accounts were called before 2026-12-05, before the contact's name ("Due from Anu"); they are now
+# named after the contact alone, under Assets › Contacts and Liabilities › Contacts. A file from before may still say so.
 DUE_FROM, DUE_TO = "Due from", "Due to"
 
 
 def person_name(account_name: str) -> str:
-    """The contact's name in one of their accounts' names ("Due from Anu" is Anu): what a list calls them."""
+    """The contact's name in one of their accounts' names (Anu, or "Due from Anu" in an older file)."""
     for label in (DUE_FROM, DUE_TO):
         if account_name.startswith(f"{label} "):
             return account_name[len(label) + 1 :]
@@ -195,8 +196,8 @@ class ContactService:
             contact = self.cr.add(
                 Contact(user_id=self.ar.uid, name=data.name, email=data.email, phone=data.phone, notes=data.notes)
             )
-            for role, root, label in ((RECEIVABLE, "Assets", DUE_FROM), (PAYABLE, "Liabilities", DUE_TO)):
-                account = self.accounts.create_contact_account(f"{label} {data.name}", root, commit=False)
+            for role, root in ((RECEIVABLE, "Assets"), (PAYABLE, "Liabilities")):
+                account = self.accounts.create_contact_account(data.name, root, commit=False)
                 self.cr.link(contact.id, account.id, role)
             self.db.commit()
         except Exception:
@@ -210,10 +211,8 @@ class ContactService:
         try:
             if "name" in values and values["name"] != contact.name:
                 self._check_name_free(values["name"], exclude=contact.id)
-                for role, label in ((RECEIVABLE, DUE_FROM), (PAYABLE, DUE_TO)):
-                    self.accounts.rename_contact_account(
-                        self._account_ids(contact.id)[role], f"{label} {values['name']}"
-                    )
+                for role in (RECEIVABLE, PAYABLE):
+                    self.accounts.rename_contact_account(self._account_ids(contact.id)[role], values["name"])
             for key, value in values.items():
                 setattr(contact, key, value)
             self.cr.save(contact)

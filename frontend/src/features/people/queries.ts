@@ -160,3 +160,26 @@ export function useUpdateOpening(transactionId: string) {
     onSuccess: () => refresh(),
   });
 }
+
+export type ForgiveFormView = components["schemas"]["ForgiveFormView"];
+export type ForgiveCreate = components["schemas"]["ForgiveCreate"];
+
+export function useForgiveForm(contactId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "forgive-form", contactId],
+    queryFn: () =>
+      data(api.GET("/api/views/people/{contact_id}/forgive", { params: { path: { contact_id: contactId } } })),
+    staleTime: 0,
+  });
+}
+
+export function useForgive(contactId: string) {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (body: ForgiveCreate) =>
+      data(api.POST("/api/contacts/{contact_id}/forgive", { params: { path: { contact_id: contactId } }, body })),
+    onSuccess: () => refresh(),
+  });
+}

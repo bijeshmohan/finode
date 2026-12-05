@@ -730,7 +730,7 @@ export interface paths {
         /**
          * List Contacts
          * @description Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the two
-         *     ledger accounts behind it ("Due from": they owe you, "Due to": you owe them), what each holds, and the day of the
+         *     ledger accounts behind it (Assets:Contacts:X: they owe you, Liabilities:Contacts:X: you owe them), what each holds, and the day of the
          *     latest thing done with them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you
          *     (`receivable`) or whom you owe (`payable`).
          */
@@ -838,6 +838,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contacts/{contact_id}/forgive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgive
+         * @description Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts
+         *     given) or what you owe them and they let you off (`payable`, earning under an earning category). No money moves; it
+         *     clears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo
+         *     it with `POST /{contact_id}/entries/{transaction_id}/reverse`.
+         */
+        post: operations["forgive_api_contacts__contact_id__forgive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contacts/{contact_id}/obligations": {
         parameters: {
             query?: never;
@@ -871,8 +894,9 @@ export interface paths {
         /**
          * Record Opening Balance
          * @description What the contact already owed you (`receivable`) or you owed them (`payable`) before you started with finode. It
-         *     is recorded against the Opening Balances account, so none of your accounts or budgets move, and it can be settled
-         *     like any other amount. Undo it with `DELETE /transfers/{transaction_id}`.
+         *     is recorded against the Opening Balances account, so none of your bank accounts move; the person's accounts are
+         *     inside the budget, so it changes Ready to assign as any opening balance does. It can be settled like any other
+         *     amount. Undo it with `DELETE /transfers/{transaction_id}`.
          */
         post: operations["record_opening_balance_api_contacts__contact_id__opening_balance_post"];
         delete?: never;
@@ -2251,6 +2275,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/views/people/{contact_id}/forgive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Forgive Form View
+         * @description Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
+         *     amount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning
+         *     ones when they let you off what you owe. 404 for a person who is not the caller's.
+         */
+        get: operations["forgive_form_view_api_views_people__contact_id__forgive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/views/recurring": {
         parameters: {
             query?: never;
@@ -2546,7 +2592,7 @@ export interface components {
             /** Statement Day */
             statement_day?: number | null;
             /** System Key */
-            system_key?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan") | null;
+            system_key?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan" | "assets.contacts" | "liabilities.contacts") | null;
             /** Type */
             type?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan") | null;
             /**
@@ -2706,7 +2752,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "loan" | "borrowing" | "advance" | "gift" | "expense" | "settlement" | "opening" | "netoff" | "income";
+            purpose: "loan" | "borrowing" | "advance" | "gift" | "expense" | "settlement" | "opening" | "netoff" | "income" | "forgiven";
             /**
              * Transaction Id
              * Format: uuid
@@ -3997,6 +4043,53 @@ export interface components {
             /** Word */
             word: string;
         };
+        /**
+         * ForgiveCreate
+         * @description Letting a debt go. `receivable`: what the person owes you and you will not ask back, spending in a spending
+         *     category (Gifts given). `payable`: what you owed them and they let you off, earning in an earning category (Gifts
+         *     received). It clears what is owed oldest first, never beyond it, and moves the budget through the category.
+         */
+        ForgiveCreate: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date?: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "receivable" | "payable";
+        };
+        /**
+         * ForgiveFormView
+         * @description Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it
+         *     may go under: spending ones to let go of what they owe you, earning ones when they let you off.
+         */
+        ForgiveFormView: {
+            /** Categories */
+            categories: components["schemas"]["PickGroupRead"][];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Direction */
+            direction: ("receivable" | "payable") | null;
+            /** Owed */
+            owed: string;
+            /** Person Name */
+            person_name: string;
+        };
         /** ForgotPassword */
         ForgotPassword: {
             /**
@@ -4404,8 +4497,8 @@ export interface components {
         };
         /**
          * OpeningBalanceCreate
-         * @description What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). It touches none
-         *     of your accounts or budgets.
+         * @description What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
+         *     own accounts move; the person's accounts are inside the budget, so it counts in Ready to assign.
          */
         OpeningBalanceCreate: {
             /** Amount */
@@ -7579,7 +7672,7 @@ export interface operations {
     contact_activity_api_contacts__contact_id__activity_get: {
         parameters: {
             query?: {
-                purpose?: ("loan" | "borrowing" | "advance" | "gift" | "expense" | "settlement" | "opening" | "netoff" | "income") | null;
+                purpose?: ("loan" | "borrowing" | "advance" | "gift" | "expense" | "settlement" | "opening" | "netoff" | "income" | "forgiven") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -7660,6 +7753,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgive_api_contacts__contact_id__forgive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Send the same key again after a timeout and the first result comes back instead of a second entry. */
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgiveCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRead"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -10248,6 +10379,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonEntryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgive_form_view_api_views_people__contact_id__forgive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgiveFormView"];
                 };
             };
             /** @description Validation Error */

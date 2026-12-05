@@ -2,7 +2,7 @@
 
 Whatever saves an obligation calls `even_out` before it commits. If the person now owes you and you owe them, the smaller
 side is cleared in full and the same amount of the larger, oldest first on each side, with one ledger entry between
-their two accounts ("Due to X" debited, "Due from X" credited). None of your own accounts or budgets move. Each
+their two accounts (Liabilities:Contacts:X debited, Assets:Contacts:X credited). None of your own accounts or budgets move. Each
 obligation it touches gets a settlement row for the entry. Before something that entry cleared is undone, `release`
 deletes it, and the caller evens out again afterwards, so nothing is ever stuck behind it."""
 

@@ -16,7 +16,7 @@ from ..schemas.report import (
     TrialBalanceRead,
 )
 from .account import AccountService
-from .account_types import in_budget
+from .account_types import MONEY_KEYS
 
 
 class ReportService:
@@ -43,7 +43,7 @@ class ReportService:
         accounts = self.accounts.list()
         roots = {a.name: a for a in accounts if a.parent_id is None}
         cash_on_hand = sum(
-            (-a.balance if a.type == "liabilities.cards" else a.balance for a in accounts if in_budget(a)),
+            (-a.balance if a.type == "liabilities.cards" else a.balance for a in accounts if a.type in MONEY_KEYS),
             Decimal("0.00"),
         )
 

@@ -73,6 +73,12 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
           Add an opening balance
         </Link>
       )}
+      {!view.archived && owes && (
+        <Link to={`/people/${view.id}/forgive`}>
+          <Icon name="check" />
+          {!sameAmount(view.receivable, "0") ? `Forgive ${view.name}` : `${view.name} let you off`}
+        </Link>
+      )}
       {view.archived ? (
         <button
           type="button"

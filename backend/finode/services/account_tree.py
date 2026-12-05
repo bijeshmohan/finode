@@ -7,7 +7,7 @@ from uuid import UUID
 
 from ..schemas import AccountRead
 from .account import AccountService
-from .account_types import TYPE_KEYS
+from .account_types import CONTACT_KEYS, TYPE_KEYS
 
 ROOT_ORDER = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
 
@@ -70,10 +70,12 @@ def build_tree(accounts: list[AccountRead], order: list[str] | None = None) -> l
 
 
 def without_contacts(roots: list[Node]) -> list[Node]:
-    """The tree without a contact's "Due from" and "Due to" accounts: they belong to the People pages, not to the Accounts
-    page or the pickers."""
+    """The tree without a person's two accounts and the Contacts parents they sit under: they belong to the People pages,
+    not to the Accounts page or the pickers."""
     for node in roots:
-        node.children = [c for c in node.children if not c.account.contact_account]
+        node.children = [
+            c for c in node.children if not c.account.contact_account and c.account.system_key not in CONTACT_KEYS
+        ]
         without_contacts(node.children)
     return roots
 

@@ -1,6 +1,6 @@
 """Settling up with a contact: they pay back what they owe you, or you pay back what you owe them.
 
-A settlement is one ordinary ledger entry (money in or out of one of your accounts against "Due from X" or "Due to X")
+A settlement is one ordinary ledger entry (money in or out of one of your accounts against Assets:Contacts:X or Liabilities:Contacts:X)
 plus the allocations that say which obligations it cleared and by how much. Money is cleared oldest first (`fifo`) or
 as the owner says (`manual`), never beyond what is owed: more than is owed is refused unless the owner says what the
 rest is (a new loan, borrowing or advance, or a gift), so no obligation ever goes negative.
@@ -8,9 +8,12 @@ rest is (a new loan, borrowing or advance, or a gift), so no obligation ever goe
 The owed figures are read again inside the transaction, under a row lock on the obligations, so two settlements of the
 same obligation queue up and the second sees what the first took.
 
-Budget: paying back a share of an expense that a contact paid for you is where that spending reaches your budget, if the
-original entry touched none of your budget's accounts (a bill a friend paid for you moved no budget money then): the
-payment's line carries the expense's category. Paying back a loan's principal is not spending."""
+Budget: a person's accounts are inside the budget, so settling up is a transfer with no category. A bill a friend paid
+for you was spending on its own day (2026-12-05; before, it reached the budget only when paid back).
+
+Forgiving (`forgive`) lets a debt go instead: no money moves, the person's account is cleared against Expenses (what
+they owed you, under a spending category) or Income (what you owed them, under an earning category), so it crosses the
+budget's edge and carries a category, as any crossing does."""
 
 import builtins
 from dataclasses import dataclass, field
@@ -24,12 +27,12 @@ from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.contact import (
     AllocationRead,
+    ForgiveCreate,
     SettlementCreate,
     SettlementPreview,
     SettlementRead,
 )
 from ..schemas.transaction import PostingCreate, TransactionCreate, TransactionRead
-from .account_types import in_budget
 from .contact import PAYABLE, RECEIVABLE, ContactService
 from .contact_errors import (
     DuplicateRequestError,
@@ -180,28 +183,6 @@ class SettlementService:
 
     # ---- the ledger lines --------------------------------------------------------------------------
 
-    def _counted_categories(self, plan: _Plan, account_id: UUID) -> dict[UUID | None, Decimal]:
-        """For a payment to a contact: the part of what is cleared that is spending reaching the budget now, by
-        category (see the module note). Nothing when the payment does not leave the budget."""
-        every = {a.id: a for a in self.contacts.accounts.ar.list()}
-        if not in_budget(every[account_id]):
-            return {}
-        shares = [a for a in plan.allocations if a.obligation.source_type == "shared_expense"]
-        sources = [a.obligation.source_transaction_id for a in shares]
-        postings = self.transactions.tr.postings_for_transactions(sources)  # one read each, however many bills
-        expenses = self.expenses.by_transactions(sources)
-        counted: dict[UUID | None, Decimal] = {}
-        for a in shares:
-            source = a.obligation.source_transaction_id
-            if any(in_budget(every[p.account_id]) for p in postings.get(source, []) if p.account_id in every):
-                continue  # it was counted when it was recorded
-            expense = expenses.get(source)
-            category = expense.category_id if expense else None
-            if category is None:
-                category = self.transactions.cr.ensure_uncategorised("spending").id
-            counted[category] = counted.get(category, ZERO) + a.amount
-        return counted
-
     def _postings(
         self, contact_id: UUID, data: SettlementCreate, plan: _Plan, account_id: UUID
     ) -> builtins.list[PostingCreate]:
@@ -216,14 +197,7 @@ class SettlementService:
             if received:
                 lines.append(PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.CREDIT, amount=plan.allocated))
             else:
-                counted = self._counted_categories(plan, account_id)
-                plain = plan.allocated - sum(counted.values(), ZERO)
-                if plain > 0:
-                    lines.append(PostingCreate(account_id=ids[PAYABLE], side=PostingSide.DEBIT, amount=plain))
-                lines += [
-                    PostingCreate(account_id=ids[PAYABLE], side=PostingSide.DEBIT, amount=amount, category_id=category)
-                    for category, amount in counted.items()
-                ]
+                lines.append(PostingCreate(account_id=ids[PAYABLE], side=PostingSide.DEBIT, amount=plan.allocated))
         if plan.excess > 0:
             if data.excess_as == "gift":
                 lines.append(
@@ -274,6 +248,67 @@ class SettlementService:
             raise
         return self.read(entry.id)
 
+    def forgive(self, contact_id: UUID, data: ForgiveCreate, key: str | None = None) -> UUID:
+        """Let go of what the person owes you (`receivable`) or be let off what you owe them (`payable`), oldest first
+        and never beyond what is owed. Returns the entry's id."""
+        if key and (found := self.ob.request(key)) is not None:
+            return found.transaction_id
+        contact = self.contacts.active(contact_id)
+        receivable = data.direction == RECEIVABLE
+        try:
+            plan = _Plan()
+            left = data.amount
+            for row, owed in self.obligations.open_rows(contact.id, data.direction, lock=True):
+                if left <= 0:
+                    break
+                take = min(owed, left)
+                plan.allocations.append(_Allocation(row, owed, take))
+                left -= take
+            if left > 0:
+                owing = plan.allocated
+                raise InsufficientOutstandingBalanceError(
+                    f"only {owing:f} is owed {'to you' if receivable else 'by you'}: forgive at most that!"
+                    if owing
+                    else f"nothing is owed {'to you' if receivable else 'by you'}: there is nothing to forgive!"
+                )
+            ids = self.contacts.account_ids(contact.id)
+            roots = self.contacts.accounts.ar.root_ids()
+            if receivable:  # spending: the money they owed you is gone
+                lines = [
+                    PostingCreate(
+                        account_id=roots["Expenses"],
+                        side=PostingSide.DEBIT,
+                        amount=data.amount,
+                        category_id=data.category_id,
+                    ),
+                    PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.CREDIT, amount=data.amount),
+                ]
+            else:  # earning: what you owed is not to be paid
+                lines = [
+                    PostingCreate(account_id=ids[PAYABLE], side=PostingSide.DEBIT, amount=data.amount),
+                    PostingCreate(
+                        account_id=roots["Income"],
+                        side=PostingSide.CREDIT,
+                        amount=data.amount,
+                        category_id=data.category_id,
+                    ),
+                ]
+            entry = self.transactions.create(
+                TransactionCreate(date=data.date, payee=contact.name, comment=data.description, postings=lines),
+                commit=False,
+            )
+            self.ob.add_party(contact.id, entry.id, "forgiven", "sent" if receivable else "received")
+            for a in plan.allocations:
+                self.ob.add_settlement(a.obligation.id, entry.id, a.amount)
+            if key:
+                self.ob.add_request(key, entry.id)
+            self.netting.even_out([contact.id])
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return entry.id
+
     def _replay(self, transaction_id: UUID, contact_id: UUID, data: SettlementCreate) -> SettlementRead:
         found = self.read(transaction_id)
         if (found.contact_id, found.direction, found.amount, found.date) != (
@@ -287,8 +322,8 @@ class SettlementService:
 
     # ---- reading -----------------------------------------------------------------------------------
 
-    def _party(self, transaction_id: UUID) -> PartyTransaction:
-        rows = [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose == "settlement"]
+    def _party(self, transaction_id: UUID, purposes: tuple[str, ...] = ("settlement",)) -> PartyTransaction:
+        rows = [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose in purposes]
         if not rows:
             raise ObligationNotFoundError
         return rows[0]
@@ -375,9 +410,9 @@ class SettlementService:
     # ---- reversing ---------------------------------------------------------------------------------
 
     def reverse(self, transaction_id: UUID) -> None:
-        """Undo a settlement for good: the obligations it cleared are owed again. Refused once what its excess left owed
-        has been settled in turn."""
-        party = self._party(transaction_id)
+        """Undo a settlement (or a forgiven debt) for good: the obligations it cleared are owed again. Refused once what
+        its excess left owed has been settled in turn."""
+        party = self._party(transaction_id, ("settlement", "forgiven"))
         made = self.ob.obligations(source_transaction_id=transaction_id, lock=True)
         try:
             self.netting.release([o.id for o in made])

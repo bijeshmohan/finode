@@ -25,6 +25,7 @@ from ..schemas import AccountCreate, AccountRead, AccountUpdate, RegisterEntry
 from ..schemas.account import (
     AccountBase,
     AccountFields,
+    AccountKey,
     AccountType,
     BalanceCheck,
     BillRounding,
@@ -34,7 +35,17 @@ from ..schemas.account import (
 )
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate
 from . import cards
-from .account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_icon, type_key, type_order
+from .account_types import (
+    CONTACT_KEYS,
+    CONTACT_ROOTS,
+    CONTACTS_NAME,
+    TYPE_KEYS,
+    TYPE_NAMES,
+    TYPE_ROOTS,
+    type_icon,
+    type_key,
+    type_order,
+)
 from .row_icon import row_icon
 from .simple import label_simple
 
@@ -47,7 +58,7 @@ DEBIT_ROOT_NAMES = frozenset({"Assets", "Expenses"})
 # Assets and liabilities are real holdings and stay leaf-only.
 GROUP_POSTING_ROOT_NAMES = frozenset({"Income", "Expenses"})
 
-# The roots a person's accounts sit under: each of a type (under that type's parent), or a person's "Due from"/"Due to".
+# The roots a person's accounts sit under: each of a type (under that type's parent), or a person's (under Contacts).
 UNTYPED_ROOTS = ("Assets", "Liabilities")
 
 
@@ -117,7 +128,8 @@ class AccountService:
 
     @staticmethod
     def is_type_parent(account: Account | AccountRead) -> bool:
-        """A type's own parent account (Assets › Cash, Liabilities › Credit): finode makes it and keeps it."""
+        """A type's own parent account (Assets › Cash, Liabilities › Credit, either Contacts): finode makes it and keeps
+        it."""
         return account.system_key is not None
 
     @staticmethod
@@ -133,8 +145,8 @@ class AccountService:
         return parent is not None and parent.name == "Equity" and parent.parent_id is None
 
     def untyped(self, all_accounts: Sequence[Account]) -> builtins.list[Account]:
-        """Accounts under Assets or Liabilities with no type that are not a type's parent or a person's "Due from"/"Due
-        to": what has to be given a type by hand (finode never picks one)."""
+        """Accounts under Assets or Liabilities with no type that are not a type's parent or one of a person's two
+        accounts: what has to be given a type by hand (finode never picks one)."""
         roots = {a.id for a in all_accounts if a.parent_id is None and a.name in UNTYPED_ROOTS}
         parents = {a.id for a in all_accounts if a.system_key is not None}
         people = self.ar.contact_account_ids()
@@ -145,7 +157,7 @@ class AccountService:
         ]
 
     def _refuse_contact(self, account: Account, what: str) -> None:
-        """ "Due from X" and "Due to X" belong to a contact: they follow the contact, never the accounts screens."""
+        """A person's two accounts (Assets:Contacts:X, Liabilities:Contacts:X) belong to a contact: they follow the contact, never the accounts screens."""
         if account.id in self.ar.contact_account_ids():
             raise SystemAccountError(
                 f"'{account.name}' belongs to a contact and can't be {what} here: change the contact!"
@@ -194,17 +206,19 @@ class AccountService:
                 self.ar.db.rollback()
             all_accounts = self.ar.list()
             roots = {a.name: a for a in all_accounts if a.parent_id is None}
-        # Each type's own parent account, under its root (a unique partial index on the key keeps it to one).
+        # Each type's own parent account, under its root (a unique partial index on the key keeps it to one), and the two
+        # Contacts parents that hold a person's accounts.
         have = {a.system_key for a in all_accounts if a.system_key is not None}
-        wanted = [key for key in TYPE_KEYS if key not in have]
+        wanted = [key for key in (*TYPE_KEYS, *CONTACT_KEYS) if key not in have]
         if not wanted:
             return all_accounts
+        details = {"assets.contacts": "What people owe you", "liabilities.contacts": "What you owe people"}
         for key in wanted:
             self.ar.db.add(
                 Account(
-                    name=TYPE_NAMES[key],
-                    details=f"Your {TYPE_NAMES[key]} accounts",
-                    parent_id=roots[TYPE_ROOTS[key]].id,
+                    name=TYPE_NAMES.get(key, CONTACTS_NAME),
+                    details=details.get(key, f"Your {TYPE_NAMES.get(key)} accounts"),
+                    parent_id=roots[TYPE_ROOTS.get(key) or CONTACT_ROOTS[key]].id,
                     system_key=key,
                     user_id=self.ar.uid,
                 )
@@ -330,7 +344,9 @@ class AccountService:
             parent_id=account.parent_id,
             balance=balance,
             type=cast(AccountType | None, type_key(account)),
-            system_key=cast(AccountType | None, account.system_key if account.system_key in TYPE_KEYS else None),
+            system_key=cast(
+                AccountKey | None, account.system_key if account.system_key in (*TYPE_KEYS, *CONTACT_KEYS) else None
+            ),
             closed_on=account.closed_on,
             statement_day=account.statement_day,
             due_day=account.due_day,
@@ -486,10 +502,11 @@ class AccountService:
     ) -> None:
         """Two accounts under one root may not read the same (capitals aside), whatever their types or parents: a
         person names an account by its name alone (HDFC) as well as by its path (Assets:Cash:HDFC), so the name must
-        tell accounts apart. A type's own parent and a root are not counted."""
+        tell accounts apart. A type's own parent and a root are not counted. A person's accounts stand apart: they are
+        named after the person (whose names are unique among people) and never by a name alone."""
         by_id = {a.id: a for a in all_accounts}
         parent = by_id.get(parent_id) if parent_id is not None else None
-        if parent is None:
+        if parent is None or parent.system_key in CONTACT_KEYS:
             return
         root = cls.root_name(parent, by_id)
         wanted = name.casefold()
@@ -498,6 +515,7 @@ class AccountService:
                 other.id != exclude
                 and other.parent_id is not None
                 and other.system_key is None
+                and other.type not in CONTACT_KEYS
                 and other.name.casefold() == wanted
                 and cls.root_name(other, by_id) == root
             ):
@@ -522,10 +540,12 @@ class AccountService:
         )
 
     def create_contact_account(self, name: str, root: str, *, commit: bool = True) -> AccountRead:
-        """A person's "Due from" (under Assets) or "Due to" (under Liabilities) account, outside the budget."""
+        """A person's account, named after them: what they owe you (Assets › Contacts › Ravi) or what you owe them
+        (Liabilities › Contacts › Ravi). Inside the budget, like Credit."""
         all_accounts = self._ensure_roots()
-        parent = next(a for a in all_accounts if a.parent_id is None and a.name == root)
-        return self._create(AccountBase(name=name, parent_id=parent.id), Decimal("0.00"), all_accounts, commit)
+        key = next(k for k, r in CONTACT_ROOTS.items() if r == root)
+        parent = self.type_parent(all_accounts, key)
+        return self._create(AccountBase(name=name, parent_id=parent.id), Decimal("0.00"), all_accounts, commit, key=key)
 
     def _create(
         self,
@@ -533,7 +553,9 @@ class AccountService:
         balance: Decimal,
         all_accounts: builtins.list[Account],
         commit: bool,
+        key: str | None = None,
     ) -> AccountRead:
+        """`key`: a person's account's (CONTACT_KEYS), which no account a person adds carries."""
         parent = next(a for a in all_accounts if a.id == account.parent_id)
         ensure_room(len(all_accounts), settings.max_accounts, "accounts")
         if parent.closed_on is not None:
@@ -541,6 +563,10 @@ class AccountService:
         self._check_name_free(account.name, account.parent_id, all_accounts)
         self._check_bill_days(account.type, account.statement_day, account.due_day)
         created = self.ar.create(account)
+        if key is not None:
+            created.type = key
+            self.ar.db.add(created)
+            self.ar.db.flush()
         all_accounts_with_created = [*all_accounts, created]
 
         try:

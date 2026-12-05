@@ -19,11 +19,13 @@ from ..dependencies import (
 from ..schemas.contact import (
     ActivityPage,
     ActivityPurpose,
+    ActivityRead,
     ContactCreate,
     ContactDeleteResult,
     ContactRead,
     ContactSummary,
     ContactUpdate,
+    ForgiveCreate,
     ObligationRead,
     OpeningBalanceCreate,
     SettlementCreate,
@@ -49,7 +51,7 @@ def list_contacts(
     sort: Literal["name", "balance"] = "name",
 ):
     """Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the two
-    ledger accounts behind it ("Due from": they owe you, "Due to": you owe them), what each holds, and the day of the
+    ledger accounts behind it (Assets:Contacts:X: they owe you, Liabilities:Contacts:X: you owe them), what each holds, and the day of the
     latest thing done with them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you
     (`receivable`) or whom you owe (`payable`)."""
     return contacts.list(include_archived, q, owing, sort)
@@ -217,12 +219,35 @@ def record_opening_balance(
     contact_id: UUID, data: OpeningBalanceCreate, transfers: Transfers, idempotency_key: IdempotencyKey = None
 ):
     """What the contact already owed you (`receivable`) or you owed them (`payable`) before you started with finode. It
-    is recorded against the Opening Balances account, so none of your accounts or budgets move, and it can be settled
-    like any other amount. Undo it with `DELETE /transfers/{transaction_id}`."""
+    is recorded against the Opening Balances account, so none of your bank accounts move; the person's accounts are
+    inside the budget, so it changes Ready to assign as any opening balance does. It can be settled like any other
+    amount. Undo it with `DELETE /transfers/{transaction_id}`."""
     try:
         return transfers.opening_balance(contact_id, data, idempotency_key)
     except ValueError as e:
         raise refused(e) from None
+
+
+@router.post("/{contact_id}/forgive", response_model=ActivityRead, status_code=201)
+def forgive(
+    contact_id: UUID,
+    data: ForgiveCreate,
+    settlements: Settlements,
+    summaries: ContactSummaries,
+    idempotency_key: IdempotencyKey = None,
+):
+    """Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts
+    given) or what you owe them and they let you off (`payable`, earning under an earning category). No money moves; it
+    clears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo
+    it with `POST /{contact_id}/entries/{transaction_id}/reverse`."""
+    try:
+        entry_id = settlements.forgive(contact_id, data, idempotency_key)
+    except ValueError as e:
+        raise refused(e) from None
+    found = summaries.entry(contact_id, entry_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="entry not found!")
+    return found
 
 
 @router.post("/{contact_id}/entries/{transaction_id}/reverse", status_code=204, response_class=Response)

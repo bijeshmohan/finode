@@ -45,10 +45,10 @@ class BudgetService:
     The only thing stored is the plan: how much of each month the user assigned to each spending category
     (`budget_categories`). Everything else is derived, so editing the ledger can never leave it stale:
 
-    - *cash* is what the budget's accounts hold: every account of the four types (services/account_types.py),
-      debits minus credits, a credit card counting as negative.
+    - *cash* is what the budget's accounts hold: every Cash and Credit account and every person's account
+      (services/account_types.in_budget), debits minus credits, what is owed counting as negative.
     - *activity* of a category in a month is what was posted to it in transactions that touch a
-      budget account (a person's "Due from"/"Due to" alone is not the budget's business).
+      budget account: a bill a friend paid for you is spending on its day, as a card's would be.
     - *available* is everything assigned to the category up to the month minus its activity up to
       then, so what is left (or overspent) carries into the next month.
     - *ready to assign* is cash minus the sum of all categories' available money. Income arriving
@@ -141,11 +141,8 @@ class BudgetService:
         # accounts that cash is counted from, and must not show up as overspending.
         start = min((row.month for row in allocations), default=month)
 
-        liabilities = {
-            account_id
-            for account_id in in_budget
-            if AccountService.root_name(by_id[account_id], by_id) == "Liabilities"
-        }
+        # The cards: Credit accounts (what you owe a person is in the budget too, but is not a card to pay).
+        liabilities = {account_id for account_id in in_budget if by_id[account_id].type == "liabilities.cards"}
         # Per card: [balance (debits - credits) to the month's end, charged this month, paid this month].
         card_books: dict[UUID, list[Decimal]] = {account_id: [ZERO, ZERO, ZERO] for account_id in liabilities}
 

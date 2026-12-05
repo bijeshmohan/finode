@@ -33,7 +33,7 @@ Income and Expenses stay the roots they are today, labelled by categories.
 ### Contacts
 
 - Each person has **two accounts**: `Assets › Contacts › Ravi` (Ravi owes you) and `Liabilities › Contacts › Ravi` (you owe Ravi). They replace "Due from Ravi" and "Due to Ravi". `Contacts` is a parent finode makes, not a type a person picks. On screen, say "Ravi owes you ₹200" or "You owe Ravi ₹200", not just "Ravi".
-- **Contact accounts are inside the budget**, like Credit. When a friend pays ₹500 for your dinner, the entry is `Liabilities › Contacts › Ravi → Expenses` with the category Dining, counted on the day. (Today they are outside the budget and the spending is counted when you pay back.)
+- **Contact accounts are inside the budget**, like Credit. When a friend pays ₹500 for your dinner, the entry is `Liabilities › Contacts › Ravi → Expenses` with the category Dining, counted on the day. (Until 2026-12-05 they were outside the budget and the spending was counted when you paid back.)
 - **Settling up is a transfer** with no category. On a shared bill only your own share gets a category; the others' shares go to their contact accounts.
 - **Evening out stays** (`services/netting.py`): only one of a person's two accounts ever has a balance. A single signed account per person was considered and declined: the owner prefers the plain asset and liability pair.
 - **Forgiving a debt crosses the boundary** and needs a category: what Ravi lets you off is an inflow (e.g. Gifts received), what you let Ravi off is an outflow (e.g. Gifts given).
@@ -73,7 +73,7 @@ One pull request each, to `develop`, in this order. Steps 1 to 5 can ship as one
 | 1 | Write the model down: this page, `decisions.md`, notes on the reference pages and `removed.md`, `AGENTS.md` | done |
 | 2 | Account types as parent accounts: Cash and Credit (Bank Account and Prepaid Wallet folded into Cash), the parents, one level deeper, paths, pickers, backup, merge | done |
 | 3 | Investment and Loan outside the budget: their types and parents, `in_budget` by type, a category required on every crossing, creating them | done |
-| 4 | Contacts inside the budget: rename and move under Contacts, count on the day, settling as a transfer, Forgive | planned |
+| 4 | Contacts inside the budget: rename and move under Contacts, count on the day, settling as a transfer, Forgive | done |
 | 5 | Net worth: the figure, a view route, an assistant tool | planned |
 | 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | planned |
 

@@ -639,7 +639,7 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
     alice, bob = sorted(doc["contacts"], key=lambda c: c["name"])
     assert alice["email"] == "a@example.com" and alice["archived_at"] is None and bob["archived_at"] is None
     names = {a["id"]: a["name"] for a in doc["accounts"]}
-    assert names[alice["receivable_account"]] == "Due from Alice" and names[alice["payable_account"]] == "Due to Alice"
+    assert names[alice["receivable_account"]] == "Alice" == names[alice["payable_account"]]
     try:
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
@@ -647,7 +647,7 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
         restored = {c["name"]: c for c in client.get("/api/contacts/", params={"include_archived": True}).json()}
         assert not restored["Bob"]["archived"] and not restored["Alice"]["archived"]
         due = client.get(f"/api/accounts/{restored['Alice']['receivable_account_id']}").json()
-        assert due["name"] == "Due from Alice" and float(due["balance"]) == 100, (
+        assert due["name"] == "Alice" and float(due["balance"]) == 100, (
             "the debt came back with its account (what was evened out stays so)"
         )
         assert client.patch(f"/api/accounts/{due['id']}", json={"name": "x"}).status_code == 400, "still the contact's"
@@ -658,10 +658,10 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
 def test_a_backup_before_contacts_restores_without_them(client, rich):
     doc = client.get("/api/backup").json()
     doc["version"] = 5
+    # A file from before contacts has no accounts of a person's, nor entries with them.
+    people = {c[role] for c in doc["contacts"] for role in ("receivable_account", "payable_account")}
     for key in ("contacts", "party_transactions", "obligations", "settlements", "shared_expenses"):
         del doc[key]
-    # A file from before contacts has no "Due from" or "Due to" accounts, nor entries with them.
-    people = {a["id"] for a in doc["accounts"] if a["name"].startswith(("Due from ", "Due to "))}
     doc["accounts"] = [a for a in doc["accounts"] if a["id"] not in people]
     doc["transactions"] = [t for t in doc["transactions"] if not {p["account"] for p in t["postings"]} & people]
     kept = {t["id"] for t in doc["transactions"]}

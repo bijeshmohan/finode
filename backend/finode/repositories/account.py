@@ -123,6 +123,6 @@ class AccountRepository:
         return self.db.exec(statement).first() is not None
 
     def contact_account_ids(self) -> frozenset[UUID]:
-        """The accounts that stand for contacts ("Due from X", "Due to X"), loaded once per session."""
+        """The accounts that stand for contacts (Assets:Contacts:X, Liabilities:Contacts:X), loaded once per session."""
         statement = select(ContactAccount.account_id).where(ContactAccount.user_id == self.uid)
         return frozenset(remembered(self.db, ("contact_accounts", self.uid), lambda: self.db.exec(statement).all()))

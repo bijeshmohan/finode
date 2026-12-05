@@ -79,8 +79,8 @@ def test_list_accounts(client: TestClient, account: dict, other_account: dict):
     response = client.get("/api/accounts/")
     assert response.status_code == 200
     data = response.json()
-    # 5 root accounts, the four types' parents, and 2 created by fixtures
-    assert len(data) == 11
+    # 5 root accounts, the four types' parents, the two Contacts, and 2 created by fixtures
+    assert len(data) == 13
     aids = {item["id"] for item in data}
     assert account["id"] in aids
     assert other_account["id"] in aids
@@ -104,12 +104,23 @@ def test_filter_accounts_by_invalid_type(client: TestClient):
 
 
 def test_list_accounts_empty(client: TestClient):
-    # Empty books list the 5 system root accounts and the parents of the four types
+    # Empty books list the 5 system root accounts, the parents of the four types and the two Contacts
     response = client.get("/api/accounts/")
     assert response.status_code == 200
     data = response.json()
     names = {item["name"] for item in data}
-    assert names == {"Assets", "Expenses", "Equity", "Income", "Liabilities", "Cash", "Credit", "Investment", "Loan"}
+    assert names == {
+        "Assets",
+        "Expenses",
+        "Equity",
+        "Income",
+        "Liabilities",
+        "Cash",
+        "Credit",
+        "Investment",
+        "Loan",
+        "Contacts",
+    }
 
 
 def test_update_account_metadata(client: TestClient, account: dict):
@@ -191,7 +202,7 @@ def test_system_root_modifications_fail(client: TestClient, root_accounts: dict[
 def test_root_accounts_are_provisioned_once(client: TestClient):
     first = client.get("/api/accounts/").json()
     second = client.get("/api/accounts/").json()
-    assert len(first) == len(second) == 9
+    assert len(first) == len(second) == 11
     assert {a["id"] for a in first} == {a["id"] for a in second}
 
 
