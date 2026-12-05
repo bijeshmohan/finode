@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from tests.books import into, leg, post_account
+from tests.people.test_proposals import pair  # noqa: F401  (two linked people, for the shared bills)
 
 TODAY = date.today()
 THIS_MONTH = TODAY.replace(day=1).isoformat()
@@ -208,6 +209,30 @@ def test_linking_a_contact_who_uses_finode(client):
     assert client.get(f"/api/views/people/{bea['id']}").json()["link"]["state"] == "linked"
     assert client.post(f"/api/contacts/{bea['id']}/unlink", json={"block": True}).json()["state"] == "blocked"
     assert client.post(f"/api/contacts/{bea['id']}/unblock").json()["state"] == "none"
+
+
+def test_sending_accepting_and_declining_a_shared_bill(client, pair):
+    from tests.people.test_links import BEA, signed_in_as
+    from tests.people.test_proposals import bill
+
+    first = bill(client, pair)
+    second = bill(client, pair)
+    for entry in (first, second):
+        sent = client.post(
+            f"/api/contacts/{pair['bea']['id']}/proposals", json={"transaction_id": entry["transaction_id"]}
+        )
+        assert sent.status_code == 201, sent.text
+    with signed_in_as(BEA):
+        waiting = client.get("/api/proposals", params={"contact_id": pair["ann"]["id"]}).json()
+        assert len(waiting) == 2
+        form = client.get("/api/views/proposal-form", params={"proposal_id": waiting[0]["id"]}).json()
+        assert form["proposal"]["id"] == waiting[0]["id"]
+        done = client.post(
+            "/api/proposals/accept", json={"proposal_id": waiting[0]["id"], "category_id": pair["food"]["id"]}
+        )
+        assert done.status_code == 200, done.text
+        assert client.post("/api/proposals/decline", json={"proposal_id": waiting[1]["id"]}).status_code == 204
+        assert client.get("/api/proposals").json() == []
 
 
 def test_move_and_copy_budget_money(client, books):

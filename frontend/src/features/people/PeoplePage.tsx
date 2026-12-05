@@ -92,6 +92,12 @@ export function PeoplePage() {
               <Head view={view} />
             </>
           )}
+          {view.waiting > 0 && (
+            <Link className={look.addRow} to="/people/bills">
+              <Icon name="link" />
+              {view.waiting === 1 ? "A shared bill is" : `${String(view.waiting)} shared bills are`} waiting for you
+            </Link>
+          )}
           {view.rows.length > 0 ? (
             <div className={rows.tile}>
               {view.rows.map((r) => (

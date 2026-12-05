@@ -1,5 +1,6 @@
 """JSON API for contacts who use finode: invites to link a contact with the person themselves, accepting or declining
-one, unlinking and blocking. The token of an invite travels in the body, never in an address, so it stays out of logs."""
+one, unlinking and blocking, and shared bills sent between linked people. The token of an invite travels in the body,
+never in an address, so it stays out of logs."""
 
 from uuid import UUID
 
@@ -7,8 +8,20 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from ..auth.identity import require_authenticated_user
-from ..dependencies import Links
-from ..schemas.contact_link import InviteAccept, InviteRead, InviteView, LinkStatus, Unlink
+from ..dependencies import Links, Proposals
+from ..schemas.contact_link import (
+    InviteAccept,
+    InviteRead,
+    InviteView,
+    LinkStatus,
+    ProposalAccept,
+    ProposalAccepted,
+    ProposalDecline,
+    ProposalRead,
+    ProposalSend,
+    ProposalSent,
+    Unlink,
+)
 from .contact_utils import refused
 
 router = APIRouter(tags=["contacts"], dependencies=[Depends(require_authenticated_user)])
@@ -99,6 +112,48 @@ def decline_invite(data: InviteToken, links: Links):
     """Say no, quietly: the invite stops opening, and its sender sees it run out as usual."""
     try:
         links.decline(data.token)
+    except ValueError as e:
+        raise refused(e) from None
+    return Response(status_code=204)
+
+
+# ---- shared bills between linked people ------------------------------------------------------------
+
+
+@router.post("/contacts/{contact_id}/proposals", response_model=ProposalSent, status_code=201)
+def send_bill(contact_id: UUID, data: ProposalSend, proposals: Proposals):
+    """Send a bill you shared with this person alone (its entry, `transaction_id`) to them on finode, to accept into
+    their own books. Once per bill, at most `FINODE_MAX_PROPOSALS_PER_DAY` a day, only while linked. Whether they
+    accept or decline is not told. Reversing the entry withdraws it."""
+    try:
+        return proposals.send(contact_id, data.transaction_id)
+    except ValueError as e:
+        raise refused(e) from None
+
+
+@router.get("/proposals", response_model=list[ProposalRead])
+def waiting_bills(proposals: Proposals, contact_id: UUID | None = None):
+    """Bills linked people sent you, waiting for your answer, oldest first, in your terms (`share`, `paid`, `owed`).
+    `contact_id` keeps those from one person."""
+    return proposals.incoming(contact_id)
+
+
+@router.post("/proposals/accept", response_model=ProposalAccepted)
+def accept_bill(data: ProposalAccept, proposals: Proposals):
+    """Record a bill sent to you as your own shared expense with the sender: your share under your spending
+    `category_id`, what you paid from your `account_id` (needed only when you paid some), and what is owed between you.
+    404 for one that is not waiting for you."""
+    try:
+        return proposals.accept(data)
+    except ValueError as e:
+        raise refused(e) from None
+
+
+@router.post("/proposals/decline", status_code=204)
+def decline_bill(data: ProposalDecline, proposals: Proposals):
+    """Say no, quietly: nothing is recorded, and the sender is not told."""
+    try:
+        proposals.decline(data.proposal_id)
     except ValueError as e:
         raise refused(e) from None
     return Response(status_code=204)

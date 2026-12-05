@@ -2,13 +2,15 @@
 accept (a row on each side), and the people you blocked. A contact stays the owner's own private record; a link only
 says that two contacts, one in each person's books, are the same two people. Nobody writes into another's ledger."""
 
+from datetime import date as date_type
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, Index, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from .utils import utc_now
+from .utils import Amount, utc_now
 
 
 class ContactInvite(SQLModel, table=True):
@@ -65,3 +67,35 @@ class ContactBlock(SQLModel, table=True):
     blocked_user_id: UUID
     contact_id: UUID | None = Field(default=None, foreign_key="contacts.id")
     created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+
+
+class ContactProposal(SQLModel, table=True):
+    """A shared bill one linked person sent the other, to accept into their own books or decline. It is the sender's
+    row (`user_id`), made from their entry `transaction_id` with their contact `contact_id`, and addressed to
+    `to_user_id` over the link `link_id`. What it says is a copy taken when it was sent, in the receiver's terms: the
+    bill, their `share` and what they `paid` of it. Nothing is written into the receiver's books until they accept,
+    and then only by them. Declining is quiet: the sender's side reads "sent" either way."""
+
+    __tablename__ = "contact_proposals"
+    __table_args__ = (
+        UniqueConstraint("transaction_id", name="uq_contact_proposals_entry"),
+        Index("ix_contact_proposals_user", "user_id"),
+        Index("ix_contact_proposals_to", "to_user_id", "status"),
+        Index("ix_contact_proposals_link", "link_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="auth.users.id")
+    contact_id: UUID = Field(foreign_key="contacts.id")
+    transaction_id: UUID = Field(foreign_key="transactions.id")
+    link_id: UUID
+    to_user_id: UUID
+    description: str = Field(max_length=40)
+    date: date_type
+    total_amount: Decimal = Field(sa_type=Amount())
+    share: Decimal = Field(sa_type=Amount())
+    paid: Decimal = Field(sa_type=Amount())
+    # pending, accepted or declined
+    status: str = Field(default="pending", max_length=8)
+    created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+    decided_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))

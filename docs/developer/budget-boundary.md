@@ -1,6 +1,6 @@
 # The budget boundary (planned, 2026-12-02)
 
-**Status: agreed with the owner, being built (steps 1 to 5 done; step 6, contacts who use finode, is being built in two parts: links and invites first, then proposals).** This page is the target. Until a step below is marked done, the code and the reference pages describe how finode works today, and their rules still hold. Each step updates its reference pages, `AGENTS.md` and [removed.md](reference/removed.md) when it lands.
+**Status: agreed with the owner, being built (steps 1 to 6 done; step 6, contacts who use finode, was built in two parts: links and invites, then shared bills as proposals).** This page is the target. Until a step below is marked done, the code and the reference pages describe how finode works today, and their rules still hold. Each step updates its reference pages, `AGENTS.md` and [removed.md](reference/removed.md) when it lands.
 
 The owner's aim: finode covers a person's finances broadly (budgeting, saving, net worth, investments, loans, money with people) while the budget stays simple. Someone who only adds budget accounts sees no change; someone who adds investments and loans gets more out of the app. The diagram from the brainstorm: <https://claude.ai/artifact/3GxVWSwTmokYUPsovxCL9S>.
 
@@ -76,6 +76,6 @@ One pull request each, to `develop`, in this order. Steps 1 to 5 can ship as one
 | 3 | Investment and Loan outside the budget: their types and parents, `in_budget` by type, a category required on every crossing, creating them | done |
 | 4 | Contacts inside the budget: rename and move under Contacts, count on the day, settling as a transfer, Forgive | done |
 | 5 | Net worth: the figure, a view route, an assistant tool | done |
-| 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | 6a (links and invites) done; 6b (proposals) planned |
+| 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | 6a (links and invites) done; 6b (shared bills as proposals) done |
 
 The gap between this page and `develop` as of 2 December 2026 (commit `63cd0bd`) is set out in the plan doc: <https://claude.ai/artifact/PVwytpX7nq28zCiX1ydrWW>.

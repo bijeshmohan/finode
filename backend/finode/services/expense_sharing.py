@@ -18,6 +18,7 @@ from uuid import UUID
 
 from ..models.contact import ExpenseContribution, ExpenseShare, SharedExpense
 from ..models.transaction import PostingSide
+from ..repositories.contact_link import LinkRepository
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.shared_expense import (
@@ -514,6 +515,7 @@ class ExpenseSharingService:
             raise ReversalBlockedError("something was paid back against this: reverse that first!")
         self.er.delete(expense)
         self.ob.purge(transaction_id)
+        LinkRepository(self.db, self.er.uid).withdraw(transaction_id)  # what was sent no longer says what it does
         self.netting.even_out(o.contact_id for o in owed)
         return True
 

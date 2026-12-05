@@ -5,8 +5,10 @@ What the owner keeps is filtered by their id like everything else. These reach p
 - the name the inviter gave themselves in their profile (`inviter_name`, shown on the invite);
 - whether either person blocked the other (`blocked` with the other's id);
 - the other side of a link by its `link_id` (`peers`, `end`: a link holds only while both sides are there);
-- the inviter's side when an invite is accepted (`side`, `drop_orphans` and `add_link` with the inviter's id).
-Each reads or writes only invites, links and blocks, never anything in the other person's books."""
+- the inviter's side when an invite is accepted (`side`, `drop_orphans` and `add_link` with the inviter's id);
+- shared bills sent to the owner (`incoming`, `proposal_to_me`, `decide`): the sender's row, addressed to the owner;
+- the pending bills of a link when it ends (`drop_proposals`).
+Each reads or writes only invites, links, blocks and proposals, never anything in the other person's books."""
 
 import builtins
 from datetime import datetime
@@ -15,8 +17,9 @@ from uuid import UUID
 from sqlmodel import Session, col, select
 
 from ..models.contact import Contact
-from ..models.contact_link import ContactBlock, ContactInvite, ContactLink
+from ..models.contact_link import ContactBlock, ContactInvite, ContactLink, ContactProposal
 from ..models.profile import Profile
+from ..models.utils import utc_now
 
 
 class LinkRepository:
@@ -100,7 +103,8 @@ class LinkRepository:
         return row
 
     def end(self, link_id: UUID) -> None:
-        """Remove both sides of a link (either person may end it)."""
+        """Remove both sides of a link (either person may end it), and what is still waiting on it."""
+        self.drop_proposals(link_id)
         for row in self.db.exec(select(ContactLink).where(ContactLink.link_id == link_id)).all():
             self.db.delete(row)
         self.db.flush()
@@ -178,3 +182,67 @@ class LinkRepository:
             ContactBlock.user_id == user_id, ContactBlock.blocked_user_id == blocked_user_id
         )
         return self.db.exec(statement).first()
+
+    # ---- proposals ---------------------------------------------------------------------------------
+
+    def add_proposal(self, row: ContactProposal) -> ContactProposal:
+        self.db.add(row)
+        self.db.flush()
+        return row
+
+    def sent(self) -> builtins.list[ContactProposal]:
+        """The owner's own sent proposals (for the day's cap and what has been sent)."""
+        return list(self.db.exec(select(ContactProposal).where(ContactProposal.user_id == self.uid)).all())
+
+    def sent_from(self, transaction_ids: builtins.list[UUID]) -> set[UUID]:
+        """Which of the owner's entries were sent already."""
+        if not transaction_ids:
+            return set()
+        statement = select(ContactProposal.transaction_id).where(
+            ContactProposal.user_id == self.uid, col(ContactProposal.transaction_id).in_(transaction_ids)
+        )
+        return set(self.db.exec(statement).all())
+
+    def withdraw(self, transaction_id: UUID) -> None:
+        """The owner's bill changed or went: what was sent from it goes too (and may be sent again once changed)."""
+        statement = select(ContactProposal).where(
+            ContactProposal.user_id == self.uid, ContactProposal.transaction_id == transaction_id
+        )
+        for row in self.db.exec(statement).all():
+            self.db.delete(row)
+        self.db.flush()
+
+    def incoming(self) -> builtins.list[ContactProposal]:
+        """Bills sent to the owner and not yet answered, oldest first (whether their link still holds is the
+        service's to check)."""
+        statement = (
+            select(ContactProposal)
+            .where(ContactProposal.to_user_id == self.uid, ContactProposal.status == "pending")
+            .order_by(col(ContactProposal.created))
+        )
+        return list(self.db.exec(statement).all())
+
+    def proposal_to_me(self, proposal_id: UUID, lock: bool = False) -> ContactProposal | None:
+        """A bill sent to the owner; `lock` holds it until the answer is committed, so two answers cannot both land."""
+        statement = select(ContactProposal).where(
+            ContactProposal.id == proposal_id, ContactProposal.to_user_id == self.uid
+        )
+        if lock:
+            statement = statement.with_for_update()
+        return self.db.exec(statement).first()
+
+    def decide(self, row: ContactProposal, status: str) -> None:
+        """The receiver's answer: the one change they make to the sender's row."""
+        row.status = status
+        row.decided_at = utc_now()
+        self.db.add(row)
+        self.db.flush()
+
+    def drop_proposals(self, link_id: UUID) -> None:
+        """When a link ends, what is still waiting on it goes (both ways)."""
+        statement = select(ContactProposal).where(
+            ContactProposal.link_id == link_id, ContactProposal.status == "pending"
+        )
+        for row in self.db.exec(statement).all():
+            self.db.delete(row)
+        self.db.flush()

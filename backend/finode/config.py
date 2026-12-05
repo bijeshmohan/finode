@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # holds.
     max_invites_per_day: int = Field(default=20, ge=0)
     invite_days: int = Field(default=7, ge=1)
+    # Shared bills one person may send to linked people in a day.
+    max_proposals_per_day: int = Field(default=50, ge=0)
     max_tags: int = Field(default=200, ge=0)
     max_transactions: int = Field(default=100_000, ge=0)
     max_transactions_per_day: int = Field(default=1_000, ge=0)

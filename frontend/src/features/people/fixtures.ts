@@ -23,6 +23,7 @@ export function people(over: Partial<PeopleView> = {}): PeopleView {
     owe_total: "200.00",
     difference: "300.00",
     label: "Owed to you",
+    waiting: 0,
     rows: [
       { id: ids.alice, name: "Alice", sub: "Last 2 Nov", net: "500.00" },
       { id: ids.bob, name: "Bob", sub: "Last 3 Nov", net: "-200.00" },
@@ -74,6 +75,7 @@ export function person(over: Partial<PersonView> = {}): PersonView {
     ],
     more_activity: 0,
     link: { state: "none", expires_at: null },
+    waiting: [],
     ...over,
   };
 }
