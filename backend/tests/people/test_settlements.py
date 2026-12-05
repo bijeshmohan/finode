@@ -286,7 +286,7 @@ def test_unknown_archived_and_foreign_things(client, bank, alice, root_accounts)
     assert client.get(f"/api/settlements/{MISSING}").status_code == 404
 
 
-def test_paying_back_a_share_of_a_bill_a_friend_paid_counts_in_the_budget_then(client, bank, alice):
+def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(client, bank, alice):
     food = category(client, "Dining")
     client.put(f"/api/budget/categories/{food['id']}", json={"amount": "1000"})
     made = client.post(
@@ -302,10 +302,14 @@ def test_paying_back_a_share_of_a_bill_a_friend_paid_counts_in_the_budget_then(c
     )
     assert made.status_code == 201, made.text
     line = lambda: next(l for l in client.get("/api/budget/").json()["lines"] if l["name"] == "Dining")
-    assert float(line()["activity"]) == 0, "your bank did not move, so the budget has not seen it yet"
-    settle(client, alice, bank, "300", direction="sent")
-    assert float(line()["activity"]) == 300, "paid back: the spending reaches the budget"
+    assert float(line()["activity"]) == 300, "what you owe Alice is inside the budget: your share counts on the day"
+    ready = float(client.get("/api/budget/").json()["ready_to_assign"])
+    paid = settle(client, alice, bank, "300", direction="sent")
+    assert float(line()["activity"]) == 300, "paying back is a transfer: nothing counted twice"
+    assert float(client.get("/api/budget/").json()["ready_to_assign"]) == ready
     assert balance(client, bank["id"]) == 9700
+    entry = client.get(f"/api/transactions/{paid.json()['id']}").json()
+    assert all(p["category_id"] is None for p in entry["postings"]), "no category on settling up"
 
 
 def test_paying_back_a_share_the_budget_already_saw_is_not_counted_twice(client, bank, alice):

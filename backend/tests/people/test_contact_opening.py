@@ -44,9 +44,10 @@ def test_they_owe_you_from_before(client, bank, alice):
     assert body["account_id"] is None
     assert balance(client, alice["receivable_account_id"]) == 4000 and balance(client, bank["id"]) == 10000
     after = client.get("/api/budget/").json()
-    assert after["ready_to_assign"] == before["ready_to_assign"] and after["lines"] == before["lines"], (
-        "no budget moves"
+    assert float(after["ready_to_assign"]) == float(before["ready_to_assign"]) + 4000, (
+        "what Alice owes is inside the budget: it is money to assign, as a bank's opening balance is"
     )
+    assert after["lines"] == before["lines"], "no category moves"
     owed = client.get(f"/api/contacts/{alice['id']}/obligations").json()
     assert [(o["source_type"], o["direction"], o["description"], float(o["outstanding_amount"])) for o in owed] == [
         ("opening", "receivable", "Old loan", 4000.0)
@@ -160,7 +161,7 @@ def test_an_opening_balance_can_be_changed(client, bank, alice):
     owed = client.get(f"/api/contacts/{alice['id']}/obligations").json()
     assert len(owed) == 1 and float(owed[0]["original_amount"]) == 4500 and owed[0]["description"] == "Loan from Dec"
     after = client.get("/api/budget/").json()
-    assert after["ready_to_assign"] == before["ready_to_assign"], "the budget did not move"
+    assert float(after["ready_to_assign"]) == float(before["ready_to_assign"]) + 500, "the budget moved by the change"
     assert client.get("/api/reports/trial-balance").json()["balanced"]
     assert client.patch(f"/api/transfers/{made['id']}", json={"description": None}).json()["description"] is None
 

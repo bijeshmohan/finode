@@ -1,4 +1,4 @@
-"""A contact's figures and activity. The balances come from the ledger (the "Due from" and "Due to" accounts), never
+"""A contact's figures and activity. The balances come from the ledger (the person's two accounts under Contacts), never
 from adding up the records of what was done; the records say how the balance came about."""
 
 from decimal import Decimal

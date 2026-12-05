@@ -27,8 +27,8 @@ class Contact(TimestampMixin, table=True):
 
 
 class ContactAccount(SQLModel, table=True):
-    """The ledger accounts that stand for a contact: "Due from X" (an asset, the contact owes the owner) and
-    "Due to X" (a liability, the owner owes the contact)."""
+    """The ledger accounts that stand for a contact: Assets:Contacts:X (the contact owes the owner) and
+    Liabilities:Contacts:X (the owner owes the contact)."""
 
     __tablename__ = "contact_accounts"
     __table_args__ = (
@@ -54,7 +54,8 @@ class PartyTransaction(SQLModel, table=True):
     __table_args__ = (
         UniqueConstraint("contact_id", "transaction_id", name="uq_party_transactions_contact_transaction"),
         CheckConstraint(
-            "purpose IN ('loan', 'borrowing', 'advance', 'gift', 'expense', 'settlement', 'opening', 'netoff', 'income')",
+            "purpose IN ('loan', 'borrowing', 'advance', 'gift', 'expense', 'settlement', 'opening', 'netoff', 'income', "
+            "'forgiven')",
             name="ck_party_transactions_purpose",
         ),
         CheckConstraint("direction IN ('sent', 'received')", name="ck_party_transactions_direction"),

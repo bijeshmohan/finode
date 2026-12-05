@@ -375,8 +375,7 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
         assert {a["name"] for a in client.get("/api/accounts/").json() if a["parent_id"] and not a["system_key"]} == {
             "Mine",
             "Opening Balances",
-            "Due from Bea's friend",
-            "Due to Bea's friend",
+            "Bea's friend",
         }
         assert {c["name"] for c in client.get("/api/categories/").json()} == {"Bills"}
         assert sorted(t["payee"] for t in client.get("/api/transactions/").json() if t["payee"]) == [
@@ -483,6 +482,19 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             f"/api/contacts/{world.b_contact['id']}/settlements",
             json={"direction": "received", "amount": "5", "account_id": a["HDFC"], "excess_as": "gift"},
         )
+        refused(
+            "forgiving A's contact",
+            "POST",
+            f"/api/contacts/{world.contact_ids[0]}/forgive",
+            json={"direction": "receivable", "amount": "1", "category_id": bills},
+        )
+        refused(
+            "forgiving under A's category",
+            "POST",
+            f"/api/contacts/{world.b_contact['id']}/forgive",
+            json={"direction": "receivable", "amount": "1", "category_id": a["Groceries"]},
+        )
+        refused("forgive form of A's person", "GET", f"/api/views/people/{world.contact_ids[0]}/forgive")
         refused(
             "a settlement of A's contact",
             "POST",

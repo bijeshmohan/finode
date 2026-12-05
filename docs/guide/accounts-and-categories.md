@@ -11,7 +11,7 @@ Every transaction moves an amount *from* one place *to* another, and the books s
 
 ## Money in and out, not what things are worth
 
-finode follows your **cash flow**: what came in, what went out and where you stand. Every account is one of four types, and the type decides whether it is in the budget: **Cash** (bank accounts, cash, wallets) and **Credit** (credit cards) are; **Investment** (funds, shares, deposits, EPF) and **Loan** (a home, car or personal loan) are not. There is nothing to switch on, and an account keeps its type for good.
+finode follows your **cash flow**: what came in, what went out and where you stand. Every account is one of four types, and the type decides whether it is in the budget: **Cash** (bank accounts, cash, wallets) and **Credit** (credit cards) are; **Investment** (funds, shares, deposits, EPF) and **Loan** (a home, car or personal loan) are not. What people owe you, and what you owe them (see People), is in the budget too. There is nothing to switch on, and an account keeps its type for good.
 
 Money that moves between the budget and an Investment or a Loan says what it was for. A SIP or an EMI from your bank is a **transfer** with a spending category such as *SIP* or *EMI* (the budget counts it like any other spending); money coming back, such as a fund you sold or a loan paid into your bank, takes an earning category such as *Redeemed* or *Borrowed* (it becomes money to assign). The Add screen asks for it on the Investment's or the Loan's line. A move between two accounts outside the budget, such as interest added to a loan from your fund, needs no category and the budget never sees it. (You don't have to add investments or loans at all: a SIP or an EMI can still be plain spending in a category.)
 

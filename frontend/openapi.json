@@ -428,7 +428,9 @@
                   "assets.cash",
                   "liabilities.cards",
                   "assets.investment",
-                  "liabilities.loan"
+                  "liabilities.loan",
+                  "assets.contacts",
+                  "liabilities.contacts"
                 ],
                 "type": "string"
               },
@@ -979,7 +981,8 @@
               "settlement",
               "opening",
               "netoff",
-              "income"
+              "income",
+              "forgiven"
             ],
             "title": "Purpose",
             "type": "string"
@@ -4479,6 +4482,110 @@
         "title": "FilterSummary",
         "type": "object"
       },
+      "ForgiveCreate": {
+        "description": "Letting a debt go. `receivable`: what the person owes you and you will not ask back, spending in a spending\ncategory (Gifts given). `payable`: what you owed them and they let you off, earning in an earning category (Gifts\nreceived). It clears what is owed oldest first, never beyond it, and moves the budget through the category.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "direction": {
+            "enum": [
+              "receivable",
+              "payable"
+            ],
+            "title": "Direction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "amount",
+          "category_id"
+        ],
+        "title": "ForgiveCreate",
+        "type": "object"
+      },
+      "ForgiveFormView": {
+        "description": "Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it\nmay go under: spending ones to let go of what they owe you, earning ones when they let you off.",
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/PickGroupRead"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "receivable",
+                  "payable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "owed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Owed",
+            "type": "string"
+          },
+          "person_name": {
+            "title": "Person Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_name",
+          "direction",
+          "owed",
+          "date",
+          "categories"
+        ],
+        "title": "ForgiveFormView",
+        "type": "object"
+      },
       "ForgotPassword": {
         "properties": {
           "email": {
@@ -5465,7 +5572,7 @@
         "type": "object"
       },
       "OpeningBalanceCreate": {
-        "description": "What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). It touches none\nof your accounts or budgets.",
+        "description": "What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your\nown accounts move; the person's accounts are inside the budget, so it counts in Ready to assign.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -12476,7 +12583,7 @@
     },
     "/api/contacts/": {
       "get": {
-        "description": "Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the two\nledger accounts behind it (\"Due from\": they owe you, \"Due to\": you owe them), what each holds, and the day of the\nlatest thing done with them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you\n(`receivable`) or whom you owe (`payable`).",
+        "description": "Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the two\nledger accounts behind it (Assets:Contacts:X: they owe you, Liabilities:Contacts:X: you owe them), what each holds, and the day of the\nlatest thing done with them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you\n(`receivable`) or whom you owe (`payable`).",
         "operationId": "list_contacts_api_contacts__get",
         "parameters": [
           {
@@ -12805,7 +12912,8 @@
                     "settlement",
                     "opening",
                     "netoff",
-                    "income"
+                    "income",
+                    "forgiven"
                   ],
                   "type": "string"
                 },
@@ -12974,6 +13082,84 @@
         ]
       }
     },
+    "/api/contacts/{contact_id}/forgive": {
+      "post": {
+        "description": "Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts\ngiven) or what you owe them and they let you off (`payable`, earning under an earning category). No money moves; it\nclears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo\nit with `POST /{contact_id}/entries/{transaction_id}/reverse`.",
+        "operationId": "forgive_api_contacts__contact_id__forgive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Send the same key again after a timeout and the first result comes back instead of a second entry.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Send the same key again after a timeout and the first result comes back instead of a second entry.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgiveCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Forgive",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/api/contacts/{contact_id}/obligations": {
       "get": {
         "description": "What the contact owes you and what you owe them, one row per amount, oldest first, each with how much of it\nhas been settled and how much is left. `open_only` leaves out the settled ones.",
@@ -13059,7 +13245,7 @@
     },
     "/api/contacts/{contact_id}/opening-balance": {
       "post": {
-        "description": "What the contact already owed you (`receivable`) or you owed them (`payable`) before you started with finode. It\nis recorded against the Opening Balances account, so none of your accounts or budgets move, and it can be settled\nlike any other amount. Undo it with `DELETE /transfers/{transaction_id}`.",
+        "description": "What the contact already owed you (`receivable`) or you owed them (`payable`) before you started with finode. It\nis recorded against the Opening Balances account, so none of your bank accounts move; the person's accounts are\ninside the budget, so it changes Ready to assign as any opening balance does. It can be settled like any other\namount. Undo it with `DELETE /transfers/{transaction_id}`.",
         "operationId": "record_opening_balance_api_contacts__contact_id__opening_balance_post",
         "parameters": [
           {
@@ -17647,6 +17833,55 @@
           }
         ],
         "summary": "Person Entry View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/people/{contact_id}/forgive": {
+      "get": {
+        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning\nones when they let you off what you owe. 404 for a person who is not the caller's.",
+        "operationId": "forgive_form_view_api_views_people__contact_id__forgive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgiveFormView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Forgive Form View",
         "tags": [
           "views"
         ]

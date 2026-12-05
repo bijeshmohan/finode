@@ -4,6 +4,7 @@ server's own rows (services/transaction_rows.py), so the app works out nothing t
 import calendar
 from collections.abc import Iterable
 from datetime import date
+from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
@@ -61,6 +62,7 @@ from ..schemas.views import (
     FilterChoice,
     FilterOptions,
     FilterSummary,
+    ForgiveFormView,
     FormRow,
     FrequencyChoice,
     GlanceRead,
@@ -965,6 +967,25 @@ def person_entry_view(contact_id: UUID, transaction_id: UUID, contacts: Contacts
         notes=sheet.notes,
         can_edit=sheet.can_edit,
         can_reverse=sheet.can_reverse,
+    )
+
+
+@router.get("/people/{contact_id}/forgive", response_model=ForgiveFormView)
+def forgive_form_view(contact_id: UUID, contacts: Contacts, categories: Categories):
+    """Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
+    amount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning
+    ones when they let you off what you owe. 404 for a person who is not the caller's."""
+    person = contacts.read(contact_id)
+    if person is None:
+        raise HTTPException(status_code=404, detail="person not found")
+    direction = "receivable" if person.receivable > 0 else "payable" if person.payable > 0 else None
+    kind = "Income" if direction == "payable" else "Expenses"
+    return ForgiveFormView(
+        person_name=person.name,
+        direction=direction,
+        owed=person.receivable if direction == "receivable" else person.payable if direction else Decimal(0),
+        date=local_today(),
+        categories=_pick_groups(g for g in category_groups(categories.list()) if g[0] == kind),
     )
 
 

@@ -111,6 +111,7 @@ def entry_title(item: ActivityRead) -> str:
         "income": item.description or "Shared income",
         "expense": item.description or "Shared expense",
         "settlement": "Paid back" if item.direction == "received" else "You paid back",
+        "forgiven": "Forgiven" if item.direction == "sent" else "Let off",
     }
     return names[item.purpose]
 
@@ -207,6 +208,12 @@ def entry_notes(item: ActivityRead, name: str) -> list[str]:
             if item.direction == "received"
             else f"What {name} received for you."
         )
+    if item.purpose == "forgiven":
+        notes.append(
+            f"You let go of what {name} owed you: it counts as spending in its category."
+            if item.direction == "sent"
+            else f"{name} let you off what you owed: it counts as earning in its category."
+        )
     if item.purpose == "netoff":
         notes.append(
             "What each owed the other was cleared against each other. It goes by itself if one of them is undone."
@@ -241,7 +248,7 @@ def reverse(
 ) -> None:
     """Undo an entry done with a person, for good, the way its kind is undone. ValueError (or the services' own
     conflict) when it cannot be: something was paid back against it."""
-    if item.purpose == "settlement":
+    if item.purpose in ("settlement", "forgiven"):
         settlements.reverse(item.transaction_id)
     elif item.purpose == "income":
         incomes.cancel(item.transaction_id)

@@ -29,9 +29,15 @@ def test_a_contact_gets_its_two_accounts(client, root_accounts):
     assert alice["name"] == "Alice" and alice["email"] == "a@example.com" and alice["phone"] is None
     assert alice["archived"] is False
     due_from, due_to = account(client, alice["receivable_account_id"]), account(client, alice["payable_account_id"])
-    assert due_from["name"] == "Due from Alice" and due_from["parent_id"] == root_accounts["Assets"]
-    assert due_to["name"] == "Due to Alice" and due_to["parent_id"] == root_accounts["Liabilities"]
-    assert due_from["type"] is None and due_to["type"] is None, "money owed is not money in the budget"
+    parents = {a["system_key"]: a for a in client.get("/api/accounts/").json() if a["system_key"]}
+    assert due_from["name"] == "Alice" == due_to["name"], "Assets:Contacts:Alice and Liabilities:Contacts:Alice"
+    assert due_from["parent_id"] == parents["assets.contacts"]["id"]
+    assert due_to["parent_id"] == parents["liabilities.contacts"]["id"]
+    assert {parents[k]["parent_id"] for k in ("assets.contacts", "liabilities.contacts")} == {
+        root_accounts["Assets"],
+        root_accounts["Liabilities"],
+    }
+    assert due_from["type"] is None and due_to["type"] is None, "not one of the types a person picks"
 
 
 def test_names_are_unique_clean_and_short(client):
@@ -62,8 +68,8 @@ def test_renaming_a_contact_renames_both_accounts(client):
     assert client.patch(f"/api/contacts/{alice['id']}", json={"name": "Bob"}).status_code == 400
     renamed = client.patch(f"/api/contacts/{alice['id']}", json={"name": "Alicia"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Alicia"
-    assert account(client, alice["receivable_account_id"])["name"] == "Due from Alicia"
-    assert account(client, alice["payable_account_id"])["name"] == "Due to Alicia"
+    assert account(client, alice["receivable_account_id"])["name"] == "Alicia"
+    assert account(client, alice["payable_account_id"])["name"] == "Alicia"
 
 
 def test_the_two_accounts_cannot_be_changed_from_the_accounts_side(client, root_accounts):
@@ -75,7 +81,7 @@ def test_the_two_accounts_cannot_be_changed_from_the_accounts_side(client, root_
     assert client.delete(f"/api/accounts/{due_from}").status_code == 400
     assert client.post(f"/api/accounts/{other['id']}/merge", json={"into": due_from}).status_code == 400
     assert client.post(f"/api/accounts/{due_from}/merge", json={"into": other["id"]}).status_code == 400
-    assert account(client, due_from)["name"] == "Due from Alice"
+    assert account(client, due_from)["name"] == "Alice"
 
 
 def test_a_contact_nobody_dealt_with_is_deleted_with_its_accounts(client):

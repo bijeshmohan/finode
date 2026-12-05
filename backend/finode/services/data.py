@@ -32,7 +32,7 @@ from ..schemas.data import ImportSummary
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names
 from .account import GROUP_POSTING_ROOT_NAMES, OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import BUDGET_KEYS, TYPE_NAMES, TYPE_ROOTS, current_key
+from .account_types import CONTACTS_NAME, MONEY_KEYS, TYPE_NAMES, TYPE_ROOTS, current_key
 from .flatten import flat_category_names
 
 MAX_REPORTED_ERRORS = 20
@@ -67,7 +67,7 @@ TYPE_ROOT_OF = {name: TYPE_ROOTS[key] for key, name in TYPE_NAMES.items()}
 TYPE_KEY_OF = {name: key for key, name in TYPE_NAMES.items()}
 NOT_A_TYPE = "accounts go under Assets:Cash, Assets:Investment, Liabilities:Credit or Liabilities:Loan"
 # A journal path's place against the budget: the types' own names (Cash and Credit inside, Investment and Loan outside).
-INSIDE_NAMES = frozenset(TYPE_NAMES[k] for k in BUDGET_KEYS)
+INSIDE_NAMES = frozenset(TYPE_NAMES[k] for k in MONEY_KEYS)
 OUTSIDE_NAMES = frozenset(TYPE_NAMES.values()) - INSIDE_NAMES
 PLACEHOLDER = UUID(int=1)  # stands in for account ids while validating transactions
 Key = tuple[str, ...]
@@ -173,6 +173,8 @@ def _account_place_error(key: Key) -> str | None:
         return None if key[1:] == (OPENING_BALANCES_ACCOUNT_NAME,) or len(key) == 1 else NOT_A_TYPE
     if key[0] not in ("Assets", "Liabilities") or len(key) == 1:
         return None
+    if key[1] == CONTACTS_NAME:
+        return "a person's accounts come back only with the person, by restoring a backup"
     if TYPE_ROOT_OF.get(key[1]) != key[0] or len(key) > 3:
         return NOT_A_TYPE
     return None
@@ -390,7 +392,7 @@ class DataService:
                         f"line {line}: '{':'.join(key)}' is a kind, not an account: post to one of its accounts"
                     )
                 return key
-            if key in existing:  # a person's "Due from"/"Due to"
+            if key in existing:  # an account here already that is of no type
                 return key
             if key not in untyped:
                 untyped.add(key)

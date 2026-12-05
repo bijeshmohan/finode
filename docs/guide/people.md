@@ -4,7 +4,7 @@ Open **Settings › Your data › People** (or **People** in the sidebar on a wi
 
 ## Adding someone
 
-**Add person** asks for a name (up to 30 characters; two people can't share a name) and, if you like, a phone, email and note. Behind the scenes finode makes two accounts, **Due from Alice** (what she owes you) and **Due to Alice** (what you owe her). They never show on the Accounts page or in the pickers: you use them only through her page.
+**Add person** asks for a name (up to 30 characters; two people can't share a name) and, if you like, a phone, email and note. Behind the scenes finode makes two accounts named after her, under **Contacts**: *Assets › Contacts › Alice* (what she owes you) and *Liabilities › Contacts › Alice* (what you owe her). They are part of your budget, like a credit card, but they never show on the Accounts page or in the pickers: you use them only through her page.
 
 ## A person's page
 
@@ -15,7 +15,7 @@ The big figure is what is owed: *Alice owes you ₹1,500.00*, or *You owe Alice*
 
 ## Money that was already owed
 
-If someone owed you (or you owed them) before you started with finode, fill in **Already owes you, or is owed?** on **Add person**, or choose **Add an opening balance** in the **…** menu of someone already added. Say who owes whom, how much, and since when. It is added to your opening balances: none of your accounts or budgets change, and it can be paid back with **Settle** like anything else. To change it later, open it under **Activity** and tap **Edit**: you can change the amount, the day, the note and who owes whom. Once part of it has been paid back, the amount can't go below what was paid and who owes whom stays as it is.
+If someone owed you (or you owed them) before you started with finode, fill in **Already owes you, or is owed?** on **Add person**, or choose **Add an opening balance** in the **…** menu of someone already added. Say who owes whom, how much, and since when. It is added to your opening balances: none of your own accounts change, but what she owes you counts in Ready to assign (and what you owe her takes from it), as any opening balance does. It can be paid back with **Settle** like anything else. To change it later, open it under **Activity** and tap **Edit**: you can change the amount, the day, the note and who owes whom. Once part of it has been paid back, the amount can't go below what was paid and who owes whom stays as it is.
 
 ## Lend, borrow and settle
 
@@ -23,7 +23,7 @@ All of it is a **Transfer** in **+** with a person on one side and one of your a
 
 - Money to someone you owe pays back what you owe them first. Money from someone who owes you does the same. Only what is left over is new: a loan (to them) or a borrowing (from them).
 - With nothing owed that way, all of it is a loan or a borrowing.
-- A loan or borrowing is **not** spending or income, so your budgets don't change; the money simply leaves (or joins) Ready to assign.
+- A loan or borrowing is **not** spending or income: the money moves between your account and the person's, both in the budget, so Ready to assign stays the same.
 
 **Settle** fills in what is owed and puts the person on the side that clears it. You can change the amount: paying less leaves the rest owed, paying more makes the extra a new borrowing or loan.
 
@@ -57,15 +57,17 @@ An entry you already recorded can change between the two: open it, choose anothe
 
 The bill must be fully paid for before it can be recorded. Pennies that don't divide evenly go to the first people, so the shares always add up exactly.
 
-If a friend paid for you and you hadn't paid anything, nothing leaves your accounts; the share counts against your budget when you pay them back.
+If a friend paid for you and you hadn't paid anything, nothing leaves your accounts, but your share counts against your budget on the day of the bill. Paying them back later is a transfer: it doesn't count again.
 
 ## When you owe each other
 
-Nobody is ever owed both ways. If you lend someone money while you owe them, or a bill they paid makes you owe them while they owe you, finode evens the two out at once: the smaller side is cleared in full and the same amount of the larger, oldest first. It shows in **Activity** as *Evened out*. None of your accounts or budgets change, and it goes by itself if you reverse one of the entries it settled.
+Nobody is ever owed both ways. If you lend someone money while you owe them, or a bill they paid makes you owe them while they owe you, finode evens the two out at once: the smaller side is cleared in full and the same amount of the larger, oldest first. It shows in **Activity** as *Evened out*. None of your own accounts or budgets change, and it goes by itself if you reverse one of the entries it settled.
 
 ## Undoing
 
-**Reverse** (in an entry's sheet) removes a loan, a shared expense or a settlement for good, as if it never happened. It can't be reversed while something has been paid back against it: reverse the payment first. Entries made this way can't be edited or deleted from Transactions; their sheet there points to the person's page instead.
+**Forgive** (in the **…** menu while something is owed) lets a debt go without any money moving. Forgiving what Alice owes you counts as spending in a category you choose (such as *Gifts given*); if she lets you off what you owe her, it counts as earning in a category (such as *Gifts received*). You can forgive part of it; it clears the oldest amounts first and never more than is owed. It shows in **Activity** as *Forgiven* or *Let off*.
+
+**Reverse** (in an entry's sheet) removes a loan, a shared expense, a settlement or a forgiven debt for good, as if it never happened. It can't be reversed while something has been paid back against it: reverse the payment first. Entries made this way can't be edited or deleted from Transactions; their sheet there points to the person's page instead.
 
 ## Archiving and removing
 

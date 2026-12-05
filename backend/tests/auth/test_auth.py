@@ -92,7 +92,9 @@ def test_users_can_only_access_their_own_data(session: Session):
             ).json()
 
             authenticate_as(USER_B_ID)
-            assert len(client.get("/api/accounts/").json()) == 9, "the roots and the four types' parents"
+            assert len(client.get("/api/accounts/").json()) == 11, (
+                "the roots, the four types' parents and the two Contacts"
+            )
             assert client.get("/api/transactions/").json() == []
             assert client.get(f"/api/accounts/{account['id']}").status_code == 404
             assert client.get(f"/api/transactions/{transaction['id']}").status_code == 404

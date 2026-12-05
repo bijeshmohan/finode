@@ -63,7 +63,7 @@ from ..schemas.backup import (
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names, split_note
 from .account import OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import TYPE_NAMES, TYPE_ROOTS, type_order
+from .account_types import CONTACT_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key, type_order
 from .cash_flow import CashFlowConversion
 from .category import CategoryService
 from .flatten import flat_category_names
@@ -129,7 +129,8 @@ class BackupService:
                     statement_day=a.statement_day,
                     due_day=a.due_day,
                     bill_rounding=cast(BillRounding, a.bill_rounding),
-                    type=cast(AccountType | None, a.type),
+                    # A person's account is written without its type (the file's contacts say whose it is).
+                    type=cast(AccountType | None, type_key(a)),
                     pinned=a.pinned,
                 )
                 for a in accounts
@@ -766,6 +767,13 @@ class BackupService:
             roots = {a.name: a for a in every if a.parent_id is None}
             type_parents = {a.system_key: a.id for a in every if a.system_key is not None}
             by_old = {a.id: a for a in file.accounts}
+            # A person's two accounts go under Contacts, named after them, whatever an older file called them ("Due from
+            # Anu" straight under Assets).
+            people_keys = {
+                account: (key, c.name)
+                for c in file.contacts
+                for account, key in ((c.receivable_account, CONTACT_KEYS[0]), (c.payable_account, CONTACT_KEYS[1]))
+            }
             ids: dict[UUID, UUID] = {}
             for a in file.accounts:
                 if a.parent_id is None:
@@ -783,19 +791,27 @@ class BackupService:
                     opening = opening or self.accounts.opening_balances_account()
                     ids[a.id] = opening.id
                     continue
+                person = people_keys.get(a.id)
                 created = self.ar.create(
                     AccountBase(
-                        name=a.name,
+                        name=person[1] if person else a.name,
                         details=a.details,
                         # an account of a type goes under that type's parent; the file names its root
-                        parent_id=type_parents[a.type] if a.type is not None else ids[a.parent_id],
+                        parent_id=type_parents[person[0]]
+                        if person
+                        else type_parents[a.type]
+                        if a.type is not None
+                        else ids[a.parent_id],
                         statement_day=a.statement_day,
                         due_day=a.due_day,
                         bill_rounding=a.bill_rounding,
                         type=a.type,
                     ),
-                    pinned=a.pinned,
+                    pinned=a.pinned and not person,
                 )
+                if person:
+                    created.type = person[0]
+                    db.add(created)
                 ids[a.id] = created.id
                 if a.closed_on is not None:
                     closed.append((created, a.closed_on))
@@ -890,7 +906,11 @@ class BackupService:
                                     account_id=ids[p.account],
                                     side=p.side,
                                     amount=p.amount,
-                                    category_id=cats.get(p.category) if p.category else None,
+                                    # a person's account is in the budget: an older file's settlement may still carry
+                                    # the bill's category there, which the bill itself now counts on its own day
+                                    category_id=cats.get(p.category)
+                                    if p.category and p.account not in people_keys
+                                    else None,
                                     posted_on=p.posted_on,
                                 )
                                 for p in t.postings

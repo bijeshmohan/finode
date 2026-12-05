@@ -53,7 +53,7 @@ describe("an opening balance", () => {
     );
     expect(
       screen.getByText(
-        "What Alice already owed before you started with finode. It touches none of your accounts or budgets.",
+        "What Alice already owed before you started with finode. None of your accounts move; it counts in Ready to assign.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Alice owes you" })).toBeChecked();

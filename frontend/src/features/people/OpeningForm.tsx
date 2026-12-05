@@ -95,7 +95,8 @@ function FormBody({
         )
       ) : (
         <p className={styles.lead}>
-          What {name} already owed before you started with finode. It touches none of your accounts or budgets.
+          What {name} already owed before you started with finode. None of your accounts move; it counts in Ready to
+          assign.
         </p>
       )}
       <form

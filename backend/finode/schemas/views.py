@@ -701,6 +701,18 @@ class PersonEntryView(BaseModel):
     can_reverse: bool
 
 
+class ForgiveFormView(BaseModel):
+    """Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it
+    may go under: spending ones to let go of what they owe you, earning ones when they let you off."""
+
+    person_name: str
+    # Who owes whom now; null when nothing is owed either way (there is nothing to forgive).
+    direction: Literal["receivable", "payable"] | None
+    owed: Decimal
+    date: Date
+    categories: list[PickGroupRead]
+
+
 class OpeningFormView(BaseModel):
     person_name: str
     editing: bool

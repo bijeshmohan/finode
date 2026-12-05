@@ -124,7 +124,7 @@ class AccountIndex:
     opening: UUID | None = None
     # Each typed account's type icon: a transfer shows the receiving account's.
     types: dict[UUID, str] = field(default_factory=dict)
-    # The person behind each of the people's accounts ("Due from Anu" is Anu).
+    # The person behind each of the people's accounts (named after them; "Due from Anu" in older books).
     people: dict[UUID, str] = field(default_factory=dict)
 
     @classmethod

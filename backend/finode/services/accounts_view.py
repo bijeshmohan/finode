@@ -15,7 +15,7 @@ from ..schemas.account import AccountMonth, CardBill, CardCycle, RegisterEntry
 from . import cards
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
-from .account_types import BUDGET_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
+from .account_types import MONEY_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
 from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
 # An account whose newest entry is older than this says so on its card; a newer one has nothing to add.
@@ -140,8 +140,8 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
         pinned=[n for k in rows for n in k.items if n.account.pinned and not n.closed],
         notes=card_notes([n for k in rows for n in k.items], last, bills, today),
         has_closed=any(n.closed for n in leaves),
-        in_accounts=sum((k.total for k in rows if not k.owed and k.type in BUDGET_KEYS), Decimal("0.00")),
-        owed_on_cards=sum((k.total for k in rows if k.owed and k.type in BUDGET_KEYS), Decimal("0.00")),
+        in_accounts=sum((k.total for k in rows if not k.owed and k.type in MONEY_KEYS), Decimal("0.00")),
+        owed_on_cards=sum((k.total for k in rows if k.owed and k.type in MONEY_KEYS), Decimal("0.00")),
     )
 
 

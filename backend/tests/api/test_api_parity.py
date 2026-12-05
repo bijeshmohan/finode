@@ -175,6 +175,23 @@ def test_a_person_with_an_opening_balance_and_reversing_an_entry_of_theirs(clien
     assert client.get("/api/reports/trial-balance").json()["balanced"]
 
 
+def test_forgiving_a_debt_and_reversing_it(client, books):
+    who = client.post("/api/contacts/", json={"name": "Asha", "opening": {"direction": "receivable", "amount": "40"}})
+    who = who.json()["id"]
+    gifts = client.post("/api/categories/", json={"name": "Gifts", "kind": "spending", "icon": "tag"}).json()
+    form = client.get(f"/api/views/people/{who}/forgive").json()
+    assert form["direction"] == "receivable" and form["owed"] == "40.00"
+    done = client.post(
+        f"/api/contacts/{who}/forgive", json={"direction": "receivable", "amount": "40", "category_id": gifts["id"]}
+    )
+    assert done.status_code == 201 and done.json()["purpose"] == "forgiven", done.text
+    assert client.get(f"/api/contacts/{who}").json()["receivable"] == "0.00"
+    assert client.get(f"/api/contacts/{who}/activity", params={"purpose": "forgiven"}).json()["total"] == 1
+    undone = client.post(f"/api/contacts/{who}/entries/{done.json()['transaction_id']}/reverse")
+    assert undone.status_code == 204 and client.get(f"/api/contacts/{who}").json()["receivable"] == "40.00"
+    assert client.get("/api/reports/trial-balance").json()["balanced"]
+
+
 def test_move_and_copy_budget_money(client, books):
     client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "100"})
     moved = client.post(

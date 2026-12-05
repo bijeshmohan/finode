@@ -58,6 +58,9 @@ finode is the user's personal double-entry ledger.
   Cash and Credit are the budget; Investment and Loan are outside it. Money that crosses between them needs a category
   on the Investment or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
   (Redeemed, Borrowed). Moves wholly inside or wholly outside the budget need none.
+  A person the user deals with has two accounts under Contacts: Assets:Contacts:Asha (what Asha owes the user) and
+  Liabilities:Contacts:Asha (what the user owes Asha). They are part of the budget, and only the app's People screens
+  write to them: never post to them.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.
 - Call get_status first when unsure what this connection may do, how much room is left today, or when the books

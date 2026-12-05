@@ -259,7 +259,9 @@ def test_kept_accounts_sit_under_their_types_parents(books):
     assert {by_id[p].parent_id for p in parents.values()} == {roots["Assets"], roots["Liabilities"]}
     assert all(in_budget(by_id[i]) for i in kept)
     asha = by_id[books.ids.asha.receivable_account_id]
-    assert asha.parent_id == roots["Assets"] and asha.type is None, "a person's account stays untyped"
+    assert asha.parent_id == parents["assets.contacts"] and asha.type == "assets.contacts", (
+        "a person's account stays under Contacts"
+    )
 
 
 def test_recurring_simple_form_is_rewritten(books):
