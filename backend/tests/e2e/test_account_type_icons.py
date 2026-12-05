@@ -33,9 +33,12 @@ def test_account_type_icons(signed_in_page: Page, api: Api):
 
     page.goto("/accounts/new")
     kinds = page.get_by_role("radiogroup", name="Kind of account")
-    expect(kinds.locator("svg[data-icon]")).to_have_count(2)
+    expect(kinds.locator("svg[data-icon]")).to_have_count(4)
     box = kinds.bounding_box()
     assert box and box["width"] <= page.viewport_size["width"], "the four kinds fit across the screen"
+    for radio in kinds.get_by_role("radio").all():
+        each = radio.bounding_box()
+        assert each and each["x"] >= 0 and each["x"] + each["width"] <= page.viewport_size["width"], radio.inner_text()
 
     page.goto("/transactions")
     row = page.get_by_role("button", name=re.compile("Card bill"))

@@ -29,7 +29,7 @@ BillRounding = Literal["none", "nearest", "up"]
 
 
 # The account types (services/account_types.py TYPE_KEYS).
-AccountType = Literal["assets.cash", "liabilities.cards"]
+AccountType = Literal["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
 
 
 class AccountFields(BaseModel):
@@ -58,7 +58,7 @@ class AccountBase(AccountFields):
     """An account with its place: the root it sits under and its type (what the repository writes and a read returns)."""
 
     parent_id: UUID | None = None
-    # Which type it is (Cash, Credit), or null for anything else: a root, a type's own parent, a person's "Due from" or
+    # Which type it is (Cash, Credit, Investment, Loan), or null for anything else: a root, a type's own parent, a person's "Due from" or
     # "Due to", Opening Balances. Every account with a type sits under that type's parent and is in the budget.
     type: AccountType | None = None
     # Set on a type's own parent account (Assets › Cash, Liabilities › Credit): finode makes it, nothing posts to it,
@@ -67,8 +67,8 @@ class AccountBase(AccountFields):
 
 
 class AccountCreate(AccountFields):
-    # Which type it is: Cash (a bank account, cash, a prepaid wallet) or Credit (a credit card). It goes under that
-    # type's parent, keeps the type for good and is in the budget.
+    # Which type it is: Cash (a bank account, cash, a prepaid wallet), Credit (a credit card), Investment or Loan. It
+    # goes under that type's parent and keeps the type for good; Cash and Credit are in the budget, the other two not.
     type: AccountType
     balance: Decimal = Field(
         default=Decimal("0.00"),

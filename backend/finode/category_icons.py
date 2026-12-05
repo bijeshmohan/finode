@@ -148,8 +148,8 @@ SEVERAL = "layers"  # an entry spread over several categories
 TRANSFER = "arrow-left-right"  # money between accounts when none has a type
 PERSON = "user"  # a loan, a borrowing, a settlement with a person
 OPENING = "flag"  # an opening balance or an adjustment
-# The account types' own (services/account_types.TYPE_ICONS); landmark and wallet, once types of their own, are in the
-# Money group.
+# The account types' own (services/account_types.TYPE_ICONS). Investment's trending-up and Loan's landmark are also in
+# the Money group a category may take (an SIP or an EMI category often does), as is wallet, an older type's.
 CASH = "banknote"
 CARD = "credit-card"
 SYSTEM: frozenset[str] = frozenset({UNCATEGORISED, SEVERAL, TRANSFER, PERSON, OPENING, CASH, CARD})

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 
-const START = ["assets.cash", "liabilities.cards"];
+const START = ["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"];
+const MOVED = ["liabilities.cards", "assets.cash", "assets.investment", "liabilities.loan"];
 const profile = (order: string[]) => ({
   first_name: "Ada",
   last_name: null,
@@ -31,23 +32,24 @@ describe("the order of the account types", () => {
   it("lists the types in the person's order, with up and down buttons where they can move", async () => {
     open({ "/api/profile/": [200, profile(START)] });
     const list = await screen.findByRole("list", { name: "Order of account types" });
-    expect(names(list)).toEqual(["Cash", "Credit"]);
+    expect(names(list)).toEqual(["Cash", "Credit", "Investment", "Loan"]);
     expect(
       within(list)
         .getAllByRole("listitem")
         .map((li) => li.querySelector("svg[data-icon]")?.getAttribute("data-icon")),
-    ).toEqual(["banknote", "credit-card"]);
+    ).toEqual(["banknote", "credit-card", "trending-up", "landmark"]);
     expect(within(list).queryByRole("button", { name: "Move Cash up" })).not.toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "Move Cash down" })).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "Move Credit up" })).toBeInTheDocument();
-    expect(within(list).queryByRole("button", { name: "Move Credit down" })).not.toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Move Credit down" })).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Move Loan down" })).not.toBeInTheDocument();
   });
 
   it("a move saves at once", async () => {
     let saved = START;
     const { fetch } = open({
       "/api/profile/": (_url: URL, request: Request) => {
-        if (request.method === "PATCH") saved = ["liabilities.cards", "assets.cash"];
+        if (request.method === "PATCH") saved = MOVED;
         return [200, profile(saved)];
       },
     });
@@ -57,7 +59,7 @@ describe("the order of the account types", () => {
       expect(fetch.mock.calls.some(([r]) => r.method === "PATCH")).toBe(true);
     });
     const call = fetch.mock.calls.find(([r]) => r.method === "PATCH");
-    expect(await call?.[0].clone().json()).toEqual({ account_type_order: ["liabilities.cards", "assets.cash"] });
+    expect(await call?.[0].clone().json()).toEqual({ account_type_order: MOVED });
   });
 
   it("a refusal shows the server's words and keeps the order", async () => {
@@ -68,6 +70,6 @@ describe("the order of the account types", () => {
     const list = await screen.findByRole("list", { name: "Order of account types" });
     await userEvent.click(within(list).getByRole("button", { name: "Move Credit up" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("give each of the account types once!");
-    expect(names(list)).toEqual(["Cash", "Credit"]);
+    expect(names(list)).toEqual(["Cash", "Credit", "Investment", "Loan"]);
   });
 });

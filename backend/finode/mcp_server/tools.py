@@ -45,16 +45,19 @@ from .context import Services, services
 INSTRUCTIONS = """\
 finode is the user's personal double-entry ledger.
 
-- Accounts sit under their type: Assets:Cash (bank accounts, cash, wallets such as a meal card or FASTag) and
-  Liabilities:Credit (credit cards), plus Equity's Opening Balances; spending and income post to
+- Accounts sit under their type: Assets:Cash (bank accounts, cash, wallets such as a meal card or FASTag),
+  Liabilities:Credit (credit cards), Assets:Investment (funds, shares, deposits, EPF) and Liabilities:Loan (a home or
+  car loan), plus Equity's Opening Balances; spending and income post to
   the single Expenses and Income accounts and are told apart by a budget category (Food, Rent, Salary: call
   list_categories; categories are one flat list). Refer to an account by its path (Assets:Cash:HDFC) or just its name
   when that is unique (HDFC); a category (Expenses:Food, or just Food) works wherever an account goes. Call
   list_accounts when unsure; never invent an account: ask the user, or create it with create_account if they agree.
-  Every account the user adds is one of two kinds, shown as account_kind: Cash (a bank account, cash, a meal card,
-  FASTag, a gift card) or Credit (a credit card); the kind must be given when one is created (never guess it: ask).
-  Cash and Credit themselves only hold the user's accounts and are never posted to. All of them are part of the budget. Investments and loans are not accounts: a SIP, an EMI or a deposit is spending in a category, money
-  borrowed into the bank is income under "Borrowed", and an investment sold is income under "Redeemed".
+  Every account the user adds is one of four kinds, shown as account_kind: Cash (a bank account, cash, a meal card,
+  FASTag, a gift card), Credit (a credit card), Investment or Loan; the kind must be given when one is created (never
+  guess it: ask), and it never changes. The kinds themselves only hold the user's accounts and are never posted to.
+  Cash and Credit are the budget; Investment and Loan are outside it. Money that crosses between them needs a category
+  on the Investment or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
+  (Redeemed, Borrowed). Moves wholly inside or wholly outside the budget need none.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.
 - Call get_status first when unsure what this connection may do, how much room is left today, or when the books
@@ -66,8 +69,9 @@ finode is the user's personal double-entry ledger.
   need access to manage accounts.
 - Categories say what money was for (Groceries, EMI, Salary), apart from the accounts. list_categories shows them
   with their paths; spending ones are what the budget plans against, earning ones label income. Spending sent
-  to a category (to=Groceries) already carries it. When money goes into a loan or fund, pass category (EMI, SIP) to
-  record_transaction, or on a row of record_split: that is what the budget counts. A row may name only a category
+  to a category (to=Groceries) already carries it. When money goes into a Loan or an Investment, pass category (EMI, SIP)
+  to record_transaction, or on a row of record_split: that is what the budget counts; money coming back out of one
+  into Cash or Credit takes an earning category (Redeemed, Borrowed). A row may name only a category
   instead of an account. create_category makes one and needs an icon: use the one the person names, else choose the
   closest from list_category_icons. Renaming, moving, closing and merging categories need access to manage accounts.
 - get_card_bill gives a card's bill (what is due and when) from its statement day and due day.
@@ -141,9 +145,10 @@ SourceUrl = Annotated[str | None, Field(max_length=500, description="A web link 
 CategoryParam = Annotated[
     str | None,
     Field(
-        description="What the money was for, a spending category such as EMI or Groceries (see list_categories). "
-        "Say it for an expense or an income, and for a payment into a loan or fund (EMI, SIP); nothing is filled in for "
-        "you: an expense or income left without one is Uncategorised, a payment into a loan stays without"
+        description="What the money was for, a category such as EMI or Groceries (see list_categories). Say it for an "
+        "expense or an income, and whenever money moves between Cash or Credit and an Investment or a Loan: a spending "
+        "one going in (EMI, SIP), an earning one coming out (Redeemed, Borrowed). Nothing is filled in for you: an "
+        "expense or income left without one is Uncategorised, and a move across the budget's edge is refused"
     ),
 ]
 DryRun = Annotated[
@@ -250,10 +255,15 @@ def _categories(s: Services) -> CategoryIndex:
 
 
 def _category_id(places: Places, text: str | None) -> UUID | None:
-    """The spending category a tool call names, or None when it names none."""
+    """The category a tool call names, or None when it names none: a spending one when the name fits both kinds, an
+    earning one (Redeemed, Borrowed) only for money coming out of an Investment or a Loan, which the entry's checks
+    hold to."""
     if text is None or not text.strip():
         return None
-    return places.categories.find(text, kind="spending", open_only=True).id
+    try:
+        return places.categories.find(text, kind="spending", open_only=True).id
+    except ValueError:
+        return places.categories.find(text, open_only=True).id
 
 
 def _label_simple(s: Services, places: Places, postings: list[PostingCreate], text: str | None) -> list[PostingCreate]:
@@ -312,8 +322,9 @@ def list_accounts(
     ] = False,
 ) -> dict[str, Any]:
     """Every account with its id, path, type, balance and what it is for (details). Top-level accounts show the total of everything inside.
-    An account the user added says which kind it is (account_kind: Cash or Credit); every one of them is part of the
-    budget. Assets:Cash and Liabilities:Credit hold them and are never posted to."""
+    An account the user added says which kind it is (account_kind: Cash, Credit, Investment or Loan); Cash and Credit
+    are part of the budget, Investment and Loan are not. The kinds' own accounts (Assets:Cash…) hold them and are
+    never posted to."""
     with services() as s:
         index = _index(s)
         place = {key: i for i, key in enumerate(s.accounts.type_order())}
@@ -773,8 +784,8 @@ class PostingIn(BaseModel):
     )
     category: str | None = Field(
         default=None,
-        description="What the row was for (see list_categories). Needed when there is no account; otherwise only for "
-        "a payment into a loan or fund",
+        description="What the row was for (see list_categories). Needed when there is no account; otherwise only on "
+        "an Investment or Loan row when another row is Cash or Credit (SIP, EMI going in; Redeemed, Borrowed out)",
     )
     side: Literal["debit", "credit"] = Field(
         description="debit: money into an asset or expense (or paying down a liability); credit: the other way"
@@ -1032,9 +1043,11 @@ def delete_transaction(
 def create_account(
     name: Annotated[str, Field(max_length=40, description="The new account's own name, without ':'")],
     kind: Annotated[
-        Literal["Cash", "Credit"],
+        Literal["Cash", "Credit", "Investment", "Loan"],
         Field(
-            description="Cash for a bank account, cash or a prepaid wallet; Credit for a credit card. Investments and loans are not accounts: record payments into them as spending in a category"
+            description="Cash for a bank account, cash or a prepaid wallet; Credit for a credit card (both part of the "
+            "budget); Investment for a fund, shares, a deposit or EPF; Loan for money owed on a loan (both outside the "
+            "budget). It cannot be changed later"
         ),
     ],
     opening_balance: Annotated[
@@ -1043,18 +1056,18 @@ def create_account(
     details: Annotated[str | None, Field(max_length=200, description="What the account is for, in a few words")] = None,
     statement_day: Annotated[
         int | None,
-        Field(ge=1, le=31, description="Cards and loans: the day of the month the bill closes (31 = last day)"),
+        Field(ge=1, le=31, description="Credit cards: the day of the month the bill closes (31 = last day)"),
     ] = None,
     due_day: Annotated[
-        int | None, Field(ge=1, le=31, description="Cards and loans: the day of the month the bill must be paid by")
+        int | None, Field(ge=1, le=31, description="Credit cards: the day of the month the bill must be paid by")
     ] = None,
     bill_rounding: Annotated[
         Literal["none", "nearest", "up"] | None,
-        Field(description="Cards and loans: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
+        Field(description="Credit cards: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
     ] = None,
 ) -> dict[str, Any]:
-    """Add an account of the kind Cash (a bank account, cash, a wallet) or Credit (a credit card); every account is
-    part of the budget.
+    """Add an account of the kind Cash (a bank account, cash, a wallet), Credit (a credit card), Investment or Loan.
+    Cash and Credit are part of the budget; Investment and Loan are outside it.
     Check list_accounts first so you don't create a duplicate."""
     with services() as s:
         index = _index(s)
@@ -1108,18 +1121,18 @@ def update_account(
     ] = None,
     statement_day: Annotated[
         int | None,
-        Field(ge=1, le=31, description="Cards and loans: the day of the month the bill closes (31 = last day)"),
+        Field(ge=1, le=31, description="Credit cards: the day of the month the bill closes (31 = last day)"),
     ] = None,
     due_day: Annotated[
-        int | None, Field(ge=1, le=31, description="Cards and loans: the day of the month the bill must be paid by")
+        int | None, Field(ge=1, le=31, description="Credit cards: the day of the month the bill must be paid by")
     ] = None,
     bill_rounding: Annotated[
         Literal["none", "nearest", "up"] | None,
-        Field(description="Cards and loans: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
+        Field(description="Credit cards: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
     ] = None,
 ) -> dict[str, Any]:
     """Rename an account, change its note, pin it, or change a credit card's bill settings. It keeps its kind, its history
-    and its id. Cash and Credit themselves, the top-level accounts and Opening Balances cannot be changed. Tell the user
+    and its id. The types themselves (Cash, Credit, Investment, Loan), the top-level accounts and Opening Balances cannot be changed. Tell the user
     what you are changing first."""
     with services() as s:
         index = _index(s)

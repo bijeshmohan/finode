@@ -503,15 +503,17 @@ class AccountService:
             ):
                 raise ValueError(f"{root} already has an account called '{other.name}'!")
 
-    def _check_bill_days(self, root: str, statement_day: int | None, due_day: int | None) -> None:
-        """A statement day and a due day belong to a liability account (a Credit account)."""
+    @staticmethod
+    def _check_bill_days(type_: str | None, statement_day: int | None, due_day: int | None) -> None:
+        """A statement day and a due day belong to a Credit account (a card's bill), not to a Loan or anything else."""
         if statement_day is None and due_day is None:
             return
-        if root != "Liabilities":
+        if type_ != "liabilities.cards":
             raise ValueError("statement and due days belong to a Credit account!")
 
     def create(self, account: AccountCreate, *, commit: bool = True) -> AccountRead:
-        """Add an account of a type (`account.type`), under that type's parent; every account is part of the budget."""
+        """Add an account of a type (`account.type`), under that type's parent. Cash and Credit are part of the budget,
+        Investment and Loan are not (the type decides; it never changes)."""
         all_accounts = self._ensure_roots()
         parent = self.type_parent(all_accounts, account.type)
         fields = account.model_dump(include=set(AccountFields.model_fields))
@@ -537,8 +539,7 @@ class AccountService:
         if parent.closed_on is not None:
             raise ValueError(f"'{parent.name}' is closed: reopen it to add accounts to it!")
         self._check_name_free(account.name, account.parent_id, all_accounts)
-        accounts_by_id = {a.id: a for a in all_accounts}
-        self._check_bill_days(self._get_root_name(parent, accounts_by_id), account.statement_day, account.due_day)
+        self._check_bill_days(account.type, account.statement_day, account.due_day)
         created = self.ar.create(account)
         all_accounts_with_created = [*all_accounts, created]
 
@@ -999,7 +1000,7 @@ class AccountService:
             due_day = data.due_day if "due_day" in data.model_fields_set else account.due_day
             if (statement_day is None) != (due_day is None):
                 raise ValueError("give both the statement day and the due day, or neither!")
-            self._check_bill_days(self._get_root_name(account, {a.id: a for a in all_accounts}), statement_day, due_day)
+            self._check_bill_days(account.type, statement_day, due_day)
 
         if "pinned" in data.model_fields_set:
             self._check_pin(account, data.pinned, all_accounts)

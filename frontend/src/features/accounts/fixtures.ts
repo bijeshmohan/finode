@@ -113,6 +113,8 @@ export function entry(id: string, over: Partial<AccountView["entries"][number]> 
 export const types: components["schemas"]["AccountTypeChoice"][] = [
   { key: "assets.cash", name: "Cash", icon: "banknote" },
   { key: "liabilities.cards", name: "Credit", icon: "credit-card" },
+  { key: "assets.investment", name: "Investment", icon: "trending-up" },
+  { key: "liabilities.loan", name: "Loan", icon: "landmark" },
 ];
 
 export function accountForm(

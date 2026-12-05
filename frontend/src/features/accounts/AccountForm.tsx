@@ -55,7 +55,8 @@ function FormBody({ view, accountId }: { view: AccountFormView; accountId: strin
   const [note, setNote] = useState(view.details ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const canBill = type === "liabilities.cards";
-  const balanceLabel = canBill ? "Amount you owe now" : editing ? "Balance" : "Current balance";
+  const owed = canBill || type === "liabilities.loan";
+  const balanceLabel = owed ? "Amount you owe now" : editing ? "Balance" : "Current balance";
   const pending = add.isPending || update.isPending;
   const back = editing && accountId ? `/accounts/${accountId}` : "/accounts";
 

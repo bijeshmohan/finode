@@ -32,7 +32,7 @@ from ..schemas.data import ImportSummary
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names
 from .account import GROUP_POSTING_ROOT_NAMES, OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import TYPE_NAMES, TYPE_ROOTS, current_key
+from .account_types import BUDGET_KEYS, TYPE_NAMES, TYPE_ROOTS, current_key
 from .flatten import flat_category_names
 
 MAX_REPORTED_ERRORS = 20
@@ -60,10 +60,15 @@ TYPE_ALIASES = {
     "prepaid wallets": "Cash",
     "credit card": "Credit",
     "credit cards": "Credit",
+    "investments": "Investment",
+    "loans": "Loan",
 }
 TYPE_ROOT_OF = {name: TYPE_ROOTS[key] for key, name in TYPE_NAMES.items()}
 TYPE_KEY_OF = {name: key for key, name in TYPE_NAMES.items()}
-NOT_A_TYPE = "accounts go under Assets:Cash or Liabilities:Credit; record investments and loans as categories"
+NOT_A_TYPE = "accounts go under Assets:Cash, Assets:Investment, Liabilities:Credit or Liabilities:Loan"
+# A journal path's place against the budget: the types' own names (Cash and Credit inside, Investment and Loan outside).
+INSIDE_NAMES = frozenset(TYPE_NAMES[k] for k in BUDGET_KEYS)
+OUTSIDE_NAMES = frozenset(TYPE_NAMES.values()) - INSIDE_NAMES
 PLACEHOLDER = UUID(int=1)  # stands in for account ids while validating transactions
 Key = tuple[str, ...]
 
@@ -186,9 +191,8 @@ def used_categories(journal: Journal, known: set[Key]) -> set[Key]:
     found: set[Key] = set()
     for transaction in journal.transactions:
         for posting in transaction.postings:
-            for path in (posting.account, f"Expenses:{posting.category}" if posting.category else None):
-                if path is None:
-                    continue
+            labels = [f"{root}:{posting.category}" for root in CATEGORY_ROOTS] if posting.category else []
+            for path in (posting.account, *labels):
                 try:
                     key = _resolve(path)
                 except ValueError:
@@ -360,7 +364,9 @@ class DataService:
                 continue  # reported below
             kind = _kind_name(decl.kind)
             if kind is None:
-                errors.append(f"line {decl.line}: '{decl.kind}' is not a kind of account: use Cash or Credit")
+                errors.append(
+                    f"line {decl.line}: '{decl.kind}' is not a kind of account: use Cash, Credit, Investment or Loan"
+                )
             elif TYPE_ROOT_OF[kind] != labelled[0]:
                 errors.append(f"line {decl.line}: '{':'.join(labelled)}' cannot be a {kind}")
             else:
@@ -612,6 +618,15 @@ class DataService:
             categories.append(self._line_category(posting, key, known or set(), errors))
             if len(errors) > before:
                 return None
+        if any(len(k) == 3 and k[1] in INSIDE_NAMES for k, _, _ in postings):
+            for (key, side, _), label in zip(postings, categories, strict=True):
+                if len(key) == 3 and key[1] in OUTSIDE_NAMES and label is None:
+                    way = "into" if side == PostingSide.DEBIT else "out of"
+                    errors.append(
+                        f"line {transaction.line}: money {way} '{':'.join(key)}' crosses the budget's edge: "
+                        "label that line with a category (; category: SIP)"
+                    )
+                    return None
 
         debits = sum((a for _, s, a in postings if s == PostingSide.DEBIT), Decimal(0))
         credits = sum((a for _, s, a in postings if s == PostingSide.CREDIT), Decimal(0))
@@ -633,25 +648,38 @@ class DataService:
 
     @staticmethod
     def _line_category(posting: LedgerPosting, key: Key, known: set[Key], errors: list[str]) -> Key | None:
-        """The spending category a line names (`; category: EMI`) as its journal path (`Expenses:EMI`), checked: it must
-        be a category of the file or the books, and a line to a category's own path can only name that category."""
+        """The category a line names (`; category: EMI`) as its journal path (`Expenses:EMI`, or `Income:Redeemed` for
+        an earning one), checked: it must be a category of the file or the books, a line to a category's own path can
+        only name that category, none goes on an account inside the budget, and an earning one only on money coming
+        out of an Investment or a Loan."""
         if not posting.category:
             return None
         try:
-            named = _resolve(f"Expenses:{posting.category}")
+            spending, earning = (_resolve(f"{root}:{posting.category}") for root in CATEGORY_ROOTS)
         except ValueError:
             errors.append(f"line {posting.line}: '{posting.category}' is not a category name")
             return None
+        named = spending if spending in known or earning not in known else earning
+        coming_out = len(key) == 3 and key[1] in OUTSIDE_NAMES and posting.amount < 0
         if named not in known:
-            errors.append(f"line {posting.line}: the category '{posting.category}' is not a spending category here")
+            errors.append(f"line {posting.line}: the category '{posting.category}' is not a category here")
         elif key[0] in ("Expenses", "Income"):
             if key != named:
                 errors.append(f"line {posting.line}: '{':'.join(key)}' is its own category; leave the label out")
-        elif key[0] == "Assets":
+        elif len(key) == 3 and key[1] in INSIDE_NAMES:
             errors.append(
                 f"line {posting.line}: a category goes on the other side of the entry, "
                 f"not on '{':'.join(key)}' (money in the budget)"
             )
+        elif named == earning and not coming_out:
+            if spending in known:
+                return spending
+            errors.append(
+                f"line {posting.line}: '{posting.category}' is an earning category: it labels only money coming out "
+                "of an Investment or a Loan"
+            )
+        elif named == spending and coming_out and earning in known:
+            return earning
         return named
 
     def preview_import(self, text: str) -> ImportSummary:

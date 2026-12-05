@@ -2456,7 +2456,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "assets.cash" | "liabilities.cards";
+            type: "assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan";
         };
         /** AccountFormView */
         AccountFormView: {
@@ -2478,7 +2478,7 @@ export interface components {
             /** Statement Day */
             statement_day: number | null;
             /** Type */
-            type: ("assets.cash" | "liabilities.cards") | null;
+            type: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan") | null;
             /** Types */
             types: components["schemas"]["AccountTypeChoice"][];
         };
@@ -2546,9 +2546,9 @@ export interface components {
             /** Statement Day */
             statement_day?: number | null;
             /** System Key */
-            system_key?: ("assets.cash" | "liabilities.cards") | null;
+            system_key?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan") | null;
             /** Type */
-            type?: ("assets.cash" | "liabilities.cards") | null;
+            type?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan") | null;
             /**
              * Updated
              * Format: date-time
@@ -2566,7 +2566,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "assets.cash" | "liabilities.cards";
+            key: "assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan";
             /** Name */
             name: string;
         };
@@ -2581,7 +2581,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "assets.cash" | "liabilities.cards";
+            key: "assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan";
             /** Name */
             name: string;
             /** Root */
@@ -4276,7 +4276,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "assets.cash" | "liabilities.cards";
+            type: "assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan";
         };
         /**
          * LinePartRead
@@ -4786,7 +4786,7 @@ export interface components {
         /** ProfileRead */
         ProfileRead: {
             /** Account Type Order */
-            account_type_order: ("assets.cash" | "liabilities.cards")[];
+            account_type_order: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan")[];
             /**
              * Created
              * Format: date-time
@@ -4807,7 +4807,7 @@ export interface components {
         /** ProfileUpdate */
         ProfileUpdate: {
             /** Account Type Order */
-            account_type_order?: ("assets.cash" | "liabilities.cards")[] | null;
+            account_type_order?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan")[] | null;
             /** Default Currency */
             default_currency?: string | null;
             /** First Name */

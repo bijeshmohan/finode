@@ -5,6 +5,8 @@ import pytest
 ICONS = {
     "assets.cash": "banknote",
     "liabilities.cards": "credit-card",
+    "assets.investment": "trending-up",
+    "liabilities.loan": "landmark",
 }
 
 

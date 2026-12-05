@@ -261,6 +261,25 @@ async def test_create_account(session, client, books, secret):
             await call(c, "create_account", name="Fund", kind="Investments")
 
 
+async def test_an_investment_is_outside_the_budget_and_money_into_it_needs_a_category(session, client, books, secret):
+    from tests.books import category
+
+    category(client, "SIP")
+    category(client, "Redeemed", kind="earning")
+    async with running_app(session), mcp_client(secret) as c:
+        fund = (await call(c, "create_account", name="Axis fund", kind="Investment"))["created"]
+        assert fund["path"] == "Assets:Investment:Axis fund"
+        loan = (await call(c, "create_account", name="Home loan", kind="Loan"))["created"]
+        assert loan["path"] == "Liabilities:Loan:Home loan"
+        with pytest.raises(ToolFailed, match="crosses the budget's edge"):
+            await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund")
+        await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund", category="SIP")
+        await call(
+            c, "record_transaction", amount="40", from_account="Axis fund", to_account="HDFC", category="Redeemed"
+        )
+        await call(c, "record_transaction", amount="10", from_account="Axis fund", to_account="Home loan")
+
+
 async def test_accounts_cannot_be_deleted_and_prompts_exist(session, secret):
     async with running_app(session), mcp_client(secret) as c:
         names = {t.name for t in (await c.list_tools()).tools}

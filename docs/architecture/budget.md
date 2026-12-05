@@ -11,7 +11,7 @@ Only these things are stored:
 | Stored | Where |
 |---|---|
 | The plan: how much each expense category is *assigned* in each month | `budget_allocations` (user, month = first day, category, amount; unique per month and category) |
-| Which accounts are part of the budget | nothing: every account of a type is (`account_types.in_budget`) |
+| Which accounts are part of the budget | nothing: the type decides, Cash and Credit in, Investment and Loan out (`account_types.in_budget`) |
 
 Everything else is **derived on demand** from postings and the plan, so editing a transaction can never leave the budget stale.
 
@@ -59,8 +59,9 @@ The Budgets page (then Plans) was once three sections, Spend, Build (money moved
 |---|---|
 | Cash (bank accounts, cash, wallets) | Its balance is the cash you can assign. |
 | Credit | Purchases count as category spending the day they are made; the debt is subtracted from cash and shown under **Cards to pay**. |
+| Investment, Loan | Outside the budget. Money into one from Cash or Credit is spending in the category on its line (SIP, EMI); money out of one into Cash or Credit is income in its earning category (Redeemed, Borrowed). Moves between them are not counted. |
 
-Every account is one of these four and part of the budget; there are no tracking accounts, no net worth, and no investment or loan accounts. An EMI, a SIP or a deposit is spending in its category; money borrowed into the bank is income under Borrowed, an investment sold income under Redeemed. Reports: the breakdown, the Categories page and the overview's `spent` and `expenses` are the same money, by category; the overview's `cash_on_hand` replaces net worth.
+Cash and Credit are the budget; Investment and Loan are tracked beside it (since 2026-12-05), and every entry that crosses between the two carries a category on the outside line, or it is refused. There is no net worth yet. Reports: the breakdown, the Categories page and the overview's `spent` and `expenses` are the same money, by category; the overview's `cash_on_hand` replaces net worth.
 
 Credit cards need no assigning. The collapsible credit-accounts row on Home shows what is owed at the month's end (`BudgetCard.owed`), with the month's charged and paid; it is the same arithmetic, made visible.
 

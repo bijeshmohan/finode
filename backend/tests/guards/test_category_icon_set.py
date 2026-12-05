@@ -39,6 +39,8 @@ def test_every_account_type_has_a_drawn_icon():
     assert TYPE_ICONS == {
         "assets.cash": "banknote",
         "liabilities.cards": "credit-card",
+        "assets.investment": "trending-up",
+        "liabilities.loan": "landmark",
     }
     assert set(TYPE_ICONS.values()) <= set(app["paths"])
     # The app's copy, for the one screen that shows a type without a view saying its icon (Settings' type order).

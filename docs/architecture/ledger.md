@@ -82,7 +82,7 @@ Any new code that writes transactions outside `TransactionService` must call the
 
 ## Cash flow, not net worth (2026-11-22)
 
-A **credit card** is a Liability and part of the budget like every account. There are no investment or loan accounts: a SIP, an EMI or a deposit is spending in a category, money borrowed into the bank is income under Borrowed, an investment sold is income under Redeemed. Books kept before (Investments and Loans, groups of one's own, accounts outside the budget) were converted by `services/cash_flow.py`, which also converts an older backup as it is restored. Categories are their own table, apart from the Income and Expenses accounts the books keep (see [the budget](budget.md)).
+A **credit card** is a Liability and part of the budget like a Cash account. Since 2026-12-05 there are **Investment** and **Loan** accounts again, outside the budget by their type: a SIP or an EMI is a transfer into one with a spending category on its line, money borrowed or redeemed comes out of one with an earning category (Borrowed, Redeemed), and `TransactionService._check_crossing` refuses an entry between the budget and one of them without it. Books kept before (Investments and Loans, groups of one's own, accounts outside the budget) were converted by `services/cash_flow.py`, which also converts an older backup as it is restored. Categories are their own table, apart from the Income and Expenses accounts the books keep (see [the budget](budget.md)).
 
 Next: [The budget](budget.md).
 

@@ -14,7 +14,7 @@ finode has an **MCP server**, so an assistant such as Claude can read your books
 | `check_balance` | compares a bank or card statement's balance with your books on the same day and points at the entry that could explain a gap |
 | `payee_defaults` | which accounts you usually use for a payee, so an assistant books it the way you do |
 | `get_overview` | your cash on hand (bank, cash and wallets less what you owe on cards), this month's money in and out, your currency |
-| `list_accounts`, `get_account` | your accounts (with their ids, their kind: Cash or Credit, and what they are for) and one account's balance and recent activity |
+| `list_accounts`, `get_account` | your accounts (with their ids, their kind: Cash, Credit, Investment or Loan, and what they are for) and one account's balance and recent activity |
 | `search_transactions`, `get_transaction` | find and open entries; a search also counts and totals everything it matched |
 | `spending_breakdown` | where the money went, by category |
 | `list_categories` | your categories (spending ones are budgeted, earning ones label income), with their paths |

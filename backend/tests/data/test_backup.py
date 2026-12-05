@@ -40,7 +40,8 @@ def rich(client, root_accounts):
     bank = acct(client, "HDFC", banks["id"], balance="50000", details="main account")
     old = acct(client, "Old Savings", banks["id"])
     card = acct(client, "Visa", root_accounts["Liabilities"], on_budget=True, statement_day=22, due_day=15)
-    loan = acct(client, "Home Loan", root_accounts["Liabilities"], on_budget=False)
+    loan = client.post("/api/accounts/", json={"name": "Home Loan", "type": "liabilities.loan"}).json()
+    fund = client.post("/api/accounts/", json={"name": "Index fund", "type": "assets.investment"}).json()
     food = acct(client, "Food", root_accounts["Expenses"])
     groceries = acct(client, "Groceries", food["id"])
     emi = acct(client, "EMI", root_accounts["Expenses"])
@@ -67,7 +68,13 @@ def rich(client, root_accounts):
         source_url="https://mail.example.com/9",
     )
     tx(client, [line(bank, "debit", "90000"), line(salary, "credit", "90000")], date="2026-09-01", payee="Employer")
-    tx(client, [line(loan, "debit", "15000"), line(bank, "credit", "15000")], date="2026-09-05", payee="EMI")
+    tx(
+        client,
+        [line(loan, "debit", "15000", category_id=emi["id"]), line(bank, "credit", "15000")],
+        date="2026-09-05",
+        payee="EMI",
+    )
+    tx(client, [line(fund, "debit", "500"), line(loan, "credit", "500")], date="2026-09-05", payee="Top-up")
     tx(
         client,
         [line(groceries, "debit", "100"), line(food, "debit", "50"), line(bank, "credit", "150")],
@@ -350,7 +357,7 @@ def test_restoring_rebuilds_the_same_books_for_someone_else(client, rich):
 
 
 def test_the_order_of_the_types_survives_a_backup_and_an_older_file_starts_in_the_starting_order(client, rich):
-    mine = ["liabilities.cards", "assets.cash"]
+    mine = ["liabilities.loan", "liabilities.cards", "assets.cash", "assets.investment"]
     assert client.patch("/api/profile/", json={"account_type_order": mine}).status_code == 200
     doc = client.get("/api/backup").json()
     assert doc["profile"]["account_type_order"] == mine
@@ -359,7 +366,7 @@ def test_the_order_of_the_types_survives_a_backup_and_an_older_file_starts_in_th
     try:
         for user, file, expected in (
             (OTHER, doc, mine),
-            (THIRD, older, ["assets.cash", "liabilities.cards"]),
+            (THIRD, older, ["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]),
         ):
             as_user(user)
             done = client.post("/api/restore", files={"file": ("b.json", json.dumps(file), "application/json")})
