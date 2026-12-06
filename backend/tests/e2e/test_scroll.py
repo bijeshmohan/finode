@@ -20,6 +20,8 @@ def test_a_page_opened_from_a_scrolled_page_starts_at_its_top(signed_in_page: Pa
     _long_lists(page, api)
     tabs = page.get_by_role("navigation", name="Tab bar")
     tabs.get_by_role("link", name="Budgets").click()
+    # Budgets itself, not Categories still on screen (it has the same names and is as long).
+    expect(page.get_by_role("banner", name="Top bar").get_by_role("heading", name="Budgets")).to_be_visible()
     expect(page.get_by_text("Cat 39")).to_be_attached()
     page.wait_for_function("document.documentElement.scrollHeight > 2500")
     page.evaluate("window.scrollTo(0, 1500)")
