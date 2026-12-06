@@ -187,8 +187,16 @@ class TransactionService:
     def _check_crossing(postings: Sequence[PostingCreate], accounts_by_id: dict[UUID, Account]) -> None:
         """Money that crosses the budget's edge says what it was for: in an entry that touches a Cash or Credit account,
         every line on a Reserve or a Loan carries a category (SIP, EMI; Redeemed, Borrowed). An entry wholly
-        inside or wholly outside the budget needs none."""
+        inside the budget needs none, and one that stays outside it (on a Reserve or a Loan, touching no Cash or
+        Credit: interest added to a loan, a move from a fund to a loan) takes none: it is no budget money."""
         if not any(in_budget(accounts_by_id[p.target]) for p in postings):
+            if any(outside_type(accounts_by_id[p.target]) for p in postings) and any(
+                p.category_id is not None for p in postings
+            ):
+                raise InvalidPostingError(
+                    "money that stays outside the budget (on a Reserve or a Loan, such as interest added to a loan) "
+                    "takes no category: leave it out!"
+                )
             return
         for posting in postings:
             account = accounts_by_id[posting.target]

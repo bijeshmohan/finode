@@ -150,8 +150,15 @@ class AccountIndex:
         """What a line is called in an entry's sheet: its category when it sits on Expenses or Income, else its
         account."""
         if self.is_category(posting):
-            return self.categories.get(posting.category_id, "Uncategorised") if posting.category_id else "Uncategorised"
+            return self.category_name(posting.account_id, posting.category_id)
         return self.names.get(posting.account_id, "?")
+
+    def category_name(self, account_id: UUID, category_id: UUID | None) -> str:
+        """A line on Expenses or Income by its category; one with none (money that stays outside the budget, such as
+        interest added to a loan) by the root itself: Expenses, Income."""
+        if category_id is None:
+            return self.roots.get(account_id) or "Uncategorised"
+        return self.categories.get(category_id, "Uncategorised")
 
     def is_category(self, leg: Leg | PostingBase) -> bool:
         return self.roots.get(leg.account_id) in ("Expenses", "Income")
@@ -160,8 +167,7 @@ class AccountIndex:
         """What a line is called in a list and the icon beside it: a category by its name (its icon is the row's
         tile), a person by their name with the person mark, an account by its name with its type's icon."""
         if self.is_category(leg):
-            name = self.categories.get(leg.category_id, "Uncategorised") if leg.category_id else "Uncategorised"
-            return name, None
+            return self.category_name(leg.account_id, leg.category_id), None
         if leg.account_id in self.people:
             return self.people[leg.account_id], PERSON
         return self.names.get(leg.account_id, "?"), self.types.get(leg.account_id)

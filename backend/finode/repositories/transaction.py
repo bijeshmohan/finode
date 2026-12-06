@@ -84,8 +84,18 @@ class TransactionRepository:
 
     def _line_categories(self, entries: Sequence[Sequence[PostingCreate]]) -> builtins.list[builtins.list[UUID | None]]:
         """The category of each line of each entry: the one given, else (on Expenses or Income) Uncategorised. Nothing
-        else is filled in for the person: a payment into a loan or fund keeps the label it was given, or none."""
+        else is filled in for the person: a payment into a loan or fund keeps the label it was given, or none. An entry
+        that stays outside the budget (on a Reserve or a Loan, touching no Cash or Credit: interest added to a loan) has
+        no category at all, so its line on Expenses or Income stays without one."""
+        # Imported here: the services package imports the repositories.
+        from ..services.account_types import in_budget, outside_type
+
         every = {a.id: a for a in AccountRepository(self.db, self.uid).list()}
+
+        def outside(postings: Sequence[PostingCreate]) -> bool:
+            found = [every[p.target] for p in postings if p.account_id in every]
+            return any(outside_type(a) for a in found) and not any(in_budget(a) for a in found)
+
         fallback: dict[UUID, UUID | None] = {}  # by account: the Uncategorised of its root, or none off Expenses/Income
 
         def uncategorised(account_id: UUID) -> UUID | None:
@@ -100,7 +110,9 @@ class TransactionRepository:
             return fallback[account_id]
 
         return [
-            [p.category_id if p.category_id is not None else uncategorised(p.account_id) for p in postings]
+            [p.category_id for p in postings]
+            if outside(postings)
+            else [p.category_id if p.category_id is not None else uncategorised(p.account_id) for p in postings]
             for postings in entries
         ]
 

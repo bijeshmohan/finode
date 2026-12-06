@@ -17,12 +17,12 @@ import { CategoryIcon } from "../CategoryIcon";
 import { Icon } from "../Icon";
 import {
   canSwap,
-  categoryOptional,
   isAccount,
   isCategorySide,
   KINDS,
   type Kind,
   keepsChoice,
+  noCategory,
   iconOf,
   labelOf,
   offered,
@@ -99,13 +99,18 @@ export function linesBody(
   const amount = tidyAmount(state.total, places).replace(/,/g, "");
   if (!amount || !/^-?\d+(\.\d+)?$/.test(amount)) return { problem: "Enter the amount." };
   const rows: EntryRow[] = [];
-  const optional = optionalSide(state, groups);
+  const hidden = hiddenSide(state, groups);
   for (const s of ["credit", "debit"] as const) {
+    if (s === hidden) {
+      // Money that stays outside the budget takes no category: the whole amount, on Expenses or Income with none.
+      rows.push({ choice: null, side: s, amount, category_id: null, posted_on: null });
+      continue;
+    }
     const before = rows.length;
     for (const [index, r] of state[s].entries()) {
       const typed = amountOf(state[s], index, state.total, places);
       if (r.choice === null && typed === "") continue; // an untouched blank row
-      if ((r.choice === null && s !== optional) || typed === "") {
+      if (r.choice === null || typed === "") {
         return { problem: r.choice === null ? "every posting needs an account!" : "amount is required!" };
       }
       const shown = rowCategoryShown(r.choice, firstChoice(state[other(s)]), groups);
@@ -117,22 +122,18 @@ export function linesBody(
         posted_on: r.postedOn,
       });
     }
-    if (rows.length === before) {
-      if (s !== optional) return { problem: "every posting needs an account!" };
-      // No category for money that stays outside the budget: the whole amount, Uncategorised.
-      rows.push({ choice: null, side: s, amount, category_id: null, posted_on: null });
-    }
+    if (rows.length === before) return { problem: "every posting needs an account!" };
   }
   return { rows };
 }
 
-/** The category side when its category is optional (an expense paid from a Loan or a Reserve, income paid into one),
- * else null. */
-export function optionalSide(state: LinesState, groups: PickGroup[]): Side | null {
+/** The category side when the entry takes no category (an expense paid from a Loan or a Reserve, income paid into
+ * one), which is then not shown; else null. */
+export function hiddenSide(state: LinesState, groups: PickGroup[]): Side | null {
   const [accountSide, categorySide] =
     state.kind === "income" ? (["debit", "credit"] as const) : (["credit", "debit"] as const);
   const choices = state[accountSide].map((r) => r.choice);
-  return categoryOptional(state.kind, choices, groups) ? categorySide : null;
+  return noCategory(state.kind, choices, groups) ? categorySide : null;
 }
 
 interface LinesProps<S extends LinesState> {
@@ -221,8 +222,9 @@ export function Lines<S extends LinesState>({
     return sum.over ? `${money} over` : `${money} left to allocate`;
   };
 
-  const optional = optionalSide(state, groups);
+  const hidden = hiddenSide(state, groups);
   const side = (s: Side) => {
+    if (s === hidden) return null; // money that stays outside the budget takes no category
     const title = KINDS[state.kind][s].title;
     const category = isCategorySide(state.kind, s);
     const said = status(s);
@@ -254,7 +256,7 @@ export function Lines<S extends LinesState>({
                       </span>
                     )}
                     <span className={label ? styles.rowLabel : `${styles.rowLabel} ${styles.placeholder}`}>
-                      {label ?? (category ? (s === optional ? "Category (optional)" : "Category…") : "Account…")}
+                      {label ?? (category ? "Category…" : "Account…")}
                     </span>
                     {when && <span className={styles.rowWhen}>{when}</span>}
                     {amount && <span className={styles.rowAmount}>{amount}</span>}

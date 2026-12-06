@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { groups, ids } from "./fixtures";
-import { canSwap, categoryOptional, KINDS, keepsChoice, offered, rowCategoryShown, screenOrder } from "./kinds";
+import { canSwap, noCategory, KINDS, keepsChoice, offered, rowCategoryShown, screenOrder } from "./kinds";
 import { linesBody } from "./Lines";
 import { blankRow } from "./rows";
 
@@ -67,9 +67,9 @@ describe("money that stays outside the budget", () => {
     debit: kind === "expense" ? rows(category) : rows(account),
   });
 
-  it("an expense paid from a Loan, or income paid into a Reserve, needs no category", () => {
-    expect(categoryOptional("expense", [ids.home], groups)).toBe(true);
-    expect(categoryOptional("income", [ids.fund], groups)).toBe(true);
+  it("an expense paid from a Loan, or income paid into a Reserve, takes no category", () => {
+    expect(noCategory("expense", [ids.home], groups)).toBe(true);
+    expect(noCategory("income", [ids.fund], groups)).toBe(true);
     expect(linesBody(state("expense", ids.home), groups, 2).rows).toEqual([
       { choice: ids.home, side: "credit", amount: "750.00", category_id: null, posted_on: null },
       { choice: null, side: "debit", amount: "750.00", category_id: null, posted_on: null },
@@ -83,15 +83,15 @@ describe("money that stays outside the budget", () => {
     });
   });
 
-  it("a category can still be chosen there", () => {
-    expect(linesBody(state("expense", ids.home, ids.emi), groups, 2).rows?.[1]?.choice).toBe(ids.emi);
+  it("a category chosen before the account is not sent", () => {
+    expect(linesBody(state("expense", ids.home, ids.emi), groups, 2).rows?.[1]?.choice).toBeNull();
   });
 
   it("spending from the budget, a transfer or nothing chosen still needs one", () => {
-    expect(categoryOptional("expense", [ids.bank], groups)).toBe(false);
-    expect(categoryOptional("expense", [ids.home, ids.bank], groups)).toBe(false);
-    expect(categoryOptional("expense", [null], groups)).toBe(false);
-    expect(categoryOptional("transfer", [ids.home], groups)).toBe(false);
+    expect(noCategory("expense", [ids.bank], groups)).toBe(false);
+    expect(noCategory("expense", [ids.home, ids.bank], groups)).toBe(false);
+    expect(noCategory("expense", [null], groups)).toBe(false);
+    expect(noCategory("transfer", [ids.home], groups)).toBe(false);
     expect(linesBody(state("expense", ids.bank), groups, 2).problem).toBe("every posting needs an account!");
   });
 });
