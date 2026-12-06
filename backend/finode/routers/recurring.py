@@ -100,9 +100,11 @@ def delete_recurring(recurring_id: UUID, recurring: Recurring):
 
 
 def _from_form(form: RecurringForm, entries: EntryService) -> dict:
+    entries.check_blank(form.rows)
     return rule_fields(
         form.rows,
         entries.category_places(),
+        entries.blank_places(),
         payee=form.payee,
         comment=form.comment,
         tags=form.tags,

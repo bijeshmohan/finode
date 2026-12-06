@@ -103,7 +103,7 @@ async def test_ledger_rules_still_apply(session, books, secret):
     async with running_app(session), mcp_client(secret) as c:
         with pytest.raises(ToolFailed, match="top-level"):
             await call(c, "record_transaction", amount="10", from_account="Assets", to_account="Groceries")
-        with pytest.raises(ToolFailed, match="top-level"):
+        with pytest.raises(ToolFailed, match="name a category instead of plain Expenses"):
             await call(c, "record_transaction", amount="10", from_account="HDFC", to_account="Expenses")
         with pytest.raises(ToolFailed, match="must differ"):
             await call(c, "record_transaction", amount="10", from_account="HDFC", to_account="HDFC")
@@ -280,6 +280,11 @@ async def test_a_reserve_is_outside_the_budget_and_money_into_it_needs_a_categor
             c, "record_transaction", amount="40", from_account="Axis fund", to_account="HDFC", category="Redeemed"
         )
         await call(c, "record_transaction", amount="10", from_account="Axis fund", to_account="Home loan")
+        # Interest added to the loan stays outside the budget: it needs no category, and the budget does not count it.
+        interest = await call(c, "record_transaction", amount="750", from_account="Home loan", to_account="Expenses")
+        assert interest["recorded"]["postings"][0]["category"] == "Uncategorised", interest
+        with pytest.raises(ToolFailed, match="name a category instead of plain Expenses"):
+            await call(c, "record_transaction", amount="5", from_account="HDFC", to_account="Expenses")
 
 
 async def test_accounts_cannot_be_deleted_and_prompts_exist(session, secret):

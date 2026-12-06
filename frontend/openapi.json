@@ -4086,9 +4086,16 @@
             "title": "Category Id"
           },
           "choice": {
-            "format": "uuid",
-            "title": "Choice",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
           },
           "posted_on": {
             "anyOf": [
@@ -4107,7 +4114,6 @@
           }
         },
         "required": [
-          "choice",
           "side",
           "amount"
         ],

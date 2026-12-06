@@ -4183,11 +4183,8 @@ export interface components {
             amount: number | string;
             /** Category Id */
             category_id?: string | null;
-            /**
-             * Choice
-             * Format: uuid
-             */
-            choice: string;
+            /** Choice */
+            choice?: string | null;
             /** Posted On */
             posted_on?: string | null;
             side: components["schemas"]["PostingSide"];

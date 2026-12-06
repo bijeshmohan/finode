@@ -12,8 +12,10 @@ from .day import Day
 
 
 class EntryRow(BaseModel):
-    # An account, a category (the line posts on Expenses or Income with it) or a person (a loan or a borrowing).
-    choice: UUID
+    # An account, a category (the line posts on Expenses or Income with it) or a person (a loan or a borrowing). None
+    # on the category side of an entry wholly outside the budget (interest added to a loan, interest earned on a
+    # reserve): the line posts on Expenses (the To side) or Income (the From side) with no category.
+    choice: UUID | None = None
     side: PostingSide
     amount: Decimal
     # What a payment from the budget into an account outside it (a loan, a fund) was for.

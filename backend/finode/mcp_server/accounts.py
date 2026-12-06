@@ -8,6 +8,7 @@ from uuid import UUID
 
 from ..schemas import AccountRead
 from ..schemas.category import CategoryRead
+from ..services.account_types import outside_type
 from .categories import CategoryIndex
 
 SEPARATORS = re.compile(r"\s*(?::|›|>|/)\s*")
@@ -145,6 +146,11 @@ class Place:
     path: str
     account: UUID
     category: UUID | None = None
+    # A Reserve or a Loan: money between one and Expenses or Income stays outside the budget.
+    outside: bool = False
+    # Expenses or Income named bare, with no category: only for money that stays outside the budget (interest added to a
+    # loan); the line is Uncategorised.
+    bare: bool = False
 
 
 def _is_id(text: str) -> bool:
@@ -164,11 +170,15 @@ class Places:
 
     def find(self, text: str) -> Place:
         text = (text or "").strip()
+        bare = ROOT_ALIASES.get(text.casefold(), text.casefold())
+        if bare in ("expenses", "income"):
+            root = "Expenses" if bare == "expenses" else "Income"
+            return Place(root, self.roots[root], bare=True)
         found: list[Place] = []
         problems: list[str] = []
         try:
             entry = self.accounts.find(text, postable=True)
-            found.append(Place(entry.path, entry.account.id))
+            found.append(Place(entry.path, entry.account.id, outside=outside_type(entry.account)))
         except ValueError as e:
             problems.append(str(e))
         try:
