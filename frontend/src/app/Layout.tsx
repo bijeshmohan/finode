@@ -2,7 +2,7 @@
 // sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
 // link); the name finode stays only in the sidebar.
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, ScrollRestoration } from "react-router";
 
 import { Icon, type IconName } from "../components/Icon";
 import { BarSlotProvider } from "../components/TopBar";
@@ -34,8 +34,11 @@ function PageLink({ page, className = "" }: { page: Page; className?: string }) 
 }
 
 export function Layout() {
+  // A page opened from another starts at its top and Back returns to where you were. Without it a page kept the last
+  // page's scroll, and on iOS Safari a shorter page showed as a blank screen until you scrolled up.
   return (
     <NewEntryProvider>
+      <ScrollRestoration />
       <Frame />
     </NewEntryProvider>
   );

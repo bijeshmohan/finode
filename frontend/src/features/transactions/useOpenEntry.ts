@@ -23,7 +23,8 @@ export function useOpenEntry(): [string | null, (id: string) => void, () => void
       const replacing = open !== null;
       void navigate(
         { pathname: location.pathname, search: `?${next.toString()}` },
-        { state: { sheet: replacing ? pushedHere : true }, replace: replacing },
+        // The page stays where it is behind the sheet (the layout scrolls a new page to its top).
+        { state: { sheet: replacing ? pushedHere : true }, replace: replacing, preventScrollReset: true },
       );
     },
     [location.pathname, location.search, navigate, open, pushedHere],
@@ -38,7 +39,10 @@ export function useOpenEntry(): [string | null, (id: string) => void, () => void
     const next = new URLSearchParams(location.search);
     next.delete("open");
     const search = next.toString();
-    void navigate({ pathname: location.pathname, search: search ? `?${search}` : "" }, { replace: true });
+    void navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : "" },
+      { replace: true, preventScrollReset: true },
+    );
   }, [open, pushedHere, location.pathname, location.search, navigate]);
 
   return [open, show, close];
