@@ -8,8 +8,8 @@ export type Side = "credit" | "debit";
 
 // The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order. Cash and
 // Credit are the budget's; Reserve and Loan are outside it. An expense can be paid from one (interest added to a loan)
-// and income paid into one (interest earned on a fund): that money stays outside the budget, so its category is
-// optional (categoryOptional).
+// and income paid into one (interest earned on a fund): that money stays outside the budget, so it takes no category
+// (noCategory).
 export const ACCOUNT_GROUPS = ["Cash", "Credit"];
 export const OUTSIDE_GROUPS = ["Reserve", "Loan"];
 const ACCOUNTS = ACCOUNT_GROUPS;
@@ -89,9 +89,9 @@ export function isAccount(id: string | null, groups: PickGroup[]): boolean {
 }
 
 /** An expense paid only from a Reserve or a Loan, or income paid only into one, stays outside the budget (interest added
- * to a loan, interest earned on a fund): the category is optional, and left out the line is Uncategorised (the server
- * holds to the same rule in services/entry.py check_blank). */
-export function categoryOptional(kind: Kind, accountSide: (string | null)[], groups: PickGroup[]): boolean {
+ * to a loan, interest earned on a fund): it takes no category, so the category side is not shown (the server holds to
+ * the same rule: TransactionService._check_crossing). */
+export function noCategory(kind: Kind, accountSide: (string | null)[], groups: PickGroup[]): boolean {
   if (kind !== "expense" && kind !== "income") return false;
   const chosen = accountSide.filter((c): c is string => c !== null);
   return chosen.length > 0 && chosen.every((c) => OUTSIDE_GROUPS.includes(optionOf(c, groups)?.group ?? ""));

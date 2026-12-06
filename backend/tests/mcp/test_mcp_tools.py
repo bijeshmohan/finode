@@ -282,7 +282,10 @@ async def test_a_reserve_is_outside_the_budget_and_money_into_it_needs_a_categor
         await call(c, "record_transaction", amount="10", from_account="Axis fund", to_account="Home loan")
         # Interest added to the loan stays outside the budget: it needs no category, and the budget does not count it.
         interest = await call(c, "record_transaction", amount="750", from_account="Home loan", to_account="Expenses")
-        assert interest["recorded"]["postings"][0]["category"] == "Uncategorised", interest
+        assert interest["recorded"]["postings"][0].get("category") is None, interest
+        category(client, "Interest")
+        with pytest.raises(ToolFailed, match="takes no category"):
+            await call(c, "record_transaction", amount="750", from_account="Home loan", to_account="Interest")
         with pytest.raises(ToolFailed, match="name a category instead of plain Expenses"):
             await call(c, "record_transaction", amount="5", from_account="HDFC", to_account="Expenses")
 

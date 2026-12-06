@@ -92,7 +92,7 @@ def test_statement_days_belong_to_a_credit_account(client):
     assert response.status_code in (400, 422) and "Credit" in response.text
 
 
-# ---- interest on a loan, income on a reserve: wholly outside the budget, so no category is needed -------------------
+# ---- interest on a loan, income on a reserve: wholly outside the budget, so no category is taken -------------------
 
 
 def _form(*rows, kind="expense"):
@@ -103,36 +103,41 @@ def _row(choice, side, amount, **extra):
     return {"choice": choice, "side": side, "amount": amount, **extra}
 
 
-def test_interest_added_to_a_loan_needs_no_category(client, books, root_accounts):
+def test_interest_added_to_a_loan_has_no_category(client, books, root_accounts):
     before = _budget(client)
     saved = client.post(
         "/api/entries", json=_form(_row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750"))
     )
     assert saved.status_code == 201, saved.text
     found = client.get(f"/api/transactions/{saved.json()['transaction_id']}").json()
-    names = {c["id"]: c["name"] for c in client.get("/api/categories/").json()}
-    assert sorted((p["account_id"], p["side"], names.get(p["category_id"])) for p in found["postings"]) == sorted(
-        [(books["home"]["id"], "credit", None), (root_accounts["Expenses"], "debit", "Uncategorised")]
-    ), "a cost with no category is Uncategorised, as any line on Expenses without one"
+    assert sorted((p["account_id"], p["side"], p["category_id"]) for p in found["postings"]) == sorted(
+        [(books["home"]["id"], "credit", None), (root_accounts["Expenses"], "debit", None)]
+    ), "money that stays outside the budget has no category, not even Uncategorised"
     assert client.get(f"/api/accounts/{books['home']['id']}").json()["balance"] == "750.00"
     after = _budget(client)
     assert after["ready_to_assign"] == before["ready_to_assign"] and after["activity"] == before["activity"]
 
 
-def test_interest_can_still_be_labelled_and_the_budget_ignores_it(client, books):
+def test_money_that_stays_outside_the_budget_takes_no_category(client, books, root_accounts):
     interest = category(client, "Interest")
-    before = _budget(client)
     saved = client.post(
         "/api/entries",
         json=_form(_row(books["home"]["id"], "credit", "750"), _row(interest["id"], "debit", "750")),
     )
-    assert saved.status_code == 201, saved.text
-    after = _budget(client)
-    line = next(l for l in after["lines"] if l["name"] == "Interest")
-    assert line["activity"] == "0.00" and after["ready_to_assign"] == before["ready_to_assign"]
+    assert saved.status_code == 400 and "takes no category" in saved.text, saved.text
+    emi = {"category_id": books["emi"]["id"]}
+    moved = _entry(client, leg(books["home"], "debit", "200", **emi), leg(books["fund"], "credit", "200"))
+    assert moved.status_code == 400 and "takes no category" in moved.text, moved.text
+    bare = _entry(
+        client,
+        leg(books["home"], "credit", "10"),
+        {"account_id": root_accounts["Expenses"], "side": "debit", "amount": "10"},
+    )
+    assert bare.status_code == 201, bare.text
+    assert {p["category_id"] for p in bare.json()["postings"]} == {None}
 
 
-def test_income_earned_on_a_reserve_needs_no_category(client, books):
+def test_income_earned_on_a_reserve_has_no_category(client, books):
     saved = client.post(
         "/api/entries",
         json=_form(_row(None, "credit", "40"), _row(books["fund"]["id"], "debit", "40"), kind="income"),
@@ -148,15 +153,19 @@ def test_spending_from_the_budget_still_needs_a_category(client, books):
     assert saved.status_code == 400 and "category" in saved.text, saved.text
 
 
-def test_editing_interest_opens_on_uncategorised(client, books):
+def test_editing_interest_opens_with_no_category(client, books):
     saved = client.post(
         "/api/entries", json=_form(_row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750"))
     ).json()
     form = client.get(f"/api/views/entry-form?transaction_id={saved['transaction_id']}")
     assert form.status_code == 200, form.text
-    names = {g["title"]: {o["id"]: o["label"] for o in g["options"]} for g in form.json()["groups"]}
     to = form.json()["to_rows"]
-    assert len(to) == 1 and names["Expenses"].get(to[0]["choice"]) == "Uncategorised", to
+    assert len(to) == 1 and to[0]["choice"] is None and to[0]["amount"] == "750.00", to
+    again = client.put(
+        f"/api/entries/{saved['transaction_id']}",
+        json=_form(_row(books["home"]["id"], "credit", "800"), _row(None, "debit", "800")),
+    )
+    assert again.status_code == 200, again.text
 
 
 def test_monthly_interest_can_be_a_recurring_rule_with_no_category(client, books, root_accounts):
@@ -181,3 +190,7 @@ def test_monthly_interest_can_be_a_recurring_rule_with_no_category(client, books
     body["rows"][0] = _row(books["bank"]["id"], "credit", "750")
     refused = client.post("/api/recurring/form", json=body)
     assert refused.status_code == 400 and "category" in refused.text, refused.text
+    interest = category(client, "Interest")
+    body["rows"] = [_row(books["home"]["id"], "credit", "750"), _row(interest["id"], "debit", "750")]
+    labelled = client.post("/api/recurring/form", json=body)
+    assert labelled.status_code == 400 and "takes no category" in labelled.text, labelled.text

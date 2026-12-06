@@ -32,12 +32,13 @@ def form_rows(
     person_of: Mapping[UUID, UUID] | None = None,
 ) -> list[dict]:
     """The rows of one side of the form: the transaction's own postings, or one blank row (maybe with an account).
-    A line on Expenses or Income is picked by its category, which is what the row shows."""
+    A line on Expenses or Income is picked by its category, which is what the row shows; one with none (interest added
+    to a loan, which stays outside the budget) shows nothing chosen."""
     found = [
         {
             "posting": p,
             "account": p.category_id
-            if roots and p.category_id and root_of(roots, p.account_id) in ("Expenses", "Income")
+            if roots and root_of(roots, p.account_id) in ("Expenses", "Income")
             else (person_of or {}).get(p.account_id, p.account_id)  # a person's account shows as the person
             if p.account_id is not None
             else None,

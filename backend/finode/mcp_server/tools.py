@@ -57,9 +57,9 @@ finode is the user's personal double-entry ledger.
   guess it: ask), and it never changes. The kinds themselves only hold the user's accounts and are never posted to.
   Cash and Credit are the budget; Reserve and Loan are outside it. Money that crosses between them needs a category
   on the Reserve or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
-  (Redeemed, Borrowed). Moves wholly inside or wholly outside the budget need none: interest added to a Loan, or
-  earned on a Reserve, goes to plain Expenses (or comes from plain Income) with no category, and the budget does not
-  count it.
+  (Redeemed, Borrowed). Moves wholly inside the budget need none, and moves wholly outside it take none: interest
+  added to a Loan, or earned on a Reserve, goes to plain Expenses (or comes from plain Income) with no category, and
+  the budget does not count it.
   A person the user deals with has two accounts under Contacts: Assets:Contacts:Asha (what Asha owes the user) and
   Liabilities:Contacts:Asha (what the user owes Asha). They are part of the budget, and only the app's People screens
   write to them: never post to them.
