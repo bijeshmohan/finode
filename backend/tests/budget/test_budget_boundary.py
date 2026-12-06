@@ -90,3 +90,94 @@ def test_statement_days_belong_to_a_credit_account(client):
         "/api/accounts/", json={"name": "Car loan", "type": "liabilities.loan", "statement_day": 5, "due_day": 20}
     )
     assert response.status_code in (400, 422) and "Credit" in response.text
+
+
+# ---- interest on a loan, income on a reserve: wholly outside the budget, so no category is needed -------------------
+
+
+def _form(*rows, kind="expense"):
+    return {"kind": kind, "rows": list(rows)}
+
+
+def _row(choice, side, amount, **extra):
+    return {"choice": choice, "side": side, "amount": amount, **extra}
+
+
+def test_interest_added_to_a_loan_needs_no_category(client, books, root_accounts):
+    before = _budget(client)
+    saved = client.post(
+        "/api/entries", json=_form(_row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750"))
+    )
+    assert saved.status_code == 201, saved.text
+    found = client.get(f"/api/transactions/{saved.json()['transaction_id']}").json()
+    names = {c["id"]: c["name"] for c in client.get("/api/categories/").json()}
+    assert sorted((p["account_id"], p["side"], names.get(p["category_id"])) for p in found["postings"]) == sorted(
+        [(books["home"]["id"], "credit", None), (root_accounts["Expenses"], "debit", "Uncategorised")]
+    ), "a cost with no category is Uncategorised, as any line on Expenses without one"
+    assert client.get(f"/api/accounts/{books['home']['id']}").json()["balance"] == "750.00"
+    after = _budget(client)
+    assert after["ready_to_assign"] == before["ready_to_assign"] and after["activity"] == before["activity"]
+
+
+def test_interest_can_still_be_labelled_and_the_budget_ignores_it(client, books):
+    interest = category(client, "Interest")
+    before = _budget(client)
+    saved = client.post(
+        "/api/entries",
+        json=_form(_row(books["home"]["id"], "credit", "750"), _row(interest["id"], "debit", "750")),
+    )
+    assert saved.status_code == 201, saved.text
+    after = _budget(client)
+    line = next(l for l in after["lines"] if l["name"] == "Interest")
+    assert line["activity"] == "0.00" and after["ready_to_assign"] == before["ready_to_assign"]
+
+
+def test_income_earned_on_a_reserve_needs_no_category(client, books):
+    saved = client.post(
+        "/api/entries",
+        json=_form(_row(None, "credit", "40"), _row(books["fund"]["id"], "debit", "40"), kind="income"),
+    )
+    assert saved.status_code == 201, saved.text
+    assert client.get(f"/api/accounts/{books['fund']['id']}").json()["balance"] == "40.00"
+
+
+def test_spending_from_the_budget_still_needs_a_category(client, books):
+    saved = client.post(
+        "/api/entries", json=_form(_row(books["bank"]["id"], "credit", "30"), _row(None, "debit", "30"))
+    )
+    assert saved.status_code == 400 and "category" in saved.text, saved.text
+
+
+def test_editing_interest_opens_on_uncategorised(client, books):
+    saved = client.post(
+        "/api/entries", json=_form(_row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750"))
+    ).json()
+    form = client.get(f"/api/views/entry-form?transaction_id={saved['transaction_id']}")
+    assert form.status_code == 200, form.text
+    names = {g["title"]: {o["id"]: o["label"] for o in g["options"]} for g in form.json()["groups"]}
+    to = form.json()["to_rows"]
+    assert len(to) == 1 and names["Expenses"].get(to[0]["choice"]) == "Uncategorised", to
+
+
+def test_monthly_interest_can_be_a_recurring_rule_with_no_category(client, books, root_accounts):
+    body = {
+        "payee": "Bank",
+        "comment": "",
+        "tags": [],
+        "rows": [_row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750")],
+        "frequency": "monthly",
+        "every": 1,
+        "start_date": "2999-01-05",
+        "end_date": None,
+    }
+    made = client.post("/api/recurring/form", json=body)
+    assert made.status_code == 201, made.text
+    rule = made.json()
+    assert (rule["from_account_id"], rule["to_account_id"], rule["category_id"]) == (
+        books["home"]["id"],
+        root_accounts["Expenses"],
+        None,
+    )
+    body["rows"][0] = _row(books["bank"]["id"], "credit", "750")
+    refused = client.post("/api/recurring/form", json=body)
+    assert refused.status_code == 400 and "category" in refused.text, refused.text

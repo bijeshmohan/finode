@@ -11,11 +11,13 @@ from pydantic import ValidationError
 
 from ..clock import local_today
 from ..models.transaction import PostingSide
+from ..schemas import AccountRead
 from ..schemas.contact import TransferCreate
 from ..schemas.entry import EntryForm, EntryRow, EntrySaved, ExpenseShare
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate, TransactionUpdate
 from .account import AccountService
 from .account_tree import build_tree
+from .account_types import in_budget, outside_type
 from .category import CategoryService
 from .contact import ContactService
 from .entry_share import expense_create, income_create
@@ -64,6 +66,9 @@ def person_transfer(people: set[UUID], rows: list[EntryRow], form: EntryForm) ->
     theirs = [r for r in rows if r.choice in people]
     if len(rows) != 2 or len(theirs) != 1 or len(mine) != 1 or theirs[0].side == mine[0].side:
         raise ValueError("a person goes on one side, one of your accounts on the other, for one amount!")
+    person = theirs[0].choice
+    if person is None or mine[0].choice is None:
+        raise ValueError("a person goes on one side, one of your accounts on the other, for one amount!")
     if theirs[0].amount != mine[0].amount:
         raise ValueError("the amount to or from a person must be the same on both sides!")
     sent = theirs[0].side == PostingSide.DEBIT  # the money goes to them
@@ -76,22 +81,50 @@ def person_transfer(people: set[UUID], rows: list[EntryRow], form: EntryForm) ->
     }
     if form.date:
         data["date"] = form.date  # without one, the transfer is dated today
-    return theirs[0].choice, TransferCreate.model_validate(data)
+    return person, TransferCreate.model_validate(data)
 
 
-def postings_of(rows: list[EntryRow], places: Mapping[UUID, UUID]) -> list[PostingCreate]:
+def postings_of(
+    rows: list[EntryRow], places: Mapping[UUID, UUID], blank: Mapping[PostingSide, UUID] | None = None
+) -> list[PostingCreate]:
     """The rows as postings: a row whose choice is a category (a key of `places`: category id -> the Expenses or Income
-    account it posts to) is a line on that account labelled with the category."""
-    return [
-        PostingCreate(
-            account_id=places.get(row.choice, row.choice),
-            side=row.side,
-            amount=row.amount,
-            category_id=row.choice if row.choice in places else row.category_id,
-            posted_on=row.posted_on,
+    account it posts to) is a line on that account labelled with the category. A row with no choice (`blank`: side ->
+    the Expenses or Income account) is a line on Expenses (To) or Income (From) with no category."""
+    out = []
+    for row in rows:
+        if row.choice is None:
+            if blank is None:
+                raise ValueError("every posting needs an account!")
+            account_id, category_id = blank[row.side], None
+        else:
+            account_id = places.get(row.choice, row.choice)
+            category_id = row.choice if row.choice in places else row.category_id
+        out.append(
+            PostingCreate(
+                account_id=account_id,
+                side=row.side,
+                amount=row.amount,
+                category_id=category_id,
+                posted_on=row.posted_on,
+            )
         )
-        for row in rows
-    ]
+    return out
+
+
+def check_blank(rows: list[EntryRow], accounts: Mapping[UUID, AccountRead], people: set[UUID]) -> None:
+    """A row may go without a category only when the entry stays wholly outside the budget: money that only moves on
+    a Reserve or a Loan (interest added to a loan, interest earned on a fund) touches no budget money, so no category
+    fits it. Anything that touches a Cash or Credit account, or a person, says what it was for."""
+    if all(r.choice is not None for r in rows):
+        return
+    chosen = [accounts.get(r.choice) for r in rows if r.choice is not None and r.choice not in people]
+    outside = any(a is not None and outside_type(a) for a in chosen)
+    touches = any(r.choice in people for r in rows) or any(a is not None and in_budget(a) for a in chosen)
+    if touches or not outside:
+        raise ValueError(
+            "say what it was for: pick a category. Only money that stays outside the budget, such as interest added "
+            "to a loan, can go without one!"
+        )
 
 
 class EntryService:
@@ -126,8 +159,17 @@ class EntryService:
             for c in self.categories.list(include_closed=True)
         }
 
+    def blank_places(self) -> dict[PostingSide, UUID]:
+        """Where a row with no category posts: Expenses on the To side, Income on the From side."""
+        roots = {a.name: a.id for a in self.accounts.list() if a.parent_id is None}
+        return {PostingSide.DEBIT: roots["Expenses"], PostingSide.CREDIT: roots["Income"]}
+
+    def check_blank(self, rows: list[EntryRow]) -> None:
+        check_blank(rows, {a.id: a for a in self.accounts.list()}, self._people())
+
     def postings(self, rows: list[EntryRow]) -> list[PostingCreate]:
-        return postings_of(rows, self.category_places())
+        self.check_blank(rows)
+        return postings_of(rows, self.category_places(), self.blank_places())
 
     def _people(self) -> set[UUID]:
         return {c.id for c in self.contacts.people()} if self.contacts.has_people() else set()

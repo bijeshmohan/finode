@@ -57,7 +57,9 @@ finode is the user's personal double-entry ledger.
   guess it: ask), and it never changes. The kinds themselves only hold the user's accounts and are never posted to.
   Cash and Credit are the budget; Reserve and Loan are outside it. Money that crosses between them needs a category
   on the Reserve or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
-  (Redeemed, Borrowed). Moves wholly inside or wholly outside the budget need none.
+  (Redeemed, Borrowed). Moves wholly inside or wholly outside the budget need none: interest added to a Loan, or
+  earned on a Reserve, goes to plain Expenses (or comes from plain Income) with no category, and the budget does not
+  count it.
   A person the user deals with has two accounts under Contacts: Assets:Contacts:Asha (what Asha owes the user) and
   Liabilities:Contacts:Asha (what the user owes Asha). They are part of the budget, and only the app's People screens
   write to them: never post to them.
@@ -248,6 +250,12 @@ def _sides(amount: Decimal, payer: Place, target: Place) -> list[PostingCreate]:
     """The two lines of money moving from one place to another; a category place posts to Expenses or Income."""
     if (payer.account, payer.category) == (target.account, target.category):
         raise ValueError("the from and to places must differ!")
+    for bare, other in ((payer, target), (target, payer)):
+        if bare.bare and not other.outside:
+            raise ValueError(
+                f"name a category instead of plain {bare.path} (list_categories): only money that stays outside the "
+                "budget, such as interest added to a Loan or earned on a Reserve, can go without one!"
+            )
     return [
         PostingCreate(account_id=target.account, side=PostingSide.DEBIT, amount=amount, category_id=target.category),
         PostingCreate(account_id=payer.account, side=PostingSide.CREDIT, amount=amount, category_id=payer.category),

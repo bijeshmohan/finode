@@ -26,6 +26,7 @@ FREQUENCIES = [("daily", "day"), ("weekly", "week"), ("monthly", "month"), ("yea
 def rule_fields(
     rows: list[EntryRow],
     places: Mapping[UUID, UUID],
+    blank: Mapping[PostingSide, UUID] | None = None,
     *,
     payee: str,
     comment: str,
@@ -39,7 +40,7 @@ def rule_fields(
     one debit and one credit of the same amount is a plain rule, anything else a split."""
     if any(r.posted_on is not None for r in rows):
         raise ValueError("a recurring rule has no posting day of its own for a line!")
-    postings = postings_of(rows, places)
+    postings = postings_of(rows, places, blank)
     if len(postings) < 2:
         raise ValueError("choose where the money comes from and where it goes!")
     common = {

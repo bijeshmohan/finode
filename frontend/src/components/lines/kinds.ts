@@ -7,15 +7,23 @@ export type Kind = "expense" | "income" | "transfer" | "other";
 export type Side = "credit" | "debit";
 
 // The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order. Cash and
-// Credit are the budget's; Reserve and Loan are outside it, so only a transfer (or "other") reaches them.
+// Credit are the budget's; Reserve and Loan are outside it. An expense can be paid from one (interest added to a loan)
+// and income paid into one (interest earned on a fund): that money stays outside the budget, so its category is
+// optional (categoryOptional).
 export const ACCOUNT_GROUPS = ["Cash", "Credit"];
 export const OUTSIDE_GROUPS = ["Reserve", "Loan"];
 const ACCOUNTS = ACCOUNT_GROUPS;
 const CATEGORIES = ["Expenses", "Income"];
 
 export const KINDS: Record<Kind, Record<Side, { roots: string[] | null; title: string }>> = {
-  expense: { credit: { roots: ACCOUNTS, title: "Paid from" }, debit: { roots: ["Expenses"], title: "Spent on" } },
-  income: { credit: { roots: ["Income"], title: "Earned from" }, debit: { roots: ACCOUNTS, title: "Paid into" } },
+  expense: {
+    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Paid from" },
+    debit: { roots: ["Expenses"], title: "Spent on" },
+  },
+  income: {
+    credit: { roots: ["Income"], title: "Earned from" },
+    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Paid into" },
+  },
   transfer: {
     credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "From" },
     debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "To" },
@@ -78,4 +86,13 @@ export function labelOf(id: string | null, groups: PickGroup[]): string | null {
 export function isAccount(id: string | null, groups: PickGroup[]): boolean {
   const found = optionOf(id, groups);
   return found !== null && [...ACCOUNTS, ...OUTSIDE_GROUPS, "Equity"].includes(found.group);
+}
+
+/** An expense paid only from a Reserve or a Loan, or income paid only into one, stays outside the budget (interest added
+ * to a loan, interest earned on a fund): the category is optional, and left out the line is Uncategorised (the server
+ * holds to the same rule in services/entry.py check_blank). */
+export function categoryOptional(kind: Kind, accountSide: (string | null)[], groups: PickGroup[]): boolean {
+  if (kind !== "expense" && kind !== "income") return false;
+  const chosen = accountSide.filter((c): c is string => c !== null);
+  return chosen.length > 0 && chosen.every((c) => OUTSIDE_GROUPS.includes(optionOf(c, groups)?.group ?? ""));
 }
