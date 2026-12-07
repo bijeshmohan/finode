@@ -3,7 +3,7 @@
 // Each row's words and a day's total are the server's (services/coming_up_view.py).
 import { Link } from "react-router";
 
-import { useGrouping, useSignedMoney } from "../../app/currency";
+import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
@@ -12,6 +12,7 @@ import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { Row } from "../../components/Row";
 import { RowLine } from "../../components/RowLine";
+import { SignedAmount } from "../../components/SignedAmount";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { KIND_SIGN } from "../transactions/TransactionList";
@@ -22,7 +23,6 @@ export function ComingUpPage() {
   const query = useComingDays();
   const today = useToday();
   const grouping = useGrouping();
-  const money = useSignedMoney();
   const view = query.data;
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
@@ -70,7 +70,7 @@ export function ComingUpPage() {
                           icon={r.icon}
                           title={r.title}
                           detail={<RowLine line={r.line} />}
-                          figure={money(r.amount, KIND_SIGN[r.kind])}
+                          figure={<SignedAmount value={r.amount} sign={KIND_SIGN[r.kind]} />}
                           figureTone={r.income ? "in" : "plain"}
                           to={
                             r.recurring_id

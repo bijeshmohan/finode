@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { useSignedMoney } from "../../app/currency";
 import { CalcButton, CalcPanel } from "../../components/CalcInfo";
 import { Figure } from "../../components/Figure";
+import { SignedAmount } from "../../components/SignedAmount";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -84,7 +85,9 @@ export function AccountsPage() {
                 <div className={styles.kindHead}>
                   <h2>{k.name}</h2>
                   <p className={styles.kindTotal}>
-                    <span>{money(k.total, owedSign(k.total, k.owed))}</span>
+                    <span>
+                      <SignedAmount value={k.total} sign={owedSign(k.total, k.owed)} />
+                    </span>
                   </p>
                 </div>
                 <AccountRows cards={k.cards.filter((c) => showClosed || !c.closed)} />

@@ -1,0 +1,4 @@
+/* The sign and the rupee in the text face: narrow, close to each other and to the digits. */
+.prefix {
+  font-family: var(--font-sans);
+}
