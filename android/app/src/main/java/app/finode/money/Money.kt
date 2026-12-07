@@ -1,0 +1,113 @@
+package app.finode.money
+
+// Amounts in the app's words, worked on the string so no digit is lost to floating point. The cases live in
+// backend/tests/format_cases.json; the server and the web app answer them the same way.
+
+const val MINUS = "−" // a true minus sign lines up with "+" and reads better than a hyphen
+
+private val SYMBOLS = mapOf("INR" to "₹")
+
+enum class Grouping { INDIAN, WESTERN }
+
+/** Lakhs and crores for rupees; thousands for everything else. */
+fun groupingFor(currency: String?): Grouping = if (currency == "INR") Grouping.INDIAN else Grouping.WESTERN
+
+fun groupDigits(whole: String, grouping: Grouping): String {
+    if (whole.length <= 3) return whole
+    val last = whole.takeLast(3)
+    val head = whole.dropLast(3)
+    val size = if (grouping == Grouping.INDIAN) 2 else 3
+    val parts = ArrayList<String>()
+    var end = head.length
+    while (end > 0) {
+        val start = maxOf(0, end - size)
+        parts.add(0, head.substring(start, end))
+        end = start
+    }
+    return parts.joinToString(",") + "," + last
+}
+
+private val DECIMAL = Regex("""^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$""")
+
+/** A decimal as plain digits: "1E-7" is "0.0000001", "+5" is "5". Null for anything that is not a decimal number. */
+internal fun plainDecimal(text: String): String? {
+    val match = DECIMAL.matchEntire(text) ?: return null
+    val (sign, whole, fraction, exponent) = match.destructured
+    if (whole.isEmpty() && fraction.isEmpty()) return null
+    val digits = whole + fraction
+    val point = whole.length + (exponent.ifEmpty { "0" }).toInt()
+    val padded = if (point < 0) "0".repeat(-point) + digits else digits.padEnd(point, '0')
+    val at = maxOf(point, 0)
+    return (if (sign == "-") "-" else "") + padded.substring(0, at).ifEmpty { "0" } + "." + padded.substring(at)
+}
+
+/** Grouped digits and at least two decimals; padding zeros beyond two are dropped (100.00000000 is 100.00,
+ * 0.01250000 is 0.0125). A value that is not a decimal number comes back as it is. */
+fun formatMoney(value: String, grouping: Grouping): String {
+    val plain = plainDecimal(value.trim()) ?: return value
+    val negative = plain.startsWith("-")
+    val body = plain.removePrefix("-")
+    val whole = body.substringBefore(".")
+    val fraction = body.substringAfter(".", "")
+    val digits = whole.replace(Regex("^0+(?=\\d)"), "").ifEmpty { "0" }
+    val decimals = fraction.trimEnd('0').padEnd(2, '0')
+    return (if (negative) MINUS else "") + groupDigits(digits, grouping) + "." + decimals
+}
+
+/** The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after. */
+fun withCurrency(text: String, code: String?): String {
+    if (code == null) return text
+    val symbol = SYMBOLS[code] ?: return "$text $code"
+    return symbol + text
+}
+
+/** Which way an amount goes: "+" in, "−" out, none for a move that is neither. */
+enum class Sign(val text: String) { IN("+"), OUT(MINUS), NONE("") }
+
+/** The sign of an entry by its kind: spending goes out, income comes in, a transfer is neither (the owner's choice,
+ * 2026-12-07: the sign stands before the currency). */
+fun signOfKind(kind: String): Sign = when (kind) {
+    "expense" -> Sign.OUT
+    "income" -> Sign.IN
+    else -> Sign.NONE
+}
+
+/** The sign a balance shows by its own value: "+" above zero, "−" below, none at zero. */
+fun signOf(value: String): Sign {
+    val text = formatMoney(value, Grouping.WESTERN)
+    if (!text.any { it in '1'..'9' }) return Sign.NONE
+    return if (text.startsWith(MINUS)) Sign.OUT else Sign.IN
+}
+
+/** An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD). */
+fun signedMoney(value: String, grouping: Grouping, code: String?, sign: Sign): String {
+    val text = formatMoney(value, grouping).removePrefix(MINUS)
+    return sign.text + withCurrency(text, code)
+}
+
+/** Only what makes an amount as it is typed: digits and one decimal point, no more decimals than [places], no zeros in
+ * front. The server checks again. */
+fun cleanAmount(text: String, places: Int): String {
+    val out = StringBuilder()
+    var dot = false
+    var fraction = 0
+    for (ch in text) {
+        when {
+            ch in '0'..'9' -> {
+                if (dot) {
+                    if (fraction >= places) continue
+                    fraction++
+                }
+                out.append(ch)
+            }
+            ch == '.' && !dot -> {
+                dot = true // with no decimals (yen), what follows the point is dropped
+                if (places > 0) {
+                    if (out.isEmpty()) out.append('0')
+                    out.append('.')
+                }
+            }
+        }
+    }
+    return out.toString().replace(Regex("^0+(?=\\d)"), "")
+}

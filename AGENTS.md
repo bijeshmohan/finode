@@ -22,7 +22,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 
 ## Repository layout
 
-`backend/` is the API (Python package `finode`, `migrations/`, `tests/`, its own `pyproject.toml`, `uv.lock` and `Dockerfile`); `frontend/` is the app (its own `package.json` and `Dockerfile`); `docs/` the documentation; `scripts/` the repository-level scripts (browser tests, the web image check, the nightly backup); `compose.yaml` and `.env` stay at the root and run both. Inside `backend/`, tests are grouped by area (`api`, `auth`, `budget`, `data`, `guards`, `ledger`, `mcp`, `migrations`, `people`, and `e2e` for the browser tests); a new test goes in its area. `make help` (at the root) lists the targets for both halves.
+`backend/` is the API (Python package `finode`, `migrations/`, `tests/`, its own `pyproject.toml`, `uv.lock` and `Dockerfile`); `frontend/` is the app (its own `package.json` and `Dockerfile`); `android/` the native Android app (Kotlin, Compose; `android/README.md`), which shares no code with the others and uses only `/api` through the bearer sign-in at `/api/auth/token`; `docs/` the documentation; `scripts/` the repository-level scripts (browser tests, the web image check, the nightly backup); `compose.yaml` and `.env` stay at the root and run both. Inside `backend/`, tests are grouped by area (`api`, `auth`, `budget`, `data`, `guards`, `ledger`, `mcp`, `migrations`, `people`, and `e2e` for the browser tests); a new test goes in its area. `make help` (at the root) lists the targets for both halves.
 
 ## Commands
 

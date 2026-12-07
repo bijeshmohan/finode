@@ -60,6 +60,8 @@ PUBLIC = {
     ("POST", "/api/auth/forgot"),
     ("POST", "/api/auth/reset"),
     ("POST", "/api/auth/sign-out"),
+    ("POST", "/api/auth/token"),  # a native app's sign-in: answers the session it signs into, nothing stored
+    ("POST", "/api/auth/token/refresh"),
     ("GET", "/api/oauth/consent/{authorization_id}"),  # a Supabase authorization id of the signed-in user
     ("POST", "/api/oauth/consent/{authorization_id}"),
 }

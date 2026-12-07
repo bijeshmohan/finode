@@ -452,6 +452,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token
+         * @description A native app signs in: the Supabase session to send as `Authorization: Bearer`. Same rules, messages and
+         *     rate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply.
+         */
+        post: operations["token_api_auth_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/token/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token Refresh
+         * @description A fresh session for a native app from its refresh token; 401 `code: session-ended` when it no longer works.
+         */
+        post: operations["token_refresh_api_auth_token_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backup": {
         parameters: {
             query?: never;
@@ -6407,6 +6448,39 @@ export interface components {
             /** Failing Rules */
             failing_rules: components["schemas"]["TodoRule"][];
         };
+        /**
+         * TokenPair
+         * @description The Supabase session for a native app to keep in the phone's secure storage and send as
+         *     `Authorization: Bearer <access_token>`. Supabase rotates the refresh token: keep the new one each time.
+         */
+        TokenPair: {
+            /** Access Token */
+            access_token: string;
+            /** Expires In */
+            expires_in: number;
+            /** Refresh Token */
+            refresh_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+        };
+        /** TokenRefresh */
+        TokenRefresh: {
+            /** Refresh Token */
+            refresh_token: string;
+        };
+        /**
+         * TokenSignIn
+         * @description A native app signing in: the same email and password as the finode app's sign-in.
+         */
+        TokenSignIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** TransactionBatch */
         TransactionBatch: {
             /** Transactions */
@@ -7522,6 +7596,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignUpResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_api_auth_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenSignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_refresh_api_auth_token_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRefresh"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
                 };
             };
             /** @description Validation Error */

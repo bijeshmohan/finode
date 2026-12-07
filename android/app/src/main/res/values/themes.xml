@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind Compose; the screens draw their own colours (ui/Theme.kt). -->
+    <style name="Theme.Finode" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F4F5F2</item>
+    </style>
+</resources>
