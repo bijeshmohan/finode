@@ -1,0 +1,43 @@
+name: Android
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ["android/**", "backend/tests/format_cases.json", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", "backend/tests/format_cases.json", ".github/workflows/android.yml"]
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Android unit tests and debug build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      # The runner has the Android SDK; AGP fetches any missing platform itself.
+      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
+        env:
+          # A repository variable pointing at the server, so the APK works on a phone; else the emulator's localhost.
+          ORG_GRADLE_PROJECT_finodeApiUrl: ${{ vars.FINODE_API_URL || 'http://10.0.2.2:8000' }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: finode-android-debug
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/reports/
+          if-no-files-found: ignore

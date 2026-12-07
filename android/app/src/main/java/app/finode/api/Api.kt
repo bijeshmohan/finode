@@ -1,0 +1,166 @@
+package app.finode.api
+
+import app.finode.auth.TokenStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Authenticator
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.Route
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** A refusal in the server's own words ({"detail": ...}), or a plain network failure. */
+class ApiError(message: String, val status: Int = 0, val code: String? = null) : Exception(message)
+
+/** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
+ * the server answers 401). Every call runs off the main thread. */
+class Api(baseUrl: String, private val tokens: TokenStore) {
+    private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+    private val jsonType = "application/json".toMediaType()
+
+    private val signedInState = MutableStateFlow(tokens.load() != null)
+
+    /** False once the person signs out or the refresh token stops working: the app shows its sign-in again. */
+    val signedIn: StateFlow<Boolean> = signedInState
+
+    private val plain = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+
+    private val client = plain.newBuilder()
+        .addInterceptor { chain ->
+            val pair = tokens.load()
+            val request = chain.request().newBuilder().apply {
+                if (pair != null) header("Authorization", "Bearer ${pair.accessToken}")
+            }.build()
+            chain.proceed(request)
+        }
+        .authenticator(Renew())
+        .build()
+
+    /** On a 401, renew once with the refresh token (Supabase rotates it: keep the new one) and retry. */
+    private inner class Renew : Authenticator {
+        override fun authenticate(route: Route?, response: Response): Request? {
+            if (response.priorResponse != null) return signOutLocally()
+            val sent = response.request.header("Authorization")?.removePrefix("Bearer ")
+            synchronized(this@Api) {
+                val current = tokens.load() ?: return signOutLocally()
+                // Another call may already have renewed it while this one waited.
+                if (current.accessToken != sent) return retry(response.request, current.accessToken)
+                val renewed = refresh(current.refreshToken) ?: return signOutLocally()
+                tokens.save(renewed)
+                return retry(response.request, renewed.accessToken)
+            }
+        }
+
+        private fun retry(request: Request, access: String) =
+            request.newBuilder().header("Authorization", "Bearer $access").build()
+
+        private fun refresh(refreshToken: String): TokenPair? {
+            val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refreshToken)).toRequestBody(jsonType)
+            val request = Request.Builder().url(url("/api/auth/token/refresh")).post(body).build()
+            return try {
+                plain.newCall(request).execute().use { r ->
+                    if (!r.isSuccessful) null else json.decodeFromString(TokenPair.serializer(), r.body.string())
+                }
+            } catch (_: IOException) {
+                null
+            }
+        }
+    }
+
+    private fun signOutLocally(): Request? {
+        tokens.clear()
+        signedInState.value = false
+        return null
+    }
+
+    private fun url(path: String, query: Map<String, String?> = emptyMap()): HttpUrl {
+        val builder = base.newBuilder()
+        path.trim('/').split('/').forEach { builder.addPathSegment(it) }
+        if (path.endsWith("/")) builder.addPathSegment("")
+        query.forEach { (k, v) -> if (v != null) builder.addQueryParameter(k, v) }
+        return builder.build()
+    }
+
+    private suspend fun <T> call(request: Request, http: OkHttpClient, read: KSerializer<T>): T =
+        withContext(Dispatchers.IO) {
+            val response = try {
+                http.newCall(request).execute()
+            } catch (_: IOException) {
+                throw ApiError("Can't reach finode. Check your connection and try again.")
+            }
+            response.use { r ->
+                val text = r.body.string()
+                if (!r.isSuccessful) throw refusal(r.code, text)
+                json.decodeFromString(read, text)
+            }
+        }
+
+    /** The server's message: {"detail": "..."}, {"detail": {"message", "code"}} or a 422 list of field errors. */
+    private fun refusal(status: Int, text: String): ApiError {
+        val detail = runCatching { json.parseToJsonElement(text).jsonObject["detail"] }.getOrNull()
+        return when (detail) {
+            is JsonPrimitive -> ApiError(detail.content, status)
+            is JsonObject -> ApiError(
+                detail["message"]?.jsonPrimitive?.content ?: "Something went wrong.",
+                status,
+                detail["code"]?.jsonPrimitive?.content,
+            )
+            is JsonArray -> ApiError(
+                detail.firstOrNull()?.jsonObject?.get("msg")?.jsonPrimitive?.content ?: "Please check what you entered.",
+                status,
+            )
+            else -> ApiError(if (status >= 500) "finode is having trouble. Please try again." else "Something went wrong.", status)
+        }
+    }
+
+    private suspend fun <T> get(path: String, read: KSerializer<T>, query: Map<String, String?> = emptyMap()): T =
+        call(Request.Builder().url(url(path, query)).get().build(), client, read)
+
+    private suspend fun <B, T> post(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>, http: OkHttpClient = client): T {
+        val payload = json.encodeToString(write, body).toRequestBody(jsonType)
+        return call(Request.Builder().url(url(path)).post(payload).build(), http, read)
+    }
+
+    suspend fun signIn(email: String, password: String) {
+        val pair = post("/api/auth/token", SignInBody(email.trim(), password), SignInBody.serializer(), TokenPair.serializer(), plain)
+        tokens.save(pair)
+        signedInState.value = true
+    }
+
+    fun signOut() {
+        signOutLocally()
+    }
+
+    suspend fun session(): SessionRead = get("/api/auth/session", SessionRead.serializer())
+
+    suspend fun profile(): ProfileRead = get("/api/profile/", ProfileRead.serializer())
+
+    suspend fun home(month: String? = null): HomeView = get("/api/views/home", HomeView.serializer(), mapOf("month" to month))
+
+    suspend fun transactions(month: String? = null, offset: Int = 0): TransactionsView = get(
+        "/api/views/transactions",
+        TransactionsView.serializer(),
+        mapOf("month" to month, "offset" to offset.toString()),
+    )
+
+    suspend fun entryForm(): EntryFormView = get("/api/views/entry-form", EntryFormView.serializer())
+
+    suspend fun saveEntry(form: EntryForm): EntrySaved =
+        post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
+}
