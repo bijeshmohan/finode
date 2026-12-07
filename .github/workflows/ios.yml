@@ -1,0 +1,44 @@
+name: iOS
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ["ios/**", "backend/tests/format_cases.json", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "backend/tests/format_cases.json", ".github/workflows/ios.yml"]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: iOS unit tests and simulator build
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        env:
+          # A repository variable pointing at the server; else the simulator's localhost.
+          FINODE_API_URL: ${{ vars.FINODE_API_URL || 'http://localhost:8000' }}
+      - name: Pick a simulator
+        id: sim
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d for runtime, ds in sorted(devices.items()) if "iOS" in runtime for d in ds if "iPhone" in d["name"]]
+          print(phones[-1]["udid"])')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - run: >
+          xcodebuild test -project Finode.xcodeproj -scheme Finode
+          -destination "id=${{ steps.sim.outputs.id }}"
+          CODE_SIGNING_ALLOWED=NO
+          FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"

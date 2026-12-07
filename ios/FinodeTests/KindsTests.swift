@@ -1,0 +1,63 @@
+import XCTest
+@testable import Finode
+
+final class KindsTests: XCTestCase {
+    private func group(_ title: String, _ ids: String...) -> PickGroup {
+        PickGroup(title: title, options: ids.map { PickOption(id: $0, label: $0, balance: nil) })
+    }
+
+    private lazy var groups = [
+        group("Cash", "bank"), group("Credit", "card"), group("Reserve", "fund"), group("Loan", "home-loan"),
+        group("Income", "salary", "redeemed"), group("Expenses", "food", "emi"),
+    ]
+
+    func testAnExpenseIsPaidFromAnAccountAndSpentOnACategory() {
+        XCTAssertEqual(
+            draft(.expense, amount: "30", from: "bank", to: "food", category: nil, groups),
+            .ready([EntryRow(choice: "bank", side: "credit", amount: "30"),
+                    EntryRow(choice: "food", side: "debit", amount: "30")]))
+    }
+
+    func testInterestAddedToALoanTakesNoCategory() {
+        XCTAssertEqual(
+            draft(.expense, amount: "120", from: "home-loan", to: "food", category: nil, groups),
+            .ready([EntryRow(choice: "home-loan", side: "credit", amount: "120"),
+                    EntryRow(choice: nil, side: "debit", amount: "120")]))
+    }
+
+    func testMoneyLeavingTheBudgetCarriesASpendingCategoryOnTheOutsideLine() {
+        XCTAssertEqual(crossingCategoryGroup(.transfer, from: "bank", to: "home-loan", groups), spendingGroup)
+        XCTAssertEqual(
+            draft(.transfer, amount: "500", from: "bank", to: "home-loan", category: "emi", groups),
+            .ready([EntryRow(choice: "bank", side: "credit", amount: "500"),
+                    EntryRow(choice: "home-loan", side: "debit", amount: "500", categoryId: "emi")]))
+    }
+
+    func testMoneyComingBackCarriesAnEarningCategoryOnTheOutsideLine() {
+        XCTAssertEqual(crossingCategoryGroup(.transfer, from: "fund", to: "bank", groups), earningGroup)
+        XCTAssertEqual(
+            draft(.transfer, amount: "500", from: "fund", to: "bank", category: "redeemed", groups),
+            .ready([EntryRow(choice: "fund", side: "credit", amount: "500", categoryId: "redeemed"),
+                    EntryRow(choice: "bank", side: "debit", amount: "500")]))
+    }
+
+    func testATransferInsideTheBudgetNeedsNoCategory() {
+        XCTAssertNil(crossingCategoryGroup(.transfer, from: "bank", to: "card", groups))
+    }
+
+    func testWhatIsMissingIsNamed() {
+        XCTAssertEqual(draft(.expense, amount: "0.00", from: "bank", to: "food", category: nil, groups),
+                       .missing("Enter an amount"))
+        XCTAssertEqual(draft(.transfer, amount: "5", from: "bank", to: "fund", category: nil, groups),
+                       .missing("Say what it was for"))
+    }
+
+    func testTheRowsAreSentInTheServersWords() throws {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.outputFormatting = .sortedKeys
+        let json = String(data: try encoder.encode(EntryRow(choice: nil, side: "debit", amount: "5", categoryId: "x")),
+                          encoding: .utf8)
+        XCTAssertEqual(json, #"{"amount":"5","category_id":"x","side":"debit"}"#)
+    }
+}
