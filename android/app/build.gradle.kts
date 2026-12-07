@@ -8,7 +8,10 @@ val apiUrl = providers.gradleProperty("finodeApiUrl").get()
 
 android {
     namespace = "app.finode"
-    compileSdk = 37
+    // Compose (BOM 2026.12.00) needs API 37.1 to compile against.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // The id the store knows the app by: it can never change once the app is published.
