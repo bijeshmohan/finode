@@ -39,7 +39,7 @@ struct HomeScreen: View {
     private func content(_ view: HomeView, _ rows: [TransactionRow]) -> some View {
         List {
             Section {
-                Glance(view: view, books: books)
+                GlanceCard(view: view, books: books)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             } header: {
@@ -64,7 +64,7 @@ struct HomeScreen: View {
     }
 }
 
-private struct Glance: View {
+private struct GlanceCard: View {
     let view: HomeView
     let books: Books
 
