@@ -1,12 +1,12 @@
 // A list of transactions in day sections, newest first. How each row names itself is
 // the server's (services/transaction_rows.py); several opening balances on one day fold into one quiet row.
 import { useToday } from "../../app/session";
-import { useGrouping } from "../../app/currency";
+import { useGrouping, useSignedMoney } from "../../app/currency";
 import { Icon } from "../../components/Icon";
 import { Row as ListRow } from "../../components/Row";
 import { RowLine } from "../../components/RowLine";
 import { friendlyDate } from "../../lib/dates";
-import { formatMoney } from "../../lib/money";
+import { formatMoney, type Sign } from "../../lib/money";
 import type { DayTotal, Row } from "./queries";
 import { RelatedPill } from "./RelatedPill";
 import styles from "./TransactionList.module.css";
@@ -18,8 +18,11 @@ interface ListProps {
   onOpen: (id: string) => void;
 }
 
+/** Spending goes out ("−"), earning comes in ("+"); a move between one's own accounts is neither. */
+export const KIND_SIGN: Readonly<Record<Row["kind"], Sign>> = { expense: "−", income: "+", transfer: "" };
+
 function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: string) => void }) {
-  const grouping = useGrouping();
+  const money = useSignedMoney();
   return (
     <li className={row.is_system ? styles.system : undefined}>
       <ListRow
@@ -31,7 +34,7 @@ function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: s
           </span>
         }
         detail={<RowLine line={row.line} />}
-        figure={formatMoney(row.amount, grouping)}
+        figure={money(row.amount, KIND_SIGN[row.kind])}
         figureTone={row.kind === "income" ? "in" : "plain"}
         onClick={() => {
           onOpen(row.id);

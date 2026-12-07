@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { Row } from "./Row";
 
 describe("Row", () => {
-  it("shows money in green with a plus", () => {
-    render(<Row title="Salary" figure="50,000.00" figureTone="in" />);
-    const figure = screen.getByText("+50,000.00");
+  it("shows money in green", () => {
+    render(<Row title="Salary" figure="+₹50,000.00" figureTone="in" />);
+    const figure = screen.getByText("+₹50,000.00");
     expect(figure.className).toMatch(/in/);
   });
 
@@ -65,8 +65,8 @@ describe("Row", () => {
     expect(container.querySelector("svg")).toBeNull();
   });
 
-  it("leaves the + to a figure that draws its own", () => {
-    render(<Row title="Refund" figure={<span>+4.00</span>} figureTone="in" signInFigure />);
-    expect(screen.getByText("+4.00").parentElement).toHaveTextContent(/^\+4\.00$/);
+  it("adds no sign of its own: the figure comes signed", () => {
+    render(<Row title="Refund" figure={<span>+₹4.00</span>} figureTone="in" />);
+    expect(screen.getByText("+₹4.00").parentElement).toHaveTextContent(/^\+₹4\.00$/);
   });
 });

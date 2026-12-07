@@ -72,6 +72,8 @@ class UpcomingRead(BaseModel):
     line: list[LinePartRead]
     amount: Decimal
     income: bool
+    # Spending ("−"), earning ("+") or a move between accounts (no sign).
+    kind: Kind
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
 
@@ -277,6 +279,8 @@ class AccountCard(BaseModel):
     id: UUID
     name: str
     balance: Decimal
+    # A card's or a loan's balance is what is owed: shown with "−".
+    owed: bool
     closed: bool
     pinned: bool
     note: CardNoteRead | None
@@ -322,8 +326,8 @@ class RegisterRowRead(BaseModel):
     amount: Decimal
     # Money coming in: green, with "+".
     inflow: bool
-    # A category's line that went the other way: "−".
-    negative: bool
+    # Money going out: "−".
+    outflow: bool
     # The account's running balance (none on a category's page).
     balance: Decimal | None
     # The icon the row leads with; none on a category's page (its header shows it once).
@@ -544,6 +548,8 @@ class ComingRowRead(BaseModel):
     line: list[LinePartRead]
     amount: Decimal
     income: bool
+    # Spending ("−"), earning ("+") or a move between accounts (no sign).
+    kind: Kind
     # A rule's occurrence (not recorded yet) or an entry dated ahead: one of the two.
     recurring_id: UUID | None
     transaction_id: UUID | None

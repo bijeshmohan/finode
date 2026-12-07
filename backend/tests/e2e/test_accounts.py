@@ -362,14 +362,11 @@ def test_a_new_account_without_a_kind_is_told_to_choose_one(signed_in_page: Page
 
 
 # The gap between a figure's "+" and its amount, in px: the "+" text node's right edge to the amount's left edge.
-PLUS_GAP = """row => {
+SIGNED_TEXT = """row => {
   const figure = row.querySelector('[class*=figure]');
   const walker = document.createTreeWalker(figure, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
-  const plus = nodes.findIndex(n => n.textContent.trim() === '+');
-  const rect = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
-  return rect(nodes[plus + 1]).left - rect(nodes[plus]).right;
+  while (walker.nextNode()) if (walker.currentNode.textContent.includes('+')) return walker.currentNode.textContent.trim();
+  return null;
 }"""
 
 
@@ -385,8 +382,9 @@ def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_
     )
     page.goto(f"/accounts/{books['checking']['id']}")
     row = page.get_by_role("button", name=re.compile("Refund"))
-    expect(row).to_contain_text("+4.00")
-    assert row.evaluate(PLUS_GAP) < 2, "the + sits right beside the amount"
+    expect(row).to_contain_text("4.00")
+    # The sign, the currency and the digits are one piece of text, so the "+" cannot drift from the amount.
+    assert re.fullmatch(r"\+\D*4\.00", row.evaluate(SIGNED_TEXT) or ""), "the + sits right beside the amount"
 
 
 def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page: Page, api: Api, books):

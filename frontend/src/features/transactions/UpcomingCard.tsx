@@ -1,10 +1,11 @@
 // Entries dated ahead, in one card: closed, a line with what they come to; open, the list
 // with the date down the left. A row opens the entry's details.
-import { useGrouping } from "../../app/currency";
+import { useGrouping, useSignedMoney } from "../../app/currency";
 import { Icon } from "../../components/Icon";
 import { RowLine } from "../../components/RowLine";
 import { formatMoney } from "../../lib/money";
 import type { TransactionsView } from "./queries";
+import { KIND_SIGN } from "./TransactionList";
 import styles from "./TransactionsPage.module.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -18,6 +19,7 @@ interface CardProps {
 
 export function UpcomingCard({ items, total, open, onOpen }: CardProps) {
   const grouping = useGrouping();
+  const money = useSignedMoney();
   return (
     <details className={styles.upcoming} open={open}>
       <summary>
@@ -51,10 +53,7 @@ export function UpcomingCard({ items, total, open, onOpen }: CardProps) {
                     <RowLine line={it.line} />
                   </span>
                 </span>
-                <span className={it.income ? styles.income : undefined}>
-                  {it.income ? "+" : ""}
-                  {formatMoney(it.amount, grouping)}
-                </span>
+                <span className={it.income ? styles.income : undefined}>{money(it.amount, KIND_SIGN[it.kind])}</span>
               </button>
             </li>
           );

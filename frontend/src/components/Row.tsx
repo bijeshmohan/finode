@@ -1,5 +1,6 @@
 // The shared list row: a name, a quiet second line, a figure at the right.
-// Green and "+" only for money in; red only for a real negative; everything else is plain ink.
+// Green only for money in; red only for a real negative; everything else is plain ink. The figure comes signed
+// (+₹1,200.00, −₹500.00: lib/money.signedMoney).
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -14,24 +15,13 @@ interface RowProps {
   detail?: ReactNode;
   figure?: ReactNode;
   figureTone?: FigureTone;
-  /** The figure draws its own "+" (one with a second line under the amount puts it on the amount, not beside both). */
-  signInFigure?: boolean;
   to?: string;
   onClick?: () => void;
   /** The icon the row leads with (a category's, or the server's mark for the entry), quiet, before the name. */
   icon?: string | undefined;
 }
 
-export function Row({
-  title,
-  detail,
-  figure,
-  figureTone = "plain",
-  signInFigure = false,
-  to,
-  onClick,
-  icon,
-}: RowProps) {
+export function Row({ title, detail, figure, figureTone = "plain", to, onClick, icon }: RowProps) {
   const toneClass = figureTone === "plain" ? "" : styles[figureTone];
   const content = (
     <>
@@ -40,12 +30,7 @@ export function Row({
         <span className={styles.title}>{title}</span>
         {detail !== undefined && <span className={styles.sub}>{detail}</span>}
       </span>
-      {figure !== undefined && (
-        <span className={`${styles.figure} ${toneClass}`.trim()}>
-          {figureTone === "in" && !signInFigure ? "+" : ""}
-          {figure}
-        </span>
-      )}
+      {figure !== undefined && <span className={`${styles.figure} ${toneClass}`.trim()}>{figure}</span>}
     </>
   );
   if (to !== undefined)

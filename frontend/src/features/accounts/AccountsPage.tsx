@@ -1,4 +1,4 @@
-// The Accounts page: net worth as its figure (every account at what was paid, people's included; the "i" shows the
+// The Accounts page (every amount signed, +₹ held and −₹ owed: the owner's choice, 2026-12-07): net worth as its figure (every account at what was paid, people's included; the "i" shows the
 // sum), then the pinned accounts, then a list per type (Cash, Credit, Reserve, Loan, in the person's order), each
 // under its heading with its total. Closed accounts wait
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
@@ -6,21 +6,21 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { useGrouping } from "../../app/currency";
+import { useSignedMoney } from "../../app/currency";
 import { CalcButton, CalcPanel } from "../../components/CalcInfo";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
-import { formatMoney } from "../../lib/money";
+import { signOf } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
-import { AccountRows } from "./AccountRows";
+import { AccountRows, owedSign } from "./AccountRows";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import { useAccounts } from "./queries";
 
 export function AccountsPage() {
-  const grouping = useGrouping();
+  const money = useSignedMoney();
   const view = useAccounts();
   const [showClosed, setShowClosed] = useState(false);
   const [explaining, setExplaining] = useState(false);
@@ -48,13 +48,13 @@ export function AccountsPage() {
               </div>
             </div>
             <span className={look.figure} data-testid="net-worth">
-              <Figure value={page.net_worth} />
+              <Figure value={page.net_worth} sign={signOf(page.net_worth)} />
             </span>
             <span className={look.heroNote}>
               <span>
-                {formatMoney(page.in_accounts, grouping)} in your accounts
+                {money(page.in_accounts, signOf(page.in_accounts))} in your accounts
                 {!sameAmount(page.owed_on_cards, "0") &&
-                  ` · ${formatMoney(page.owed_on_cards, grouping)} owed on cards`}
+                  ` · ${money(page.owed_on_cards, owedSign(page.owed_on_cards, true))} on cards`}
               </span>
             </span>
             {explaining && (
@@ -84,8 +84,7 @@ export function AccountsPage() {
                 <div className={styles.kindHead}>
                   <h2>{k.name}</h2>
                   <p className={styles.kindTotal}>
-                    <span>{formatMoney(k.total, grouping)}</span>
-                    {k.owed && <small>owed</small>}
+                    <span>{money(k.total, owedSign(k.total, k.owed))}</span>
                   </p>
                 </div>
                 <AccountRows cards={k.cards.filter((c) => showClosed || !c.closed)} />

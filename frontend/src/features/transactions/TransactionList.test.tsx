@@ -23,7 +23,7 @@ describe("TransactionList", () => {
     expect(days.map((d) => d.textContent)).toEqual(["TodaySpent 50.50", "Yesterday"]);
   });
 
-  it("shows money in with a plus and spending plain", async () => {
+  it("shows money in with a plus and spending with a minus", async () => {
     renderInApp(
       <TransactionList
         rows={[
@@ -43,7 +43,7 @@ describe("TransactionList", () => {
       />,
     );
     expect(await screen.findByText("+50,000.00")).toBeInTheDocument();
-    expect(screen.getByText("900.00")).toBeInTheDocument();
+    expect(screen.getByText("−900.00")).toBeInTheDocument();
   });
 
   it("folds several opening balances of one day into one row", async () => {

@@ -12,7 +12,7 @@ from ..schemas.coming_up import ComingUpItem, ComingUpRead
 from .account import AccountService
 from .category import CategoryService
 from .coming_up import ComingUpService
-from .transaction_rows import AccountIndex, LinePart, row_line
+from .transaction_rows import AccountIndex, LinePart, RowKind, row_line
 
 
 @dataclass
@@ -22,6 +22,8 @@ class ComingRow:
     line: list[LinePart]
     # The icon the row leads with (services/row_icon.py).
     icon: str = "arrow-left-right"
+    # Spending, earning or a move between accounts: the figure's sign ("−", "+", none).
+    kind: RowKind = "transfer"
 
 
 @dataclass
@@ -46,7 +48,15 @@ def coming_days(
 
     def row(item: ComingUpItem) -> ComingRow:
         unnamed, line = row_line(index, list(item.debits), list(item.credits), payee=bool(item.payee))
+        kind: RowKind = (
+            "expense"
+            if any(index.roots.get(d.account_id) == "Expenses" for d in item.debits)
+            else "income"
+            if item.income
+            else "transfer"
+        )
         return ComingRow(
+            kind=kind,
             item=item,
             title=item.payee or unnamed,
             line=line,

@@ -132,7 +132,7 @@ def test_a_closed_category_starts_no_entry(client, books):
 def test_an_entry_on_a_category_page(client, books):
     entry(client, books["rent"], books["bank"], "600", THIS_MONTH)
     [row] = view(client, f"/api/views/categories/{books['rent']['id']}")["entries"]
-    assert (row["amount"], row["inflow"], row["negative"], row["balance"]) == ("600.00", False, False, None)
+    assert (row["amount"], row["inflow"], row["outflow"], row["balance"]) == ("600.00", False, True, None)
 
 
 def test_a_bad_month_is_this_month_and_a_stranger_is_not_found(client, books):
@@ -198,3 +198,13 @@ def test_a_category_that_was_spent_in_can_be_deleted_without_emptying_it_first(c
     assert client.post(f"/api/accounts/{books['bank']['id']}/close").status_code == 400, (
         "an account holding money is not"
     )
+
+
+def test_on_a_category_page_spending_goes_out_and_a_refund_comes_in(client, books):
+    entry(client, books["rent"], books["bank"], "600", THIS_MONTH)
+    entry(client, books["bank"], books["rent"], "100", THIS_MONTH)
+    rows = view(client, f"/api/views/categories/{books['rent']['id']}")["entries"]
+    assert sorted((r["amount"], r["inflow"], r["outflow"]) for r in rows) == [
+        ("100.00", True, False),
+        ("600.00", False, True),
+    ]

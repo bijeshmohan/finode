@@ -35,3 +35,20 @@ export function withCurrency(text: string, code: string | null): string {
   const symbol = SYMBOLS[code];
   return symbol === undefined ? `${text} ${code}` : `${symbol}${text}`;
 }
+
+/** Which way an amount goes: "+" in, "−" out, none for a move that is neither (or a zero). */
+export type Sign = "+" | "−" | "";
+
+/** The sign a balance shows by its own value: "+" above zero, "−" below, none at zero. */
+export function signOf(value: string): Sign {
+  const text = formatMoney(value, "western");
+  if (!/[1-9]/.test(text)) return "";
+  return text.startsWith(MINUS) ? MINUS : "+";
+}
+
+/** An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD): the digits are the
+ * amount's size, the sign says which way it went (the owner's choice, 2026-12-07). */
+export function signedMoney(value: string, grouping: Grouping, code: string | null, sign: Sign): string {
+  const text = formatMoney(value, grouping);
+  return sign + withCurrency(text.startsWith(MINUS) ? text.slice(MINUS.length) : text, code);
+}
