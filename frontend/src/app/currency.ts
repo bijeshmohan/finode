@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { data } from "../api/client";
 import { useApi } from "../api/context";
 import { type Grouping, groupingFor } from "../lib/amount";
+import { type Sign, signedMoney } from "../lib/money";
 
 export function useProfile() {
   const api = useApi();
@@ -39,4 +40,11 @@ export function useCurrencies() {
 export function useSymbol(): string {
   const code = useCurrency();
   return code === "INR" ? "₹" : (code ?? "");
+}
+
+/** Writes an amount with its sign before the currency, in the person's currency (lib/money.signedMoney). */
+export function useSignedMoney(): (value: string, sign: Sign) => string {
+  const code = useCurrency();
+  const grouping = groupingFor(code);
+  return (value, sign) => signedMoney(value, grouping, code, sign);
 }

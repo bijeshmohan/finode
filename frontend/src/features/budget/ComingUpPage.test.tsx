@@ -27,6 +27,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
             ],
             amount: "1500.00",
             income: false,
+            kind: "expense",
             icon: "tag",
             recurring_id: RULE,
             transaction_id: null,
@@ -39,6 +40,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
             ],
             amount: "100.00",
             income: false,
+            kind: "expense",
             icon: "tag",
             recurring_id: null,
             transaction_id: ENTRY,
@@ -57,6 +59,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
             ],
             amount: "500.00",
             income: true,
+            kind: "income",
             icon: "tag",
             recurring_id: null,
             transaction_id: PAY,
@@ -106,7 +109,8 @@ describe("Coming up", () => {
     const later = screen.getByText("Fri, 20 Nov").closest("section");
     if (!later) throw new Error("no day");
     const pay = within(later).getByRole("link", { name: /Work/ });
-    expect(pay).toHaveTextContent("+500.00");
+    expect(pay).toHaveTextContent("+₹500.00");
+    expect(rule).toHaveTextContent("−₹1,500.00");
     expect(pay).toHaveTextContent("Bank · Salary");
   });
 

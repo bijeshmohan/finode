@@ -29,12 +29,12 @@ describe("the Accounts page", () => {
     const banks = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cash", "Credit"]);
     expect(within(banks).queryByText(/\d accounts?$/)).not.toBeInTheDocument(); // the list shows how many
-    expect(within(banks).getAllByText("5,000.00")).toHaveLength(2); // the total, and HDFC's row
+    expect(within(banks).getAllByText("+5,000.00")).toHaveLength(2); // the total, and HDFC's row, signed
     expect(within(banks).queryByRole("link", { name: "Cash" })).not.toBeInTheDocument(); // no type pages
     expect(within(banks).getByRole("link", { name: /HDFC/ })).toHaveAttribute("href", `/accounts/${ids.hdfc}`);
     expect(within(banks).queryByRole("link", { name: /^Add/ })).not.toBeInTheDocument();
     const cards = sectionOf(screen.getByRole("heading", { name: "Credit" }));
-    expect(within(cards).getByText("owed")).toBeInTheDocument();
+    expect(within(cards).getAllByText("−300.00")).toHaveLength(2); // what is owed carries a minus
     expect(within(cards).getByText("Bill due 20 Nov")).toBeInTheDocument();
   });
 
@@ -42,7 +42,7 @@ describe("the Accounts page", () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const banks = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     const hdfc = within(banks).getByRole("link", { name: /HDFC/ });
-    expect(hdfc).toHaveTextContent("HDFC5,000.00");
+    expect(hdfc).toHaveTextContent("HDFC+5,000.00");
   });
 
   it("closed accounts show only after Load more", async () => {
@@ -101,8 +101,8 @@ describe("the Accounts page", () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const hero = await screen.findByTestId("accounts-hero");
     expect(hero).toHaveTextContent("Net worth");
-    expect(screen.getByTestId("net-worth")).toHaveTextContent("54,700.00");
-    expect(hero).toHaveTextContent("5,000.00 in your accounts · 300.00 owed on cards");
+    expect(screen.getByTestId("net-worth")).toHaveTextContent(/^\+54,700\.00$/);
+    expect(hero).toHaveTextContent("+5,000.00 in your accounts · −300.00 on cards");
   });
 
   it("shows the sum behind net worth, leaving out what is empty", async () => {

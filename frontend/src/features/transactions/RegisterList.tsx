@@ -1,6 +1,6 @@
 // The entries on an account's or a category's own page, by day, newest first. How each row reads is the server's (services/transaction_rows.RegisterRow): green and "+" for
-// money coming in, "−" for a category's line that went the other way, the running balance small beneath on an account.
-import { useGrouping } from "../../app/currency";
+// money coming in, "−" for money going out, the running balance small beneath on an account.
+import { useGrouping, useSignedMoney } from "../../app/currency";
 import { useToday } from "../../app/session";
 import type { components } from "../../api/schema";
 import { Row } from "../../components/Row";
@@ -20,6 +20,7 @@ interface RegisterProps {
 export function RegisterList({ rows, onOpen }: RegisterProps) {
   const today = useToday();
   const grouping = useGrouping();
+  const money = useSignedMoney();
   const byDay = new Map<string, RegisterRow[]>();
   for (const row of rows) byDay.set(row.date, [...(byDay.get(row.date) ?? []), row]);
   const ordered = [...byDay.entries()].sort(([a], [b]) => (a < b ? 1 : -1));
@@ -44,16 +45,11 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
                   detail={row.sub}
                   figure={
                     <span className={styles.amount}>
-                      <span>
-                        {row.inflow ? "+" : ""}
-                        {row.negative ? "−" : ""}
-                        {formatMoney(row.amount, grouping)}
-                      </span>
+                      <span>{money(row.amount, row.inflow ? "+" : row.outflow ? "−" : "")}</span>
                       {row.balance !== null && <small>{formatMoney(row.balance, grouping)}</small>}
                     </span>
                   }
                   figureTone={row.inflow ? "in" : "plain"}
-                  signInFigure
                   onClick={() => {
                     onOpen(row.id);
                   }}

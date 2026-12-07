@@ -2,11 +2,11 @@
 // balance at the right) in one tile, ending in a line to add another. Which quiet line is the server's (a bill, no
 // entries yet, none for a month); only its wording is here. Nothing scrolls sideways.
 
-import { useGrouping } from "../../app/currency";
+import { useSignedMoney } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Row } from "../../components/Row";
 import { shortDate } from "../../lib/dates";
-import { formatMoney } from "../../lib/money";
+import { signOf } from "../../lib/money";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import type { AccountCardData } from "./queries";
@@ -18,8 +18,16 @@ function noteText(note: NonNullable<AccountCardData["note"]>, today: string): st
   return `No entry since ${note.on ? shortDate(note.on, today) : ""}`;
 }
 
+/** A balance signed as it stands for the person: what an account holds is "+", what a card or a loan owes is "−" (and
+ * either the other way when it has gone past zero). */
+export function owedSign(balance: string, owed: boolean) {
+  const sign = signOf(balance);
+  if (!owed || sign === "") return sign;
+  return sign === "+" ? "−" : "+";
+}
+
 function AccountRow({ card }: { card: AccountCardData }) {
-  const grouping = useGrouping();
+  const money = useSignedMoney();
   const today = useToday();
   const note = card.closed ? null : card.note;
   const due = note !== null && (note.kind === "due" || note.kind === "overdue") && note.soon;
@@ -39,7 +47,7 @@ function AccountRow({ card }: { card: AccountCardData }) {
         </>
       }
       detail={note ? <span className={due ? styles.due : undefined}>{noteText(note, today)}</span> : undefined}
-      figure={formatMoney(card.balance, grouping)}
+      figure={money(card.balance, owedSign(card.balance, card.owed))}
     />
   );
 }

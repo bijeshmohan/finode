@@ -56,6 +56,10 @@
               }
             ]
           },
+          "owed": {
+            "title": "Owed",
+            "type": "boolean"
+          },
           "pinned": {
             "title": "Pinned",
             "type": "boolean"
@@ -65,6 +69,7 @@
           "id",
           "name",
           "balance",
+          "owed",
           "closed",
           "pinned",
           "note",
@@ -2903,6 +2908,15 @@
             "title": "Income",
             "type": "boolean"
           },
+          "kind": {
+            "enum": [
+              "expense",
+              "income",
+              "transfer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "line": {
             "items": {
               "$ref": "#/components/schemas/LinePartRead"
@@ -2944,6 +2958,7 @@
           "line",
           "amount",
           "income",
+          "kind",
           "recurring_id",
           "transaction_id",
           "icon"
@@ -8185,8 +8200,8 @@
             "title": "Inflow",
             "type": "boolean"
           },
-          "negative": {
-            "title": "Negative",
+          "outflow": {
+            "title": "Outflow",
             "type": "boolean"
           },
           "related": {
@@ -8216,7 +8231,7 @@
           "related",
           "amount",
           "inflow",
-          "negative",
+          "outflow",
           "balance"
         ],
         "title": "RegisterRowRead",
@@ -10885,6 +10900,15 @@
             "title": "Income",
             "type": "boolean"
           },
+          "kind": {
+            "enum": [
+              "expense",
+              "income",
+              "transfer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "line": {
             "items": {
               "$ref": "#/components/schemas/LinePartRead"
@@ -10904,6 +10928,7 @@
           "line",
           "amount",
           "income",
+          "kind",
           "icon"
         ],
         "title": "UpcomingRead",

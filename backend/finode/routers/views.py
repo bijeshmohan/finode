@@ -226,6 +226,7 @@ def transactions_view(
                 line=parts_read(u.line),
                 amount=u.amount,
                 income=u.income,
+                kind=u.kind,
                 icon=u.icon,
             )
             for u in found.upcoming
@@ -489,6 +490,7 @@ def _card(node: Node, notes: dict[UUID, CardNote]) -> AccountCard:
         id=account.id,
         name=account.name,
         balance=account.balance,
+        owed=TYPE_ROOTS.get(account.type or "") == "Liabilities",
         closed=account.closed_on is not None,
         pinned=account.pinned,
         note=_note(notes.get(account.id)),
@@ -580,6 +582,7 @@ def account_view(
                 line=parts_read(u.line),
                 amount=u.amount,
                 income=u.income,
+                kind=u.kind,
                 icon=u.icon,
             )
             for u in page.upcoming
@@ -805,6 +808,7 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
                         line=parts_read(r.line),
                         amount=r.item.amount,
                         income=r.item.income,
+                        kind=r.kind,
                         recurring_id=r.item.recurring_id,
                         transaction_id=r.item.transaction_id,
                         icon=r.icon,

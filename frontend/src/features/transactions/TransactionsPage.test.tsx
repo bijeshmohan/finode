@@ -91,6 +91,7 @@ describe("the Transactions page", () => {
               line: [{ text: "Bank", joint: "", icon: "landmark" }],
               amount: "900.00",
               income: false,
+              kind: "expense",
               icon: "tag",
             },
             {
@@ -100,6 +101,7 @@ describe("the Transactions page", () => {
               line: [{ text: "Card", joint: "", icon: "credit-card" }],
               amount: "50.00",
               income: false,
+              kind: "expense",
               icon: "tag",
             },
           ],

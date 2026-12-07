@@ -63,6 +63,8 @@ class UpcomingItem:
     amount: Decimal
     income: bool = False
     icon: str = "arrow-left-right"
+    # Spending, earning or a move between accounts: the figure's sign ("−", "+", none).
+    kind: RowKind = "transfer"
 
 
 @dataclass
@@ -311,7 +313,7 @@ def upcoming_items(ahead: Iterable[TransactionRead], index: AccountIndex) -> lis
     items = []
     for t in sorted(ahead, key=lambda t: (t.date, t.created)):
         r = to_row(t, index)
-        items.append(UpcomingItem(t.id, t.date, r.title, r.line, r.amount, r.kind == "income", r.icon))
+        items.append(UpcomingItem(t.id, t.date, r.title, r.line, r.amount, r.kind == "income", r.icon, r.kind))
     return items
 
 
@@ -556,8 +558,8 @@ def transaction_details(
 @dataclass
 class RegisterRow:
     """One entry on an account's or a category's own page: what it is called, the quiet line under it and the figure. `inflow` is money
-    coming in (green, "+"); `negative` a category's line that went the other way ("−"); `balance` the account's running
-    balance (none on a category's page)."""
+    coming in (green, "+"); `outflow` money going out ("−"); `balance` the account's running balance (none on a category's
+    page)."""
 
     id: UUID
     date: Date
@@ -566,7 +568,7 @@ class RegisterRow:
     related: RelatedRef | None
     amount: Decimal
     inflow: bool
-    negative: bool
+    outflow: bool
     balance: Decimal | None
     # The icon the row leads with; none on a category's page (its header shows it once).
     icon: str | None = None
@@ -595,14 +597,15 @@ def account_register_row(entry: RegisterEntry, root_name: str) -> RegisterRow:
         related=entry.related,
         amount=abs(entry.change),
         inflow=is_inflow(root_name, entry.change),
-        negative=False,
+        outflow=not is_inflow(root_name, entry.change),
         balance=entry.balance,
         icon=entry.icon,
     )
 
 
 def category_register_row(entry: RegisterEntry, earning: bool) -> RegisterRow:
-    """An entry on a category's page: earnings in green with "+", a line that went the other way with "−"."""
+    """An entry on a category's page, signed as the money went: what was earned (or a refund of spending) came in, green
+    with "+"; what was spent (or an earning given back) went out, with "−"."""
     counter = ", ".join(entry.counter_accounts)
     sub = (counter if entry.payee else "") + (" · " if entry.payee and entry.comment else "") + (entry.comment or "")
     return RegisterRow(
@@ -612,7 +615,7 @@ def category_register_row(entry: RegisterEntry, earning: bool) -> RegisterRow:
         sub=sub,
         related=entry.related,
         amount=abs(entry.change),
-        inflow=earning and entry.change > 0,
-        negative=entry.change < 0,
+        inflow=(entry.change > 0) == earning,
+        outflow=(entry.change > 0) != earning,
         balance=None,
     )

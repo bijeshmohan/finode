@@ -2755,6 +2755,8 @@ export interface components {
             /** Name */
             name: string;
             note: components["schemas"]["CardNoteRead"] | null;
+            /** Owed */
+            owed: boolean;
             /** Pinned */
             pinned: boolean;
         };
@@ -3790,6 +3792,11 @@ export interface components {
             icon: string;
             /** Income */
             income: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "transfer";
             /** Line */
             line: components["schemas"]["LinePartRead"][];
             /** Recurring Id */
@@ -5732,8 +5739,8 @@ export interface components {
             id: string;
             /** Inflow */
             inflow: boolean;
-            /** Negative */
-            negative: boolean;
+            /** Outflow */
+            outflow: boolean;
             related: components["schemas"]["RelatedRef"] | null;
             /** Sub */
             sub: string;
@@ -6717,6 +6724,11 @@ export interface components {
             id: string;
             /** Income */
             income: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "transfer";
             /** Line */
             line: components["schemas"]["LinePartRead"][];
             /** Title */
