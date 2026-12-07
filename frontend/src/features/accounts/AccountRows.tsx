@@ -2,9 +2,9 @@
 // balance at the right) in one tile, ending in a line to add another. Which quiet line is the server's (a bill, no
 // entries yet, none for a month); only its wording is here. Nothing scrolls sideways.
 
-import { useSignedMoney } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Row } from "../../components/Row";
+import { SignedAmount } from "../../components/SignedAmount";
 import { shortDate } from "../../lib/dates";
 import { signOf } from "../../lib/money";
 import look from "../../components/Page.module.css";
@@ -27,7 +27,6 @@ export function owedSign(balance: string, owed: boolean) {
 }
 
 function AccountRow({ card }: { card: AccountCardData }) {
-  const money = useSignedMoney();
   const today = useToday();
   const note = card.closed ? null : card.note;
   const due = note !== null && (note.kind === "due" || note.kind === "overdue") && note.soon;
@@ -47,7 +46,7 @@ function AccountRow({ card }: { card: AccountCardData }) {
         </>
       }
       detail={note ? <span className={due ? styles.due : undefined}>{noteText(note, today)}</span> : undefined}
-      figure={money(card.balance, owedSign(card.balance, card.owed))}
+      figure={<SignedAmount value={card.balance} sign={owedSign(card.balance, card.owed)} />}
     />
   );
 }
