@@ -1,0 +1,135 @@
+import Foundation
+
+// Amounts in the app's words, worked on the string so no digit is lost to floating point. The cases live in
+// backend/tests/format_cases.json; the server, the web app and the Android app answer them the same way.
+
+let minus = "\u{2212}" // a true minus sign lines up with "+" and reads better than a hyphen
+
+private let symbols = ["INR": "₹"]
+
+enum Grouping { case indian, western }
+
+/// Lakhs and crores for rupees; thousands for everything else.
+func grouping(for currency: String?) -> Grouping { currency == "INR" ? .indian : .western }
+
+func groupDigits(_ whole: String, _ grouping: Grouping) -> String {
+    guard whole.count > 3 else { return whole }
+    var head = Array(whole.dropLast(3))
+    let last = String(whole.suffix(3))
+    let size = grouping == .indian ? 2 : 3
+    var parts: [String] = []
+    while !head.isEmpty {
+        let take = min(size, head.count)
+        parts.insert(String(head.suffix(take)), at: 0)
+        head.removeLast(take)
+    }
+    return (parts + [last]).joined(separator: ",")
+}
+
+private func isDigits(_ s: Substring) -> Bool { s.allSatisfy { $0 >= "0" && $0 <= "9" } }
+
+/// A decimal as plain digits: "1E-7" is "0.0000001", "+5" is "5". Nil for anything that is not a decimal number.
+func plainDecimal(_ text: String) -> String? {
+    var rest = Substring(text)
+    var negative = false
+    if let first = rest.first, first == "+" || first == "-" {
+        negative = first == "-"
+        rest = rest.dropFirst()
+    }
+    var exponent = 0
+    if let e = rest.firstIndex(where: { $0 == "e" || $0 == "E" }) {
+        var exp = rest[rest.index(after: e)...]
+        var expNegative = false
+        if let sign = exp.first, sign == "+" || sign == "-" {
+            expNegative = sign == "-"
+            exp = exp.dropFirst()
+        }
+        guard !exp.isEmpty, isDigits(exp), let value = Int(exp) else { return nil }
+        exponent = expNegative ? -value : value
+        rest = rest[..<e]
+    }
+    let pieces = rest.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+    let whole = pieces.first ?? ""
+    let fraction = pieces.count > 1 ? pieces[1] : ""
+    guard isDigits(whole), isDigits(fraction), !(whole.isEmpty && fraction.isEmpty) else { return nil }
+    let digits = String(whole) + String(fraction)
+    let point = whole.count + exponent
+    let padded = point < 0
+        ? String(repeating: "0", count: -point) + digits
+        : digits + String(repeating: "0", count: max(0, point - digits.count))
+    let at = max(point, 0)
+    let integer = String(padded.prefix(at))
+    return (negative ? "-" : "") + (integer.isEmpty ? "0" : integer) + "." + String(padded.dropFirst(at))
+}
+
+/// Grouped digits and at least two decimals; padding zeros beyond two are dropped (100.00000000 is 100.00,
+/// 0.01250000 is 0.0125). A value that is not a decimal number comes back as it is.
+func formatMoney(_ value: String, _ grouping: Grouping) -> String {
+    guard let plain = plainDecimal(value.trimmingCharacters(in: .whitespaces)) else { return value }
+    let negative = plain.hasPrefix("-")
+    let body = negative ? String(plain.dropFirst()) : plain
+    let parts = body.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+    var whole = String(parts[0])
+    while whole.count > 1 && whole.hasPrefix("0") { whole.removeFirst() }
+    if whole.isEmpty { whole = "0" }
+    var decimals = parts.count > 1 ? String(parts[1]) : ""
+    while decimals.hasSuffix("0") { decimals.removeLast() }
+    while decimals.count < 2 { decimals += "0" }
+    return (negative ? minus : "") + groupDigits(whole, grouping) + "." + decimals
+}
+
+/// The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after.
+func withCurrency(_ text: String, _ code: String?) -> String {
+    guard let code else { return text }
+    guard let symbol = symbols[code] else { return "\(text) \(code)" }
+    return symbol + text
+}
+
+/// Which way an amount goes: "+" in, "−" out, none for a move that is neither.
+enum Sign: String {
+    case incoming = "+"
+    case outgoing = "\u{2212}"
+    case none = ""
+}
+
+/// The sign of an entry by its kind: spending goes out, income comes in, a transfer is neither (the owner's choice,
+/// 2026-12-07: the sign stands before the currency).
+func sign(ofKind kind: String) -> Sign {
+    switch kind {
+    case "expense": return .outgoing
+    case "income": return .incoming
+    default: return .none
+    }
+}
+
+/// An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD).
+func signedMoney(_ value: String, _ grouping: Grouping, _ code: String?, _ sign: Sign) -> String {
+    var text = formatMoney(value, grouping)
+    if text.hasPrefix(minus) { text.removeFirst() }
+    return sign.rawValue + withCurrency(text, code)
+}
+
+/// Only what makes an amount as it is typed: digits and one decimal point, no more decimals than `places`, no zeros
+/// in front. The server checks again.
+func cleanAmount(_ text: String, places: Int) -> String {
+    var out = ""
+    var dot = false
+    var fraction = 0
+    for ch in text {
+        if ch >= "0" && ch <= "9" {
+            if dot {
+                if fraction >= places { continue }
+                fraction += 1
+            }
+            out.append(ch)
+        } else if ch == "." && !dot {
+            dot = true // with no decimals (yen), what follows the point is dropped
+            if places > 0 {
+                if out.isEmpty { out = "0" }
+                out.append(".")
+            }
+        }
+    }
+    while out.count > 1 && out.hasPrefix("0") && !out.hasPrefix("0.") { out.removeFirst() }
+    return out
+}

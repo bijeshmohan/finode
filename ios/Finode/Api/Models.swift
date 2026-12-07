@@ -1,0 +1,100 @@
+import Foundation
+
+// The parts of the JSON API (frontend/openapi.json, docs/developer/api.md) this app reads and sends. Keys are
+// snake_case on the wire (the coders convert them). Amounts are strings end to end, never Double. Fields the app does
+// not read are ignored, so the server can add to a view without breaking the app.
+
+struct TokenPair: Codable, Equatable {
+    let accessToken: String
+    let refreshToken: String
+    let expiresIn: Int
+}
+
+struct SignInBody: Encodable { let email: String; let password: String }
+struct RefreshBody: Encodable { let refreshToken: String }
+
+struct SessionRead: Decodable { let email: String?; let today: String }
+struct ProfileRead: Decodable { let defaultCurrency: String?; let firstName: String? }
+
+struct Glance: Decodable {
+    let hasBudget: Bool
+    let left: String
+    let spent: String
+    let of: String
+    let percent: Int
+    let pace: Int?
+}
+
+struct Step: Decodable, Identifiable {
+    let key: String
+    let title: String
+    let done: Bool
+    var id: String { key }
+}
+
+struct HomeView: Decodable {
+    let greeting: String
+    let month: String
+    let isCurrent: Bool
+    let spent: String
+    let glance: Glance
+    let steps: [Step]?
+    let stepsDone: Int
+    let stepsTotal: Int
+}
+
+struct LinePart: Decodable {
+    let joint: String
+    let text: String
+}
+
+struct TransactionRow: Decodable, Identifiable {
+    let id: String
+    let date: String
+    let title: String
+    let amount: String
+    let kind: String
+    let line: [LinePart]
+}
+
+struct TransactionsView: Decodable {
+    let month: String
+    let isCurrent: Bool
+    let rows: [TransactionRow]
+    let total: Int
+}
+
+struct PickOption: Decodable, Identifiable, Equatable {
+    let id: String
+    let label: String
+    let balance: String?
+}
+
+struct PickGroup: Decodable, Equatable {
+    let title: String
+    let options: [PickOption]
+}
+
+struct EntryFormView: Decodable {
+    let date: String
+    let groups: [PickGroup]
+}
+
+struct EntryRow: Encodable, Equatable {
+    /// An account or a category id; none for the one line of an entry that stays outside the budget (interest added
+    /// to a loan), which posts to plain Expenses or Income.
+    let choice: String?
+    let side: String
+    let amount: String
+    var categoryId: String? = nil
+}
+
+struct EntryForm: Encodable {
+    let kind: String
+    let date: String
+    let payee: String?
+    let comment: String?
+    let rows: [EntryRow]
+}
+
+struct EntrySaved: Decodable { let transactionId: String; let recorded: String }

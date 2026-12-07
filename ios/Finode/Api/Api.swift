@@ -1,0 +1,154 @@
+import Foundation
+
+/// A refusal in the server's own words ({"detail": ...}), or a plain network failure.
+struct ApiError: LocalizedError {
+    let message: String
+    var status = 0
+    var code: String? = nil
+    var errorDescription: String? { message }
+}
+
+/// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
+/// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time.
+actor Api {
+    private let base: URL
+    private let tokens = TokenStore()
+    private let session = URLSession(configuration: .ephemeral)
+    private var renewing: Task<TokenPair?, Never>?
+    private let onSignedOut: @Sendable () -> Void
+
+    init(base: URL, onSignedOut: @escaping @Sendable () -> Void) {
+        self.base = base
+        self.onSignedOut = onSignedOut
+    }
+
+    nonisolated var hasSession: Bool { TokenStore().load() != nil }
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        return e
+    }()
+
+    private func url(_ path: String, _ query: [String: String?] = [:]) -> URL {
+        var components = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        // appendingPathComponent drops a trailing slash; the API's collections keep theirs (/api/profile/).
+        if path.hasSuffix("/") && !components.path.hasSuffix("/") { components.path += "/" }
+        let items = query.compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
+        if !items.isEmpty { components.queryItems = items }
+        return components.url!
+    }
+
+    private func request(_ url: URL, method: String = "GET", body: Data? = nil, bearer: String? = nil) -> URLRequest {
+        var r = URLRequest(url: url, timeoutInterval: 30)
+        r.httpMethod = method
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            r.httpBody = body
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if let bearer { r.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        return r
+    }
+
+    private func send(_ r: URLRequest) async throws -> (Data, Int) {
+        do {
+            let (data, response) = try await session.data(for: r)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch {
+            throw ApiError(message: "Can't reach finode. Check your connection and try again.")
+        }
+    }
+
+    /// The server's message: {"detail": "..."}, {"detail": {"message", "code"}} or a 422 list of field errors.
+    private func refusal(_ data: Data, _ status: Int) -> ApiError {
+        let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"]
+        if let text = detail as? String { return ApiError(message: text, status: status) }
+        if let object = detail as? [String: Any] {
+            return ApiError(
+                message: object["message"] as? String ?? "Something went wrong.", status: status,
+                code: object["code"] as? String)
+        }
+        if let list = detail as? [[String: Any]], let first = list.first?["msg"] as? String {
+            return ApiError(message: first, status: status)
+        }
+        return ApiError(message: status >= 500 ? "finode is having trouble. Please try again." : "Something went wrong.",
+                        status: status)
+    }
+
+    private func signedOut() {
+        tokens.clear()
+        onSignedOut()
+    }
+
+    private func renew(after sent: String) async -> TokenPair? {
+        if let current = tokens.load(), current.accessToken != sent { return current } // already renewed
+        if let renewing { return await renewing.value }
+        guard let refresh = tokens.load()?.refreshToken else { return nil }
+        let task = Task<TokenPair?, Never> {
+            let body = try? Api.encoder.encode(RefreshBody(refreshToken: refresh))
+            let answer = try? await self.send(self.request(self.url("/api/auth/token/refresh"), method: "POST", body: body))
+            guard let answer, answer.1 == 200 else { return nil }
+            return try? Api.decoder.decode(TokenPair.self, from: answer.0)
+        }
+        renewing = task
+        let pair = await task.value
+        renewing = nil
+        if let pair { tokens.save(pair) }
+        return pair
+    }
+
+    /// A signed-in call, renewed once on a 401; signed out when renewing fails.
+    private func call<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil) async throws -> T {
+        guard let access = tokens.load()?.accessToken else {
+            signedOut()
+            throw ApiError(message: "Please sign in again.", status: 401)
+        }
+        var (data, status) = try await send(request(url, method: method, body: body, bearer: access))
+        if status == 401 {
+            guard let renewed = await renew(after: access) else {
+                signedOut()
+                throw ApiError(message: "Your session has ended. Please sign in again.", status: 401)
+            }
+            (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken))
+        }
+        guard (200..<300).contains(status) else { throw refusal(data, status) }
+        do {
+            return try Api.decoder.decode(T.self, from: data)
+        } catch {
+            throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
+        }
+    }
+
+    func signIn(email: String, password: String) async throws {
+        let body = try Api.encoder.encode(SignInBody(email: email.trimmingCharacters(in: .whitespaces), password: password))
+        let (data, status) = try await send(request(url("/api/auth/token"), method: "POST", body: body))
+        guard status == 200 else { throw refusal(data, status) }
+        guard let pair = try? Api.decoder.decode(TokenPair.self, from: data) else {
+            throw ApiError(message: "Sign-in is currently unavailable. Please try again later.")
+        }
+        tokens.save(pair)
+    }
+
+    func signOut() { signedOut() }
+
+    func session() async throws -> SessionRead { try await call(url("/api/auth/session")) }
+    func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
+    func home(month: String? = nil) async throws -> HomeView { try await call(url("/api/views/home", ["month": month])) }
+
+    func transactions(month: String? = nil, offset: Int = 0) async throws -> TransactionsView {
+        try await call(url("/api/views/transactions", ["month": month, "offset": String(offset)]))
+    }
+
+    func entryForm() async throws -> EntryFormView { try await call(url("/api/views/entry-form")) }
+
+    func save(_ form: EntryForm) async throws -> EntrySaved {
+        try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
+    }
+}
