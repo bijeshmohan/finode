@@ -5,7 +5,7 @@ finode has four ways to prove who you are, and each one reaches only the door it
 | Credential | Used on | Issued by |
 |---|---|---|
 | Login **cookies** (`finode_access`, `finode_refresh`) | the finode app | finode, after a Supabase password sign-in |
-| A Supabase **bearer token** | the JSON API | Supabase |
+| A Supabase **bearer token** | the JSON API (scripts, the native iOS and Android apps) | Supabase; the native apps get theirs from `/api/auth/token` |
 | A **personal access token** (`fin_…`) | `/mcp` only | finode, on `/profile/assistants` |
 | An **OAuth access token** for a connected app | `/mcp` only | Supabase's OAuth server |
 
@@ -39,6 +39,10 @@ sequenceDiagram
 - **Changes** with the cookie (any method but GET, HEAD, OPTIONS) need `X-Finode: 1` and an `Origin` equal to the address the request came in on (`auth.check_app_request`: its scheme and host, which uvicorn takes from Traefik with `--proxy-headers`). The app and the API share that address, so there is no CORS at all: another site can send neither our origin nor, without a preflight nobody answers, the header. Bearer requests skip both checks: a token is not something a browser attaches by itself.
 - **Cookie only** (`auth.require_cookie_session`): what a token alone must never do, such as minting tokens, connecting apps, consenting for an assistant or erasing the books, refuses a bearer header even alongside a cookie.
 - A connected app's token (`client_id` claim) is refused in a cookie as anywhere outside `/mcp`.
+
+## Signing in to the native apps
+
+The native iOS and Android apps run outside the browser, so the cookies and the origin check do not fit them. `POST /api/auth/token` takes the same email and password through the same flow and rate limit as `/api/auth/sign-in` (`flows.password_sign_in`) and answers the Supabase session itself, setting no cookie. The app keeps it in the phone's secure storage (Keychain, Android Keystore), sends `Authorization: Bearer <access_token>`, and renews it with `POST /api/auth/token/refresh` (`flows.refresh_sign_in`), keeping the rotated refresh token; a spent one answers 401 `code: session-ended`. Neither route reads a cookie, so neither needs the app's header. What needs the cookie session stays out of the native apps' reach.
 
 Sign-up is invite-only (`backend/finode/auth/signup.py`): the invite code is compared in constant time and users are created, already confirmed, through Supabase's admin API with the **service key**. That key must stay server-side: never render it, log it or send it to a browser. Password reset (`backend/finode/auth/reset.py`, `/api/auth/forgot`, `/api/auth/reset`) is off unless `FINODE_PASSWORD_RESET=true`. Sign-in and sign-up attempts are slowed per address by the in-memory limiter in `backend/finode/ratelimit.py`.
 

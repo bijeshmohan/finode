@@ -49,3 +49,24 @@ class ResetPassword(BaseModel):
     token_hash: str = ""
     password: str = ""
     confirm_password: str = ""
+
+
+class TokenSignIn(BaseModel):
+    """A native app signing in: the same email and password as the finode app's sign-in."""
+
+    email: str
+    password: str
+
+
+class TokenRefresh(BaseModel):
+    refresh_token: str
+
+
+class TokenPair(BaseModel):
+    """The Supabase session for a native app to keep in the phone's secure storage and send as
+    `Authorization: Bearer <access_token>`. Supabase rotates the refresh token: keep the new one each time."""
+
+    access_token: str
+    refresh_token: str
+    expires_in: int
+    token_type: str = "bearer"  # noqa: S105 (the OAuth token type, not a secret)

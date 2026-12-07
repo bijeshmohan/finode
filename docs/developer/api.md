@@ -5,6 +5,7 @@ Everything the app and the assistants can do can be done through the JSON API un
 ## Using it
 
 - **Sign in with a Supabase access token**: `Authorization: Bearer <token>`. An assistant's personal access token or an OAuth app's token is refused here (they work only on `/mcp`).
+- **The native iOS and Android apps** sign in through `/auth/token` and send the session it answers as `Authorization: Bearer <access_token>`, renewing it with `/auth/token/refresh` (Supabase rotates the refresh token: keep the new one). They need no header or origin; a bearer token never does what needs the finode app's cookie session (tokens, connected apps, consent, Erase, Delete my account).
 - **The finode app** signs in through `/auth/sign-in` and then uses the HttpOnly session cookies it sets. A cookie request that changes anything must send `X-Finode: 1` and an `Origin` equal to the address it came in on: the app and the API share one address, and there is no CORS (see `docs/architecture/mcp-and-auth.md`).
 - **Everything is yours alone.** Every request is scoped to the signed-in person; another person's ids answer 404 (or 400 when they are named inside a request). `backend/tests/guards/test_isolation.py` checks this for every route.
 - **Amounts** are decimal strings or numbers in the person's one currency (no other currency exists); more decimals than the currency keeps are refused. **Dates** are `YYYY-MM-DD`, between 1900 and 2999. Money moves as a list of **postings** (`account`, `side` debit or credit, `amount`) whose debits equal their credits.
@@ -13,7 +14,7 @@ Everything the app and the assistants can do can be done through the JSON API un
 
 ## Sign-in
 
-Every `POST` here needs the finode app's header and origin; errors are `{"detail": {"message", "code"}}`, with `Retry-After` on 429.
+Every `POST` here needs the finode app's header and origin, except the native apps' two `/auth/token` routes; errors are `{"detail": {"message", "code"}}`, with `Retry-After` on 429.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -24,6 +25,8 @@ Every `POST` here needs the finode app's header and origin; errors are `{"detail
 | `POST` | `/auth/forgot` | `email`: emails a reset link (404 when reset is off); 202 whether or not the address has an account. |
 | `POST` | `/auth/reset` | `token_hash` (from the emailed link), `password`, `confirm_password`: sets the password and signs in (204); a spent or expired link answers `code: link-invalid`. |
 | `POST` | `/auth/sign-out` | Clears the session cookies (204). |
+| `POST` | `/auth/token` | A native app's sign-in: `email`, `password`; answers `{access_token, refresh_token, expires_in, token_type}` and sets no cookie. Same messages and rate limit as `/auth/sign-in`. |
+| `POST` | `/auth/token/refresh` | `refresh_token`: a new session in the same shape; 401 `code: session-ended` when the token is spent or revoked (sign in again). |
 
 ## Assistants
 

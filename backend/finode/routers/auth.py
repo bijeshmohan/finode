@@ -2,6 +2,10 @@
 
 The session lives in HttpOnly cookies set here; the app's JavaScript never holds a token. Every POST must come from the
 app (`auth.check_app_request`). The rules and messages live in `finode/auth/flows.py`.
+
+The native iOS and Android apps cannot use those cookies: `/auth/token` gives them the Supabase session itself, which
+they keep in the phone's secure storage and send as a bearer token. A bearer token never does what needs the finode
+app's cookie session (`require_cookie_session`).
 """
 
 from typing import Annotated
@@ -9,15 +13,26 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session
 
-from ..auth.flows import FlowError, finish_reset, password_sign_in, register, request_reset
+from ..auth.flows import FlowError, finish_reset, password_sign_in, refresh_sign_in, register, request_reset
 from ..auth.identity import CurrentUser, check_app_request, require_authenticated_user
-from ..auth.session import clear_auth_cookies, set_auth_cookies
+from ..auth.session import SessionTokens, clear_auth_cookies, set_auth_cookies
 from ..clock import local_today
 from ..config import settings
 from ..dependencies import get_db_session
 from ..feedback import feedback_url
 from ..ratelimit import client_address
-from ..schemas.auth import AuthOptions, ForgotPassword, ResetPassword, SessionRead, SignIn, SignUp, SignUpResult
+from ..schemas.auth import (
+    AuthOptions,
+    ForgotPassword,
+    ResetPassword,
+    SessionRead,
+    SignIn,
+    SignUp,
+    SignUpResult,
+    TokenPair,
+    TokenRefresh,
+    TokenSignIn,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 from_the_app = [Depends(check_app_request)]
@@ -99,3 +114,26 @@ def reset(data: ResetPassword, request: Request, response: Response):
 @router.post("/sign-out", status_code=204, dependencies=from_the_app)
 def sign_out(response: Response):
     clear_auth_cookies(response)
+
+
+def _pair(tokens: SessionTokens) -> TokenPair:
+    return TokenPair(access_token=tokens.access_token, refresh_token=tokens.refresh_token, expires_in=tokens.expires_in)
+
+
+@router.post("/token", response_model=TokenPair)
+def token(data: TokenSignIn, request: Request):
+    """A native app signs in: the Supabase session to send as `Authorization: Bearer`. Same rules, messages and
+    rate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply."""
+    try:
+        return _pair(password_sign_in(client_address(request), data.email, data.password))
+    except FlowError as e:
+        raise _refused(e) from None
+
+
+@router.post("/token/refresh", response_model=TokenPair)
+def token_refresh(data: TokenRefresh):
+    """A fresh session for a native app from its refresh token; 401 `code: session-ended` when it no longer works."""
+    try:
+        return _pair(refresh_sign_in(data.refresh_token))
+    except FlowError as e:
+        raise _refused(e) from None

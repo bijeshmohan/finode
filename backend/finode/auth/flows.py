@@ -12,7 +12,7 @@ from ..config import settings
 from ..models.profile import Profile
 from ..ratelimit import attempts, minutes
 from .reset import PasswordRejectedError, ResetLinkInvalidError, reset_password, send_reset_email
-from .session import AuthUnavailableError, InvalidCredentialsError, SessionTokens, sign_in
+from .session import AuthUnavailableError, InvalidCredentialsError, SessionTokens, refresh_session, sign_in
 from .signup import (
     EmailAlreadyRegisteredError,
     RateLimitedError,
@@ -30,6 +30,7 @@ class FlowError(Exception):
     status_code: int
     retry_after: int | None = None
     # "link-invalid": a spent or expired reset link (the app sends the person to "forgot password").
+    # "session-ended": a native app's refresh token no longer works (the app shows its sign-in again).
     code: str | None = None
 
 
@@ -62,6 +63,16 @@ def password_sign_in(client: str, email: str, password: str) -> SessionTokens:
         raise FlowError("Sign-in is currently unavailable. Please try again later.", 503) from None
     attempts.reset(keys[1])
     return tokens
+
+
+def refresh_sign_in(refresh_token: str) -> SessionTokens:
+    """A new session from a refresh token (a native app's). A spent, revoked or unknown token answers 401."""
+    try:
+        return refresh_session(refresh_token)
+    except InvalidCredentialsError:
+        raise FlowError("Your session has ended. Please sign in again.", 401, code="session-ended") from None
+    except AuthUnavailableError:
+        raise FlowError("Sign-in is currently unavailable. Please try again later.", 503) from None
 
 
 def _is_full(db: Session) -> bool:
