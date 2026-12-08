@@ -15,6 +15,8 @@ sealed interface EditStart {
         val to: String?,
         val category: String?,
         val lines: List<SplitLine>?,
+        // The day the account posts it, when not the entry's own (a card that posts a day or two later).
+        val postedOn: String? = null,
     ) : EditStart
 
     /** Why this entry is not edited here: `person` (their page looks after it), `shared` or `other`. */
@@ -31,11 +33,12 @@ fun editStart(form: EntryFormView): EditStart {
     val to = form.toRows
     if (from.size == 1 && to.size == 1) {
         val amount = amountOf(form.total ?: from[0].amount ?: to[0].amount)
-        return EditStart.Ready(kind, amount, from[0].choice, to[0].choice, from[0].categoryId ?: to[0].categoryId, null)
+        val posted = if (kind == Kind.INCOME) to[0].postedOn else from[0].postedOn
+        return EditStart.Ready(kind, amount, from[0].choice, to[0].choice, from[0].categoryId ?: to[0].categoryId, null, posted)
     }
     if (kind == Kind.EXPENSE && from.size == 1 && to.size >= 2) {
         val amount = amountOf(form.total ?: from[0].amount)
-        return EditStart.Ready(kind, amount, from[0].choice, null, null, to.map { SplitLine(it.choice, amountOf(it.amount)) })
+        return EditStart.Ready(kind, amount, from[0].choice, null, null, to.map { SplitLine(it.choice, amountOf(it.amount)) }, from[0].postedOn)
     }
     return EditStart.Elsewhere("other")
 }

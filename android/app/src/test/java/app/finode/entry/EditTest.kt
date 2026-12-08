@@ -1,6 +1,7 @@
 package app.finode.entry
 
 import app.finode.api.EntryFormView
+import app.finode.api.EntryRow
 import app.finode.api.FormRow
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -43,5 +44,20 @@ class EditTest {
     @Test
     fun aBlankFormHasNoStart() {
         assertEquals(null, newStart(form("expense", emptyList(), emptyList())))
+    }
+
+    @Test
+    fun aCardLinePostedLaterKeepsItsDay() {
+        val start = editStart(form("expense", listOf(FormRow("card", "30", postedOn = "2026-11-02")), listOf(FormRow("food", "30"))))
+        assertEquals("2026-11-02", (start as EditStart.Ready).postedOn)
+    }
+
+    @Test
+    fun onlyTheAccountsLineTakesAnotherPostingDay() {
+        val rows = listOf(EntryRow("card", "credit", "30"), EntryRow("food", "debit", "30"))
+        assertEquals(rows, withPostingDay(rows, "card", "2026-11-01", "2026-11-01"))
+        assertEquals(rows, withPostingDay(rows, "card", null, "2026-11-01"))
+        val moved = withPostingDay(rows, "card", "2026-11-03", "2026-11-01")
+        assertEquals(listOf(EntryRow("card", "credit", "30", postedOn = "2026-11-03"), rows[1]), moved)
     }
 }

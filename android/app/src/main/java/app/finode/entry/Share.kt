@@ -22,7 +22,8 @@ sealed interface ShareDraft {
 /**
  * A bill: [from] is the account you paid from, [to] the spending category. An income: [from] is the earning category,
  * [to] the account it was paid into, and [values] each person's part of it. [mine] is your own share of a bill not
- * shared equally.
+ * shared equally. [paid] is what each person paid of a bill or received of an income for you, and [selfPaid] what you
+ * paid of a bill (blank: whatever the others did not).
  */
 fun shareDraft(
     kind: Kind,
@@ -33,7 +34,11 @@ fun shareDraft(
     method: Method,
     values: Map<String, String>,
     mine: String,
+    paid: Map<String, String> = emptyMap(),
+    selfPaid: String = "",
 ): ShareDraft {
+    fun paidBy(id: String) = paid[id]?.takeIf { it.isNotEmpty() }
+    val you = selfPaid.takeIf { it.isNotEmpty() }
     if (amount.isEmpty() || amount.all { it == '0' || it == '.' }) return ShareDraft.Missing("Enter an amount")
     return when (kind) {
         Kind.EXPENSE -> {
@@ -41,18 +46,22 @@ fun shareDraft(
             if (to == null) return ShareDraft.Missing("Choose what it was spent on")
             if (people.isEmpty()) return ShareDraft.Missing("Choose who shares it")
             if (method == Method.EQUAL) {
-                return ShareDraft.Ready(Share("expense", to, from, method.key, null, people.map { SharePerson(it) }))
+                return ShareDraft.Ready(Share("expense", to, from, method.key, null, you, people.map { SharePerson(it, paid = paidBy(it)) }))
             }
             if (mine.isEmpty()) return ShareDraft.Missing("Give your own share")
             if (people.any { values[it].isNullOrEmpty() }) return ShareDraft.Missing("Give everyone a share")
-            ShareDraft.Ready(Share("expense", to, from, method.key, mine, people.map { SharePerson(it, value = values.getValue(it)) }))
+            ShareDraft.Ready(
+                Share("expense", to, from, method.key, mine, you, people.map { SharePerson(it, value = values.getValue(it), paid = paidBy(it)) }),
+            )
         }
         Kind.INCOME -> {
             if (from == null) return ShareDraft.Missing("Choose where it was earned from")
             if (to == null) return ShareDraft.Missing("Choose where it was paid into")
             if (people.isEmpty()) return ShareDraft.Missing("Choose who shares it")
             if (people.any { values[it].isNullOrEmpty() }) return ShareDraft.Missing("Say each person's part")
-            ShareDraft.Ready(Share("income", from, to, null, null, people.map { SharePerson(it, theirs = values.getValue(it)) }))
+            ShareDraft.Ready(
+                Share("income", from, to, null, null, null, people.map { SharePerson(it, theirs = values.getValue(it), received = paidBy(it)) }),
+            )
         }
         Kind.TRANSFER -> ShareDraft.Missing("A transfer is not shared")
     }

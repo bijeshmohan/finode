@@ -167,7 +167,13 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { api.signOut() })
             "tags" -> TagsScreen(api, books, changes, modifier, open, back, done)
             "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
-            "recurring" -> RecurringScreen(api, books, changes, modifier, back, done)
+            "recurring" -> RecurringScreen(api, books, changes, modifier, open, back, done)
+            // The recurring form: "rule/new" makes one, "rule/<id>" changes one.
+            "rule" -> RuleEditScreen(api, books, id.takeIf { it != "new" }, modifier, onBack = back) {
+                changes++
+                back()
+                scope.launch { snackbar.showSnackbar("Saved") }
+            }
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
             // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
             "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) {

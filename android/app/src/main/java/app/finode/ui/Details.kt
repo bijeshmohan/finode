@@ -105,10 +105,44 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
                     }
                 }
             }
+            item {
+                // Repeat starts a new entry from this one; Related starts one that names it (a refund of a purchase).
+                ConnectedButtons(
+                    listOf(
+                        GroupButton("Repeat") { open("add/repeat=$id") },
+                        GroupButton("Related") { open("add/related=$id") },
+                    ),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             item { SectionHeading(d.fromLabel, Modifier.padding(horizontal = 16.dp)) }
-            items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, null, formatMoney(line.amount, books.grouping)) } }
+            items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
             item { SectionHeading(d.toLabel, Modifier.padding(horizontal = 16.dp)) }
-            items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, null, formatMoney(line.amount, books.grouping)) } }
+            items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
+            if (d.withNames.isNotEmpty()) {
+                item { Text("With " + d.withNames.joinToString(", "), color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+            }
+            d.person?.let { p ->
+                item {
+                    TextButton(onClick = { open("person/${p.id}") }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Open ${p.name}'s page") }
+                }
+            }
+            d.relatedTo?.let { r ->
+                item { SectionHeading("Related to", Modifier.padding(horizontal = 16.dp)) }
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") })
+                    }
+                }
+            }
+            if (d.related.isNotEmpty()) {
+                item { SectionHeading("Related entries", Modifier.padding(horizontal = 16.dp)) }
+                items(d.related, key = { "r-" + it.id }) { r ->
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") })
+                    }
+                }
+            }
             d.comment?.takeIf { it.isNotBlank() }?.let { note ->
                 item { SectionHeading("Note", Modifier.padding(horizontal = 16.dp)) }
                 item { Text(note, color = t.text, modifier = Modifier.padding(horizontal = 16.dp)) }
@@ -116,6 +150,16 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             if (d.tags.isNotEmpty()) {
                 item { SectionHeading("Tags", Modifier.padding(horizontal = 16.dp)) }
                 item { Text(d.tags.joinToString(" · "), color = t.text, modifier = Modifier.padding(horizontal = 16.dp)) }
+            }
+            val more = listOfNotNull(
+                d.addedBy?.let { "Added by $it" },
+                d.changedBy?.let { "Changed by $it" },
+                if (row.recurring) "Recorded by a recurring rule" else null,
+                d.source?.let { "From $it" },
+            )
+            if (more.isNotEmpty()) {
+                item { SectionHeading("More", Modifier.padding(horizontal = 16.dp)) }
+                items(more) { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) }
             }
             problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(16.dp)) } }
         }

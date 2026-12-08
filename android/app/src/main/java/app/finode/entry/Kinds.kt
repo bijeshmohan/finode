@@ -105,3 +105,9 @@ fun draft(
         }
     }
 }
+
+/** The rows with [account]'s line posted on [day] instead of the entry's own [date] (a card that posts later). */
+fun withPostingDay(rows: List<EntryRow>, account: String?, day: String?, date: String): List<EntryRow> {
+    if (account == null || day == null || day == date) return rows
+    return rows.map { if (it.choice == account) it.copy(postedOn = day) else it }
+}

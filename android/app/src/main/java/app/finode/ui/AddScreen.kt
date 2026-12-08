@@ -94,8 +94,19 @@ import app.finode.entry.EditStart
 import app.finode.entry.editStart
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import androidx.compose.material3.SuggestionChip
+import app.finode.api.PayeeSuggestions
+import app.finode.api.RecurringFormView
+import app.finode.entry.BUDGET_GROUPS
+import app.finode.entry.EARNING
+import app.finode.entry.OUTSIDE_GROUPS
+import app.finode.entry.SPENDING
+import app.finode.entry.withPostingDay
 
 private enum class Picking { FROM, TO, CATEGORY }
+
+/** The recurring form's own part: the rule being changed (none for a new one) and its schedule as the server has it. */
+internal data class RuleSetup(val id: String?, val view: RecurringFormView)
 
 /** The Add screen: a kind, an amount, where it came from and went, a day, a payee and a note; one Save. */
 @Composable
@@ -128,14 +139,50 @@ fun AddScreen(
         }
         return
     }
+    val reload = { attempt++ }
     if (editId == null) {
-        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved)
+        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload)
         return
     }
     when (val start = editStart(f)) {
-        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, start, onBack, onSaved)
+        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, start, onBack, onSaved, reload = reload)
         is EditStart.Elsewhere -> EditElsewhere(start.why, f, modifier, onBack, open)
     }
+}
+
+/** The recurring form: a rule's rows as the Add screen shows them, with its schedule; [ruleId] null makes a new one. */
+@Composable
+fun RuleEditScreen(api: Api, books: Books, ruleId: String?, modifier: Modifier, onBack: () -> Unit, onSaved: () -> Unit) {
+    var view by remember { mutableStateOf<RecurringFormView?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        error = null
+        try {
+            view = api.recurringForm(ruleId)
+        } catch (e: ApiError) {
+            error = e.message
+        }
+    }
+    val v = view
+    if (v == null) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val message = error
+            if (message != null) LoadError(message) { attempt++ } else CircularProgressIndicator()
+        }
+        return
+    }
+    val form = v.asEntryForm()
+    val start = if (ruleId == null) newStart(form) else editStart(form) as? EditStart.Ready
+    if (ruleId != null && start == null) {
+        val t = LocalTokens.current
+        Column(modifier.fillMaxSize()) {
+            PageTitle("Edit recurring", onBack = onBack)
+            Text("This rule has more lines than this screen shows. Change it in finode on the web.", color = t.text, modifier = Modifier.padding(16.dp))
+        }
+        return
+    }
+    EntryEditor(api, books, form, modifier, null, start, onBack, onSaved, rule = RuleSetup(ruleId, v), reload = { attempt++ })
 }
 
 /** An entry this screen can't show whole: where it is changed instead. */
@@ -171,6 +218,8 @@ private fun EntryEditor(
     start: EditStart.Ready?,
     onBack: (() -> Unit)?,
     onSaved: () -> Unit,
+    rule: RuleSetup? = null,
+    reload: () -> Unit = {},
 ) {
     val t = LocalTokens.current
     val groups = form.groups
@@ -180,14 +229,28 @@ private fun EntryEditor(
     var to by rememberSaveable { mutableStateOf(start?.to) }
     var category by rememberSaveable { mutableStateOf(start?.category) }
     // An edited entry, or a new one started from somewhere (a repeat, a bill to pay), starts from what the form says.
-    val started = editId != null || start != null
+    val started = editId != null || start != null || rule != null
     var date by rememberSaveable { mutableStateOf(if (started) form.date else books.today) }
     var payee by rememberSaveable { mutableStateOf(if (started) form.payee else "") }
     var note by rememberSaveable { mutableStateOf(if (started) form.comment else "") }
     var tags by rememberSaveable { mutableStateOf(if (started) form.tags.joinToString(", ") else "") }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NEVER) }
+    // The day the account posts it, when not the entry's own (a card that posts a day or two later).
+    var postsOn by rememberSaveable { mutableStateOf(start?.postedOn) }
+    var related by remember { mutableStateOf(form.related) }
+    // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
+    var person by remember { mutableStateOf(form.payeePerson) }
+    var picked by remember { mutableStateOf(false) }
+    var suggestions by remember { mutableStateOf(PayeeSuggestions()) }
+    // A rule's schedule.
+    var frequency by rememberSaveable { mutableStateOf(rule?.view?.frequency ?: "monthly") }
+    var every by rememberSaveable { mutableStateOf((rule?.view?.every ?: 1).toString()) }
+    var endDate by rememberSaveable { mutableStateOf(rule?.view?.endDate) }
     var picking by remember { mutableStateOf<Picking?>(null) }
-    var choosingDate by remember { mutableStateOf(false) }
+    // Which day is being chosen: the entry's ("date"), the account's posting day ("posts") or a rule's end ("end").
+    var choosing by remember { mutableStateOf<String?>(null) }
+    // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
+    var making by remember { mutableStateOf<String?>(null) }
     // One category, a split across several ("lines"), or a bill shared equally with people ("people").
     var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else "one") }
     val lines = remember {
@@ -199,6 +262,10 @@ private fun EntryEditor(
     var method by rememberSaveable { mutableStateOf(Method.EQUAL) }
     val values = remember { mutableStateMapOf<String, String>() }
     var mine by rememberSaveable { mutableStateOf("") }
+    // Who paid some of a bill (or received some of an income for you), and what you paid of a bill.
+    val paid = remember { mutableStateMapOf<String, String>() }
+    var selfPaid by rememberSaveable { mutableStateOf("") }
+    var othersPaid by rememberSaveable { mutableStateOf(false) }
     var previewNote by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -212,7 +279,7 @@ private fun EntryEditor(
     val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
-    val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
+    val peopleGroup = if (editId == null && rule == null) groups.firstOrNull { it.title == "People" } else null
     val canSplit = kind == Kind.EXPENSE && !bareTo
     val canShare = peopleGroup != null && (canSplit || (kind == Kind.INCOME && !bareFrom))
     val shown = when {
@@ -220,7 +287,22 @@ private fun EntryEditor(
         mode == "people" && canShare -> "people"
         else -> "one"
     }
-    val draftShare = shareDraft(kind, amount, from, to, people, method, values.toMap(), mine)
+    val draftShare = shareDraft(kind, amount, from, to, people, method, values.toMap(), mine, paid.toMap(), if (othersPaid) selfPaid else "")
+    val canName = rule == null && shown == "one" && kind != Kind.TRANSFER
+    val postingAccount = if (kind == Kind.INCOME) to else from
+
+    // The chips under the payee: names while typing, people after an "@" (an edit offers people only).
+    LaunchedEffect(payee, person, picked) {
+        suggestions = PayeeSuggestions()
+        val typed = payee.trim()
+        if (typed.isEmpty() || person != null || picked || rule != null) return@LaunchedEffect
+        delay(250)
+        suggestions = try {
+            api.payeeSuggestions(typed, editId != null)
+        } catch (e: ApiError) {
+            PayeeSuggestions()
+        }
+    }
 
     // What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
     LaunchedEffect(shown, draftShare) {
@@ -241,9 +323,20 @@ private fun EntryEditor(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
+            rule != null -> PageTitle(if (rule.id == null) "New recurring" else "Edit recurring", onBack = onBack)
             editId != null -> PageTitle("Edit entry", onBack = onBack)
             onBack != null -> PageTitle("New entry", onBack = onBack)
             else -> PageTitleInline("New entry")
+        }
+        rule?.view?.let { v ->
+            val where = when (v.status) {
+                "paused" -> "Paused"
+                "ended" -> "Ended"
+                "error" -> v.lastError ?: "Could not record the last one"
+                "active" -> v.nextDate?.let { "Next on " + dateChip(it, books.today) }
+                else -> null
+            }
+            where?.let { Text(listOfNotNull(v.schedule, it).joinToString(" · "), color = if (v.status == "error") t.danger else t.muted, fontSize = 14.sp) }
         }
         KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
             val k = Kind.entries.first { it.key == key }
@@ -329,18 +422,50 @@ private fun EntryEditor(
                 people.forEach { id -> ShareValueField(names[id] ?: "", values[id] ?: "", label) { values[id] = it } }
                 Text(if (kind == Kind.INCOME) "Each person's part of the income" else asking, color = t.muted, fontSize = 13.sp)
             }
+            if (people.isNotEmpty()) {
+                val names = peopleGroup.options.associate { it.id to it.label }
+                val title = if (kind == Kind.INCOME) "Someone else received some of it for you" else "Someone else paid some of it"
+                Row(Modifier.fillMaxWidth().clickable { othersPaid = !othersPaid }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = othersPaid, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(title, color = t.text, fontSize = 15.sp)
+                }
+                if (othersPaid) {
+                    if (kind == Kind.EXPENSE) ShareValueField("You paid", selfPaid, "Amount") { selfPaid = it }
+                    people.forEach { id ->
+                        ShareValueField((names[id] ?: "") + if (kind == Kind.INCOME) " received" else " paid", paid[id] ?: "", "Amount") { paid[id] = it }
+                    }
+                    if (kind == Kind.EXPENSE) Text("Leave yours blank: whatever the others did not pay.", color = t.muted, fontSize = 13.sp)
+                }
+            }
             val p = preview
             val expense = p?.expense
             val income = p?.income
             when {
                 expense != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     expense.shares.forEach { s -> PreviewLine(if (s.isSelf) "Your share" else s.name, s.shareAmount, s.isSelf, books) }
-                    Text("You paid all of it; the others owe you their shares.", color = t.muted, fontSize = 13.sp)
+                    Text("After this", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    PreviewLine("Your share (what your budget sees)", expense.userShare, true, books)
+                    expense.owed.forEach { o ->
+                        PreviewLine(o.name + if (o.direction == "receivable") " owes you" else " is owed by you", o.amount, false, books)
+                    }
+                    val unfunded = expense.unfunded.trimEnd('0').trimEnd('.')
+                    if (unfunded != "" && unfunded != "0" && unfunded != "-0") {
+                        Text(
+                            if (unfunded.startsWith("-")) {
+                                "The payments are " + formatMoney(unfunded.removePrefix("-"), books.grouping) + " more than the bill."
+                            } else {
+                                formatMoney(unfunded, books.grouping) + " of the bill has no payer yet. Say who paid the rest."
+                            },
+                            color = t.danger,
+                            fontSize = 13.sp,
+                        )
+                    }
                 }
                 income != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     PreviewLine("Your income", income.yourIncome, true, books)
-                    income.theirs.forEach { part -> PreviewLine(part.name, part.amount, false, books) }
-                    Text("You received all of it; you owe the others their parts.", color = t.muted, fontSize = 13.sp)
+                    income.theirs.forEach { part -> PreviewLine(part.name + " (you hold it for them)", part.amount, false, books) }
+                    income.receivedBy.forEach { part -> PreviewLine(part.name + " owes you", part.amount, false, books) }
                 }
                 previewNote != null -> Text(previewNote ?: "", color = t.muted, fontSize = 13.sp)
                 draftShare is ShareDraft.Missing && people.isNotEmpty() -> Text(draftShare.what, color = t.muted, fontSize = 13.sp)
@@ -360,14 +485,56 @@ private fun EntryEditor(
                 optionOf(category, groups)?.label,
             ) { picking = Picking.CATEGORY }
         }
-        ChoiceField("Date", dateChip(date, books.today)) { choosingDate = true }
+        ChoiceField(if (rule != null) "Starts" else "Date", dateChip(date, books.today)) { choosing = "date" }
+        if (rule == null && shown != "people" && postingAccount != null) {
+            val posts = postsOn
+            if (posts == null || posts == date) {
+                TextButton(onClick = { choosing = "posts" }) { Text("The account posts it on another day") }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        ChoiceField("${optionOf(postingAccount, groups)?.label ?: "The account"} posts it on", dateChip(posts, books.today)) { choosing = "posts" }
+                    }
+                    IconButton(onClick = { postsOn = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Same day as the entry") }
+                }
+            }
+        }
         FilledField(
             value = payee,
-            onValueChange = { payee = it },
+            onValueChange = {
+                payee = it
+                picked = false
+            },
             label = { Text("Payee") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        val chosenPerson = person
+        if (chosenPerson != null && canName) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Saved in ${chosenPerson.name}'s activity. Nothing is owed.", color = t.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = { person = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Take the person off") }
+            }
+        }
+        val chipNames = suggestions.names
+        val chipPeople = if (canName) suggestions.people else emptyList()
+        if (chipNames.isNotEmpty() || chipPeople.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                chipNames.forEach { name ->
+                    SuggestionChip(onClick = {
+                        picked = true
+                        payee = name
+                    }, label = { Text(name) })
+                }
+                chipPeople.forEach { p ->
+                    SuggestionChip(onClick = {
+                        picked = true
+                        payee = p.name
+                        person = p
+                    }, label = { Text("@" + p.name) })
+                }
+            }
+        }
         FilledField(
             value = note,
             onValueChange = { note = it },
@@ -381,8 +548,42 @@ private fun EntryEditor(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        related?.let { r ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Related to", color = t.muted, fontSize = 12.sp)
+                    Text(r.title + " · " + dateChip(r.date, books.today), color = t.text, fontSize = 15.sp)
+                }
+                IconButton(onClick = { related = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Not related") }
+            }
+        }
+        if (rule != null) {
+            val times = every.toIntOrNull() ?: 1
+            Text("Repeats", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rule.view.frequencies.forEach { f ->
+                    FilterChip(
+                        selected = frequency == f.value,
+                        onClick = { frequency = f.value },
+                        label = { Text(if (times > 1) "Every $times ${f.name}s" else "Every ${f.name}") },
+                    )
+                }
+            }
+            FilledField(
+                value = every,
+                onValueChange = { every = it.filter(Char::isDigit).take(3) },
+                label = { Text("Every how many") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ChoiceField("Ends", endDate?.let { dateChip(it, books.today) } ?: "Never") { choosing = "end" } }
+                if (endDate != null) IconButton(onClick = { endDate = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Never ends") }
+            }
+        }
         // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
-        if (editId == null && shown != "people") {
+        if (editId == null && rule == null && shown != "people") {
             Text("Repeat", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Repeat.entries.forEach { r ->
@@ -410,6 +611,7 @@ private fun EntryEditor(
                                             payee = payee.trim().ifEmpty { null },
                                             comment = note.trim().ifEmpty { null },
                                             tags = tagsOf(tags),
+                                            relatedId = related?.id,
                                             total = amount,
                                             share = d.share,
                                         ),
@@ -438,19 +640,39 @@ private fun EntryEditor(
                                     date = date,
                                     payee = payee.trim().ifEmpty { null },
                                     comment = note.trim().ifEmpty { null },
-                                    rows = d.rows,
+                                    rows = withPostingDay(d.rows, postingAccount, postsOn, date),
                                     tags = tagsOf(tags),
+                                    relatedId = related?.id,
+                                    payeeContact = if (canName) person?.id else null,
                                 )
-                                val frequency = repeat.frequency
+                                val repeating = repeat.frequency
+                                val times = every.toIntOrNull()
                                 when {
-                                    editId != null -> api.updateEntry(editId, entry)
-                                    frequency != null -> api.saveRecurring(
-                                        RecurringForm(
+                                    rule != null && (times == null || times !in 1..366) -> {
+                                        problem = "Say how often: every 1 to 366"
+                                        return@launch
+                                    }
+                                    rule != null -> {
+                                        val ruleForm = RecurringForm(
                                             payee = payee.trim(),
                                             comment = note.trim(),
                                             tags = entry.tags,
                                             rows = d.rows,
                                             frequency = frequency,
+                                            every = times ?: 1,
+                                            startDate = date,
+                                            endDate = endDate,
+                                        )
+                                        if (rule.id != null) api.updateRecurring(rule.id, ruleForm) else api.saveRecurring(ruleForm)
+                                    }
+                                    editId != null -> api.updateEntry(editId, entry)
+                                    repeating != null -> api.saveRecurring(
+                                        RecurringForm(
+                                            payee = payee.trim(),
+                                            comment = note.trim(),
+                                            tags = entry.tags,
+                                            rows = d.rows,
+                                            frequency = repeating,
                                             startDate = date,
                                         ),
                                     )
@@ -505,25 +727,68 @@ private fun EntryEditor(
                         HorizontalDivider(color = t.border)
                     }
                 }
-                if (shown.isEmpty()) {
-                    item { Text("Nothing to choose yet: add one in finode first.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+                val titles = shown.map { it.title }.toSet() + when (which) {
+                    Picking.FROM -> fromSide(kind).groups
+                    Picking.TO -> toSide(kind).groups
+                    Picking.CATEGORY -> listOfNotNull(crossing)
+                }
+                item(key = "new") {
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (titles.any { it in BUDGET_GROUPS || it in OUTSIDE_GROUPS }) {
+                            TextButton(onClick = {
+                                picking = null
+                                making = "account"
+                            }) { Text("+ New account") }
+                        }
+                        if (SPENDING in titles || EARNING in titles) {
+                            TextButton(onClick = {
+                                picking = null
+                                making = if (SPENDING in titles) "expense" else "income"
+                            }) { Text("+ New category") }
+                        }
+                    }
                 }
             }
         }
     }
 
-    if (choosingDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(date).toEpochDay() * DAY_MS)
+    choosing?.let { which ->
+        val initial = when (which) {
+            "posts" -> postsOn ?: date
+            "end" -> endDate ?: date
+            else -> date
+        }
+        val state = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(initial).toEpochDay() * DAY_MS)
         DatePickerDialog(
-            onDismissRequest = { choosingDate = false },
+            onDismissRequest = { choosing = null },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.let { date = LocalDate.ofEpochDay(it / DAY_MS).toString() }
-                    choosingDate = false
+                    state.selectedDateMillis?.let {
+                        val day = LocalDate.ofEpochDay(it / DAY_MS).toString()
+                        when (which) {
+                            "posts" -> postsOn = day
+                            "end" -> endDate = day
+                            else -> date = day
+                        }
+                    }
+                    choosing = null
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { choosingDate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { choosing = null }) { Text("Cancel") } },
         ) { DatePicker(state = state) }
+    }
+
+    // A new account or category from a picker: once saved, the pickers are loaded again with it in them.
+    when (val what = making) {
+        null -> Unit
+        "account" -> NewAccountSheet(api, { making = null }) {
+            making = null
+            reload()
+        }
+        else -> NewCategorySheet(api, what, { making = null }) {
+            making = null
+            reload()
+        }
     }
 }
 

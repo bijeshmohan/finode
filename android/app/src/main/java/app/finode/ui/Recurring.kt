@@ -24,16 +24,21 @@ import app.finode.money.withCurrency
 
 /** Recurring: the rules that record entries on a schedule, live ones first; each opens its actions. */
 @Composable
-fun RecurringScreen(api: Api, books: Books, changes: Int, modifier: Modifier, onBack: () -> Unit, done: Done) {
+fun RecurringScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var chosen by remember { mutableStateOf<RuleRow?>(null) }
     Loaded(changes, load = { api.recurring() }, modifier = modifier) { v: RecurringView ->
         val t = LocalTokens.current
         PageList(modifier) {
             item { PageTitle("Recurring", onBack = onBack) }
+            item {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    ConnectedButtons(listOf(GroupButton("New recurring", primary = true) { open("rule/new") }))
+                }
+            }
             if (v.live.isEmpty() && v.stopped.isEmpty()) {
                 item {
                     Text(
-                        "Nothing repeats yet. On the Add screen, choose Repeat to record an entry on a schedule.",
+                        "Nothing repeats yet. Make a rule here, or choose Repeat on the Add screen.",
                         color = t.muted,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -45,7 +50,12 @@ fun RecurringScreen(api: Api, books: Books, changes: Int, modifier: Modifier, on
             items(v.stopped, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RuleRowView(r, books) { chosen = r } } }
         }
     }
-    chosen?.let { rule -> RuleSheet(api, rule, { chosen = null }, done) }
+    chosen?.let { rule ->
+        RuleSheet(api, rule, { chosen = null }, done) {
+            chosen = null
+            open("rule/${rule.id}")
+        }
+    }
 }
 
 @Composable
@@ -67,9 +77,9 @@ private fun RuleRowView(r: RuleRow, books: Books, onClick: () -> Unit) {
     )
 }
 
-/** A rule's actions: skip the next one, pause or resume, delete (asked first; what it recorded stays). */
+/** A rule's actions: change it, skip the next one, pause or resume, delete (asked first; what it recorded stays). */
 @Composable
-private fun RuleSheet(api: Api, rule: RuleRow, onDismiss: () -> Unit, done: Done) {
+private fun RuleSheet(api: Api, rule: RuleRow, onDismiss: () -> Unit, done: Done, onEdit: () -> Unit) {
     val t = LocalTokens.current
     val saving = rememberSaving()
     var asking by remember { mutableStateOf(false) }
@@ -88,6 +98,7 @@ private fun RuleSheet(api: Api, rule: RuleRow, onDismiss: () -> Unit, done: Done
             if (rule.status == "paused") add(GroupButton("Resume", primary = true) { act("resume", "Resumed") })
         }
         if (buttons.isNotEmpty()) ConnectedButtons(buttons)
+        if (rule.status != "ended") TextButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("Edit rule") }
         saving.problem?.let { Text(it, color = t.danger) }
         TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete rule", color = t.danger) }
     }
