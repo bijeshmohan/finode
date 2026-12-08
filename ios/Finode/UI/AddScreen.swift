@@ -53,6 +53,17 @@ private struct EntryEditor: View {
     @State private var picking: Picking?
     @State private var saving = false
     @State private var problem: String?
+    // One category, a split across several ("lines"), or a bill shared equally with people ("people").
+    @State private var mode = "one"
+    @State private var lines = [SplitLine(), SplitLine()]
+    @State private var people: [String] = []
+    @State private var preview: ExpensePreview?
+    @State private var previewNote: String?
+
+    private var peopleGroup: PickGroup? { groups.first { $0.title == "People" } }
+    private var canSplit: Bool { kind == .expense && !bareTo }
+    private var shown: String { canSplit ? mode : "one" }
+    private var previewKey: String { [shown, amount, from ?? "", to ?? "", people.joined(separator: ",")].joined(separator: "|") }
 
     private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups) }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
@@ -66,6 +77,7 @@ private struct EntryEditor: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: kind) { _, k in
+                    mode = "one"
                     from = keep(from, fromSide(k))
                     to = keep(to, toSide(k))
                     category = nil
@@ -83,7 +95,15 @@ private struct EntryEditor: View {
             }
             Section {
                 if !bareFrom { choice(fromSide(kind).title, from, .from) }
-                if !bareTo { choice(toSide(kind).title, to, .to) }
+                if canSplit {
+                    Picker("How", selection: $mode) {
+                        Text("One").tag("one")
+                        Text("Split").tag("lines")
+                        if peopleGroup != nil { Text("Share").tag("people") }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if !bareTo && shown != "lines" { choice(toSide(kind).title, to, .to) }
                 if bareTo || bareFrom {
                     Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(Tokens.muted)
                 }
@@ -93,6 +113,7 @@ private struct EntryEditor: View {
                 }
                 DatePicker("Date", selection: $date, displayedComponents: .date)
             }
+            splitSections
             Section {
                 TextField("Payee", text: $payee)
                 TextField("Note", text: $note, axis: .vertical)
@@ -111,6 +132,7 @@ private struct EntryEditor: View {
         }
         .scrollContentBackground(.hidden)
         .onAppear { if let day = Day(books.today) { date = day.localDate } }
+        .task(id: previewKey) { await askPreview() }
         .sheet(item: $picking) { which in
             PickerSheet(groups: shown(which), books: books) { id in
                 switch which {
@@ -147,8 +169,97 @@ private struct EntryEditor: View {
         }
     }
 
+    /// The split's category lines, or who shares the bill and what each share comes to.
+    @ViewBuilder private var splitSections: some View {
+        if shown == "lines" {
+            Section {
+                ForEach($lines) { $line in
+                    HStack {
+                        PickRow(title: "Category", groups: offered(toSide(kind), groups), books: books, selection: $line.category)
+                            .buttonStyle(.borderless)
+                        TextField("Amount", text: $line.amount)
+                            .keyboardType(.decimalPad)
+                            .font(.figure(16))
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 110)
+                            .onChange(of: line.amount) { _, typed in
+                                let clean = cleanAmount(typed, places: 2)
+                                if clean != typed { line.amount = clean }
+                            }
+                    }
+                }
+                .onDelete { offsets in if lines.count > 2 { lines.remove(atOffsets: offsets) } }
+                Button("Add a line") { lines.append(SplitLine()) }
+            } footer: {
+                let left = leftToAllocate(amount, lines)
+                Text(left == "0" ? "All allocated" : "Left " + formatMoney(left, books.grouping))
+                    .foregroundStyle(left.hasPrefix("-") ? Tokens.danger : Tokens.muted)
+            }
+        }
+        if shown == "people", let peopleGroup {
+            Section {
+                PeopleRow(options: peopleGroup.options, chosen: $people)
+                if let preview {
+                    ForEach(Array(preview.shares.enumerated()), id: \.offset) { _, line in
+                        HStack {
+                            Text(line.isSelf ? "Your share" : line.name).foregroundStyle(line.isSelf ? Tokens.text : Tokens.muted)
+                            Spacer()
+                            Text(formatMoney(line.shareAmount, books.grouping)).font(.figure(15))
+                        }
+                    }
+                }
+            } footer: {
+                Text(preview != nil ? "You paid all of it; the others owe you their shares."
+                     : previewNote ?? "Split equally between you and the people you choose.")
+            }
+        }
+    }
+
+    /// What sharing the bill would do, as the server works it out, once there is enough to ask about.
+    private func askPreview() async {
+        preview = nil
+        previewNote = nil
+        guard shown == "people", !amount.isEmpty, let from, let to, !people.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(400))
+        if Task.isCancelled { return }
+        let ask = SharePreviewAsk(total: amount, date: Day(local: date).iso, payee: payee.trimmingCharacters(in: .whitespaces),
+                                  share: ExpenseShare(categoryId: to, accountId: from, people: people.map { SharePerson(contactId: $0) }))
+        do {
+            preview = try await api.sharePreview(ask).expense
+        } catch {
+            if !Task.isCancelled { previewNote = error.localizedDescription }
+        }
+    }
+
+    private func saveShared() {
+        if amount.isEmpty { problem = "Enter an amount"; return }
+        guard let from else { problem = "Choose where it was paid from"; return }
+        guard let to else { problem = "Choose what it was spent on"; return }
+        if people.isEmpty { problem = "Choose who shares it"; return }
+        problem = nil
+        saving = true
+        let payeeText = payee.trimmingCharacters(in: .whitespaces)
+        let noteText = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let form = EntryForm(kind: "expense", date: Day(local: date).iso, payee: payeeText.isEmpty ? nil : payeeText,
+                             comment: noteText.isEmpty ? nil : noteText, total: amount,
+                             share: ExpenseShare(categoryId: to, accountId: from, people: people.map { SharePerson(contactId: $0) }))
+        Task {
+            do {
+                _ = try await api.save(form)
+                amount = ""; payee = ""; note = ""; people = []
+                onSaved()
+            } catch {
+                problem = error.localizedDescription
+            }
+            saving = false
+        }
+    }
+
     private func save() {
-        switch draft(kind, amount: amount, from: from, to: to, category: category, groups) {
+        if shown == "people" { return saveShared() }
+        let ready = shown == "lines" ? splitDraft(amount, from: from, lines)
+            : draft(kind, amount: amount, from: from, to: to, category: category, groups)
+        switch ready {
         case .missing(let what):
             problem = what
         case .ready(let rows):
@@ -164,7 +275,7 @@ private struct EntryEditor: View {
             Task {
                 do {
                     _ = try await api.save(form)
-                    amount = ""; payee = ""; note = ""; category = nil
+                    amount = ""; payee = ""; note = ""; category = nil; lines = [SplitLine(), SplitLine()]
                     onSaved()
                 } catch {
                     problem = error.localizedDescription
@@ -207,5 +318,48 @@ struct PickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Who shares a bill: the person's own list, each ticked on or off.
+private struct PeopleRow: View {
+    let options: [PickOption]
+    @Binding var chosen: [String]
+    @State private var open = false
+
+    var body: some View {
+        let names = options.filter { chosen.contains($0.id) }.map(\.label).joined(separator: ", ")
+        Button { open = true } label: {
+            HStack {
+                Text("Shared with").foregroundStyle(Tokens.muted)
+                Spacer()
+                Text(names.isEmpty ? "Choose" : names).foregroundStyle(names.isEmpty ? Tokens.faint : Tokens.text).lineLimit(1)
+            }
+        }
+        .sheet(isPresented: $open) {
+            NavigationStack {
+                List(options) { option in
+                    let on = chosen.contains(option.id)
+                    Button {
+                        if on { chosen.removeAll { $0 == option.id } } else { chosen.append(option.id) }
+                    } label: {
+                        HStack {
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Tokens.text : Tokens.faint)
+                            Text(option.label).foregroundStyle(Tokens.text)
+                        }
+                    }
+                }
+                .navigationTitle("Shared with")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { open = false } label: { Image(systemName: "checkmark") }
+                            .buttonStyle(.glassProminent)
+                            .accessibilityLabel("Done")
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
     }
 }

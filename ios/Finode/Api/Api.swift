@@ -172,6 +172,11 @@ actor Api {
         try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
     }
 
+    /// What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved.
+    func sharePreview(_ ask: SharePreviewAsk) async throws -> SharePreview {
+        try await call(url("/api/views/entry-share-preview"), method: "POST", body: try Api.encoder.encode(ask))
+    }
+
     // MARK: Actions: each returns once the server has saved it; the pages then read the books again.
 
     private func write<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws {
