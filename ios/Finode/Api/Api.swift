@@ -236,6 +236,19 @@ actor Api {
     func acceptBill(_ body: AcceptBill) async throws { try await write("/api/proposals/accept", body) }
     func declineBill(_ id: String) async throws { try await write("/api/proposals/decline", DeclineBill(proposalId: id)) }
 
+    // MARK: Recurring
+
+    func recurring() async throws -> RecurringView { try await call(url("/api/views/recurring")) }
+    func saveRecurring(_ form: RecurringForm) async throws { try await write("/api/recurring/form", form) }
+
+    /// `pause`, `resume` or `skip` (leave the next one out).
+    func ruleAction(_ id: String, _ action: String) async throws { try await write("/api/recurring/\(id)/\(action)", NoBody()) }
+
+    /// Deletes a rule; what it already recorded stays.
+    func deleteRule(_ id: String) async throws {
+        let _: Empty = try await call(url("/api/recurring/\(id)"), method: "DELETE")
+    }
+
     /// Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them.
     func settle(_ contactId: String, _ body: Settle) async throws {
         try await write("/api/contacts/\(contactId)/settlements", body)

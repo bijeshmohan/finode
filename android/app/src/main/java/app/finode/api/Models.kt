@@ -118,6 +118,7 @@ data class EntryFormView(
     val total: String? = null,
     val payee: String = "",
     val comment: String = "",
+    val tags: List<String> = emptyList(),
     @SerialName("from_rows") val fromRows: List<FormRow> = emptyList(),
     @SerialName("to_rows") val toRows: List<FormRow> = emptyList(),
     val mode: String = "simple",
@@ -145,26 +146,34 @@ data class EntryForm(
     val payee: String? = null,
     val comment: String? = null,
     val rows: List<EntryRow> = emptyList(),
+    val tags: List<String> = emptyList(),
     // A bill shared with people: its amount and how it is shared, with no rows.
     val total: String? = null,
-    val share: ExpenseShare? = null,
+    val share: Share? = null,
 )
 
+/** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part). */
 @Serializable
-data class SharePerson(@SerialName("contact_id") val contactId: String)
+data class SharePerson(
+    @SerialName("contact_id") val contactId: String,
+    val value: String? = null,
+    val theirs: String? = null,
+)
 
-/** A bill shared equally with people; you paid all of it from `account_id`. */
+/** A bill (`kind` expense: you paid all of it from `account_id`, shared by `method`) or an income (`kind` income: all
+ * of it paid into `account_id`, part of it theirs) shared with people. */
 @Serializable
-data class ExpenseShare(
-    val kind: String = "expense",
+data class Share(
+    val kind: String,
     @SerialName("category_id") val categoryId: String,
     @SerialName("account_id") val accountId: String,
-    val method: String = "equal",
+    val method: String? = null,
+    @SerialName("self_value") val selfValue: String? = null,
     val people: List<SharePerson>,
 )
 
 @Serializable
-data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: ExpenseShare)
+data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: Share)
 
 @Serializable
 data class ShareLine(@SerialName("is_self") val isSelf: Boolean, val name: String, @SerialName("share_amount") val shareAmount: String)
@@ -173,7 +182,13 @@ data class ShareLine(@SerialName("is_self") val isSelf: Boolean, val name: Strin
 data class ExpensePreview(@SerialName("user_share") val userShare: String, val shares: List<ShareLine> = emptyList())
 
 @Serializable
-data class SharePreview(val kind: String, val expense: ExpensePreview? = null)
+data class IncomePart(val name: String, val amount: String)
+
+@Serializable
+data class IncomePreview(@SerialName("your_income") val yourIncome: String, val theirs: List<IncomePart> = emptyList())
+
+@Serializable
+data class SharePreview(val kind: String, val expense: ExpensePreview? = null, val income: IncomePreview? = null)
 
 @Serializable
 data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
@@ -439,3 +454,31 @@ data class DeclineBill(@SerialName("proposal_id") val proposalId: String)
 
 @Serializable
 data class Settle(val direction: String, val amount: String, @SerialName("account_id") val accountId: String)
+
+// ---- recurring
+
+@Serializable
+data class RuleRow(
+    val id: String,
+    val title: String,
+    val amount: String,
+    val schedule: String,
+    val status: String,
+    @SerialName("next_date") val nextDate: String,
+    @SerialName("last_error") val lastError: String? = null,
+)
+
+@Serializable
+data class RecurringView(val live: List<RuleRow> = emptyList(), val stopped: List<RuleRow> = emptyList())
+
+/** A rule made from the Add screen's rows: `frequency` daily, weekly, monthly or yearly, from `start_date`. */
+@Serializable
+data class RecurringForm(
+    val payee: String = "",
+    val comment: String = "",
+    val tags: List<String> = emptyList(),
+    val rows: List<EntryRow>,
+    val frequency: String,
+    val every: Int = 1,
+    @SerialName("start_date") val startDate: String,
+)

@@ -164,7 +164,8 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         }
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-            "settings" -> SettingsScreen(books, who.email, modifier, onBack = back, onSignOut = { api.signOut() })
+            "settings" -> SettingsScreen(books, who.email, modifier, open, onBack = back, onSignOut = { api.signOut() })
+            "recurring" -> RecurringScreen(api, books, changes, modifier, back, done)
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
             "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) {
                 changes++

@@ -216,6 +216,11 @@ struct SettingsScreen: View {
                 LabeledContent("Signed in as", value: who.email ?? "")
                 LabeledContent("Currency", value: books.currency ?? "")
             }
+            Section {
+                NavigationLink(value: Page.recurring) { Label("Recurring", systemImage: "repeat") }
+            } footer: {
+                Text("Entries that repeat on a schedule: skip, pause or delete them.")
+            }
             if AppLock.available {
                 Section {
                     Toggle("Lock finode", isOn: $lockOn)

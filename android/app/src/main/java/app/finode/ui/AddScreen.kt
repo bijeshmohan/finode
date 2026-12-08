@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -57,6 +59,9 @@ import app.finode.api.EntryForm
 import app.finode.api.EntryFormView
 import app.finode.api.PickGroup
 import app.finode.entry.Draft
+import app.finode.entry.Repeat
+import app.finode.entry.tagsOf
+import app.finode.api.RecurringForm
 import app.finode.entry.Kind
 import app.finode.entry.SideSpec
 import app.finode.entry.crossingCategoryGroup
@@ -74,10 +79,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.mutableStateListOf
-import app.finode.api.ExpensePreview
-import app.finode.api.ExpenseShare
+import androidx.compose.runtime.mutableStateMapOf
+import app.finode.api.SharePreview
+import app.finode.entry.Method
+import app.finode.entry.ShareDraft
+import app.finode.entry.shareDraft
 import app.finode.api.PickOption
-import app.finode.api.SharePerson
 import app.finode.api.SharePreviewAsk
 import app.finode.entry.SplitLine
 import app.finode.entry.leftToAllocate
@@ -165,6 +172,8 @@ private fun EntryEditor(
     var date by rememberSaveable { mutableStateOf(if (editId != null) form.date else books.today) }
     var payee by rememberSaveable { mutableStateOf(if (editId != null) form.payee else "") }
     var note by rememberSaveable { mutableStateOf(if (editId != null) form.comment else "") }
+    var tags by rememberSaveable { mutableStateOf(if (editId != null) form.tags.joinToString(", ") else "") }
+    var repeat by rememberSaveable { mutableStateOf(Repeat.NEVER) }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var choosingDate by remember { mutableStateOf(false) }
     // One category, a split across several ("lines"), or a bill shared equally with people ("people").
@@ -174,7 +183,10 @@ private fun EntryEditor(
         mutableStateListOf(*(first + List((2 - first.size).coerceAtLeast(0)) { SplitLine() }).toTypedArray())
     }
     var people by remember { mutableStateOf(listOf<String>()) }
-    var preview by remember { mutableStateOf<ExpensePreview?>(null) }
+    var preview by remember { mutableStateOf<SharePreview?>(null) }
+    var method by rememberSaveable { mutableStateOf(Method.EQUAL) }
+    val values = remember { mutableStateMapOf<String, String>() }
+    var mine by rememberSaveable { mutableStateOf("") }
     var previewNote by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -190,19 +202,23 @@ private fun EntryEditor(
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
     val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
     val canSplit = kind == Kind.EXPENSE && !bareTo
-    val shown = if (canSplit) mode else "one"
+    val canShare = peopleGroup != null && (canSplit || (kind == Kind.INCOME && !bareFrom))
+    val shown = when {
+        mode == "lines" && canSplit -> "lines"
+        mode == "people" && canShare -> "people"
+        else -> "one"
+    }
+    val draftShare = shareDraft(kind, amount, from, to, people, method, values.toMap(), mine)
 
-    // What sharing the bill would do, as the server works it out, once there is enough to ask about.
-    LaunchedEffect(shown, amount, from, to, people) {
+    // What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
+    LaunchedEffect(shown, draftShare) {
         preview = null
         previewNote = null
-        val f = from
-        val c = to
-        if (shown != "people" || amount.isEmpty() || f == null || c == null || people.isEmpty()) return@LaunchedEffect
+        val ready = draftShare as? ShareDraft.Ready
+        if (shown != "people" || ready == null) return@LaunchedEffect
         delay(400)
         try {
-            val ask = SharePreviewAsk(amount, date, payee.trim(), ExpenseShare(categoryId = c, accountId = f, people = people.map { SharePerson(it) }))
-            preview = api.sharePreview(ask).expense
+            preview = api.sharePreview(SharePreviewAsk(amount, date, payee.trim(), ready.share))
         } catch (e: ApiError) {
             previewNote = e.message
         }
@@ -240,8 +256,10 @@ private fun EntryEditor(
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
         if (!bareFrom) ChoiceField(fromSpec.title, optionOf(from, groups)?.label) { picking = Picking.FROM }
-        if (canSplit) {
-            val modes = listOf("one" to "One", "lines" to "Split") + (if (peopleGroup != null) listOf("people" to "Share") else emptyList())
+        if (canSplit || canShare) {
+            val modes = listOf("one" to "One") +
+                (if (canSplit) listOf("lines" to "Split") else emptyList()) +
+                (if (canShare) listOf("people" to "Share") else emptyList())
             KindToggle(modes, shown) { mode = it }
         }
         if (!bareTo && shown != "lines") ChoiceField(toSpec.title, optionOf(to, groups)?.label) { picking = Picking.TO }
@@ -277,19 +295,44 @@ private fun EntryEditor(
         }
         if (shown == "people" && peopleGroup != null) {
             PeopleField(peopleGroup.options, people, books) { people = it }
+            if (kind == Kind.EXPENSE) {
+                KindToggle(Method.entries.map { it.key to it.label }, method.key) { key -> method = Method.entries.first { it.key == key } }
+            }
+            val asking = if (kind == Kind.INCOME) "Their part" else if (method == Method.EQUAL) null else method.hint
+            if (asking != null) {
+                val names = peopleGroup.options.associate { it.id to it.label }
+                val label = when {
+                    kind == Kind.INCOME -> "Amount"
+                    method == Method.PERCENTAGE -> "Percent"
+                    method == Method.SHARES -> "Shares"
+                    else -> "Amount"
+                }
+                if (kind == Kind.EXPENSE) {
+                    ShareValueField("You", mine, label) { mine = it }
+                }
+                people.forEach { id -> ShareValueField(names[id] ?: "", values[id] ?: "", label) { values[id] = it } }
+                Text(if (kind == Kind.INCOME) "Each person's part of the income" else asking, color = t.muted, fontSize = 13.sp)
+            }
             val p = preview
+            val expense = p?.expense
+            val income = p?.income
             when {
-                p != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    p.shares.forEach { s ->
-                        Row {
-                            Text(if (s.isSelf) "Your share" else s.name, color = if (s.isSelf) t.text else t.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(formatMoney(s.shareAmount, books.grouping), fontFamily = FigureFont, fontSize = 14.sp, color = t.text)
-                        }
-                    }
+                expense != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    expense.shares.forEach { s -> PreviewLine(if (s.isSelf) "Your share" else s.name, s.shareAmount, s.isSelf, books) }
                     Text("You paid all of it; the others owe you their shares.", color = t.muted, fontSize = 13.sp)
                 }
+                income != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    PreviewLine("Your income", income.yourIncome, true, books)
+                    income.theirs.forEach { part -> PreviewLine(part.name, part.amount, false, books) }
+                    Text("You received all of it; you owe the others their parts.", color = t.muted, fontSize = 13.sp)
+                }
                 previewNote != null -> Text(previewNote ?: "", color = t.muted, fontSize = 13.sp)
-                else -> Text("Split equally between you and the people you choose.", color = t.muted, fontSize = 13.sp)
+                draftShare is ShareDraft.Missing && people.isNotEmpty() -> Text(draftShare.what, color = t.muted, fontSize = 13.sp)
+                else -> Text(
+                    if (kind == Kind.INCOME) "Share an income you received with the people you choose." else "Share the bill with the people you choose.",
+                    color = t.muted,
+                    fontSize = 13.sp,
+                )
             }
         }
         if (bareTo || bareFrom) {
@@ -315,32 +358,44 @@ private fun EntryEditor(
             label = { Text("Note") },
             modifier = Modifier.fillMaxWidth(),
         )
+        FilledField(
+            value = tags,
+            onValueChange = { tags = it },
+            label = { Text("Tags, parted by commas") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
+        if (editId == null && shown != "people") {
+            Text("Repeat", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Repeat.entries.forEach { r ->
+                    FilterChip(selected = repeat == r, onClick = { repeat = r }, label = { Text(r.label) })
+                }
+            }
+        }
         problem?.let { Text(it, color = t.danger) }
         Button(
             enabled = !saving,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 96.dp).height(56.dp),
             onClick = {
                 if (shown == "people") {
-                    val f = from
-                    val c = to
-                    when {
-                        amount.isEmpty() -> problem = "Enter an amount"
-                        f == null -> problem = "Choose where it was paid from"
-                        c == null -> problem = "Choose what it was spent on"
-                        people.isEmpty() -> problem = "Choose who shares it"
-                        else -> {
+                    when (val d = draftShare) {
+                        is ShareDraft.Missing -> problem = d.what
+                        is ShareDraft.Ready -> {
                             problem = null
                             saving = true
                             scope.launch {
                                 try {
                                     api.saveEntry(
                                         EntryForm(
-                                            kind = "expense",
+                                            kind = kind.key,
                                             date = date,
                                             payee = payee.trim().ifEmpty { null },
                                             comment = note.trim().ifEmpty { null },
+                                            tags = tagsOf(tags),
                                             total = amount,
-                                            share = ExpenseShare(categoryId = c, accountId = f, people = people.map { SharePerson(it) }),
+                                            share = d.share,
                                         ),
                                     )
                                     onSaved()
@@ -368,8 +423,23 @@ private fun EntryEditor(
                                     payee = payee.trim().ifEmpty { null },
                                     comment = note.trim().ifEmpty { null },
                                     rows = d.rows,
+                                    tags = tagsOf(tags),
                                 )
-                                if (editId != null) api.updateEntry(editId, entry) else api.saveEntry(entry)
+                                val frequency = repeat.frequency
+                                when {
+                                    editId != null -> api.updateEntry(editId, entry)
+                                    frequency != null -> api.saveRecurring(
+                                        RecurringForm(
+                                            payee = payee.trim(),
+                                            comment = note.trim(),
+                                            tags = entry.tags,
+                                            rows = d.rows,
+                                            frequency = frequency,
+                                            startDate = date,
+                                        ),
+                                    )
+                                    else -> api.saveEntry(entry)
+                                }
                                 onSaved()
                             } catch (e: ApiError) {
                                 problem = e.message
@@ -442,6 +512,32 @@ private fun EntryEditor(
 }
 
 private const val DAY_MS = 86_400_000L
+
+/** One person's share (or part) as typed: their name, and the figure at the right. */
+@Composable
+private fun ShareValueField(name: String, value: String, label: String, onChange: (String) -> Unit) {
+    val t = LocalTokens.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(name, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        FilledField(
+            value = value,
+            onValueChange = { onChange(cleanAmount(it, 2)) },
+            label = { Text(label) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.width(140.dp),
+        )
+    }
+}
+
+@Composable
+private fun PreviewLine(label: String, amount: String, strong: Boolean, books: Books) {
+    val t = LocalTokens.current
+    Row {
+        Text(label, color = if (strong) t.text else t.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(formatMoney(amount, books.grouping), fontFamily = FigureFont, fontSize = 14.sp, color = t.text)
+    }
+}
 
 /** Who shares a bill: the person's own list, each ticked on or off. */
 @OptIn(ExperimentalMaterial3Api::class)

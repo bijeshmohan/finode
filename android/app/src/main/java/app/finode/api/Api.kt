@@ -272,4 +272,21 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     suspend fun settle(contactId: String, body: Settle) {
         post("/api/contacts/$contactId/settlements", body, Settle.serializer(), JsonElement.serializer())
     }
+
+    // ---- recurring
+
+    suspend fun recurring(): RecurringView = get("/api/views/recurring", RecurringView.serializer())
+
+    suspend fun saveRecurring(form: RecurringForm) {
+        post("/api/recurring/form", form, RecurringForm.serializer(), JsonElement.serializer())
+    }
+
+    /** `pause`, `resume` or `skip` (leave the next one out). */
+    suspend fun ruleAction(id: String, action: String) {
+        val empty = "{}".toRequestBody(jsonType)
+        call(Request.Builder().url(url("/api/recurring/$id/$action")).post(empty).build(), client, JsonElement.serializer())
+    }
+
+    /** Deletes a rule; what it already recorded stays. */
+    suspend fun deleteRule(id: String) = send(Request.Builder().url(url("/api/recurring/$id")).delete().build())
 }
