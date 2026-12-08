@@ -139,7 +139,7 @@ fun AddScreen(
         }
         return
     }
-    val reload = { attempt++ }
+    val reload: () -> Unit = { attempt++ }
     if (editId == null) {
         EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload)
         return
