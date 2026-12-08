@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -57,6 +59,9 @@ import app.finode.api.EntryForm
 import app.finode.api.EntryFormView
 import app.finode.api.PickGroup
 import app.finode.entry.Draft
+import app.finode.entry.Repeat
+import app.finode.entry.tagsOf
+import app.finode.api.RecurringForm
 import app.finode.entry.Kind
 import app.finode.entry.SideSpec
 import app.finode.entry.crossingCategoryGroup
@@ -167,6 +172,8 @@ private fun EntryEditor(
     var date by rememberSaveable { mutableStateOf(if (editId != null) form.date else books.today) }
     var payee by rememberSaveable { mutableStateOf(if (editId != null) form.payee else "") }
     var note by rememberSaveable { mutableStateOf(if (editId != null) form.comment else "") }
+    var tags by rememberSaveable { mutableStateOf(if (editId != null) form.tags.joinToString(", ") else "") }
+    var repeat by rememberSaveable { mutableStateOf(Repeat.NEVER) }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var choosingDate by remember { mutableStateOf(false) }
     // One category, a split across several ("lines"), or a bill shared equally with people ("people").
@@ -351,6 +358,22 @@ private fun EntryEditor(
             label = { Text("Note") },
             modifier = Modifier.fillMaxWidth(),
         )
+        FilledField(
+            value = tags,
+            onValueChange = { tags = it },
+            label = { Text("Tags, parted by commas") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
+        if (editId == null && shown != "people") {
+            Text("Repeat", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Repeat.entries.forEach { r ->
+                    FilterChip(selected = repeat == r, onClick = { repeat = r }, label = { Text(r.label) })
+                }
+            }
+        }
         problem?.let { Text(it, color = t.danger) }
         Button(
             enabled = !saving,
@@ -370,6 +393,7 @@ private fun EntryEditor(
                                             date = date,
                                             payee = payee.trim().ifEmpty { null },
                                             comment = note.trim().ifEmpty { null },
+                                            tags = tagsOf(tags),
                                             total = amount,
                                             share = d.share,
                                         ),
@@ -399,8 +423,23 @@ private fun EntryEditor(
                                     payee = payee.trim().ifEmpty { null },
                                     comment = note.trim().ifEmpty { null },
                                     rows = d.rows,
+                                    tags = tagsOf(tags),
                                 )
-                                if (editId != null) api.updateEntry(editId, entry) else api.saveEntry(entry)
+                                val frequency = repeat.frequency
+                                when {
+                                    editId != null -> api.updateEntry(editId, entry)
+                                    frequency != null -> api.saveRecurring(
+                                        RecurringForm(
+                                            payee = payee.trim(),
+                                            comment = note.trim(),
+                                            tags = entry.tags,
+                                            rows = d.rows,
+                                            frequency = frequency,
+                                            startDate = date,
+                                        ),
+                                    )
+                                    else -> api.saveEntry(entry)
+                                }
                                 onSaved()
                             } catch (e: ApiError) {
                                 problem = e.message

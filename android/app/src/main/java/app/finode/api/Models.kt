@@ -118,6 +118,7 @@ data class EntryFormView(
     val total: String? = null,
     val payee: String = "",
     val comment: String = "",
+    val tags: List<String> = emptyList(),
     @SerialName("from_rows") val fromRows: List<FormRow> = emptyList(),
     @SerialName("to_rows") val toRows: List<FormRow> = emptyList(),
     val mode: String = "simple",
@@ -145,6 +146,7 @@ data class EntryForm(
     val payee: String? = null,
     val comment: String? = null,
     val rows: List<EntryRow> = emptyList(),
+    val tags: List<String> = emptyList(),
     // A bill shared with people: its amount and how it is shared, with no rows.
     val total: String? = null,
     val share: Share? = null,
@@ -452,3 +454,31 @@ data class DeclineBill(@SerialName("proposal_id") val proposalId: String)
 
 @Serializable
 data class Settle(val direction: String, val amount: String, @SerialName("account_id") val accountId: String)
+
+// ---- recurring
+
+@Serializable
+data class RuleRow(
+    val id: String,
+    val title: String,
+    val amount: String,
+    val schedule: String,
+    val status: String,
+    @SerialName("next_date") val nextDate: String,
+    @SerialName("last_error") val lastError: String? = null,
+)
+
+@Serializable
+data class RecurringView(val live: List<RuleRow> = emptyList(), val stopped: List<RuleRow> = emptyList())
+
+/** A rule made from the Add screen's rows: `frequency` daily, weekly, monthly or yearly, from `start_date`. */
+@Serializable
+data class RecurringForm(
+    val payee: String = "",
+    val comment: String = "",
+    val tags: List<String> = emptyList(),
+    val rows: List<EntryRow>,
+    val frequency: String,
+    val every: Int = 1,
+    @SerialName("start_date") val startDate: String,
+)
