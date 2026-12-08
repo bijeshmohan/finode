@@ -145,7 +145,9 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
     val saving = rememberSaving()
     Loaded(id, changes, load = { api.person(id) }, modifier = modifier) { v: PersonView ->
         val t = LocalTokens.current
-        val owes = !isZero(v.receivable) || !isZero(v.payable)
+        val owesInside = !isZero(v.receivable) || !isZero(v.payable)
+        val owesOutside = !isZero(v.receivableOutside) || !isZero(v.payableOutside)
+        val owes = owesInside || owesOutside
         val state = v.link?.state ?: "none"
         if (settling) SettleUpSheet(api, books, v, { settling = false }, done)
         v.waiting.firstOrNull { it.id == accepting }?.let { p -> AcceptBillSheet(api, books, p, { accepting = null }, done) }
@@ -154,7 +156,8 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             null -> Unit
             "edit" -> PersonFormSheet(api, books, v, close, done)
             "opening" -> OpeningSheet(api, books, v.id, null, close, done)
-            "forgive" -> ForgiveSheet(api, books, v.id, close, done)
+            "forgive" -> ForgiveSheet(api, books, v.id, false, close, done)
+            "forgive-outside" -> ForgiveSheet(api, books, v.id, true, close, done)
             "invite" -> InviteSheet(api, books, v, close, done)
             else -> when {
                 s.startsWith("opening/") -> OpeningSheet(api, books, v.id, s.removePrefix("opening/"), close, done)
@@ -183,7 +186,12 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                             )
                             item("Edit") { sheet = "edit" }
                             if (!v.archived) item("Add an opening balance") { sheet = "opening" }
-                            if (!v.archived && owes) item(if (!isZero(v.receivable)) "Forgive ${v.name}" else "${v.name} let you off") { sheet = "forgive" }
+                            if (!v.archived && owesInside) item(if (!isZero(v.receivable)) "Forgive ${v.name}" else "${v.name} let you off") { sheet = "forgive" }
+                            if (!v.archived && owesOutside) {
+                                item((if (!isZero(v.receivableOutside)) "Forgive ${v.name}" else "${v.name} let you off") + " (outside the budget)") {
+                                    sheet = "forgive-outside"
+                                }
+                            }
                             if (!v.archived && (state == "none" || state == "invited")) {
                                 item(if (state == "invited") "Invite sent" else "Invite to finode") { sheet = "invite" }
                             }
@@ -215,6 +223,19 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     HeroCard {
                         Text(owesLine(v.net, v.name).replace("Settled up", "All settled up"), color = t.muted, fontSize = 15.sp)
                         HeroFigure(withCurrency(formatMoney(v.net, books.grouping).removePrefix("−"), books.currency))
+                        if (owesOutside) {
+                            // Who owes whom on each side of the budget's edge.
+                            fun says(net: String?, place: String): String? = when (signOf(net ?: "0")) {
+                                Sign.NONE -> null
+                                Sign.IN -> "Owes you " + withCurrency(formatMoney(net ?: "0", books.grouping).removePrefix("−"), books.currency) + " $place"
+                                Sign.OUT -> "You owe " + withCurrency(formatMoney(net ?: "0", books.grouping).removePrefix("−"), books.currency) + " $place"
+                            }
+                            Text(
+                                listOfNotNull(says(v.insideNet, "inside the budget"), says(v.outsideNet, "outside the budget")).joinToString(" · "),
+                                color = t.muted,
+                                fontSize = 13.sp,
+                            )
+                        }
                         if (state == "linked") {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FinIcon("link", size = 16.dp, tint = t.muted)
@@ -231,7 +252,12 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                         GroupButton("Expense") { open("add/mode=split&with=${v.id}") },
                         GroupButton("Lend") { open("add/move=lend&with=${v.id}") },
                         GroupButton("Borrow") { open("add/move=borrow&with=${v.id}") },
-                    ) + if (owes) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()
+                    ) + (if (owesInside) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()) +
+                        if (owesOutside) {
+                            listOf(GroupButton(if (owesInside) "Settle outside" else "Settle", primary = true) { open("add/move=settle&with=${v.id}&outside=1") })
+                        } else {
+                            emptyList()
+                        }
                     ConnectedButtons(buttons, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
             }
@@ -260,6 +286,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                                 shortDate(o.date, books.today),
                                 o.who,
                                 o.settled?.let { formatMoney(it, books.grouping) + " of " + formatMoney(o.original, books.grouping) + " paid" },
+                                if (o.outside) "outside the budget" else null,
                             ).joinToString(" · "),
                             figure = withCurrency(formatMoney(o.outstanding, books.grouping), books.currency),
                             figureColor = if (o.receivable) t.positive else t.text,
@@ -275,7 +302,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     ListRow(
                         icon = null,
                         title = a.title,
-                        line = listOfNotNull(shortDate(a.date, books.today), a.sub).joinToString(" · "),
+                        line = listOfNotNull(shortDate(a.date, books.today), a.sub, if (a.outside) "outside the budget" else null).joinToString(" · "),
                         figure = withCurrency(formatMoney(a.amount, books.grouping), books.currency),
                         figureColor = if (a.income) t.positive else t.text,
                         onClick = { sheet = "entry/${a.transactionId}" },
@@ -387,11 +414,24 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
     var amount by rememberSaveable { mutableStateOf(cleanAmount(form.amount ?: "", 2)) }
     var date by rememberSaveable { mutableStateOf(form.date) }
     var note by rememberSaveable { mutableStateOf(form.description) }
+    var outside by rememberSaveable { mutableStateOf(form.outside) }
     val saving = rememberSaving()
     val paid = form.paid?.takeIf { !isZero(it) }
-    Text("What was owed with ${form.personName} before finode. None of your accounts move.", color = t.muted, fontSize = 14.sp)
+    Text(
+        "What was owed with ${form.personName} before finode. None of your accounts move; " +
+            if (outside) "outside the budget it does not count in Ready to assign (a large loan)." else "it counts in Ready to assign.",
+        color = t.muted,
+        fontSize = 14.sp,
+    )
     if (paid == null) {
         KindToggle(listOf("receivable" to "${form.personName} owes you", "payable" to "You owe ${form.personName}"), direction) { direction = it }
+    }
+    if (transactionId == null) {
+        KindToggle(listOf("inside" to "Inside the budget", "outside" to "Outside the budget"), if (outside) "outside" else "inside") {
+            outside = it == "outside"
+        }
+    } else if (outside) {
+        Text("Outside the budget.", color = t.muted, fontSize = 13.sp)
     }
     MoneyField(amount, { amount = it }, "Amount")
     paid?.let { Text("${formatMoney(it, books.grouping)} of it is paid back already, so it can't go below that.", color = t.muted, fontSize = 13.sp) }
@@ -402,7 +442,7 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
             saving.problem = "Enter an amount"
             return@SaveButton
         }
-        val body = OpeningBalance(direction, amount, date, note.trim())
+        val body = OpeningBalance(direction, amount, date, note.trim(), outside)
         saving.run {
             if (transactionId == null) api.addOpening(contactId, body) else api.updateOpening(transactionId, body)
             onDismiss()
@@ -413,9 +453,9 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
 
 /** Letting a debt go: what they owe you as spending in a category, or what you owed them (they let you off) as earning. */
 @Composable
-private fun ForgiveSheet(api: Api, books: Books, contactId: String, onDismiss: () -> Unit, done: Done) {
+private fun ForgiveSheet(api: Api, books: Books, contactId: String, outside: Boolean, onDismiss: () -> Unit, done: Done) {
     ActionSheet("Forgive", onDismiss) {
-        SheetData("forgive-$contactId", load = { api.forgiveForm(contactId) }) { form: ForgiveFormView ->
+        SheetData("forgive-$contactId-$outside", load = { api.forgiveForm(contactId, outside) }) { form: ForgiveFormView ->
             ForgiveFields(api, books, contactId, form, onDismiss, done)
         }
     }
@@ -435,24 +475,30 @@ private fun ForgiveFields(api: Api, books: Books, contactId: String, form: Forgi
     var note by rememberSaveable { mutableStateOf("") }
     val saving = rememberSaving()
     val theyOwe = direction == "receivable"
+    val outside = form.outside
     Text(
         (if (theyOwe) "${form.personName} owes you " else "You owe ${form.personName} ") +
             withCurrency(formatMoney(form.owed, books.grouping), books.currency) +
-            (if (theyOwe) ". What you let go is spending in the category you choose." else ". What they let you off is earning in the category you choose."),
+            when {
+                outside && theyOwe -> " outside the budget. Letting it go stays outside it."
+                outside -> " outside the budget. Being let off stays outside it."
+                theyOwe -> ". What you let go is spending in the category you choose."
+                else -> ". What they let you off is earning in the category you choose."
+            },
         color = t.muted,
         fontSize = 14.sp,
     )
     MoneyField(amount, { amount = it }, "Amount")
-    PickField(if (theyOwe) "Spent as" else "Earned as", form.categories, category, books) { category = it }
+    if (!outside) PickField(if (theyOwe) "Spent as" else "Earned as", form.categories, category, books) { category = it }
     DateChoice("Date", date, books) { date = it }
     FilledField(note, { note = it.take(200) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
     SaveButton(if (theyOwe) "Forgive" else "Let off", saving) {
         val c = category
         when {
             isZero(amount) -> saving.problem = "Enter an amount"
-            c == null -> saving.problem = "Choose a category"
+            c == null && !outside -> saving.problem = "Choose a category"
             else -> saving.run {
-                api.forgive(contactId, Forgive(direction, amount, c, date, note.trim().ifEmpty { null }))
+                api.forgive(contactId, Forgive(direction, amount, if (outside) null else c, date, note.trim().ifEmpty { null }, outside))
                 onDismiss()
                 done(if (theyOwe) "Forgiven" else "Let off")
             }

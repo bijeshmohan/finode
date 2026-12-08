@@ -101,7 +101,9 @@ struct PersonScreen: View {
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)", load: { try await api.person(id) }) { (v: PersonView) in
-            let owes = !isZero(v.receivable) || !isZero(v.payable)
+            let owesInside = !isZero(v.receivable) || !isZero(v.payable)
+            let owesOutside = !isZero(v.receivableOutside ?? "0") || !isZero(v.payableOutside ?? "0")
+            let owes = owesInside || owesOutside
             let state = v.link?.state ?? "none"
             List {
                 if let notes = v.notes, !notes.isEmpty { Text(notes).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
@@ -111,6 +113,12 @@ struct PersonScreen: View {
                 HeroCard {
                     Text(sign(of: v.net) == .none ? "All settled up" : owesLine(v.net, v.name)).font(.subheadline).foregroundStyle(Tokens.muted)
                     HeroFigure(text: unsigned(v.net, books))
+                    if owesOutside {
+                        // Who owes whom on each side of the budget's edge.
+                        Text([sideSays(v.insideNet ?? "0", "inside the budget"), sideSays(v.outsideNet ?? "0", "outside the budget")]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.footnote).foregroundStyle(Tokens.muted)
+                    }
                     if state == "linked" {
                         Label("Linked · \(v.name) uses finode", systemImage: "link").font(.footnote).foregroundStyle(Tokens.muted)
                     }
@@ -122,8 +130,12 @@ struct PersonScreen: View {
                         Button("Expense") { sheet = PersonSheet(id: "add/split") }
                         Button("Lend") { sheet = PersonSheet(id: "add/lend") }
                         Button("Borrow") { sheet = PersonSheet(id: "add/borrow") }
-                        if owes {
+                        if owesInside {
                             Button("Settle") { settling = true }.buttonStyle(.glassProminent)
+                        }
+                        if owesOutside {
+                            Button(owesInside ? "Settle outside" : "Settle") { sheet = PersonSheet(id: "add/settle-outside") }
+                                .buttonStyle(.glassProminent)
                         }
                     }
                     .buttonStyle(.glass)
@@ -157,7 +169,8 @@ struct PersonScreen: View {
                 ForEach(v.activity) { a in
                     Button { sheet = PersonSheet(id: "entry/\(a.transactionId)") } label: {
                         ListRow(icon: nil, title: a.title,
-                                line: [shortDate(a.date, today: books.today), a.sub ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
+                                line: [shortDate(a.date, today: books.today), a.sub ?? "", a.outside == true ? "outside the budget" : ""]
+                                    .filter { !$0.isEmpty }.joined(separator: " · "),
                                 figure: withCurrency(formatMoney(a.amount, books.grouping), books.currency),
                                 figureColor: a.income ? Tokens.positive : Tokens.text)
                     }
@@ -172,7 +185,9 @@ struct PersonScreen: View {
             .pageList()
             .navigationTitle(v.name)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { menu(v, owes: owes, state: state) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    menu(v, owes: owes, owesInside: owesInside, owesOutside: owesOutside, state: state)
+                }
             }
             .sheet(isPresented: $settling) { SettleUpSheet(api: api, books: books, person: v, done: changed) }
             .sheet(item: $accepting) { p in AcceptBillSheet(api: api, books: books, proposal: p, done: changed) }
@@ -201,18 +216,34 @@ struct PersonScreen: View {
         if let settled = o.settled {
             parts.append("\(formatMoney(settled, books.grouping)) of \(formatMoney(o.original, books.grouping)) paid")
         }
+        if o.outside == true { parts.append("outside the budget") }
         return parts.joined(separator: " · ")
     }
 
-    private func menu(_ v: PersonView, owes: Bool, state: String) -> some View {
+    /// Who owes whom on one side of the budget's edge, or nothing when it is settled there.
+    private func sideSays(_ net: String, _ place: String) -> String? {
+        switch sign(of: net) {
+        case .none: return nil
+        case .incoming: return "Owes you \(unsigned(net, books)) \(place)"
+        default: return "You owe \(unsigned(net, books)) \(place)"
+        }
+    }
+
+    private func menu(_ v: PersonView, owes: Bool, owesInside: Bool, owesOutside: Bool, state: String) -> some View {
         Menu {
             Button("Edit", systemImage: "pencil") { sheet = PersonSheet(id: "edit") }
             if !v.archived {
                 Button("Add an opening balance", systemImage: "plus") { sheet = PersonSheet(id: "opening") }
             }
-            if !v.archived && owes {
+            if !v.archived && owesInside {
                 Button(!isZero(v.receivable) ? "Forgive \(v.name)" : "\(v.name) let you off", systemImage: "checkmark") {
                     sheet = PersonSheet(id: "forgive")
+                }
+            }
+            if !v.archived && owesOutside {
+                Button((!isZero(v.receivableOutside ?? "0") ? "Forgive \(v.name)" : "\(v.name) let you off") + " (outside the budget)",
+                       systemImage: "checkmark") {
+                    sheet = PersonSheet(id: "forgive-outside")
                 }
             }
             if !v.archived && (state == "none" || state == "invited") {
@@ -242,11 +273,14 @@ struct PersonScreen: View {
         switch s.id {
         case "edit": PersonFormSheet(api: api, books: books, person: v, done: changed)
         case "opening": OpeningSheet(api: api, books: books, contactId: v.id, transactionId: nil, done: changed)
-        case "forgive": ForgiveSheet(api: api, books: books, contactId: v.id, done: changed)
+        case "forgive": ForgiveSheet(api: api, books: books, contactId: v.id, outside: false, done: changed)
+        case "forgive-outside": ForgiveSheet(api: api, books: books, contactId: v.id, outside: true, done: changed)
         case "invite": InviteSheet(api: api, books: books, person: v, done: changed)
         case "add/split": AddScreen(api: api, books: books, ask: ["mode": "split", "with": v.id], onSaved: close)
         case "add/lend": AddScreen(api: api, books: books, ask: ["move": "lend", "with": v.id], onSaved: close)
         case "add/borrow": AddScreen(api: api, books: books, ask: ["move": "borrow", "with": v.id], onSaved: close)
+        case "add/settle-outside":
+            AddScreen(api: api, books: books, ask: ["move": "settle", "with": v.id, "outside": "1"], onSaved: close)
         default:
             if s.id.hasPrefix("opening/") {
                 OpeningSheet(api: api, books: books, contactId: v.id, transactionId: String(s.id.dropFirst("opening/".count)), done: changed)
@@ -365,6 +399,7 @@ private struct OpeningFields: View {
     @State private var amount = ""
     @State private var since = Date()
     @State private var note = ""
+    @State private var outside = false
     @State private var started = false
 
     private var paid: String? { form.paid.flatMap { isZero($0) ? nil : $0 } }
@@ -373,7 +408,7 @@ private struct OpeningFields: View {
         ActionForm(title: transactionId == nil ? "Opening balance" : "Edit opening balance", button: "Save",
                    check: { isZero(amount) ? "Enter an amount" : nil }, save: {
             let body = OpeningBalance(direction: direction, amount: amount, date: Day(local: since).iso,
-                                      description: note.trimmingCharacters(in: .whitespacesAndNewlines))
+                                      description: note.trimmingCharacters(in: .whitespacesAndNewlines), outside: outside)
             if let transactionId {
                 try await api.updateOpening(transactionId, body)
             } else {
@@ -388,6 +423,15 @@ private struct OpeningFields: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                if transactionId == nil {
+                    Picker("Budget", selection: $outside) {
+                        Text("Inside the budget").tag(false)
+                        Text("Outside the budget").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } else if outside {
+                    Text("Outside the budget.").foregroundStyle(Tokens.muted)
+                }
                 AmountRow(title: "Amount", amount: $amount)
                 DatePicker("Since", selection: $since, displayedComponents: .date)
                 TextField("Note (optional)", text: $note, axis: .vertical)
@@ -395,7 +439,8 @@ private struct OpeningFields: View {
                 if let paid {
                     Text("\(formatMoney(paid, books.grouping)) of it is paid back already, so it can't go below that.")
                 } else {
-                    Text("What was owed with \(form.personName) before finode. None of your accounts move.")
+                    Text("What was owed with \(form.personName) before finode. None of your accounts move; "
+                         + (outside ? "outside the budget it does not count in Ready to assign (a large loan)." : "it counts in Ready to assign."))
                 }
             }
         }
@@ -405,6 +450,7 @@ private struct OpeningFields: View {
             direction = form.direction
             amount = cleanAmount(form.amount ?? "", places: 2)
             note = form.description
+            outside = form.outside ?? false
             if let day = Day(form.date) { since = day.localDate }
         }
     }
@@ -415,11 +461,14 @@ private struct ForgiveSheet: View {
     let api: Api
     let books: Books
     let contactId: String
+    /// Letting go what is owed outside the budget: it stays outside, with no category.
+    let outside: Bool
     let done: () -> Void
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "forgive-\(contactId)", load: { try await api.forgiveForm(contactId) }) { (form: ForgiveFormView) in
+            Loaded(key: "forgive-\(contactId)-\(outside)", load: { try await api.forgiveForm(contactId, outside: outside) }) {
+                (form: ForgiveFormView) in
                 if let direction = form.direction {
                     ForgiveFields(api: api, books: books, contactId: contactId, form: form, direction: direction, done: done)
                 } else {
@@ -444,27 +493,35 @@ private struct ForgiveFields: View {
     @State private var started = false
 
     private var theyOwe: Bool { direction == "receivable" }
+    private var outside: Bool { form.outside ?? false }
 
     var body: some View {
         ActionForm(title: theyOwe ? "Forgive \(form.personName)" : "\(form.personName) let you off", button: theyOwe ? "Forgive" : "Let off",
                    check: {
                        if isZero(amount) { return "Enter an amount" }
-                       if category == nil { return "Choose a category" }
+                       if category == nil && !outside { return "Choose a category" }
                        return nil
                    }, save: {
-                       guard let category else { return }
                        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
-                       try await api.forgive(contactId, Forgive(direction: direction, amount: amount, categoryId: category,
-                                                                date: Day(local: day).iso, description: text.isEmpty ? nil : text))
+                       try await api.forgive(contactId, Forgive(direction: direction, amount: amount, categoryId: outside ? nil : category,
+                                                                date: Day(local: day).iso, description: text.isEmpty ? nil : text,
+                                                                outside: outside))
                    }, done: done) {
             Section {
                 AmountRow(title: "Amount", amount: $amount)
-                PickRow(title: theyOwe ? "Spent as" : "Earned as", groups: form.categories, books: books, selection: $category)
+                if !outside {
+                    PickRow(title: theyOwe ? "Spent as" : "Earned as", groups: form.categories, books: books, selection: $category)
+                }
                 DatePicker("Date", selection: $day, displayedComponents: .date)
                 TextField("Note (optional)", text: $note, axis: .vertical)
             } footer: {
-                Text((theyOwe ? "\(form.personName) owes you " : "You owe \(form.personName) ") + unsigned(form.owed, books)
-                     + (theyOwe ? ". What you let go is spending in the category you choose." : ". What they let you off is earning in the category you choose."))
+                if outside {
+                    Text((theyOwe ? "\(form.personName) owes you " : "You owe \(form.personName) ") + unsigned(form.owed, books)
+                         + (theyOwe ? " outside the budget. Letting it go stays outside it." : " outside the budget. Being let off stays outside it."))
+                } else {
+                    Text((theyOwe ? "\(form.personName) owes you " : "You owe \(form.personName) ") + unsigned(form.owed, books)
+                         + (theyOwe ? ". What you let go is spending in the category you choose." : ". What they let you off is earning in the category you choose."))
+                }
             }
         }
         .onAppear {

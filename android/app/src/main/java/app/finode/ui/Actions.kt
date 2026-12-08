@@ -502,15 +502,17 @@ fun AcceptBillSheet(api: Api, books: Books, proposal: Proposal, onDismiss: () ->
 @Composable
 fun SettleUpSheet(api: Api, books: Books, person: PersonView, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
-    val theyOwe = signOf(person.net) == Sign.IN
-    var amount by rememberSaveable { mutableStateOf(startAmount(person.net)) }
+    // What is owed inside the budget; outside it is settled from the Add screen.
+    val net = person.insideNet ?: person.net
+    val theyOwe = signOf(net) == Sign.IN
+    var amount by rememberSaveable { mutableStateOf(startAmount(net)) }
     var account by rememberSaveable { mutableStateOf<String?>(null) }
     val saving = rememberSaving()
     ActionSheet("Settle up", onDismiss) {
         SheetData("settle-" + person.id, load = { api.entryForm().groups.filter { it.title in BUDGET_GROUPS } }) { groups: List<PickGroup> ->
             Text(
                 (if (theyOwe) "${person.name} pays you back" else "You pay ${person.name} back") +
-                    ". All of it is " + withCurrency(formatMoney(person.net, books.grouping).trimStart('−'), books.currency) + ".",
+                    ". All of it is " + withCurrency(formatMoney(net, books.grouping).trimStart('−'), books.currency) + ".",
                 color = t.muted,
                 fontSize = 14.sp,
             )

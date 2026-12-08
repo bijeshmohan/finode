@@ -163,6 +163,8 @@ data class EntryFormView(
     @SerialName("to_rows") val toRows: List<FormRow> = emptyList(),
     val mode: String = "simple",
     @SerialName("person_page") val personPage: String? = null,
+    // Money with a person kept outside the budget (their Outside account).
+    val outside: Boolean = false,
 )
 
 /** One row of an entry as the Add screen starts it: an account, a category or a person, with its amount. */
@@ -200,6 +202,9 @@ data class EntryForm(
     // A bill shared with people: its amount and how it is shared, with no rows.
     val total: String? = null,
     val share: Share? = null,
+    // A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
+    // other side is a Cash or Credit account.
+    val outside: Boolean = false,
 )
 
 /** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part). */
@@ -498,6 +503,8 @@ data class ActivityRow(
     val sub: String? = null,
     val amount: String,
     val income: Boolean = false,
+    // Done with what is owed outside the budget.
+    val outside: Boolean = false,
 )
 
 @Serializable
@@ -528,6 +535,11 @@ data class PersonView(
     val archived: Boolean = false,
     val receivable: String = "0",
     val payable: String = "0",
+    // What is owed outside the budget (a large loan), and each side on its own (above zero they owe you).
+    @SerialName("receivable_outside") val receivableOutside: String = "0",
+    @SerialName("payable_outside") val payableOutside: String = "0",
+    @SerialName("inside_net") val insideNet: String? = null,
+    @SerialName("outside_net") val outsideNet: String? = null,
     val open: List<OpenRow> = emptyList(),
     // How many older entries are not listed.
     @SerialName("more_activity") val moreActivity: Int = 0,
@@ -544,6 +556,8 @@ data class OpenRow(
     val original: String,
     val outstanding: String,
     val receivable: Boolean,
+    // Owed outside the budget rather than inside it.
+    val outside: Boolean = false,
 )
 
 /** One entry with a person, as its sheet shows it: what can be done with it. */
@@ -572,7 +586,14 @@ data class ContactWrite(
 
 /** What a person already owed before finode: `receivable` they owe you, `payable` you owe them. */
 @Serializable
-data class OpeningBalance(val direction: String, val amount: String, val date: String, val description: String = "")
+data class OpeningBalance(
+    val direction: String,
+    val amount: String,
+    val date: String,
+    val description: String = "",
+    // Owed outside the budget: it does not count in Ready to assign.
+    val outside: Boolean = false,
+)
 
 @Serializable
 data class OpeningFormView(
@@ -584,6 +605,8 @@ data class OpeningFormView(
     val description: String = "",
     // What was already paid back (editing only): the amount can't go below it and the direction can't change.
     val paid: String? = null,
+    // Owed outside the budget (chosen when it is made; it stays so).
+    val outside: Boolean = false,
 )
 
 @Serializable
@@ -594,15 +617,19 @@ data class ForgiveFormView(
     val owed: String = "0",
     val date: String,
     val categories: List<PickGroup> = emptyList(),
+    // What is owed outside the budget: let go outside it, with no category.
+    val outside: Boolean = false,
 )
 
 @Serializable
 data class Forgive(
     val direction: String,
     val amount: String,
-    @SerialName("category_id") val categoryId: String,
+    // None outside the budget, where no category is taken.
+    @SerialName("category_id") val categoryId: String?,
     val date: String,
     val description: String? = null,
+    val outside: Boolean = false,
 )
 
 /** A new one-time invite: `path` is the address to send, on finode's own address. */

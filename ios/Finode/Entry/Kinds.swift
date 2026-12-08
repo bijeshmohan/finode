@@ -60,13 +60,20 @@ func noCategory(_ kind: Kind, account: String?, _ groups: [PickGroup]) -> Bool {
 
 /// A transfer between the budget and a Reserve or a Loan crosses the budget's edge, so the outside line says what it
 /// was for: a spending category going out (SIP, EMI), an earning one coming back (Redeemed, Borrowed). Nil when no
-/// category is asked for; else the group it is picked from.
-func crossingCategoryGroup(_ kind: Kind, from: String?, to: String?, _ groups: [PickGroup]) -> String? {
+/// category is asked for; else the group it is picked from. `outsidePeople`: money lent to or borrowed from a person
+/// outside the budget (their Outside account), so a person counts as outside too (Lent, Borrowed).
+func crossingCategoryGroup(_ kind: Kind, from: String?, to: String?, _ groups: [PickGroup], outsidePeople: Bool = false) -> String? {
     guard kind == .transfer else { return nil }
+    let outside = outsidePeople ? outsideGroups + ["People"] : outsideGroups
     let a = groupOf(from, groups) ?? "", b = groupOf(to, groups) ?? ""
-    if budgetGroups.contains(a) && outsideGroups.contains(b) { return spendingGroup }
-    if outsideGroups.contains(a) && budgetGroups.contains(b) { return earningGroup }
+    if budgetGroups.contains(a) && outside.contains(b) { return spendingGroup }
+    if outside.contains(a) && budgetGroups.contains(b) { return earningGroup }
     return nil
+}
+
+/// Whether a transfer is with a person, so it can be kept inside the budget or outside it.
+func withPerson(_ kind: Kind, from: String?, to: String?, _ groups: [PickGroup]) -> Bool {
+    kind == .transfer && (groupOf(from, groups) == "People" || groupOf(to, groups) == "People")
 }
 
 /// What the person chose, as /api/entries rows (a credit and a debit of the same amount), or why it can't be saved.
@@ -75,7 +82,8 @@ enum Draft: Equatable {
     case missing(String)
 }
 
-func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: String?, _ groups: [PickGroup]) -> Draft {
+func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: String?, _ groups: [PickGroup],
+           outsidePeople: Bool = false) -> Draft {
     if amount.isEmpty || amount.allSatisfy({ $0 == "0" || $0 == "." }) { return .missing("Enter an amount") }
     switch kind {
     case .expense:
@@ -93,7 +101,7 @@ func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: S
     case .transfer:
         guard let from, let to else { return .missing("Choose both accounts") }
         if from == to { return .missing("Choose two different accounts") }
-        let crossing = crossingCategoryGroup(kind, from: from, to: to, groups)
+        let crossing = crossingCategoryGroup(kind, from: from, to: to, groups, outsidePeople: outsidePeople)
         if crossing != nil && category == nil { return .missing("Say what it was for") }
         return .ready([
             EntryRow(choice: from, side: "credit", amount: amount, categoryId: crossing == earningGroup ? category : nil),

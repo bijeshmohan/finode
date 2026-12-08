@@ -8,7 +8,7 @@ final class KindsTests: XCTestCase {
 
     private lazy var groups = [
         group("Cash", "bank"), group("Credit", "card"), group("Reserve", "fund"), group("Loan", "home-loan"),
-        group("Income", "salary", "redeemed"), group("Expenses", "food", "emi"),
+        group("Income", "salary", "redeemed"), group("Expenses", "food", "emi"), group("People", "asha"),
     ]
 
     func testAnExpenseIsPaidFromAnAccountAndSpentOnACategory() {
@@ -43,6 +43,19 @@ final class KindsTests: XCTestCase {
 
     func testATransferInsideTheBudgetNeedsNoCategory() {
         XCTAssertNil(crossingCategoryGroup(.transfer, from: "bank", to: "card", groups))
+    }
+
+    func testLendingToAPersonOutsideTheBudgetCarriesACategoryOnTheirLine() {
+        XCTAssertNil(crossingCategoryGroup(.transfer, from: "bank", to: "asha", groups))
+        XCTAssertEqual(crossingCategoryGroup(.transfer, from: "bank", to: "asha", groups, outsidePeople: true), spendingGroup)
+        XCTAssertEqual(crossingCategoryGroup(.transfer, from: "asha", to: "bank", groups, outsidePeople: true), earningGroup)
+        XCTAssertNil(crossingCategoryGroup(.transfer, from: "fund", to: "asha", groups, outsidePeople: true))
+        XCTAssertEqual(
+            draft(.transfer, amount: "500", from: "bank", to: "asha", category: "emi", groups, outsidePeople: true),
+            .ready([EntryRow(choice: "bank", side: "credit", amount: "500"),
+                    EntryRow(choice: "asha", side: "debit", amount: "500", categoryId: "emi")]))
+        XCTAssertTrue(withPerson(.transfer, from: "bank", to: "asha", groups))
+        XCTAssertFalse(withPerson(.transfer, from: "bank", to: "card", groups))
     }
 
     func testWhatIsMissingIsNamed() {
