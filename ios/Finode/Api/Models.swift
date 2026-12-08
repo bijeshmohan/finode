@@ -388,3 +388,17 @@ struct AcceptBill: Encodable { let proposalId: String; let categoryId: String; l
 struct DeclineBill: Encodable { let proposalId: String }
 
 struct Settle: Encodable { let direction: String; let amount: String; let accountId: String }
+
+// MARK: - Sign-up
+
+struct AuthOptions: Decodable { let signupEnabled: Bool; let testNotice: Bool }
+
+struct SignUpBody: Encodable {
+    let email: String
+    let password: String
+    let confirmPassword: String
+    let inviteCode: String
+    let accept: Bool
+}
+
+struct TokenSignUpResult: Decodable { let signedIn: Bool; let session: TokenPair? }
