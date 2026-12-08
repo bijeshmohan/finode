@@ -206,6 +206,10 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     suspend fun saveEntry(form: EntryForm): EntrySaved =
         post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
 
+    /** What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved. */
+    suspend fun sharePreview(ask: SharePreviewAsk): SharePreview =
+        post("/api/views/entry-share-preview", ask, SharePreviewAsk.serializer(), SharePreview.serializer())
+
     // ---- actions (step 3): each answers once the server has saved it; the screens then read the books again.
 
     /** Sets how much a spending category gets in a month (the month's total, not an addition); 0 removes it. */

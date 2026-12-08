@@ -70,6 +70,19 @@ import app.finode.money.cleanAmount
 import app.finode.money.dateChip
 import app.finode.money.formatMoney
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableStateListOf
+import app.finode.api.ExpensePreview
+import app.finode.api.ExpenseShare
+import app.finode.api.PickOption
+import app.finode.api.SharePerson
+import app.finode.api.SharePreviewAsk
+import app.finode.entry.SplitLine
+import app.finode.entry.leftToAllocate
+import app.finode.entry.splitDraft
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 private enum class Picking { FROM, TO, CATEGORY }
@@ -114,6 +127,12 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
     var note by rememberSaveable { mutableStateOf("") }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var choosingDate by remember { mutableStateOf(false) }
+    // One category, a split across several ("lines"), or a bill shared equally with people ("people").
+    var mode by rememberSaveable { mutableStateOf("one") }
+    val lines = remember { mutableStateListOf(SplitLine(), SplitLine()) }
+    var people by remember { mutableStateOf(listOf<String>()) }
+    var preview by remember { mutableStateOf<ExpensePreview?>(null) }
+    var previewNote by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -125,6 +144,25 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
     val crossing = crossingCategoryGroup(kind, from, to, groups)
     val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
+    val peopleGroup = groups.firstOrNull { it.title == "People" }
+    val canSplit = kind == Kind.EXPENSE && !bareTo
+    val shown = if (canSplit) mode else "one"
+
+    // What sharing the bill would do, as the server works it out, once there is enough to ask about.
+    LaunchedEffect(shown, amount, from, to, people) {
+        preview = null
+        previewNote = null
+        val f = from
+        val c = to
+        if (shown != "people" || amount.isEmpty() || f == null || c == null || people.isEmpty()) return@LaunchedEffect
+        delay(400)
+        try {
+            val ask = SharePreviewAsk(amount, date, payee.trim(), ExpenseShare(categoryId = c, accountId = f, people = people.map { SharePerson(it) }))
+            preview = api.sharePreview(ask).expense
+        } catch (e: ApiError) {
+            previewNote = e.message
+        }
+    }
 
     Column(
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -134,6 +172,7 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
         KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
             val k = Kind.entries.first { it.key == key }
             kind = k
+            mode = "one"
             from = keep(from, fromSide(k))
             to = keep(to, toSide(k))
             category = null
@@ -157,7 +196,58 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
         if (!bareFrom) ChoiceField(fromSpec.title, optionOf(from, groups)?.label) { picking = Picking.FROM }
-        if (!bareTo) ChoiceField(toSpec.title, optionOf(to, groups)?.label) { picking = Picking.TO }
+        if (canSplit) {
+            val modes = listOf("one" to "One", "lines" to "Split") + (if (peopleGroup != null) listOf("people" to "Share") else emptyList())
+            KindToggle(modes, shown) { mode = it }
+        }
+        if (!bareTo && shown != "lines") ChoiceField(toSpec.title, optionOf(to, groups)?.label) { picking = Picking.TO }
+        if (shown == "lines") {
+            lines.forEachIndexed { i, line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        PickField("Category ${i + 1}", offered(toSpec, groups), line.category, books) { lines[i] = line.copy(category = it) }
+                    }
+                    FilledField(
+                        value = line.amount,
+                        onValueChange = { lines[i] = line.copy(amount = cleanAmount(it, 2)) },
+                        label = { Text("Amount") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.width(130.dp),
+                    )
+                    if (lines.size > 2) {
+                        IconButton(onClick = { lines.removeAt(i) }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Remove line") }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { lines.add(SplitLine()) }) { Text("Add a line") }
+                Spacer(Modifier.weight(1f))
+                val left = leftToAllocate(amount, lines)
+                Text(
+                    if (left == "0") "All allocated" else "Left " + formatMoney(left, books.grouping),
+                    color = if (left.startsWith("-")) t.danger else t.muted,
+                    fontSize = 13.sp,
+                )
+            }
+        }
+        if (shown == "people" && peopleGroup != null) {
+            PeopleField(peopleGroup.options, people, books) { people = it }
+            val p = preview
+            when {
+                p != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    p.shares.forEach { s ->
+                        Row {
+                            Text(if (s.isSelf) "Your share" else s.name, color = if (s.isSelf) t.text else t.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Text(formatMoney(s.shareAmount, books.grouping), fontFamily = FigureFont, fontSize = 14.sp, color = t.text)
+                        }
+                    }
+                    Text("You paid all of it; the others owe you their shares.", color = t.muted, fontSize = 13.sp)
+                }
+                previewNote != null -> Text(previewNote ?: "", color = t.muted, fontSize = 13.sp)
+                else -> Text("Split equally between you and the people you choose.", color = t.muted, fontSize = 13.sp)
+            }
+        }
         if (bareTo || bareFrom) {
             Text("Stays outside the budget, so it takes no category.", color = t.muted, fontSize = 13.sp)
         }
@@ -186,7 +276,42 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
             enabled = !saving,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 96.dp).height(56.dp),
             onClick = {
-                when (val d = draft(kind, amount, from, to, category, groups)) {
+                if (shown == "people") {
+                    val f = from
+                    val c = to
+                    when {
+                        amount.isEmpty() -> problem = "Enter an amount"
+                        f == null -> problem = "Choose where it was paid from"
+                        c == null -> problem = "Choose what it was spent on"
+                        people.isEmpty() -> problem = "Choose who shares it"
+                        else -> {
+                            problem = null
+                            saving = true
+                            scope.launch {
+                                try {
+                                    api.saveEntry(
+                                        EntryForm(
+                                            kind = "expense",
+                                            date = date,
+                                            payee = payee.trim().ifEmpty { null },
+                                            comment = note.trim().ifEmpty { null },
+                                            total = amount,
+                                            share = ExpenseShare(categoryId = c, accountId = f, people = people.map { SharePerson(it) }),
+                                        ),
+                                    )
+                                    onSaved()
+                                } catch (e: ApiError) {
+                                    problem = e.message
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        }
+                    }
+                    return@Button
+                }
+                val ready = if (shown == "lines") splitDraft(amount, from, lines) else draft(kind, amount, from, to, category, groups)
+                when (val d = ready) {
                     is Draft.Missing -> problem = d.what
                     is Draft.Ready -> {
                         problem = null
@@ -274,6 +399,39 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
 }
 
 private const val DAY_MS = 86_400_000L
+
+/** Who shares a bill: the person's own list, each ticked on or off. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeopleField(options: List<PickOption>, chosen: List<String>, books: Books, onChange: (List<String>) -> Unit) {
+    val t = LocalTokens.current
+    var open by remember { mutableStateOf(false) }
+    val names = options.filter { it.id in chosen }.joinToString(", ") { it.label }
+    ChoiceField("Shared with", names.ifEmpty { null }) { open = true }
+    if (!open) return
+    ModalBottomSheet(onDismissRequest = { open = false }) {
+        LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            items(options, key = { it.id }) { option ->
+                val on = option.id in chosen
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onChange(if (on) chosen - option.id else chosen + option.id) }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = on, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(option.label, color = t.text, modifier = Modifier.weight(1f))
+                }
+                HorizontalDivider(color = t.border)
+            }
+            item {
+                Button(onClick = { open = false }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(52.dp)) { Text("Done") }
+            }
+        }
+    }
+}
 
 /** A labelled field that opens a sheet, drawn as a Material filled field. */
 @Composable
