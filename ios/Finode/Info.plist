@@ -6,6 +6,8 @@
 	<string>finode</string>
 	<key>FinodeAPIURL</key>
 	<string>$(FINODE_API_URL)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>finode uses Face ID to unlock your books when you turn on Lock finode in Settings.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

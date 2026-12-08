@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.lock.AppLock
 import app.finode.money.groupingFor
 import kotlinx.coroutines.launch
 
@@ -46,6 +47,11 @@ fun App(api: Api) {
     val signedIn by api.signedIn.collectAsState()
     if (!signedIn) {
         SignInScreen(api)
+        return
+    }
+    val locked by AppLock.locked.collectAsState()
+    if (locked) {
+        LockScreen()
         return
     }
     var books by remember { mutableStateOf<Books?>(null) }
@@ -99,9 +105,19 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         if (page != null) back() else tab = Tab.HOME
     }
     val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
+    val online = rememberOnline()
+    var wasOffline by remember { mutableStateOf(false) }
+    LaunchedEffect(online) {
+        if (!online) wasOffline = true
+        else if (wasOffline) {
+            wasOffline = false
+            changes++ // back online: read the books again
+        }
+    }
 
     Scaffold(
         containerColor = t.bg,
+        topBar = { if (!online) OfflineBar() },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (page != "settings") {

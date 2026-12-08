@@ -17,6 +17,24 @@ data class TokenPair(
 data class SignInBody(val email: String, val password: String)
 
 @Serializable
+data class AuthOptions(
+    @SerialName("signup_enabled") val signupEnabled: Boolean = false,
+    @SerialName("test_notice") val testNotice: Boolean = false,
+)
+
+@Serializable
+data class SignUpBody(
+    val email: String,
+    val password: String,
+    @SerialName("confirm_password") val confirmPassword: String,
+    @SerialName("invite_code") val inviteCode: String,
+    val accept: Boolean,
+)
+
+@Serializable
+data class TokenSignUpResult(@SerialName("signed_in") val signedIn: Boolean, val session: TokenPair? = null)
+
+@Serializable
 data class RefreshBody(@SerialName("refresh_token") val refreshToken: String)
 
 @Serializable
@@ -110,8 +128,36 @@ data class EntryForm(
     val date: String,
     val payee: String? = null,
     val comment: String? = null,
-    val rows: List<EntryRow>,
+    val rows: List<EntryRow> = emptyList(),
+    // A bill shared with people: its amount and how it is shared, with no rows.
+    val total: String? = null,
+    val share: ExpenseShare? = null,
 )
+
+@Serializable
+data class SharePerson(@SerialName("contact_id") val contactId: String)
+
+/** A bill shared equally with people; you paid all of it from `account_id`. */
+@Serializable
+data class ExpenseShare(
+    val kind: String = "expense",
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("account_id") val accountId: String,
+    val method: String = "equal",
+    val people: List<SharePerson>,
+)
+
+@Serializable
+data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: ExpenseShare)
+
+@Serializable
+data class ShareLine(@SerialName("is_self") val isSelf: Boolean, val name: String, @SerialName("share_amount") val shareAmount: String)
+
+@Serializable
+data class ExpensePreview(@SerialName("user_share") val userShare: String, val shares: List<ShareLine> = emptyList())
+
+@Serializable
+data class SharePreview(val kind: String, val expense: ExpensePreview? = null)
 
 @Serializable
 data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)

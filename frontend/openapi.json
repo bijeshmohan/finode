@@ -9900,6 +9900,30 @@
         "title": "TokenSignIn",
         "type": "object"
       },
+      "TokenSignUpResult": {
+        "description": "A native app's sign-up: `session` is the new person's session (as `/auth/token` answers it), or null when the\naccount was made but signing in failed, and the app asks them to sign in.",
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenPair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signed_in": {
+            "title": "Signed In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signed_in"
+        ],
+        "title": "TokenSignUpResult",
+        "type": "object"
+      },
       "TransactionBatch": {
         "properties": {
           "transactions": {
@@ -12418,6 +12442,48 @@
           }
         },
         "summary": "Token Refresh",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/token/sign-up": {
+      "post": {
+        "description": "A native app signs up: the same invite-only flow, rules, messages and rate limit as `/auth/sign-up`, answering\nthe new session instead of setting cookies (404 unless sign-up is set up on this server).",
+        "operationId": "token_sign_up_api_auth_token_sign_up_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSignUpResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Token Sign Up",
         "tags": [
           "auth"
         ]

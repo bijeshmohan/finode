@@ -95,8 +95,30 @@ struct EntryForm: Encodable {
     let date: String
     let payee: String?
     let comment: String?
-    let rows: [EntryRow]
+    var rows: [EntryRow] = []
+    /// A bill shared with people: its amount and how it is shared, with no rows.
+    var total: String? = nil
+    var share: ExpenseShare? = nil
 }
+
+struct SharePerson: Encodable, Equatable { let contactId: String }
+
+/// A bill shared equally with people; you paid all of it from `accountId`.
+struct ExpenseShare: Encodable, Equatable {
+    var kind = "expense"
+    let categoryId: String
+    let accountId: String
+    var method = "equal"
+    let people: [SharePerson]
+}
+
+struct SharePreviewAsk: Encodable { let total: String; let date: String; let payee: String; let share: ExpenseShare }
+
+struct ShareLine: Decodable { let isSelf: Bool; let name: String; let shareAmount: String }
+
+struct ExpensePreview: Decodable { let userShare: String; let shares: [ShareLine] }
+
+struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview? }
 
 struct EntrySaved: Decodable { let transactionId: String; let recorded: String }
 
@@ -366,3 +388,17 @@ struct AcceptBill: Encodable { let proposalId: String; let categoryId: String; l
 struct DeclineBill: Encodable { let proposalId: String }
 
 struct Settle: Encodable { let direction: String; let amount: String; let accountId: String }
+
+// MARK: - Sign-up
+
+struct AuthOptions: Decodable { let signupEnabled: Bool; let testNotice: Bool }
+
+struct SignUpBody: Encodable {
+    let email: String
+    let password: String
+    let confirmPassword: String
+    let inviteCode: String
+    let accept: Bool
+}
+
+struct TokenSignUpResult: Decodable { let signedIn: Bool; let session: TokenPair? }

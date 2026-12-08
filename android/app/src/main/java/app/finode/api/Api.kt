@@ -159,6 +159,20 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         signedInState.value = true
     }
 
+    /** What the sign-in screen offers on this server (sign-up is invite-only and may be off). */
+    suspend fun options(): AuthOptions =
+        call(Request.Builder().url(url("/api/auth/options")).get().build(), plain, AuthOptions.serializer())
+
+    /** Signs up with an invite code. True when signed in straight away; false when the account was made but signing
+     * in failed, and the person signs in. */
+    suspend fun signUp(body: SignUpBody): Boolean {
+        val answer = post("/api/auth/token/sign-up", body.copy(email = body.email.trim()), SignUpBody.serializer(), TokenSignUpResult.serializer(), plain)
+        val pair = answer.session ?: return false
+        tokens.save(pair)
+        signedInState.value = true
+        return true
+    }
+
     fun signOut() {
         signOutLocally()
     }
@@ -205,6 +219,10 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     suspend fun saveEntry(form: EntryForm): EntrySaved =
         post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
+
+    /** What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved. */
+    suspend fun sharePreview(ask: SharePreviewAsk): SharePreview =
+        post("/api/views/entry-share-preview", ask, SharePreviewAsk.serializer(), SharePreview.serializer())
 
     // ---- actions (step 3): each answers once the server has saved it; the screens then read the books again.
 

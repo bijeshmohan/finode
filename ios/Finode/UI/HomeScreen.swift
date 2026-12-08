@@ -67,6 +67,10 @@ struct HomeScreen: View {
                 ForEach(rows.prefix(8)) { r in
                     NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
                 }
+            } else {
+                ContentUnavailableView("Nothing this month yet", systemImage: "list.bullet",
+                                       description: Text("Tap + to add what you spent or earned."))
+                    .pageBlock()
             }
         }
         .pageList()

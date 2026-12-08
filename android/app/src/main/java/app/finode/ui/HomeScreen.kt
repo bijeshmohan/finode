@@ -1,5 +1,8 @@
 package app.finode.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -83,6 +86,18 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                 }
             }
             items(rows.take(8), key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(r, books) { open("entry/${r.id}") } } }
+        } else if (recent != null) {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IconTile("list", size = 56.dp)
+                    Text("Nothing this month yet", color = LocalTokens.current.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                    Text("Tap + to add what you spent or earned.", color = LocalTokens.current.muted, fontSize = 14.sp)
+                }
+            }
         }
     }
 }

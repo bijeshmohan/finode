@@ -137,6 +137,27 @@ actor Api {
         tokens.save(pair)
     }
 
+    /// What the sign-in screen offers on this server (sign-up is invite-only and may be off).
+    func options() async -> AuthOptions {
+        guard let (data, status) = try? await send(request(url("/api/auth/options"))), status == 200,
+              let options = try? Api.decoder.decode(AuthOptions.self, from: data)
+        else { return AuthOptions(signupEnabled: false, testNotice: false) }
+        return options
+    }
+
+    /// Signs up with an invite code. True when signed in straight away; false when the account was made but signing
+    /// in failed, and the person signs in.
+    func signUp(_ form: SignUpBody) async throws -> Bool {
+        let (data, status) = try await send(request(url("/api/auth/token/sign-up"), method: "POST", body: try Api.encoder.encode(form)))
+        guard status == 201 else { throw refusal(data, status) }
+        guard let answer = try? Api.decoder.decode(TokenSignUpResult.self, from: data) else {
+            throw ApiError(message: "Sign-up is currently unavailable. Please try again later.")
+        }
+        guard let pair = answer.session else { return false }
+        tokens.save(pair)
+        return true
+    }
+
     func signOut() { signedOut() }
 
     func session() async throws -> SessionRead { try await call(url("/api/auth/session")) }
@@ -170,6 +191,11 @@ actor Api {
 
     func save(_ form: EntryForm) async throws -> EntrySaved {
         try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
+    }
+
+    /// What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved.
+    func sharePreview(_ ask: SharePreviewAsk) async throws -> SharePreview {
+        try await call(url("/api/views/entry-share-preview"), method: "POST", body: try Api.encoder.encode(ask))
     }
 
     // MARK: Actions: each returns once the server has saved it; the pages then read the books again.

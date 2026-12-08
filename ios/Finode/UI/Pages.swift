@@ -208,12 +208,20 @@ struct SettingsScreen: View {
     let api: Api
     let books: Books
     let who: Who
+    @AppStorage("appLock") private var lockOn = false
 
     var body: some View {
         List {
             Section("You") {
                 LabeledContent("Signed in as", value: who.email ?? "")
                 LabeledContent("Currency", value: books.currency ?? "")
+            }
+            if AppLock.available {
+                Section {
+                    Toggle("Lock finode", isOn: $lockOn)
+                } footer: {
+                    Text("Ask for \(AppLock.method) when finode opens, and when you come back after a minute away.")
+                }
             }
             Section {
                 Text("Your other settings, import, export and backup are in finode on the web.")

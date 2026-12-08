@@ -23,17 +23,27 @@ final class AppModel: ObservableObject {
 @main
 struct FinodeApp: App {
     @StateObject private var model = AppModel()
+    @StateObject private var lock = AppLock()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             Group {
                 if model.signedIn {
                     SignedIn(api: model.api)
+                        .overlay { if lock.locked { LockScreen(lock: lock) } }
                 } else {
                     SignInScreen(api: model.api) { model.signedIn = true }
                 }
             }
             .tint(Tokens.text)
+            .onChange(of: phase) { _, now in
+                switch now {
+                case .background: lock.leaving()
+                case .active: lock.returning()
+                default: break
+                }
+            }
         }
     }
 }
