@@ -105,9 +105,19 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         if (page != null) back() else tab = Tab.HOME
     }
     val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
+    val online = rememberOnline()
+    var wasOffline by remember { mutableStateOf(false) }
+    LaunchedEffect(online) {
+        if (!online) wasOffline = true
+        else if (wasOffline) {
+            wasOffline = false
+            changes++ // back online: read the books again
+        }
+    }
 
     Scaffold(
         containerColor = t.bg,
+        topBar = { if (!online) OfflineBar() },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (page != "settings") {

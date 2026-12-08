@@ -53,6 +53,7 @@ private struct Tabs: View {
     @State private var tab = AppTab.home
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
+    @StateObject private var online = Online()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -85,6 +86,12 @@ private struct Tabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !online.connected { OfflineBar() }
+        }
+        .onChange(of: online.connected) { _, up in
+            if up { changes += 1 } // back online: read the books again
+        }
     }
 }
 
