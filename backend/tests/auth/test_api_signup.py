@@ -143,3 +143,50 @@ def test_sign_up_closes_when_everyone_the_limit_allows_is_in(client, session, su
     assert sign_up(client).status_code == 201, "room for one more"
     monkeypatch.setattr(settings, "max_users", 0)
     assert sign_up(client, email="other@example.com").status_code == 201, "0 means no limit"
+
+
+# The native apps sign up through /api/auth/token/sign-up: the same flow, answered with the session, no cookie and no
+# app header.
+
+
+def token_sign_up(client, **changes):
+    return client.post("/api/auth/token/sign-up", json={**SIGN_UP, **changes})
+
+
+def test_token_sign_up_is_hidden_until_it_is_set_up(client):
+    assert token_sign_up(client).status_code == 404
+
+
+@pytest.mark.usefixtures("signup_on")
+def test_token_sign_up_answers_the_session_and_sets_no_cookie(client, supabase):
+    done = token_sign_up(client)
+    assert done.status_code == 201
+    assert done.json() == {
+        "signed_in": True,
+        "session": {
+            "access_token": "access-1",
+            "refresh_token": "refresh-1",
+            "expires_in": 3600,
+            "token_type": "bearer",
+        },
+    }
+    assert "set-cookie" not in done.headers
+    assert supabase["create_user"] == ["new@example.com"]
+
+
+@pytest.mark.usefixtures("signup_on")
+def test_token_sign_up_keeps_the_invite_code_and_the_rules(client, supabase):
+    refused = token_sign_up(client, invite_code="wrong")
+    assert refused.status_code == 403 and refused.json()["detail"]["message"] == "Invalid invite code."
+    assert token_sign_up(client, confirm_password="different one").status_code in (400, 422)
+    assert supabase["create_user"] == []
+
+
+@pytest.mark.usefixtures("signup_on")
+def test_token_sign_up_when_signing_in_after_fails(client, supabase, monkeypatch):
+    def fail(email, password):
+        raise InvalidCredentialsError()
+
+    monkeypatch.setattr(auth_flows, "sign_in", fail)
+    made = token_sign_up(client)
+    assert made.status_code == 201 and made.json() == {"signed_in": False, "session": None}

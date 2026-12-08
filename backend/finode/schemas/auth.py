@@ -70,3 +70,11 @@ class TokenPair(BaseModel):
     refresh_token: str
     expires_in: int
     token_type: str = "bearer"  # noqa: S105 (the OAuth token type, not a secret)
+
+
+class TokenSignUpResult(BaseModel):
+    """A native app's sign-up: `session` is the new person's session (as `/auth/token` answers it), or null when the
+    account was made but signing in failed, and the app asks them to sign in."""
+
+    signed_in: bool
+    session: TokenPair | None = None

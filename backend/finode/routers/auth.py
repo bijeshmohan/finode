@@ -32,6 +32,7 @@ from ..schemas.auth import (
     TokenPair,
     TokenRefresh,
     TokenSignIn,
+    TokenSignUpResult,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -128,6 +129,21 @@ def token(data: TokenSignIn, request: Request):
         return _pair(password_sign_in(client_address(request), data.email, data.password))
     except FlowError as e:
         raise _refused(e) from None
+
+
+@router.post("/token/sign-up", status_code=201, response_model=TokenSignUpResult)
+def token_sign_up(data: SignUp, request: Request, db: Annotated[Session, Depends(get_db_session)]):
+    """A native app signs up: the same invite-only flow, rules, messages and rate limit as `/auth/sign-up`, answering
+    the new session instead of setting cookies (404 unless sign-up is set up on this server)."""
+    if not settings.signup_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+    try:
+        tokens = register(
+            db, client_address(request), data.email, data.password, data.confirm_password, data.invite_code, data.accept
+        )
+    except FlowError as e:
+        raise _refused(e) from None
+    return TokenSignUpResult(signed_in=tokens is not None, session=_pair(tokens) if tokens is not None else None)
 
 
 @router.post("/token/refresh", response_model=TokenPair)

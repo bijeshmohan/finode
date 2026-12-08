@@ -14,7 +14,7 @@ Everything the app and the assistants can do can be done through the JSON API un
 
 ## Sign-in
 
-Every `POST` here needs the finode app's header and origin, except the native apps' two `/auth/token` routes; errors are `{"detail": {"message", "code"}}`, with `Retry-After` on 429.
+Every `POST` here needs the finode app's header and origin, except the native apps' `/auth/token` routes; errors are `{"detail": {"message", "code"}}`, with `Retry-After` on 429.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -26,6 +26,7 @@ Every `POST` here needs the finode app's header and origin, except the native ap
 | `POST` | `/auth/reset` | `token_hash` (from the emailed link), `password`, `confirm_password`: sets the password and signs in (204); a spent or expired link answers `code: link-invalid`. |
 | `POST` | `/auth/sign-out` | Clears the session cookies (204). |
 | `POST` | `/auth/token` | A native app's sign-in: `email`, `password`; answers `{access_token, refresh_token, expires_in, token_type}` and sets no cookie. Same messages and rate limit as `/auth/sign-in`. |
+| `POST` | `/auth/token/sign-up` | A native app's sign-up: the fields, rules, messages and rate limit of `/auth/sign-up` (404 when off), answering `{signed_in, session}` with `session` as `/auth/token` gives it (null when the account was made but signing in failed) and setting no cookie. |
 | `POST` | `/auth/token/refresh` | `refresh_token`: a new session in the same shape; 401 `code: session-ended` when the token is spent or revoked (sign in again). |
 
 ## Assistants
