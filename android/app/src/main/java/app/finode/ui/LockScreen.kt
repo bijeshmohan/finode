@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
@@ -24,7 +24,7 @@ import app.finode.lock.AppLock
 @Composable
 fun LockScreen() {
     val t = LocalTokens.current
-    val activity = LocalContext.current as? FragmentActivity
+    val activity = LocalActivity.current as? FragmentActivity
     // Ask straight away; the button asks again after a cancel.
     LaunchedEffect(Unit) { activity?.let { AppLock.unlock(it) } }
     Column(
