@@ -164,3 +164,155 @@ struct CategoriesView: Decodable {
     let tab: String
     let rows: [CategoryRowRead]
 }
+
+struct RegisterRow: Decodable, Identifiable {
+    let id: String
+    let date: String
+    let title: String
+    let sub: String
+    let amount: String
+    let balance: String?
+    let inflow: Bool
+    let outflow: Bool
+    let icon: String?
+}
+
+struct CardBill: Decodable {
+    let bill: String
+    let dueDate: String
+    let daysToDue: Int
+    let statementDate: String
+    let owedTotal: String
+}
+
+struct AccountView: Decodable {
+    let id: String
+    let name: String
+    let balance: String
+    let sub: String
+    let bill: CardBill?
+    let entries: [RegisterRow]
+    let hasMore: Bool
+    let nextOffset: Int
+}
+
+struct CategoryBudget: Decodable {
+    let activity: String
+    let available: String
+    let of: String?
+    let percent: Int
+    let over: Bool
+}
+
+struct CategoryView: Decodable {
+    let id: String
+    let name: String
+    let kind: String
+    let month: String
+    let total: String
+    let budget: CategoryBudget?
+    let entries: [RegisterRow]
+}
+
+struct PersonRow: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let net: String
+    let sub: String
+}
+
+struct PeopleView: Decodable {
+    let label: String
+    let difference: String
+    let waiting: Int
+    let rows: [PersonRow]
+}
+
+struct ActivityRow: Decodable, Identifiable {
+    let transactionId: String
+    let title: String
+    let date: String
+    let sub: String?
+    let amount: String
+    let income: Bool
+    var id: String { transactionId }
+}
+
+struct LinkState: Decodable { let state: String }
+
+struct Proposal: Decodable, Identifiable {
+    let id: String
+    let description: String
+    let share: String
+}
+
+struct PersonView: Decodable {
+    let id: String
+    let name: String
+    let net: String
+    let link: LinkState?
+    let activity: [ActivityRow]
+    let waiting: [Proposal]
+}
+
+struct TodoBill: Decodable, Identifiable {
+    let accountId: String
+    let name: String
+    let bill: String
+    let dueDate: String
+    let daysToDue: Int
+    var id: String { accountId }
+}
+
+struct TodoRule: Decodable, Identifiable {
+    let recurringId: String
+    let name: String
+    let error: String
+    var id: String { recurringId }
+}
+
+struct TodoView: Decodable {
+    let cardBills: [TodoBill]
+    let failingRules: [TodoRule]
+}
+
+struct ComingRow: Decodable {
+    let title: String
+    let amount: String
+    let kind: String
+    let icon: String
+    let line: [LinePart]
+    let transactionId: String?
+}
+
+struct ComingDay: Decodable, Identifiable {
+    let date: String
+    let rows: [ComingRow]
+    var id: String { date }
+}
+
+struct ComingUpView: Decodable { let days: [ComingDay] }
+
+struct DetailLine: Decodable {
+    let name: String
+    let amount: String
+}
+
+struct DetailRow: Decodable {
+    let id: String
+    let title: String
+    let amount: String
+    let kind: String
+    let date: String
+    let icon: String
+}
+
+struct TransactionDetails: Decodable {
+    let row: DetailRow
+    let fromLabel: String
+    let fromLines: [DetailLine]
+    let toLabel: String
+    let toLines: [DetailLine]
+    let comment: String?
+    let tags: [String]
+}

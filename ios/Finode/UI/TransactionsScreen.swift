@@ -73,7 +73,9 @@ struct TransactionsScreen: View {
             List {
                 ForEach(days(rows), id: \.0) { entry in
                     Section {
-                        ForEach(entry.1) { EntryRowView(row: $0, books: books).pageRow() }
+                        ForEach(entry.1) { r in
+                            NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
+                        }
                     } header: {
                         Text(friendlyDate(entry.0, today: books.today)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.muted)
                     }

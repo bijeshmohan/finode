@@ -38,7 +38,10 @@ struct SignedIn: View {
 enum AppTab: Hashable { case home, budgets, accounts, categories, add }
 
 /// The pages pushed onto a tab's stack.
-enum Page: Hashable { case transactions, settings }
+enum Page: Hashable {
+    case transactions, settings, people, todo
+    case entry(String), account(String), category(String), person(String)
+}
 
 /// The iOS design (Liquid Glass, approved 2026-12-07): the tab bar floats on glass over the content with the four
 /// places, and Add sits in its own glass button at the bar's trailing end (the owner's choice: beside the bar, not in
@@ -54,22 +57,22 @@ private struct Tabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
-                Stack(api: api, books: books, who: who, changes: changes) { open in
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
                     HomeScreen(api: api, books: books, changes: changes, open: open)
                 }
             }
             Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
-                Stack(api: api, books: books, who: who, changes: changes) { _ in
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
                     BudgetsScreen(api: api, books: books, changes: changes)
                 }
             }
             Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {
-                Stack(api: api, books: books, who: who, changes: changes) { _ in
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
                     AccountsScreen(api: api, books: books, changes: changes)
                 }
             }
             Tab("Categories", systemImage: "tag", value: AppTab.categories) {
-                Stack(api: api, books: books, who: who, changes: changes) { _ in
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
                     CategoriesScreen(api: api, changes: changes)
                 }
             }
@@ -91,6 +94,7 @@ private struct Stack<Root: View>: View {
     let books: Books
     let who: Who
     let changes: Int
+    let changed: () -> Void
     @ViewBuilder let root: (_ open: @escaping (Page) -> Void) -> Root
     @State private var path: [Page] = []
 
@@ -106,6 +110,12 @@ private struct Stack<Root: View>: View {
                     switch page {
                     case .transactions: TransactionsScreen(api: api, books: books, changes: changes)
                     case .settings: SettingsScreen(api: api, books: books, who: who)
+                    case .people: PeopleScreen(api: api, books: books, changes: changes)
+                    case .todo: TodoScreen(api: api, books: books, changes: changes)
+                    case .entry(let id): EntryScreen(api: api, books: books, id: id, changed: changed)
+                    case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes)
+                    case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes)
+                    case .person(let id): PersonScreen(api: api, books: books, id: id, changes: changes)
                     }
                 }
         }

@@ -119,6 +119,7 @@ actor Api {
             (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken))
         }
         guard (200..<300).contains(status) else { throw refusal(data, status) }
+        if T.self == Empty.self, data.isEmpty { return Empty() as! T }
         do {
             return try Api.decoder.decode(T.self, from: data)
         } catch {
@@ -150,9 +151,27 @@ actor Api {
     func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
     func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
+    func account(_ id: String, offset: Int = 0) async throws -> AccountView {
+        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil]))
+    }
+    func category(_ id: String) async throws -> CategoryView { try await call(url("/api/views/categories/\(id)")) }
+    func people() async throws -> PeopleView { try await call(url("/api/views/people")) }
+    func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
+    func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
+    func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }
+    func entry(_ id: String) async throws -> TransactionDetails { try await call(url("/api/views/transactions/\(id)")) }
+
+    /// Deletes an entry for good (finode keeps no history); the server answers with no body.
+    func deleteEntry(_ id: String) async throws {
+        let _: Empty = try await call(url("/api/transactions/\(id)"), method: "DELETE")
+    }
+
     func entryForm() async throws -> EntryFormView { try await call(url("/api/views/entry-form")) }
 
     func save(_ form: EntryForm) async throws -> EntrySaved {
         try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
     }
 }
+
+/// The answer of a call that answers with nothing (204).
+struct Empty: Decodable {}

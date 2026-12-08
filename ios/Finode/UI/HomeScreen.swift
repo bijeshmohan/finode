@@ -7,6 +7,7 @@ struct HomeScreen: View {
     let changes: Int
     let open: (Page) -> Void
     @State private var load: Load<(HomeView, [TransactionRow])> = .loading
+    @State private var people: PeopleView?
     @State private var attempt = 0
 
     var body: some View {
@@ -21,11 +22,18 @@ struct HomeScreen: View {
         .background(Tokens.bg)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { open(.todo) } label: { Image(systemName: "bell") }.accessibilityLabel("To-do")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
         .task(id: "\(changes)-\(attempt)") {
             do {
                 async let home = api.home()
                 async let list = api.transactions()
                 load = .loaded((try await home, try await list.rows))
+                people = try? await api.people()
             } catch {
                 load = .failed(error.localizedDescription)
             }
@@ -40,6 +48,7 @@ struct HomeScreen: View {
     private func content(_ view: HomeView, _ rows: [TransactionRow]) -> some View {
         List {
             GlanceCard(view: view, books: books).pageBlock()
+            if let people { PeopleLink(view: people, books: books).pageBlock() }
             if let steps = view.steps {
                 SectionHeading(text: "Get started · \(view.stepsDone) of \(view.stepsTotal)").pageBlock()
                 ForEach(steps) { step in
@@ -55,7 +64,9 @@ struct HomeScreen: View {
                     Button("See all") { open(.transactions) }.font(.subheadline.weight(.medium))
                 }
                 .pageBlock()
-                ForEach(rows.prefix(8)) { EntryRowView(row: $0, books: books).pageRow() }
+                ForEach(rows.prefix(8)) { r in
+                    NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
+                }
             }
         }
         .pageList()

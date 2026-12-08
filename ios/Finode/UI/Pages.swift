@@ -56,6 +56,7 @@ struct BudgetsScreen: View {
                     Text("No budget yet this month.").foregroundStyle(Tokens.muted).pageBlock()
                 }
                 ForEach(v.rows) { row in
+                    NavigationLink(value: Page.category(row.categoryId)) {
                     VStack(spacing: 8) {
                         HStack(spacing: 12) {
                             IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, size: 36)
@@ -68,6 +69,7 @@ struct BudgetsScreen: View {
                             .font(.figure(15))
                         }
                         if row.of != nil { BudgetBar(percent: row.percent, over: row.over) }
+                    }
                     }
                     .padding(.vertical, 8)
                     .pageRow()
@@ -115,9 +117,11 @@ struct AccountsScreen: View {
                     }
                     .pageBlock()
                     ForEach(kind.cards.filter { !$0.closed }) { card in
-                        ListRow(icon: card.icon, title: card.name, line: note(card),
-                                figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
-                            .pageRow()
+                        NavigationLink(value: Page.account(card.id)) {
+                            ListRow(icon: card.icon, title: card.name, line: note(card),
+                                    figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
+                        }
+                        .pageRow()
                     }
                 }
             }
@@ -166,7 +170,10 @@ struct CategoriesScreen: View {
                 .pageBlock()
                 if v.rows.isEmpty { Text("None yet.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(v.rows) { c in
-                    ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details).pageRow()
+                    NavigationLink(value: Page.category(c.id)) {
+                        ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details)
+                    }
+                    .pageRow()
                 }
             }
             .pageList()
