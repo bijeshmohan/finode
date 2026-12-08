@@ -99,3 +99,14 @@ func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: S
         ])
     }
 }
+
+/// The rows with `account`'s line posted on `day` instead of the entry's own `date` (a card that posts later).
+func withPostingDay(_ rows: [EntryRow], account: String?, day: String?, date: String) -> [EntryRow] {
+    guard let account, let day, day != date else { return rows }
+    return rows.map { row in
+        guard row.choice == account else { return row }
+        var moved = row
+        moved.postedOn = day
+        return moved
+    }
+}

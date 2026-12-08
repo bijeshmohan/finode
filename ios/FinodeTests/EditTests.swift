@@ -39,4 +39,17 @@ final class EditTests: XCTestCase {
     func testABlankFormHasNoStart() {
         XCTAssertNil(newStart(form("expense", [], [])))
     }
+
+    func testACardLinePostedLaterKeepsItsDay() {
+        let start = editStart(form("expense", [FormRow(choice: "card", amount: "30", postedOn: "2026-11-02")], [FormRow(choice: "food", amount: "30")]))
+        XCTAssertEqual(start, .ready(kind: .expense, amount: "30", from: "card", to: "food", category: nil, lines: nil, postedOn: "2026-11-02"))
+    }
+
+    func testOnlyTheAccountsLineTakesAnotherPostingDay() {
+        let rows = [EntryRow(choice: "card", side: "credit", amount: "30"), EntryRow(choice: "food", side: "debit", amount: "30")]
+        XCTAssertEqual(withPostingDay(rows, account: "card", day: "2026-11-01", date: "2026-11-01"), rows)
+        XCTAssertEqual(withPostingDay(rows, account: "card", day: nil, date: "2026-11-01"), rows)
+        XCTAssertEqual(withPostingDay(rows, account: "card", day: "2026-11-03", date: "2026-11-01"),
+                       [EntryRow(choice: "card", side: "credit", amount: "30", postedOn: "2026-11-03"), rows[1]])
+    }
 }

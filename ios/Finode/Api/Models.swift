@@ -151,6 +151,10 @@ struct EntryFormView: Decodable {
     var toRows: [FormRow]? = nil
     var mode: String? = nil
     var personPage: String? = nil
+    /// The entry a new one is related to (a refund of a purchase).
+    var related: DetailRow? = nil
+    /// The person an expense or an income names after "@".
+    var payeePerson: PersonRef? = nil
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
@@ -158,6 +162,7 @@ struct FormRow: Decodable, Equatable {
     var choice: String? = nil
     var amount: String? = nil
     var categoryId: String? = nil
+    var postedOn: String? = nil
 }
 
 struct EntryRow: Encodable, Equatable {
@@ -167,6 +172,8 @@ struct EntryRow: Encodable, Equatable {
     let side: String
     let amount: String
     var categoryId: String? = nil
+    /// The day the account posts this line, when it is not the entry's own.
+    var postedOn: String? = nil
 }
 
 struct EntryForm: Encodable {
@@ -176,6 +183,9 @@ struct EntryForm: Encodable {
     let comment: String?
     var rows: [EntryRow] = []
     var tags: [String] = []
+    var relatedId: String? = nil
+    /// The person an expense or an income names after "@": a gift to or from them, nothing owed.
+    var payeeContact: String? = nil
     /// A bill shared with people: its amount and how it is shared, with no rows.
     var total: String? = nil
     var share: Share? = nil
@@ -186,6 +196,9 @@ struct SharePerson: Encodable, Equatable {
     let contactId: String
     var value: String? = nil
     var theirs: String? = nil
+    /// What they paid of a bill, or received of an income for you.
+    var paid: String? = nil
+    var received: String? = nil
 }
 
 /// A bill (`kind` expense: you paid all of it from `accountId`, shared by `method`) or an income (`kind` income: all of
@@ -196,6 +209,8 @@ struct Share: Encodable, Equatable {
     let accountId: String
     var method: String? = nil
     var selfValue: String? = nil
+    /// What you paid of a bill; none is whatever the others did not.
+    var selfPaid: String? = nil
     let people: [SharePerson]
 }
 
@@ -203,11 +218,19 @@ struct SharePreviewAsk: Encodable { let total: String; let date: String; let pay
 
 struct ShareLine: Decodable { let isSelf: Bool; let name: String; let shareAmount: String }
 
-struct ExpensePreview: Decodable { let userShare: String; let shares: [ShareLine] }
+struct ExpensePreview: Decodable {
+    let userShare: String
+    let shares: [ShareLine]
+    var owed: [OwedLine] = []
+    /// What of the bill no one has paid yet (negative when the payments are more than the bill).
+    var unfunded: String = "0"
+}
+
+struct OwedLine: Decodable { let name: String; let direction: String; let amount: String }
 
 struct IncomePart: Decodable { let name: String; let amount: String }
 
-struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart] }
+struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart]; var receivedBy: [IncomePart] = [] }
 
 struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview?; let income: IncomePreview? }
 
@@ -492,6 +515,7 @@ struct ComingUpView: Decodable { let days: [ComingDay] }
 struct DetailLine: Decodable {
     let name: String
     let amount: String
+    var postedOn: String? = nil
 }
 
 struct DetailRow: Decodable {
@@ -501,7 +525,12 @@ struct DetailRow: Decodable {
     let kind: String
     let date: String
     let icon: String
+    var recurring: Bool? = nil
 }
+
+struct PersonRef: Decodable, Equatable { let id: String; let name: String }
+
+struct PayeeSuggestions: Decodable { var names: [String] = []; var people: [PersonRef] = [] }
 
 struct TransactionDetails: Decodable {
     let row: DetailRow
@@ -511,6 +540,13 @@ struct TransactionDetails: Decodable {
     let toLines: [DetailLine]
     let comment: String?
     let tags: [String]
+    var relatedTo: DetailRow? = nil
+    var related: [DetailRow]? = nil
+    var person: PersonRef? = nil
+    var withNames: [String]? = nil
+    var source: String? = nil
+    var addedBy: String? = nil
+    var changedBy: String? = nil
 }
 
 // MARK: - Actions
@@ -650,6 +686,38 @@ struct RecurringForm: Encodable {
     let frequency: String
     var every: Int = 1
     let startDate: String
+    var endDate: String? = nil
+}
+
+/// One of the schedules a rule can have: `value` monthly, `name` "month" ("Every month", "Every 2 months").
+struct FrequencyChoice: Decodable, Hashable { let value: String; let name: String }
+
+/// Where the recurring form starts: a blank rule or a rule's rows and schedule, and for a rule being edited where it
+/// stands.
+struct RecurringFormView: Decodable {
+    let kind: String
+    var total: String? = nil
+    let payee: String
+    let comment: String
+    let tags: [String]
+    let fromRows: [FormRow]
+    let toRows: [FormRow]
+    let groups: [PickGroup]
+    let frequency: String
+    let every: Int
+    let startDate: String
+    var endDate: String? = nil
+    let frequencies: [FrequencyChoice]
+    var status: String? = nil
+    var schedule: String? = nil
+    var nextDate: String? = nil
+    var lastError: String? = nil
+
+    /// The rule's rows as the Add screen starts from them.
+    var asEntryForm: EntryFormView {
+        EntryFormView(date: startDate, groups: groups, kind: kind, total: total, payee: payee, comment: comment, tags: tags,
+                      fromRows: fromRows, toRows: toRows)
+    }
 }
 
 /// The body of a call that sends nothing (`{}`).

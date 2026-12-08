@@ -32,9 +32,12 @@ enum ShareDraft: Equatable {
 
 /// A bill: `from` is the account you paid from, `to` the spending category. An income: `from` is the earning category,
 /// `to` the account it was paid into, and `values` each person's part of it. `mine` is your own share of a bill not
-/// shared equally.
+/// shared equally. `paid` is what each person paid of a bill or received of an income for you, and `selfPaid` what you
+/// paid of a bill (blank: whatever the others did not).
 func shareDraft(_ kind: Kind, amount: String, from: String?, to: String?, people: [String], method: SplitMethod,
-                values: [String: String], mine: String) -> ShareDraft {
+                values: [String: String], mine: String, paid: [String: String] = [:], selfPaid: String = "") -> ShareDraft {
+    func paidBy(_ id: String) -> String? { (paid[id] ?? "").isEmpty ? nil : paid[id] }
+    let you: String? = selfPaid.isEmpty ? nil : selfPaid
     if amount.isEmpty || amount.allSatisfy({ $0 == "0" || $0 == "." }) { return .missing("Enter an amount") }
     switch kind {
     case .expense:
@@ -42,20 +45,20 @@ func shareDraft(_ kind: Kind, amount: String, from: String?, to: String?, people
         guard let to else { return .missing("Choose what it was spent on") }
         if people.isEmpty { return .missing("Choose who shares it") }
         if method == .equal {
-            return .ready(Share(kind: "expense", categoryId: to, accountId: from, method: method.rawValue,
-                                people: people.map { SharePerson(contactId: $0) }))
+            return .ready(Share(kind: "expense", categoryId: to, accountId: from, method: method.rawValue, selfPaid: you,
+                                people: people.map { SharePerson(contactId: $0, paid: paidBy($0)) }))
         }
         if mine.isEmpty { return .missing("Give your own share") }
         if people.contains(where: { (values[$0] ?? "").isEmpty }) { return .missing("Give everyone a share") }
         return .ready(Share(kind: "expense", categoryId: to, accountId: from, method: method.rawValue, selfValue: mine,
-                            people: people.map { SharePerson(contactId: $0, value: values[$0]) }))
+                            selfPaid: you, people: people.map { SharePerson(contactId: $0, value: values[$0], paid: paidBy($0)) }))
     case .income:
         guard let from else { return .missing("Choose where it was earned from") }
         guard let to else { return .missing("Choose where it was paid into") }
         if people.isEmpty { return .missing("Choose who shares it") }
         if people.contains(where: { (values[$0] ?? "").isEmpty }) { return .missing("Say each person's part") }
         return .ready(Share(kind: "income", categoryId: from, accountId: to,
-                            people: people.map { SharePerson(contactId: $0, theirs: values[$0]) }))
+                            people: people.map { SharePerson(contactId: $0, theirs: values[$0], received: paidBy($0)) }))
     case .transfer:
         return .missing("A transfer is not shared")
     }

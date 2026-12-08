@@ -31,7 +31,11 @@ struct EntryScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var asking = false
     @State private var editing = false
+    // A new entry started from this one: "repeat" (the same again) or "related" (a refund of a purchase).
+    @State private var starting: Starting?
     @State private var problem: String?
+
+    private struct Starting: Identifiable { let id: String }
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)", load: { try await api.entry(id) }) { (d: TransactionDetails) in
@@ -46,21 +50,47 @@ struct EntryScreen: View {
                     Text(friendlyDate(d.row.date, today: books.today)).font(.footnote).foregroundStyle(Tokens.muted)
                 }
                 .pageBlock()
+                HStack {
+                    Button("Repeat", systemImage: "repeat") { starting = Starting(id: "repeat") }
+                    Button("Related", systemImage: "link") { starting = Starting(id: "related") }
+                }
+                .buttonStyle(.glass)
+                .pageBlock()
                 Section {
                     ForEach(Array(d.fromLines.enumerated()), id: \.offset) { _, line in
-                        ListRow(icon: nil, title: line.name, figure: formatMoney(line.amount, books.grouping)).pageRow()
+                        ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
                     }
                 } header: { SectionHeading(text: d.fromLabel) }
                 Section {
                     ForEach(Array(d.toLines.enumerated()), id: \.offset) { _, line in
-                        ListRow(icon: nil, title: line.name, figure: formatMoney(line.amount, books.grouping)).pageRow()
+                        ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
                     }
                 } header: { SectionHeading(text: d.toLabel) }
+                if let names = d.withNames, !names.isEmpty {
+                    Text("With " + names.joined(separator: ", ")).foregroundStyle(Tokens.muted).pageBlock()
+                }
+                if let p = d.person {
+                    NavigationLink(value: Page.person(p.id)) { Text("Open \(p.name)'s page") }.pageRow()
+                }
+                if let r = d.relatedTo {
+                    Section { relatedRow(r) } header: { SectionHeading(text: "Related to") }
+                }
+                if let related = d.related, !related.isEmpty {
+                    Section {
+                        ForEach(related, id: \.id) { relatedRow($0) }
+                    } header: { SectionHeading(text: "Related entries") }
+                }
                 if let note = d.comment, !note.isEmpty {
                     Section { Text(note).pageRow() } header: { SectionHeading(text: "Note") }
                 }
                 if !d.tags.isEmpty {
                     Section { Text(d.tags.joined(separator: " · ")).pageRow() } header: { SectionHeading(text: "Tags") }
+                }
+                let more: [String] = moreLines(d)
+                if !more.isEmpty {
+                    Section {
+                        ForEach(more, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tokens.muted).pageRow() }
+                    } header: { SectionHeading(text: "More") }
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 Button("Delete entry", role: .destructive) { asking = true }
@@ -89,6 +119,32 @@ struct EntryScreen: View {
                 changed()
             }
         }
+        .sheet(item: $starting) { what in
+            AddScreen(api: api, books: books, ask: [what.id: id]) {
+                starting = nil
+                changed()
+            }
+        }
+    }
+
+    /// Who added or changed it, and where it came from.
+    private func moreLines(_ d: TransactionDetails) -> [String] {
+        var out: [String] = []
+        if let who = d.addedBy { out.append("Added by \(who)") }
+        if let who = d.changedBy { out.append("Changed by \(who)") }
+        if d.row.recurring == true { out.append("Recorded by a recurring rule") }
+        if let source = d.source { out.append("From \(source)") }
+        return out
+    }
+
+    private func posts(_ line: DetailLine) -> String? { line.postedOn.map { "Posts " + shortDate($0, today: books.today) } }
+
+    private func relatedRow(_ r: DetailRow) -> some View {
+        NavigationLink(value: Page.entry(r.id)) {
+            ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title, line: shortDate(r.date, today: books.today),
+                    figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)))
+        }
+        .pageRow()
     }
 
     private func delete() {

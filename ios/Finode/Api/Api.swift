@@ -281,6 +281,21 @@ actor Api {
     func recurring() async throws -> RecurringView { try await call(url("/api/views/recurring")) }
     func saveRecurring(_ form: RecurringForm) async throws { try await write("/api/recurring/form", form) }
 
+    /// A blank recurring form, or a rule's (`recurringId`) as the form shows it.
+    func recurringForm(_ recurringId: String? = nil) async throws -> RecurringFormView {
+        try await call(url("/api/views/recurring-form", ["recurring_id": recurringId]))
+    }
+
+    /// Changes a rule into what the form now says; what it already recorded stays.
+    func updateRecurring(_ id: String, _ form: RecurringForm) async throws {
+        try await write("/api/recurring/\(id)/form", form, method: "PUT")
+    }
+
+    /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
+    func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {
+        try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": peopleOnly ? "people" : nil]))
+    }
+
     /// `pause`, `resume` or `skip` (leave the next one out).
     func ruleAction(_ id: String, _ action: String) async throws { try await write("/api/recurring/\(id)/\(action)", NoBody()) }
 

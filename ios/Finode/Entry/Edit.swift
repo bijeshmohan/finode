@@ -5,7 +5,9 @@ import Foundation
 // a person's page looks after, a general entry) is edited where it can be shown whole.
 
 enum EditStart: Equatable {
-    case ready(kind: Kind, amount: String, from: String?, to: String?, category: String?, lines: [SplitLine]?)
+    /// `postedOn`: the day the account posts it, when not the entry's own (a card that posts a day or two later).
+    case ready(kind: Kind, amount: String, from: String?, to: String?, category: String?, lines: [SplitLine]?,
+               postedOn: String? = nil)
     /// Why this entry is not edited here: `person` (their page looks after it), `shared` or `other`.
     case elsewhere(String)
 }
@@ -20,11 +22,12 @@ func editStart(_ form: EntryFormView) -> EditStart {
     let to = form.toRows ?? []
     if from.count == 1 && to.count == 1 {
         return .ready(kind: kind, amount: amountOf(form.total ?? from[0].amount ?? to[0].amount), from: from[0].choice,
-                      to: to[0].choice, category: from[0].categoryId ?? to[0].categoryId, lines: nil)
+                      to: to[0].choice, category: from[0].categoryId ?? to[0].categoryId, lines: nil,
+                      postedOn: kind == .income ? to[0].postedOn : from[0].postedOn)
     }
     if kind == .expense && from.count == 1 && to.count >= 2 {
         return .ready(kind: kind, amount: amountOf(form.total ?? from[0].amount), from: from[0].choice, to: nil, category: nil,
-                      lines: to.map { SplitLine(category: $0.choice, amount: amountOf($0.amount)) })
+                      lines: to.map { SplitLine(category: $0.choice, amount: amountOf($0.amount)) }, postedOn: from[0].postedOn)
     }
     return .elsewhere("other")
 }
