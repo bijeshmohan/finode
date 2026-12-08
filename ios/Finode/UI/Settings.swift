@@ -40,6 +40,7 @@ struct SettingsScreen: View {
     let who: Who
     let changed: () -> Void
     @AppStorage("appLock") private var lockOn = false
+    @AppStorage(BillReminders.key) private var remindersOn = false
     @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.reloadProfile) private var reloadProfile
     @Environment(\.openURL) private var openURL
@@ -91,6 +92,17 @@ struct SettingsScreen: View {
                     } footer: {
                         Text("Ask for \(AppLock.method) when finode opens, and when you come back after a minute away.")
                     }
+                }
+                Section {
+                    Toggle("Card bill reminders", isOn: $remindersOn)
+                        .onChange(of: remindersOn) { _, on in
+                            Task {
+                                if on, !(await BillReminders.ask()) { remindersOn = false }
+                                await BillReminders.refresh(api: api, books: books)
+                            }
+                        }
+                } footer: {
+                    Text("A reminder at 9 in the morning on the two days before a card bill is due and on the day, and the morning after if it is overdue.")
                 }
                 Section {
                     Button("Export as CSV", systemImage: "tablecells") { share("/api/export", ["format": "csv"], "finode-\(books.today).csv") }

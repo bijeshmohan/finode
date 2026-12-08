@@ -108,6 +108,8 @@ private struct Tabs: View {
         .onChange(of: online.connected) { _, up in
             if up { changes += 1 } // back online: read the books again
         }
+        // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
+        .task(id: changes) { await BillReminders.refresh(api: api, books: books) }
     }
 }
 

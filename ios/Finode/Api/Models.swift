@@ -571,6 +571,22 @@ struct ProposalSend: Encodable { let transactionId: String }
 
 struct ContactDeleted: Decodable { let outcome: String }
 
+/// An invite someone sent you: who, until when, and your own people it could be linked with.
+struct InviteView: Decodable {
+    let inviterName: String
+    let expiresAt: String
+    let people: [PersonRef]
+}
+
+struct InviteToken: Encodable { let token: String }
+
+/// Linking the sender with one of your people (`contactId`) or a new one (`name`): exactly one.
+struct InviteAnswer: Encodable {
+    let token: String
+    var contactId: String? = nil
+    var name: String? = nil
+}
+
 struct TodoBill: Decodable, Identifiable {
     let accountId: String
     let name: String

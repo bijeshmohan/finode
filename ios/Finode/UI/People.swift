@@ -25,6 +25,7 @@ struct PeopleScreen: View {
     let changed: () -> Void
     @State private var show = "all"
     @State private var adding = false
+    @State private var invited = false
 
     var body: some View {
         Loaded(key: "\(changes)-\(show)", load: { try await api.people(show: show) }) { (v: PeopleView) in
@@ -66,10 +67,14 @@ struct PeopleScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button { invited = true } label: { Image(systemName: "link") }.accessibilityLabel("Open an invite someone sent you")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a person")
             }
         }
         .sheet(isPresented: $adding) { PersonFormSheet(api: api, books: books, person: nil, done: changed) }
+        .sheet(isPresented: $invited) { AcceptInviteSheet(api: api, books: books, done: changed) }
     }
 }
 
@@ -595,6 +600,121 @@ private struct PersonEntrySheet: View {
             } catch {
                 problem = error.localizedDescription
             }
+        }
+    }
+}
+
+/// An invite someone sent you: paste their link, then link them with one of your people or a new one, or say no
+/// (quietly: they only see their invite run out). Nothing in either person's books changes.
+private struct AcceptInviteSheet: View {
+    let api: Api
+    let books: Books
+    let done: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var pasted = ""
+    @State private var token: String?
+    @State private var invite: InviteView?
+    @State private var existing = true
+    @State private var contactId: String?
+    @State private var name = ""
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        ActionSheet {
+            Form {
+                if let invite, let token {
+                    let who = invite.inviterName
+                    Section {
+                        Text("Link \(who) with one of your people on finode, so the two of you can send each other shared bills to accept. Your books stay yours: \(who) sees nothing in them. The invite holds until \(dateChip(String(invite.expiresAt.prefix(10)), today: books.today)).")
+                            .foregroundStyle(Tokens.muted)
+                    }
+                    Section {
+                        if !invite.people.isEmpty {
+                            Picker("Who", selection: $existing) {
+                                Text("In your people").tag(true)
+                                Text("A new person").tag(false)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        if existing && !invite.people.isEmpty {
+                            PickRow(title: "Person", groups: [PickGroup(title: "People", options: invite.people.map { PickOption(id: $0.id, label: $0.name, balance: nil) })],
+                                    books: books, selection: $contactId)
+                        } else {
+                            TextField("Name in your people", text: $name)
+                        }
+                    }
+                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                    Button(busy ? "Linking…" : "Link") { accept(token, invite) }
+                        .disabled(busy)
+                    Button("No, thanks", role: .destructive) { run("Invite declined") { try await api.declineInvite(token) } }
+                        .disabled(busy)
+                } else {
+                    Section {
+                        TextField("Invite link", text: $pasted)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    } footer: {
+                        Text("Paste the link someone sent you to link up on finode.")
+                    }
+                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                    Button(busy ? "Opening…" : "Open") { open() }.disabled(busy)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(invite.map { "\($0.inviterName) invited you" } ?? "Open an invite")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func open() {
+        guard let found = inviteToken(pasted) else {
+            problem = "Paste the whole link"
+            return
+        }
+        busy = true
+        problem = nil
+        Task {
+            do {
+                let opened = try await api.openInvite(found)
+                token = found
+                invite = opened
+                existing = !opened.people.isEmpty
+                name = String(opened.inviterName.prefix(30))
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    private func accept(_ token: String, _ invite: InviteView) {
+        let useExisting = existing && !invite.people.isEmpty
+        if useExisting && contactId == nil {
+            problem = "Choose who \(invite.inviterName) is in your people"
+            return
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if !useExisting && trimmed.isEmpty {
+            problem = "Enter a name"
+            return
+        }
+        let answer = useExisting ? InviteAnswer(token: token, contactId: contactId) : InviteAnswer(token: token, name: trimmed)
+        run("Linked with \(invite.inviterName)") { try await api.acceptInvite(answer) }
+    }
+
+    private func run(_ said: String, _ work: @escaping () async throws -> Void) {
+        busy = true
+        problem = nil
+        Task {
+            do {
+                try await work()
+                done()
+                dismiss()
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
         }
     }
 }
