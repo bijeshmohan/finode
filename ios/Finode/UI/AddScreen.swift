@@ -40,7 +40,8 @@ extension AddScreen {
             case .ready(let kind, let amount, let from, let to, let category, let lines):
                 EntryEditor(api: api, books: books, groups: view.groups, editId: editId,
                             start: EntryStart(kind: kind, amount: amount, from: from, to: to, category: category, lines: lines,
-                                              date: view.date, payee: view.payee ?? "", note: view.comment ?? ""),
+                                              date: view.date, payee: view.payee ?? "", note: view.comment ?? "",
+                                              tags: (view.tags ?? []).joined(separator: ", ")),
                             onSaved: onSaved)
             case .elsewhere(let why):
                 ContentUnavailableView {
@@ -68,6 +69,7 @@ private struct EntryStart {
     let date: String
     let payee: String
     let note: String
+    let tags: String
 }
 
 private enum Picking: String, Identifiable {
@@ -98,6 +100,7 @@ private struct EntryEditor: View {
             _category = State(initialValue: start.category)
             _payee = State(initialValue: start.payee)
             _note = State(initialValue: start.note)
+            _tags = State(initialValue: start.tags)
             if let lines = start.lines {
                 _mode = State(initialValue: "lines")
                 _lines = State(initialValue: lines + Array(repeating: SplitLine(), count: max(0, 2 - lines.count)))
@@ -113,6 +116,8 @@ private struct EntryEditor: View {
     @State private var date = Date()
     @State private var payee = ""
     @State private var note = ""
+    @State private var tags = ""
+    @State private var repeatChoice = RepeatChoice.never
     @State private var picking: Picking?
     @State private var saving = false
     @State private var problem: String?
@@ -195,6 +200,14 @@ private struct EntryEditor: View {
             Section {
                 TextField("Payee", text: $payee)
                 TextField("Note", text: $note, axis: .vertical)
+                TextField("Tags, parted by commas", text: $tags)
+                    .textInputAutocapitalization(.never)
+                // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
+                if editId == nil && shown != "people" {
+                    Picker("Repeat", selection: $repeatChoice) {
+                        ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
+                    }
+                }
             }
             if let problem {
                 Text(problem).foregroundStyle(Tokens.danger)
@@ -364,11 +377,11 @@ private struct EntryEditor: View {
         let payeeText = payee.trimmingCharacters(in: .whitespaces)
         let noteText = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let form = EntryForm(kind: kind.rawValue, date: Day(local: date).iso, payee: payeeText.isEmpty ? nil : payeeText,
-                             comment: noteText.isEmpty ? nil : noteText, total: amount, share: share)
+                             comment: noteText.isEmpty ? nil : noteText, tags: tagsOf(tags), total: amount, share: share)
         Task {
             do {
                 _ = try await api.save(form)
-                amount = ""; payee = ""; note = ""; people = []; values = [:]; mine = ""
+                amount = ""; payee = ""; note = ""; tags = ""; people = []; values = [:]; mine = ""
                 onSaved()
             } catch {
                 problem = error.localizedDescription
@@ -393,11 +406,21 @@ private struct EntryEditor: View {
                 payee: payee.trimmingCharacters(in: .whitespaces).isEmpty ? nil : payee.trimmingCharacters(in: .whitespaces),
                 comment: note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? nil : note.trimmingCharacters(in: .whitespacesAndNewlines),
-                rows: rows)
+                rows: rows,
+                tags: tagsOf(tags))
+            let frequency = repeatChoice.frequency
             Task {
                 do {
-                    if let editId { _ = try await api.update(editId, form) } else { _ = try await api.save(form) }
-                    amount = ""; payee = ""; note = ""; category = nil; lines = [SplitLine(), SplitLine()]
+                    if let editId {
+                        _ = try await api.update(editId, form)
+                    } else if let frequency {
+                        try await api.saveRecurring(RecurringForm(
+                            payee: form.payee ?? "", comment: form.comment ?? "", tags: form.tags, rows: rows,
+                            frequency: frequency, startDate: form.date))
+                    } else {
+                        _ = try await api.save(form)
+                    }
+                    amount = ""; payee = ""; note = ""; tags = ""; repeatChoice = .never; category = nil; lines = [SplitLine(), SplitLine()]
                     onSaved()
                 } catch {
                     problem = error.localizedDescription

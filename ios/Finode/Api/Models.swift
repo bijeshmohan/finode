@@ -83,6 +83,7 @@ struct EntryFormView: Decodable {
     var total: String? = nil
     var payee: String? = nil
     var comment: String? = nil
+    var tags: [String]? = nil
     var fromRows: [FormRow]? = nil
     var toRows: [FormRow]? = nil
     var mode: String? = nil
@@ -111,6 +112,7 @@ struct EntryForm: Encodable {
     let payee: String?
     let comment: String?
     var rows: [EntryRow] = []
+    var tags: [String] = []
     /// A bill shared with people: its amount and how it is shared, with no rows.
     var total: String? = nil
     var share: Share? = nil
@@ -428,3 +430,36 @@ struct SignUpBody: Encodable {
 }
 
 struct TokenSignUpResult: Decodable { let signedIn: Bool; let session: TokenPair? }
+
+// MARK: Recurring
+
+struct RuleRow: Decodable, Identifiable, Equatable {
+    let id: String
+    let title: String
+    let amount: String
+    /// "Every month", "Every 2 weeks"
+    let schedule: String
+    /// active, paused, ended or error
+    let status: String
+    let nextDate: String
+    var lastError: String? = nil
+}
+
+struct RecurringView: Decodable {
+    var live: [RuleRow] = []
+    var stopped: [RuleRow] = []
+}
+
+/// A rule made from the Add screen's rows: `frequency` daily, weekly, monthly or yearly, from `startDate`.
+struct RecurringForm: Encodable {
+    let payee: String
+    let comment: String
+    let tags: [String]
+    let rows: [EntryRow]
+    let frequency: String
+    var every: Int = 1
+    let startDate: String
+}
+
+/// The body of a call that sends nothing (`{}`).
+struct NoBody: Encodable {}
