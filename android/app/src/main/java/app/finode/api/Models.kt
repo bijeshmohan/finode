@@ -147,24 +147,31 @@ data class EntryForm(
     val rows: List<EntryRow> = emptyList(),
     // A bill shared with people: its amount and how it is shared, with no rows.
     val total: String? = null,
-    val share: ExpenseShare? = null,
+    val share: Share? = null,
 )
 
+/** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part). */
 @Serializable
-data class SharePerson(@SerialName("contact_id") val contactId: String)
+data class SharePerson(
+    @SerialName("contact_id") val contactId: String,
+    val value: String? = null,
+    val theirs: String? = null,
+)
 
-/** A bill shared equally with people; you paid all of it from `account_id`. */
+/** A bill (`kind` expense: you paid all of it from `account_id`, shared by `method`) or an income (`kind` income: all
+ * of it paid into `account_id`, part of it theirs) shared with people. */
 @Serializable
-data class ExpenseShare(
-    val kind: String = "expense",
+data class Share(
+    val kind: String,
     @SerialName("category_id") val categoryId: String,
     @SerialName("account_id") val accountId: String,
-    val method: String = "equal",
+    val method: String? = null,
+    @SerialName("self_value") val selfValue: String? = null,
     val people: List<SharePerson>,
 )
 
 @Serializable
-data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: ExpenseShare)
+data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: Share)
 
 @Serializable
 data class ShareLine(@SerialName("is_self") val isSelf: Boolean, val name: String, @SerialName("share_amount") val shareAmount: String)
@@ -173,7 +180,13 @@ data class ShareLine(@SerialName("is_self") val isSelf: Boolean, val name: Strin
 data class ExpensePreview(@SerialName("user_share") val userShare: String, val shares: List<ShareLine> = emptyList())
 
 @Serializable
-data class SharePreview(val kind: String, val expense: ExpensePreview? = null)
+data class IncomePart(val name: String, val amount: String)
+
+@Serializable
+data class IncomePreview(@SerialName("your_income") val yourIncome: String, val theirs: List<IncomePart> = emptyList())
+
+@Serializable
+data class SharePreview(val kind: String, val expense: ExpensePreview? = null, val income: IncomePreview? = null)
 
 @Serializable
 data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
