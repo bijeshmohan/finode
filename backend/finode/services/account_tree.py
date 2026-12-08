@@ -7,7 +7,7 @@ from uuid import UUID
 
 from ..schemas import AccountRead
 from .account import AccountService
-from .account_types import CONTACT_KEYS, TYPE_KEYS
+from .account_types import CONTACT_KEYS, OUTSIDE_NAME, TYPE_KEYS
 
 ROOT_ORDER = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
 
@@ -83,3 +83,19 @@ def without_contacts(roots: list[Node]) -> list[Node]:
 def roots_by_id(accounts: AccountService) -> dict[UUID, str]:
     """Each account's top-level account (Assets, Expenses…), by id."""
     return {n.account.id: r.account.name for r in build_tree(accounts.list()) for n in r.walk()}
+
+
+def person_labels(accounts: list[AccountRead]) -> tuple[dict[UUID, str], dict[UUID, str]]:
+    """For each of a person's accounts that holds entries (`Assets › Contacts › Anu › Inside`): the person it stands for
+    (Anu), and what to call the account where one is named (Anu; "Anu (outside the budget)" for an Outside one). Their
+    own names (Inside, Outside) say nothing on their own."""
+    by_id = {a.id: a for a in accounts}
+    people: dict[UUID, str] = {}
+    names: dict[UUID, str] = {}
+    for a in accounts:
+        parent = by_id.get(a.parent_id) if a.parent_id else None
+        if not a.contact_account or parent is None or not parent.contact_account:
+            continue
+        people[a.id] = parent.name
+        names[a.id] = f"{parent.name} (outside the budget)" if a.name == OUTSIDE_NAME else parent.name
+    return people, names

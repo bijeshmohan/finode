@@ -15,6 +15,7 @@ function view(over: Partial<ForgiveFormView> = {}): ForgiveFormView {
     direction: "receivable",
     owed: "400.00",
     date: "2026-11-13",
+    outside: false,
     categories: [
       { title: "Expenses", options: [{ id: GIFTS, label: "Gifts given", budget: false, balance: null, icon: "tag" }] },
     ],
@@ -31,6 +32,28 @@ function open(form: ForgiveFormView, more: Answers = {}) {
     ...more,
   });
 }
+
+describe("forgiving outside the budget", () => {
+  it("asks for no category and says it stays outside", async () => {
+    const { fetch } = renderApp(`/people/${ids.alice}/forgive?outside=1`, {
+      ...SIGNED_IN,
+      ...INR,
+      [`/api/views/people/${ids.alice}/forgive`]: [200, view({ outside: true, categories: [] })],
+      [`/api/views/people/${ids.alice}`]: "never",
+      [`/api/contacts/${ids.alice}/forgive`]: [201, {}],
+    });
+    expect(await screen.findByText(/outside the budget/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Category/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Forgive" }));
+    await waitFor(() => {
+      expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(true);
+    });
+    const call = fetch.mock.calls.find(([r]) => r.method === "POST");
+    if (!call) throw new Error("nothing sent");
+    expect(await call[0].clone().json()).toMatchObject({ category_id: null, outside: true });
+    expect(fetch.mock.calls.some(([r]) => r.url.includes("outside=true"))).toBe(true);
+  });
+});
 
 describe("forgiving", () => {
   it("lets go of what they owe under a category and opens their page", async () => {
@@ -56,6 +79,7 @@ describe("forgiving", () => {
       category_id: GIFTS,
       date: "2026-11-13",
       description: null,
+      outside: false,
     });
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/people/${ids.alice}`);

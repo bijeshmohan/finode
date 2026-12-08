@@ -47,6 +47,8 @@ export interface LinesState {
   date: string;
   credit: RowState[];
   debit: RowState[];
+  /** Money with a person kept outside the budget (the Add screen's switch; a recurring rule never has a person). */
+  outside?: boolean;
 }
 
 type Update<S> = (next: (now: S) => S) => void;
@@ -113,7 +115,7 @@ export function linesBody(
       if (r.choice === null || typed === "") {
         return { problem: r.choice === null ? "every posting needs an account!" : "amount is required!" };
       }
-      const shown = rowCategoryShown(r.choice, firstChoice(state[other(s)]), groups);
+      const shown = rowCategoryShown(r.choice, firstChoice(state[other(s)]), groups, state.outside ?? false);
       rows.push({
         choice: r.choice,
         side: s,
@@ -199,7 +201,7 @@ export function Lines<S extends LinesState>({
   };
 
   const shownCategory = (side: Side, row: RowState): boolean =>
-    rowCategoryShown(row.choice, firstChoice(state[other(side)]), groups);
+    rowCategoryShown(row.choice, firstChoice(state[other(side)]), groups, state.outside ?? false);
   const amountAt = (side: Side, index: number) => amountOf(state[side], index, state.total, places);
 
   const describe = (s: Side, index: number, r: RowState): { when: string; amount: string } => {

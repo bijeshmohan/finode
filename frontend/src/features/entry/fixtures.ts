@@ -17,6 +17,7 @@ export function view(overrides: Partial<EntryFormView> = {}): EntryFormView {
     related: null,
     from_rows: [{ choice: null, amount: null, category_id: null, posted_on: null }],
     to_rows: [{ choice: null, amount: null, category_id: null, posted_on: null }],
+    outside: false,
     mode: "simple",
     people: [],
     expense_share: {

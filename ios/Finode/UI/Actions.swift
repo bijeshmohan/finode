@@ -479,7 +479,9 @@ struct SettleUpSheet: View {
     @State private var amount = ""
     @State private var account: String?
 
-    private var theyOwe: Bool { sign(of: person.net) == .incoming }
+    /// What is owed inside the budget; outside it is settled from the Add screen.
+    private var net: String { person.insideNet ?? person.net }
+    private var theyOwe: Bool { sign(of: net) == .incoming }
 
     var body: some View {
         ActionSheet {
@@ -496,11 +498,11 @@ struct SettleUpSheet: View {
                         AmountRow(title: "Amount", amount: $amount)
                         PickRow(title: theyOwe ? "Paid into" : "Paid from", groups: groups, books: books, selection: $account)
                     } footer: {
-                        Text((theyOwe ? "\(person.name) pays you back" : "You pay \(person.name) back") + ". All of it is \(money(person.net, books)).")
+                        Text((theyOwe ? "\(person.name) pays you back" : "You pay \(person.name) back") + ". All of it is \(money(net, books)).")
                     }
                 }
             }
         }
-        .onAppear { if amount.isEmpty { amount = startAmount(person.net) } }
+        .onAppear { if amount.isEmpty { amount = startAmount(net) } }
     }
 }

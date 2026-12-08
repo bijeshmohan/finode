@@ -1,8 +1,9 @@
 """Contacts: the people the owner lends to, borrows from and shares expenses with.
 
-A contact is not an account. Its ledger side is two accounts made through the account service, named after the contact:
-Assets › Contacts › X (X owes you) and Liabilities › Contacts › X (you owe X), both inside the budget. What X owes in all is read
-from those accounts, never stored. A contact with entries is archived rather than deleted, and only once nothing is
+A contact is not an account. Its ledger side is made through the account service: under Assets › Contacts and
+Liabilities › Contacts an account named after the contact, each holding `Inside` (inside the budget) and `Outside`
+(outside it, for a large loan): Assets › Contacts › X › Inside (X owes you) and Liabilities › Contacts › X › Outside (you
+owe X, outside the budget). What X owes in all is read from those accounts, never stored. A contact with entries is archived rather than deleted, and only once nothing is
 owed either way. The account service refuses to rename, close, delete or merge the two accounts by themselves: they
 follow the contact."""
 
@@ -30,6 +31,16 @@ from .contact_errors import (
 )
 
 RECEIVABLE, PAYABLE = "receivable", "payable"
+# The same two, outside the budget; and the account named after the person that holds each pair.
+RECEIVABLE_OUTSIDE, PAYABLE_OUTSIDE = "receivable_outside", "payable_outside"
+PERSON_ROLES = ("assets", "liabilities")
+
+
+def role(owed: str, outside: bool) -> str:
+    """The role of the account that holds what is owed (`receivable` or `payable`) inside or outside the budget."""
+    return f"{owed}_outside" if outside else owed
+
+
 # What a contact's two accounts were called before 2026-12-05, before the contact's name ("Due from Anu"); they are now
 # named after the contact alone, under Assets › Contacts and Liabilities › Contacts. A file from before may still say so.
 DUE_FROM, DUE_TO = "Due from", "Due to"
@@ -65,10 +76,11 @@ class ContactService:
     ) -> ContactRead:
         ids = self._account_ids(contact.id)
         if balances is None:
-            balances = {i: self._balance(i) for i in ids.values()}
+            balances = self.accounts.balances([i for r, i in ids.items() if r not in PERSON_ROLES], LAST_DAY)
         if last is None:
             last = self.ob.last_activity()
         receivable, payable = balances[ids[RECEIVABLE]], balances[ids[PAYABLE]]
+        receivable_outside, payable_outside = balances[ids[RECEIVABLE_OUTSIDE]], balances[ids[PAYABLE_OUTSIDE]]
         return ContactRead(
             id=contact.id,
             name=contact.name,
@@ -79,14 +91,18 @@ class ContactService:
             archived_at=contact.archived_at,
             receivable_account_id=ids[RECEIVABLE],
             payable_account_id=ids[PAYABLE],
+            receivable_outside_account_id=ids[RECEIVABLE_OUTSIDE],
+            payable_outside_account_id=ids[PAYABLE_OUTSIDE],
             receivable=receivable,
             payable=payable,
-            net=receivable - payable,
+            receivable_outside=receivable_outside,
+            payable_outside=payable_outside,
+            net=receivable + receivable_outside - payable - payable_outside,
             last_activity=last.get(contact.id),
         )
 
     def account_ids(self, contact_id: UUID) -> dict[str, UUID]:
-        """The ids of a contact's accounts by role ("receivable", "payable")."""
+        """The ids of a contact's accounts by role ("receivable", "payable", "receivable_outside"…; see `role`)."""
         return self._account_ids(self.get(contact_id).id)
 
     def get(self, contact_id: UUID) -> Contact:
@@ -120,9 +136,9 @@ class ContactService:
         last = self.ob.last_activity()
         reads = [self._read(c, balances, last) for c in contacts]
         if owing == "receivable":
-            reads = [r for r in reads if r.receivable > 0]
+            reads = [r for r in reads if r.receivable > 0 or r.receivable_outside > 0]
         elif owing == "payable":
-            reads = [r for r in reads if r.payable > 0]
+            reads = [r for r in reads if r.payable > 0 or r.payable_outside > 0]
         if sort == "balance":
             return sorted(reads, key=lambda r: (-abs(r.net), r.name.casefold()))
         return sorted(reads, key=lambda r: r.name.casefold())
@@ -145,8 +161,14 @@ class ContactService:
         return [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose != "gift"]
 
     def person_by_account(self) -> dict[UUID, UUID]:
-        """The contact behind each "Due from" and "Due to" account."""
+        """The contact behind each of the accounts that stand for people."""
         return {link.account_id: link.contact_id for link in self.cr.links()}
+
+    def outside_accounts(self) -> frozenset[UUID]:
+        """The people's accounts outside the budget."""
+        return frozenset(
+            link.account_id for link in self.cr.links() if link.role in (RECEIVABLE_OUTSIDE, PAYABLE_OUTSIDE)
+        )
 
     def active(self, contact_id: UUID) -> Contact:
         """The contact for a new operation: it must exist and not be archived."""
@@ -156,15 +178,11 @@ class ContactService:
         return contact
 
     def owed(self, contact_id: UUID) -> dict[str, object]:
-        """What the books say: `receivable` (they owe you) and `payable` (you owe them), counting entries dated ahead."""
-        ids = self._account_ids(self._get(contact_id).id)
-        return {role: self._balance(account_id) for role, account_id in ids.items()}
-
-    def _balance(self, account_id: UUID):
-        account = self.accounts.read(account_id, LAST_DAY)
-        if account is None:
-            raise ValueError("account not found!")
-        return account.balance
+        """What the books say: `receivable` (they owe you) and `payable` (you owe them), and the same outside the budget
+        (`receivable_outside`, `payable_outside`), counting entries dated ahead."""
+        ids = {r: i for r, i in self._account_ids(self._get(contact_id).id).items() if r not in PERSON_ROLES}
+        found = self.accounts.balances(list(ids.values()), LAST_DAY)
+        return {r: found[account_id] for r, account_id in ids.items()}
 
     def own_account(self, account_id: UUID) -> UUID:
         """An account of the owner's where money can be kept or paid from: an asset or liability, not a contact's."""
@@ -197,9 +215,8 @@ class ContactService:
             contact = self.cr.add(
                 Contact(user_id=self.ar.uid, name=data.name, email=data.email, phone=data.phone, notes=data.notes)
             )
-            for role, root in ((RECEIVABLE, "Assets"), (PAYABLE, "Liabilities")):
-                account = self.accounts.create_contact_account(data.name, root, commit=False)
-                self.cr.link(contact.id, account.id, role)
+            for linked, account_id in self.accounts.create_contact_accounts(data.name).items():
+                self.cr.link(contact.id, account_id, linked)
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -212,8 +229,8 @@ class ContactService:
         try:
             if "name" in values and values["name"] != contact.name:
                 self._check_name_free(values["name"], exclude=contact.id)
-                for role in (RECEIVABLE, PAYABLE):
-                    self.accounts.rename_contact_account(self._account_ids(contact.id)[role], values["name"])
+                for person in PERSON_ROLES:
+                    self.accounts.rename_contact_account(self._account_ids(contact.id)[person], values["name"])
             for key, value in values.items():
                 setattr(contact, key, value)
             self.cr.save(contact)
@@ -224,12 +241,14 @@ class ContactService:
         return self._read(contact)
 
     def _settled(self, contact: Contact) -> None:
-        for role, balance in self.owed(contact.id).items():
+        for owed, balance in self.owed(contact.id).items():
             if balance != 0:
                 raise ContactInUseError(
                     f"{contact.name} "
-                    + ("owes you" if role == RECEIVABLE else "is owed by you")
-                    + f" {balance:f}: settle up first!"
+                    + ("owes you" if owed.startswith(RECEIVABLE) else "is owed by you")
+                    + f" {balance:f}"
+                    + (" outside the budget" if owed.endswith("_outside") else "")
+                    + ": settle up first!"
                 )
 
     def archive(self, contact_id: UUID) -> ContactRead:
@@ -255,7 +274,9 @@ class ContactService:
         nothing is owed), and the answer says which happened."""
         contact = self._get(contact_id)
         read = self._read(contact)
-        ids = list(self._account_ids(contact.id).values())
+        roles = self._account_ids(contact.id)
+        # The accounts that hold entries first: the ones named after the person hold them.
+        ids = [i for r, i in roles.items() if r not in PERSON_ROLES] + [roles[r] for r in PERSON_ROLES if r in roles]
         if (
             self.ob.party_rows(contact_id=contact.id)
             or self.expenses.uses_contact(contact.id)

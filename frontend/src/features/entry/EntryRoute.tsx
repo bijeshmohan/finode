@@ -6,7 +6,18 @@ import { LoadError } from "../../components/LoadError";
 import { EntryScreen } from "./EntryScreen";
 import { type FormQuery, useEntryForm } from "./queries";
 
-const STARTS = ["account", "category", "repeat", "related", "pay", "amount", "move", "with", "mode"] as const;
+const STARTS = [
+  "account",
+  "category",
+  "repeat",
+  "related",
+  "pay",
+  "amount",
+  "move",
+  "with",
+  "mode",
+  "outside",
+] as const;
 
 export function EntryRoute() {
   const { transactionId } = useParams();

@@ -163,9 +163,12 @@ class BackupContact(BaseModel):
     phone: str | None = None
     notes: str | None = None
     archived_at: datetime | None = None
-    # The ids of its two accounts (what they owe you, what you owe them), which are in the file's accounts.
+    # The ids of its two accounts inside the budget (what they owe you, what you owe them), which are in the file's
+    # accounts; and the two outside it (since 2026-12-08: a file from before has none).
     receivable_account: UUID
     payable_account: UUID
+    receivable_outside_account: UUID | None = None
+    payable_outside_account: UUID | None = None
 
 
 class BackupPartyTransaction(BaseModel):
@@ -183,6 +186,8 @@ class BackupObligation(BaseModel):
     source_type: str
     direction: str
     amount: Decimal
+    # Owed outside the budget (a file from before 2026-12-08 says nothing: inside).
+    outside: bool = False
 
 
 class BackupSettlement(BaseModel):

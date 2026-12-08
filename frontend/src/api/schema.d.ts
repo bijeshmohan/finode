@@ -791,9 +791,10 @@ export interface paths {
         };
         /**
          * List Contacts
-         * @description Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the two
-         *     ledger accounts behind it (Assets:Contacts:X: they owe you, Liabilities:Contacts:X: you owe them), what each holds, and the day of the
-         *     latest thing done with them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you
+         * @description Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the ledger
+         *     accounts behind it, inside the budget (Assets:Contacts:X:Inside: they owe you, Liabilities:Contacts:X:Inside: you
+         *     owe them) and outside it (the two `Outside` accounts), what each holds, and the day of the latest thing done with
+         *     them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you
          *     (`receivable`) or whom you owe (`payable`).
          */
         get: operations["list_contacts_api_contacts__get"];
@@ -2454,8 +2455,8 @@ export interface paths {
         /**
          * Entry Form
          * @description Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
-         *     `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person, or
-         *     with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
+         *     `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
+         *     inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
          *     balances and budget flags, the people, the categories, and where a new account or category can go.
          */
         get: operations["entry_form_api_views_entry_form_get"];
@@ -2608,7 +2609,8 @@ export interface paths {
          * Forgive Form View
          * @description Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
          *     amount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning
-         *     ones when they let you off what you owe. 404 for a person who is not the caller's.
+         *     ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
+         *     404 for a person who is not the caller's.
          */
         get: operations["forgive_form_view_api_views_people__contact_id__forgive_get"];
         put?: never;
@@ -3098,6 +3100,11 @@ export interface components {
              */
             direction: "sent" | "received";
             /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
+            /**
              * Purpose
              * @enum {string}
              */
@@ -3119,6 +3126,11 @@ export interface components {
             date: string;
             /** Income */
             income: boolean;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Sub */
             sub: string | null;
             /** Title */
@@ -4063,6 +4075,13 @@ export interface components {
              * Format: uuid
              */
             payable_account_id: string;
+            /** Payable Outside */
+            payable_outside: string;
+            /**
+             * Payable Outside Account Id
+             * Format: uuid
+             */
+            payable_outside_account_id: string;
             /** Phone */
             phone?: string | null;
             /** Receivable */
@@ -4072,6 +4091,13 @@ export interface components {
              * Format: uuid
              */
             receivable_account_id: string;
+            /** Receivable Outside */
+            receivable_outside: string;
+            /**
+             * Receivable Outside Account Id
+             * Format: uuid
+             */
+            receivable_outside_account_id: string;
         };
         /** ContactSummary */
         ContactSummary: {
@@ -4184,6 +4210,11 @@ export interface components {
              * @enum {string}
              */
             kind: "expense" | "income" | "transfer" | "other";
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Payee */
             payee?: string | null;
             /** Payee Contact */
@@ -4231,6 +4262,11 @@ export interface components {
              * @enum {string}
              */
             mode: "simple" | "split";
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Payee */
             payee: string;
             payee_person: components["schemas"]["PersonRef"] | null;
@@ -4403,11 +4439,8 @@ export interface components {
         ForgiveCreate: {
             /** Amount */
             amount: number | string;
-            /**
-             * Category Id
-             * Format: uuid
-             */
-            category_id: string;
+            /** Category Id */
+            category_id?: string | null;
             /**
              * Date
              * Format: date
@@ -4420,6 +4453,11 @@ export interface components {
              * @enum {string}
              */
             direction: "receivable" | "payable";
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
         };
         /**
          * ForgiveFormView
@@ -4436,6 +4474,11 @@ export interface components {
             date: string;
             /** Direction */
             direction: ("receivable" | "payable") | null;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Owed */
             owed: string;
             /** Person Name */
@@ -4899,6 +4942,11 @@ export interface components {
             id: string;
             /** Original Amount */
             original_amount: string;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Outstanding Amount */
             outstanding_amount: string;
             /** Settled Amount */
@@ -4930,6 +4978,11 @@ export interface components {
             name: string;
             /** Original */
             original: string;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Outstanding */
             outstanding: string;
             /** Receivable */
@@ -4964,6 +5017,11 @@ export interface components {
              * @enum {string}
              */
             direction: "receivable" | "payable";
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
         };
         /**
          * OpeningBalanceUpdate
@@ -4998,6 +5056,11 @@ export interface components {
             direction: "receivable" | "payable";
             /** Editing */
             editing: boolean;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Paid */
             paid: string | null;
             /** Person Name */
@@ -5222,6 +5285,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Inside Net
+             * @default 0
+             */
+            inside_net: string;
             link: components["schemas"]["LinkStatus"];
             /** More Activity */
             more_activity: number;
@@ -5233,12 +5301,27 @@ export interface components {
             notes: string | null;
             /** Open */
             open: components["schemas"]["OpenRowRead"][];
+            /**
+             * Outside Net
+             * @default 0
+             */
+            outside_net: string;
             /** Payable */
             payable: string;
+            /**
+             * Payable Outside
+             * @default 0
+             */
+            payable_outside: string;
             /** Phone */
             phone: string | null;
             /** Receivable */
             receivable: string;
+            /**
+             * Receivable Outside
+             * @default 0
+             */
+            receivable_outside: string;
             /** Waiting */
             waiting: components["schemas"]["ProposalRead"][];
         };
@@ -6007,6 +6090,8 @@ export interface components {
             allocations?: components["schemas"]["AllocationIn"][];
             /** Amount */
             amount: number | string;
+            /** Category Id */
+            category_id?: string | null;
             /**
              * Date
              * Format: date
@@ -6023,6 +6108,11 @@ export interface components {
             excess_as?: ("loan" | "borrowing" | "advance" | "gift") | null;
             /** Excess Category Id */
             excess_category_id?: string | null;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
         };
         /** SettlementPreview */
         SettlementPreview: {
@@ -6080,6 +6170,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
         };
         /**
          * SharePreview
@@ -6733,6 +6828,11 @@ export interface components {
              */
             direction: "sent" | "received";
             /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
+            /**
              * Purpose
              * @enum {string}
              */
@@ -6768,6 +6868,11 @@ export interface components {
             id: string;
             /** Obligation Id */
             obligation_id: string | null;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Purpose */
             purpose: ("loan" | "borrowing" | "advance" | "gift") | "opening";
         };
@@ -11302,6 +11407,7 @@ export interface operations {
                 move?: string;
                 with?: string | null;
                 mode?: string;
+                outside?: boolean;
             };
             header?: never;
             path?: never;
@@ -11521,7 +11627,9 @@ export interface operations {
     };
     forgive_form_view_api_views_people__contact_id__forgive_get: {
         parameters: {
-            query?: never;
+            query?: {
+                outside?: boolean;
+            };
             header?: never;
             path: {
                 contact_id: string;

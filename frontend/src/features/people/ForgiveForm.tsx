@@ -1,8 +1,9 @@
 // Letting a debt go: what a person owes you and you won't ask back (spending, under a spending category), or what you
 // owed them and they let you off (earning, under an earning one). No money moves; it crosses the budget's edge, so it
-// takes a category. The server offers what is owed and refuses more.
+// takes a category. What is owed outside the budget (`?outside=1`) is let go outside it, with no category. The server
+// offers what is owed and refuses more.
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useGrouping, usePlaces } from "../../app/currency";
@@ -63,12 +64,19 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
       setProblem("enter the amount!");
       return;
     }
-    if (!categoryId) {
+    if (!categoryId && !view.outside) {
       setProblem("choose a category!");
       return;
     }
     forgive.mutate(
-      { direction, amount: typed, category_id: categoryId, date: day, description: note.trim() || null },
+      {
+        direction,
+        amount: typed,
+        category_id: view.outside ? null : categoryId,
+        date: day,
+        description: note.trim() || null,
+        outside: view.outside,
+      },
       {
         onSuccess: () => {
           toast(theyOwe ? "Forgiven" : "Let off");
@@ -86,9 +94,13 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
       {intro}
       <h1 className={form.title}>{theyOwe ? `Forgive ${name}` : `${name} let you off`}</h1>
       <p className={styles.lead}>
-        {theyOwe
-          ? `${name} owes you ${formatMoney(view.owed, grouping)}. What you let go counts as spending in its category.`
-          : `You owe ${name} ${formatMoney(view.owed, grouping)}. What they let you off counts as earning in its category.`}{" "}
+        {view.outside
+          ? theyOwe
+            ? `${name} owes you ${formatMoney(view.owed, grouping)} outside the budget. Letting it go stays outside it.`
+            : `You owe ${name} ${formatMoney(view.owed, grouping)} outside the budget. Being let off stays outside it.`
+          : theyOwe
+            ? `${name} owes you ${formatMoney(view.owed, grouping)}. What you let go counts as spending in its category.`
+            : `You owe ${name} ${formatMoney(view.owed, grouping)}. What they let you off counts as earning in its category.`}{" "}
         No money moves.
       </p>
       <form
@@ -107,20 +119,22 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
           places={places}
           grouping={grouping}
         />
-        <div className={form.field}>
-          <span aria-hidden="true">Category</span>
-          <button
-            type="button"
-            className={form.pick}
-            aria-haspopup="dialog"
-            aria-label={`Category: ${chosen}`}
-            onClick={() => {
-              setPicking(true);
-            }}
-          >
-            <span>{chosen}</span>
-          </button>
-        </div>
+        {!view.outside && (
+          <div className={form.field}>
+            <span aria-hidden="true">Category</span>
+            <button
+              type="button"
+              className={form.pick}
+              aria-haspopup="dialog"
+              aria-label={`Category: ${chosen}`}
+              onClick={() => {
+                setPicking(true);
+              }}
+            >
+              <span>{chosen}</span>
+            </button>
+          </div>
+        )}
         <label>
           Date
           <input
@@ -172,7 +186,8 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
 /** /people/:contactId/forgive. */
 export function ForgiveForm() {
   const { contactId = "" } = useParams();
-  const query = useForgiveForm(contactId);
+  const [search] = useSearchParams();
+  const query = useForgiveForm(contactId, search.get("outside") === "1");
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data) return <h1 className="sr-only">Forgive</h1>;
   return <FormBody view={query.data} contactId={contactId} />;

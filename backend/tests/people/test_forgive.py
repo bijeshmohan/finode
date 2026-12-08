@@ -91,7 +91,7 @@ def test_forgiving_is_refused_beyond_what_is_owed(client, bank, alice):
     assert more.status_code == 400 and "only 100" in more.json()["detail"]
     wrong = forgive(client, alice, earned["id"], amount="50")
     assert wrong.status_code == 400 and "earning category" in wrong.json()["detail"]
-    assert forgive(client, alice, None).status_code == 422, "a category is needed: it crosses the budget's edge"
+    assert forgive(client, alice, None).status_code == 400, "a category is needed: it crosses the budget's edge"
     assert forgive(client, alice, gifts["id"], amount="0").status_code == 422
     assert balance(client, alice["receivable_account_id"]) == 100, "nothing was saved"
 

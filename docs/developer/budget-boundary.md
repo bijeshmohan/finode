@@ -39,6 +39,7 @@ Income and Expenses stay the roots they are today, labelled by categories.
 - **Settling up is a transfer** with no category. On a shared bill only your own share gets a category; the others' shares go to their contact accounts.
 - **Evening out stays** (`services/netting.py`): only one of a person's two accounts ever has a balance. A single signed account per person was considered and declined: the owner prefers the plain asset and liability pair.
 - **Forgiving a debt crosses the boundary** and needs a category: what Ravi lets you off is an inflow (e.g. Gifts received), what you let Ravi off is an outflow (e.g. Gifts given).
+- **Inside and outside the budget (2026-12-08, the owner's choice):** a large loan to or from a person (to an uncle, from a brother) stays out of the budget. Each person now has `Assets › Contacts › Ravi › Inside` and `› Outside`, and the same under Liabilities. `Inside` is the old account (same id); `Outside` behaves like a Reserve or a Loan. Lending from Cash or Credit to Outside crosses the edge and carries a category (Lent; coming back, Repaid or Borrowed); from a Reserve or a Loan it takes none. Evening out happens on each side apart, never across. Shared bills and shared income stay inside. Details: `reference/people.md`.
 
 ### Net worth
 

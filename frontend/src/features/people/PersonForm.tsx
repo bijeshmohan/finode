@@ -64,7 +64,9 @@ function FormBody({ start, contactId }: { start: Details | null; contactId: stri
     }
     const typed = tidyAmount(amount, places).replace(/,/g, "");
     add.mutate(
-      typed ? { ...details, opening: { direction, amount: typed, date: since, description: null } } : details,
+      typed
+        ? { ...details, opening: { direction, amount: typed, date: since, description: null, outside: false } }
+        : details,
       {
         onSuccess: (made) => {
           toast("Person added");

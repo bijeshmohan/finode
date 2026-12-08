@@ -4,8 +4,8 @@ An expense is planned as a draft (who shares it, how, and who paid what) and con
 
 - your own share is spent (a debit to Expenses under the expense's category), so only that counts against your budget;
 - what you paid leaves the accounts you name (credits);
-- each contact is settled against their own payment: one who paid less than their share owes you (debit Assets:Contacts:X
-  for the difference), one who paid more is owed (credit Liabilities:Contacts:X). A contact's payment never touches your accounts.
+- each contact is settled against their own payment: one who paid less than their share owes you (debit Assets:Contacts:X:Inside
+  for the difference), one who paid more is owed (credit Liabilities:Contacts:X:Inside). A contact's payment never touches your accounts.
 
 Every difference becomes an obligation of that one contact; nobody owes a third contact. The entry balances because the
 shares and the payments both add up to the total, which confirming insists on (a bill that is not fully paid for stays

@@ -355,10 +355,11 @@ def entry_form(
     move: str = "",
     with_person: UUID | None = Query(default=None, alias="with"),
     mode: str = "",
+    outside: bool = False,
 ):
     """Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
-    `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person, or
-    with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
+    `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
+    inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
     balances and budget flags, the people, the categories, and where a new account or category can go."""
     try:
         if transaction_id is not None:
@@ -379,6 +380,7 @@ def entry_form(
                 amount,
                 move,
                 with_person,
+                outside,
             )
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
@@ -405,6 +407,7 @@ def entry_form(
         related=row_read(start.related) if start.related else None,
         from_rows=_form_rows(start.from_rows),
         to_rows=_form_rows(start.to_rows),
+        outside=start.outside,
         mode="split" if split else "simple",
         people=[PersonRef(id=c.id, name=c.name) for c in people],
         expense_share=expense_start(
@@ -942,6 +945,10 @@ def person_view(
         archived=p.archived,
         receivable=p.receivable,
         payable=p.payable,
+        receivable_outside=p.receivable_outside,
+        payable_outside=p.payable_outside,
+        inside_net=p.receivable - p.payable,
+        outside_net=p.receivable_outside - p.payable_outside,
         net=p.net,
         open=[
             OpenRowRead(
@@ -953,6 +960,7 @@ def person_view(
                 original=r.obligation.original_amount,
                 outstanding=r.obligation.outstanding_amount,
                 receivable=r.obligation.direction == "receivable",
+                outside=r.obligation.outside,
             )
             for r in found.open
         ],
@@ -964,6 +972,7 @@ def person_view(
                 sub=a.detail,
                 amount=a.item.amount,
                 income=a.income,
+                outside=a.item.outside,
             )
             for a in found.activity
         ],
@@ -1014,21 +1023,25 @@ def proposal_form_view(proposal_id: UUID, proposals: Proposals, accounts: Accoun
 
 
 @router.get("/people/{contact_id}/forgive", response_model=ForgiveFormView)
-def forgive_form_view(contact_id: UUID, contacts: Contacts, categories: Categories):
+def forgive_form_view(contact_id: UUID, contacts: Contacts, categories: Categories, outside: bool = False):
     """Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
     amount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning
-    ones when they let you off what you owe. 404 for a person who is not the caller's."""
+    ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
+    404 for a person who is not the caller's."""
     person = contacts.read(contact_id)
     if person is None:
         raise HTTPException(status_code=404, detail="person not found")
-    direction = "receivable" if person.receivable > 0 else "payable" if person.payable > 0 else None
+    receivable = person.receivable_outside if outside else person.receivable
+    payable = person.payable_outside if outside else person.payable
+    direction = "receivable" if receivable > 0 else "payable" if payable > 0 else None
     kind = "Income" if direction == "payable" else "Expenses"
     return ForgiveFormView(
         person_name=person.name,
         direction=direction,
-        owed=person.receivable if direction == "receivable" else person.payable if direction else Decimal(0),
+        owed=receivable if direction == "receivable" else payable if direction else Decimal(0),
         date=local_today(),
-        categories=_pick_groups(g for g in category_groups(categories.list()) if g[0] == kind),
+        categories=[] if outside else _pick_groups(g for g in category_groups(categories.list()) if g[0] == kind),
+        outside=outside,
     )
 
 
@@ -1073,4 +1086,5 @@ def opening_form_view(
         date=found.date,
         description=found.description or "",
         paid=mine.settled_amount if mine.settled_amount > 0 else None,
+        outside=mine.outside,
     )

@@ -69,6 +69,7 @@ import app.finode.entry.crossingCategoryGroup
 import app.finode.entry.draft
 import app.finode.entry.fromSide
 import app.finode.entry.noCategory
+import app.finode.entry.withPerson
 import app.finode.entry.offered
 import app.finode.entry.optionOf
 import app.finode.entry.toSide
@@ -231,6 +232,8 @@ private fun EntryEditor(
     var from by rememberSaveable { mutableStateOf(start?.from) }
     var to by rememberSaveable { mutableStateOf(start?.to) }
     var category by rememberSaveable { mutableStateOf(start?.category) }
+    // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
+    var outside by rememberSaveable { mutableStateOf(form.outside) }
     // An edited entry, or a new one started from somewhere (a repeat, a bill to pay), starts from what the form says.
     val started = editId != null || start != null || rule != null
     var date by rememberSaveable { mutableStateOf(if (started) form.date else books.today) }
@@ -278,7 +281,9 @@ private fun EntryEditor(
     fun keep(choice: String?, spec: SideSpec) =
         choice?.takeIf { id -> offered(spec, groups).any { g -> g.options.any { it.id == id } } }
 
-    val crossing = crossingCategoryGroup(kind, from, to, groups)
+    val personMove = rule == null && withPerson(kind, from, to, groups)
+    val outsidePeople = personMove && outside
+    val crossing = crossingCategoryGroup(kind, from, to, groups, outsidePeople)
     val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
@@ -482,6 +487,21 @@ private fun EntryEditor(
         if (bareTo || bareFrom) {
             Text("Stays outside the budget, so it takes no category.", color = t.muted, fontSize = 13.sp)
         }
+        if (personMove) {
+            KindToggle(listOf("inside" to "Inside the budget", "outside" to "Outside the budget"), if (outside) "outside" else "inside") {
+                outside = it == "outside"
+                category = null
+            }
+            Text(
+                if (outside) {
+                    "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                } else {
+                    "Counts in the budget, like any of your accounts."
+                },
+                color = t.muted,
+                fontSize = 13.sp,
+            )
+        }
         if (crossing != null) {
             ChoiceField(
                 if (crossing == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)",
@@ -630,7 +650,7 @@ private fun EntryEditor(
                     }
                     return@Button
                 }
-                val ready = if (shown == "lines") splitDraft(amount, from, lines) else draft(kind, amount, from, to, category, groups)
+                val ready = if (shown == "lines") splitDraft(amount, from, lines) else draft(kind, amount, from, to, category, groups, outsidePeople)
                 when (val d = ready) {
                     is Draft.Missing -> problem = d.what
                     is Draft.Ready -> {
@@ -647,6 +667,7 @@ private fun EntryEditor(
                                     tags = tagsOf(tags),
                                     relatedId = related?.id,
                                     payeeContact = if (canName) person?.id else null,
+                                    outside = outsidePeople,
                                 )
                                 val repeating = repeat.frequency
                                 val times = every.toIntOrNull()

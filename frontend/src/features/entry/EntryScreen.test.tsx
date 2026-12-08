@@ -113,6 +113,38 @@ describe("the Add screen", () => {
     expect(screen.queryByRole("heading", { name: "Expenses" })).not.toBeInTheDocument();
   });
 
+  it("lending to a person can stay outside the budget, saying what it was for", async () => {
+    const { fetch } = await screenWith();
+    await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    await userEvent.type(screen.getByLabelText("Amount"), "50000");
+    await choose("From", "Bank");
+    await choose("To", "Ada");
+    expect(screen.queryByRole("button", { name: /^What for/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Outside the budget" }));
+    expect(screen.getByTestId("outside-note")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^What for/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calledPaths(fetch)).toContain("/api/entries");
+    });
+    expect(await bodySent(fetch)).toMatchObject({
+      outside: true,
+      rows: [
+        { choice: ids.bank, side: "credit", category_id: null },
+        { choice: ids.ada, side: "debit", category_id: ids.emi },
+      ],
+    });
+  });
+
+  it("without a person there is no Inside or Outside choice", async () => {
+    await screenWith();
+    await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    await choose("From", "Bank");
+    await choose("To", "Index fund");
+    expect(screen.queryByRole("radio", { name: "Outside the budget" })).not.toBeInTheDocument();
+  });
+
   it("two quick taps on Save send one entry", async () => {
     const { fetch } = await screenWith(view(), { "/api/entries": "never" });
     await userEvent.type(screen.getByLabelText("Amount"), "30");

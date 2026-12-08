@@ -61,7 +61,8 @@ def named_person(person: UUID | None, kind: str) -> tuple[UUID | None, str]:
 
 def person_transfer(people: set[UUID], rows: list[EntryRow], form: EntryForm) -> tuple[UUID, TransferCreate]:
     """The loan or borrowing the form describes: one person and one of your accounts, one amount. A person on the To side
-    is money lent to them, on the From side money borrowed from them."""
+    is money lent to them, on the From side money borrowed from them. Kept outside the budget (`form.outside`), the
+    person's row may carry the category of the crossing."""
     mine = [r for r in rows if r.choice not in people]
     theirs = [r for r in rows if r.choice in people]
     if len(rows) != 2 or len(theirs) != 1 or len(mine) != 1 or theirs[0].side == mine[0].side:
@@ -78,7 +79,12 @@ def person_transfer(people: set[UUID], rows: list[EntryRow], form: EntryForm) ->
         "amount": theirs[0].amount,
         "account_id": mine[0].choice,
         "description": (form.comment or "").strip() or None,
+        "outside": form.outside,
     }
+    if form.outside:
+        data["category_id"] = theirs[0].category_id
+    elif theirs[0].category_id is not None:
+        raise ValueError("money lent or borrowed inside the budget is a transfer: it takes no category!")
     if form.date:
         data["date"] = form.date  # without one, the transfer is dated today
     return person, TransferCreate.model_validate(data)

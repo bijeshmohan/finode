@@ -52,7 +52,13 @@ class ObligationRepository:
     # ---- obligations -------------------------------------------------------------------------------
 
     def add_obligation(
-        self, contact_id: UUID, transaction_id: UUID, source_type: str, direction: str, amount: Decimal
+        self,
+        contact_id: UUID,
+        transaction_id: UUID,
+        source_type: str,
+        direction: str,
+        amount: Decimal,
+        outside: bool = False,
     ) -> PartyObligation:
         row = PartyObligation(
             user_id=self.uid,
@@ -60,6 +66,7 @@ class ObligationRepository:
             source_transaction_id=transaction_id,
             source_type=source_type,
             direction=direction,
+            outside=outside,
             original_amount=amount,
         )
         self.db.add(row)
@@ -78,9 +85,11 @@ class ObligationRepository:
         source_transaction_id: UUID | None = None,
         ids: builtins.list[UUID] | None = None,
         lock: bool = False,
+        outside: bool | None = None,
     ) -> builtins.list[PartyObligation]:
-        """Obligations, oldest first. `lock` takes a row lock on Postgres so two settlements of the same obligation
-        queue up and the second one sees what the first took."""
+        """Obligations, oldest first. `outside`: only those owed outside the budget (True) or inside it (False). `lock`
+        takes a row lock on Postgres so two settlements of the same obligation queue up and the second one sees what the
+        first took."""
         statement = select(PartyObligation).where(PartyObligation.user_id == self.uid)
         if contact_id is not None:
             statement = statement.where(PartyObligation.contact_id == contact_id)
@@ -90,6 +99,8 @@ class ObligationRepository:
             statement = statement.where(PartyObligation.source_transaction_id == source_transaction_id)
         if ids is not None:
             statement = statement.where(col(PartyObligation.id).in_(ids))
+        if outside is not None:
+            statement = statement.where(PartyObligation.outside == outside)
         statement = statement.order_by(col(PartyObligation.created), col(PartyObligation.id))
         if lock:
             statement = statement.with_for_update()

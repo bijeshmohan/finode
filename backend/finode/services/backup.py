@@ -63,7 +63,7 @@ from ..schemas.backup import (
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names, split_note
 from .account import OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import CONTACT_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key, type_order
+from .account_types import TYPE_NAMES, TYPE_ROOTS, type_key, type_order
 from .cash_flow import CashFlowConversion
 from .category import CategoryService
 from .flatten import flat_category_names
@@ -103,6 +103,20 @@ class BackupService:
         # A type's parent (Assets › Cash) is finode's, not the person's: the file leaves it out and names each account's
         # root as its parent, as files have since version 7; a restore puts the account back under its type's parent.
         parents = {a.id: a.parent_id for a in every if a.system_key is not None}
+        # A person's accounts are written under their root, as files have always had them, and the account named after the
+        # person that holds them is left out: a restore makes them all again with the contact.
+        links = self.contacts.links()
+        holders = {k.account_id: k.role for k in links if k.role in ("assets", "liabilities")}
+        named = {c.id: c.name for c in self.contacts.list()}
+        # each written under the person's name (what files have always called them)
+        person_names = {
+            k.account_id: named[k.contact_id] + (" (outside)" if k.role.endswith("_outside") else "")
+            for k in links
+            if k.account_id not in holders
+        }
+        roots = {a.name: a.id for a in every if a.parent_id is None}
+        for holder, role in holders.items():
+            parents[holder] = roots[role.capitalize()]
         accounts = [a for a in every if a.id not in parents]
         postings: dict[UUID, list] = {}
         for p in sorted(self.tr.all_postings(), key=lambda p: (p.side != PostingSide.DEBIT, p.created)):
@@ -123,7 +137,7 @@ class BackupService:
                 BackupAccount(
                     id=a.id,
                     parent_id=parents.get(a.parent_id, a.parent_id) if a.parent_id is not None else None,
-                    name=a.name,
+                    name=person_names.get(a.id, a.name),
                     details=a.details,
                     closed_on=a.closed_on,
                     statement_day=a.statement_day,
@@ -225,6 +239,8 @@ class BackupService:
                 archived_at=c.archived_at,
                 receivable_account=accounts[c.id, "receivable"],
                 payable_account=accounts[c.id, "payable"],
+                receivable_outside_account=accounts.get((c.id, "receivable_outside")),
+                payable_outside_account=accounts.get((c.id, "payable_outside")),
             )
             for c in sorted(self.contacts.list(), key=lambda c: c.name.casefold())
         ]
@@ -250,6 +266,7 @@ class BackupService:
                     source_type=o.source_type,
                     direction=o.direction,
                     amount=o.original_amount,
+                    outside=o.outside,
                 )
                 for o in obligations
             ],
@@ -547,11 +564,23 @@ class BackupService:
             if not c.name.strip() or len(c.name) > 30 or ":" in c.name or c.name.casefold() in names:
                 errors.append(f"contact '{c.name}' has no usable name, or the name appears twice.")
             names.add(c.name.casefold())
-            for ident, wanted in ((c.receivable_account, "Assets"), (c.payable_account, "Liabilities")):
-                account = accounts.get(ident)
-                if account is None or root(account) != wanted or ident in used:
+            for ident, wanted in (
+                (c.receivable_account, "Assets"),
+                (c.payable_account, "Liabilities"),
+                (c.receivable_outside_account, "Assets"),
+                (c.payable_outside_account, "Liabilities"),
+            ):
+                if (
+                    ident is None
+                    and wanted
+                    and (c.receivable_outside_account, c.payable_outside_account) == (None, None)
+                ):
+                    continue  # a file from before people had accounts outside the budget
+                account = accounts.get(ident) if ident is not None else None
+                if account is None or ident is None or root(account) != wanted or ident in used:
                     errors.append(f"contact '{c.name}' needs its own account under {wanted}, and it is missing.")
-                used.add(ident)
+                if ident is not None:
+                    used.add(ident)
             if len(errors) > 20:
                 return
 
@@ -708,7 +737,7 @@ class BackupService:
         owed: dict[UUID, UUID] = {}
         for o in file.obligations:
             owed[o.id] = self.obligations.add_obligation(
-                contact_ids[o.contact], made[o.transaction], o.source_type, o.direction, o.amount
+                contact_ids[o.contact], made[o.transaction], o.source_type, o.direction, o.amount, outside=o.outside
             ).id
         for r in file.settlements:
             self.obligations.add_settlement(owed[r.obligation], made[r.transaction], r.amount)
@@ -767,12 +796,18 @@ class BackupService:
             roots = {a.name: a for a in every if a.parent_id is None}
             type_parents = {a.system_key: a.id for a in every if a.system_key is not None}
             by_old = {a.id: a for a in file.accounts}
-            # A person's two accounts go under Contacts, named after them, whatever an older file called them ("Due from
-            # Anu" straight under Assets).
-            people_keys = {
-                account: (key, c.name)
+            # A person's accounts are made again with the contact, under Contacts › the person (whatever an older file
+            # called them: "Due from Anu" straight under Assets), and the file's ones stand for them.
+            people_roles = {
+                account: role
                 for c in file.contacts
-                for account, key in ((c.receivable_account, CONTACT_KEYS[0]), (c.payable_account, CONTACT_KEYS[1]))
+                for account, role in (
+                    (c.receivable_account, "receivable"),
+                    (c.payable_account, "payable"),
+                    (c.receivable_outside_account, "receivable_outside"),
+                    (c.payable_outside_account, "payable_outside"),
+                )
+                if account is not None
             }
             ids: dict[UUID, UUID] = {}
             for a in file.accounts:
@@ -791,27 +826,21 @@ class BackupService:
                     opening = opening or self.accounts.opening_balances_account()
                     ids[a.id] = opening.id
                     continue
-                person = people_keys.get(a.id)
+                if a.id in people_roles:
+                    continue
                 created = self.ar.create(
                     AccountBase(
-                        name=person[1] if person else a.name,
+                        name=a.name,
                         details=a.details,
                         # an account of a type goes under that type's parent; the file names its root
-                        parent_id=type_parents[person[0]]
-                        if person
-                        else type_parents[a.type]
-                        if a.type is not None
-                        else ids[a.parent_id],
+                        parent_id=type_parents[a.type] if a.type is not None else ids[a.parent_id],
                         statement_day=a.statement_day,
                         due_day=a.due_day,
                         bill_rounding=a.bill_rounding,
                         type=a.type,
                     ),
-                    pinned=a.pinned and not person,
+                    pinned=a.pinned,
                 )
-                if person:
-                    created.type = person[0]
-                    db.add(created)
                 ids[a.id] = created.id
                 if a.closed_on is not None:
                     closed.append((created, a.closed_on))
@@ -832,8 +861,17 @@ class BackupService:
                     )
                 )
                 contact_ids[c.id] = contact.id
-                self.contacts.link(contact.id, ids[c.receivable_account], "receivable")
-                self.contacts.link(contact.id, ids[c.payable_account], "payable")
+                made_for = self.accounts.create_contact_accounts(c.name)
+                for role, account_id in made_for.items():
+                    self.contacts.link(contact.id, account_id, role)
+                for old, role in (
+                    (c.receivable_account, "receivable"),
+                    (c.payable_account, "payable"),
+                    (c.receivable_outside_account, "receivable_outside"),
+                    (c.payable_outside_account, "payable_outside"),
+                ):
+                    if old is not None:
+                        ids[old] = made_for[role]
             # Categories, one flat list: an older file's subcategories become categories and its empty groups go
             # (services/flatten.py).
             names, dropped = flat_category_names(
@@ -909,7 +947,7 @@ class BackupService:
                                     # a person's account is in the budget: an older file's settlement may still carry
                                     # the bill's category there, which the bill itself now counts on its own day
                                     category_id=cats.get(p.category)
-                                    if p.category and p.account not in people_keys
+                                    if p.category and people_roles.get(p.account) not in ("receivable", "payable")
                                     else None,
                                     posted_on=p.posted_on,
                                 )
@@ -944,7 +982,17 @@ class BackupService:
             db.flush()
             # An account the file kept outside the budget (a home loan, a fund, a property) tracked a worth: it is retired
             # like an investment or a loan, never put in the budget as Cash or Credit.
-            people = {a for c in file.contacts for a in (c.receivable_account, c.payable_account)}
+            people = {
+                a
+                for c in file.contacts
+                for a in (
+                    c.receivable_account,
+                    c.payable_account,
+                    c.receivable_outside_account,
+                    c.payable_outside_account,
+                )
+                if a is not None
+            }
             parents = {a.parent_id for a in file.accounts if a.parent_id is not None}
             groups = {
                 ids[a.id]

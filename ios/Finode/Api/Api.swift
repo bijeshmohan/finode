@@ -223,7 +223,9 @@ actor Api {
     func updateOpening(_ transactionId: String, _ body: OpeningBalance) async throws {
         try await write("/api/transfers/\(transactionId)", body, method: "PATCH")
     }
-    func forgiveForm(_ contactId: String) async throws -> ForgiveFormView { try await call(url("/api/views/people/\(contactId)/forgive")) }
+    func forgiveForm(_ contactId: String, outside: Bool = false) async throws -> ForgiveFormView {
+        try await call(url("/api/views/people/\(contactId)/forgive", ["outside": outside ? "true" : nil]))
+    }
     func forgive(_ contactId: String, _ body: Forgive) async throws { try await write("/api/contacts/\(contactId)/forgive", body) }
     /// Undoes an entry with a person (it records the opposite); the server answers with no body.
     func reverseEntry(_ contactId: String, _ transactionId: String) async throws {

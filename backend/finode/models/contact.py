@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, Index, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, DateTime, Index, UniqueConstraint, false, text
 from sqlmodel import Field, SQLModel
 
 from .utils import Amount, TimestampMixin, utc_now
@@ -27,14 +27,19 @@ class Contact(TimestampMixin, table=True):
 
 
 class ContactAccount(SQLModel, table=True):
-    """The ledger accounts that stand for a contact: Assets:Contacts:X (the contact owes the owner) and
-    Liabilities:Contacts:X (the owner owes the contact)."""
+    """The ledger accounts that stand for a contact. Under Assets › Contacts and Liabilities › Contacts the person has an
+    account named after them (role `assets` / `liabilities`: it holds no entries of its own) that holds two: `Inside`,
+    inside the budget (`receivable`: the contact owes the owner; `payable`: the owner owes the contact), and `Outside`,
+    outside it (`receivable_outside`, `payable_outside`)."""
 
     __tablename__ = "contact_accounts"
     __table_args__ = (
         UniqueConstraint("contact_id", "role", name="uq_contact_accounts_contact_role"),
         UniqueConstraint("account_id", name="uq_contact_accounts_account"),
-        CheckConstraint("role IN ('receivable', 'payable')", name="ck_contact_accounts_role"),
+        CheckConstraint(
+            "role IN ('receivable', 'payable', 'receivable_outside', 'payable_outside', 'assets', 'liabilities')",
+            name="ck_contact_accounts_role",
+        ),
         Index("ix_contact_accounts_user", "user_id"),
     )
 
@@ -42,7 +47,7 @@ class ContactAccount(SQLModel, table=True):
     user_id: UUID = Field(foreign_key="auth.users.id")
     contact_id: UUID = Field(foreign_key="contacts.id")
     account_id: UUID = Field(foreign_key="accounts.id")
-    role: str = Field(max_length=10)
+    role: str = Field(max_length=20)
     created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
 
 
@@ -95,6 +100,8 @@ class PartyObligation(SQLModel, table=True):
     source_transaction_id: UUID = Field(foreign_key="transactions.id")
     source_type: str = Field(max_length=14)
     direction: str = Field(max_length=10)
+    # Whether it is owed outside the budget (on the person's Outside account) rather than inside it.
+    outside: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
     original_amount: Decimal = Field(sa_type=Amount())
     created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
 

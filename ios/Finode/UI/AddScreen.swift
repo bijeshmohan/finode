@@ -127,6 +127,8 @@ private struct EntryStart {
     let note: String
     let tags: String
     var postedOn: String? = nil
+    /// Money with a person kept outside the budget (settling what is owed outside it).
+    var outside = false
 
     /// What the form says, for a shape this screen shows.
     init?(_ start: EditStart, _ view: EntryFormView) {
@@ -142,6 +144,7 @@ private struct EntryStart {
         payee = view.payee ?? ""
         note = view.comment ?? ""
         tags = (view.tags ?? []).joined(separator: ", ")
+        outside = view.outside ?? false
     }
 }
 
@@ -193,6 +196,7 @@ private struct EntryEditor: View {
             _payee = State(initialValue: start.payee)
             _note = State(initialValue: start.note)
             _tags = State(initialValue: start.tags)
+            _outside = State(initialValue: start.outside)
             if let lines = start.lines {
                 _mode = State(initialValue: "lines")
                 _lines = State(initialValue: lines + Array(repeating: SplitLine(), count: max(0, 2 - lines.count)))
@@ -239,6 +243,8 @@ private struct EntryEditor: View {
     @State private var endDate: Date?
     // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
     @State private var making: String?
+    // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
+    @State private var outside = false
 
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
     private var peopleGroup: PickGroup? { editId == nil && rule == nil ? groups.first { $0.title == "People" } : nil }
@@ -260,7 +266,9 @@ private struct EntryEditor: View {
         return "\(amount)|\(share)"
     }
 
-    private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups) }
+    private var personMove: Bool { rule == nil && withPerson(kind, from: from, to: to, groups) }
+    private var outsidePeople: Bool { personMove && outside }
+    private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups, outsidePeople: outsidePeople) }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
     private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
 
@@ -304,6 +312,18 @@ private struct EntryEditor: View {
                 if !bareTo && shown != "lines" { choice(toSide(kind).title, to, .to) }
                 if bareTo || bareFrom {
                     Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(Tokens.muted)
+                }
+                if personMove {
+                    Picker("Budget", selection: $outside) {
+                        Text("Inside the budget").tag(false)
+                        Text("Outside the budget").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: outside) { _, _ in category = nil }
+                    Text(outside
+                         ? "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                         : "Counts in the budget, like any of your accounts.")
+                        .font(.footnote).foregroundStyle(Tokens.muted)
                 }
                 if let crossing {
                     choice(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)",
@@ -696,7 +716,7 @@ private struct EntryEditor: View {
     private func save() {
         if shown == "people" { return saveShared() }
         let ready = shown == "lines" ? splitDraft(amount, from: from, lines)
-            : draft(kind, amount: amount, from: from, to: to, category: category, groups)
+            : draft(kind, amount: amount, from: from, to: to, category: category, groups, outsidePeople: outsidePeople)
         switch ready {
         case .missing(let what):
             problem = what
@@ -713,7 +733,8 @@ private struct EntryEditor: View {
                 rows: withPostingDay(rows, account: postingAccount, day: postsOn.map { Day(local: $0).iso }, date: day),
                 tags: tagsOf(tags),
                 relatedId: related?.id,
-                payeeContact: canName ? person?.id : nil)
+                payeeContact: canName ? person?.id : nil,
+                outside: outsidePeople)
             let repeating = repeatChoice.frequency
             let schedule = RecurringForm(payee: form.payee ?? "", comment: form.comment ?? "", tags: form.tags, rows: rows,
                                          frequency: frequency, every: every, startDate: day, endDate: endDate.map { Day(local: $0).iso })

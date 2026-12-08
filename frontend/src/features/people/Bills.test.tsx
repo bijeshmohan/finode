@@ -151,7 +151,15 @@ describe("sending a bill", () => {
         200,
         person({
           activity: [
-            { transaction_id: tx, title: "Dinner", date: "2026-11-12", sub: null, amount: "600.00", income: false },
+            {
+              transaction_id: tx,
+              title: "Dinner",
+              date: "2026-11-12",
+              sub: null,
+              amount: "600.00",
+              income: false,
+              outside: false,
+            },
           ],
         }),
       ],

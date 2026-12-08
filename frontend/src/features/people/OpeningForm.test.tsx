@@ -17,6 +17,7 @@ function view(over: Partial<OpeningFormView> = {}): OpeningFormView {
     date: "2026-11-13",
     description: "",
     paid: null,
+    outside: false,
     ...over,
   };
 }
@@ -67,6 +68,7 @@ describe("an opening balance", () => {
       amount: "120.00",
       date: "2026-11-13",
       description: "Old dinner",
+      outside: false,
     });
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/people/${ids.alice}`);

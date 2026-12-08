@@ -85,6 +85,9 @@ class EntryForm(BaseModel):
     # The person an expense or an income names after "@": a gift to or from them, nothing owed.
     payee_contact: UUID | None = None
     rows: list[EntryRow] = Field(default_factory=list)
+    # Money lent to or borrowed from a person, kept outside the budget (their Outside account). The person's row then
+    # carries a category when the money comes from or goes into a Cash or Credit account (Lent; Borrowed).
+    outside: bool = False
     # A bill or an income shared with people (the form's Split): its amount, and how it is shared. It has no rows.
     total: Decimal | None = None
     share: Share | None = None

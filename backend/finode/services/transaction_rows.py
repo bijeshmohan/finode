@@ -19,7 +19,7 @@ from ..schemas.account import RegisterEntry
 from ..schemas.category import CategoryRead
 from ..schemas.transaction import PostingBase, RelatedRef, TransactionRead
 from ..tags import clean_tag
-from .account_tree import build_tree, without_contacts
+from .account_tree import build_tree, person_labels, without_contacts
 from .account_types import type_icon
 from .contact import ContactService, person_name
 from .row_icon import IconLine, row_icon
@@ -131,7 +131,8 @@ class AccountIndex:
 
     @classmethod
     def build(cls, accounts: list[AccountRead], categories: list[CategoryRead] | None = None) -> AccountIndex:
-        names = {a.id: a.name for a in accounts}
+        people, labels = person_labels(accounts)
+        names = {a.id: labels.get(a.id, a.name) for a in accounts}
         roots = {node.account.id: root.account.name for root in build_tree(accounts) for node in root.walk()}
         return cls(
             names,
@@ -141,7 +142,7 @@ class AccountIndex:
             frozenset(a.id for a in accounts if a.contact_account),
             next((a.id for a in accounts if a.name == OPENING_BALANCES and roots.get(a.id) == "Equity"), None),
             {a.id: icon for a in accounts if (icon := type_icon(a))},
-            {a.id: person_name(a.name) for a in accounts if a.contact_account},
+            {**{a.id: person_name(a.name) for a in accounts if a.contact_account}, **people},
         )
 
     def icon(self, lines: list[IconLine], into: list[UUID]) -> str:

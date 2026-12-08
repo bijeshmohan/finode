@@ -8,9 +8,11 @@ Each type is also a parent account, made by finode under the type's root (`accou
 `Assets › Cash › HDFC`. A person's account of that type sits under it; the parent holds no entries of its own, and its
 balance is the sum of the accounts under it.
 
-A person's two accounts (Ravi owes you, you owe Ravi) sit under a parent of their own, `Contacts`, one under Assets and
-one under Liabilities (`CONTACT_KEYS`, carried as the accounts' type and the parents' key). Contacts is not a type a
-person picks: finode makes those accounts with the contact. They are inside the budget, like Credit."""
+A person's accounts sit under a parent of their own, `Contacts`, one under Assets and one under Liabilities
+(`CONTACT_KEYS`, the parents' key). Under each, the person has an account named after them that holds two: `Inside`
+(inside the budget, like Credit; its type is the parent's key) and `Outside` (outside it, like a Reserve or a Loan;
+`OUTSIDE_CONTACT_KEYS`): `Assets › Contacts › Ravi › Inside`. Contacts is not a type a person picks: finode makes those
+accounts with the contact (2026-12-08, the owner's choice: a large loan to or from a person stays out of the budget)."""
 
 from typing import Protocol
 
@@ -27,6 +29,12 @@ TYPE_NAMES: dict[str, str] = {
 CONTACT_KEYS: tuple[str, ...] = ("assets.contacts", "liabilities.contacts")
 CONTACTS_NAME = "Contacts"
 CONTACT_ROOTS: dict[str, str] = {"assets.contacts": "Assets", "liabilities.contacts": "Liabilities"}
+# A person's accounts outside the budget (a large loan to or from them), next to the ones inside it.
+OUTSIDE_CONTACT_KEYS: tuple[str, ...] = ("assets.contacts.outside", "liabilities.contacts.outside")
+# Every key a person's own account carries as its type: inside the budget or outside it.
+PERSON_KEYS: frozenset[str] = frozenset({*CONTACT_KEYS, *OUTSIDE_CONTACT_KEYS})
+# What a person's two accounts under their name are called.
+INSIDE_NAME, OUTSIDE_NAME = "Inside", "Outside"
 # The types whose money is budgeted; the others are recorded and count towards what a person owns, never the budget.
 # A person's accounts are budgeted too: what a friend paid for you is spending on the day, settling up a transfer.
 BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards", *CONTACT_KEYS})
@@ -83,14 +91,13 @@ def in_budget(account: _Typed) -> bool:
 
 
 def contact_type(account: _Typed) -> bool:
-    """A person's account (Assets › Contacts › Ravi, Liabilities › Contacts › Ravi)."""
-    return account.type in CONTACT_KEYS
+    """A person's account (Assets › Contacts › Ravi › Inside, Liabilities › Contacts › Ravi › Outside…)."""
+    return account.type in PERSON_KEYS
 
 
 def outside_type(account: _Typed) -> bool:
-    """A Reserve or a Loan: an account of a type that is outside the budget, so money crossing to or from it
-    carries a category."""
-    return account.type in TYPE_KEYS and account.type not in BUDGET_KEYS
+    """A Reserve, a Loan or a person's account outside the budget: money crossing to or from it carries a category."""
+    return (account.type in TYPE_KEYS and account.type not in BUDGET_KEYS) or account.type in OUTSIDE_CONTACT_KEYS
 
 
 def type_order(saved: str | None) -> list[str]:

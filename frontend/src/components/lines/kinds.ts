@@ -70,10 +70,22 @@ export function iconOf(id: string | null, groups: PickGroup[]): string | null {
 /** Money between the budget and a Reserve or a Loan crosses the budget's edge: the row on the Reserve or Loan
  * says what it was for (SIP, EMI going in; Redeemed, Borrowed coming out). True when `choice` is outside the budget and
  * `other` (the first choice on the other side) is a Cash or Credit account. */
-export function rowCategoryShown(choice: string | null, other: string | null, groups: PickGroup[]): boolean {
+export function rowCategoryShown(
+  choice: string | null,
+  other: string | null,
+  groups: PickGroup[],
+  outsidePeople = false,
+): boolean {
   const mine = optionOf(choice, groups);
   const theirs = optionOf(other, groups);
-  return mine !== null && OUTSIDE_GROUPS.includes(mine.group) && theirs !== null && ACCOUNTS.includes(theirs.group);
+  // Money with a person kept outside the budget crosses its edge the same way (Lent; Repaid, Borrowed).
+  const outside = mine !== null && (OUTSIDE_GROUPS.includes(mine.group) || (outsidePeople && mine.group === "People"));
+  return outside && theirs !== null && ACCOUNTS.includes(theirs.group);
+}
+
+/** Whether a person is on either side (a loan or a borrowing): the form then offers Outside the budget. */
+export function withPerson(choices: (string | null)[], groups: PickGroup[]): boolean {
+  return choices.some((c) => optionOf(c, groups)?.group === "People");
 }
 
 /** The name a row shows for its choice. */

@@ -38,6 +38,7 @@ class ObligationService:
                     source_transaction_id=o.source_transaction_id,
                     source_type=o.source_type,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
                     direction=o.direction,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
+                    outside=o.outside,
                     # a shared expense is named by its payee; a transfer has only the note it was given
                     description=(entry.payee if o.source_type in ("shared_expense", "shared_income") else entry.comment)
                     if entry
@@ -67,12 +68,12 @@ class ObligationService:
         return self._reads([row])[0]
 
     def open_rows(
-        self, contact_id: UUID, direction: str, lock: bool = False
+        self, contact_id: UUID, direction: str, lock: bool = False, outside: bool | None = False
     ) -> builtins.list[tuple[PartyObligation, Decimal]]:
-        """The contact's obligations in one direction that still have something owed, oldest first, with what is owed.
-        With `lock` the rows are locked first and the settled sums read after, so the figures are the ones the caller
-        may rely on until it commits."""
-        rows = self.ob.obligations(contact_id=contact_id, direction=direction, lock=lock)
+        """The contact's obligations in one direction, inside the budget or (`outside`) outside it, that still have
+        something owed (both when `outside` is None), oldest first, with what is owed. With `lock` the rows are locked first and the settled sums read
+        after, so the figures are the ones the caller may rely on until it commits."""
+        rows = self.ob.obligations(contact_id=contact_id, direction=direction, lock=lock, outside=outside)
         settled = self.ob.settled([o.id for o in rows])
         entries = self.tr.read_many(list({o.source_transaction_id for o in rows}))
         found = [(o, outstanding(o, settled.get(o.id, ZERO))) for o in rows]

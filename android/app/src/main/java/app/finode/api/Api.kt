@@ -254,7 +254,8 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     suspend fun updateOpening(transactionId: String, body: OpeningBalance) =
         patch("/api/transfers/$transactionId", json.encodeToString(OpeningBalance.serializer(), body))
 
-    suspend fun forgiveForm(contactId: String): ForgiveFormView = get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer())
+    suspend fun forgiveForm(contactId: String, outside: Boolean = false): ForgiveFormView =
+        get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer(), mapOf("outside" to if (outside) "true" else null))
 
     suspend fun forgive(contactId: String, body: Forgive) {
         post("/api/contacts/$contactId/forgive", body, Forgive.serializer(), JsonElement.serializer())

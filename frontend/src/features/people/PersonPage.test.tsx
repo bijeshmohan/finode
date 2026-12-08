@@ -50,6 +50,39 @@ describe("a person's page", () => {
     expect(screen.getByTestId("person-figure")).toHaveTextContent("₹150.00");
   });
 
+  it("says what is owed on each side when part of it is outside the budget, and settles each apart", async () => {
+    open(
+      person({
+        net: "50400.00",
+        receivable_outside: "50000.00",
+        inside_net: "400.00",
+        outside_net: "50000.00",
+        open: [
+          {
+            transaction_id: ids.loan,
+            name: "Loan",
+            date: "2026-11-02",
+            who: null,
+            settled: null,
+            original: "50000.00",
+            outstanding: "50000.00",
+            receivable: true,
+            outside: true,
+          },
+        ],
+      }),
+    );
+    expect(await screen.findByTestId("person-sides")).toHaveTextContent(
+      "Owes you 400.00 inside the budget · Owes you 50,000.00 outside the budget",
+    );
+    expect(screen.getByRole("button", { name: /Loan.*outside the budget/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settle outside" }).getAttribute("href")).toContain("outside=1");
+    await menu();
+    expect(screen.getByRole("link", { name: /Forgive Alice \(outside the budget\)/ }).getAttribute("href")).toBe(
+      `/people/${ids.alice}/forgive?outside=1`,
+    );
+  });
+
   it("all settled up", async () => {
     open(person({ net: "0.00", receivable: "0.00", payable: "0.00", open: [] }));
     expect(await screen.findByText("All settled up")).toBeInTheDocument();
@@ -181,6 +214,7 @@ describe("a person's page", () => {
             original: "500.00",
             outstanding: "500.00",
             receivable: true,
+            outside: false,
           },
         ],
       }),

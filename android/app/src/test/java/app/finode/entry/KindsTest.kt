@@ -17,7 +17,23 @@ class KindsTest {
         group("Loan", "home-loan"),
         group("Income", "salary", "redeemed"),
         group("Expenses", "food", "emi"),
+        group("People", "asha"),
     )
+
+    @Test
+    fun lendingToAPersonOutsideTheBudgetCarriesACategoryOnTheirLine() {
+        assertEquals(null, crossingCategoryGroup(Kind.TRANSFER, "bank", "asha", groups))
+        assertEquals(SPENDING, crossingCategoryGroup(Kind.TRANSFER, "bank", "asha", groups, outsidePeople = true))
+        assertEquals(EARNING, crossingCategoryGroup(Kind.TRANSFER, "asha", "bank", groups, outsidePeople = true))
+        assertEquals(null, crossingCategoryGroup(Kind.TRANSFER, "fund", "asha", groups, outsidePeople = true))
+        val d = draft(Kind.TRANSFER, "500", "bank", "asha", "emi", groups, outsidePeople = true)
+        assertEquals(
+            Draft.Ready(listOf(EntryRow("bank", "credit", "500"), EntryRow("asha", "debit", "500", categoryId = "emi"))),
+            d,
+        )
+        assertTrue(withPerson(Kind.TRANSFER, "bank", "asha", groups))
+        assertTrue(!withPerson(Kind.TRANSFER, "bank", "card", groups))
+    }
 
     @Test
     fun anExpenseIsPaidFromAnAccountAndSpentOnACategory() {

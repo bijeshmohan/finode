@@ -71,13 +71,19 @@ class ContactRead(ContactBase):
     name: str
     archived: bool
     archived_at: datetime | None
-    # The ledger accounts behind the contact: Assets:Contacts:X (they owe you) and Liabilities:Contacts:X (you owe them).
+    # The ledger accounts behind the contact, inside the budget: Assets:Contacts:X:Inside (they owe you) and
+    # Liabilities:Contacts:X:Inside (you owe them); and outside it (a large loan): the two `Outside` accounts.
     receivable_account_id: UUID
     payable_account_id: UUID
+    receivable_outside_account_id: UUID
+    payable_outside_account_id: UUID
     # What the books say (entries dated ahead included): `receivable` is what they owe you, `payable` what you owe them,
-    # `net` the two together (above zero they owe you).
+    # both inside the budget; `receivable_outside` and `payable_outside` the same outside it; `net` all four together
+    # (above zero they owe you).
     receivable: Decimal
     payable: Decimal
+    receivable_outside: Decimal
+    payable_outside: Decimal
     net: Decimal
     # The day of the latest thing done with them.
     last_activity: Date | None
@@ -104,8 +110,12 @@ class TransferCreate(BaseModel):
     # Your own account the money leaves (sent) or arrives in (received).
     account_id: UUID
     description: str | None = Field(default=None, max_length=200)
-    # A gift is spending (sent) or income (received) under this category; none means Uncategorised. Other purposes take none.
+    # A gift is spending (sent) or income (received) under this category; none means Uncategorised. A loan or borrowing
+    # takes one only outside the budget, when the money crosses its edge (from or into a Cash or Credit account): what it
+    # was for going out (Lent), where it came from coming in (Borrowed).
     category_id: UUID | None = None
+    # A loan or borrowing kept outside the budget (on the person's Outside account), such as a large loan to family.
+    outside: bool = False
 
     @field_validator("amount")
     @classmethod
@@ -129,6 +139,8 @@ class OpeningBalanceCreate(BaseModel):
     # Since when (it is the day the amount is dated, nothing else).
     date: Day = Field(default_factory=local_today)
     description: str | None = Field(default=None, max_length=200)
+    # Owed outside the budget (a large loan): it does not count in Ready to assign.
+    outside: bool = False
 
     @field_validator("amount")
     @classmethod
@@ -153,9 +165,12 @@ class ForgiveCreate(BaseModel):
 
     direction: ObligationDirection
     amount: Decimal = Field(decimal_places=8, max_digits=24)
-    category_id: UUID
+    # Inside the budget a category is needed; outside it (`outside`) none is taken: no budget money moves.
+    category_id: UUID | None = None
     date: Day = Field(default_factory=local_today)
     description: str | None = Field(default=None, max_length=200)
+    # What is owed outside the budget rather than inside it.
+    outside: bool = False
 
     @field_validator("amount")
     @classmethod
@@ -204,6 +219,8 @@ class TransferRead(BaseModel):
     description: str | None
     # The amount it left owed either way (none for a gift).
     obligation_id: UUID | None
+    # Whether it is owed outside the budget.
+    outside: bool = False
 
 
 ObligationSource = Literal["shared_expense", "shared_income", "loan", "borrowing", "advance", "opening"]
@@ -215,6 +232,8 @@ class ObligationRead(BaseModel):
     source_transaction_id: UUID
     source_type: ObligationSource
     direction: ObligationDirection
+    # Owed outside the budget (on the person's Outside account) rather than inside it.
+    outside: bool = False
     # What the entry was called ("Dinner", "Personal loan") and when it happened.
     description: str | None
     date: Date
@@ -258,6 +277,10 @@ class SettlementCreate(BaseModel):
     excess_as: ExcessUse | None = None
     # A gift's category (none means Uncategorised).
     excess_category_id: UUID | None = None
+    # Settle what is owed outside the budget rather than inside it. Money from or into a Cash or Credit account then
+    # crosses the budget's edge and needs `category_id` (where it came from: Repaid; what it was for: Loan repaid).
+    outside: bool = False
+    category_id: UUID | None = None
 
     @field_validator("amount")
     @classmethod
@@ -306,6 +329,8 @@ class SettlementRead(BaseModel):
     excess_as: ExcessUse | None
     # The new amount owed the excess left, when it became a loan, borrowing or advance.
     excess_obligation_id: UUID | None
+    # Whether it settled what was owed outside the budget.
+    outside: bool = False
 
 
 ActivityPurpose = Literal[
@@ -321,6 +346,8 @@ class ActivityRead(BaseModel):
     # A transfer or settlement: what moved. A shared expense: the contact's share of it.
     amount: Decimal
     description: str | None
+    # Done with what is owed outside the budget (the person's Outside accounts).
+    outside: bool = False
 
 
 class ActivityPage(BaseModel):
@@ -330,7 +357,8 @@ class ActivityPage(BaseModel):
 
 class ContactSummary(BaseModel):
     contact_id: UUID
-    # The ledger is the authority: receivable and payable are the balances of the two accounts.
+    # The ledger is the authority: receivable and payable are the balances of the person's accounts, inside the budget
+    # and outside it together.
     total_receivable: Decimal
     total_payable: Decimal
     net_balance: Decimal

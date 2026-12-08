@@ -392,6 +392,8 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
             "Mine",
             "Opening Balances",
             "Bea's friend",
+            "Inside",
+            "Outside",
         }
         assert {c["name"] for c in client.get("/api/categories/").json()} == {"Bills"}
         assert sorted(t["payee"] for t in client.get("/api/transactions/").json() if t["payee"]) == [

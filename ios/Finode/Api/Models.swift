@@ -155,6 +155,8 @@ struct EntryFormView: Decodable {
     var related: DetailRow? = nil
     /// The person an expense or an income names after "@".
     var payeePerson: PersonRef? = nil
+    /// Money with a person kept outside the budget (their Outside account).
+    var outside: Bool? = nil
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
@@ -189,6 +191,9 @@ struct EntryForm: Encodable {
     /// A bill shared with people: its amount and how it is shared, with no rows.
     var total: String? = nil
     var share: Share? = nil
+    /// A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
+    /// other side is a Cash or Credit account.
+    var outside: Bool = false
 }
 
 /// A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part).
@@ -460,6 +465,8 @@ struct ActivityRow: Decodable, Identifiable {
     let sub: String?
     let amount: String
     let income: Bool
+    /// Done with what is owed outside the budget.
+    var outside: Bool? = nil
     var id: String { transactionId }
 }
 
@@ -486,6 +493,11 @@ struct PersonView: Decodable {
     let archived: Bool
     let receivable: String
     let payable: String
+    /// What is owed outside the budget (a large loan), and each side on its own (above zero they owe you).
+    var receivableOutside: String? = nil
+    var payableOutside: String? = nil
+    var insideNet: String? = nil
+    var outsideNet: String? = nil
     let open: [OpenRow]
     /// How many older entries are not listed.
     let moreActivity: Int
@@ -501,6 +513,8 @@ struct OpenRow: Decodable, Identifiable {
     let original: String
     let outstanding: String
     let receivable: Bool
+    /// Owed outside the budget rather than inside it.
+    var outside: Bool? = nil
     var id: String { transactionId }
 }
 
@@ -532,6 +546,8 @@ struct OpeningBalance: Encodable {
     let amount: String
     let date: String
     var description: String = ""
+    /// Owed outside the budget: it does not count in Ready to assign.
+    var outside: Bool = false
 }
 
 struct OpeningFormView: Decodable {
@@ -543,6 +559,8 @@ struct OpeningFormView: Decodable {
     let description: String
     /// What was already paid back (editing only): the amount can't go below it and the direction can't change.
     var paid: String? = nil
+    /// Owed outside the budget (chosen when it is made; it stays so).
+    var outside: Bool? = nil
 }
 
 struct ForgiveFormView: Decodable {
@@ -552,14 +570,18 @@ struct ForgiveFormView: Decodable {
     let owed: String
     let date: String
     let categories: [PickGroup]
+    /// What is owed outside the budget: let go outside it, with no category.
+    var outside: Bool? = nil
 }
 
 struct Forgive: Encodable {
     let direction: String
     let amount: String
-    let categoryId: String
+    /// None outside the budget, where no category is taken.
+    let categoryId: String?
     let date: String
     var description: String? = nil
+    var outside: Bool = false
 }
 
 /// A new one-time invite: `path` is the address to send, on finode's own address.
