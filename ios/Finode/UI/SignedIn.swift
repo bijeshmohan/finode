@@ -84,7 +84,7 @@ private struct Tabs: View {
             }
             Tab("Categories", systemImage: "tag", value: AppTab.categories) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    CategoriesScreen(api: api, changes: changes, changed: { changes += 1 })
+                    CategoriesScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
             // The search role is what places a tab in its own glass circle at the bar's end; here it holds Add.
@@ -133,7 +133,7 @@ private struct Stack<Root: View>: View {
                     case .tags: TagsScreen(api: api, books: books, changes: changes, changed: changed)
                     case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name)
                     case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
-                    case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes)
+                    case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .person(let id): PersonScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     }

@@ -204,6 +204,7 @@ struct AccountCard: Decodable, Identifiable {
     let balance: String
     let owed: Bool
     let closed: Bool
+    var pinned: Bool? = nil
     let note: CardNote?
 }
 
@@ -219,9 +220,21 @@ struct KindRow: Decodable, Identifiable {
 
 struct AccountsView: Decodable {
     let netWorth: String
+    let netWorthLines: [NetWorthLine]
     let inAccounts: String
     let owedOnCards: String
+    let pinned: [AccountCard]
     let kinds: [KindRow]
+    let hasClosed: Bool
+}
+
+/// A line of the sum behind net worth: Cash, Reserve, People owe you, less Credit, Loan, You owe people.
+struct NetWorthLine: Decodable, Identifiable {
+    let key: String
+    let name: String
+    let amount: String
+    let owed: Bool
+    var id: String { key }
 }
 
 struct CategoryRowRead: Decodable, Identifiable {
@@ -229,6 +242,7 @@ struct CategoryRowRead: Decodable, Identifiable {
     let name: String
     let icon: String
     let details: String?
+    let builtIn: Bool
 }
 
 struct CategoriesView: Decodable {
@@ -254,14 +268,63 @@ struct CardBill: Decodable {
     let daysToDue: Int
     let statementDate: String
     let owedTotal: String
+    let paidSince: String
+    let roundedBy: String
+}
+
+/// One billing cycle of a card, from the day after a statement to the next statement day (`end`, which names it).
+struct CardCycle: Decodable {
+    let start: String
+    let end: String
+    let current: Bool
+    let latestStatement: Bool
+    let spent: String
+    let paid: String
+    let statementBalance: String?
+    let dueDate: String?
+    let previous: String?
+    let next: String?
+}
+
+/// One month of a Cash account: where it started and ended, money in and out.
+struct AccountMonth: Decodable {
+    let month: String
+    let current: Bool
+    let opening: String
+    let closing: String
+    let moneyIn: String
+    let moneyOut: String
+    let next: String?
+}
+
+/// An entry dated ahead, as the upcoming card lists it.
+struct UpcomingRow: Decodable, Identifiable {
+    let id: String
+    let date: String
+    let title: String
+    let line: [LinePart]
+    let amount: String
+    let kind: String
+    let icon: String
 }
 
 struct AccountView: Decodable {
     let id: String
     let name: String
+    let details: String?
+    let badge: String?
     let balance: String
     let sub: String
     let bill: CardBill?
+    let cycle: CardCycle?
+    let month: AccountMonth?
+    let billSoon: Bool
+    let canSetDays: Bool
+    let canPin: Bool
+    let pinned: Bool
+    let canEdit: Bool
+    let upcoming: [UpcomingRow]
+    let upcomingTotal: String?
     let entries: [RegisterRow]
     let hasMore: Bool
     let nextOffset: Int
@@ -278,6 +341,9 @@ struct CategoryBudget: Decodable {
 
 struct CategoryView: Decodable {
     let id: String
+    let builtIn: Bool
+    let closedOn: String?
+    let canDelete: Bool
     let name: String
     let kind: String
     let month: String
@@ -413,18 +479,62 @@ struct AccountTypeChoice: Decodable, Identifiable {
     var id: String { key }
 }
 
-struct AccountFormView: Decodable { let types: [AccountTypeChoice] }
+struct AccountFormView: Decodable {
+    let types: [AccountTypeChoice]
+    var editing = false
+    var name = ""
+    var details: String? = nil
+    var balance: String? = nil
+    var type: String? = nil
+    var statementDay: Int? = nil
+    var dueDay: Int? = nil
+    var billRounding = "none"
+}
+
+/// A change to an account: only what is set is sent. `balance` is recorded as an adjustment.
+struct AccountUpdate: Encodable {
+    var name: String? = nil
+    var details: String? = nil
+    var balance: String? = nil
+    var pinned: Bool? = nil
+    var statementDay: Int? = nil
+    var dueDay: Int? = nil
+    var billRounding: String? = nil
+}
+
+struct CategoryFormView: Decodable {
+    let editing: Bool
+    let kind: String
+    let name: String
+    let details: String?
+    let icon: String?
+    let iconFixed: Bool
+}
+
+struct CategoryUpdate: Encodable {
+    var name: String? = nil
+    var details: String? = nil
+    var icon: String? = nil
+}
+
+struct CategoryDeleted: Decodable { let outcome: String }
 
 struct NewAccount: Encodable {
     let name: String
     let type: String
+    var details: String? = nil
     let balance: String
     let statementDay: Int?
     let dueDay: Int?
 }
 
 /// `kind` is `spending` or `earning`; `icon` one of the category icons.
-struct NewCategory: Encodable { let name: String; let kind: String; let icon: String }
+struct NewCategory: Encodable {
+    let name: String
+    let kind: String
+    let icon: String
+    var details: String? = nil
+}
 
 struct ProposalFormView: Decodable {
     let proposal: Proposal

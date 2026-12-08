@@ -28,3 +28,14 @@ func editStart(_ form: EntryFormView) -> EditStart {
     }
     return .elsewhere("other")
 }
+
+/// A new entry started from somewhere (Pay bill, an account's or a category's page): what it already says, or nil when
+/// it says nothing this screen shows (a blank form).
+func newStart(_ form: EntryFormView) -> EditStart? {
+    guard let kind = Kind(rawValue: form.kind ?? "") else { return nil }
+    let from = form.fromRows?.first
+    let to = form.toRows?.first
+    if from == nil && to == nil && form.total == nil { return nil }
+    return .ready(kind: kind, amount: amountOf(form.total ?? from?.amount ?? to?.amount), from: from?.choice, to: to?.choice,
+                  category: from?.categoryId ?? to?.categoryId, lines: nil)
+}

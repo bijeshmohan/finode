@@ -179,10 +179,13 @@ actor Api {
     func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
     func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
-    func account(_ id: String, offset: Int = 0) async throws -> AccountView {
-        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil]))
+    /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month.
+    func account(_ id: String, offset: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
+        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
     }
-    func category(_ id: String) async throws -> CategoryView { try await call(url("/api/views/categories/\(id)")) }
+    func category(_ id: String, month: String? = nil) async throws -> CategoryView {
+        try await call(url("/api/views/categories/\(id)", ["month": month]))
+    }
     func people() async throws -> PeopleView { try await call(url("/api/views/people")) }
     func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
     func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
@@ -195,8 +198,11 @@ actor Api {
     }
 
     /// The Add screen's start: blank, or an entry to edit (`transactionId`).
-    func entryForm(transactionId: String? = nil) async throws -> EntryFormView {
-        try await call(url("/api/views/entry-form", ["transaction_id": transactionId]))
+    /// Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…).
+    func entryForm(transactionId: String? = nil, ask: [String: String] = [:]) async throws -> EntryFormView {
+        var query: [String: String?] = ask.mapValues { Optional($0) }
+        query["transaction_id"] = transactionId
+        return try await call(url("/api/views/entry-form", query))
     }
 
     /// Changes an entry into what the form now says, all of it or nothing.
@@ -232,7 +238,24 @@ actor Api {
         try await write("/api/budget/move", Move(month: month + "-01", fromCategory: from, toCategory: to, amount: amount))
     }
 
-    func accountForm() async throws -> AccountFormView { try await call(url("/api/views/account-form")) }
+    func accountForm(accountId: String? = nil) async throws -> AccountFormView {
+        try await call(url("/api/views/account-form", ["account_id": accountId]))
+    }
+    func updateAccount(_ id: String, _ change: AccountUpdate) async throws { try await write("/api/accounts/\(id)", change, method: "PATCH") }
+    /// `close` or `reopen`.
+    func accountAction(_ id: String, _ action: String) async throws { try await write("/api/accounts/\(id)/\(action)", NoBody()) }
+    func deleteAccount(_ id: String) async throws {
+        let _: Empty = try await call(url("/api/accounts/\(id)"), method: "DELETE")
+    }
+    func categoryForm(_ categoryId: String?, root: String = "expense") async throws -> CategoryFormView {
+        try await call(url("/api/views/category-form", ["category_id": categoryId, "root": root]))
+    }
+    func updateCategory(_ id: String, _ change: CategoryUpdate) async throws { try await write("/api/categories/\(id)", change, method: "PATCH") }
+    /// Removes an unused category for good, or closes one with history: the answer says which.
+    func deleteCategory(_ id: String) async throws -> CategoryDeleted {
+        try await call(url("/api/categories/\(id)/delete"), method: "POST", body: try Api.encoder.encode(NoBody()))
+    }
+    func reopenCategory(_ id: String) async throws { try await write("/api/categories/\(id)/reopen", NoBody()) }
     func newAccount(_ body: NewAccount) async throws { try await write("/api/accounts/", body) }
     func newCategory(_ body: NewCategory) async throws { try await write("/api/categories/", body) }
 

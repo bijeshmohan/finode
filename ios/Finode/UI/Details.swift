@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// An account's or a category's entry: green with a + when money came in, − when it went out.
-private struct RegisterRowView: View {
+struct RegisterRowView: View {
     let row: RegisterRow
     let books: Books
     var showBalance = false
@@ -104,61 +104,6 @@ struct EntryScreen: View {
     }
 }
 
-// MARK: - Account
-
-/// An account: its balance (or a card's bill) as the hero, then its entries newest first with the running balance.
-struct AccountScreen: View {
-    let api: Api
-    let books: Books
-    let id: String
-    let changes: Int
-    @State private var extra: [RegisterRow] = []
-    @State private var next: Int?
-
-    var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.account(id) }) { (v: AccountView) in
-            List {
-                HeroCard {
-                    if let bill = v.bill {
-                        HStack {
-                            Text("Bill to pay").font(.subheadline).foregroundStyle(Tokens.muted)
-                            Spacer()
-                            Pill(text: "Due " + shortDate(bill.dueDate, today: books.today))
-                        }
-                        HeroFigure(text: withCurrency(formatMoney(bill.bill, books.grouping), books.currency))
-                        Text("Statement of \(shortDate(bill.statementDate, today: books.today)). Owed in all \(signedMoney(bill.owedTotal, books.grouping, books.currency, owedSign(bill.owedTotal, owed: true))).")
-                            .font(.footnote).foregroundStyle(Tokens.muted)
-                    } else {
-                        Text("Balance today").font(.subheadline).foregroundStyle(Tokens.muted)
-                        HeroFigure(text: signedMoney(v.balance, books.grouping, books.currency, sign(of: v.balance)))
-                    }
-                }
-                .pageBlock()
-                SectionHeading(text: "Entries").pageBlock()
-                if v.entries.isEmpty { Text("No entries yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.entries + extra) { RegisterRowView(row: $0, books: books, showBalance: true) }
-                if let offset = next ?? (v.hasMore ? v.nextOffset : nil) {
-                    Button("Show more") {
-                        Task {
-                            if let page = try? await api.account(id, offset: offset) {
-                                extra += page.entries
-                                next = page.hasMore ? page.nextOffset : -1
-                            }
-                        }
-                    }
-                    .opacity(offset < 0 ? 0 : 1)
-                    .frame(maxWidth: .infinity)
-                    .pageBlock()
-                }
-            }
-            .pageList()
-            .navigationTitle(v.name)
-            .navigationSubtitle(v.sub)
-        }
-        .navigationBarTitleDisplayMode(.large)
-    }
-}
-
 // MARK: - Category
 
 /// A category this month: what is left of its budget as the hero (or what it took in), then its entries.
@@ -170,13 +115,41 @@ struct CategoryScreen: View {
     let changed: () -> Void
     @State private var assigning = false
     @State private var moving = false
+    @State private var month: String?
+    @State private var reread = 0
+    @State private var problem: String?
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.category(id) }) { (v: CategoryView) in
+        Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", load: { try await api.category(id, month: month) }) { (v: CategoryView) in
+            let thisMonth = String(books.today.prefix(7))
             List {
+                if let closedOn = v.closedOn {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
+                            .font(.subheadline).foregroundStyle(Tokens.muted)
+                        if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                        Button("Restore category") {
+                            Task {
+                                do {
+                                    try await api.reopenCategory(v.id)
+                                    reread += 1
+                                    changed()
+                                } catch {
+                                    problem = error.localizedDescription
+                                }
+                            }
+                        }
+                    }
+                    .pageBlock()
+                }
+                // A spending category can look ahead, as Budgets does; an earning one never.
+                StepPill(label: monthName(v.month) + (v.month.prefix(4) != thisMonth.prefix(4) ? " \(v.month.prefix(4))" : ""),
+                         back: { month = shiftMonth(v.month, by: -1) },
+                         forward: v.kind == "income" && v.month >= thisMonth ? nil : { month = shiftMonth(v.month, by: 1) })
+                    .pageBlock()
                 HeroCard {
                     if let b = v.budget {
-                        Text("Left in \(v.name)").font(.subheadline).foregroundStyle(Tokens.muted)
+                        Text("Left in \(monthName(v.month))").font(.subheadline).foregroundStyle(Tokens.muted)
                         let negative = b.available.hasPrefix("-")
                         HeroFigure(text: signedMoney(b.available, books.grouping, books.currency, negative ? .outgoing : .none),
                                    color: negative ? Tokens.negative : Tokens.text)
@@ -184,7 +157,7 @@ struct CategoryScreen: View {
                         Text(formatMoney(b.activity, books.grouping) + (b.of.map { " spent of " + formatMoney($0, books.grouping) } ?? " spent"))
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     } else {
-                        Text(v.kind == "income" ? "Earned this month" : "Spent this month").font(.subheadline).foregroundStyle(Tokens.muted)
+                        Text((v.kind == "income" ? "Earned in " : "Spent in ") + monthName(v.month)).font(.subheadline).foregroundStyle(Tokens.muted)
                         HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
                     }
                 }
@@ -204,7 +177,7 @@ struct CategoryScreen: View {
             }
             .pageList()
             .navigationTitle(v.name)
-            .navigationSubtitle((v.kind == "income" ? "Earning · " : "Spending · ") + monthName(v.month))
+            .navigationSubtitle((v.kind == "income" ? "Earning" : "Spending") + (v.closedOn != nil ? " · closed" : ""))
             .sheet(isPresented: $assigning) { AssignSheet(api: api, books: books, category: v, done: changed) }
             .sheet(isPresented: $moving) { MoveSheet(api: api, books: books, category: v, done: changed) }
         }

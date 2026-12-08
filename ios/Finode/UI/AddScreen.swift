@@ -6,6 +6,8 @@ struct AddScreen: View {
     let books: Books
     /// An entry to change, or none for a new one.
     var editId: String? = nil
+    /// A new entry started from somewhere (Pay bill: pay and amount).
+    var ask: [String: String] = [:]
     let onSaved: () -> Void
     @State private var form: Load<EntryFormView> = .loading
     @State private var attempt = 0
@@ -25,7 +27,7 @@ struct AddScreen: View {
         }
         .task(id: attempt) {
             do {
-                form = .loaded(try await api.entryForm(transactionId: editId))
+                form = .loaded(try await api.entryForm(transactionId: editId, ask: ask))
             } catch {
                 form = .failed(error.localizedDescription)
             }
@@ -52,6 +54,12 @@ extension AddScreen {
                          : "This entry has more lines than this screen shows. Change it in finode on the web.")
                 }
             }
+        } else if case .ready(let kind, let amount, let from, let to, let category, _) = newStart(view) {
+            EntryEditor(api: api, books: books, groups: view.groups,
+                        start: EntryStart(kind: kind, amount: amount, from: from, to: to, category: category, lines: nil,
+                                          date: view.date, payee: view.payee ?? "", note: view.comment ?? "",
+                                          tags: (view.tags ?? []).joined(separator: ", ")),
+                        onSaved: onSaved)
         } else {
             EntryEditor(api: api, books: books, groups: view.groups, onSaved: onSaved)
         }

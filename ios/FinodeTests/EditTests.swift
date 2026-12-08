@@ -30,4 +30,13 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(editStart(form("expense", [], [], mode: "split")), .elsewhere("shared"))
         XCTAssertEqual(editStart(form("other", [FormRow(choice: "a")], [FormRow(choice: "b")])), .elsewhere("other"))
     }
+
+    func testPayingABillStartsAsATransferToTheCardWithTheBill() {
+        let start = newStart(form("transfer", [], [FormRow(choice: "card", amount: "4500.00000000")], total: "4500.00000000"))
+        XCTAssertEqual(start, .ready(kind: .transfer, amount: "4500.00", from: nil, to: "card", category: nil, lines: nil))
+    }
+
+    func testABlankFormHasNoStart() {
+        XCTAssertNil(newStart(form("expense", [], [])))
+    }
 }
