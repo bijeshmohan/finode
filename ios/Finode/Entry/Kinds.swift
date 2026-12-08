@@ -14,6 +14,8 @@ enum Kind: String, CaseIterable, Identifiable {
 let budgetGroups = ["Cash", "Credit"]
 let outsideGroups = ["Reserve", "Loan"]
 private let accountGroups = budgetGroups + outsideGroups
+// A transfer can also go to or come from a person: lending to them, borrowing from them.
+private let transferGroups = accountGroups + ["People"]
 let spendingGroup = "Expenses"
 let earningGroup = "Income"
 
@@ -26,7 +28,7 @@ func fromSide(_ kind: Kind) -> SideSpec {
     switch kind {
     case .expense: return SideSpec(title: "Paid from", groups: accountGroups)
     case .income: return SideSpec(title: "Earned from", groups: [earningGroup])
-    case .transfer: return SideSpec(title: "From", groups: accountGroups)
+    case .transfer: return SideSpec(title: "From", groups: transferGroups)
     }
 }
 
@@ -34,7 +36,7 @@ func toSide(_ kind: Kind) -> SideSpec {
     switch kind {
     case .expense: return SideSpec(title: "Spent on", groups: [spendingGroup])
     case .income: return SideSpec(title: "Paid into", groups: accountGroups)
-    case .transfer: return SideSpec(title: "To", groups: accountGroups)
+    case .transfer: return SideSpec(title: "To", groups: transferGroups)
     }
 }
 

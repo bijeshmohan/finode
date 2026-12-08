@@ -141,7 +141,9 @@ fun AddScreen(
     }
     val reload: () -> Unit = { attempt++ }
     if (editId == null) {
-        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload)
+        // A person's page starts a bill shared with them: "mode=split&with=<person>".
+        val sharedWith = ask["with"]?.takeIf { ask["mode"] == "split" }
+        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload, sharedWith = sharedWith)
         return
     }
     when (val start = editStart(f)) {
@@ -220,6 +222,7 @@ private fun EntryEditor(
     onSaved: () -> Unit,
     rule: RuleSetup? = null,
     reload: () -> Unit = {},
+    sharedWith: String? = null,
 ) {
     val t = LocalTokens.current
     val groups = form.groups
@@ -252,12 +255,12 @@ private fun EntryEditor(
     // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
     var making by remember { mutableStateOf<String?>(null) }
     // One category, a split across several ("lines"), or a bill shared equally with people ("people").
-    var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else "one") }
+    var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else if (sharedWith != null) "people" else "one") }
     val lines = remember {
         val first = start?.lines.orEmpty()
         mutableStateListOf(*(first + List((2 - first.size).coerceAtLeast(0)) { SplitLine() }).toTypedArray())
     }
-    var people by remember { mutableStateOf(listOf<String>()) }
+    var people by remember { mutableStateOf(listOfNotNull(sharedWith)) }
     var preview by remember { mutableStateOf<SharePreview?>(null) }
     var method by rememberSaveable { mutableStateOf(Method.EQUAL) }
     val values = remember { mutableStateMapOf<String, String>() }

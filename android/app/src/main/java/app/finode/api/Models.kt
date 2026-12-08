@@ -479,7 +479,16 @@ data class PeopleView(
     val difference: String,
     val waiting: Int = 0,
     val rows: List<PersonRow> = emptyList(),
+    // Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
+    val show: String = "all",
+    val shows: List<ShowChoice> = emptyList(),
+    @SerialName("has_archived") val hasArchived: Boolean = false,
+    // Whether there is anyone not archived.
+    val everyone: Boolean = true,
 )
+
+@Serializable
+data class ShowChoice(val key: String, val name: String)
 
 @Serializable
 data class ActivityRow(
@@ -492,7 +501,7 @@ data class ActivityRow(
 )
 
 @Serializable
-data class LinkState(val state: String)
+data class LinkState(val state: String, @SerialName("expires_at") val expiresAt: String? = null)
 
 @Serializable
 data class Proposal(
@@ -513,7 +522,101 @@ data class PersonView(
     val link: LinkState? = null,
     val activity: List<ActivityRow> = emptyList(),
     val waiting: List<Proposal> = emptyList(),
+    val phone: String? = null,
+    val email: String? = null,
+    val notes: String? = null,
+    val archived: Boolean = false,
+    val receivable: String = "0",
+    val payable: String = "0",
+    val open: List<OpenRow> = emptyList(),
+    // How many older entries are not listed.
+    @SerialName("more_activity") val moreActivity: Int = 0,
 )
+
+/** Something still owed with a person: what it was, what is left of it, and (when part was paid back) of what. */
+@Serializable
+data class OpenRow(
+    @SerialName("transaction_id") val transactionId: String,
+    val name: String,
+    val date: String,
+    val who: String? = null,
+    val settled: String? = null,
+    val original: String,
+    val outstanding: String,
+    val receivable: Boolean,
+)
+
+/** One entry with a person, as its sheet shows it: what can be done with it. */
+@Serializable
+data class PersonEntryView(
+    @SerialName("transaction_id") val transactionId: String,
+    val title: String,
+    val date: String,
+    val amount: String,
+    val notes: List<String> = emptyList(),
+    @SerialName("can_edit") val canEdit: Boolean = false,
+    @SerialName("can_reverse") val canReverse: Boolean = false,
+    // A bill shared with this person alone, while linked: can_send or sent.
+    val send: String? = null,
+)
+
+/** A person's details; on a new person, what they already owed (`opening`). Blank details are cleared. */
+@Serializable
+data class ContactWrite(
+    val name: String,
+    val phone: String = "",
+    val email: String = "",
+    val notes: String = "",
+    val opening: OpeningBalance? = null,
+)
+
+/** What a person already owed before finode: `receivable` they owe you, `payable` you owe them. */
+@Serializable
+data class OpeningBalance(val direction: String, val amount: String, val date: String, val description: String = "")
+
+@Serializable
+data class OpeningFormView(
+    @SerialName("person_name") val personName: String,
+    val editing: Boolean = false,
+    val direction: String = "receivable",
+    val amount: String? = null,
+    val date: String,
+    val description: String = "",
+    // What was already paid back (editing only): the amount can't go below it and the direction can't change.
+    val paid: String? = null,
+)
+
+@Serializable
+data class ForgiveFormView(
+    @SerialName("person_name") val personName: String,
+    // Who owes whom now; none when nothing is owed either way.
+    val direction: String? = null,
+    val owed: String = "0",
+    val date: String,
+    val categories: List<PickGroup> = emptyList(),
+)
+
+@Serializable
+data class Forgive(
+    val direction: String,
+    val amount: String,
+    @SerialName("category_id") val categoryId: String,
+    val date: String,
+    val description: String? = null,
+)
+
+/** A new one-time invite: `path` is the address to send, on finode's own address. */
+@Serializable
+data class InviteRead(val token: String, val path: String, @SerialName("expires_at") val expiresAt: String)
+
+@Serializable
+data class Unlink(val block: Boolean)
+
+@Serializable
+data class ProposalSend(@SerialName("transaction_id") val transactionId: String)
+
+@Serializable
+data class ContactDeleted(val outcome: String)
 
 @Serializable
 data class TodoBill(@SerialName("account_id") val accountId: String, val name: String, val bill: String, @SerialName("due_date") val dueDate: String, @SerialName("days_to_due") val daysToDue: Int)

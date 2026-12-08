@@ -222,7 +222,69 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     suspend fun category(id: String, month: String? = null): CategoryView =
         get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
 
-    suspend fun people(): PeopleView = get("/api/views/people", PeopleView.serializer())
+    /** `show`: all, owed (they owe you), owe (you owe them) or archived. */
+    suspend fun people(show: String = "all"): PeopleView = get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
+
+    suspend fun personEntry(contactId: String, transactionId: String): PersonEntryView =
+        get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
+
+    suspend fun addPerson(body: ContactWrite) {
+        post("/api/contacts/", body, ContactWrite.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun updatePerson(id: String, body: ContactWrite) =
+        patch("/api/contacts/$id", json.encodeToString(ContactWrite.serializer(), body.copy(opening = null)))
+
+    /** `archive` or `restore`. */
+    suspend fun personAction(id: String, action: String) {
+        post("/api/contacts/$id/$action", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
+    }
+
+    /** Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived. */
+    suspend fun removePerson(id: String): String =
+        call(Request.Builder().url(url("/api/contacts/$id")).delete().build(), client, ContactDeleted.serializer()).outcome
+
+    suspend fun openingForm(contactId: String, transactionId: String? = null): OpeningFormView =
+        get("/api/views/opening-form", OpeningFormView.serializer(), mapOf("contact_id" to contactId, "transaction_id" to transactionId))
+
+    suspend fun addOpening(contactId: String, body: OpeningBalance) {
+        post("/api/contacts/$contactId/opening-balance", body, OpeningBalance.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun updateOpening(transactionId: String, body: OpeningBalance) =
+        patch("/api/transfers/$transactionId", json.encodeToString(OpeningBalance.serializer(), body))
+
+    suspend fun forgiveForm(contactId: String): ForgiveFormView = get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer())
+
+    suspend fun forgive(contactId: String, body: Forgive) {
+        post("/api/contacts/$contactId/forgive", body, Forgive.serializer(), JsonElement.serializer())
+    }
+
+    /** Undoes an entry with a person (it records the opposite). */
+    suspend fun reverseEntry(contactId: String, transactionId: String) {
+        send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
+    }
+
+    /** A new one-time invite for a person to link with you on finode (it replaces their open one). */
+    suspend fun makeInvite(contactId: String): InviteRead =
+        post("/api/contacts/$contactId/invite", JsonObject(emptyMap()), JsonObject.serializer(), InviteRead.serializer())
+
+    suspend fun cancelInvite(contactId: String) {
+        send(Request.Builder().url(url("/api/contacts/$contactId/invite")).delete().build())
+    }
+
+    suspend fun unlink(contactId: String, block: Boolean) {
+        post("/api/contacts/$contactId/unlink", Unlink(block), Unlink.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun unblock(contactId: String) {
+        post("/api/contacts/$contactId/unblock", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
+    }
+
+    /** Sends a bill shared with this person alone to them on finode, to accept into their own books. */
+    suspend fun sendBill(contactId: String, transactionId: String) {
+        post("/api/contacts/$contactId/proposals", ProposalSend(transactionId), ProposalSend.serializer(), JsonElement.serializer())
+    }
 
     suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
 

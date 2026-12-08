@@ -188,7 +188,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             }
             "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
             "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
-            "people" -> PeopleScreen(api, books, changes, modifier, open, back)
+            "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
             "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
