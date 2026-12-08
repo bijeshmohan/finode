@@ -19,4 +19,13 @@ class RepeatTest {
         assertEquals(null, Repeat.NEVER.frequency)
         assertEquals("monthly", Repeat.MONTHLY.frequency)
     }
+
+    @Test
+    fun `an invite link gives its token`() {
+        assertEquals("abc123", inviteToken("https://finode.example/invite/abc123"))
+        assertEquals("abc123", inviteToken("  https://finode.example/invite/abc123/ "))
+        assertEquals("abc123", inviteToken("abc123"))
+        assertEquals(null, inviteToken(""))
+        assertEquals(null, inviteToken("https://finode.example/people"))
+    }
 }

@@ -281,6 +281,20 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         post("/api/contacts/$contactId/unblock", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
     }
 
+    /** What an invite someone sent you shows; the token travels in the body, so it stays out of the server's logs. */
+    suspend fun openInvite(token: String): InviteView =
+        post("/api/invites/open", InviteToken(token), InviteToken.serializer(), InviteView.serializer())
+
+    suspend fun acceptInvite(answer: InviteAnswer) {
+        post("/api/invites/accept", answer, InviteAnswer.serializer(), JsonElement.serializer())
+    }
+
+    /** Says no, quietly: the sender sees their invite run out as usual. */
+    suspend fun declineInvite(token: String) {
+        val payload = json.encodeToString(InviteToken.serializer(), InviteToken(token)).toRequestBody(jsonType)
+        send(Request.Builder().url(url("/api/invites/decline")).post(payload).build())
+    }
+
     /** Sends a bill shared with this person alone to them on finode, to accept into their own books. */
     suspend fun sendBill(contactId: String, transactionId: String) {
         post("/api/contacts/$contactId/proposals", ProposalSend(transactionId), ProposalSend.serializer(), JsonElement.serializer())

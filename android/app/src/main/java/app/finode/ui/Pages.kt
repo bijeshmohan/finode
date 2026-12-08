@@ -1,6 +1,11 @@
 package app.finode.ui
 
 import app.finode.lock.AppLock
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import app.finode.remind.BillReminders
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.background
@@ -450,6 +455,46 @@ internal fun LockSetting() {
             onCheckedChange = {
                 on = it
                 AppLock.setEnabled(context, it)
+            },
+        )
+    }
+}
+
+/** Card-bill reminders: a notification each morning for a card bill due within two days or overdue. Turning it on asks
+ * the phone for leave to notify (Android 13 and later). */
+@Composable
+internal fun BillReminderSetting() {
+    val t = LocalTokens.current
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(BillReminders.enabled(context) && BillReminders.allowed(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        on = granted
+        BillReminders.setEnabled(context, granted)
+    }
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(t.surface)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        IconTile("bell")
+        Column(Modifier.weight(1f)) {
+            Text("Card bill reminders", color = t.text, fontSize = 16.sp)
+            Text("A morning reminder when a card bill is due within two days or overdue", color = t.muted, fontSize = 13.sp)
+        }
+        Switch(
+            checked = on,
+            onCheckedChange = { wanted ->
+                if (wanted && !BillReminders.allowed(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    on = wanted
+                    BillReminders.setEnabled(context, wanted)
+                }
             },
         )
     }

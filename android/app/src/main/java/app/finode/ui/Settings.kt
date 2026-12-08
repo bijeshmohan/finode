@@ -133,6 +133,7 @@ fun SettingsScreen(
                 SettingRow("tag", "Tags", "", first = false, last = true) { open("tags") }
             }
             LockSetting()
+            BillReminderSetting()
             GroupHeading("Your data")
             Group {
                 SettingRow("copy", "Export as CSV", "", first = true, last = false) {
