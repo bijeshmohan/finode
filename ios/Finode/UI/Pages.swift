@@ -35,22 +35,55 @@ struct BudgetsScreen: View {
     let api: Api
     let books: Books
     let changes: Int
+    var changed: () -> Void = {}
+    @State private var month: String?
+    @State private var reread = 0
+    @State private var explaining = false
+    @State private var problem: String?
 
     var body: some View {
-        Loaded(key: "\(changes)", load: { try await api.budget() }) { (v: BudgetView) in
+        Loaded(key: "\(changes)-\(reread)-\(month ?? "")", load: { try await api.budget(month: month) }) { (v: BudgetView) in
+            let thisMonth = String(books.today.prefix(7))
             List {
                 HeroCard {
                     HStack {
                         Text("Ready to assign").font(.subheadline).foregroundStyle(Tokens.muted)
+                        Button { explaining = true } label: { Image(systemName: "info.circle") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("What Ready to assign is made of")
                         Spacer()
-                        Pill(text: monthName(v.month))
+                        // Budgets can look ahead: money is assigned to later months here.
+                        StepPill(label: monthName(v.month) + (v.month.prefix(4) != thisMonth.prefix(4) ? " \(v.month.prefix(4))" : ""),
+                                 back: { month = shiftMonth(v.month, by: -1) },
+                                 forward: {
+                                     let next = shiftMonth(v.month, by: 1)
+                                     month = next == thisMonth ? nil : next
+                                 })
                     }
                     let negative = v.readyToAssign.hasPrefix("-")
                     HeroFigure(text: signedMoney(v.readyToAssign, books.grouping, books.currency, negative ? .outgoing : .none),
                                color: negative ? Tokens.negative : Tokens.text)
-                    Text("Assign and move money on the web for now.").font(.footnote).foregroundStyle(Tokens.muted)
+                    if sign(of: v.overspent) != .none {
+                        Text("Overspent \(withCurrency(formatMoney(v.overspent, books.grouping), books.currency)) in all")
+                            .font(.footnote).foregroundStyle(Tokens.negative)
+                    }
+                    if !v.hasBudgetAccounts {
+                        Text("Add a Cash or Credit account to start a budget.").font(.footnote).foregroundStyle(Tokens.muted)
+                    }
                 }
                 .pageBlock()
+                .sheet(isPresented: $explaining) { BudgetSumSheet(sum: v.sum, books: books) }
+                HStack(spacing: 10) {
+                    if sign(of: v.copyable) != .none {
+                        Button { copy(v.month) } label: { Text("Copy last month's amounts").frame(maxWidth: .infinity) }
+                            .buttonStyle(.glassProminent)
+                    }
+                    NavigationLink(value: Page.todo) { Text("Coming up").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glass)
+                }
+                .controlSize(.large)
+                .pageBlock()
+                if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 SectionHeading(text: "What's left").pageBlock()
                 if v.rows.isEmpty {
                     Text("No budget yet this month.").foregroundStyle(Tokens.muted).pageBlock()
@@ -80,6 +113,39 @@ struct BudgetsScreen: View {
         }
         .navigationTitle("Budgets")
         .navigationBarTitleDisplayMode(.large)
+    }
+
+    private func copy(_ month: String) {
+        Task {
+            do {
+                try await api.copyBudget(month: month)
+                problem = nil
+                reread += 1
+                changed()
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// What Ready to assign is made of.
+private struct BudgetSumSheet: View {
+    let sum: BudgetSum
+    let books: Books
+
+    var body: some View {
+        NavigationStack {
+            List {
+                LabeledContent("Money in your budget's accounts", value: signedMoney(sum.moneyInAccounts, books.grouping, books.currency, sign(of: sum.moneyInAccounts)))
+                LabeledContent("less set aside for card bills", value: signedMoney(sum.reservedForCards, books.grouping, books.currency, .none))
+                LabeledContent("Available to assign", value: signedMoney(sum.available, books.grouping, books.currency, sign(of: sum.available)))
+                LabeledContent("less assigned to later months", value: signedMoney(sum.assignedToLaterMonths, books.grouping, books.currency, .none))
+            }
+            .navigationTitle("Ready to assign")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
     }
 }
 

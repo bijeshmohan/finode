@@ -171,8 +171,18 @@ actor Api {
     func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
     func home(month: String? = nil) async throws -> HomeView { try await call(url("/api/views/home", ["month": month])) }
 
-    func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil) async throws -> TransactionsView {
-        try await call(url("/api/views/transactions", ["month": month, "offset": String(offset), "tag": tag]))
+    func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
+        try await call(url("/api/views/transactions", [
+            "month": month, "offset": String(offset), "tag": tag ?? filter.tag,
+            "account": filter.account, "category": filter.category, "merchant": filter.merchant,
+        ]))
+    }
+
+    func transactionFilters() async throws -> FilterOptions { try await call(url("/api/views/transaction-filters")) }
+
+    /// Assigns a month what each category got the month before, where nothing is assigned yet.
+    func copyBudget(month: String) async throws {
+        try await write("/api/budget/copy", BudgetCopy(month: month + "-01"))
     }
 
     func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }

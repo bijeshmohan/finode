@@ -69,12 +69,18 @@ private struct Tabs: View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
-                    HomeScreen(api: api, books: books, changes: changes, open: open)
+                    HomeScreen(api: api, books: books, changes: changes, open: open) { step in
+                        switch step {
+                        case "account": tab = .accounts
+                        case "budget": tab = .budgets
+                        default: tab = .add
+                        }
+                    }
                 }
             }
             Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    BudgetsScreen(api: api, books: books, changes: changes)
+                    BudgetsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
             Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {

@@ -50,6 +50,7 @@ struct Step: Decodable, Identifiable {
     let key: String
     let title: String
     let done: Bool
+    let hint: String?
     var id: String { key }
 }
 
@@ -84,6 +85,47 @@ struct TransactionsView: Decodable {
     let isCurrent: Bool
     let rows: [TransactionRow]
     let total: Int
+    let summary: FilterSummary?
+    let upcoming: [UpcomingRow]
+    let upcomingTotal: String?
+    let applied: [AppliedFilter]
+}
+
+/// How many entries a filter found and, when they all go one way, what they come to ("spent" or "earned").
+struct FilterSummary: Decodable {
+    let count: Int
+    let total: String?
+    let word: String
+}
+
+/// A filter that is set: `key` account, category, merchant or tag; `label` what the line says.
+struct AppliedFilter: Decodable, Identifiable {
+    let key: String
+    let label: String
+    let name: String
+    var id: String { key }
+}
+
+struct FilterChoice: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let sub: String
+}
+
+/// The Filter sheet's choices: accounts, categories and payees (most used first).
+struct FilterOptions: Decodable {
+    let accounts: [FilterChoice]
+    let categories: [FilterChoice]
+    let merchants: [String]
+}
+
+/// The Transactions filters: an account or category id, an exact payee, a tag.
+struct ListFilter: Equatable, Hashable {
+    var account: String? = nil
+    var category: String? = nil
+    var merchant: String? = nil
+    var tag: String? = nil
+    var count: Int { [account, category, merchant, tag].compactMap { $0 }.count }
 }
 
 struct PickOption: Decodable, Identifiable, Equatable {
@@ -189,7 +231,21 @@ struct BudgetView: Decodable {
     let readyToAssign: String
     let pace: Int?
     let rows: [BudgetRowRead]
+    let sum: BudgetSum
+    let copyable: String
+    let overspent: String
+    let hasBudgetAccounts: Bool
 }
+
+/// What Ready to assign is made of (the "i").
+struct BudgetSum: Decodable {
+    let moneyInAccounts: String
+    let reservedForCards: String
+    let available: String
+    let assignedToLaterMonths: String
+}
+
+struct BudgetCopy: Encodable { let month: String }
 
 struct CardNote: Decodable {
     let kind: String
