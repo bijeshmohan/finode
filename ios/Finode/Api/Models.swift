@@ -443,7 +443,15 @@ struct PeopleView: Decodable {
     let difference: String
     let waiting: Int
     let rows: [PersonRow]
+    /// Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
+    let show: String
+    let shows: [ShowChoice]
+    let hasArchived: Bool
+    /// Whether there is anyone not archived.
+    let everyone: Bool
 }
+
+struct ShowChoice: Decodable, Hashable { let key: String; let name: String }
 
 struct ActivityRow: Decodable, Identifiable {
     let transactionId: String
@@ -455,7 +463,7 @@ struct ActivityRow: Decodable, Identifiable {
     var id: String { transactionId }
 }
 
-struct LinkState: Decodable { let state: String }
+struct LinkState: Decodable { let state: String; var expiresAt: String? = nil }
 
 struct Proposal: Decodable, Identifiable {
     let id: String
@@ -472,7 +480,96 @@ struct PersonView: Decodable {
     let link: LinkState?
     let activity: [ActivityRow]
     let waiting: [Proposal]
+    var phone: String? = nil
+    var email: String? = nil
+    var notes: String? = nil
+    let archived: Bool
+    let receivable: String
+    let payable: String
+    let open: [OpenRow]
+    /// How many older entries are not listed.
+    let moreActivity: Int
 }
+
+/// Something still owed with a person: what it was, what is left of it, and (when part was paid back) of what.
+struct OpenRow: Decodable, Identifiable {
+    let transactionId: String
+    let name: String
+    let date: String
+    var who: String? = nil
+    var settled: String? = nil
+    let original: String
+    let outstanding: String
+    let receivable: Bool
+    var id: String { transactionId }
+}
+
+/// One entry with a person, as its sheet shows it: what can be done with it.
+struct PersonEntryView: Decodable {
+    let transactionId: String
+    let title: String
+    let date: String
+    let amount: String
+    let notes: [String]
+    let canEdit: Bool
+    let canReverse: Bool
+    /// A bill shared with this person alone, while linked: can_send or sent.
+    var send: String? = nil
+}
+
+/// A person's details; on a new person, what they already owed (`opening`). Blank details are cleared.
+struct ContactWrite: Encodable {
+    let name: String
+    let phone: String
+    let email: String
+    let notes: String
+    var opening: OpeningBalance? = nil
+}
+
+/// What a person already owed before finode: `receivable` they owe you, `payable` you owe them.
+struct OpeningBalance: Encodable {
+    let direction: String
+    let amount: String
+    let date: String
+    var description: String = ""
+}
+
+struct OpeningFormView: Decodable {
+    let personName: String
+    let editing: Bool
+    let direction: String
+    var amount: String? = nil
+    let date: String
+    let description: String
+    /// What was already paid back (editing only): the amount can't go below it and the direction can't change.
+    var paid: String? = nil
+}
+
+struct ForgiveFormView: Decodable {
+    let personName: String
+    /// Who owes whom now; none when nothing is owed either way.
+    var direction: String? = nil
+    let owed: String
+    let date: String
+    let categories: [PickGroup]
+}
+
+struct Forgive: Encodable {
+    let direction: String
+    let amount: String
+    let categoryId: String
+    let date: String
+    var description: String? = nil
+}
+
+/// A new one-time invite: `path` is the address to send, on finode's own address.
+struct InviteRead: Decodable { let token: String; let path: String; let expiresAt: String }
+
+struct Unlink: Encodable { let block: Bool }
+
+struct ProposalSend: Encodable { let transactionId: String }
+
+struct ContactDeleted: Decodable { let outcome: String }
 
 struct TodoBill: Decodable, Identifiable {
     let accountId: String

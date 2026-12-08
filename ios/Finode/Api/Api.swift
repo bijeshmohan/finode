@@ -196,7 +196,53 @@ actor Api {
     func category(_ id: String, month: String? = nil) async throws -> CategoryView {
         try await call(url("/api/views/categories/\(id)", ["month": month]))
     }
-    func people() async throws -> PeopleView { try await call(url("/api/views/people")) }
+    /// `show`: all, owed (they owe you), owe (you owe them) or archived.
+    func people(show: String = "all") async throws -> PeopleView { try await call(url("/api/views/people", ["show": show])) }
+    func personEntry(_ contactId: String, _ transactionId: String) async throws -> PersonEntryView {
+        try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
+    }
+    func addPerson(_ body: ContactWrite) async throws { try await write("/api/contacts/", body) }
+    func updatePerson(_ id: String, _ body: ContactWrite) async throws {
+        var change = body
+        change.opening = nil
+        try await write("/api/contacts/\(id)", change, method: "PATCH")
+    }
+    /// `archive` or `restore`.
+    func personAction(_ id: String, _ action: String) async throws { try await write("/api/contacts/\(id)/\(action)", NoBody()) }
+    /// Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived.
+    func removePerson(_ id: String) async throws -> String {
+        let answer: ContactDeleted = try await call(url("/api/contacts/\(id)"), method: "DELETE")
+        return answer.outcome
+    }
+    func openingForm(_ contactId: String, transactionId: String? = nil) async throws -> OpeningFormView {
+        try await call(url("/api/views/opening-form", ["contact_id": contactId, "transaction_id": transactionId]))
+    }
+    func addOpening(_ contactId: String, _ body: OpeningBalance) async throws {
+        try await write("/api/contacts/\(contactId)/opening-balance", body)
+    }
+    func updateOpening(_ transactionId: String, _ body: OpeningBalance) async throws {
+        try await write("/api/transfers/\(transactionId)", body, method: "PATCH")
+    }
+    func forgiveForm(_ contactId: String) async throws -> ForgiveFormView { try await call(url("/api/views/people/\(contactId)/forgive")) }
+    func forgive(_ contactId: String, _ body: Forgive) async throws { try await write("/api/contacts/\(contactId)/forgive", body) }
+    /// Undoes an entry with a person (it records the opposite); the server answers with no body.
+    func reverseEntry(_ contactId: String, _ transactionId: String) async throws {
+        let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
+                                      body: try Api.encoder.encode(NoBody()))
+    }
+    /// A new one-time invite for a person to link with you on finode (it replaces their open one).
+    func makeInvite(_ contactId: String) async throws -> InviteRead {
+        try await call(url("/api/contacts/\(contactId)/invite"), method: "POST", body: try Api.encoder.encode(NoBody()))
+    }
+    func cancelInvite(_ contactId: String) async throws {
+        let _: Empty = try await call(url("/api/contacts/\(contactId)/invite"), method: "DELETE")
+    }
+    func unlink(_ contactId: String, block: Bool) async throws { try await write("/api/contacts/\(contactId)/unlink", Unlink(block: block)) }
+    func unblock(_ contactId: String) async throws { try await write("/api/contacts/\(contactId)/unblock", NoBody()) }
+    /// Sends a bill shared with this person alone to them on finode, to accept into their own books.
+    func sendBill(_ contactId: String, _ transactionId: String) async throws {
+        try await write("/api/contacts/\(contactId)/proposals", ProposalSend(transactionId: transactionId))
+    }
     func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
     func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
     func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }

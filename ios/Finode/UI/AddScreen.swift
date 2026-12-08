@@ -54,7 +54,8 @@ extension AddScreen {
             }
         } else {
             EntryEditor(api: api, books: books, groups: view.groups, start: newStart(view).flatMap { EntryStart($0, view) },
-                        related: view.related, person: view.payeePerson, onSaved: onSaved, reload: reload)
+                        related: view.related, person: view.payeePerson, sharedWith: ask["mode"] == "split" ? ask["with"] : nil,
+                        onSaved: onSaved, reload: reload)
         }
     }
 }
@@ -160,7 +161,8 @@ private struct EntryEditor: View {
     private let startDate: String?
 
     init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, start: EntryStart? = nil, related: DetailRow? = nil,
-         person: PersonRef? = nil, rule: RuleSetup? = nil, onSaved: @escaping () -> Void, reload: @escaping () -> Void = {}) {
+         person: PersonRef? = nil, sharedWith: String? = nil, rule: RuleSetup? = nil, onSaved: @escaping () -> Void,
+         reload: @escaping () -> Void = {}) {
         self.api = api
         self.books = books
         self.groups = groups
@@ -170,6 +172,11 @@ private struct EntryEditor: View {
         self.reload = reload
         startDate = start?.date ?? rule?.view.startDate
         _related = State(initialValue: related)
+        // A person's page starts a bill shared with them.
+        if let sharedWith {
+            _mode = State(initialValue: "people")
+            _people = State(initialValue: [sharedWith])
+        }
         _person = State(initialValue: person)
         if let rule {
             _frequency = State(initialValue: rule.view.frequency)

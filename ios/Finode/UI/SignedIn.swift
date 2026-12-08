@@ -133,7 +133,7 @@ private struct Stack<Root: View>: View {
                     switch page {
                     case .transactions: TransactionsScreen(api: api, books: books, changes: changes)
                     case .settings: SettingsScreen(api: api, books: books, who: who, changed: changed)
-                    case .people: PeopleScreen(api: api, books: books, changes: changes)
+                    case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .recurring: RecurringScreen(api: api, books: books, changes: changes, changed: changed)
                     case .tags: TagsScreen(api: api, books: books, changes: changes, changed: changed)
