@@ -113,27 +113,38 @@ struct EntryForm: Encodable {
     var rows: [EntryRow] = []
     /// A bill shared with people: its amount and how it is shared, with no rows.
     var total: String? = nil
-    var share: ExpenseShare? = nil
+    var share: Share? = nil
 }
 
-struct SharePerson: Encodable, Equatable { let contactId: String }
+/// A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part).
+struct SharePerson: Encodable, Equatable {
+    let contactId: String
+    var value: String? = nil
+    var theirs: String? = nil
+}
 
-/// A bill shared equally with people; you paid all of it from `accountId`.
-struct ExpenseShare: Encodable, Equatable {
-    var kind = "expense"
+/// A bill (`kind` expense: you paid all of it from `accountId`, shared by `method`) or an income (`kind` income: all of
+/// it paid into `accountId`, part of it theirs) shared with people.
+struct Share: Encodable, Equatable {
+    let kind: String
     let categoryId: String
     let accountId: String
-    var method = "equal"
+    var method: String? = nil
+    var selfValue: String? = nil
     let people: [SharePerson]
 }
 
-struct SharePreviewAsk: Encodable { let total: String; let date: String; let payee: String; let share: ExpenseShare }
+struct SharePreviewAsk: Encodable { let total: String; let date: String; let payee: String; let share: Share }
 
 struct ShareLine: Decodable { let isSelf: Bool; let name: String; let shareAmount: String }
 
 struct ExpensePreview: Decodable { let userShare: String; let shares: [ShareLine] }
 
-struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview? }
+struct IncomePart: Decodable { let name: String; let amount: String }
+
+struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart] }
+
+struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview?; let income: IncomePreview? }
 
 struct EntrySaved: Decodable { let transactionId: String; let recorded: String }
 

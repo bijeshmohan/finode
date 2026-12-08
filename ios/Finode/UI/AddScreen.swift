@@ -120,14 +120,28 @@ private struct EntryEditor: View {
     @State private var mode = "one"
     @State private var lines = [SplitLine(), SplitLine()]
     @State private var people: [String] = []
-    @State private var preview: ExpensePreview?
+    @State private var preview: SharePreview?
+    @State private var method = SplitMethod.equal
+    @State private var values: [String: String] = [:]
+    @State private var mine = ""
     @State private var previewNote: String?
 
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
     private var peopleGroup: PickGroup? { editId == nil ? groups.first { $0.title == "People" } : nil }
     private var canSplit: Bool { kind == .expense && !bareTo }
-    private var shown: String { canSplit ? mode : "one" }
-    private var previewKey: String { [shown, amount, from ?? "", to ?? "", people.joined(separator: ",")].joined(separator: "|") }
+    private var canShare: Bool { peopleGroup != nil && (canSplit || (kind == .income && !bareFrom)) }
+    private var shown: String {
+        if mode == "lines" && canSplit { return "lines" }
+        if mode == "people" && canShare { return "people" }
+        return "one"
+    }
+    private var draftShare: ShareDraft {
+        shareDraft(kind, amount: amount, from: from, to: to, people: people, method: method, values: values, mine: mine)
+    }
+    private var previewKey: String {
+        guard shown == "people", case .ready(let share) = draftShare else { return "none" }
+        return "\(amount)|\(share)"
+    }
 
     private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups) }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
@@ -159,11 +173,11 @@ private struct EntryEditor: View {
             }
             Section {
                 if !bareFrom { choice(fromSide(kind).title, from, .from) }
-                if canSplit {
+                if canSplit || canShare {
                     Picker("How", selection: $mode) {
                         Text("One").tag("one")
-                        Text("Split").tag("lines")
-                        if peopleGroup != nil { Text("Share").tag("people") }
+                        if canSplit { Text("Split").tag("lines") }
+                        if canShare { Text("Share").tag("people") }
                     }
                     .pickerStyle(.segmented)
                 }
@@ -263,54 +277,98 @@ private struct EntryEditor: View {
         if shown == "people", let peopleGroup {
             Section {
                 PeopleRow(options: peopleGroup.options, chosen: $people)
-                if let preview {
-                    ForEach(Array(preview.shares.enumerated()), id: \.offset) { _, line in
-                        HStack {
-                            Text(line.isSelf ? "Your share" : line.name).foregroundStyle(line.isSelf ? Tokens.text : Tokens.muted)
-                            Spacer()
-                            Text(formatMoney(line.shareAmount, books.grouping)).font(.figure(15))
-                        }
+                if kind == .expense {
+                    Picker("Shared", selection: $method) {
+                        ForEach(SplitMethod.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if kind == .income || method != .equal {
+                    let names = Dictionary(uniqueKeysWithValues: peopleGroup.options.map { ($0.id, $0.label) })
+                    if kind == .expense { valueRow("You", text: $mine) }
+                    ForEach(people, id: \.self) { id in
+                        valueRow(names[id] ?? "", text: Binding(get: { values[id] ?? "" }, set: { values[id] = $0 }))
                     }
                 }
+                if let expense = preview?.expense {
+                    ForEach(Array(expense.shares.enumerated()), id: \.offset) { _, line in
+                        previewLine(line.isSelf ? "Your share" : line.name, line.shareAmount, strong: line.isSelf)
+                    }
+                }
+                if let income = preview?.income {
+                    previewLine("Your income", income.yourIncome, strong: true)
+                    ForEach(Array(income.theirs.enumerated()), id: \.offset) { _, part in previewLine(part.name, part.amount, strong: false) }
+                }
             } footer: {
-                Text(preview != nil ? "You paid all of it; the others owe you their shares."
-                     : previewNote ?? "Split equally between you and the people you choose.")
+                Text(shareFooter)
             }
         }
     }
 
-    /// What sharing the bill would do, as the server works it out, once there is enough to ask about.
+    private var shareFooter: String {
+        if preview?.expense != nil { return "You paid all of it; the others owe you their shares." }
+        if preview?.income != nil { return "You received all of it; you owe the others their parts." }
+        if let previewNote { return previewNote }
+        if case .missing(let what) = draftShare, !people.isEmpty { return what }
+        if kind == .income { return "Share an income you received with the people you choose." }
+        return method == .equal ? "Share the bill equally with the people you choose." : method.hint
+    }
+
+    private func valueRow(_ name: String, text: Binding<String>) -> some View {
+        HStack {
+            Text(name)
+            Spacer()
+            TextField(kind == .income ? "Amount" : method == .percentage ? "%" : method == .shares ? "Shares" : "Amount", text: text)
+                .keyboardType(.decimalPad)
+                .font(.figure(16))
+                .multilineTextAlignment(.trailing)
+                .frame(width: 110)
+                .onChange(of: text.wrappedValue) { _, typed in
+                    let clean = cleanAmount(typed, places: 2)
+                    if clean != typed { text.wrappedValue = clean }
+                }
+        }
+    }
+
+    private func previewLine(_ label: String, _ amount: String, strong: Bool) -> some View {
+        HStack {
+            Text(label).foregroundStyle(strong ? Tokens.text : Tokens.muted)
+            Spacer()
+            Text(formatMoney(amount, books.grouping)).font(.figure(15))
+        }
+    }
+
+    /// What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
     private func askPreview() async {
         preview = nil
         previewNote = nil
-        guard shown == "people", !amount.isEmpty, let from, let to, !people.isEmpty else { return }
+        guard shown == "people", case .ready(let share) = draftShare else { return }
         try? await Task.sleep(for: .milliseconds(400))
         if Task.isCancelled { return }
-        let ask = SharePreviewAsk(total: amount, date: Day(local: date).iso, payee: payee.trimmingCharacters(in: .whitespaces),
-                                  share: ExpenseShare(categoryId: to, accountId: from, people: people.map { SharePerson(contactId: $0) }))
+        let ask = SharePreviewAsk(total: amount, date: Day(local: date).iso, payee: payee.trimmingCharacters(in: .whitespaces), share: share)
         do {
-            preview = try await api.sharePreview(ask).expense
+            preview = try await api.sharePreview(ask)
         } catch {
             if !Task.isCancelled { previewNote = error.localizedDescription }
         }
     }
 
     private func saveShared() {
-        if amount.isEmpty { problem = "Enter an amount"; return }
-        guard let from else { problem = "Choose where it was paid from"; return }
-        guard let to else { problem = "Choose what it was spent on"; return }
-        if people.isEmpty { problem = "Choose who shares it"; return }
+        let share: Share
+        switch draftShare {
+        case .missing(let what): problem = what; return
+        case .ready(let ready): share = ready
+        }
         problem = nil
         saving = true
         let payeeText = payee.trimmingCharacters(in: .whitespaces)
         let noteText = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let form = EntryForm(kind: "expense", date: Day(local: date).iso, payee: payeeText.isEmpty ? nil : payeeText,
-                             comment: noteText.isEmpty ? nil : noteText, total: amount,
-                             share: ExpenseShare(categoryId: to, accountId: from, people: people.map { SharePerson(contactId: $0) }))
+        let form = EntryForm(kind: kind.rawValue, date: Day(local: date).iso, payee: payeeText.isEmpty ? nil : payeeText,
+                             comment: noteText.isEmpty ? nil : noteText, total: amount, share: share)
         Task {
             do {
                 _ = try await api.save(form)
-                amount = ""; payee = ""; note = ""; people = []
+                amount = ""; payee = ""; note = ""; people = []; values = [:]; mine = ""
                 onSaved()
             } catch {
                 problem = error.localizedDescription
