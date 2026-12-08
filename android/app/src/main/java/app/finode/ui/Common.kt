@@ -1,23 +1,45 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package app.finode.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.LinePart
@@ -30,43 +52,107 @@ import app.finode.money.signedMoney
 /** Who is signed in and how they write money and days: the server's today, the person's one currency. */
 data class Books(val today: String, val currency: String?, val grouping: Grouping)
 
-/** A page's hero: its one card. */
+/** A page's hero: its one card, a tonal container with the expressive large corner. */
 @Composable
-fun HeroCard(content: @Composable () -> Unit) {
+fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTokens.current
     Column(
-        Modifier
-            .fillMaxWidth()
-            .background(t.surface, RoundedCornerShape(14.dp))
-            .border(1.dp, t.border, RoundedCornerShape(14.dp))
-            .padding(16.dp),
-    ) { content() }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(t.container).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
 }
 
-/** The shared row: name, a quiet second line, the figure at the right; rows parted by a hairline. */
+/** A big figure in the hero. */
 @Composable
-fun EntryRowView(row: TransactionRow, books: Books, onClick: (() -> Unit)? = null) {
+fun HeroFigure(text: String, color: Color = LocalTokens.current.text) {
+    Text(text, color = color, fontFamily = FigureFont, fontSize = 38.sp, maxLines = 1)
+}
+
+/** The month (or other) pill at the top right of a hero. */
+@Composable
+fun Pill(text: String) {
+    val t = LocalTokens.current
+    Text(
+        text,
+        color = t.text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(CircleShape).background(t.surface).padding(horizontal = 14.dp, vertical = 6.dp),
+    )
+}
+
+// The expressive shapes a row's icon sits in; which one is fixed by the icon's name, so a category keeps its shape.
+private val tileShapes = listOf(
+    MaterialShapes.Cookie9Sided,
+    MaterialShapes.Clover4Leaf,
+    MaterialShapes.Sunny,
+    MaterialShapes.Flower,
+    MaterialShapes.Puffy,
+)
+
+@Composable
+private fun tileShape(name: String): Shape = tileShapes[Math.floorMod(name.hashCode(), tileShapes.size)].toShape()
+
+/** An icon in its expressive shape. */
+@Composable
+fun IconTile(name: String, size: Dp = 40.dp) {
+    val t = LocalTokens.current
+    Box(Modifier.size(size).clip(tileShape(name)).background(t.containerHigh), contentAlignment = Alignment.Center) {
+        FinIcon(name, size = size / 2)
+    }
+}
+
+/** The shared row: an icon, the name, a quiet second line, the figure at the right; rows parted by a hairline. */
+@Composable
+fun ListRow(
+    icon: String?,
+    title: String,
+    line: String?,
+    figure: String? = null,
+    figureColor: Color = LocalTokens.current.text,
+    subFigure: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
     val t = LocalTokens.current
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 12.dp),
+            .heightIn(min = 64.dp)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (icon != null) IconTile(icon)
         Column(Modifier.weight(1f)) {
-            Text(row.title, color = t.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(lineText(row.line), color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!line.isNullOrEmpty()) {
+                Text(line, color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Text(
-            signedMoney(row.amount, books.grouping, books.currency, signOfKind(row.kind)),
-            color = if (row.kind == "income") t.positive else t.text,
-            fontFamily = FigureFont,
-            fontSize = 15.sp,
-        )
+        if (figure != null) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(figure, color = figureColor, fontFamily = FigureFont, fontSize = 15.sp, maxLines = 1)
+                if (subFigure != null) Text(subFigure, color = t.muted, fontSize = 12.sp, maxLines = 1)
+            }
+        }
     }
     HorizontalDivider(color = t.border)
+}
+
+/** An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. */
+@Composable
+fun EntryRowView(row: TransactionRow, books: Books, onClick: (() -> Unit)? = null) {
+    val t = LocalTokens.current
+    ListRow(
+        icon = row.icon.ifEmpty { null },
+        title = row.title,
+        line = lineText(row.line),
+        figure = signedMoney(row.amount, books.grouping, books.currency, signOfKind(row.kind)),
+        figureColor = if (row.kind == "income") t.positive else t.text,
+        onClick = onClick,
+    )
 }
 
 fun lineText(line: List<LinePart>): String = line.joinToString("") { it.joint + it.text }
@@ -78,9 +164,149 @@ fun DayHeading(date: String, books: Books) {
         friendlyDate(date, books.today),
         color = LocalTokens.current.muted,
         fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 18.dp, bottom = 2.dp),
     )
+}
+
+/** A section's heading inside a page. */
+@Composable
+fun SectionHeading(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = LocalTokens.current.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+/**
+ * The expressive large top app bar: a row of actions (and the back arrow on a pushed page), then the page's title in
+ * the big emphasized face with an optional quiet line under it.
+ */
+@Composable
+fun PageTitle(title: String, sub: String? = null, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    val t = LocalTokens.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) { FinIcon("back", label = "Back") }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+        Text(title, style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(horizontal = 16.dp))
+        if (sub != null) Text(sub, color = t.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** A tonal icon button for a page's actions. */
+@Composable
+fun ActionButton(icon: String, label: String, onClick: () -> Unit) {
+    val t = LocalTokens.current
+    IconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.iconButtonColors(containerColor = t.container),
+    ) { FinIcon(icon, label = label) }
+}
+
+/** The avatar that opens Settings. */
+@Composable
+fun AvatarButton(initial: String, onClick: () -> Unit) {
+    val t = LocalTokens.current
+    Box(
+        Modifier.padding(4.dp).size(40.dp).clip(RoundedCornerShape(14.dp)).background(t.text).clickable(onClickLabel = "Settings", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(initial, color = t.onInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+/**
+ * A budget bar as Material 3 Expressive draws progress: a wavy line for what is spent, a flat track for what is left,
+ * red when over, and a tick at where the month has got to.
+ */
+@Composable
+fun BudgetBar(percent: Int, pace: Int? = null, over: Boolean = false) {
+    val t = LocalTokens.current
+    BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
+        LinearWavyProgressIndicator(
+            progress = { percent.coerceIn(0, 100) / 100f },
+            color = if (over) t.negative else t.text,
+            trackColor = t.containerHigh,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (pace != null) {
+            Box(
+                Modifier
+                    .offset(x = maxWidth * (pace.coerceIn(0, 100) / 100f))
+                    .width(2.dp)
+                    .height(14.dp)
+                    .clip(CircleShape)
+                    .background(t.muted),
+            )
+        }
+    }
+}
+
+/** One button in a connected group. */
+data class GroupButton(val label: String, val primary: Boolean = false, val onClick: () -> Unit)
+
+/** Material 3 Expressive connected buttons: the outer corners round, the inner ones tight. */
+@Composable
+fun ConnectedButtons(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
+    val t = LocalTokens.current
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        buttons.forEachIndexed { i, b ->
+            val shape = when {
+                buttons.size == 1 -> RoundedCornerShape(28.dp)
+                i == 0 -> RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+                i == buttons.lastIndex -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
+                else -> RoundedCornerShape(8.dp)
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .clip(shape)
+                    .background(if (b.primary) t.text else t.containerHigh)
+                    .clickable(onClick = b.onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(b.label, color = if (b.primary) t.onInk else t.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** A choice of one, as Material 3 Expressive connected toggle buttons: the chosen one fills with ink and rounds fully. */
+@Composable
+fun KindToggle(options: List<Pair<String, String>>, selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    val t = LocalTokens.current
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        options.forEachIndexed { i, (key, label) ->
+            val on = key == selected
+            val shape = when {
+                on -> RoundedCornerShape(24.dp)
+                i == 0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+                i == options.lastIndex -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+                else -> RoundedCornerShape(8.dp)
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(if (on) t.text else t.container)
+                    .clickable(onClickLabel = label) { onSelect(key) },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (on) {
+                    FinIcon("check", size = 18.dp, tint = t.onInk)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(label, color = if (on) t.onInk else t.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
 
 @Composable

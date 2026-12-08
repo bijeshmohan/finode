@@ -115,3 +115,65 @@ data class EntryForm(
 
 @Serializable
 data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
+
+@Serializable
+data class BudgetRowRead(
+    @SerialName("category_id") val categoryId: String,
+    val name: String,
+    val icon: String = "",
+    val assigned: String,
+    val activity: String,
+    val available: String,
+    val of: String? = null,
+    val percent: Int = 0,
+    val over: Boolean = false,
+)
+
+@Serializable
+data class BudgetView(
+    val month: String,
+    @SerialName("is_current") val isCurrent: Boolean,
+    @SerialName("ready_to_assign") val readyToAssign: String,
+    val pace: Int? = null,
+    @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
+    val rows: List<BudgetRowRead> = emptyList(),
+)
+
+@Serializable
+data class CardNote(val kind: String, val on: String? = null, val soon: Boolean = false)
+
+@Serializable
+data class AccountCard(
+    val id: String,
+    val name: String,
+    val icon: String? = null,
+    val balance: String,
+    val owed: Boolean = false,
+    val closed: Boolean = false,
+    val note: CardNote? = null,
+)
+
+@Serializable
+data class KindRow(
+    val type: String,
+    val name: String,
+    val icon: String = "",
+    val total: String,
+    val owed: Boolean = false,
+    @SerialName("all_closed") val allClosed: Boolean = false,
+    val cards: List<AccountCard> = emptyList(),
+)
+
+@Serializable
+data class AccountsView(
+    @SerialName("net_worth") val netWorth: String,
+    @SerialName("in_accounts") val inAccounts: String,
+    @SerialName("owed_on_cards") val owedOnCards: String,
+    val kinds: List<KindRow> = emptyList(),
+)
+
+@Serializable
+data class CategoryRowRead(val id: String, val name: String, val icon: String = "", val details: String? = null)
+
+@Serializable
+data class CategoriesView(val tab: String, val rows: List<CategoryRowRead> = emptyList())

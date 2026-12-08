@@ -1,10 +1,16 @@
 package app.finode.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MediumFloatingActionButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -19,19 +25,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.money.groupingFor
 import kotlinx.coroutines.launch
 
-private enum class Tab(val label: String, val glyph: String) {
-    HOME("Home", "⌂"),
-    ADD("Add", "+"),
-    TRANSACTIONS("Transactions", "≡"),
+private enum class Tab(val label: String, val icon: String) {
+    HOME("Home", "home"),
+    BUDGETS("Budgets", "budget"),
+    ACCOUNTS("Accounts", "accounts"),
+    CATEGORIES("Categories", "tag"),
+    ADD("Add", "plus"),
 }
 
-/** Sign-in until there is a session; then the tabs, with "+" always in the bar. */
+/** A page opened over a tab, closed by Back. */
+private enum class Page { TRANSACTIONS, SETTINGS }
+
+/** Sign-in until there is a session; then the tabs, with the Add button on every screen. */
 @Composable
 fun App(api: Api) {
     val signedIn by api.signedIn.collectAsState()
@@ -40,14 +51,17 @@ fun App(api: Api) {
         return
     }
     var books by remember { mutableStateOf<Books?>(null) }
+    var who by remember { mutableStateOf(Who(null, "·")) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         error = null
         try {
             val session = api.session()
-            val currency = api.profile().currency
+            val profile = api.profile()
+            val currency = profile.currency
             books = Books(session.today, currency, groupingFor(currency))
+            who = Who(session.email, (profile.firstName ?: session.email)?.firstOrNull()?.uppercase() ?: "·")
         } catch (e: ApiError) {
             error = e.message
         }
@@ -60,39 +74,81 @@ fun App(api: Api) {
         }
         return
     }
-    Tabs(api, ready)
+    Tabs(api, ready, who)
 }
 
+private data class Who(val email: String?, val initial: String)
+
+// The navigation of the Android design (Material 3 Expressive): a short navigation bar with the four places, and the
+// Add button floating above it on every screen (the owner's choice, 2026-12-07: next to the bar, not in it).
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs(api: Api, books: Books) {
+private fun Tabs(api: Api, books: Books, who: Who) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
     // Bumped after a save, so the lists read the books again.
     var changes by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val t = LocalTokens.current
+
+    BackHandler(enabled = page != null || tab != Tab.HOME) {
+        if (page != null) page = null else tab = Tab.HOME
+    }
+    val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { page = Page.SETTINGS } }
+
     Scaffold(
+        containerColor = t.bg,
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (page != Page.SETTINGS) {
+                MediumFloatingActionButton(
+                    onClick = {
+                        page = null
+                        tab = Tab.ADD
+                    },
+                    containerColor = t.text,
+                    contentColor = t.onInk,
+                    shape = if (tab == Tab.ADD && page == null) CircleShape else RoundedCornerShape(20.dp),
+                ) { FinIcon("plus", size = 28.dp, tint = t.onInk, label = "New transaction") }
+            }
+        },
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = { Text(t.glyph, fontSize = 20.sp) },
-                        label = { Text(t.label) },
+            ShortNavigationBar(containerColor = t.container) {
+                Tab.entries.filter { it != Tab.ADD }.forEach { item ->
+                    val on = tab == item && page == null
+                    ShortNavigationBarItem(
+                        selected = on,
+                        onClick = {
+                            page = null
+                            tab = item
+                        },
+                        icon = { FinIcon(item.icon, tint = if (on) t.onInk else t.muted) },
+                        label = { Text(item.label) },
+                        colors = ShortNavigationBarItemDefaults.colors(
+                            selectedIndicatorColor = t.text,
+                            selectedTextColor = t.text,
+                            unselectedTextColor = t.muted,
+                        ),
                     )
                 }
             }
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
-        when (tab) {
-            Tab.HOME -> HomeScreen(api, books, changes, modifier, onSignOut = { api.signOut() })
-            Tab.TRANSACTIONS -> TransactionsScreen(api, books, changes, modifier)
-            Tab.ADD -> AddScreen(api, books, modifier) {
-                changes++
-                tab = Tab.TRANSACTIONS
-                scope.launch { snackbar.showSnackbar("Saved") }
+        when (page) {
+            Page.TRANSACTIONS -> TransactionsScreen(api, books, changes, modifier) { page = null }
+            Page.SETTINGS -> SettingsScreen(books, who.email, modifier, onBack = { page = null }, onSignOut = { api.signOut() })
+            null -> when (tab) {
+                Tab.HOME -> HomeScreen(api, books, changes, modifier, avatar) { page = Page.TRANSACTIONS }
+                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, avatar)
+                Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, avatar)
+                Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, avatar)
+                Tab.ADD -> AddScreen(api, books, modifier) {
+                    changes++
+                    tab = Tab.HOME
+                    scope.launch { snackbar.showSnackbar("Saved") }
+                }
             }
         }
     }

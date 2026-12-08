@@ -159,6 +159,13 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         mapOf("month" to month, "offset" to offset.toString()),
     )
 
+    suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
+
+    suspend fun accounts(): AccountsView = get("/api/views/accounts", AccountsView.serializer())
+
+    /** The categories of one kind: `expense` (spending) or `income` (earning). */
+    suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
+
     suspend fun entryForm(): EntryFormView = get("/api/views/entry-form", EntryFormView.serializer())
 
     suspend fun saveEntry(form: EntryForm): EntrySaved =

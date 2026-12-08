@@ -3,9 +3,9 @@ name: Android
 on:
   push:
     branches: [main, develop]
-    paths: ["android/**", "backend/tests/format_cases.json", ".github/workflows/android.yml"]
+    paths: ["android/**", "backend/tests/format_cases.json", "frontend/src/components/icons.json", "frontend/src/components/category-icons.json", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "backend/tests/format_cases.json", ".github/workflows/android.yml"]
+    paths: ["android/**", "backend/tests/format_cases.json", "frontend/src/components/icons.json", "frontend/src/components/category-icons.json", ".github/workflows/android.yml"]
 
 concurrency:
   group: android-${{ github.ref }}
