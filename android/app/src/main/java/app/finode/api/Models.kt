@@ -110,7 +110,23 @@ data class PickOption(
 data class PickGroup(val title: String, val options: List<PickOption>)
 
 @Serializable
-data class EntryFormView(val date: String, val groups: List<PickGroup>)
+data class EntryFormView(
+    val date: String,
+    val groups: List<PickGroup>,
+    val editing: Boolean = false,
+    val kind: String = "expense",
+    val total: String? = null,
+    val payee: String = "",
+    val comment: String = "",
+    @SerialName("from_rows") val fromRows: List<FormRow> = emptyList(),
+    @SerialName("to_rows") val toRows: List<FormRow> = emptyList(),
+    val mode: String = "simple",
+    @SerialName("person_page") val personPage: String? = null,
+)
+
+/** One row of an entry as the Add screen starts it: an account, a category or a person, with its amount. */
+@Serializable
+data class FormRow(val choice: String? = null, val amount: String? = null, @SerialName("category_id") val categoryId: String? = null)
 
 @Serializable
 data class EntryRow(

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -164,7 +165,12 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
             "settings" -> SettingsScreen(books, who.email, modifier, onBack = back, onSignOut = { api.signOut() })
-            "entry" -> EntryScreen(api, books, id, modifier, back, deleted)
+            "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
+            "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) {
+                changes++
+                back()
+                scope.launch { snackbar.showSnackbar("Saved") }
+            }
             "account" -> AccountScreen(api, books, id, changes, modifier, open, back)
             "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
             "people" -> PeopleScreen(api, books, changes, modifier, open, back)

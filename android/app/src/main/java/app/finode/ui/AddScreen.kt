@@ -82,6 +82,8 @@ import app.finode.api.SharePreviewAsk
 import app.finode.entry.SplitLine
 import app.finode.entry.leftToAllocate
 import app.finode.entry.splitDraft
+import app.finode.entry.EditStart
+import app.finode.entry.editStart
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -89,14 +91,14 @@ private enum class Picking { FROM, TO, CATEGORY }
 
 /** The Add screen: a kind, an amount, where it came from and went, a day, a payee and a note; one Save. */
 @Composable
-fun AddScreen(api: Api, books: Books, modifier: Modifier, onSaved: () -> Unit) {
+fun AddScreen(api: Api, books: Books, modifier: Modifier, editId: String? = null, onBack: (() -> Unit)? = null, open: Open = {}, onSaved: () -> Unit) {
     var form by remember { mutableStateOf<EntryFormView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         error = null
         try {
-            form = api.entryForm()
+            form = api.entryForm(editId)
         } catch (e: ApiError) {
             error = e.message
         }
@@ -109,27 +111,68 @@ fun AddScreen(api: Api, books: Books, modifier: Modifier, onSaved: () -> Unit) {
         }
         return
     }
-    EntryEditor(api, books, f, modifier, onSaved)
+    if (editId == null) {
+        EntryEditor(api, books, f, modifier, null, null, null, onSaved)
+        return
+    }
+    when (val start = editStart(f)) {
+        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, start, onBack, onSaved)
+        is EditStart.Elsewhere -> EditElsewhere(start.why, f, modifier, onBack, open)
+    }
+}
+
+/** An entry this screen can't show whole: where it is changed instead. */
+@Composable
+private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, onBack: (() -> Unit)?, open: Open) {
+    val t = LocalTokens.current
+    Column(modifier.fillMaxSize()) {
+        PageTitle("Edit entry", onBack = onBack)
+        Text(
+            when (why) {
+                "person" -> "This entry is done with a person. Change it from their page: undo it there and record it again."
+                "shared" -> "This bill is shared with people. Change it in finode on the web for now."
+                else -> "This entry has more lines than this screen shows. Change it in finode on the web."
+            },
+            color = t.text,
+            modifier = Modifier.padding(16.dp),
+        )
+        val person = form.personPage
+        if (why == "person" && person != null) {
+            Box(Modifier.padding(16.dp)) { ConnectedButtons(listOf(GroupButton("Open their page", primary = true) { open("person/$person") })) }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: Modifier, onSaved: () -> Unit) {
+private fun EntryEditor(
+    api: Api,
+    books: Books,
+    form: EntryFormView,
+    modifier: Modifier,
+    editId: String?,
+    start: EditStart.Ready?,
+    onBack: (() -> Unit)?,
+    onSaved: () -> Unit,
+) {
     val t = LocalTokens.current
     val groups = form.groups
-    var kind by rememberSaveable { mutableStateOf(Kind.EXPENSE) }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var from by rememberSaveable { mutableStateOf<String?>(null) }
-    var to by rememberSaveable { mutableStateOf<String?>(null) }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var date by rememberSaveable { mutableStateOf(books.today) }
-    var payee by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf(start?.kind ?: Kind.EXPENSE) }
+    var amount by rememberSaveable { mutableStateOf(start?.amount ?: "") }
+    var from by rememberSaveable { mutableStateOf(start?.from) }
+    var to by rememberSaveable { mutableStateOf(start?.to) }
+    var category by rememberSaveable { mutableStateOf(start?.category) }
+    var date by rememberSaveable { mutableStateOf(if (editId != null) form.date else books.today) }
+    var payee by rememberSaveable { mutableStateOf(if (editId != null) form.payee else "") }
+    var note by rememberSaveable { mutableStateOf(if (editId != null) form.comment else "") }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var choosingDate by remember { mutableStateOf(false) }
     // One category, a split across several ("lines"), or a bill shared equally with people ("people").
-    var mode by rememberSaveable { mutableStateOf("one") }
-    val lines = remember { mutableStateListOf(SplitLine(), SplitLine()) }
+    var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else "one") }
+    val lines = remember {
+        val first = start?.lines.orEmpty()
+        mutableStateListOf(*(first + List((2 - first.size).coerceAtLeast(0)) { SplitLine() }).toTypedArray())
+    }
     var people by remember { mutableStateOf(listOf<String>()) }
     var preview by remember { mutableStateOf<ExpensePreview?>(null) }
     var previewNote by remember { mutableStateOf<String?>(null) }
@@ -144,7 +187,8 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
     val crossing = crossingCategoryGroup(kind, from, to, groups)
     val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
-    val peopleGroup = groups.firstOrNull { it.title == "People" }
+    // Sharing a bill is for a new entry; a shared bill is edited on the web.
+    val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
     val canSplit = kind == Kind.EXPENSE && !bareTo
     val shown = if (canSplit) mode else "one"
 
@@ -168,7 +212,7 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PageTitleInline("New entry")
+        if (editId != null) PageTitle("Edit entry", onBack = onBack) else PageTitleInline("New entry")
         KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
             val k = Kind.entries.first { it.key == key }
             kind = k
@@ -318,15 +362,14 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
                         saving = true
                         scope.launch {
                             try {
-                                api.saveEntry(
-                                    EntryForm(
-                                        kind = kind.key,
-                                        date = date,
-                                        payee = payee.trim().ifEmpty { null },
-                                        comment = note.trim().ifEmpty { null },
-                                        rows = d.rows,
-                                    ),
+                                val entry = EntryForm(
+                                    kind = kind.key,
+                                    date = date,
+                                    payee = payee.trim().ifEmpty { null },
+                                    comment = note.trim().ifEmpty { null },
+                                    rows = d.rows,
                                 )
+                                if (editId != null) api.updateEntry(editId, entry) else api.saveEntry(entry)
                                 onSaved()
                             } catch (e: ApiError) {
                                 problem = e.message
@@ -337,7 +380,7 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
                     }
                 }
             },
-        ) { Text(if (saving) "Saving…" else "Save", fontSize = 16.sp) }
+        ) { Text(if (saving) "Saving…" else if (editId != null) "Save changes" else "Save", fontSize = 16.sp) }
         Spacer(Modifier.height(16.dp))
     }
 
