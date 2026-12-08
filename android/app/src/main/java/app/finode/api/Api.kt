@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -142,6 +143,11 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     private suspend fun <T> get(path: String, read: KSerializer<T>, query: Map<String, String?> = emptyMap()): T =
         call(Request.Builder().url(url(path, query)).get().build(), client, read)
 
+    private suspend fun <B, T> put(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>): T {
+        val payload = json.encodeToString(write, body).toRequestBody(jsonType)
+        return call(Request.Builder().url(url(path)).put(payload).build(), client, read)
+    }
+
     private suspend fun <B, T> post(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>, http: OkHttpClient = client): T {
         val payload = json.encodeToString(write, body).toRequestBody(jsonType)
         return call(Request.Builder().url(url(path)).post(payload).build(), http, read)
@@ -199,4 +205,45 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     suspend fun saveEntry(form: EntryForm): EntrySaved =
         post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
+
+    // ---- actions (step 3): each answers once the server has saved it; the screens then read the books again.
+
+    /** Sets how much a spending category gets in a month (the month's total, not an addition); 0 removes it. */
+    suspend fun assign(categoryId: String, month: String, amount: String) {
+        put("/api/budget/categories/$categoryId", Assign("$month-01", amount), Assign.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun budgetMove(month: String, source: String): BudgetMoveView =
+        get("/api/views/budget-move", BudgetMoveView.serializer(), mapOf("month" to month, "source" to source))
+
+    suspend fun move(month: String, from: String, to: String, amount: String) {
+        post("/api/budget/move", Move("$month-01", from, to, amount), Move.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun accountForm(): AccountFormView = get("/api/views/account-form", AccountFormView.serializer())
+
+    suspend fun newAccount(body: NewAccount) {
+        post("/api/accounts/", body, NewAccount.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun newCategory(body: NewCategory) {
+        post("/api/categories/", body, NewCategory.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun proposalForm(id: String): ProposalFormView =
+        get("/api/views/proposal-form", ProposalFormView.serializer(), mapOf("proposal_id" to id))
+
+    suspend fun acceptBill(body: AcceptBill) {
+        post("/api/proposals/accept", body, AcceptBill.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun declineBill(id: String) {
+        val payload = json.encodeToString(DeclineBill.serializer(), DeclineBill(id)).toRequestBody(jsonType)
+        send(Request.Builder().url(url("/api/proposals/decline")).post(payload).build())
+    }
+
+    /** Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them. */
+    suspend fun settle(contactId: String, body: Settle) {
+        post("/api/contacts/$contactId/settlements", body, Settle.serializer(), JsonElement.serializer())
+    }
 }

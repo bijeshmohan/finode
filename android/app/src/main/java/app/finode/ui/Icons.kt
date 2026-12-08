@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -28,6 +29,10 @@ object IconBook {
     private var types: Map<String, String> = emptyMap()
     private val built = HashMap<String, ImageVector>()
 
+    /** The category icons a new category can take, in their groups ("Food and home": shopping-cart, utensils…). */
+    var groups: List<Pair<String, List<String>>> = emptyList()
+        private set
+
     fun load(context: Context) {
         if (app.isNotEmpty()) return
         fun read(name: String): JsonObject =
@@ -36,6 +41,10 @@ object IconBook {
         val cat = read("category-icons.json")
         category = cat.getValue("paths").jsonObject.mapValues { it.value.jsonPrimitive.content }
         types = cat.getValue("types").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        groups = cat.getValue("groups").jsonArray.map { g ->
+            val o = g.jsonObject
+            o.getValue("name").jsonPrimitive.content to o.getValue("icons").jsonArray.map { it.jsonPrimitive.content }
+        }
     }
 
     /** An app icon by its name, else a category icon, else an account type's (`assets.cash`) icon. */

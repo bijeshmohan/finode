@@ -143,11 +143,18 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
 
 /** Accounts: net worth as the hero, then the accounts under their types in the person's order. */
 @Composable
-fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
+fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (adding) NewAccountSheet(api, { adding = false }, done)
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
         PageList(modifier) {
-            item { PageTitle("Accounts", actions = { avatar() }) }
+            item {
+                PageTitle("Accounts", actions = {
+                    ActionButton("plus", "New account") { adding = true }
+                    avatar()
+                })
+            }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
@@ -209,10 +216,15 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
 
 /** Categories: spending and earning, each a plain list by name. */
 @Composable
-fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
+fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var tab by rememberSaveable { mutableStateOf("expense") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (adding) NewCategorySheet(api, tab, { adding = false }, done)
     Column(modifier.fillMaxSize()) {
-        PageTitle("Categories", actions = { avatar() })
+        PageTitle("Categories", actions = {
+            ActionButton("plus", "New category") { adding = true }
+            avatar()
+        })
         KindToggle(
             listOf("expense" to "Spending", "income" to "Earning"),
             tab,

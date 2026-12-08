@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -204,9 +205,14 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
 
 /** A category this month: what is left of its budget as the hero (or what it took in, for earning), then its entries. */
 @Composable
-fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
+fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     Loaded(id, changes, load = { api.category(id) }, modifier = modifier) { v: CategoryView ->
         val t = LocalTokens.current
+        when (sheet) {
+            "assign" -> AssignSheet(api, books, v, { sheet = null }, done)
+            "move" -> MoveSheet(api, books, v, { sheet = null }, done)
+        }
         PageList(modifier) {
             item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning · " else "Spending · ") + monthName(v.month), onBack = onBack) }
             item {
@@ -231,6 +237,14 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                             HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
                         }
                     }
+                }
+            }
+            if (v.budget != null) {
+                item {
+                    ConnectedButtons(
+                        listOf(GroupButton("Assign", primary = true) { sheet = "assign" }, GroupButton("Move money") { sheet = "move" }),
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
                 }
             }
             item { SectionHeading("${v.entries.size} ${if (v.entries.size == 1) "entry" else "entries"}", Modifier.padding(horizontal = 16.dp)) }
@@ -261,7 +275,7 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                         HeroFigure(withCurrency(formatMoney(v.difference, books.grouping), books.currency))
                         if (v.waiting > 0) {
                             Text(
-                                "${v.waiting} ${if (v.waiting == 1) "bill" else "bills"} from linked people to accept on the web for now.",
+                                "${v.waiting} ${if (v.waiting == 1) "bill" else "bills"} from linked people to accept. Open the person to answer.",
                                 color = t.muted,
                                 fontSize = 13.sp,
                             )
@@ -288,9 +302,13 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
 
 /** A person: who owes whom as the hero, bills waiting, then what was done together. */
 @Composable
-fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
+fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
+    var settling by rememberSaveable { mutableStateOf(false) }
+    var accepting by rememberSaveable { mutableStateOf<String?>(null) }
     Loaded(id, changes, load = { api.person(id) }, modifier = modifier) { v: PersonView ->
         val t = LocalTokens.current
+        if (settling) SettleUpSheet(api, books, v, { settling = false }, done)
+        v.waiting.firstOrNull { it.id == accepting }?.let { p -> AcceptBillSheet(api, books, p, { accepting = null }, done) }
         PageList(modifier) {
             item { PageTitle(v.name, onBack = onBack) }
             item {
@@ -307,11 +325,22 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     }
                 }
             }
+            if (signOf(v.net) != Sign.NONE) {
+                item {
+                    ConnectedButtons(listOf(GroupButton("Settle up", primary = true) { settling = true }), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                }
+            }
             if (v.waiting.isNotEmpty()) {
                 item { SectionHeading("Bills to accept", Modifier.padding(horizontal = 16.dp)) }
                 items(v.waiting, key = { it.id }) { p ->
                     Box(Modifier.padding(horizontal = 16.dp)) {
-                        ListRow("user", p.description, "Your share · accept on the web for now", withCurrency(formatMoney(p.share, books.grouping), books.currency))
+                        ListRow(
+                            "user",
+                            p.description,
+                            "Your share · tap to accept",
+                            withCurrency(formatMoney(p.share, books.grouping), books.currency),
+                            onClick = { accepting = p.id },
+                        )
                     }
                 }
             }

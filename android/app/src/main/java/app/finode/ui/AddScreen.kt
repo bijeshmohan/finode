@@ -277,7 +277,7 @@ private const val DAY_MS = 86_400_000L
 
 /** A labelled field that opens a sheet, drawn as a Material filled field. */
 @Composable
-private fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
+internal fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
     val t = LocalTokens.current
     Column(
         Modifier
@@ -295,12 +295,13 @@ private fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
 
 /** A Material filled text field in the app's tonal container. */
 @Composable
-private fun FilledField(
+internal fun FilledField(
     value: String,
     onValueChange: (String) -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val t = LocalTokens.current
     TextField(
@@ -308,6 +309,7 @@ private fun FilledField(
         onValueChange = onValueChange,
         label = label,
         singleLine = singleLine,
+        keyboardOptions = keyboardOptions,
         colors = TextFieldDefaults.colors(focusedContainerColor = t.container, unfocusedContainerColor = t.container),
         modifier = modifier,
     )

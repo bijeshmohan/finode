@@ -216,6 +216,7 @@ data class AccountView(
 
 @Serializable
 data class CategoryBudget(
+    val assigned: String = "0",
     val activity: String,
     val available: String,
     val of: String? = null,
@@ -261,7 +262,15 @@ data class ActivityRow(
 data class LinkState(val state: String)
 
 @Serializable
-data class Proposal(val id: String, val description: String, val share: String, val date: String, @SerialName("from_name") val fromName: String)
+data class Proposal(
+    val id: String,
+    val description: String,
+    val share: String,
+    val paid: String = "0",
+    val owed: String = "0",
+    val date: String,
+    @SerialName("from_name") val fromName: String,
+)
 
 @Serializable
 data class PersonView(
@@ -314,3 +323,57 @@ data class TransactionDetails(
     val comment: String? = null,
     val tags: List<String> = emptyList(),
 )
+
+// ---- actions
+
+@Serializable
+data class Assign(val month: String, val amount: String)
+
+@Serializable
+data class Move(
+    val month: String,
+    @SerialName("from_category") val fromCategory: String,
+    @SerialName("to_category") val toCategory: String,
+    val amount: String,
+)
+
+@Serializable
+data class MoveLine(@SerialName("category_id") val categoryId: String, val name: String, val available: String)
+
+@Serializable
+data class BudgetMoveView(val month: String, val lines: List<MoveLine> = emptyList())
+
+@Serializable
+data class AccountTypeChoice(val key: String, val name: String, val icon: String)
+
+@Serializable
+data class AccountFormView(val types: List<AccountTypeChoice> = emptyList())
+
+@Serializable
+data class NewAccount(
+    val name: String,
+    val type: String,
+    val balance: String = "0",
+    @SerialName("statement_day") val statementDay: Int? = null,
+    @SerialName("due_day") val dueDay: Int? = null,
+)
+
+/** `kind` is `spending` or `earning`; `icon` one of the category icons. */
+@Serializable
+data class NewCategory(val name: String, val kind: String, val icon: String)
+
+@Serializable
+data class ProposalFormView(val proposal: Proposal, val categories: List<PickGroup> = emptyList(), val accounts: List<PickGroup> = emptyList())
+
+@Serializable
+data class AcceptBill(
+    @SerialName("proposal_id") val proposalId: String,
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("account_id") val accountId: String? = null,
+)
+
+@Serializable
+data class DeclineBill(@SerialName("proposal_id") val proposalId: String)
+
+@Serializable
+data class Settle(val direction: String, val amount: String, @SerialName("account_id") val accountId: String)

@@ -141,20 +141,24 @@ private fun Tabs(api: Api, books: Books, who: Who) {
             back()
             scope.launch { snackbar.showSnackbar("Deleted") }
         }
+        val done: Done = { message ->
+            changes++
+            scope.launch { snackbar.showSnackbar(message) }
+        }
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
             "settings" -> SettingsScreen(books, who.email, modifier, onBack = back, onSignOut = { api.signOut() })
             "entry" -> EntryScreen(api, books, id, modifier, back, deleted)
             "account" -> AccountScreen(api, books, id, changes, modifier, open, back)
-            "category" -> CategoryScreen(api, books, id, changes, modifier, open, back)
+            "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
             "people" -> PeopleScreen(api, books, changes, modifier, open, back)
-            "person" -> PersonScreen(api, books, id, changes, modifier, open, back)
+            "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
                 Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar)
                 Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar)
-                Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar)
-                Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar)
+                Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
+                Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
                 Tab.ADD -> AddScreen(api, books, modifier) {
                     changes++
                     tab = Tab.HOME
