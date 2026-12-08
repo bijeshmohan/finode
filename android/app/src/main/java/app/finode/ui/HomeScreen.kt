@@ -1,17 +1,9 @@
 package app.finode.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -31,15 +23,18 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.HomeView
+import app.finode.api.PeopleView
 import app.finode.api.TransactionsView
 import app.finode.money.formatMoney
+import app.finode.money.monthName
 import app.finode.money.withCurrency
 
 /** Home: the month's budget at a glance, a new person's first steps, and the month's latest entries. */
 @Composable
-fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, onSignOut: () -> Unit) {
+fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
     var view by remember { mutableStateOf<HomeView?>(null) }
     var recent by remember { mutableStateOf<TransactionsView?>(null) }
+    var people by remember { mutableStateOf<PeopleView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(changes, attempt) {
@@ -47,6 +42,7 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, onSignO
         try {
             view = api.home()
             recent = api.transactions()
+            people = runCatching { api.people() }.getOrNull()
         } catch (e: ApiError) {
             error = e.message
         }
@@ -60,39 +56,34 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, onSignO
         return
     }
     val t = LocalTokens.current
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    PageList(modifier) {
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(v.greeting, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = t.text, modifier = Modifier.weight(1f))
-                TextButton(onClick = onSignOut) { Text("Sign out", color = t.muted) }
+            PageTitle(v.greeting) {
+                ActionButton("bell", "To-do") { open("todo") }
+                avatar()
             }
         }
-        item { Glance(v, books) }
+        item { Box(Modifier.padding(horizontal = 16.dp)) { Glance(v, books) } }
+        people?.let { p -> item { Box(Modifier.padding(horizontal = 16.dp)) { PeopleLink(p, books) { open("people") } } } }
         v.steps?.let { steps ->
-            item {
-                Text(
-                    "Get started · ${v.stepsDone} of ${v.stepsTotal}",
-                    color = t.muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
-                )
-            }
+            item { SectionHeading("Get started · ${v.stepsDone} of ${v.stepsTotal}", Modifier.padding(horizontal = 16.dp)) }
             items(steps, key = { it.key }) { step ->
                 Text(
                     (if (step.done) "✓  " else "○  ") + step.title,
                     color = if (step.done) t.muted else t.text,
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
         }
         val rows = recent?.rows.orEmpty()
         if (rows.isNotEmpty()) {
             item {
-                Text("Latest", color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+                SectionHeading("Latest", Modifier.padding(horizontal = 16.dp)) {
+                    TextButton(onClick = { open("transactions") }) { Text("See all", fontWeight = FontWeight.SemiBold) }
+                }
             }
-            items(rows.take(8), key = { it.id }) { EntryRowView(it, books) }
+            items(rows.take(8), key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(r, books) { open("entry/${r.id}") } } }
         }
-        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 
@@ -103,39 +94,23 @@ private fun Glance(view: HomeView, books: Books) {
     val over = g.left.startsWith("-")
     HeroCard {
         if (g.hasBudget) {
-            Text(if (over) "Over budget" else "Left to spend", color = t.muted, fontSize = 14.sp)
-            Text(
-                withCurrency(formatMoney(g.left, books.grouping), books.currency),
-                color = if (over) t.negative else t.text,
-                fontFamily = FigureFont,
-                fontSize = 32.sp,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-            Box(Modifier.fillMaxWidth().height(3.dp).background(t.surface2)) {
-                Box(Modifier.fillMaxWidth(g.percent.coerceIn(0, 100) / 100f).fillMaxHeight().background(t.text))
-                g.pace?.let { pace ->
-                    Row(Modifier.fillMaxWidth()) {
-                        if (pace > 0) Spacer(Modifier.weight(pace.coerceIn(1, 100).toFloat()))
-                        Box(Modifier.width(2.dp).height(3.dp).background(t.muted))
-                        if (pace < 100) Spacer(Modifier.weight((100 - pace).coerceIn(1, 100).toFloat()))
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (over) "Over budget" else "Left to spend", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Pill(monthName(view.month))
             }
+            HeroFigure(withCurrency(formatMoney(g.left, books.grouping), books.currency), if (over) t.negative else t.text)
+            BudgetBar(g.percent, if (view.isCurrent) g.pace else null, over)
             Text(
                 "${if (view.isCurrent) "Spent so far" else "Spent"} ${formatMoney(g.spent, books.grouping)} of ${formatMoney(g.of, books.grouping)}",
                 color = t.muted,
                 fontSize = 13.sp,
-                modifier = Modifier.padding(top = 8.dp),
             )
         } else {
-            Text("Spent", color = t.muted, fontSize = 14.sp)
-            Text(
-                withCurrency(formatMoney(view.spent, books.grouping), books.currency),
-                color = t.text,
-                fontFamily = FigureFont,
-                fontSize = 32.sp,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Spent", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Pill(monthName(view.month))
+            }
+            HeroFigure(withCurrency(formatMoney(view.spent, books.grouping), books.currency))
             Text("Set up your budget in finode to see what is left to spend", color = t.muted, fontSize = 13.sp)
         }
     }

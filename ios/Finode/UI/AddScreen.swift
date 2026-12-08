@@ -19,7 +19,7 @@ struct AddScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Tokens.bg)
-            .navigationTitle("Add")
+            .navigationTitle("New entry")
         }
         .task(id: attempt) {
             do {
@@ -101,9 +101,10 @@ private struct EntryEditor: View {
                 Text(problem).foregroundStyle(Tokens.danger)
             }
             Button(action: save) {
-                Text(saving ? "Saving…" : "Save").frame(maxWidth: .infinity).padding(.vertical, 4)
+                Text(saving ? "Saving…" : "Save").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
             .disabled(saving)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -175,7 +176,7 @@ private struct EntryEditor: View {
 }
 
 /// The groups of a side, in a sheet: accounts by type with their balances, or categories.
-private struct PickerSheet: View {
+struct PickerSheet: View {
     let groups: [PickGroup]
     let books: Books
     let onPick: (String) -> Void

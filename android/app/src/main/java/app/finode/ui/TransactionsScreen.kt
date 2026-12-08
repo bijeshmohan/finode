@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
@@ -35,7 +34,7 @@ import java.time.YearMonth
 
 /** One month's entries, newest first, under a heading per day; "Show more" reads the next page. */
 @Composable
-fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier) {
+fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var rows by remember { mutableStateOf<List<TransactionRow>?>(null) }
@@ -58,21 +57,18 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier)
         }
     }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(modifier.fillMaxSize()) {
         item {
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { month = YearMonth.parse(month).minusMonths(1).toString() }) { Text("‹", fontSize = 22.sp) }
-                Text(
-                    monthName(month) + if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else "",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = t.text,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { month = YearMonth.parse(month).plusMonths(1).toString() },
-                    enabled = month < thisMonth,
-                ) { Text("›", fontSize = 22.sp) }
+            val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
+            PageTitle(
+                "Transactions",
+                sub = monthName(month) + year + if (rows != null) " · $total ${if (total == 1) "entry" else "entries"}" else "",
+                onBack = onBack,
+            ) {
+                ActionButton("back", "Earlier month") { month = YearMonth.parse(month).minusMonths(1).toString() }
+                if (month < thisMonth) {
+                    ActionButton("chevron-right", "Later month") { month = YearMonth.parse(month).plusMonths(1).toString() }
+                }
             }
         }
         val list = rows
@@ -84,12 +80,12 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier)
                 }
             }
             list.isEmpty() -> item {
-                Text("Nothing recorded in ${monthName(month)}.", color = t.muted, modifier = Modifier.padding(vertical = 24.dp))
+                Text("Nothing recorded in ${monthName(month)}.", color = t.muted, modifier = Modifier.padding(24.dp))
             }
             else -> {
                 list.groupBy { it.date }.forEach { (date, dayRows) ->
-                    item(key = "day-$date") { DayHeading(date, books) }
-                    dayRows.forEach { row -> item(key = row.id) { EntryRowView(row, books) } }
+                    item(key = "day-$date") { Box(Modifier.padding(horizontal = 16.dp)) { DayHeading(date, books) } }
+                    dayRows.forEach { row -> item(key = row.id) { Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(row, books) { open("entry/${row.id}") } } } }
                 }
                 if (list.size < total) {
                     item {
@@ -116,6 +112,6 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier)
                 }
             }
         }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }

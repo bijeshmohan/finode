@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -111,6 +112,16 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
             }
         }
 
+    /** A call answered with no body (204). */
+    private suspend fun send(request: Request) = withContext(Dispatchers.IO) {
+        val response = try {
+            client.newCall(request).execute()
+        } catch (_: IOException) {
+            throw ApiError("Can't reach finode. Check your connection and try again.")
+        }
+        response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
+    }
+
     /** The server's message: {"detail": "..."}, {"detail": {"message", "code"}} or a 422 list of field errors. */
     private fun refusal(status: Int, text: String): ApiError {
         val detail = runCatching { json.parseToJsonElement(text).jsonObject["detail"] }.getOrNull()
@@ -131,6 +142,11 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     private suspend fun <T> get(path: String, read: KSerializer<T>, query: Map<String, String?> = emptyMap()): T =
         call(Request.Builder().url(url(path, query)).get().build(), client, read)
+
+    private suspend fun <B, T> put(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>): T {
+        val payload = json.encodeToString(write, body).toRequestBody(jsonType)
+        return call(Request.Builder().url(url(path)).put(payload).build(), client, read)
+    }
 
     private suspend fun <B, T> post(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>, http: OkHttpClient = client): T {
         val payload = json.encodeToString(write, body).toRequestBody(jsonType)
@@ -159,8 +175,75 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         mapOf("month" to month, "offset" to offset.toString()),
     )
 
+    suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
+
+    suspend fun accounts(): AccountsView = get("/api/views/accounts", AccountsView.serializer())
+
+    /** The categories of one kind: `expense` (spending) or `income` (earning). */
+    suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
+
+    suspend fun account(id: String, offset: Int = 0): AccountView =
+        get("/api/views/accounts/$id", AccountView.serializer(), mapOf("offset" to offset.takeIf { it > 0 }?.toString()))
+
+    suspend fun category(id: String, month: String? = null): CategoryView =
+        get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
+
+    suspend fun people(): PeopleView = get("/api/views/people", PeopleView.serializer())
+
+    suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
+
+    suspend fun todo(): TodoView = get("/api/views/todo", TodoView.serializer())
+
+    suspend fun comingUp(): ComingUpView = get("/api/views/coming-up", ComingUpView.serializer())
+
+    suspend fun entry(id: String): TransactionDetails = get("/api/views/transactions/$id", TransactionDetails.serializer())
+
+    /** Deletes an entry for good (finode keeps no history). */
+    suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
+
     suspend fun entryForm(): EntryFormView = get("/api/views/entry-form", EntryFormView.serializer())
 
     suspend fun saveEntry(form: EntryForm): EntrySaved =
         post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
+
+    // ---- actions (step 3): each answers once the server has saved it; the screens then read the books again.
+
+    /** Sets how much a spending category gets in a month (the month's total, not an addition); 0 removes it. */
+    suspend fun assign(categoryId: String, month: String, amount: String) {
+        put("/api/budget/categories/$categoryId", Assign("$month-01", amount), Assign.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun budgetMove(month: String, source: String): BudgetMoveView =
+        get("/api/views/budget-move", BudgetMoveView.serializer(), mapOf("month" to month, "source" to source))
+
+    suspend fun move(month: String, from: String, to: String, amount: String) {
+        post("/api/budget/move", Move("$month-01", from, to, amount), Move.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun accountForm(): AccountFormView = get("/api/views/account-form", AccountFormView.serializer())
+
+    suspend fun newAccount(body: NewAccount) {
+        post("/api/accounts/", body, NewAccount.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun newCategory(body: NewCategory) {
+        post("/api/categories/", body, NewCategory.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun proposalForm(id: String): ProposalFormView =
+        get("/api/views/proposal-form", ProposalFormView.serializer(), mapOf("proposal_id" to id))
+
+    suspend fun acceptBill(body: AcceptBill) {
+        post("/api/proposals/accept", body, AcceptBill.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun declineBill(id: String) {
+        val payload = json.encodeToString(DeclineBill.serializer(), DeclineBill(id)).toRequestBody(jsonType)
+        send(Request.Builder().url(url("/api/proposals/decline")).post(payload).build())
+    }
+
+    /** Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them. */
+    suspend fun settle(contactId: String, body: Settle) {
+        post("/api/contacts/$contactId/settlements", body, Settle.serializer(), JsonElement.serializer())
+    }
 }

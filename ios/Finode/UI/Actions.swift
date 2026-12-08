@@ -1,0 +1,394 @@
+import SwiftUI
+
+// The actions a page offers, each in a sheet: assign and move budget money, a new account or category, a bill sent by
+// a linked person, settling up. Every rule stays on the server: a sheet sends what was typed and shows the server's
+// refusal in its own words.
+
+/// A sheet's form: its fields, the server's refusal, and one full-width Liquid Glass button at the end.
+struct ActionForm<Content: View>: View {
+    let title: String
+    let button: String
+    /// What is still missing, checked before anything is sent.
+    var check: () -> String? = { nil }
+    let save: () async throws -> Void
+    let done: () -> Void
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            content()
+            if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+            Button(action: submit) {
+                Text(busy ? "Saving…" : button).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+            .disabled(busy)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+        .scrollContentBackground(.hidden)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func submit() {
+        if let missing = check() {
+            problem = missing
+            return
+        }
+        problem = nil
+        busy = true
+        Task {
+            do {
+                try await save()
+                done()
+                dismiss()
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+}
+
+/// A sheet's frame: its own navigation bar with a close button, on glass.
+struct ActionSheet<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                    }
+                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// An amount as it is typed: digits and one point, two decimals at most.
+struct AmountRow: View {
+    let title: String
+    @Binding var amount: String
+
+    var body: some View {
+        TextField(title, text: $amount)
+            .font(.figure(20))
+            .keyboardType(.decimalPad)
+            .onChange(of: amount) { _, typed in
+                let clean = cleanAmount(typed, places: 2)
+                if clean != typed { amount = clean }
+            }
+    }
+}
+
+/// A row that opens a list of groups to pick one from.
+struct PickRow: View {
+    let title: String
+    let groups: [PickGroup]
+    let books: Books
+    @Binding var selection: String?
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            HStack {
+                Text(title).foregroundStyle(Tokens.muted)
+                Spacer()
+                Text(optionOf(selection, groups)?.label ?? "Choose").foregroundStyle(selection == nil ? Tokens.faint : Tokens.text)
+            }
+        }
+        .sheet(isPresented: $open) {
+            PickerSheet(groups: groups, books: books) { id in
+                selection = id
+                open = false
+            }
+        }
+    }
+}
+
+/// An amount as a sheet starts it: the figure without its sign, or empty for nothing.
+private func startAmount(_ value: String) -> String {
+    let clean = cleanAmount(value.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: minus, with: ""), places: 2)
+    return clean.contains(where: { ("1"..."9").contains($0) }) ? clean : ""
+}
+
+private func money(_ value: String, _ books: Books) -> String {
+    withCurrency(formatMoney(value, books.grouping).replacingOccurrences(of: minus, with: ""), books.currency)
+}
+
+// MARK: - Budget
+
+/// Assign: the month's total for a spending category (not an addition to it); 0 takes it off the budget.
+struct AssignSheet: View {
+    let api: Api
+    let books: Books
+    let category: CategoryView
+    let done: () -> Void
+    @State private var amount = ""
+
+    var body: some View {
+        ActionSheet {
+            ActionForm(title: "Assign to \(category.name)", button: "Assign", save: {
+                try await api.assign(category.id, month: category.month, amount: amount.isEmpty ? "0" : amount)
+            }, done: done) {
+                Section {
+                    AmountRow(title: "Assigned this month", amount: $amount)
+                } footer: {
+                    Text("What \(category.name) gets in \(monthName(category.month)) in all. Now \(money(category.budget?.assigned ?? "0", books)).")
+                }
+            }
+        }
+        .onAppear { amount = startAmount(category.budget?.assigned ?? "") }
+    }
+}
+
+/// Move money: from this category to another, or into it from another; Ready to assign stays as it is.
+struct MoveSheet: View {
+    let api: Api
+    let books: Books
+    let category: CategoryView
+    let done: () -> Void
+    @State private var outward = true
+    @State private var other: String?
+    @State private var amount = ""
+
+    var body: some View {
+        ActionSheet {
+            Loaded(key: category.id + category.month, load: { try await api.budgetMove(month: category.month, source: category.id) }) { (m: BudgetMoveView) in
+                let others = [PickGroup(title: "Categories", options: m.lines.filter { $0.categoryId != category.id }
+                    .map { PickOption(id: $0.categoryId, label: $0.name, balance: $0.available) })]
+                ActionForm(title: "Move money", button: "Move", check: {
+                    if other == nil { return "Choose a category" }
+                    if amount.isEmpty { return "Enter an amount" }
+                    return nil
+                }, save: {
+                    guard let other else { return }
+                    if outward {
+                        try await api.move(month: category.month, from: category.id, to: other, amount: amount)
+                    } else {
+                        try await api.move(month: category.month, from: other, to: category.id, amount: amount)
+                    }
+                }, done: done) {
+                    Section {
+                        Picker("Way", selection: $outward) {
+                            Text("From \(category.name)").tag(true)
+                            Text("Into \(category.name)").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        PickRow(title: outward ? "To" : "From", groups: others, books: books, selection: $other)
+                        AmountRow(title: "Amount", amount: $amount)
+                    } footer: {
+                        Text("Only what is left in a category can move.")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Accounts and categories
+
+/// A new account: its type (kept for good: it decides the budget), a name and what is in it or owed today.
+struct NewAccountSheet: View {
+    let api: Api
+    let done: () -> Void
+    @State private var type = ""
+    @State private var name = ""
+    @State private var balance = ""
+    @State private var statementDay = ""
+    @State private var dueDay = ""
+
+    var body: some View {
+        ActionSheet {
+            Loaded(key: "account-form", load: { try await api.accountForm() }) { (form: AccountFormView) in
+                ActionForm(title: "New account", button: "Add account", check: {
+                    if type.isEmpty { return "Choose a type" }
+                    if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
+                    return nil
+                }, save: {
+                    let card = type == "liabilities.cards"
+                    try await api.newAccount(NewAccount(
+                        name: name.trimmingCharacters(in: .whitespaces),
+                        type: type,
+                        balance: balance.isEmpty ? "0" : balance,
+                        statementDay: card ? Int(statementDay) : nil,
+                        dueDay: card ? Int(dueDay) : nil))
+                }, done: done) {
+                    Section {
+                        Picker("Type", selection: $type) {
+                            ForEach(form.types) { Text($0.name).tag($0.key) }
+                        }
+                        .pickerStyle(.segmented)
+                    } footer: {
+                        Text(typeNote)
+                    }
+                    Section {
+                        TextField("Name", text: $name)
+                        AmountRow(title: owed ? "Owed today" : "Balance today", amount: $balance)
+                        if type == "liabilities.cards" {
+                            TextField("Statement day", text: $statementDay).keyboardType(.numberPad)
+                            TextField("Due day", text: $dueDay).keyboardType(.numberPad)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var owed: Bool { type == "liabilities.cards" || type == "liabilities.loan" }
+
+    private var typeNote: String {
+        switch type {
+        case "": return "Choose its type. An account keeps its type for good."
+        case "assets.cash", "liabilities.cards": return "Part of your budget."
+        default: return "Outside your budget: money moving in or out of it says what it was for."
+        }
+    }
+}
+
+/// A new category of one kind (`expense` or `income`, as the Categories tab shows), with one of finode's icons.
+struct NewCategorySheet: View {
+    let api: Api
+    let tab: String
+    let done: () -> Void
+    @State private var name = ""
+    @State private var icon: String?
+
+    var body: some View {
+        ActionSheet {
+            ActionForm(title: tab == "income" ? "New earning category" : "New spending category", button: "Add category", check: {
+                if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
+                if icon == nil { return "Choose an icon" }
+                return nil
+            }, save: {
+                guard let icon else { return }
+                try await api.newCategory(NewCategory(name: name.trimmingCharacters(in: .whitespaces),
+                                                      kind: tab == "income" ? "earning" : "spending", icon: icon))
+            }, done: done) {
+                Section { TextField("Name", text: $name) }
+                ForEach(IconBook.groups, id: \.name) { group in
+                    Section(group.name) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+                            ForEach(group.icons, id: \.self) { each in
+                                let on = each == icon
+                                Button { icon = each } label: {
+                                    FinIcon(name: each, size: 20, color: on ? Tokens.bg : Tokens.text)
+                                        .frame(width: 44, height: 44)
+                                        .background(on ? Tokens.text : Tokens.surface,
+                                                    in: RoundedRectangle(cornerRadius: on ? 22 : 12, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(each)
+                                .accessibilityAddTraits(on ? .isSelected : [])
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - People
+
+/// A bill a linked person sent: accept it into your own books with your own category (and account, if you paid
+/// some), or decline it quietly.
+struct AcceptBillSheet: View {
+    let api: Api
+    let books: Books
+    let proposal: Proposal
+    let done: () -> Void
+    @State private var category: String?
+    @State private var account: String?
+    @State private var declining = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ActionSheet {
+            Loaded(key: proposal.id, load: { try await api.proposalForm(proposal.id) }) { (form: ProposalFormView) in
+                let p = form.proposal
+                ActionForm(title: p.description, button: "Accept", check: {
+                    if category == nil { return "Choose what it was spent on" }
+                    if !form.accounts.isEmpty && account == nil { return "Choose where you paid from" }
+                    return nil
+                }, save: {
+                    guard let category else { return }
+                    try await api.acceptBill(AcceptBill(proposalId: p.id, categoryId: category, accountId: account))
+                }, done: done) {
+                    Section {
+                        Text("From \(p.fromName). Your share is \(money(p.share, books)).")
+                        if sign(of: p.paid) != .none { Text("You paid \(money(p.paid, books)) of it.").foregroundStyle(Tokens.muted) }
+                    }
+                    Section {
+                        PickRow(title: "Spent on", groups: form.categories, books: books, selection: $category)
+                        if !form.accounts.isEmpty {
+                            PickRow(title: "Paid from", groups: form.accounts, books: books, selection: $account)
+                        }
+                    }
+                    Section {
+                        Button("Decline", role: .destructive) {
+                            declining = true
+                            Task {
+                                do {
+                                    try await api.declineBill(p.id)
+                                    done()
+                                    dismiss()
+                                } catch {}
+                                declining = false
+                            }
+                        }
+                        .disabled(declining)
+                    } footer: {
+                        Text("Nothing is recorded and \(p.fromName) is not told.")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Settle up with a person: they pay you back what they owe, or you pay back what you owe; the oldest amounts clear
+/// first, and never more than is owed.
+struct SettleUpSheet: View {
+    let api: Api
+    let books: Books
+    let person: PersonView
+    let done: () -> Void
+    @State private var amount = ""
+    @State private var account: String?
+
+    private var theyOwe: Bool { sign(of: person.net) == .incoming }
+
+    var body: some View {
+        ActionSheet {
+            Loaded(key: "settle-" + person.id, load: { try await api.entryForm().groups.filter { budgetGroups.contains($0.title) } }) { (groups: [PickGroup]) in
+                ActionForm(title: "Settle up", button: "Settle up", check: {
+                    if amount.isEmpty { return "Enter an amount" }
+                    if account == nil { return theyOwe ? "Choose where it came in" : "Choose where it went from" }
+                    return nil
+                }, save: {
+                    guard let account else { return }
+                    try await api.settle(person.id, Settle(direction: theyOwe ? "received" : "sent", amount: amount, accountId: account))
+                }, done: done) {
+                    Section {
+                        AmountRow(title: "Amount", amount: $amount)
+                        PickRow(title: theyOwe ? "Paid into" : "Paid from", groups: groups, books: books, selection: $account)
+                    } footer: {
+                        Text((theyOwe ? "\(person.name) pays you back" : "You pay \(person.name) back") + ". All of it is \(money(person.net, books)).")
+                    }
+                }
+            }
+        }
+        .onAppear { if amount.isEmpty { amount = startAmount(person.net) } }
+    }
+}

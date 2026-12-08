@@ -1,6 +1,18 @@
 package app.finode.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +31,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -120,30 +130,29 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Add", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = t.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kind.entries.forEach { k ->
-                FilterChip(
-                    selected = kind == k,
-                    onClick = {
-                        kind = k
-                        from = keep(from, fromSide(k))
-                        to = keep(to, toSide(k))
-                        category = null
-                    },
-                    label = { Text(k.label) },
-                )
-            }
+        PageTitleInline("New entry")
+        KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
+            val k = Kind.entries.first { it.key == key }
+            kind = k
+            from = keep(from, fromSide(k))
+            to = keep(to, toSide(k))
+            category = null
         }
-        OutlinedTextField(
+        TextField(
             value = amount,
             onValueChange = { amount = cleanAmount(it, 2) },
-            label = { Text("Amount") },
-            prefix = { books.currency?.let { if (it == "INR") Text("₹") } },
+            placeholder = { Text("0", fontFamily = FigureFont, fontSize = 48.sp, color = t.faint, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+            prefix = { books.currency?.let { if (it == "INR") Text("₹", fontFamily = FigureFont, fontSize = 28.sp, color = t.muted) } },
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FigureFont, fontSize = 24.sp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FigureFont, fontSize = 48.sp, textAlign = TextAlign.Center),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
@@ -159,14 +168,14 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
             ) { picking = Picking.CATEGORY }
         }
         ChoiceField("Date", dateChip(date, books.today)) { choosingDate = true }
-        OutlinedTextField(
+        FilledField(
             value = payee,
             onValueChange = { payee = it },
             label = { Text("Payee") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        FilledField(
             value = note,
             onValueChange = { note = it },
             label = { Text("Note") },
@@ -175,7 +184,7 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
         problem?.let { Text(it, color = t.danger) }
         Button(
             enabled = !saving,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 96.dp).height(56.dp),
             onClick = {
                 when (val d = draft(kind, amount, from, to, category, groups)) {
                     is Draft.Missing -> problem = d.what
@@ -203,7 +212,8 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
                     }
                 }
             },
-        ) { Text(if (saving) "Saving…" else "Save") }
+        ) { Text(if (saving) "Saving…" else "Save", fontSize = 16.sp) }
+        Spacer(Modifier.height(16.dp))
     }
 
     picking?.let { which ->
@@ -265,13 +275,47 @@ private fun EntryEditor(api: Api, books: Books, form: EntryFormView, modifier: M
 
 private const val DAY_MS = 86_400_000L
 
-/** A labelled field that opens a sheet. */
+/** A labelled field that opens a sheet, drawn as a Material filled field. */
 @Composable
-private fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
+internal fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
     val t = LocalTokens.current
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(label, color = t.muted, fontSize = 13.sp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .background(t.container)
+            .drawBehind { drawLine(t.muted, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(label, color = t.muted, fontSize = 12.sp)
         Text(value ?: "Choose", color = if (value == null) t.faint else t.text, fontSize = 16.sp)
-        HorizontalDivider(color = t.border, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+/** A Material filled text field in the app's tonal container. */
+@Composable
+internal fun FilledField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    val t = LocalTokens.current
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        singleLine = singleLine,
+        keyboardOptions = keyboardOptions,
+        colors = TextFieldDefaults.colors(focusedContainerColor = t.container, unfocusedContainerColor = t.container),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun PageTitleInline(title: String) {
+    Text(title, style = MaterialTheme.typography.headlineLarge, color = LocalTokens.current.text, modifier = Modifier.padding(top = 24.dp, bottom = 4.dp))
 }

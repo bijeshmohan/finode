@@ -6,6 +6,35 @@ plugins {
 
 val apiUrl = providers.gradleProperty("finodeApiUrl").get()
 
+/** The web app's icon sets, copied into the assets so the app draws the same marks from their one source. */
+abstract class CopyIcons : DefaultTask() {
+    @get:InputFiles
+    abstract val icons: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.mkdirs()
+        icons.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
+    }
+}
+
+val copyIcons = tasks.register<CopyIcons>("copyIcons") {
+    icons.from(
+        rootProject.file("../frontend/src/components/icons.json"),
+        rootProject.file("../frontend/src/components/category-icons.json"),
+    )
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyIcons, CopyIcons::outputDir)
+    }
+}
+
 android {
     namespace = "app.finode"
     // Compose (BOM 2026.12.00) needs API 37.1 to compile against.

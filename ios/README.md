@@ -1,6 +1,6 @@
 # finode for iOS
 
-The native iOS app: Swift and SwiftUI, iOS 17 and later. It shares no code with the web app or the Android app; it
+The native iOS app: Swift and SwiftUI, iOS 26 and later (the design is Liquid Glass). It shares no code with the web app or the Android app; it
 talks only to the JSON API under `/api` (see `docs/developer/api.md`), signing in through `/api/auth/token` and keeping
 the session in the Keychain on this device only.
 

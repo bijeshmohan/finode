@@ -119,6 +119,7 @@ actor Api {
             (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken))
         }
         guard (200..<300).contains(status) else { throw refusal(data, status) }
+        if T.self == Empty.self, data.isEmpty { return Empty() as! T }
         do {
             return try Api.decoder.decode(T.self, from: data)
         } catch {
@@ -146,9 +147,66 @@ actor Api {
         try await call(url("/api/views/transactions", ["month": month, "offset": String(offset)]))
     }
 
+    func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
+    func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
+    /// The categories of one kind: `expense` (spending) or `income` (earning).
+    func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
+    func account(_ id: String, offset: Int = 0) async throws -> AccountView {
+        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil]))
+    }
+    func category(_ id: String) async throws -> CategoryView { try await call(url("/api/views/categories/\(id)")) }
+    func people() async throws -> PeopleView { try await call(url("/api/views/people")) }
+    func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
+    func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
+    func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }
+    func entry(_ id: String) async throws -> TransactionDetails { try await call(url("/api/views/transactions/\(id)")) }
+
+    /// Deletes an entry for good (finode keeps no history); the server answers with no body.
+    func deleteEntry(_ id: String) async throws {
+        let _: Empty = try await call(url("/api/transactions/\(id)"), method: "DELETE")
+    }
+
     func entryForm() async throws -> EntryFormView { try await call(url("/api/views/entry-form")) }
 
     func save(_ form: EntryForm) async throws -> EntrySaved {
         try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
     }
+
+    // MARK: Actions: each returns once the server has saved it; the pages then read the books again.
+
+    private func write<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws {
+        let _: Empty = try await call(url(path), method: method, body: try Api.encoder.encode(body))
+    }
+
+    /// Sets how much a spending category gets in a month (the month's total, not an addition); 0 removes it.
+    func assign(_ categoryId: String, month: String, amount: String) async throws {
+        try await write("/api/budget/categories/\(categoryId)", Assign(month: month + "-01", amount: amount), method: "PUT")
+    }
+
+    func budgetMove(month: String, source: String) async throws -> BudgetMoveView {
+        try await call(url("/api/views/budget-move", ["month": month, "source": source]))
+    }
+
+    func move(month: String, from: String, to: String, amount: String) async throws {
+        try await write("/api/budget/move", Move(month: month + "-01", fromCategory: from, toCategory: to, amount: amount))
+    }
+
+    func accountForm() async throws -> AccountFormView { try await call(url("/api/views/account-form")) }
+    func newAccount(_ body: NewAccount) async throws { try await write("/api/accounts/", body) }
+    func newCategory(_ body: NewCategory) async throws { try await write("/api/categories/", body) }
+
+    func proposalForm(_ id: String) async throws -> ProposalFormView {
+        try await call(url("/api/views/proposal-form", ["proposal_id": id]))
+    }
+
+    func acceptBill(_ body: AcceptBill) async throws { try await write("/api/proposals/accept", body) }
+    func declineBill(_ id: String) async throws { try await write("/api/proposals/decline", DeclineBill(proposalId: id)) }
+
+    /// Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them.
+    func settle(_ contactId: String, _ body: Settle) async throws {
+        try await write("/api/contacts/\(contactId)/settlements", body)
+    }
 }
+
+/// The answer of a call that answers with nothing (204).
+struct Empty: Decodable {}
