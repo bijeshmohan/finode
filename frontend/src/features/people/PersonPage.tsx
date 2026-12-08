@@ -84,7 +84,9 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
       },
     });
   };
-  const owes = !sameAmount(view.receivable, "0") || !sameAmount(view.payable, "0");
+  const owesInside = !sameAmount(view.receivable, "0") || !sameAmount(view.payable, "0");
+  const owesOutside = !sameAmount(view.receivable_outside, "0") || !sameAmount(view.payable_outside, "0");
+  const owes = owesInside || owesOutside;
   const state = view.link.state;
   return (
     <Menu
@@ -103,10 +105,17 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
           Add an opening balance
         </Link>
       )}
-      {!view.archived && owes && (
+      {!view.archived && owesInside && (
         <Link to={`/people/${view.id}/forgive`}>
           <Icon name="check" />
           {!sameAmount(view.receivable, "0") ? `Forgive ${view.name}` : `${view.name} let you off`}
+        </Link>
+      )}
+      {!view.archived && owesOutside && (
+        <Link to={`/people/${view.id}/forgive?outside=1`}>
+          <Icon name="check" />
+          {!sameAmount(view.receivable_outside, "0") ? `Forgive ${view.name}` : `${view.name} let you off`} (outside the
+          budget)
         </Link>
       )}
       {!view.archived && (state === "none" || state === "invited") && (
@@ -203,7 +212,11 @@ export function PersonPage() {
   const settled = sameAmount(view.net, "0");
   const owesYou = positive(view.net);
   const go = `&back=/people/${view.id}`;
-  const owes = !sameAmount(view.receivable, "0") || !sameAmount(view.payable, "0");
+  const owesInside = !sameAmount(view.receivable, "0") || !sameAmount(view.payable, "0");
+  const owesOutside = !sameAmount(view.receivable_outside, "0") || !sameAmount(view.payable_outside, "0");
+  // Who owes whom on one side of the budget's edge, for the hero's line.
+  const sideSays = (net: string, where: string) =>
+    sameAmount(net, "0") ? null : `${positive(net) ? "Owes you" : "You owe"} ${money(net.replace("-", ""))} ${where}`;
   const details = [view.phone, view.email].filter(Boolean).join(" · ");
 
   return (
@@ -242,6 +255,13 @@ export function PersonPage() {
           <p className={look.heroBalance} data-testid="person-figure">
             <Figure value={view.net.replace("-", "")} />
           </p>
+          {owesOutside && (
+            <p className={look.muted} data-testid="person-sides">
+              {[sideSays(view.inside_net, "inside the budget"), sideSays(view.outside_net, "outside the budget")]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
       </header>
 
@@ -250,7 +270,12 @@ export function PersonPage() {
           <Link to={`/transactions/new?mode=split&with=${view.id}${go}`}>Expense</Link>
           <Link to={`/transactions/new?move=lend&with=${view.id}${go}`}>Lend</Link>
           <Link to={`/transactions/new?move=borrow&with=${view.id}${go}`}>Borrow</Link>
-          {owes && <Link to={`/transactions/new?move=settle&with=${view.id}${go}`}>Settle</Link>}
+          {owesInside && <Link to={`/transactions/new?move=settle&with=${view.id}${go}`}>Settle</Link>}
+          {owesOutside && (
+            <Link to={`/transactions/new?move=settle&with=${view.id}&outside=1${go}`}>
+              {owesInside ? "Settle outside" : "Settle"}
+            </Link>
+          )}
         </div>
       )}
 
@@ -287,6 +312,7 @@ export function PersonPage() {
                   <span className={rows.rowSub}>
                     {friendlyDate(o.date, today)}
                     {o.who && ` · ${o.who}`}
+                    {o.outside && " · outside the budget"}
                     {o.settled !== null && ` · ${money(o.settled)} of ${money(o.original)} paid`}
                   </span>
                 </span>
@@ -319,6 +345,7 @@ export function PersonPage() {
                   <span className={rows.rowSub}>
                     {friendlyDate(a.date, today)}
                     {a.sub && ` · ${a.sub}`}
+                    {a.outside && " · outside the budget"}
                   </span>
                 </span>
                 <span className={rows.amount}>

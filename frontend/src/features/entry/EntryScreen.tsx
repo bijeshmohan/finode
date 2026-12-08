@@ -13,7 +13,7 @@ import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import look from "../../components/Page.module.css";
 import { DateChip } from "../../components/lines/DateChip";
-import type { Kind } from "../../components/lines/kinds";
+import { type Kind, withPerson } from "../../components/lines/kinds";
 import { Lines, linesBody, type LinesState, useLines } from "../../components/lines/Lines";
 import { datesFrom, type RowState, startRows } from "../../components/lines/rows";
 import { type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
@@ -69,6 +69,7 @@ export function startState(form: EntryFormView, grouping: Parameters<typeof grou
     mode: form.mode,
     expenseShare: startExpense(form.expense_share, grouping),
     incomeShare: startIncome(form.income_share, grouping),
+    outside: form.outside,
   };
 }
 
@@ -102,7 +103,14 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
   const [state, update] = useLines<EntryState>(() => startState(form, grouping));
   const [problem, setProblem] = useState<string | null>(null);
   const groups = form.groups;
-  const note = noteForPeople(state, groups, grouping);
+  const person =
+    state.kind === "transfer" &&
+    withPerson(
+      [...state.credit, ...state.debit].map((r) => r.choice),
+      groups,
+    );
+  const outside = person && (state.outside ?? false);
+  const note = outside ? "" : noteForPeople(state, groups, grouping);
   const editing = transactionId !== undefined;
   const leave = () => void navigate(back ? safeNext(back) : "/transactions", { replace: true });
 
@@ -156,6 +164,7 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
         related_id: state.related?.id ?? null,
         payee_contact: null,
         rows: [],
+        outside: false,
         total: amount,
         share: shareOf(state),
       };
@@ -181,6 +190,7 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
       related_id: state.related?.id ?? null,
       payee_contact: state.payeePerson?.id ?? null,
       rows: lines.rows,
+      outside,
     };
     submit(body, {
       onSuccess: (saved) => {
@@ -249,6 +259,38 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
               }}
             />
           </div>
+
+          {person && (
+            <>
+              <div className={styles2.seg} role="radiogroup" aria-label="Inside or outside the budget">
+                {([false, true] as const).map((o) => (
+                  <label key={String(o)}>
+                    <input
+                      type="radio"
+                      name="outside"
+                      checked={(state.outside ?? false) === o}
+                      onChange={() => {
+                        // The category a crossing row says goes with the side it was chosen for.
+                        update((now) => ({
+                          ...now,
+                          outside: o,
+                          credit: now.credit.map((r) => ({ ...r, category: null })),
+                          debit: now.debit.map((r) => ({ ...r, category: null })),
+                        }));
+                      }}
+                    />
+                    <span>{o ? "Outside the budget" : "Inside the budget"}</span>
+                  </label>
+                ))}
+              </div>
+              {outside && (
+                <p className={styles.personNote} data-testid="outside-note">
+                  A large loan kept out of the budget: it does not count in Ready to assign. Money from or into a Cash
+                  or Credit account says what it was for.
+                </p>
+              )}
+            </>
+          )}
 
           {shareable(state.kind) && (
             <div className={styles2.seg} role="radiogroup" aria-label="How it is recorded">

@@ -67,7 +67,7 @@ describe("adding a person", () => {
       phone: null,
       email: null,
       notes: null,
-      opening: { direction: "payable", amount: "250.00", date: "2026-01-05", description: null },
+      opening: { direction: "payable", amount: "250.00", date: "2026-01-05", description: null, outside: false },
     });
   });
 

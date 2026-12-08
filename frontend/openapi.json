@@ -990,6 +990,11 @@
             "title": "Direction",
             "type": "string"
           },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
+          },
           "purpose": {
             "enum": [
               "loan",
@@ -1037,6 +1042,11 @@
           },
           "income": {
             "title": "Income",
+            "type": "boolean"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
             "type": "boolean"
           },
           "sub": {
@@ -3473,6 +3483,16 @@
             "title": "Payable Account Id",
             "type": "string"
           },
+          "payable_outside": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Payable Outside",
+            "type": "string"
+          },
+          "payable_outside_account_id": {
+            "format": "uuid",
+            "title": "Payable Outside Account Id",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -3494,6 +3514,16 @@
             "format": "uuid",
             "title": "Receivable Account Id",
             "type": "string"
+          },
+          "receivable_outside": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Receivable Outside",
+            "type": "string"
+          },
+          "receivable_outside_account_id": {
+            "format": "uuid",
+            "title": "Receivable Outside Account Id",
+            "type": "string"
           }
         },
         "required": [
@@ -3503,8 +3533,12 @@
           "archived_at",
           "receivable_account_id",
           "payable_account_id",
+          "receivable_outside_account_id",
+          "payable_outside_account_id",
           "receivable",
           "payable",
+          "receivable_outside",
+          "payable_outside",
           "net",
           "last_activity"
         ],
@@ -3827,6 +3861,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
+          },
           "payee": {
             "anyOf": [
               {
@@ -3980,6 +4019,11 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           },
           "payee": {
             "title": "Payee",
@@ -4533,9 +4577,16 @@
             "title": "Amount"
           },
           "category_id": {
-            "format": "uuid",
-            "title": "Category Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
           },
           "date": {
             "format": "date",
@@ -4561,12 +4612,16 @@
             ],
             "title": "Direction",
             "type": "string"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           }
         },
         "required": [
           "direction",
-          "amount",
-          "category_id"
+          "amount"
         ],
         "title": "ForgiveCreate",
         "type": "object"
@@ -4600,6 +4655,11 @@
               }
             ],
             "title": "Direction"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           },
           "owed": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5716,6 +5776,11 @@
             "title": "Original Amount",
             "type": "string"
           },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
+          },
           "outstanding_amount": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Outstanding Amount",
@@ -5784,6 +5849,11 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Original",
             "type": "string"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           },
           "outstanding": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5875,6 +5945,11 @@
             ],
             "title": "Direction",
             "type": "string"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5978,6 +6053,11 @@
           },
           "editing": {
             "title": "Editing",
+            "type": "boolean"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
             "type": "boolean"
           },
           "paid": {
@@ -6537,6 +6617,12 @@
             "title": "Id",
             "type": "string"
           },
+          "inside_net": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Inside Net",
+            "type": "string"
+          },
           "link": {
             "$ref": "#/components/schemas/LinkStatus"
           },
@@ -6571,9 +6657,21 @@
             "title": "Open",
             "type": "array"
           },
+          "outside_net": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outside Net",
+            "type": "string"
+          },
           "payable": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Payable",
+            "type": "string"
+          },
+          "payable_outside": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Payable Outside",
             "type": "string"
           },
           "phone": {
@@ -6590,6 +6688,12 @@
           "receivable": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Receivable",
+            "type": "string"
+          },
+          "receivable_outside": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Receivable Outside",
             "type": "string"
           },
           "waiting": {
@@ -8602,6 +8706,18 @@
             ],
             "title": "Amount"
           },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -8655,6 +8771,11 @@
               }
             ],
             "title": "Excess Category Id"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           }
         },
         "required": [
@@ -8825,6 +8946,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10753,6 +10879,11 @@
             "title": "Direction",
             "type": "string"
           },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
+          },
           "purpose": {
             "enum": [
               "loan",
@@ -10837,6 +10968,11 @@
               }
             ],
             "title": "Obligation Id"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
           },
           "purpose": {
             "anyOf": [
@@ -13301,7 +13437,7 @@
     },
     "/api/contacts/": {
       "get": {
-        "description": "Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the two\nledger accounts behind it (Assets:Contacts:X: they owe you, Liabilities:Contacts:X: you owe them), what each holds, and the day of the\nlatest thing done with them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you\n(`receivable`) or whom you owe (`payable`).",
+        "description": "Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the ledger\naccounts behind it, inside the budget (Assets:Contacts:X:Inside: they owe you, Liabilities:Contacts:X:Inside: you\nowe them) and outside it (the two `Outside` accounts), what each holds, and the day of the latest thing done with\nthem. `q` looks in name, email, phone and notes; `owing` keeps those who owe you\n(`receivable`) or whom you owe (`payable`).",
         "operationId": "list_contacts_api_contacts__get",
         "parameters": [
           {
@@ -18693,7 +18829,7 @@
     },
     "/api/views/entry-form": {
       "get": {
-        "description": "Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a\n`category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person, or\nwith `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their\nbalances and budget flags, the people, the categories, and where a new account or category can go.",
+        "description": "Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a\n`category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,\ninside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their\nbalances and budget flags, the people, the categories, and where a new account or category can go.",
         "operationId": "entry_form_api_views_entry_form_get",
         "parameters": [
           {
@@ -18843,6 +18979,16 @@
               "default": "",
               "title": "Mode",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Outside",
+              "type": "boolean"
             }
           }
         ],
@@ -19200,7 +19346,7 @@
     },
     "/api/views/people/{contact_id}/forgive": {
       "get": {
-        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning\nones when they let you off what you owe. 404 for a person who is not the caller's.",
+        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning\nones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.\n404 for a person who is not the caller's.",
         "operationId": "forgive_form_view_api_views_people__contact_id__forgive_get",
         "parameters": [
           {
@@ -19211,6 +19357,16 @@
               "format": "uuid",
               "title": "Contact Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Outside",
+              "type": "boolean"
             }
           }
         ],

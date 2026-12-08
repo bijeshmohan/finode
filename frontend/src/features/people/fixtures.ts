@@ -42,6 +42,10 @@ export function person(over: Partial<PersonView> = {}): PersonView {
     archived: false,
     receivable: "400.00",
     payable: "0.00",
+    receivable_outside: "0.00",
+    payable_outside: "0.00",
+    inside_net: "400.00",
+    outside_net: "0.00",
     net: "400.00",
     open: [
       {
@@ -53,6 +57,7 @@ export function person(over: Partial<PersonView> = {}): PersonView {
         original: "500.00",
         outstanding: "400.00",
         receivable: true,
+        outside: false,
       },
     ],
     activity: [
@@ -63,6 +68,7 @@ export function person(over: Partial<PersonView> = {}): PersonView {
         sub: null,
         amount: "100.00",
         income: true,
+        outside: false,
       },
       {
         transaction_id: ids.loan,
@@ -71,6 +77,7 @@ export function person(over: Partial<PersonView> = {}): PersonView {
         sub: "Rent help",
         amount: "500.00",
         income: false,
+        outside: false,
       },
     ],
     more_activity: 0,

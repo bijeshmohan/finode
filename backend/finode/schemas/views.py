@@ -705,6 +705,9 @@ class PersonView(BaseModel):
     # The same outside the budget (a large loan).
     receivable_outside: Decimal = Decimal(0)
     payable_outside: Decimal = Decimal(0)
+    # Each side on its own (above zero they owe you), for the hero's line when anything is owed outside the budget.
+    inside_net: Decimal = Decimal(0)
+    outside_net: Decimal = Decimal(0)
     net: Decimal
     open: list[OpenRowRead]
     activity: list[ActivityRowRead]

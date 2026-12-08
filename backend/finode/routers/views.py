@@ -947,6 +947,8 @@ def person_view(
         payable=p.payable,
         receivable_outside=p.receivable_outside,
         payable_outside=p.payable_outside,
+        inside_net=p.receivable - p.payable,
+        outside_net=p.receivable_outside - p.payable_outside,
         net=p.net,
         open=[
             OpenRowRead(

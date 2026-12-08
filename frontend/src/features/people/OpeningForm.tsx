@@ -37,6 +37,7 @@ function FormBody({
   const [amount, setAmount] = useState(view.amount ? groupAmount(view.amount, grouping) : "");
   const [since, setSince] = useState(view.date);
   const [note, setNote] = useState(view.description);
+  const [outside, setOutside] = useState(view.outside);
   const [problem, setProblem] = useState<string | null>(null);
   const back = `/people/${contactId}`;
   const name = view.person_name;
@@ -60,7 +61,7 @@ function FormBody({
     const description = note.trim() ? note.trim() : null;
     if (!view.editing) {
       add.mutate(
-        { direction, amount: typed, date: since, description },
+        { direction, amount: typed, date: since, description, outside },
         { onSuccess: done("Opening balance added"), onError: failed },
       );
       return;
@@ -95,8 +96,10 @@ function FormBody({
         )
       ) : (
         <p className={styles.lead}>
-          What {name} already owed before you started with finode. None of your accounts move; it counts in Ready to
-          assign.
+          What {name} already owed before you started with finode. None of your accounts move;{" "}
+          {outside
+            ? "outside the budget it does not count in Ready to assign (a large loan)."
+            : "it counts in Ready to assign."}
         </p>
       )}
       <form
@@ -107,6 +110,25 @@ function FormBody({
           submit();
         }}
       >
+        {view.editing ? (
+          view.outside && <p className={styles.hint}>Outside the budget.</p>
+        ) : (
+          <div className={form.seg} role="radiogroup" aria-label="Inside or outside the budget">
+            {([false, true] as const).map((o) => (
+              <label key={String(o)}>
+                <input
+                  type="radio"
+                  name="opening_outside"
+                  checked={outside === o}
+                  onChange={() => {
+                    setOutside(o);
+                  }}
+                />
+                <span>{o ? "Outside the budget" : "Inside the budget"}</span>
+              </label>
+            ))}
+          </div>
+        )}
         <OpeningFields
           choices={view.paid ? null : [`${name} owes you`, `You owe ${name}`]}
           direction={direction}
