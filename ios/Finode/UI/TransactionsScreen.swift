@@ -5,6 +5,8 @@ struct TransactionsScreen: View {
     let api: Api
     let books: Books
     let changes: Int
+    /// Only the entries carrying this tag (from the Tags page).
+    var tag: String? = nil
     @State private var month = ""
     @State private var load: Load<(rows: [TransactionRow], total: Int)> = .loading
     @State private var attempt = 0
@@ -22,7 +24,7 @@ struct TransactionsScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
-        .navigationTitle("Transactions")
+        .navigationTitle(tag.map { "#\($0)" } ?? "Transactions")
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -38,7 +40,7 @@ struct TransactionsScreen: View {
         .task(id: "\(current)-\(changes)-\(attempt)") {
             load = .loading
             do {
-                let view = try await api.transactions(month: current)
+                let view = try await api.transactions(month: current, tag: tag)
                 load = .loaded((view.rows, view.total))
             } catch {
                 load = .failed(error.localizedDescription)
@@ -95,7 +97,7 @@ struct TransactionsScreen: View {
         loadingMore = true
         Task {
             do {
-                let next = try await api.transactions(month: current, offset: rows.count)
+                let next = try await api.transactions(month: current, offset: rows.count, tag: tag)
                 load = .loaded((rows + next.rows, next.total))
             } catch {
                 load = .failed(error.localizedDescription)

@@ -45,13 +45,14 @@ actor Api {
         return components.url!
     }
 
-    private func request(_ url: URL, method: String = "GET", body: Data? = nil, bearer: String? = nil) -> URLRequest {
+    private func request(_ url: URL, method: String = "GET", body: Data? = nil, bearer: String? = nil,
+                         contentType: String = "application/json") -> URLRequest {
         var r = URLRequest(url: url, timeoutInterval: 30)
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             r.httpBody = body
-            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
         if let bearer { r.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         return r
@@ -105,20 +106,26 @@ actor Api {
     }
 
     /// A signed-in call, renewed once on a 401; signed out when renewing fails.
-    private func call<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil) async throws -> T {
+    /// A signed-in call's answer as it came, renewed once on a 401; signed out when renewing fails.
+    private func fetch(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> Data {
         guard let access = tokens.load()?.accessToken else {
             signedOut()
             throw ApiError(message: "Please sign in again.", status: 401)
         }
-        var (data, status) = try await send(request(url, method: method, body: body, bearer: access))
+        var (data, status) = try await send(request(url, method: method, body: body, bearer: access, contentType: contentType))
         if status == 401 {
             guard let renewed = await renew(after: access) else {
                 signedOut()
                 throw ApiError(message: "Your session has ended. Please sign in again.", status: 401)
             }
-            (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken))
+            (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken, contentType: contentType))
         }
         guard (200..<300).contains(status) else { throw refusal(data, status) }
+        return data
+    }
+
+    private func call<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> T {
+        let data = try await fetch(url, method: method, body: body, contentType: contentType)
         if T.self == Empty.self, data.isEmpty { return Empty() as! T }
         do {
             return try Api.decoder.decode(T.self, from: data)
@@ -141,7 +148,7 @@ actor Api {
     func options() async -> AuthOptions {
         guard let (data, status) = try? await send(request(url("/api/auth/options"))), status == 200,
               let options = try? Api.decoder.decode(AuthOptions.self, from: data)
-        else { return AuthOptions(signupEnabled: false, testNotice: false) }
+        else { return AuthOptions(signupEnabled: false, resetEnabled: false, testNotice: false) }
         return options
     }
 
@@ -164,8 +171,8 @@ actor Api {
     func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
     func home(month: String? = nil) async throws -> HomeView { try await call(url("/api/views/home", ["month": month])) }
 
-    func transactions(month: String? = nil, offset: Int = 0) async throws -> TransactionsView {
-        try await call(url("/api/views/transactions", ["month": month, "offset": String(offset)]))
+    func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil) async throws -> TransactionsView {
+        try await call(url("/api/views/transactions", ["month": month, "offset": String(offset), "tag": tag]))
     }
 
     func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
@@ -247,6 +254,53 @@ actor Api {
     /// Deletes a rule; what it already recorded stays.
     func deleteRule(_ id: String) async throws {
         let _: Empty = try await call(url("/api/recurring/\(id)"), method: "DELETE")
+    }
+
+    // MARK: Settings
+
+    /// A page of finode on the web (the same address as the API), for what the app leaves to the web.
+    nonisolated func web(_ path: String) -> URL { base.appendingPathComponent(path) }
+
+    func updateProfile(_ change: ProfileUpdate) async throws -> ProfileRead {
+        try await call(url("/api/profile/"), method: "PATCH", body: try Api.encoder.encode(change))
+    }
+
+    func currencies() async throws -> [CurrencyRead] { try await call(url("/api/profile/currencies")) }
+
+    /// A file to download (export, backup), as the server sends it.
+    func download(_ path: String, _ query: [String: String?] = [:]) async throws -> Data { try await fetch(url(path, query)) }
+
+    /// Sends a file to import or restore as a form upload: `dryRun` only says what it would do.
+    private func upload<T: Decodable>(_ path: String, name: String, file: Data, dryRun: Bool) async throws -> T {
+        let boundary = "finode-\(UUID().uuidString)"
+        var body = Data()
+        body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
+        body.append(file)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        return try await call(url(path, ["dry_run": dryRun ? "true" : "false"]), method: "POST", body: body,
+                              contentType: "multipart/form-data; boundary=\(boundary)")
+    }
+
+    func importFile(name: String, file: Data, dryRun: Bool) async throws -> ImportSummary {
+        try await upload("/api/import", name: name, file: file, dryRun: dryRun)
+    }
+
+    func restoreFile(name: String, file: Data, dryRun: Bool) async throws -> RestoreSummary {
+        try await upload("/api/restore", name: name, file: file, dryRun: dryRun)
+    }
+
+    // MARK: Tags
+
+    func tags() async throws -> [TagRead] { try await call(url("/api/tags/")) }
+
+    /// Renames a tag; naming another of your tags merges the two.
+    func renameTag(_ name: String, to: String) async throws {
+        let _: Empty = try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
+    }
+
+    func deleteTag(_ name: String) async throws {
+        let _: Empty = try await call(url("/api/tags/\(name)"), method: "DELETE")
     }
 
     /// Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them.

@@ -14,7 +14,28 @@ struct SignInBody: Encodable { let email: String; let password: String }
 struct RefreshBody: Encodable { let refreshToken: String }
 
 struct SessionRead: Decodable { let email: String?; let today: String }
-struct ProfileRead: Decodable { let defaultCurrency: String?; let firstName: String? }
+struct ProfileRead: Decodable {
+    let defaultCurrency: String?
+    let firstName: String?
+    var lastName: String? = nil
+    var accountTypeOrder: [String] = []
+}
+
+/// A change to the profile: only what is set is sent (a blank name clears it).
+struct ProfileUpdate: Encodable {
+    var firstName: String? = nil
+    var lastName: String? = nil
+    var defaultCurrency: String? = nil
+    var accountTypeOrder: [String]? = nil
+}
+
+struct CurrencyRead: Decodable, Identifiable {
+    let code: String
+    let name: String
+    let decimals: Int
+    var symbol: String? = nil
+    var id: String { code }
+}
 
 struct Glance: Decodable {
     let hasBudget: Bool
@@ -419,7 +440,11 @@ struct Settle: Encodable { let direction: String; let amount: String; let accoun
 
 // MARK: - Sign-up
 
-struct AuthOptions: Decodable { let signupEnabled: Bool; let testNotice: Bool }
+struct AuthOptions: Decodable {
+    let signupEnabled: Bool
+    var resetEnabled: Bool = false
+    let testNotice: Bool
+}
 
 struct SignUpBody: Encodable {
     let email: String
@@ -463,3 +488,37 @@ struct RecurringForm: Encodable {
 
 /// The body of a call that sends nothing (`{}`).
 struct NoBody: Encodable {}
+
+// MARK: Tags
+
+struct TagRead: Decodable, Identifiable {
+    let tag: String
+    let uses: Int
+    let lastUsed: String
+    var id: String { tag }
+}
+
+struct TagRename: Encodable { let name: String }
+
+// MARK: Import and restore: what a file would do (dry run) or did; errors mean nothing is saved
+
+struct ImportSummary: Decodable {
+    var errors: [String] = []
+    var warnings: [String] = []
+    var newAccounts: [String] = []
+    var newCategories: [String] = []
+    var transactions = 0
+    var dateFrom: String? = nil
+    var dateTo: String? = nil
+}
+
+struct RestoreSummary: Decodable {
+    var errors: [String] = []
+    var accounts = 0
+    var categories = 0
+    var contacts = 0
+    var transactions = 0
+    var recurring = 0
+    var tags = 0
+    var dateFrom: String? = nil
+}

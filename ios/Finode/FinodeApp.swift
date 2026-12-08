@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
 struct FinodeApp: App {
     @StateObject private var model = AppModel()
     @StateObject private var lock = AppLock()
+    @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -37,6 +38,7 @@ struct FinodeApp: App {
                 }
             }
             .tint(Tokens.text)
+            .preferredColorScheme(appearance.scheme)
             .onChange(of: phase) { _, now in
                 switch now {
                 case .background: lock.leaving()

@@ -1,0 +1,374 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The four account types by their stored keys, as the person sees them.
+let typeLabels: [String: String] = [
+    "assets.cash": "Cash", "liabilities.cards": "Credit", "assets.investment": "Reserve", "liabilities.loan": "Loan",
+]
+let defaultTypeOrder = ["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
+
+/// The look chosen in Settings, kept on this phone (as the web keeps it per browser): automatic follows the phone.
+enum Appearance: String, CaseIterable, Identifiable {
+    case auto, light, dark
+    var id: String { rawValue }
+    var label: String { self == .auto ? "Automatic" : rawValue.capitalized }
+    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
+}
+
+/// A file ready for the share sheet.
+private struct Outgoing: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// A file chosen to import or restore, with what the server says it would do.
+private struct Incoming: Identifiable {
+    let restore: Bool
+    let name: String
+    let data: Data
+    let summary: [String]
+    let errors: [String]
+    var id: String { name }
+}
+
+/// Settings, as on the web: the person (name), preferences (currency, look, order of account types), recurring and
+/// tags, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
+/// delete my account), which opens in the browser.
+struct SettingsScreen: View {
+    let api: Api
+    let books: Books
+    let who: Who
+    let changed: () -> Void
+    @AppStorage("appLock") private var lockOn = false
+    @AppStorage("appearance") private var appearance = Appearance.auto
+    @Environment(\.reloadProfile) private var reloadProfile
+    @Environment(\.openURL) private var openURL
+    @State private var reread = 0
+    @State private var outgoing: Outgoing?
+    @State private var incoming: Incoming?
+    @State private var choosing = false
+    @State private var restoring = false
+    @State private var problem: String?
+    @State private var busy = false
+
+    var body: some View {
+        Loaded(key: "\(reread)", load: { try await api.profile() }) { (p: ProfileRead) in
+            List {
+                Section("You") {
+                    NavigationLink {
+                        NameForm(api: api, profile: p) { saved("Name saved") }
+                    } label: {
+                        LabeledContent("Name", value: [p.firstName, p.lastName].compactMap { $0 }.joined(separator: " "))
+                    }
+                    LabeledContent("Signed in as", value: who.email ?? "")
+                }
+                Section {
+                    NavigationLink {
+                        CurrencyList(api: api, current: p.defaultCurrency) { saved("Currency changed") }
+                    } label: {
+                        LabeledContent("Currency", value: p.defaultCurrency ?? "")
+                    }
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                    }
+                    NavigationLink("Order of account types") {
+                        TypeOrderList(api: api, start: p.accountTypeOrder.isEmpty ? defaultTypeOrder : p.accountTypeOrder) {
+                            saved("Order saved")
+                        }
+                    }
+                } header: {
+                    Text("Preferences")
+                } footer: {
+                    Text("Changing the currency relabels every amount; nothing is converted.")
+                }
+                Section {
+                    NavigationLink(value: Page.recurring) { Label("Recurring", systemImage: "repeat") }
+                    NavigationLink(value: Page.tags) { Label("Tags", systemImage: "number") }
+                }
+                if AppLock.available {
+                    Section {
+                        Toggle("Lock finode", isOn: $lockOn)
+                    } footer: {
+                        Text("Ask for \(AppLock.method) when finode opens, and when you come back after a minute away.")
+                    }
+                }
+                Section {
+                    Button("Export as CSV", systemImage: "tablecells") { share("/api/export", ["format": "csv"], "finode-\(books.today).csv") }
+                    Button("Export as a ledger file", systemImage: "doc.text") {
+                        share("/api/export", ["format": "ledger"], "finode-\(books.today).ledger")
+                    }
+                    Button("Back up everything", systemImage: "externaldrive") { share("/api/backup", [:], "finode-backup-\(books.today).json") }
+                    Button("Import a file", systemImage: "square.and.arrow.down") { restoring = false; choosing = true }
+                    Button("Restore a backup", systemImage: "arrow.counterclockwise") { restoring = true; choosing = true }
+                } header: {
+                    Text("Your data")
+                } footer: {
+                    Text(problem ?? "Import and restore need empty books. Sharing a file sends it where you choose.")
+                        .foregroundStyle(problem == nil ? Tokens.muted : Tokens.danger)
+                }
+                .disabled(busy)
+                Section {
+                    Button("AI assistants", systemImage: "sparkles") { openURL(api.web("/profile/assistants")) }
+                    Button("Erase or delete your account", systemImage: "trash", role: .destructive) { openURL(api.web("/profile/data")) }
+                } header: {
+                    Text("On the web")
+                } footer: {
+                    Text("These open finode in your browser, where you are asked to sign in.")
+                }
+                Section {
+                    Button("Sign out", role: .destructive) { Task { await api.signOut() } }
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
+        .sheet(item: $outgoing) { file in ShareSheet(items: [file.url]) }
+        .sheet(item: $incoming) { file in
+            IncomingSheet(api: api, file: file) { message in
+                incoming = nil
+                saved(message)
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { result in
+            if case .success(let url) = result { check(url, restore: restoring) }
+        }
+    }
+
+    private func saved(_ message: String) {
+        reread += 1
+        reloadProfile.run()
+        changed()
+    }
+
+    private func share(_ path: String, _ query: [String: String?], _ name: String) {
+        busy = true
+        problem = nil
+        Task {
+            do {
+                let data = try await api.download(path, query)
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+                try data.write(to: url)
+                outgoing = Outgoing(url: url)
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    /// Reads the chosen file and asks the server what importing or restoring it would do.
+    private func check(_ url: URL, restore: Bool) {
+        busy = true
+        problem = nil
+        Task {
+            do {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                let name = url.lastPathComponent
+                if restore {
+                    let s = try await api.restoreFile(name: name, file: data, dryRun: true)
+                    incoming = Incoming(restore: true, name: name, data: data, summary: [
+                        "\(s.accounts) accounts, \(s.categories) categories, \(s.contacts) people",
+                        "\(s.transactions) entries, \(s.recurring) recurring, \(s.tags) tags" + (s.dateFrom.map { ", from \($0)" } ?? ""),
+                    ], errors: s.errors)
+                } else {
+                    let s = try await api.importFile(name: name, file: data, dryRun: true)
+                    var lines = ["\(s.transactions) entries" + (s.dateFrom != nil && s.dateTo != nil ? ", \(s.dateFrom!) to \(s.dateTo!)" : "")]
+                    if !s.newAccounts.isEmpty { lines.append("New accounts: " + s.newAccounts.joined(separator: ", ")) }
+                    if !s.newCategories.isEmpty { lines.append("New categories: " + s.newCategories.joined(separator: ", ")) }
+                    incoming = Incoming(restore: false, name: name, data: data, summary: lines + s.warnings, errors: s.errors)
+                }
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+}
+
+private struct NameForm: View {
+    let api: Api
+    let saved: () -> Void
+    @State private var first: String
+    @State private var last: String
+    @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
+
+    init(api: Api, profile: ProfileRead, saved: @escaping () -> Void) {
+        self.api = api
+        self.saved = saved
+        _first = State(initialValue: profile.firstName ?? "")
+        _last = State(initialValue: profile.lastName ?? "")
+    }
+
+    var body: some View {
+        Form {
+            TextField("First name", text: $first).textContentType(.givenName)
+            TextField("Last name", text: $last).textContentType(.familyName)
+            if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+            Button("Save") {
+                Task {
+                    do {
+                        _ = try await api.updateProfile(ProfileUpdate(
+                            firstName: String(first.trimmingCharacters(in: .whitespaces).prefix(40)),
+                            lastName: String(last.trimmingCharacters(in: .whitespaces).prefix(40))))
+                        saved()
+                        dismiss()
+                    } catch {
+                        problem = error.localizedDescription
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle("Your name")
+    }
+}
+
+private struct CurrencyList: View {
+    let api: Api
+    let current: String?
+    let saved: () -> Void
+    @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Loaded(key: "currencies", load: { try await api.currencies() }) { (list: [CurrencyRead]) in
+            List {
+                if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                ForEach(list) { c in
+                    Button {
+                        guard c.code != current else { return }
+                        Task {
+                            do {
+                                _ = try await api.updateProfile(ProfileUpdate(defaultCurrency: c.code))
+                                saved()
+                                dismiss()
+                            } catch {
+                                problem = error.localizedDescription
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Text("\(c.code) · \(c.name)").foregroundStyle(Tokens.text)
+                            Spacer()
+                            if c.code == current { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Currency")
+    }
+}
+
+/// The four types in the person's order, dragged into place; each move is saved at once, as on the web.
+private struct TypeOrderList: View {
+    let api: Api
+    let saved: () -> Void
+    @State private var order: [String]
+    @State private var problem: String?
+
+    init(api: Api, start: [String], saved: @escaping () -> Void) {
+        self.api = api
+        self.saved = saved
+        _order = State(initialValue: start)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(order, id: \.self) { key in
+                    HStack(spacing: 12) {
+                        IconTile(name: key)
+                        Text(typeLabels[key] ?? key)
+                    }
+                }
+                .onMove { from, to in
+                    let before = order
+                    order.move(fromOffsets: from, toOffset: to)
+                    let next = order
+                    Task {
+                        do {
+                            _ = try await api.updateProfile(ProfileUpdate(accountTypeOrder: next))
+                            problem = nil
+                            saved()
+                        } catch {
+                            order = before
+                            problem = error.localizedDescription
+                        }
+                    }
+                }
+            } footer: {
+                Text(problem ?? "Accounts and the pickers list the types in this order.")
+                    .foregroundStyle(problem == nil ? Tokens.muted : Tokens.danger)
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("Order of account types")
+    }
+}
+
+/// What an import or a restore would do, then the go-ahead; errors mean nothing can be saved.
+private struct IncomingSheet: View {
+    let api: Api
+    let file: Incoming
+    let saved: (String) -> Void
+    @State private var busy = false
+    @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if file.errors.isEmpty {
+                    Section { ForEach(file.summary, id: \.self) { Text($0) } }
+                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                    Button(busy ? "Saving…" : file.restore ? "Restore" : "Import") { go() }
+                        .disabled(busy)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Section("This file can't be \(file.restore ? "restored" : "imported")") {
+                        ForEach(file.errors, id: \.self) { Text($0).foregroundStyle(Tokens.danger) }
+                    }
+                }
+            }
+            .navigationTitle(file.restore ? "Restore" : "Import")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+
+    private func go() {
+        busy = true
+        Task {
+            do {
+                if file.restore {
+                    let s = try await api.restoreFile(name: file.name, file: file.data, dryRun: false)
+                    if let first = s.errors.first { throw ApiError(message: first) }
+                    saved("Restored \(s.transactions) entries")
+                } else {
+                    let s = try await api.importFile(name: file.name, file: file.data, dryRun: false)
+                    if let first = s.errors.first { throw ApiError(message: first) }
+                    saved("Imported \(s.transactions) entries")
+                }
+            } catch {
+                problem = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+}
+
+/// The system share sheet (Files, Drive, Mail…) for a file finode wrote.
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
