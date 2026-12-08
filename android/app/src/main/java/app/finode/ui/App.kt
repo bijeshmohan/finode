@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.lock.AppLock
 import app.finode.money.groupingFor
 import kotlinx.coroutines.launch
 
@@ -46,6 +47,11 @@ fun App(api: Api) {
     val signedIn by api.signedIn.collectAsState()
     if (!signedIn) {
         SignInScreen(api)
+        return
+    }
+    val locked by AppLock.locked.collectAsState()
+    if (locked) {
+        LockScreen()
         return
     }
     var books by remember { mutableStateOf<Books?>(null) }

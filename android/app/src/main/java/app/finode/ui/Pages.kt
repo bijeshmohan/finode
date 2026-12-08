@@ -1,5 +1,8 @@
 package app.finode.ui
 
+import app.finode.lock.AppLock
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -254,6 +257,7 @@ fun SettingsScreen(books: Books, email: String?, modifier: Modifier, onBack: () 
             SettingRow("user", "Signed in as", email ?: "", first = true, last = false)
             SettingRow("tag", "Currency", books.currency ?: "", first = false, last = true)
         }
+        LockSetting()
         Text(
             "Your other settings, import, export and backup are in finode on the web.",
             color = t.muted,
@@ -289,5 +293,37 @@ fun SettingRow(icon: String, label: String, value: String, first: Boolean, last:
         IconTile(icon)
         Text(label, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Text(value, color = t.muted, fontSize = 15.sp)
+    }
+}
+
+/** The app lock's switch: shown only where the phone has a fingerprint, face or screen lock to ask for. */
+@Composable
+private fun LockSetting() {
+    val t = LocalTokens.current
+    val context = LocalContext.current
+    if (!AppLock.available(context)) return
+    var on by remember { mutableStateOf(AppLock.enabled(context)) }
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(t.surface)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        IconTile("key")
+        Column(Modifier.weight(1f)) {
+            Text("Lock finode", color = t.text, fontSize = 16.sp)
+            Text("Ask for your fingerprint, face or screen lock when finode opens", color = t.muted, fontSize = 13.sp)
+        }
+        Switch(
+            checked = on,
+            onCheckedChange = {
+                on = it
+                AppLock.setEnabled(context, it)
+            },
+        )
     }
 }
