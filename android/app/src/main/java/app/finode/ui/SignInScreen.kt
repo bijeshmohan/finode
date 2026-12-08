@@ -1,5 +1,8 @@
 package app.finode.ui
 
+import androidx.compose.ui.platform.LocalContext
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -187,6 +190,14 @@ fun SignInScreen(api: Api) {
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (signingUp) "I have an account: sign in" else "New here? Create an account") }
+        }
+        // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
+        if (options.resetEnabled && !signingUp) {
+            val context = LocalContext.current
+            TextButton(
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web("/forgot")))) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Forgotten your password?") }
         }
     }
 }

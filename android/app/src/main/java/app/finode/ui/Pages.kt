@@ -247,32 +247,6 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
 
 // ---------------------------------------------------------------- Settings
 
-/** Settings: who is signed in, and signing out. The rest of the settings are on the web for now. */
-@Composable
-fun SettingsScreen(books: Books, email: String?, modifier: Modifier, open: Open, onBack: () -> Unit, onSignOut: () -> Unit) {
-    val t = LocalTokens.current
-    Column(modifier.fillMaxSize()) {
-        PageTitle("Settings", onBack = onBack)
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingRow("user", "Signed in as", email ?: "", first = true, last = false)
-            SettingRow("tag", "Currency", books.currency ?: "", first = false, last = true)
-        }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            SettingRow("repeat", "Recurring", "Entries that repeat", first = true, last = true) { open("recurring") }
-        }
-        LockSetting()
-        Text(
-            "Your other settings, import, export and backup are in finode on the web.",
-            color = t.muted,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(16.dp),
-        )
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.padding(16.dp)) { ConnectedButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
 /** A row of an expressive segmented list: the group's ends round, the rows between tight. */
 @Composable
 fun SettingRow(icon: String, label: String, value: String, first: Boolean, last: Boolean, onClick: (() -> Unit)? = null) {
@@ -301,7 +275,7 @@ fun SettingRow(icon: String, label: String, value: String, first: Boolean, last:
 
 /** The app lock's switch: shown only where the phone has a fingerprint, face or screen lock to ask for. */
 @Composable
-private fun LockSetting() {
+internal fun LockSetting() {
     val t = LocalTokens.current
     val context = LocalContext.current
     if (!AppLock.available(context)) return

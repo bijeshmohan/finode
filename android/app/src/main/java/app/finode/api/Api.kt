@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,6 +18,7 @@ import okhttp3.Authenticator
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -183,10 +185,10 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     suspend fun home(month: String? = null): HomeView = get("/api/views/home", HomeView.serializer(), mapOf("month" to month))
 
-    suspend fun transactions(month: String? = null, offset: Int = 0): TransactionsView = get(
+    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null): TransactionsView = get(
         "/api/views/transactions",
         TransactionsView.serializer(),
-        mapOf("month" to month, "offset" to offset.toString()),
+        mapOf("month" to month, "offset" to offset.toString(), "tag" to tag),
     )
 
     suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
@@ -289,4 +291,58 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     /** Deletes a rule; what it already recorded stays. */
     suspend fun deleteRule(id: String) = send(Request.Builder().url(url("/api/recurring/$id")).delete().build())
+
+    // ---- settings
+
+    /** A page of finode on the web (the same address as the API), for what the app leaves to the web. */
+    fun web(path: String): String = base.newBuilder().encodedPath(path).build().toString()
+
+    suspend fun updateProfile(change: ProfileUpdate): ProfileRead {
+        val payload = json.encodeToString(ProfileUpdate.serializer(), change).toRequestBody(jsonType)
+        return call(Request.Builder().url(url("/api/profile/")).patch(payload).build(), client, ProfileRead.serializer())
+    }
+
+    suspend fun currencies(): List<CurrencyRead> = get("/api/profile/currencies", ListSerializer(CurrencyRead.serializer()))
+
+    /** A file the server sends to download (export, backup): its name and its bytes. */
+    suspend fun download(path: String, query: Map<String, String?> = emptyMap()): Pair<String, ByteArray> =
+        withContext(Dispatchers.IO) {
+            val response = try {
+                client.newCall(Request.Builder().url(url(path, query)).get().build()).execute()
+            } catch (_: IOException) {
+                throw ApiError("Can't reach finode. Check your connection and try again.")
+            }
+            response.use { r ->
+                if (!r.isSuccessful) throw refusal(r.code, r.body.string())
+                val name = Regex("filename=\"([^\"]+)\"").find(r.header("Content-Disposition") ?: "")?.groupValues?.get(1)
+                (name ?: path.substringAfterLast('/')) to r.body.bytes()
+            }
+        }
+
+    /** Sends a file to import or restore: `dryRun` only says what it would do. */
+    private suspend fun <T> upload(path: String, name: String, bytes: ByteArray, dryRun: Boolean, read: KSerializer<T>): T {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", name, bytes.toRequestBody("application/octet-stream".toMediaType()))
+            .build()
+        val request = Request.Builder().url(url(path, mapOf("dry_run" to dryRun.toString()))).post(body).build()
+        return call(request, client, read)
+    }
+
+    suspend fun importFile(name: String, bytes: ByteArray, dryRun: Boolean): ImportSummary =
+        upload("/api/import", name, bytes, dryRun, ImportSummary.serializer())
+
+    suspend fun restoreFile(name: String, bytes: ByteArray, dryRun: Boolean): RestoreSummary =
+        upload("/api/restore", name, bytes, dryRun, RestoreSummary.serializer())
+
+    // ---- tags
+
+    suspend fun tags(): List<TagRead> = get("/api/tags/", ListSerializer(TagRead.serializer()))
+
+    /** Renames a tag; naming another of your tags merges the two. */
+    suspend fun renameTag(name: String, to: String) {
+        val payload = json.encodeToString(TagRename.serializer(), TagRename(to)).toRequestBody(jsonType)
+        call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, JsonElement.serializer())
+    }
+
+    suspend fun deleteTag(name: String) = send(Request.Builder().url(url("/api/tags/$name")).delete().build())
 }

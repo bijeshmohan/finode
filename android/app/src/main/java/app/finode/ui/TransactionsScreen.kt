@@ -34,7 +34,7 @@ import java.time.YearMonth
 
 /** One month's entries, newest first, under a heading per day; "Show more" reads the next page. */
 @Composable
-fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
+fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, tag: String? = null) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var rows by remember { mutableStateOf<List<TransactionRow>?>(null) }
@@ -49,7 +49,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         rows = null
         error = null
         try {
-            val view = api.transactions(month)
+            val view = api.transactions(month, tag = tag)
             rows = view.rows
             total = view.total
         } catch (e: ApiError) {
@@ -61,7 +61,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         item {
             val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
             PageTitle(
-                "Transactions",
+                if (tag != null) "#$tag" else "Transactions",
                 sub = monthName(month) + year + if (rows != null) " · $total ${if (total == 1) "entry" else "entries"}" else "",
                 onBack = onBack,
             ) {
@@ -96,7 +96,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                                     loadingMore = true
                                     scope.launch {
                                         try {
-                                            val more = api.transactions(month, offset = list.size)
+                                            val more = api.transactions(month, offset = list.size, tag = tag)
                                             rows = list + more.rows
                                             total = more.total
                                         } catch (e: ApiError) {

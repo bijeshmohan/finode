@@ -79,7 +79,7 @@ fun App(api: Api) {
         }
         return
     }
-    Tabs(api, ready, who)
+    Tabs(api, ready, who) { attempt++ }
 }
 
 private data class Who(val email: String?, val initial: String)
@@ -88,7 +88,7 @@ private data class Who(val email: String?, val initial: String)
 // Add button floating above it on every screen (the owner's choice, 2026-12-07: next to the bar, not in it).
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs(api: Api, books: Books, who: Who) {
+private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
@@ -164,7 +164,9 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         }
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-            "settings" -> SettingsScreen(books, who.email, modifier, open, onBack = back, onSignOut = { api.signOut() })
+            "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { api.signOut() })
+            "tags" -> TagsScreen(api, books, changes, modifier, open, back, done)
+            "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
             "recurring" -> RecurringScreen(api, books, changes, modifier, back, done)
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
             "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) {

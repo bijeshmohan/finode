@@ -19,6 +19,7 @@ data class SignInBody(val email: String, val password: String)
 @Serializable
 data class AuthOptions(
     @SerialName("signup_enabled") val signupEnabled: Boolean = false,
+    @SerialName("reset_enabled") val resetEnabled: Boolean = false,
     @SerialName("test_notice") val testNotice: Boolean = false,
 )
 
@@ -44,7 +45,21 @@ data class SessionRead(val email: String? = null, val today: String)
 data class ProfileRead(
     @SerialName("default_currency") val currency: String? = null,
     @SerialName("first_name") val firstName: String? = null,
+    @SerialName("last_name") val lastName: String? = null,
+    @SerialName("account_type_order") val accountTypeOrder: List<String> = emptyList(),
 )
+
+/** A change to the profile: only what is set is sent (a blank name clears it). */
+@Serializable
+data class ProfileUpdate(
+    @SerialName("first_name") val firstName: String? = null,
+    @SerialName("last_name") val lastName: String? = null,
+    @SerialName("default_currency") val currency: String? = null,
+    @SerialName("account_type_order") val accountTypeOrder: List<String>? = null,
+)
+
+@Serializable
+data class CurrencyRead(val code: String, val name: String, val decimals: Int, val symbol: String? = null)
 
 @Serializable
 data class Glance(
@@ -481,4 +496,37 @@ data class RecurringForm(
     val frequency: String,
     val every: Int = 1,
     @SerialName("start_date") val startDate: String,
+)
+
+// ---- tags
+
+@Serializable
+data class TagRead(val tag: String, val uses: Int, @SerialName("last_used") val lastUsed: String)
+
+@Serializable
+data class TagRename(val name: String)
+
+// ---- import and restore: what a file would do (dry run) or did; errors mean nothing is saved
+
+@Serializable
+data class ImportSummary(
+    val errors: List<String> = emptyList(),
+    val warnings: List<String> = emptyList(),
+    @SerialName("new_accounts") val newAccounts: List<String> = emptyList(),
+    @SerialName("new_categories") val newCategories: List<String> = emptyList(),
+    val transactions: Int = 0,
+    @SerialName("date_from") val dateFrom: String? = null,
+    @SerialName("date_to") val dateTo: String? = null,
+)
+
+@Serializable
+data class RestoreSummary(
+    val errors: List<String> = emptyList(),
+    val accounts: Int = 0,
+    val categories: Int = 0,
+    val contacts: Int = 0,
+    val transactions: Int = 0,
+    val recurring: Int = 0,
+    val tags: Int = 0,
+    @SerialName("date_from") val dateFrom: String? = null,
 )

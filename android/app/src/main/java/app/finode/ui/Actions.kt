@@ -136,7 +136,7 @@ private fun SheetLoading() {
 
 /** What a sheet needs from the server before it can show, with a retry when it could not be read. */
 @Composable
-private fun <T : Any> SheetData(key: Any, load: suspend () -> T, content: @Composable (T) -> Unit) {
+internal fun <T : Any> SheetData(key: Any, load: suspend () -> T, content: @Composable (T) -> Unit) {
     var value by remember(key) { mutableStateOf<T?>(null) }
     var error by remember(key) { mutableStateOf<String?>(null) }
     var attempt by remember(key) { mutableStateOf(0) }
