@@ -26,13 +26,15 @@ struct EntryScreen: View {
     let api: Api
     let books: Books
     let id: String
+    let changes: Int
     let changed: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var asking = false
+    @State private var editing = false
     @State private var problem: String?
 
     var body: some View {
-        Loaded(key: id, load: { try await api.entry(id) }) { (d: TransactionDetails) in
+        Loaded(key: "\(id)-\(changes)", load: { try await api.entry(id) }) { (d: TransactionDetails) in
             List {
                 HeroCard {
                     HStack(spacing: 12) {
@@ -76,6 +78,17 @@ struct EntryScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { editing = true }
+            }
+        }
+        .sheet(isPresented: $editing) {
+            AddScreen(api: api, books: books, editId: id) {
+                editing = false
+                changed()
+            }
+        }
     }
 
     private func delete() {
