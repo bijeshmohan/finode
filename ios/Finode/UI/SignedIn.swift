@@ -119,7 +119,7 @@ private struct Stack<Root: View>: View {
                     case .settings: SettingsScreen(api: api, books: books, who: who)
                     case .people: PeopleScreen(api: api, books: books, changes: changes)
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
-                    case .entry(let id): EntryScreen(api: api, books: books, id: id, changed: changed)
+                    case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes)
                     case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .person(let id): PersonScreen(api: api, books: books, id: id, changes: changes, changed: changed)

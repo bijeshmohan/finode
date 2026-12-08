@@ -187,7 +187,15 @@ actor Api {
         let _: Empty = try await call(url("/api/transactions/\(id)"), method: "DELETE")
     }
 
-    func entryForm() async throws -> EntryFormView { try await call(url("/api/views/entry-form")) }
+    /// The Add screen's start: blank, or an entry to edit (`transactionId`).
+    func entryForm(transactionId: String? = nil) async throws -> EntryFormView {
+        try await call(url("/api/views/entry-form", ["transaction_id": transactionId]))
+    }
+
+    /// Changes an entry into what the form now says, all of it or nothing.
+    func update(_ id: String, _ form: EntryForm) async throws -> EntrySaved {
+        try await call(url("/api/entries/\(id)"), method: "PUT", body: try Api.encoder.encode(form))
+    }
 
     func save(_ form: EntryForm) async throws -> EntrySaved {
         try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))

@@ -76,7 +76,7 @@ private fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBala
 
 /** One entry: its figure as the hero, where the money came from and went, the note and tags; Delete asks first. */
 @Composable
-fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: () -> Unit, onDeleted: () -> Unit) {
+fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: () -> Unit, open: Open, onDeleted: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -84,7 +84,12 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
         val t = LocalTokens.current
         val row = d.row
         PageList(modifier) {
-            item { PageTitle("", onBack = onBack) { ActionButton("trash", "Delete") { asking = true } } }
+            item {
+                PageTitle("", onBack = onBack) {
+                    ActionButton("edit", "Edit") { open("edit/$id") }
+                    ActionButton("trash", "Delete") { asking = true }
+                }
+            }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {

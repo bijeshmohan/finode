@@ -215,7 +215,15 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     /** Deletes an entry for good (finode keeps no history). */
     suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
 
-    suspend fun entryForm(): EntryFormView = get("/api/views/entry-form", EntryFormView.serializer())
+    /** The Add screen's start: blank, or an entry to edit (`transactionId`). */
+    suspend fun entryForm(transactionId: String? = null): EntryFormView =
+        get("/api/views/entry-form", EntryFormView.serializer(), mapOf("transaction_id" to transactionId))
+
+    /** Changes an entry into what the form now says, all of it or nothing. */
+    suspend fun updateEntry(id: String, form: EntryForm): EntrySaved {
+        val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
+        return call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
+    }
 
     suspend fun saveEntry(form: EntryForm): EntrySaved =
         post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())

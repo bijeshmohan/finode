@@ -79,6 +79,21 @@ struct PickGroup: Decodable, Equatable {
 struct EntryFormView: Decodable {
     let date: String
     let groups: [PickGroup]
+    var kind: String? = nil
+    var total: String? = nil
+    var payee: String? = nil
+    var comment: String? = nil
+    var fromRows: [FormRow]? = nil
+    var toRows: [FormRow]? = nil
+    var mode: String? = nil
+    var personPage: String? = nil
+}
+
+/// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
+struct FormRow: Decodable, Equatable {
+    var choice: String? = nil
+    var amount: String? = nil
+    var categoryId: String? = nil
 }
 
 struct EntryRow: Encodable, Equatable {

@@ -1,0 +1,30 @@
+import Foundation
+
+// Editing an entry starts the Add screen from what the server says the entry is. The app edits the shapes it can
+// show: one line each way, or an expense split across categories. Anything else (a bill shared with people, an entry
+// a person's page looks after, a general entry) is edited where it can be shown whole.
+
+enum EditStart: Equatable {
+    case ready(kind: Kind, amount: String, from: String?, to: String?, category: String?, lines: [SplitLine]?)
+    /// Why this entry is not edited here: `person` (their page looks after it), `shared` or `other`.
+    case elsewhere(String)
+}
+
+private func amountOf(_ value: String?) -> String { cleanAmount(value ?? "", places: 2) }
+
+func editStart(_ form: EntryFormView) -> EditStart {
+    if form.personPage != nil { return .elsewhere("person") }
+    if form.mode == "split" { return .elsewhere("shared") }
+    guard let kind = Kind(rawValue: form.kind ?? "") else { return .elsewhere("other") }
+    let from = form.fromRows ?? []
+    let to = form.toRows ?? []
+    if from.count == 1 && to.count == 1 {
+        return .ready(kind: kind, amount: amountOf(form.total ?? from[0].amount ?? to[0].amount), from: from[0].choice,
+                      to: to[0].choice, category: from[0].categoryId ?? to[0].categoryId, lines: nil)
+    }
+    if kind == .expense && from.count == 1 && to.count >= 2 {
+        return .ready(kind: kind, amount: amountOf(form.total ?? from[0].amount), from: from[0].choice, to: nil, category: nil,
+                      lines: to.map { SplitLine(category: $0.choice, amount: amountOf($0.amount)) })
+    }
+    return .elsewhere("other")
+}

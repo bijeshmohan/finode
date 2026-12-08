@@ -4,6 +4,8 @@ import SwiftUI
 struct AddScreen: View {
     let api: Api
     let books: Books
+    /// An entry to change, or none for a new one.
+    var editId: String? = nil
     let onSaved: () -> Void
     @State private var form: Load<EntryFormView> = .loading
     @State private var attempt = 0
@@ -14,21 +16,58 @@ struct AddScreen: View {
                 switch form {
                 case .loading: ProgressView()
                 case .failed(let message): LoadError(message: message) { attempt += 1 }
-                case .loaded(let view): EntryEditor(api: api, books: books, groups: view.groups, onSaved: onSaved)
+                case .loaded(let view): editor(view)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Tokens.bg)
-            .navigationTitle("New entry")
+            .navigationTitle(editId == nil ? "New entry" : "Edit entry")
         }
         .task(id: attempt) {
             do {
-                form = .loaded(try await api.entryForm())
+                form = .loaded(try await api.entryForm(transactionId: editId))
             } catch {
                 form = .failed(error.localizedDescription)
             }
         }
     }
+}
+
+extension AddScreen {
+    @ViewBuilder fileprivate func editor(_ view: EntryFormView) -> some View {
+        if let editId {
+            switch editStart(view) {
+            case .ready(let kind, let amount, let from, let to, let category, let lines):
+                EntryEditor(api: api, books: books, groups: view.groups, editId: editId,
+                            start: EntryStart(kind: kind, amount: amount, from: from, to: to, category: category, lines: lines,
+                                              date: view.date, payee: view.payee ?? "", note: view.comment ?? ""),
+                            onSaved: onSaved)
+            case .elsewhere(let why):
+                ContentUnavailableView {
+                    Label("Edit this entry on the web", systemImage: "globe")
+                } description: {
+                    Text(why == "person" ? "This entry is done with a person. Change it from their page: undo it there and record it again."
+                         : why == "shared" ? "This bill is shared with people. Change it in finode on the web for now."
+                         : "This entry has more lines than this screen shows. Change it in finode on the web.")
+                }
+            }
+        } else {
+            EntryEditor(api: api, books: books, groups: view.groups, onSaved: onSaved)
+        }
+    }
+}
+
+/// What an edited entry starts as.
+private struct EntryStart {
+    let kind: Kind
+    let amount: String
+    let from: String?
+    let to: String?
+    let category: String?
+    let lines: [SplitLine]?
+    let date: String
+    let payee: String
+    let note: String
 }
 
 private enum Picking: String, Identifiable {
@@ -40,7 +79,31 @@ private struct EntryEditor: View {
     let api: Api
     let books: Books
     let groups: [PickGroup]
+    var editId: String? = nil
     let onSaved: () -> Void
+    private let startDate: String?
+
+    init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, start: EntryStart? = nil, onSaved: @escaping () -> Void) {
+        self.api = api
+        self.books = books
+        self.groups = groups
+        self.editId = editId
+        self.onSaved = onSaved
+        startDate = start?.date
+        if let start {
+            _kind = State(initialValue: start.kind)
+            _amount = State(initialValue: start.amount)
+            _from = State(initialValue: start.from)
+            _to = State(initialValue: start.to)
+            _category = State(initialValue: start.category)
+            _payee = State(initialValue: start.payee)
+            _note = State(initialValue: start.note)
+            if let lines = start.lines {
+                _mode = State(initialValue: "lines")
+                _lines = State(initialValue: lines + Array(repeating: SplitLine(), count: max(0, 2 - lines.count)))
+            }
+        }
+    }
 
     @State private var kind = Kind.expense
     @State private var amount = ""
@@ -60,7 +123,8 @@ private struct EntryEditor: View {
     @State private var preview: ExpensePreview?
     @State private var previewNote: String?
 
-    private var peopleGroup: PickGroup? { groups.first { $0.title == "People" } }
+    // Sharing a bill is for a new entry; a shared bill is edited on the web.
+    private var peopleGroup: PickGroup? { editId == nil ? groups.first { $0.title == "People" } : nil }
     private var canSplit: Bool { kind == .expense && !bareTo }
     private var shown: String { canSplit ? mode : "one" }
     private var previewKey: String { [shown, amount, from ?? "", to ?? "", people.joined(separator: ",")].joined(separator: "|") }
@@ -122,7 +186,7 @@ private struct EntryEditor: View {
                 Text(problem).foregroundStyle(Tokens.danger)
             }
             Button(action: save) {
-                Text(saving ? "Saving…" : "Save").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+                Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large)
@@ -131,7 +195,7 @@ private struct EntryEditor: View {
             .listRowInsets(EdgeInsets())
         }
         .scrollContentBackground(.hidden)
-        .onAppear { if let day = Day(books.today) { date = day.localDate } }
+        .onAppear { if let day = Day(startDate ?? books.today) { date = day.localDate } }
         .task(id: previewKey) { await askPreview() }
         .sheet(item: $picking) { which in
             PickerSheet(groups: shown(which), books: books) { id in
@@ -274,7 +338,7 @@ private struct EntryEditor: View {
                 rows: rows)
             Task {
                 do {
-                    _ = try await api.save(form)
+                    if let editId { _ = try await api.update(editId, form) } else { _ = try await api.save(form) }
                     amount = ""; payee = ""; note = ""; category = nil; lines = [SplitLine(), SplitLine()]
                     onSaved()
                 } catch {
