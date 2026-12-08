@@ -39,6 +39,9 @@ from .account_types import (
     CONTACT_KEYS,
     CONTACT_ROOTS,
     CONTACTS_NAME,
+    INSIDE_NAME,
+    OUTSIDE_NAME,
+    PERSON_KEYS,
     TYPE_KEYS,
     TYPE_NAMES,
     TYPE_ROOTS,
@@ -157,19 +160,18 @@ class AccountService:
         ]
 
     def _refuse_contact(self, account: Account, what: str) -> None:
-        """A person's two accounts (Assets:Contacts:X, Liabilities:Contacts:X) belong to a contact: they follow the contact, never the accounts screens."""
+        """A person's accounts (Assets:Contacts:X and what it holds, the same under Liabilities) belong to a contact: they
+        follow the contact, never the accounts screens."""
         if account.id in self.ar.contact_account_ids():
             raise SystemAccountError(
                 f"'{account.name}' belongs to a contact and can't be {what} here: change the contact!"
             )
 
     def rename_contact_account(self, account_id: UUID, name: str) -> None:
-        """Give a contact's account its new name (the contact's service calls this; the caller commits)."""
-        all_accounts = self._ensure_roots()
-        account = next((a for a in all_accounts if a.id == account_id), None)
-        if account is None:
+        """Give the account named after a person their new name (the contact's service calls this; the caller commits).
+        Names are unique among people, so no other account is checked."""
+        if self.ar.read(account_id) is None:
             raise ValueError("account not found!")
-        self._check_name_free(name, account.parent_id, all_accounts, exclude=account_id)
         self.ar.update(account_id, AccountUpdate(name=name))
 
     def delete_contact_account(self, account_id: UUID) -> None:
@@ -297,6 +299,13 @@ class AccountService:
         for posting in self.tr.postings_for_accounts([a.id for a in all_accounts], date_to=as_of or local_today()):
             grouped.setdefault(posting.account_id, []).append(posting)
         return grouped
+
+    def balances(self, account_ids: Sequence[UUID], as_of: date | None = None) -> dict[UUID, Decimal]:
+        """The balances of a few accounts that hold entries (no accounts inside them), from one query."""
+        all_accounts = self._ensure_roots()
+        wanted = [a for a in all_accounts if a.id in set(account_ids)]
+        postings = self._postings_by_account(wanted, as_of)
+        return {a.id: self._balance_for(a, all_accounts, as_of, postings) for a in wanted}
 
     def _balance_for(
         self,
@@ -496,9 +505,8 @@ class AccountService:
         if account.closed_on is not None:
             raise ValueError(f"'{account.name}' is closed: reopen it to pin it!")
 
-    @classmethod
     def _check_name_free(
-        cls, name: str, parent_id: UUID | None, all_accounts: builtins.list[Account], exclude: UUID | None = None
+        self, name: str, parent_id: UUID | None, all_accounts: builtins.list[Account], exclude: UUID | None = None
     ) -> None:
         """Two accounts under one root may not read the same (capitals aside), whatever their types or parents: a
         person names an account by its name alone (HDFC) as well as by its path (Assets:Cash:HDFC), so the name must
@@ -508,16 +516,18 @@ class AccountService:
         parent = by_id.get(parent_id) if parent_id is not None else None
         if parent is None or parent.system_key in CONTACT_KEYS:
             return
-        root = cls.root_name(parent, by_id)
+        people = self.ar.contact_account_ids()
+        root = self.root_name(parent, by_id)
         wanted = name.casefold()
         for other in all_accounts:
             if (
                 other.id != exclude
                 and other.parent_id is not None
                 and other.system_key is None
-                and other.type not in CONTACT_KEYS
+                and other.id not in people
+                and other.type not in PERSON_KEYS
                 and other.name.casefold() == wanted
-                and cls.root_name(other, by_id) == root
+                and self.root_name(other, by_id) == root
             ):
                 raise ValueError(f"{root} already has an account called '{other.name}'!")
 
@@ -539,13 +549,26 @@ class AccountService:
             AccountBase(**fields, parent_id=parent.id, type=account.type), account.balance, all_accounts, commit
         )
 
-    def create_contact_account(self, name: str, root: str, *, commit: bool = True) -> AccountRead:
-        """A person's account, named after them: what they owe you (Assets › Contacts › Ravi) or what you owe them
-        (Liabilities › Contacts › Ravi). Inside the budget, like Credit."""
+    def create_contact_accounts(self, name: str) -> dict[str, UUID]:
+        """A person's accounts, by role (the caller links them to the contact and commits): under Assets › Contacts and
+        Liabilities › Contacts an account named after them (`assets`, `liabilities`) holding `Inside` (inside the
+        budget: `receivable`, `payable`) and `Outside` (outside it: `receivable_outside`, `payable_outside`)."""
         all_accounts = self._ensure_roots()
-        key = next(k for k, r in CONTACT_ROOTS.items() if r == root)
-        parent = self.type_parent(all_accounts, key)
-        return self._create(AccountBase(name=name, parent_id=parent.id), Decimal("0.00"), all_accounts, commit, key=key)
+        made: dict[str, UUID] = {}
+        for key, outside_key, roles in (
+            ("assets.contacts", "assets.contacts.outside", ("assets", "receivable", "receivable_outside")),
+            ("liabilities.contacts", "liabilities.contacts.outside", ("liabilities", "payable", "payable_outside")),
+        ):
+            parent = self.type_parent(all_accounts, key)
+            person = self.ar.create(AccountBase(name=name, parent_id=parent.id))
+            made[roles[0]] = person.id
+            for leaf_name, leaf_key, role in ((INSIDE_NAME, key, roles[1]), (OUTSIDE_NAME, outside_key, roles[2])):
+                leaf = self.ar.create(AccountBase(name=leaf_name, parent_id=person.id))
+                leaf.type = leaf_key
+                self.ar.db.add(leaf)
+                made[role] = leaf.id
+            self.ar.db.flush()
+        return made
 
     def _create(
         self,
@@ -555,9 +578,11 @@ class AccountService:
         commit: bool,
         key: str | None = None,
     ) -> AccountRead:
-        """`key`: a person's account's (CONTACT_KEYS), which no account a person adds carries."""
+        """`key`: a type key no account a person adds carries (none today)."""
         parent = next(a for a in all_accounts if a.id == account.parent_id)
-        ensure_room(len(all_accounts), settings.max_accounts, "accounts")
+        # People's accounts are not counted: contacts have a limit of their own.
+        people = self.ar.contact_account_ids()
+        ensure_room(len([a for a in all_accounts if a.id not in people]), settings.max_accounts, "accounts")
         if parent.closed_on is not None:
             raise ValueError(f"'{parent.name}' is closed: reopen it to add accounts to it!")
         self._check_name_free(account.name, account.parent_id, all_accounts)

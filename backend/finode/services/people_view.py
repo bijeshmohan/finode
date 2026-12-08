@@ -64,10 +64,10 @@ def person_sub(p: ContactRead, money: Money) -> str:
         return "Archived"
     if p.last_activity is None:
         return "Nothing yet"
-    if p.net == 0 and p.receivable == 0 and p.payable == 0:
+    if p.net == 0 and not (p.receivable or p.payable or p.receivable_outside or p.payable_outside):
         return "Settled up"
     if p.net == 0:
-        return f"Even · {money(p.receivable)} each way"
+        return f"Even · {money(p.receivable + p.receivable_outside)} each way"
     return f"Last {p.last_activity.strftime('%d %b').lstrip('0')}"
 
 
@@ -78,17 +78,17 @@ def people_page(contacts: ContactService, show: str, money: Money) -> PeoplePage
     if shown == "archived":
         chosen = [p for p in everyone if p.archived]
     elif shown == "owed":
-        chosen = [p for p in live if p.receivable > 0]
+        chosen = [p for p in live if p.receivable > 0 or p.receivable_outside > 0]
     elif shown == "owe":
-        chosen = [p for p in live if p.payable > 0]
+        chosen = [p for p in live if p.payable > 0 or p.payable_outside > 0]
     else:
         chosen = live
     return PeoplePage(
         show=shown,
         rows=[PersonRow(p, person_sub(p, money)) for p in chosen],
         has_archived=any(p.archived for p in everyone),
-        owed_total=sum((p.receivable for p in live), Decimal(0)),
-        owe_total=sum((p.payable for p in live), Decimal(0)),
+        owed_total=sum((p.receivable + p.receivable_outside for p in live), Decimal(0)),
+        owe_total=sum((p.payable + p.payable_outside for p in live), Decimal(0)),
         everyone=bool(live),
     )
 
@@ -152,8 +152,10 @@ class PersonPage:
 
     @property
     def both_ways(self) -> bool:
-        """Owed both ways at once (only for a moment, until it evens out): each open row then says which way."""
-        return bool(self.person.receivable and self.person.payable)
+        """Owed both ways at once (inside the budget only for a moment, until it evens out; across its edge for as long
+        as both stand): each open row then says which way."""
+        p = self.person
+        return bool((p.receivable or p.receivable_outside) and (p.payable or p.payable_outside))
 
 
 def person_page(
@@ -214,6 +216,8 @@ def entry_notes(item: ActivityRead, name: str) -> list[str]:
             if item.direction == "sent"
             else f"{name} let you off what you owed: it counts as earning in its category."
         )
+    if item.outside:
+        notes.append("Outside the budget: it does not count in Ready to assign.")
     if item.purpose == "netoff":
         notes.append(
             "What each owed the other was cleared against each other. It goes by itself if one of them is undone."

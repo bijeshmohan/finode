@@ -235,6 +235,8 @@ class EntryFormView(BaseModel):
     related: RowRead | None
     from_rows: list[FormRow]
     to_rows: list[FormRow]
+    # Money with a person kept outside the budget (their Outside account): the form's Outside the budget switch.
+    outside: bool = False
     # "split": a bill or an income shared with people, with the share below for its kind.
     mode: Literal["simple", "split"]
     # The people a bill or an income can be shared with (the active ones).
@@ -672,6 +674,8 @@ class OpenRowRead(BaseModel):
     original: Decimal
     outstanding: Decimal
     receivable: bool
+    # Owed outside the budget (a large loan) rather than inside it.
+    outside: bool = False
 
 
 class ActivityRowRead(BaseModel):
@@ -684,6 +688,8 @@ class ActivityRowRead(BaseModel):
     amount: Decimal
     # Money that came to you (a settlement or a gift from them): green.
     income: bool
+    # Done with what is owed outside the budget.
+    outside: bool = False
 
 
 class PersonView(BaseModel):
@@ -693,8 +699,12 @@ class PersonView(BaseModel):
     email: str | None
     notes: str | None
     archived: bool
+    # Inside the budget: what they owe you, what you owe them.
     receivable: Decimal
     payable: Decimal
+    # The same outside the budget (a large loan).
+    receivable_outside: Decimal = Decimal(0)
+    payable_outside: Decimal = Decimal(0)
     net: Decimal
     open: list[OpenRowRead]
     activity: list[ActivityRowRead]
@@ -739,6 +749,8 @@ class ForgiveFormView(BaseModel):
     owed: Decimal
     date: Date
     categories: list[PickGroupRead]
+    # What is owed outside the budget: it is let go outside it, with no category (`categories` is empty).
+    outside: bool = False
 
 
 class OpeningFormView(BaseModel):
@@ -750,3 +762,5 @@ class OpeningFormView(BaseModel):
     description: str
     # What was already paid back (editing only): the amount can't go below it and the direction can't change.
     paid: Decimal | None
+    # Owed outside the budget rather than inside it (chosen when it is made; it stays so).
+    outside: bool = False

@@ -26,7 +26,7 @@ class Account(TimestampMixin, table=True):
         # NULL for a root, a type's parent and Opening Balances.
         CheckConstraint(
             "type IS NULL OR type IN ('assets.cash', 'liabilities.cards', 'assets.investment', 'liabilities.loan', "
-            "'assets.contacts', 'liabilities.contacts')",
+            "'assets.contacts', 'liabilities.contacts', 'assets.contacts.outside', 'liabilities.contacts.outside')",
             name="ck_accounts_type",
         ),
         # One parent account of each type per person (services/account_types.py; AccountService.type_parents).
@@ -58,10 +58,11 @@ class Account(TimestampMixin, table=True):
     # How the bank rounds the bill: "none" (to the paisa), "nearest" or "up" (to a whole unit of the currency).
     bill_rounding: str = Field(default="none", max_length=8, sa_column_kwargs={"server_default": "none"})
     # The account's type: assets.cash (Cash), liabilities.cards (Credit), assets.investment (Reserve) or
-    # liabilities.loan (Loan); assets.contacts / liabilities.contacts for a person's two accounts (under Contacts). Every
+    # liabilities.loan (Loan); assets.contacts / liabilities.contacts for a person's accounts inside the budget and
+    # assets.contacts.outside / liabilities.contacts.outside for those outside it (under Contacts › the person). Every
     # account with a type sits under that type's parent; Cash, Credit and a person's accounts are part of the budget,
     # Reserve and Loan are not (services/account_types.in_budget).
-    type: str | None = Field(default=None, max_length=20)
+    type: str | None = Field(default=None, max_length=40)
     # Set on a type's own parent account (its type key): finode makes it; it cannot be renamed, closed, deleted, merged
     # or posted to, and its balance is the sum of the accounts under it.
     system_key: str | None = Field(default=None, max_length=40)

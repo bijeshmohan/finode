@@ -181,8 +181,9 @@ def test_a_version_6_file_restores_flat(client, rich):
         accounts = client.get("/api/accounts/").json()
         roots = {a["id"] for a in accounts if a["parent_id"] is None}
         parents = {a["id"] for a in accounts if a["system_key"]}
+        people = {a["id"] for a in accounts if a["contact_account"]}
         assert all(
-            a["parent_id"] in (parents if a["type"] or a["contact_account"] else roots)
+            a["parent_id"] in (parents | people if a["contact_account"] else parents if a["type"] else roots)
             for a in accounts
             if a["parent_id"]
         ), "a typed account under its type, a person's under Contacts, anything else under its root"

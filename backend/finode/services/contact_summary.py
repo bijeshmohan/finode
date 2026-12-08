@@ -35,6 +35,7 @@ class ContactSummaryService:
         entries = self.tr.read_many([r.transaction_id for r in rows])
         postings = self.tr.postings_for_transactions([r.transaction_id for r in rows])
         shares = self.expenses.shares_of_contact(contact_id)
+        outside = self.contacts.outside_accounts()
         owed: dict[UUID, list] = {}
         for o in self.ob.obligations(contact_id=contact_id):
             owed.setdefault(o.source_transaction_id, []).append(o)
@@ -58,6 +59,7 @@ class ContactSummaryService:
                     direction=r.direction,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
                     amount=amount,
                     description=entry.payee if r.purpose in ("expense", "income") else entry.comment,
+                    outside=any(p.account_id in outside for p in postings.get(r.transaction_id, [])),
                 )
             )
         return sorted(items, key=lambda i: (i.date, str(i.transaction_id)), reverse=True)
@@ -92,8 +94,8 @@ class ContactSummaryService:
 
         return ContactSummary(
             contact_id=contact_id,
-            total_receivable=contact.receivable,
-            total_payable=contact.payable,
+            total_receivable=contact.receivable + contact.receivable_outside,
+            total_payable=contact.payable + contact.payable_outside,
             net_balance=contact.net,
             total_lent=total("loan", "advance", direction="receivable"),
             total_borrowed=total("borrowing", "advance", direction="payable"),

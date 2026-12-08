@@ -1,4 +1,5 @@
-"""Contacts: people with two ledger accounts behind them, "Due from X" and "Due to X"."""
+"""Contacts: people with ledger accounts behind them, Assets › Contacts › X › Inside / Outside and the same under
+Liabilities."""
 
 import pytest
 
@@ -29,10 +30,16 @@ def test_a_contact_gets_its_two_accounts(client, root_accounts):
     assert alice["name"] == "Alice" and alice["email"] == "a@example.com" and alice["phone"] is None
     assert alice["archived"] is False
     due_from, due_to = account(client, alice["receivable_account_id"]), account(client, alice["payable_account_id"])
+    out_from = account(client, alice["receivable_outside_account_id"])
+    out_to = account(client, alice["payable_outside_account_id"])
     parents = {a["system_key"]: a for a in client.get("/api/accounts/").json() if a["system_key"]}
-    assert due_from["name"] == "Alice" == due_to["name"], "Assets:Contacts:Alice and Liabilities:Contacts:Alice"
-    assert due_from["parent_id"] == parents["assets.contacts"]["id"]
-    assert due_to["parent_id"] == parents["liabilities.contacts"]["id"]
+    assert due_from["name"] == "Inside" == due_to["name"], "Assets:Contacts:Alice:Inside and the same under Liabilities"
+    assert out_from["name"] == "Outside" == out_to["name"]
+    holder_from, holder_to = account(client, due_from["parent_id"]), account(client, due_to["parent_id"])
+    assert holder_from["name"] == "Alice" == holder_to["name"] and holder_from["contact_account"]
+    assert out_from["parent_id"] == holder_from["id"] and out_to["parent_id"] == holder_to["id"]
+    assert holder_from["parent_id"] == parents["assets.contacts"]["id"]
+    assert holder_to["parent_id"] == parents["liabilities.contacts"]["id"]
     assert {parents[k]["parent_id"] for k in ("assets.contacts", "liabilities.contacts")} == {
         root_accounts["Assets"],
         root_accounts["Liabilities"],
@@ -68,8 +75,9 @@ def test_renaming_a_contact_renames_both_accounts(client):
     assert client.patch(f"/api/contacts/{alice['id']}", json={"name": "Bob"}).status_code == 400
     renamed = client.patch(f"/api/contacts/{alice['id']}", json={"name": "Alicia"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Alicia"
-    assert account(client, alice["receivable_account_id"])["name"] == "Alicia"
-    assert account(client, alice["payable_account_id"])["name"] == "Alicia"
+    for key in ("receivable_account_id", "payable_account_id", "receivable_outside_account_id"):
+        assert account(client, account(client, alice[key])["parent_id"])["name"] == "Alicia"
+    assert account(client, alice["receivable_account_id"])["name"] == "Inside"
 
 
 def test_the_two_accounts_cannot_be_changed_from_the_accounts_side(client, root_accounts):
@@ -81,7 +89,10 @@ def test_the_two_accounts_cannot_be_changed_from_the_accounts_side(client, root_
     assert client.delete(f"/api/accounts/{due_from}").status_code == 400
     assert client.post(f"/api/accounts/{other['id']}/merge", json={"into": due_from}).status_code == 400
     assert client.post(f"/api/accounts/{due_from}/merge", json={"into": other["id"]}).status_code == 400
-    assert account(client, due_from)["name"] == "Alice"
+    assert account(client, due_from)["name"] == "Inside"
+    holder = account(client, due_from)["parent_id"]
+    assert client.patch(f"/api/accounts/{holder}", json={"name": "Hacked"}).status_code == 400
+    assert client.delete(f"/api/accounts/{holder}").status_code == 400
 
 
 def test_a_contact_nobody_dealt_with_is_deleted_with_its_accounts(client):
@@ -91,6 +102,7 @@ def test_a_contact_nobody_dealt_with_is_deleted_with_its_accounts(client):
     assert client.get(f"/api/contacts/{alice['id']}").status_code == 404
     assert client.get(f"/api/accounts/{alice['receivable_account_id']}").status_code == 404
     assert client.get(f"/api/accounts/{alice['payable_account_id']}").status_code == 404
+    assert client.get(f"/api/accounts/{alice['receivable_outside_account_id']}").status_code == 404
     assert make(client)["name"] == "Alice", "the name is free again"
 
 

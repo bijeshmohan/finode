@@ -8,12 +8,15 @@ rest is (a new loan, borrowing or advance, or a gift), so no obligation ever goe
 The owed figures are read again inside the transaction, under a row lock on the obligations, so two settlements of the
 same obligation queue up and the second sees what the first took.
 
-Budget: a person's accounts are inside the budget, so settling up is a transfer with no category. A bill a friend paid
-for you was spending on its own day (2026-12-05; before, it reached the budget only when paid back).
+Budget: a person's Inside accounts are inside the budget, so settling up there is a transfer with no category. A bill a
+friend paid for you was spending on its own day (2026-12-05; before, it reached the budget only when paid back). What is
+owed outside the budget (`outside`, the person's Outside accounts) is settled apart: money from or into a Cash or Credit
+account crosses the budget's edge, so the person's lines carry `category_id`.
 
 Forgiving (`forgive`) lets a debt go instead: no money moves, the person's account is cleared against Expenses (what
 they owed you, under a spending category) or Income (what you owed them, under an earning category), so it crosses the
-budget's edge and carries a category, as any crossing does."""
+budget's edge and carries a category, as any crossing does. Forgiving what is owed outside the budget stays outside it
+and takes no category."""
 
 import builtins
 from dataclasses import dataclass, field
@@ -33,7 +36,7 @@ from ..schemas.contact import (
     SettlementRead,
 )
 from ..schemas.transaction import PostingCreate, TransactionCreate, TransactionRead
-from .contact import PAYABLE, RECEIVABLE, ContactService
+from .contact import PAYABLE, RECEIVABLE, ContactService, role
 from .contact_errors import (
     DuplicateRequestError,
     InsufficientOutstandingBalanceError,
@@ -88,7 +91,7 @@ class SettlementService:
 
     def _plan(self, contact_id: UUID, data: SettlementCreate, lock: bool) -> _Plan:
         direction = RECEIVABLE if data.direction == "received" else PAYABLE
-        open_rows = self.obligations.open_rows(contact_id, direction, lock=lock)
+        open_rows = self.obligations.open_rows(contact_id, direction, lock=lock, outside=data.outside)
         plan = _Plan()
         if data.allocation_method == "fifo":
             if data.allocations:
@@ -116,7 +119,7 @@ class SettlementService:
             seen.add(item.obligation_id)
             found = owed_by_id.get(item.obligation_id)
             if found is None:
-                self._explain_missing(contact_id, direction, item.obligation_id)
+                self._explain_missing(contact_id, direction, item.obligation_id, data.outside)
             row, owed = found
             if item.amount > owed:
                 raise InsufficientOutstandingBalanceError(f"only {owed:f} is still owed on that, not {item.amount:f}!")
@@ -129,10 +132,14 @@ class SettlementService:
         plan.excess = data.amount - total
         return plan
 
-    def _explain_missing(self, contact_id: UUID, direction: str, obligation_id: UUID) -> NoReturn:
+    def _explain_missing(self, contact_id: UUID, direction: str, obligation_id: UUID, outside: bool) -> NoReturn:
         row = self.ob.read(obligation_id)
         if row is None:
             raise ObligationNotFoundError
+        if row.outside != outside:
+            raise InvalidSettlementAllocationError(
+                "that obligation is owed " + ("outside" if row.outside else "inside") + " the budget: settle it there!"
+            )
         if row.contact_id != contact_id or row.direction != direction:
             raise InvalidSettlementAllocationError(
                 "that obligation is not one this settlement can clear: it is another contact's or the other way round!"
@@ -153,6 +160,8 @@ class SettlementService:
             )
         if data.excess_category_id is not None and data.excess_as != "gift":
             raise InvalidSettlementAllocationError("only a gift has a category!")
+        if data.category_id is not None and not data.outside:
+            raise InvalidSettlementAllocationError("settling up inside the budget is a transfer: it takes no category!")
 
     def preview(self, contact_id: UUID, data: SettlementCreate) -> SettlementPreview:
         """What a settlement would clear, saving nothing."""
@@ -161,7 +170,10 @@ class SettlementService:
         if data.excess_as is not None and plan.excess > 0:
             self._check_excess(data, plan)  # no excess_as yet is fine here: the preview says what the rest is
         direction = RECEIVABLE if data.direction == "received" else PAYABLE
-        owing = sum((owed for _, owed in self.obligations.open_rows(contact_id, direction, lock=False)), ZERO)
+        owing = sum(
+            (owed for _, owed in self.obligations.open_rows(contact_id, direction, lock=False, outside=data.outside)),
+            ZERO,
+        )
         return SettlementPreview(
             direction=data.direction,
             amount=data.amount,
@@ -193,11 +205,21 @@ class SettlementService:
             account_id=account_id, side=PostingSide.DEBIT if received else PostingSide.CREDIT, amount=data.amount
         )
         lines = [mine]
+        receivable, payable = ids[role(RECEIVABLE, data.outside)], ids[role(PAYABLE, data.outside)]
+        category = data.category_id  # only outside the budget (see _check_excess)
         if plan.allocated > 0:
             if received:
-                lines.append(PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.CREDIT, amount=plan.allocated))
+                lines.append(
+                    PostingCreate(
+                        account_id=receivable, side=PostingSide.CREDIT, amount=plan.allocated, category_id=category
+                    )
+                )
             else:
-                lines.append(PostingCreate(account_id=ids[PAYABLE], side=PostingSide.DEBIT, amount=plan.allocated))
+                lines.append(
+                    PostingCreate(
+                        account_id=payable, side=PostingSide.DEBIT, amount=plan.allocated, category_id=category
+                    )
+                )
         if plan.excess > 0:
             if data.excess_as == "gift":
                 lines.append(
@@ -209,9 +231,15 @@ class SettlementService:
                     )
                 )
             elif received:  # they paid more than they owed and it is now money you owe them
-                lines.append(PostingCreate(account_id=ids[PAYABLE], side=PostingSide.CREDIT, amount=plan.excess))
+                lines.append(
+                    PostingCreate(account_id=payable, side=PostingSide.CREDIT, amount=plan.excess, category_id=category)
+                )
             else:  # you paid more than you owed and now they owe you
-                lines.append(PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.DEBIT, amount=plan.excess))
+                lines.append(
+                    PostingCreate(
+                        account_id=receivable, side=PostingSide.DEBIT, amount=plan.excess, category_id=category
+                    )
+                )
         return lines
 
     # ---- recording ---------------------------------------------------------------------------------
@@ -238,7 +266,7 @@ class SettlementService:
                 self.ob.add_settlement(a.obligation.id, entry.id, a.amount)
             if plan.excess > 0 and data.excess_as in ("loan", "borrowing", "advance"):
                 owed = PAYABLE if data.direction == "received" else RECEIVABLE
-                self.ob.add_obligation(contact.id, entry.id, data.excess_as, owed, plan.excess)
+                self.ob.add_obligation(contact.id, entry.id, data.excess_as, owed, plan.excess, outside=data.outside)
             if key:
                 self.ob.add_request(key, entry.id)
             self.netting.even_out([contact.id])
@@ -255,10 +283,18 @@ class SettlementService:
             return found.transaction_id
         contact = self.contacts.active(contact_id)
         receivable = data.direction == RECEIVABLE
+        if data.outside and data.category_id is not None:
+            raise InvalidSettlementAllocationError(
+                "what is owed outside the budget is let go outside it: it takes no category!"
+            )
+        if not data.outside and data.category_id is None:
+            raise InvalidSettlementAllocationError(
+                "say what it was for: forgiving a debt inside the budget is spending or income!"
+            )
         try:
             plan = _Plan()
             left = data.amount
-            for row, owed in self.obligations.open_rows(contact.id, data.direction, lock=True):
+            for row, owed in self.obligations.open_rows(contact.id, data.direction, lock=True, outside=data.outside):
                 if left <= 0:
                     break
                 take = min(owed, left)
@@ -281,11 +317,15 @@ class SettlementService:
                         amount=data.amount,
                         category_id=data.category_id,
                     ),
-                    PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.CREDIT, amount=data.amount),
+                    PostingCreate(
+                        account_id=ids[role(RECEIVABLE, data.outside)], side=PostingSide.CREDIT, amount=data.amount
+                    ),
                 ]
             else:  # earning: what you owed is not to be paid
                 lines = [
-                    PostingCreate(account_id=ids[PAYABLE], side=PostingSide.DEBIT, amount=data.amount),
+                    PostingCreate(
+                        account_id=ids[role(PAYABLE, data.outside)], side=PostingSide.DEBIT, amount=data.amount
+                    ),
                     PostingCreate(
                         account_id=roots["Income"],
                         side=PostingSide.CREDIT,
@@ -311,11 +351,12 @@ class SettlementService:
 
     def _replay(self, transaction_id: UUID, contact_id: UUID, data: SettlementCreate) -> SettlementRead:
         found = self.read(transaction_id)
-        if (found.contact_id, found.direction, found.amount, found.date) != (
+        if (found.contact_id, found.direction, found.amount, found.date, found.outside) != (
             contact_id,
             data.direction,
             data.amount,
             data.date,
+            data.outside,
         ):
             raise DuplicateRequestError("this idempotency key was already used for a different request!")
         return found
@@ -344,6 +385,7 @@ class SettlementService:
             by_entry.setdefault(r.settlement_transaction_id, []).append(r)
             by_obligation.setdefault(r.obligation_id, []).append(r)
         days = {entry.id: entry.date for entry, _ in pairs}
+        outside_accounts = self.contacts.outside_accounts()
         touched = {r.obligation_id for entry_id in days for r in by_entry.get(entry_id, [])}
         others = {r.settlement_transaction_id for r in cleared if r.obligation_id in touched} - set(days)
         if others:
@@ -388,6 +430,7 @@ class SettlementService:
                 # pyrefly: ignore[bad-argument-type]  # one of the excess uses
                 excess_as=made.source_type if made else ("gift" if excess > 0 else None),
                 excess_obligation_id=made.id if made else None,
+                outside=any(p.account_id in outside_accounts for p in entry.postings),
             )
 
         return [read(entry, party) for entry, party in pairs]

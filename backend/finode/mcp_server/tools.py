@@ -60,9 +60,9 @@ finode is the user's personal double-entry ledger.
   (Redeemed, Borrowed). Moves wholly inside the budget need none, and moves wholly outside it take none: interest
   added to a Loan, or earned on a Reserve, goes to plain Expenses (or comes from plain Income) with no category, and
   the budget does not count it.
-  A person the user deals with has two accounts under Contacts: Assets:Contacts:Asha (what Asha owes the user) and
-  Liabilities:Contacts:Asha (what the user owes Asha). They are part of the budget, and only the app's People screens
-  write to them: never post to them.
+  A person the user deals with has accounts under Contacts: Assets:Contacts:Asha:Inside (what Asha owes the user) and
+  Liabilities:Contacts:Asha:Inside (what the user owes Asha), part of the budget, and the same two named Outside for a
+  large loan kept outside the budget. Only the app's People screens write to them: never post to them.
 - get_net_worth gives net worth: every account at what was paid, Reserve, Loan and people included.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.

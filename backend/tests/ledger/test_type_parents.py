@@ -124,12 +124,19 @@ def test_type_and_budget_come_from_the_column(s):
         "assets.investment": False,
         "liabilities.loan": False,
     }, "the type decides the budget: Reserve and Loan are outside it"
-    owed = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
+    people = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
+    owed = [a for a in people if a.name == "Inside"]
     assert len(owed) == 2 and all(in_budget(a) and not type_key(a) for a in owed), (
-        "a person's accounts are inside the budget, though not of a type a person picks"
+        "a person's Inside accounts are inside the budget, though not of a type a person picks"
+    )
+    outside = [a for a in people if a.name == "Outside"]
+    assert len(outside) == 2 and not any(in_budget(a) or type_key(a) for a in outside), (
+        "their Outside accounts are outside it"
     )
     parents = _parents(s)
-    assert {a.parent_id for a in owed} == {parents["assets.contacts"].id, parents["liabilities.contacts"].id}
+    holders = [by_id[a.parent_id] for a in owed if a.parent_id]
+    assert {h.name for h in holders} == {"Asha"}
+    assert {h.parent_id for h in holders} == {parents["assets.contacts"].id, parents["liabilities.contacts"].id}
 
 
 def test_accounts_of_different_types_do_not_merge(s):

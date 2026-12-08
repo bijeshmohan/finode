@@ -62,6 +62,8 @@ class EntryStart:
     comment: str = ""
     tags: list[str] = field(default_factory=list)
     related: TransactionRow | None = None
+    # Money with a person kept outside the budget (their Outside account).
+    outside: bool = False
 
 
 def _amount(text: str) -> str:
@@ -84,9 +86,11 @@ def new_start(
     amount: str = "",
     move: str = "",
     with_person: UUID | None = None,
+    outside: bool = False,
 ) -> EntryStart:
     """A new entry: blank, or opened from an account or a category, as a repeat of an entry (dated today), related to
-    one, to pay a card or loan, or to lend, borrow or settle with a person. LookupError for what is not the person's."""
+    one, to pay a card or loan, or to lend, borrow or settle with a person (inside the budget, or `outside` it).
+    LookupError for what is not the person's."""
     all_accounts = accounts.list()
     roots = {n.account.id: r.account.name for r in build_tree(all_accounts) for n in r.walk()}
     if repeat is not None:
@@ -123,11 +127,13 @@ def new_start(
         if person is None:
             raise LookupError("person not found")
         kind = "transfer"
+        receivable = person.receivable_outside if outside else person.receivable
+        payable = person.payable_outside if outside else person.payable
         # Settle: they pay you what they owe, or you pay what you owe them.
-        pays_you = move == "borrow" or (move == "settle" and person.receivable > 0)
+        pays_you = move == "borrow" or (move == "settle" and receivable > 0)
         from_id, to_id = (person.id, None) if pays_you else (None, person.id)
         if move == "settle":
-            total = str(person.receivable if pays_you else person.payable)
+            total = str(receivable if pays_you else payable)
     chosen = categories.read(category) if category is not None else None
     if chosen is not None:
         if chosen.kind == "spending":
@@ -140,6 +146,7 @@ def new_start(
         from_rows=form_rows([], PostingSide.CREDIT, from_id),
         to_rows=form_rows([], PostingSide.DEBIT, to_id),
         related=linked,
+        outside=outside and move in ("lend", "borrow", "settle") and with_person is not None,
     )
 
 
@@ -208,6 +215,7 @@ def edit_start(
         ),
         transaction=transaction,
         keep_people={r.contact_id for r in party},
+        outside=bool(party) and any(p.account_id in contacts.outside_accounts() for p in transaction.postings),
     )
     if bill is not None:
         start.total, start.mode, start.kind, start.bill = bill.total_amount, "split", "expense", bill

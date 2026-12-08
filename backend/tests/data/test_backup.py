@@ -647,7 +647,7 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
         restored = {c["name"]: c for c in client.get("/api/contacts/", params={"include_archived": True}).json()}
         assert not restored["Bob"]["archived"] and not restored["Alice"]["archived"]
         due = client.get(f"/api/accounts/{restored['Alice']['receivable_account_id']}").json()
-        assert due["name"] == "Alice" and float(due["balance"]) == 100, (
+        assert due["name"] == "Inside" and float(due["balance"]) == 100, (
             "the debt came back with its account (what was evened out stays so)"
         )
         assert client.patch(f"/api/accounts/{due['id']}", json={"name": "x"}).status_code == 400, "still the contact's"
@@ -659,7 +659,11 @@ def test_a_backup_before_contacts_restores_without_them(client, rich):
     doc = client.get("/api/backup").json()
     doc["version"] = 5
     # A file from before contacts has no accounts of a person's, nor entries with them.
-    people = {c[role] for c in doc["contacts"] for role in ("receivable_account", "payable_account")}
+    people = {
+        c[role]
+        for c in doc["contacts"]
+        for role in ("receivable_account", "payable_account", "receivable_outside_account", "payable_outside_account")
+    }
     for key in ("contacts", "party_transactions", "obligations", "settlements", "shared_expenses"):
         del doc[key]
     doc["accounts"] = [a for a in doc["accounts"] if a["id"] not in people]

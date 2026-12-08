@@ -3,10 +3,14 @@
 Every transfer is one ordinary ledger entry made through the transaction service, together with what the contact
 services keep about it (the activity row, the obligation it leaves, the idempotency key), saved in one commit.
 
-- sent loan or advance: debit Assets:Contacts:X, credit your account; X owes you (a receivable).
-- received borrowing or advance: debit your account, credit Liabilities:Contacts:X; you owe X (a payable).
+- sent loan or advance: debit Assets:Contacts:X:Inside, credit your account; X owes you (a receivable).
+- received borrowing or advance: debit your account, credit Liabilities:Contacts:X:Inside; you owe X (a payable).
 - gift: spending (sent) or income (received) under a category; nothing is owed.
-Nothing here is an expense or income at its principal value, so the budget only moves by the money in the accounts."""
+Nothing here is an expense or income at its principal value, so the budget only moves by the money in the accounts.
+
+A loan or borrowing may be kept outside the budget (`outside`: X's Outside accounts), like a Reserve or a Loan: money
+that comes from or goes into a Cash or Credit account then crosses the budget's edge and the person's line carries a
+category (Lent; Borrowed), as any crossing does; from or into a Reserve or a Loan it takes none."""
 
 import builtins
 from decimal import Decimal
@@ -23,7 +27,7 @@ from ..schemas.contact import (
     TransferRead,
 )
 from ..schemas.transaction import PostingCreate, TransactionCreate, TransactionRead, TransactionUpdate
-from .contact import PAYABLE, RECEIVABLE, ContactService
+from .contact import PAYABLE, RECEIVABLE, ContactService, role
 from .contact_errors import (
     ConflictError,
     DuplicateRequestError,
@@ -81,9 +85,19 @@ class TransferService:
                 category_id=data.category_id,
             )
         elif sent:
-            other = PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.DEBIT, amount=amount)
+            other = PostingCreate(
+                account_id=ids[role(RECEIVABLE, data.outside)],
+                side=PostingSide.DEBIT,
+                amount=amount,
+                category_id=data.category_id,
+            )
         else:
-            other = PostingCreate(account_id=ids[PAYABLE], side=PostingSide.CREDIT, amount=amount)
+            other = PostingCreate(
+                account_id=ids[role(PAYABLE, data.outside)],
+                side=PostingSide.CREDIT,
+                amount=amount,
+                category_id=data.category_id,
+            )
         return [other, mine] if sent else [mine, other]
 
     def record(self, contact_id: UUID, data: TransferCreate, key: str | None = None) -> TransferRead:
@@ -94,8 +108,7 @@ class TransferService:
             raise InvalidTransferPurposeError(
                 f"money {data.direction} can be {', '.join(ALLOWED[data.direction])}, not a {data.purpose}!"
             )
-        if data.category_id is not None and data.purpose != "gift":
-            raise InvalidTransferPurposeError("only a gift has a category: a loan is not spending or income!")
+        self._check_kind(data)
         account_id = self.contacts.own_account(data.account_id)
         try:
             entry = self.transactions.create(
@@ -111,7 +124,9 @@ class TransferService:
             obligation_id = None
             if data.purpose != "gift":
                 owed = RECEIVABLE if data.direction == "sent" else PAYABLE
-                obligation_id = self.ob.add_obligation(contact.id, entry.id, data.purpose, owed, data.amount).id
+                obligation_id = self.ob.add_obligation(
+                    contact.id, entry.id, data.purpose, owed, data.amount, outside=data.outside
+                ).id
             self.remember(key, entry.id)
             self.netting.even_out([contact.id])
             self.db.commit()
@@ -120,6 +135,14 @@ class TransferService:
             raise
         return self._read(entry, self.ob.party_rows(transaction_id=entry.id)[0], obligation_id)
 
+    @staticmethod
+    def _check_kind(data: TransferCreate) -> None:
+        """A gift is never kept outside the budget, and only a gift or money crossing the budget's edge has a category."""
+        if data.purpose == "gift" and data.outside:
+            raise InvalidTransferPurposeError("a gift is spending or income: it can't be kept outside the budget!")
+        if data.category_id is not None and data.purpose != "gift" and not data.outside:
+            raise InvalidTransferPurposeError("only a gift has a category: a loan is not spending or income!")
+
     def move(self, contact_id: UUID, data: TransferCreate) -> UUID:
         """Money that went to or came from a person, as the "+" screen records it. Money coming from someone who owes you
         pays that back first (and going to someone you owe pays what you owe first); only the rest, or all of it when
@@ -127,7 +150,10 @@ class TransferService:
         if data.purpose not in ("loan", "borrowing"):
             raise InvalidTransferPurposeError("money moved with a person is a loan or a borrowing here!")
         owes = RECEIVABLE if data.direction == "received" else PAYABLE
-        owed = sum((left for _, left in self.settlements.obligations.open_rows(contact_id, owes)), Decimal(0))
+        owed = sum(
+            (left for _, left in self.settlements.obligations.open_rows(contact_id, owes, outside=data.outside)),
+            Decimal(0),
+        )
         if owed <= 0:
             return self.record(contact_id, data).id
         return self.settlements.record(
@@ -139,6 +165,8 @@ class TransferService:
                 account_id=data.account_id,
                 description=data.description,
                 excess_as=data.purpose if data.amount > owed else None,
+                outside=data.outside,
+                category_id=data.category_id,
             ),
         ).id
 
@@ -159,14 +187,16 @@ class TransferService:
 
     def opening_balance(self, contact_id: UUID, data: OpeningBalanceCreate, key: str | None = None) -> TransferRead:
         """What the person already owed before finode: against the system's Opening Balances account, so none of your own
-        accounts or budgets move. They owe you (debit Assets:Contacts:X) or you owe them (credit Liabilities:Contacts:X)."""
+        accounts move. They owe you (debit Assets:Contacts:X:Inside) or you owe them (credit Liabilities:Contacts:X:Inside);
+        `outside` puts it on their Outside accounts instead, so it stays out of the budget."""
         if key and (found := self.ob.request(key)) is not None:
             same = self.read(found.transaction_id)
-            if (same.contact_id, same.purpose, same.amount, same.date) != (
+            if (same.contact_id, same.purpose, same.amount, same.date, same.outside) != (
                 contact_id,
                 "opening",
                 data.amount,
                 data.date,
+                data.outside,
             ):
                 raise DuplicateRequestError("this idempotency key was already used for a different request!")
             return same
@@ -174,7 +204,11 @@ class TransferService:
         ids = self.contacts.account_ids(contact.id)
         opening = self.accounts.opening_balances_account().id
         receivable = data.direction == "receivable"
-        mine, theirs = (ids[RECEIVABLE], opening) if receivable else (opening, ids[PAYABLE])
+        mine, theirs = (
+            (ids[role(RECEIVABLE, data.outside)], opening)
+            if receivable
+            else (opening, ids[role(PAYABLE, data.outside)])
+        )
         try:
             entry = self.transactions.create(
                 TransactionCreate(
@@ -189,7 +223,9 @@ class TransferService:
                 commit=False,
             )
             self.ob.add_party(contact.id, entry.id, "opening", "sent" if receivable else "received")
-            made = self.ob.add_obligation(contact.id, entry.id, "opening", data.direction, data.amount)
+            made = self.ob.add_obligation(
+                contact.id, entry.id, "opening", data.direction, data.amount, outside=data.outside
+            )
             self.remember(key, entry.id)
             self.netting.even_out([contact.id])
             self.db.commit()
@@ -229,6 +265,7 @@ class TransferService:
         if data.purpose not in ("loan", "borrowing"):
             raise InvalidTransferPurposeError("only a loan or a borrowing can be made from an entry!")
         contact = self.contacts.active(contact_id)
+        self._check_kind(data)
         account_id = self.contacts.own_account(data.account_id)
         try:
             party, obligation = self._loan_rows(transaction_id, lock=True)
@@ -247,13 +284,16 @@ class TransferService:
             owed = RECEIVABLE if data.direction == "sent" else PAYABLE
             if party is None:
                 self.ob.add_party(contact.id, transaction_id, data.purpose, data.direction)
-                self.ob.add_obligation(contact.id, transaction_id, data.purpose, owed, data.amount)
+                self.ob.add_obligation(
+                    contact.id, transaction_id, data.purpose, owed, data.amount, outside=data.outside
+                )
             else:
                 party.contact_id, party.purpose, party.direction = contact.id, data.purpose, data.direction
                 self.db.add(party)
                 if obligation is not None:
                     obligation.contact_id, obligation.source_type = contact.id, data.purpose
                     obligation.direction, obligation.original_amount = owed, data.amount
+                    obligation.outside = data.outside
                     self.db.add(obligation)
             self.netting.even_out([contact.id])
             self.db.commit()
@@ -296,7 +336,10 @@ class TransferService:
             ids = self.contacts.account_ids(contact.id)
             opening = self.accounts.opening_balances_account().id
             receivable = direction == "receivable"
-            debit, credit = (ids[RECEIVABLE], opening) if receivable else (opening, ids[PAYABLE])
+            outside = obligation.outside
+            debit, credit = (
+                (ids[role(RECEIVABLE, outside)], opening) if receivable else (opening, ids[role(PAYABLE, outside)])
+            )
             changes: dict = {
                 "postings": [
                     PostingCreate(account_id=debit, side=PostingSide.DEBIT, amount=amount),
@@ -323,12 +366,13 @@ class TransferService:
     def _replay(self, transaction_id: UUID, contact_id: UUID, data: TransferCreate) -> TransferRead:
         """The same idempotency key again: the same transfer is returned, a different request with it is refused."""
         found = self.read(transaction_id)
-        if (found.contact_id, found.direction, found.purpose, found.amount, found.date) != (
+        if (found.contact_id, found.direction, found.purpose, found.amount, found.date, found.outside) != (
             contact_id,
             data.direction,
             data.purpose,
             data.amount,
             data.date,
+            data.outside,
         ):
             raise DuplicateRequestError("this idempotency key was already used for a different request!")
         return found
@@ -337,6 +381,7 @@ class TransferService:
 
     def _read(self, entry: TransactionRead, party: PartyTransaction, obligation_id: UUID | None) -> TransferRead:
         side = PostingSide.CREDIT if party.direction == "sent" else PostingSide.DEBIT
+        outside = self.contacts.outside_accounts()
         mine = next((p for p in entry.postings if p.side == side), None) if party.purpose != "opening" else None
         return TransferRead(
             id=entry.id,
@@ -348,6 +393,7 @@ class TransferService:
             account_id=mine.account_id if mine else None,
             description=entry.comment,
             obligation_id=obligation_id,
+            outside=any(p.account_id in outside for p in entry.postings),
         )
 
     def _party(self, transaction_id: UUID) -> PartyTransaction:

@@ -4,8 +4,8 @@ Money that came in, part of it not yours: rent collected for a co-owner, a refun
 entry records it:
 
 - your own part is earned (a credit to Income under the category), so only that counts as income;
-- a part that belongs to a contact is held for them: credit Liabilities:Contacts:X, you owe them (a payable);
-- the money lands in your accounts (debits), or a contact received it for you: debit Assets:Contacts:X, they owe you (a
+- a part that belongs to a contact is held for them: credit Liabilities:Contacts:X:Inside, you owe them (a payable);
+- the money lands in your accounts (debits), or a contact received it for you: debit Assets:Contacts:X:Inside, they owe you (a
   receivable).
 
 The entry balances because the parts and the places the money landed both add up to the total. A contact is on one side
