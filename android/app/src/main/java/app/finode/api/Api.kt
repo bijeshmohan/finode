@@ -185,11 +185,25 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     suspend fun home(month: String? = null): HomeView = get("/api/views/home", HomeView.serializer(), mapOf("month" to month))
 
-    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null): TransactionsView = get(
+    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null, filter: ListFilter = ListFilter()): TransactionsView = get(
         "/api/views/transactions",
         TransactionsView.serializer(),
-        mapOf("month" to month, "offset" to offset.toString(), "tag" to tag),
+        mapOf(
+            "month" to month,
+            "offset" to offset.toString(),
+            "tag" to (tag ?: filter.tag),
+            "account" to filter.account,
+            "category" to filter.category,
+            "merchant" to filter.merchant,
+        ),
     )
+
+    suspend fun transactionFilters(): FilterOptions = get("/api/views/transaction-filters", FilterOptions.serializer())
+
+    /** Assigns a month what each category got the month before, where nothing is assigned yet. */
+    suspend fun copyBudget(month: String) {
+        post("/api/budget/copy", BudgetCopy("$month-01"), BudgetCopy.serializer(), JsonElement.serializer())
+    }
 
     suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
 

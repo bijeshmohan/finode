@@ -110,7 +110,30 @@ data class TransactionsView(
     val rows: List<TransactionRow>,
     val total: Int,
     val summary: FilterSummary? = null,
+    val upcoming: List<UpcomingRow> = emptyList(),
+    @SerialName("upcoming_total") val upcomingTotal: String? = null,
+    val applied: List<AppliedFilter> = emptyList(),
 )
+
+/** A filter that is set: `key` account, category, merchant or tag; `label` what the line says. */
+@Serializable
+data class AppliedFilter(val key: String, val label: String, val name: String)
+
+@Serializable
+data class FilterChoice(val id: String, val name: String, val sub: String = "")
+
+/** The Filter sheet's choices: accounts, categories and payees (most used first). */
+@Serializable
+data class FilterOptions(
+    val accounts: List<FilterChoice> = emptyList(),
+    val categories: List<FilterChoice> = emptyList(),
+    val merchants: List<String> = emptyList(),
+)
+
+/** The Transactions filters: an account or category id, an exact payee, a tag. */
+data class ListFilter(val account: String? = null, val category: String? = null, val merchant: String? = null, val tag: String? = null) {
+    val count: Int get() = listOfNotNull(account, category, merchant, tag).size
+}
 
 @Serializable
 data class PickOption(
@@ -229,7 +252,22 @@ data class BudgetView(
     val pace: Int? = null,
     @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
     val rows: List<BudgetRowRead> = emptyList(),
+    val sum: BudgetSum? = null,
+    val copyable: String = "0",
+    val overspent: String = "0",
 )
+
+/** What Ready to assign is made of (the "i"). */
+@Serializable
+data class BudgetSum(
+    @SerialName("money_in_accounts") val moneyInAccounts: String,
+    @SerialName("reserved_for_cards") val reservedForCards: String,
+    val available: String,
+    @SerialName("assigned_to_later_months") val assignedToLaterMonths: String,
+)
+
+@Serializable
+data class BudgetCopy(val month: String)
 
 @Serializable
 data class CardNote(val kind: String, val on: String? = null, val soon: Boolean = false)

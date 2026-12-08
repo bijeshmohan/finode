@@ -186,8 +186,14 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
-                Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar)
-                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar)
+                Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar) { step ->
+                    when (step) {
+                        "account" -> tab = Tab.ACCOUNTS
+                        "budget" -> tab = Tab.BUDGETS
+                        else -> tab = Tab.ADD
+                    }
+                }
+                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
                 Tab.ADD -> AddScreen(api, books, modifier) {

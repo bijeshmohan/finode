@@ -97,25 +97,59 @@ fun owedSign(balance: String, owed: Boolean): Sign {
 
 /** Budgets: Ready to assign as the hero, then each category's spent of what there was, with its wavy bar. */
 @Composable
-fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
-    Loaded(changes, load = { api.budget() }, modifier = modifier) { v: BudgetView ->
+fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+    var month by rememberSaveable { mutableStateOf<String?>(null) }
+    var explaining by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
+    Loaded(changes, month, load = { api.budget(month) }, modifier = modifier) { v: BudgetView ->
         val t = LocalTokens.current
+        val thisMonth = books.today.substring(0, 7)
         PageList(modifier) {
             item { PageTitle("Budgets", actions = { avatar() }) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Ready to assign", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Pill(monthName(v.month))
+                            Text("Ready to assign", color = t.muted, fontSize = 15.sp)
+                            if (v.sum != null) ActionButton("info", "What Ready to assign is made of") { explaining = true }
+                            Spacer(Modifier.weight(1f))
+                            val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
+                            // Budgets can look ahead: money is assigned to later months here.
+                            StepPill(
+                                monthName(v.month) + year,
+                                back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
+                                forward = { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString().takeIf { it != thisMonth } },
+                            )
                         }
                         val negative = v.readyToAssign.startsWith("-")
                         HeroFigure(
                             signedMoney(v.readyToAssign, books.grouping, books.currency, if (negative) Sign.OUT else Sign.NONE),
                             if (negative) t.negative else t.text,
                         )
-                        Text("Assign and move money on the web for now.", color = t.muted, fontSize = 13.sp)
+                        if (signOf(v.overspent) != Sign.NONE) {
+                            Text("Overspent " + withCurrency(formatMoney(v.overspent, books.grouping), books.currency) + " in all", color = t.negative, fontSize = 13.sp)
+                        }
+                        if (!v.hasBudgetAccounts) Text("Add a Cash or Credit account to start a budget.", color = t.muted, fontSize = 13.sp)
                     }
+                }
+            }
+            item {
+                val buttons = buildList {
+                    if (signOf(v.copyable) != Sign.NONE) {
+                        add(
+                            GroupButton("Copy last month's amounts", primary = true) {
+                                saving.run {
+                                    api.copyBudget(v.month)
+                                    done("Copied last month's amounts")
+                                }
+                            },
+                        )
+                    }
+                    add(GroupButton("Coming up") { open("todo") })
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    ConnectedButtons(buttons)
+                    saving.problem?.let { Text(it, color = t.danger) }
                 }
             }
             item { SectionHeading("What's left", Modifier.padding(horizontal = 16.dp)) }
@@ -142,6 +176,26 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                     }
                     if (row.of != null) BudgetBar(row.percent, over = row.over)
                 }
+            }
+        }
+        if (explaining) v.sum?.let { sum -> BudgetSumSheet(sum, books) { explaining = false } }
+    }
+}
+
+/** What Ready to assign is made of. */
+@Composable
+private fun BudgetSumSheet(sum: app.finode.api.BudgetSum, books: Books, onDismiss: () -> Unit) {
+    val t = LocalTokens.current
+    ActionSheet("Ready to assign", onDismiss) {
+        listOf(
+            "Money in your budget's accounts" to signedMoney(sum.moneyInAccounts, books.grouping, books.currency, signOf(sum.moneyInAccounts)),
+            "less set aside for card bills" to signedMoney(sum.reservedForCards, books.grouping, books.currency, Sign.NONE),
+            "Available to assign" to signedMoney(sum.available, books.grouping, books.currency, signOf(sum.available)),
+            "less assigned to later months" to signedMoney(sum.assignedToLaterMonths, books.grouping, books.currency, Sign.NONE),
+        ).forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(label, color = t.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(value, color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
             }
         }
     }
