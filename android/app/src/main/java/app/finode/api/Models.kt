@@ -618,6 +618,21 @@ data class ProposalSend(@SerialName("transaction_id") val transactionId: String)
 @Serializable
 data class ContactDeleted(val outcome: String)
 
+/** An invite someone sent you: who, until when, and your own people it could be linked with. */
+@Serializable
+data class InviteView(
+    @SerialName("inviter_name") val inviterName: String,
+    @SerialName("expires_at") val expiresAt: String,
+    val people: List<PersonRef> = emptyList(),
+)
+
+@Serializable
+data class InviteToken(val token: String)
+
+/** Linking the sender with one of your people (`contact_id`) or a new one (`name`): exactly one. */
+@Serializable
+data class InviteAnswer(val token: String, @SerialName("contact_id") val contactId: String? = null, val name: String? = null)
+
 @Serializable
 data class TodoBill(@SerialName("account_id") val accountId: String, val name: String, val bill: String, @SerialName("due_date") val dueDate: String, @SerialName("days_to_due") val daysToDue: Int)
 

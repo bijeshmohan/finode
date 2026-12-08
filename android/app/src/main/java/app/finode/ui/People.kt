@@ -32,6 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ContactWrite
+import app.finode.api.InviteAnswer
+import app.finode.api.InviteView
+import app.finode.api.PickGroup
+import app.finode.api.PickOption
+import app.finode.entry.inviteToken
 import app.finode.api.Forgive
 import app.finode.api.ForgiveFormView
 import app.finode.api.OpeningBalance
@@ -64,12 +69,15 @@ private fun isZero(value: String) = value.none { it in '1'..'9' }
 fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var show by rememberSaveable { mutableStateOf("all") }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var invited by rememberSaveable { mutableStateOf(false) }
     if (adding) PersonFormSheet(api, books, null, { adding = false }, done)
+    if (invited) AcceptInviteSheet(api, books, { invited = false }, done)
     Loaded(changes, show, load = { api.people(show) }, modifier = modifier) { v: PeopleView ->
         val t = LocalTokens.current
         PageList(modifier) {
             item {
                 PageTitle("People", onBack = onBack) {
+                    ActionButton("link", "Open an invite someone sent you") { invited = true }
                     ActionButton("plus", "Add a person") { adding = true }
                 }
             }
@@ -559,6 +567,80 @@ private fun PersonEntrySheet(
                 )
             }
         }
+    }
+}
+
+/** An invite someone sent you: paste their link, then link them with one of your people or a new one, or say no
+ * (quietly: they only see their invite run out). Nothing in either person's books changes. */
+@Composable
+private fun AcceptInviteSheet(api: Api, books: Books, onDismiss: () -> Unit, done: Done) {
+    val t = LocalTokens.current
+    var pasted by rememberSaveable { mutableStateOf("") }
+    var token by rememberSaveable { mutableStateOf<String?>(null) }
+    var invite by remember { mutableStateOf<InviteView?>(null) }
+    var existing by rememberSaveable { mutableStateOf(true) }
+    var contactId by rememberSaveable { mutableStateOf<String?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    val saving = rememberSaving()
+    ActionSheet("Open an invite", onDismiss) {
+        val v = invite
+        val tk = token
+        if (v == null || tk == null) {
+            Text("Paste the link someone sent you to link up on finode.", color = t.muted, fontSize = 14.sp)
+            FilledField(pasted, { pasted = it }, label = { Text("Invite link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SaveButton("Open", saving) {
+                val found = inviteToken(pasted)
+                if (found == null) {
+                    saving.problem = "Paste the whole link"
+                    return@SaveButton
+                }
+                saving.run {
+                    val opened = api.openInvite(found)
+                    token = found
+                    invite = opened
+                    existing = opened.people.isNotEmpty()
+                    name = opened.inviterName.take(30)
+                }
+            }
+            return@ActionSheet
+        }
+        val who = v.inviterName
+        Text("$who invited you", color = t.text, fontSize = 18.sp)
+        Text(
+            "Link $who with one of your people on finode, so the two of you can send each other shared bills to accept. Your books " +
+                "stay yours: $who sees nothing in them. The invite holds until " + dateChip(v.expiresAt.take(10), books.today) + ".",
+            color = t.muted,
+            fontSize = 14.sp,
+        )
+        if (v.people.isNotEmpty()) {
+            KindToggle(listOf("yes" to "In your people", "no" to "A new person"), if (existing) "yes" else "no") { existing = it == "yes" }
+        }
+        if (existing && v.people.isNotEmpty()) {
+            val groups = listOf(PickGroup("People", v.people.map { PickOption(it.id, it.name) }))
+            PickField("Person", groups, contactId, books) { contactId = it }
+        } else {
+            FilledField(name, { name = it.take(30) }, label = { Text("Name in your people") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        SaveButton("Link", saving) {
+            val useExisting = existing && v.people.isNotEmpty()
+            val chosen = contactId
+            when {
+                useExisting && chosen == null -> saving.problem = "Choose who $who is in your people"
+                !useExisting && name.isBlank() -> saving.problem = "Enter a name"
+                else -> saving.run {
+                    api.acceptInvite(if (useExisting) InviteAnswer(tk, contactId = chosen) else InviteAnswer(tk, name = name.trim()))
+                    onDismiss()
+                    done("Linked with $who")
+                }
+            }
+        }
+        TextButton(onClick = {
+            saving.run {
+                api.declineInvite(tk)
+                onDismiss()
+                done("Invite declined")
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("No, thanks") }
     }
 }
 

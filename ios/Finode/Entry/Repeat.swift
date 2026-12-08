@@ -23,3 +23,16 @@ func tagsOf(_ text: String) -> [String] {
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
 }
+
+/// The token of an invite link as sent ("https://…/invite/<token>"), or what was pasted if it is the token alone.
+func inviteToken(_ pasted: String) -> String? {
+    let text = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.isEmpty { return nil }
+    var token = text
+    if let range = text.range(of: "/invite/") { token = String(text[range.upperBound...]) }
+    token = String(token.split(separator: "?", omittingEmptySubsequences: false).first ?? "")
+    token = String(token.split(separator: "#", omittingEmptySubsequences: false).first ?? "")
+    while token.hasSuffix("/") { token.removeLast() }
+    if token.isEmpty || token.contains("/") || token.contains(" ") { return nil }
+    return token
+}

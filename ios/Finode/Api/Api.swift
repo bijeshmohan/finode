@@ -239,6 +239,15 @@ actor Api {
     }
     func unlink(_ contactId: String, block: Bool) async throws { try await write("/api/contacts/\(contactId)/unlink", Unlink(block: block)) }
     func unblock(_ contactId: String) async throws { try await write("/api/contacts/\(contactId)/unblock", NoBody()) }
+    /// What an invite someone sent you shows; the token travels in the body, so it stays out of the server's logs.
+    func openInvite(_ token: String) async throws -> InviteView {
+        try await call(url("/api/invites/open"), method: "POST", body: try Api.encoder.encode(InviteToken(token: token)))
+    }
+    func acceptInvite(_ answer: InviteAnswer) async throws { try await write("/api/invites/accept", answer) }
+    /// Says no, quietly: the sender sees their invite run out as usual.
+    func declineInvite(_ token: String) async throws {
+        let _: Empty = try await call(url("/api/invites/decline"), method: "POST", body: try Api.encoder.encode(InviteToken(token: token)))
+    }
     /// Sends a bill shared with this person alone to them on finode, to accept into their own books.
     func sendBill(_ contactId: String, _ transactionId: String) async throws {
         try await write("/api/contacts/\(contactId)/proposals", ProposalSend(transactionId: transactionId))
