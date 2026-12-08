@@ -79,7 +79,7 @@ fun App(api: Api) {
         }
         return
     }
-    Tabs(api, ready, who)
+    Tabs(api, ready, who) { attempt++ }
 }
 
 private data class Who(val email: String?, val initial: String)
@@ -88,7 +88,7 @@ private data class Who(val email: String?, val initial: String)
 // Add button floating above it on every screen (the owner's choice, 2026-12-07: next to the bar, not in it).
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs(api: Api, books: Books, who: Who) {
+private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
@@ -164,22 +164,42 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         }
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-            "settings" -> SettingsScreen(books, who.email, modifier, open, onBack = back, onSignOut = { api.signOut() })
-            "recurring" -> RecurringScreen(api, books, changes, modifier, back, done)
+            "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { api.signOut() })
+            "tags" -> TagsScreen(api, books, changes, modifier, open, back, done)
+            "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
+            "recurring" -> RecurringScreen(api, books, changes, modifier, open, back, done)
+            // The recurring form: "rule/new" makes one, "rule/<id>" changes one.
+            "rule" -> RuleEditScreen(api, books, id.takeIf { it != "new" }, modifier, onBack = back) {
+                changes++
+                back()
+                scope.launch { snackbar.showSnackbar("Saved") }
+            }
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
+            // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
+            "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) {
+                changes++
+                back()
+                scope.launch { snackbar.showSnackbar("Saved") }
+            }
             "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) {
                 changes++
                 back()
                 scope.launch { snackbar.showSnackbar("Saved") }
             }
-            "account" -> AccountScreen(api, books, id, changes, modifier, open, back)
+            "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
             "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
-            "people" -> PeopleScreen(api, books, changes, modifier, open, back)
+            "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
             "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
-                Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar)
-                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar)
+                Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar) { step ->
+                    when (step) {
+                        "account" -> tab = Tab.ACCOUNTS
+                        "budget" -> tab = Tab.BUDGETS
+                        else -> tab = Tab.ADD
+                    }
+                }
+                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
                 Tab.ADD -> AddScreen(api, books, modifier) {
@@ -191,3 +211,7 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         }
     }
 }
+
+/** "pay=1&amount=2" as the entry form's query. */
+internal fun askOf(query: String): Map<String, String> =
+    query.split("&").mapNotNull { part -> part.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()

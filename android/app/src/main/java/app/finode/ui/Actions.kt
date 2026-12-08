@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.AcceptBill
 import app.finode.api.AccountFormView
 import app.finode.api.Api
+import app.finode.api.CategoryUpdate
+import app.finode.api.CategoryFormView
+import app.finode.api.AccountUpdate
 import app.finode.api.ApiError
 import app.finode.api.BudgetMoveView
 import app.finode.api.CategoryView
@@ -136,7 +139,7 @@ private fun SheetLoading() {
 
 /** What a sheet needs from the server before it can show, with a retry when it could not be read. */
 @Composable
-private fun <T : Any> SheetData(key: Any, load: suspend () -> T, content: @Composable (T) -> Unit) {
+internal fun <T : Any> SheetData(key: Any, load: suspend () -> T, content: @Composable (T) -> Unit) {
     var value by remember(key) { mutableStateOf<T?>(null) }
     var error by remember(key) { mutableStateOf<String?>(null) }
     var attempt by remember(key) { mutableStateOf(0) }
@@ -292,99 +295,158 @@ fun MoveSheet(api: Api, books: Books, v: CategoryView, onDismiss: () -> Unit, do
 
 // ---------------------------------------------------------------- Accounts and categories
 
-/** A new account: its type (kept for good: it decides the budget), a name and what is in it or owed today. */
+/** A new account. */
 @Composable
-fun NewAccountSheet(api: Api, onDismiss: () -> Unit, done: Done) {
+fun NewAccountSheet(api: Api, onDismiss: () -> Unit, done: Done) = AccountSheet(api, onDismiss, done)
+
+/**
+ * The account form: a new account picks its type (kept for good: it decides the budget); editing keeps it. A name, a
+ * note, what is in it or owed today (a change is recorded as an adjustment), and a card's bill days and rounding.
+ */
+@Composable
+fun AccountSheet(api: Api, onDismiss: () -> Unit, done: Done, accountId: String? = null) {
+    ActionSheet(if (accountId == null) "New account" else "Edit account", onDismiss) {
+        SheetData("account-form-$accountId", load = { api.accountForm(accountId) }) { form: AccountFormView ->
+            AccountFields(api, form, accountId, onDismiss, done)
+        }
+    }
+}
+
+@Composable
+private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
-    var type by rememberSaveable { mutableStateOf<String?>(null) }
-    var name by rememberSaveable { mutableStateOf("") }
-    var balance by rememberSaveable { mutableStateOf("") }
-    var statementDay by rememberSaveable { mutableStateOf("") }
-    var dueDay by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(form.type) }
+    var name by rememberSaveable { mutableStateOf(form.name) }
+    var details by rememberSaveable { mutableStateOf(form.details ?: "") }
+    val startBalance = form.balance?.let { b -> if ('.' in b) b.trimEnd('0').trimEnd('.') else b } ?: ""
+    var balance by rememberSaveable { mutableStateOf(startBalance) }
+    var statementDay by rememberSaveable { mutableStateOf(form.statementDay?.toString() ?: "") }
+    var dueDay by rememberSaveable { mutableStateOf(form.dueDay?.toString() ?: "") }
+    var rounding by rememberSaveable { mutableStateOf(form.billRounding) }
     val saving = rememberSaving()
-    ActionSheet("New account", onDismiss) {
-        SheetData("account-form", load = { api.accountForm() }) { form: AccountFormView ->
-            KindToggle(form.types.map { it.key to it.name }, type ?: "") { type = it }
-            val owed = type == "liabilities.cards" || type == "liabilities.loan"
-            Text(
-                when (type) {
-                    null -> "Choose its type. An account keeps its type for good."
-                    "assets.cash", "liabilities.cards" -> "Part of your budget."
-                    else -> "Outside your budget: money moving in or out of it says what it was for."
-                },
-                color = t.muted,
-                fontSize = 13.sp,
-            )
-            FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            MoneyField(balance, { balance = it }, if (owed) "Owed today" else "Balance today")
-            if (type == "liabilities.cards") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DayField(statementDay, { statementDay = it }, "Statement day", Modifier.weight(1f))
-                    DayField(dueDay, { dueDay = it }, "Due day", Modifier.weight(1f))
-                }
+    if (!form.editing) KindToggle(form.types.map { it.key to it.name }, type ?: "") { type = it }
+    val owed = type == "liabilities.cards" || type == "liabilities.loan"
+    val card = type == "liabilities.cards"
+    Text(
+        when (type) {
+            null -> "Choose its type. An account keeps its type for good."
+            "assets.cash", "liabilities.cards" -> "Part of your budget."
+            else -> "Outside your budget: money moving in or out of it says what it was for."
+        },
+        color = t.muted,
+        fontSize = 13.sp,
+    )
+    FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+    MoneyField(balance, { balance = it }, if (owed) "Amount you owe now" else "Balance today")
+    if (form.editing) Text("A new balance is recorded as an adjustment.", color = t.muted, fontSize = 13.sp)
+    if (card) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DayField(statementDay, { statementDay = it }, "Statement day", Modifier.weight(1f))
+            DayField(dueDay, { dueDay = it }, "Due day", Modifier.weight(1f))
+        }
+        Text("The bank rounds the bill", color = t.muted, fontSize = 13.sp)
+        KindToggle(listOf("none" to "Not at all", "nearest" to "To nearest", "up" to "Up"), rounding) { rounding = it }
+    }
+    SaveButton(if (form.editing) "Save changes" else "Add account", saving) {
+        val chosen = type
+        when {
+            chosen == null -> saving.problem = "Choose a type"
+            name.isBlank() -> saving.problem = "Give it a name"
+            accountId != null -> saving.run {
+                api.updateAccount(
+                    accountId,
+                    AccountUpdate(
+                        name = name.trim(),
+                        details = details.trim(),
+                        balance = balance.takeIf { it.isNotEmpty() && it != startBalance },
+                        statementDay = statementDay.toIntOrNull().takeIf { card },
+                        dueDay = dueDay.toIntOrNull().takeIf { card },
+                        billRounding = rounding.takeIf { card },
+                    ),
+                )
+                onDismiss()
+                done("Account saved")
             }
-            SaveButton("Add account", saving) {
-                val chosen = type
-                when {
-                    chosen == null -> saving.problem = "Choose a type"
-                    name.isBlank() -> saving.problem = "Give it a name"
-                    else -> saving.run {
-                        val card = chosen == "liabilities.cards"
-                        api.newAccount(
-                            NewAccount(
-                                name = name.trim(),
-                                type = chosen,
-                                balance = balance.ifEmpty { "0" },
-                                statementDay = statementDay.toIntOrNull().takeIf { card },
-                                dueDay = dueDay.toIntOrNull().takeIf { card },
-                            ),
-                        )
-                        onDismiss()
-                        done("Account added")
-                    }
-                }
+            else -> saving.run {
+                api.newAccount(
+                    NewAccount(
+                        name = name.trim(),
+                        type = chosen,
+                        details = details.trim().ifEmpty { null },
+                        balance = balance.ifEmpty { "0" },
+                        statementDay = statementDay.toIntOrNull().takeIf { card },
+                        dueDay = dueDay.toIntOrNull().takeIf { card },
+                    ),
+                )
+                onDismiss()
+                done("Account added")
             }
         }
     }
 }
 
-/** A new category of one kind (`expense` or `income`, as the Categories tab shows), with one of finode's icons. */
+/** A new category of one kind (`expense` or `income`, as the Categories tab shows). */
+@Composable
+fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done) = CategoryFormSheet(api, tab, onDismiss, done)
+
+/** The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note. */
+@Composable
+fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, categoryId: String? = null) {
+    val title = when {
+        categoryId != null -> "Edit category"
+        tab == "income" -> "New earning category"
+        else -> "New spending category"
+    }
+    ActionSheet(title, onDismiss) {
+        SheetData("category-form-$categoryId", load = { api.categoryForm(categoryId, tab) }) { form: CategoryFormView ->
+            CategoryFields(api, form, tab, categoryId, onDismiss, done)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done) {
+private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, categoryId: String?, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
-    var name by rememberSaveable { mutableStateOf("") }
-    var icon by rememberSaveable { mutableStateOf<String?>(null) }
+    var name by rememberSaveable { mutableStateOf(form.name) }
+    var details by rememberSaveable { mutableStateOf(form.details ?: "") }
+    var icon by rememberSaveable { mutableStateOf(form.icon) }
     val saving = rememberSaving()
-    ActionSheet(if (tab == "income") "New earning category" else "New spending category", onDismiss) {
-        FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        SaveButton("Add category", saving) {
-            val chosen = icon
-            when {
-                name.isBlank() -> saving.problem = "Give it a name"
-                chosen == null -> saving.problem = "Choose an icon"
-                else -> saving.run {
-                    api.newCategory(NewCategory(name.trim(), if (tab == "income") "earning" else "spending", chosen))
-                    onDismiss()
-                    done("Category added")
-                }
+    FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+    SaveButton(if (categoryId != null) "Save changes" else "Add category", saving) {
+        val chosen = icon
+        when {
+            name.isBlank() -> saving.problem = "Give it a name"
+            chosen == null && !form.iconFixed -> saving.problem = "Choose an icon"
+            categoryId != null -> saving.run {
+                api.updateCategory(categoryId, CategoryUpdate(name.trim(), details.trim(), chosen.takeIf { !form.iconFixed }))
+                onDismiss()
+                done("Category saved")
+            }
+            else -> saving.run {
+                api.newCategory(NewCategory(name.trim(), if (tab == "income") "earning" else "spending", chosen ?: "", details.trim().ifEmpty { null }))
+                onDismiss()
+                done("Category added")
             }
         }
-        IconBook.groups.forEach { (group, icons) ->
-            Text(group, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                icons.forEach { each ->
-                    val on = each == icon
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(if (on) 24.dp else 14.dp))
-                            .background(if (on) t.text else t.container)
-                            .border(1.dp, if (on) t.text else t.container, RoundedCornerShape(if (on) 24.dp else 14.dp))
-                            .clickable(onClickLabel = each) { icon = each },
-                        contentAlignment = Alignment.Center,
-                    ) { FinIcon(each, size = 22.dp, tint = if (on) t.onInk else t.text) }
-                }
+    }
+    if (form.iconFixed) return
+    IconBook.groups.forEach { (group, icons) ->
+        Text(group, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            icons.forEach { each ->
+                val on = each == icon
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(if (on) 24.dp else 14.dp))
+                        .background(if (on) t.text else t.container)
+                        .border(1.dp, if (on) t.text else t.container, RoundedCornerShape(if (on) 24.dp else 14.dp))
+                        .clickable(onClickLabel = each) { icon = each },
+                    contentAlignment = Alignment.Center,
+                ) { FinIcon(each, size = 22.dp, tint = if (on) t.onInk else t.text) }
             }
         }
     }

@@ -45,13 +45,14 @@ actor Api {
         return components.url!
     }
 
-    private func request(_ url: URL, method: String = "GET", body: Data? = nil, bearer: String? = nil) -> URLRequest {
+    private func request(_ url: URL, method: String = "GET", body: Data? = nil, bearer: String? = nil,
+                         contentType: String = "application/json") -> URLRequest {
         var r = URLRequest(url: url, timeoutInterval: 30)
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             r.httpBody = body
-            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
         if let bearer { r.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         return r
@@ -105,20 +106,26 @@ actor Api {
     }
 
     /// A signed-in call, renewed once on a 401; signed out when renewing fails.
-    private func call<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil) async throws -> T {
+    /// A signed-in call's answer as it came, renewed once on a 401; signed out when renewing fails.
+    private func fetch(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> Data {
         guard let access = tokens.load()?.accessToken else {
             signedOut()
             throw ApiError(message: "Please sign in again.", status: 401)
         }
-        var (data, status) = try await send(request(url, method: method, body: body, bearer: access))
+        var (data, status) = try await send(request(url, method: method, body: body, bearer: access, contentType: contentType))
         if status == 401 {
             guard let renewed = await renew(after: access) else {
                 signedOut()
                 throw ApiError(message: "Your session has ended. Please sign in again.", status: 401)
             }
-            (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken))
+            (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken, contentType: contentType))
         }
         guard (200..<300).contains(status) else { throw refusal(data, status) }
+        return data
+    }
+
+    private func call<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> T {
+        let data = try await fetch(url, method: method, body: body, contentType: contentType)
         if T.self == Empty.self, data.isEmpty { return Empty() as! T }
         do {
             return try Api.decoder.decode(T.self, from: data)
@@ -141,7 +148,7 @@ actor Api {
     func options() async -> AuthOptions {
         guard let (data, status) = try? await send(request(url("/api/auth/options"))), status == 200,
               let options = try? Api.decoder.decode(AuthOptions.self, from: data)
-        else { return AuthOptions(signupEnabled: false, testNotice: false) }
+        else { return AuthOptions(signupEnabled: false, resetEnabled: false, testNotice: false) }
         return options
     }
 
@@ -164,19 +171,78 @@ actor Api {
     func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
     func home(month: String? = nil) async throws -> HomeView { try await call(url("/api/views/home", ["month": month])) }
 
-    func transactions(month: String? = nil, offset: Int = 0) async throws -> TransactionsView {
-        try await call(url("/api/views/transactions", ["month": month, "offset": String(offset)]))
+    func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
+        try await call(url("/api/views/transactions", [
+            "month": month, "offset": String(offset), "tag": tag ?? filter.tag,
+            "account": filter.account, "category": filter.category, "merchant": filter.merchant,
+        ]))
+    }
+
+    func transactionFilters() async throws -> FilterOptions { try await call(url("/api/views/transaction-filters")) }
+
+    /// Assigns a month what each category got the month before, where nothing is assigned yet.
+    func copyBudget(month: String) async throws {
+        try await write("/api/budget/copy", BudgetCopy(month: month + "-01"))
     }
 
     func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
     func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
     func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
-    func account(_ id: String, offset: Int = 0) async throws -> AccountView {
-        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil]))
+    /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month.
+    func account(_ id: String, offset: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
+        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
     }
-    func category(_ id: String) async throws -> CategoryView { try await call(url("/api/views/categories/\(id)")) }
-    func people() async throws -> PeopleView { try await call(url("/api/views/people")) }
+    func category(_ id: String, month: String? = nil) async throws -> CategoryView {
+        try await call(url("/api/views/categories/\(id)", ["month": month]))
+    }
+    /// `show`: all, owed (they owe you), owe (you owe them) or archived.
+    func people(show: String = "all") async throws -> PeopleView { try await call(url("/api/views/people", ["show": show])) }
+    func personEntry(_ contactId: String, _ transactionId: String) async throws -> PersonEntryView {
+        try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
+    }
+    func addPerson(_ body: ContactWrite) async throws { try await write("/api/contacts/", body) }
+    func updatePerson(_ id: String, _ body: ContactWrite) async throws {
+        var change = body
+        change.opening = nil
+        try await write("/api/contacts/\(id)", change, method: "PATCH")
+    }
+    /// `archive` or `restore`.
+    func personAction(_ id: String, _ action: String) async throws { try await write("/api/contacts/\(id)/\(action)", NoBody()) }
+    /// Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived.
+    func removePerson(_ id: String) async throws -> String {
+        let answer: ContactDeleted = try await call(url("/api/contacts/\(id)"), method: "DELETE")
+        return answer.outcome
+    }
+    func openingForm(_ contactId: String, transactionId: String? = nil) async throws -> OpeningFormView {
+        try await call(url("/api/views/opening-form", ["contact_id": contactId, "transaction_id": transactionId]))
+    }
+    func addOpening(_ contactId: String, _ body: OpeningBalance) async throws {
+        try await write("/api/contacts/\(contactId)/opening-balance", body)
+    }
+    func updateOpening(_ transactionId: String, _ body: OpeningBalance) async throws {
+        try await write("/api/transfers/\(transactionId)", body, method: "PATCH")
+    }
+    func forgiveForm(_ contactId: String) async throws -> ForgiveFormView { try await call(url("/api/views/people/\(contactId)/forgive")) }
+    func forgive(_ contactId: String, _ body: Forgive) async throws { try await write("/api/contacts/\(contactId)/forgive", body) }
+    /// Undoes an entry with a person (it records the opposite); the server answers with no body.
+    func reverseEntry(_ contactId: String, _ transactionId: String) async throws {
+        let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
+                                      body: try Api.encoder.encode(NoBody()))
+    }
+    /// A new one-time invite for a person to link with you on finode (it replaces their open one).
+    func makeInvite(_ contactId: String) async throws -> InviteRead {
+        try await call(url("/api/contacts/\(contactId)/invite"), method: "POST", body: try Api.encoder.encode(NoBody()))
+    }
+    func cancelInvite(_ contactId: String) async throws {
+        let _: Empty = try await call(url("/api/contacts/\(contactId)/invite"), method: "DELETE")
+    }
+    func unlink(_ contactId: String, block: Bool) async throws { try await write("/api/contacts/\(contactId)/unlink", Unlink(block: block)) }
+    func unblock(_ contactId: String) async throws { try await write("/api/contacts/\(contactId)/unblock", NoBody()) }
+    /// Sends a bill shared with this person alone to them on finode, to accept into their own books.
+    func sendBill(_ contactId: String, _ transactionId: String) async throws {
+        try await write("/api/contacts/\(contactId)/proposals", ProposalSend(transactionId: transactionId))
+    }
     func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
     func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
     func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }
@@ -188,8 +254,11 @@ actor Api {
     }
 
     /// The Add screen's start: blank, or an entry to edit (`transactionId`).
-    func entryForm(transactionId: String? = nil) async throws -> EntryFormView {
-        try await call(url("/api/views/entry-form", ["transaction_id": transactionId]))
+    /// Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…).
+    func entryForm(transactionId: String? = nil, ask: [String: String] = [:]) async throws -> EntryFormView {
+        var query: [String: String?] = ask.mapValues { Optional($0) }
+        query["transaction_id"] = transactionId
+        return try await call(url("/api/views/entry-form", query))
     }
 
     /// Changes an entry into what the form now says, all of it or nothing.
@@ -225,7 +294,24 @@ actor Api {
         try await write("/api/budget/move", Move(month: month + "-01", fromCategory: from, toCategory: to, amount: amount))
     }
 
-    func accountForm() async throws -> AccountFormView { try await call(url("/api/views/account-form")) }
+    func accountForm(accountId: String? = nil) async throws -> AccountFormView {
+        try await call(url("/api/views/account-form", ["account_id": accountId]))
+    }
+    func updateAccount(_ id: String, _ change: AccountUpdate) async throws { try await write("/api/accounts/\(id)", change, method: "PATCH") }
+    /// `close` or `reopen`.
+    func accountAction(_ id: String, _ action: String) async throws { try await write("/api/accounts/\(id)/\(action)", NoBody()) }
+    func deleteAccount(_ id: String) async throws {
+        let _: Empty = try await call(url("/api/accounts/\(id)"), method: "DELETE")
+    }
+    func categoryForm(_ categoryId: String?, root: String = "expense") async throws -> CategoryFormView {
+        try await call(url("/api/views/category-form", ["category_id": categoryId, "root": root]))
+    }
+    func updateCategory(_ id: String, _ change: CategoryUpdate) async throws { try await write("/api/categories/\(id)", change, method: "PATCH") }
+    /// Removes an unused category for good, or closes one with history: the answer says which.
+    func deleteCategory(_ id: String) async throws -> CategoryDeleted {
+        try await call(url("/api/categories/\(id)/delete"), method: "POST", body: try Api.encoder.encode(NoBody()))
+    }
+    func reopenCategory(_ id: String) async throws { try await write("/api/categories/\(id)/reopen", NoBody()) }
     func newAccount(_ body: NewAccount) async throws { try await write("/api/accounts/", body) }
     func newCategory(_ body: NewCategory) async throws { try await write("/api/categories/", body) }
 
@@ -241,12 +327,74 @@ actor Api {
     func recurring() async throws -> RecurringView { try await call(url("/api/views/recurring")) }
     func saveRecurring(_ form: RecurringForm) async throws { try await write("/api/recurring/form", form) }
 
+    /// A blank recurring form, or a rule's (`recurringId`) as the form shows it.
+    func recurringForm(_ recurringId: String? = nil) async throws -> RecurringFormView {
+        try await call(url("/api/views/recurring-form", ["recurring_id": recurringId]))
+    }
+
+    /// Changes a rule into what the form now says; what it already recorded stays.
+    func updateRecurring(_ id: String, _ form: RecurringForm) async throws {
+        try await write("/api/recurring/\(id)/form", form, method: "PUT")
+    }
+
+    /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
+    func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {
+        try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": peopleOnly ? "people" : nil]))
+    }
+
     /// `pause`, `resume` or `skip` (leave the next one out).
     func ruleAction(_ id: String, _ action: String) async throws { try await write("/api/recurring/\(id)/\(action)", NoBody()) }
 
     /// Deletes a rule; what it already recorded stays.
     func deleteRule(_ id: String) async throws {
         let _: Empty = try await call(url("/api/recurring/\(id)"), method: "DELETE")
+    }
+
+    // MARK: Settings
+
+    /// A page of finode on the web (the same address as the API), for what the app leaves to the web.
+    nonisolated func web(_ path: String) -> URL { base.appendingPathComponent(path) }
+
+    func updateProfile(_ change: ProfileUpdate) async throws -> ProfileRead {
+        try await call(url("/api/profile/"), method: "PATCH", body: try Api.encoder.encode(change))
+    }
+
+    func currencies() async throws -> [CurrencyRead] { try await call(url("/api/profile/currencies")) }
+
+    /// A file to download (export, backup), as the server sends it.
+    func download(_ path: String, _ query: [String: String?] = [:]) async throws -> Data { try await fetch(url(path, query)) }
+
+    /// Sends a file to import or restore as a form upload: `dryRun` only says what it would do.
+    private func upload<T: Decodable>(_ path: String, name: String, file: Data, dryRun: Bool) async throws -> T {
+        let boundary = "finode-\(UUID().uuidString)"
+        var body = Data()
+        body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
+        body.append(file)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        return try await call(url(path, ["dry_run": dryRun ? "true" : "false"]), method: "POST", body: body,
+                              contentType: "multipart/form-data; boundary=\(boundary)")
+    }
+
+    func importFile(name: String, file: Data, dryRun: Bool) async throws -> ImportSummary {
+        try await upload("/api/import", name: name, file: file, dryRun: dryRun)
+    }
+
+    func restoreFile(name: String, file: Data, dryRun: Bool) async throws -> RestoreSummary {
+        try await upload("/api/restore", name: name, file: file, dryRun: dryRun)
+    }
+
+    // MARK: Tags
+
+    func tags() async throws -> [TagRead] { try await call(url("/api/tags/")) }
+
+    /// Renames a tag; naming another of your tags merges the two.
+    func renameTag(_ name: String, to: String) async throws {
+        let _: Empty = try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
+    }
+
+    func deleteTag(_ name: String) async throws {
+        let _: Empty = try await call(url("/api/tags/\(name)"), method: "DELETE")
     }
 
     /// Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them.

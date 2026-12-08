@@ -26,4 +26,15 @@ final class ShareTests: XCTestCase {
         XCTAssertEqual(shareDraft(.income, amount: "1000", from: "salary", to: "bank", people: ["asha"], method: .equal, values: [:], mine: ""),
                        .missing("Say each person's part"))
     }
+
+    func testWhoPaidOrReceivedGoesWithEachPerson() {
+        let bill = shareDraft(.expense, amount: "900", from: "bank", to: "food", people: ["asha"], method: .equal, values: [:], mine: "",
+                              paid: ["asha": "900"], selfPaid: "0")
+        XCTAssertEqual(bill, .ready(Share(kind: "expense", categoryId: "food", accountId: "bank", method: "equal", selfPaid: "0",
+                                          people: [SharePerson(contactId: "asha", paid: "900")])))
+        let income = shareDraft(.income, amount: "1000", from: "salary", to: "bank", people: ["asha"], method: .equal,
+                                values: ["asha": "300"], mine: "", paid: ["asha": "200"])
+        XCTAssertEqual(income, .ready(Share(kind: "income", categoryId: "salary", accountId: "bank",
+                                            people: [SharePerson(contactId: "asha", theirs: "300", received: "200")])))
+    }
 }

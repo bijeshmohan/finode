@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Recurring: the rules that record entries on a schedule, live ones first. A rule's menu skips its next one, pauses or
-/// resumes it, or deletes it (asked first; what it already recorded stays).
+/// resumes it, changes it in the recurring form, or deletes it (asked first; what it already recorded stays).
 struct RecurringScreen: View {
     let api: Api
     let books: Books
@@ -10,12 +10,16 @@ struct RecurringScreen: View {
     @State private var reread = 0
     @State private var deleting: RuleRow?
     @State private var problem: String?
+    // The recurring form: a new rule ("new") or one being changed (its id).
+    @State private var editing: Editing?
+
+    private struct Editing: Identifiable { let id: String }
 
     var body: some View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.recurring() }) { (v: RecurringView) in
             List {
                 if v.live.isEmpty && v.stopped.isEmpty {
-                    Text("Nothing repeats yet. On the Add screen, choose Repeat to record an entry on a schedule.")
+                    Text("Nothing repeats yet. Make a rule with +, or choose Repeat on the Add screen.")
                         .foregroundStyle(Tokens.muted).pageBlock()
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
@@ -28,6 +32,19 @@ struct RecurringScreen: View {
         }
         .navigationTitle("Recurring")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { editing = Editing(id: "new") } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("New recurring")
+            }
+        }
+        .sheet(item: $editing) { e in
+            RuleEditScreen(api: api, books: books, ruleId: e.id == "new" ? nil : e.id) {
+                editing = nil
+                reread += 1
+                changed()
+            }
+        }
         .alert("Delete this rule?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                presenting: deleting) { r in
             Button("Delete", role: .destructive) { act { try await api.deleteRule(r.id) } }
@@ -39,6 +56,9 @@ struct RecurringScreen: View {
 
     private func rule(_ r: RuleRow) -> some View {
         Menu {
+            if r.status != "ended" {
+                Button("Edit rule", systemImage: "pencil") { editing = Editing(id: r.id) }
+            }
             if r.status == "active" || r.status == "error" {
                 Button("Skip next", systemImage: "forward") { act { try await api.ruleAction(r.id, "skip") } }
                 Button("Pause", systemImage: "pause") { act { try await api.ruleAction(r.id, "pause") } }

@@ -97,7 +97,11 @@ private val Type = Typography().let { base ->
 
 @Composable
 fun FinodeTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = when (Look.appearance) {
+        Appearance.AUTO -> isSystemInDarkTheme()
+        Appearance.LIGHT -> false
+        Appearance.DARK -> true
+    }
     val t = if (dark) Dark else Light
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = t.text, onPrimary = t.onInk, primaryContainer = t.containerHigh, onPrimaryContainer = t.text,

@@ -35,22 +35,55 @@ struct BudgetsScreen: View {
     let api: Api
     let books: Books
     let changes: Int
+    var changed: () -> Void = {}
+    @State private var month: String?
+    @State private var reread = 0
+    @State private var explaining = false
+    @State private var problem: String?
 
     var body: some View {
-        Loaded(key: "\(changes)", load: { try await api.budget() }) { (v: BudgetView) in
+        Loaded(key: "\(changes)-\(reread)-\(month ?? "")", load: { try await api.budget(month: month) }) { (v: BudgetView) in
+            let thisMonth = String(books.today.prefix(7))
             List {
                 HeroCard {
                     HStack {
                         Text("Ready to assign").font(.subheadline).foregroundStyle(Tokens.muted)
+                        Button { explaining = true } label: { Image(systemName: "info.circle") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("What Ready to assign is made of")
                         Spacer()
-                        Pill(text: monthName(v.month))
+                        // Budgets can look ahead: money is assigned to later months here.
+                        StepPill(label: monthName(v.month) + (v.month.prefix(4) != thisMonth.prefix(4) ? " \(v.month.prefix(4))" : ""),
+                                 back: { month = shiftMonth(v.month, by: -1) },
+                                 forward: {
+                                     let next = shiftMonth(v.month, by: 1)
+                                     month = next == thisMonth ? nil : next
+                                 })
                     }
                     let negative = v.readyToAssign.hasPrefix("-")
                     HeroFigure(text: signedMoney(v.readyToAssign, books.grouping, books.currency, negative ? .outgoing : .none),
                                color: negative ? Tokens.negative : Tokens.text)
-                    Text("Assign and move money on the web for now.").font(.footnote).foregroundStyle(Tokens.muted)
+                    if sign(of: v.overspent) != .none {
+                        Text("Overspent \(withCurrency(formatMoney(v.overspent, books.grouping), books.currency)) in all")
+                            .font(.footnote).foregroundStyle(Tokens.negative)
+                    }
+                    if !v.hasBudgetAccounts {
+                        Text("Add a Cash or Credit account to start a budget.").font(.footnote).foregroundStyle(Tokens.muted)
+                    }
                 }
                 .pageBlock()
+                .sheet(isPresented: $explaining) { BudgetSumSheet(sum: v.sum, books: books) }
+                HStack(spacing: 10) {
+                    if sign(of: v.copyable) != .none {
+                        Button { copy(v.month) } label: { Text("Copy last month's amounts").frame(maxWidth: .infinity) }
+                            .buttonStyle(.glassProminent)
+                    }
+                    NavigationLink(value: Page.todo) { Text("Coming up").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glass)
+                }
+                .controlSize(.large)
+                .pageBlock()
+                if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 SectionHeading(text: "What's left").pageBlock()
                 if v.rows.isEmpty {
                     Text("No budget yet this month.").foregroundStyle(Tokens.muted).pageBlock()
@@ -81,6 +114,39 @@ struct BudgetsScreen: View {
         .navigationTitle("Budgets")
         .navigationBarTitleDisplayMode(.large)
     }
+
+    private func copy(_ month: String) {
+        Task {
+            do {
+                try await api.copyBudget(month: month)
+                problem = nil
+                reread += 1
+                changed()
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// What Ready to assign is made of.
+private struct BudgetSumSheet: View {
+    let sum: BudgetSum
+    let books: Books
+
+    var body: some View {
+        NavigationStack {
+            List {
+                LabeledContent("Money in your budget's accounts", value: signedMoney(sum.moneyInAccounts, books.grouping, books.currency, sign(of: sum.moneyInAccounts)))
+                LabeledContent("less set aside for card bills", value: signedMoney(sum.reservedForCards, books.grouping, books.currency, .none))
+                LabeledContent("Available to assign", value: signedMoney(sum.available, books.grouping, books.currency, sign(of: sum.available)))
+                LabeledContent("less assigned to later months", value: signedMoney(sum.assignedToLaterMonths, books.grouping, books.currency, .none))
+            }
+            .navigationTitle("Ready to assign")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
+    }
 }
 
 // MARK: - Accounts
@@ -92,12 +158,21 @@ struct AccountsScreen: View {
     let changes: Int
     let changed: () -> Void
     @State private var adding = false
+    @State private var showClosed = false
+    @State private var explaining = false
 
     var body: some View {
         Loaded(key: "\(changes)", load: { try await api.accounts() }) { (v: AccountsView) in
             List {
                 HeroCard {
-                    Text("Net worth").font(.subheadline).foregroundStyle(Tokens.muted)
+                    HStack {
+                        Text("Net worth").font(.subheadline).foregroundStyle(Tokens.muted)
+                        if !v.netWorthLines.isEmpty {
+                            Button { explaining = true } label: { Image(systemName: "info.circle") }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("How net worth is worked out")
+                        }
+                    }
                     // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
                     HStack(alignment: .lastTextBaseline, spacing: 0) {
                         let symbol = withCurrency("", books.currency)
@@ -109,7 +184,12 @@ struct AccountsScreen: View {
                     Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
                 }
                 .pageBlock()
-                ForEach(v.kinds.filter { !$0.allClosed }) { kind in
+                .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
+                if !v.pinned.isEmpty {
+                    SectionHeading(text: "Pinned").pageBlock()
+                    ForEach(v.pinned) { card in accountRow(card) }
+                }
+                ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
                     let outside = kind.type == "assets.investment" || kind.type == "liabilities.loan"
                     HStack(alignment: .firstTextBaseline) {
                         SectionHeading(text: kind.name + (outside ? " · outside the budget" : ""))
@@ -118,13 +198,12 @@ struct AccountsScreen: View {
                             .font(.figure(13)).foregroundStyle(Tokens.muted)
                     }
                     .pageBlock()
-                    ForEach(kind.cards.filter { !$0.closed }) { card in
-                        NavigationLink(value: Page.account(card.id)) {
-                            ListRow(icon: card.icon, title: card.name, line: note(card),
-                                    figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
-                        }
-                        .pageRow()
-                    }
+                    ForEach(kind.cards.filter { showClosed || !$0.closed }) { card in accountRow(card) }
+                }
+                if v.hasClosed {
+                    Button(showClosed ? "Hide closed accounts" : "Load more") { showClosed.toggle() }
+                        .frame(maxWidth: .infinity)
+                        .pageBlock()
                 }
             }
             .pageList()
@@ -138,6 +217,14 @@ struct AccountsScreen: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         .sheet(isPresented: $adding) { NewAccountSheet(api: api, done: changed) }
+    }
+
+    private func accountRow(_ card: AccountCard) -> some View {
+        NavigationLink(value: Page.account(card.id)) {
+            ListRow(icon: card.icon, title: card.name + (card.closed ? " · closed" : ""), line: note(card),
+                    figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
+        }
+        .pageRow()
     }
 
     private func summary(_ v: AccountsView) -> String {
@@ -165,10 +252,12 @@ struct AccountsScreen: View {
 /// Categories: spending and earning, each a plain list by name.
 struct CategoriesScreen: View {
     let api: Api
+    let books: Books
     let changes: Int
     let changed: () -> Void
     @State private var tab = "expense"
     @State private var adding = false
+    @State private var chosen: CategoryRowRead?
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
@@ -181,9 +270,10 @@ struct CategoriesScreen: View {
                 .pageBlock()
                 if v.rows.isEmpty { Text("None yet.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(v.rows) { c in
-                    NavigationLink(value: Page.category(c.id)) {
+                    Button { chosen = c } label: {
                         ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details)
                     }
+                    .buttonStyle(.plain)
                     .pageRow()
                 }
             }
@@ -198,50 +288,102 @@ struct CategoriesScreen: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: tab, done: changed) }
+        .sheet(item: $chosen) { c in CategorySheet(api: api, books: books, category: c, tab: tab, done: changed) }
     }
 }
 
-// MARK: - Settings
 
-/// Settings: who is signed in, and signing out. The rest of the settings are on the web for now.
-struct SettingsScreen: View {
-    let api: Api
+/// The sum behind net worth: what is owned, less what is owed.
+private struct NetWorthSheet: View {
+    let v: AccountsView
     let books: Books
-    let who: Who
-    @AppStorage("appLock") private var lockOn = false
 
     var body: some View {
-        List {
-            Section("You") {
-                LabeledContent("Signed in as", value: who.email ?? "")
-                LabeledContent("Currency", value: books.currency ?? "")
-            }
-            Section {
-                NavigationLink(value: Page.recurring) { Label("Recurring", systemImage: "repeat") }
-            } footer: {
-                Text("Entries that repeat on a schedule: skip, pause or delete them.")
-            }
-            if AppLock.available {
+        NavigationStack {
+            List {
                 Section {
-                    Toggle("Lock finode", isOn: $lockOn)
+                    ForEach(v.netWorthLines) { line in
+                        LabeledContent((line.owed ? "less " : "") + line.name,
+                                       value: signedMoney(line.amount, books.grouping, books.currency, line.owed ? .outgoing : sign(of: line.amount)))
+                    }
                 } footer: {
-                    Text("Ask for \(AppLock.method) when finode opens, and when you come back after a minute away.")
+                    Text("Every account at what was paid, Reserve, Loan and people included.")
+                }
+                LabeledContent("Net worth", value: signedMoney(v.netWorth, books.grouping, books.currency, sign(of: v.netWorth)))
+                    .fontWeight(.semibold)
+            }
+            .navigationTitle("Net worth")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+/// A category's sheet, as on the web: its icon, name, kind and note, then Edit, its entries and Delete (asked first; one
+/// with entries or a rule is closed instead). The built-in Uncategorised has no Delete.
+private struct CategorySheet: View {
+    let api: Api
+    let books: Books
+    let category: CategoryRowRead
+    let tab: String
+    let done: () -> Void
+    @State private var editing = false
+    @State private var asking = false
+    @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 12) {
+                        if !category.icon.isEmpty { IconTile(name: category.icon) }
+                        VStack(alignment: .leading) {
+                            Text(category.name).font(.headline)
+                            Text(tab == "income" ? "Earning" : "Spending").font(.subheadline).foregroundStyle(Tokens.muted)
+                        }
+                    }
+                    if let details = category.details { Text(details) }
+                }
+                Section {
+                    Button("Edit", systemImage: "pencil") { editing = true }
+                    NavigationLink {
+                        CategoryScreen(api: api, books: books, id: category.id, changes: 0, changed: done)
+                    } label: {
+                        Label("Entries", systemImage: "list.bullet")
+                    }
+                    if !category.builtIn {
+                        Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
+                    }
+                } footer: {
+                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 }
             }
-            Section {
-                Text("Your other settings, import, export and backup are in finode on the web.")
-                    .font(.footnote).foregroundStyle(Tokens.muted)
-                    .listRowBackground(Color.clear)
-            }
-            Section {
-                Button("Sign out", role: .destructive) { Task { await api.signOut() } }
-                    .frame(maxWidth: .infinity)
+            .navigationTitle(category.name)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
+        .sheet(isPresented: $editing) {
+            CategoryFormSheet(api: api, tab: tab, categoryId: category.id) {
+                done()
+                dismiss()
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Tokens.bg)
-        .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.large)
+        .alert("Delete \(category.name)?", isPresented: $asking) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    do {
+                        _ = try await api.deleteCategory(category.id)
+                        done()
+                        dismiss()
+                    } catch {
+                        problem = error.localizedDescription
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("An unused category goes for good. One with entries or a recurring rule is closed instead; Restore brings it back.")
+        }
     }
 }

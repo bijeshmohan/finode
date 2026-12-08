@@ -18,6 +18,8 @@ enum class Kind(val key: String, val label: String) {
 val BUDGET_GROUPS = listOf("Cash", "Credit")
 val OUTSIDE_GROUPS = listOf("Reserve", "Loan")
 private val ACCOUNT_GROUPS = BUDGET_GROUPS + OUTSIDE_GROUPS
+// A transfer can also go to or come from a person: lending to them, borrowing from them.
+private val TRANSFER_GROUPS = ACCOUNT_GROUPS + "People"
 const val SPENDING = "Expenses"
 const val EARNING = "Income"
 
@@ -26,13 +28,13 @@ data class SideSpec(val title: String, val groups: List<String>)
 fun fromSide(kind: Kind) = when (kind) {
     Kind.EXPENSE -> SideSpec("Paid from", ACCOUNT_GROUPS)
     Kind.INCOME -> SideSpec("Earned from", listOf(EARNING))
-    Kind.TRANSFER -> SideSpec("From", ACCOUNT_GROUPS)
+    Kind.TRANSFER -> SideSpec("From", TRANSFER_GROUPS)
 }
 
 fun toSide(kind: Kind) = when (kind) {
     Kind.EXPENSE -> SideSpec("Spent on", listOf(SPENDING))
     Kind.INCOME -> SideSpec("Paid into", ACCOUNT_GROUPS)
-    Kind.TRANSFER -> SideSpec("To", ACCOUNT_GROUPS)
+    Kind.TRANSFER -> SideSpec("To", TRANSFER_GROUPS)
 }
 
 fun offered(spec: SideSpec, groups: List<PickGroup>): List<PickGroup> = groups.filter { it.title in spec.groups }
@@ -104,4 +106,10 @@ fun draft(
             )
         }
     }
+}
+
+/** The rows with [account]'s line posted on [day] instead of the entry's own [date] (a card that posts later). */
+fun withPostingDay(rows: List<EntryRow>, account: String?, day: String?, date: String): List<EntryRow> {
+    if (account == null || day == null || day == date) return rows
+    return rows.map { if (it.choice == account) it.copy(postedOn = day) else it }
 }

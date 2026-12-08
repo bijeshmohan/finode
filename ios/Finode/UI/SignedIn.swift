@@ -6,6 +6,13 @@ struct Who {
     let initial: String
 }
 
+/// Reads the profile again (after a change of name, currency or order in Settings).
+struct ReloadProfile { let run: () -> Void }
+
+extension EnvironmentValues {
+    @Entry var reloadProfile = ReloadProfile {}
+}
+
 /// Once signed in: who it is and how they write money, then the tabs.
 struct SignedIn: View {
     let api: Api
@@ -20,8 +27,10 @@ struct SignedIn: View {
             case .loaded(let (books, who)): Tabs(api: api, books: books, who: who)
             }
         }
+        .environment(\.reloadProfile, ReloadProfile { attempt += 1 })
         .task(id: attempt) {
-            load = .loading
+            // Read again after a change in Settings without leaving the screen; only the first read shows loading.
+            if case .loaded = load {} else { load = .loading }
             do {
                 async let session = api.session()
                 async let profile = api.profile()
@@ -39,7 +48,8 @@ enum AppTab: Hashable { case home, budgets, accounts, categories, add }
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case transactions, settings, people, todo, recurring
+    case transactions, settings, people, todo, recurring, tags
+    case tag(String)
     case entry(String), account(String), category(String), person(String)
 }
 
@@ -59,12 +69,18 @@ private struct Tabs: View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
-                    HomeScreen(api: api, books: books, changes: changes, open: open)
+                    HomeScreen(api: api, books: books, changes: changes, open: open) { step in
+                        switch step {
+                        case "account": tab = .accounts
+                        case "budget": tab = .budgets
+                        default: tab = .add
+                        }
+                    }
                 }
             }
             Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    BudgetsScreen(api: api, books: books, changes: changes)
+                    BudgetsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
             Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {
@@ -74,7 +90,7 @@ private struct Tabs: View {
             }
             Tab("Categories", systemImage: "tag", value: AppTab.categories) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    CategoriesScreen(api: api, changes: changes, changed: { changes += 1 })
+                    CategoriesScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
             // The search role is what places a tab in its own glass circle at the bar's end; here it holds Add.
@@ -116,12 +132,14 @@ private struct Stack<Root: View>: View {
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .transactions: TransactionsScreen(api: api, books: books, changes: changes)
-                    case .settings: SettingsScreen(api: api, books: books, who: who)
-                    case .people: PeopleScreen(api: api, books: books, changes: changes)
+                    case .settings: SettingsScreen(api: api, books: books, who: who, changed: changed)
+                    case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .recurring: RecurringScreen(api: api, books: books, changes: changes, changed: changed)
+                    case .tags: TagsScreen(api: api, books: books, changes: changes, changed: changed)
+                    case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name)
                     case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
-                    case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes)
+                    case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .person(let id): PersonScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     }

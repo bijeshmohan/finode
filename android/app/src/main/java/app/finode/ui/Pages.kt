@@ -20,6 +20,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import app.finode.api.CategoryRowRead
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,25 +97,59 @@ fun owedSign(balance: String, owed: Boolean): Sign {
 
 /** Budgets: Ready to assign as the hero, then each category's spent of what there was, with its wavy bar. */
 @Composable
-fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
-    Loaded(changes, load = { api.budget() }, modifier = modifier) { v: BudgetView ->
+fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+    var month by rememberSaveable { mutableStateOf<String?>(null) }
+    var explaining by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
+    Loaded(changes, month, load = { api.budget(month) }, modifier = modifier) { v: BudgetView ->
         val t = LocalTokens.current
+        val thisMonth = books.today.substring(0, 7)
         PageList(modifier) {
             item { PageTitle("Budgets", actions = { avatar() }) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Ready to assign", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Pill(monthName(v.month))
+                            Text("Ready to assign", color = t.muted, fontSize = 15.sp)
+                            if (v.sum != null) ActionButton("info", "What Ready to assign is made of") { explaining = true }
+                            Spacer(Modifier.weight(1f))
+                            val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
+                            // Budgets can look ahead: money is assigned to later months here.
+                            StepPill(
+                                monthName(v.month) + year,
+                                back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
+                                forward = { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString().takeIf { it != thisMonth } },
+                            )
                         }
                         val negative = v.readyToAssign.startsWith("-")
                         HeroFigure(
                             signedMoney(v.readyToAssign, books.grouping, books.currency, if (negative) Sign.OUT else Sign.NONE),
                             if (negative) t.negative else t.text,
                         )
-                        Text("Assign and move money on the web for now.", color = t.muted, fontSize = 13.sp)
+                        if (signOf(v.overspent) != Sign.NONE) {
+                            Text("Overspent " + withCurrency(formatMoney(v.overspent, books.grouping), books.currency) + " in all", color = t.negative, fontSize = 13.sp)
+                        }
+                        if (!v.hasBudgetAccounts) Text("Add a Cash or Credit account to start a budget.", color = t.muted, fontSize = 13.sp)
                     }
+                }
+            }
+            item {
+                val buttons = buildList {
+                    if (signOf(v.copyable) != Sign.NONE) {
+                        add(
+                            GroupButton("Copy last month's amounts", primary = true) {
+                                saving.run {
+                                    api.copyBudget(v.month)
+                                    done("Copied last month's amounts")
+                                }
+                            },
+                        )
+                    }
+                    add(GroupButton("Coming up") { open("todo") })
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    ConnectedButtons(buttons)
+                    saving.problem?.let { Text(it, color = t.danger) }
                 }
             }
             item { SectionHeading("What's left", Modifier.padding(horizontal = 16.dp)) }
@@ -139,6 +178,26 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                 }
             }
         }
+        if (explaining) v.sum?.let { sum -> BudgetSumSheet(sum, books) { explaining = false } }
+    }
+}
+
+/** What Ready to assign is made of. */
+@Composable
+private fun BudgetSumSheet(sum: app.finode.api.BudgetSum, books: Books, onDismiss: () -> Unit) {
+    val t = LocalTokens.current
+    ActionSheet("Ready to assign", onDismiss) {
+        listOf(
+            "Money in your budget's accounts" to signedMoney(sum.moneyInAccounts, books.grouping, books.currency, signOf(sum.moneyInAccounts)),
+            "less set aside for card bills" to signedMoney(sum.reservedForCards, books.grouping, books.currency, Sign.NONE),
+            "Available to assign" to signedMoney(sum.available, books.grouping, books.currency, signOf(sum.available)),
+            "less assigned to later months" to signedMoney(sum.assignedToLaterMonths, books.grouping, books.currency, Sign.NONE),
+        ).forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(label, color = t.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(value, color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
+            }
+        }
     }
 }
 
@@ -148,6 +207,8 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
 @Composable
 fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var adding by rememberSaveable { mutableStateOf(false) }
+    var showClosed by rememberSaveable { mutableStateOf(false) }
+    var explaining by remember { mutableStateOf(false) }
     if (adding) NewAccountSheet(api, { adding = false }, done)
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
@@ -161,7 +222,10 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text("Net worth", color = t.muted, fontSize = 15.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Net worth", color = t.muted, fontSize = 15.sp)
+                            if (v.netWorthLines.isNotEmpty()) ActionButton("info", "How net worth is worked out") { explaining = true }
+                        }
                         val sign = signOf(v.netWorth)
                         Row(verticalAlignment = Alignment.Bottom) {
                             // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
@@ -176,7 +240,13 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     }
                 }
             }
-            v.kinds.filter { !it.allClosed }.forEach { kind ->
+            if (v.pinned.isNotEmpty()) {
+                item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
+                items(v.pinned, key = { "p-" + it.id }) { card ->
+                    Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
+                }
+            }
+            v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->
                 item(key = "k-${kind.type}") {
                     val outside = kind.type == "assets.investment" || kind.type == "liabilities.loan"
                     SectionHeading(kind.name + if (outside) " · outside the budget" else "", Modifier.padding(horizontal = 16.dp)) {
@@ -188,10 +258,38 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                         )
                     }
                 }
-                items(kind.cards.filter { !it.closed }, key = { it.id }) { card ->
+                items(kind.cards.filter { showClosed || !it.closed }, key = { it.id }) { card ->
                     Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
             }
+            if (v.hasClosed) {
+                item(key = "closed") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        TextButton(onClick = { showClosed = !showClosed }) { Text(if (showClosed) "Hide closed accounts" else "Load more") }
+                    }
+                }
+            }
+        }
+        if (explaining) NetWorthSheet(v, books) { explaining = false }
+    }
+}
+
+/** The sum behind net worth: what is owned, less what is owed. */
+@Composable
+private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) {
+    val t = LocalTokens.current
+    ActionSheet("Net worth", onDismiss) {
+        Text("Every account at what was paid, Reserve, Loan and people included.", color = t.muted, fontSize = 14.sp)
+        v.netWorthLines.forEach { line ->
+            Row(Modifier.fillMaxWidth()) {
+                Text((if (line.owed) "less " else "") + line.name, color = t.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(signedMoney(line.amount, books.grouping, books.currency, if (line.owed) Sign.OUT else signOf(line.amount)), color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
+            }
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth()) {
+            Text("Net worth", color = t.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(signedMoney(v.netWorth, books.grouping, books.currency, signOf(v.netWorth)), color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -208,7 +306,7 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
     }
     ListRow(
         icon = card.icon,
-        title = card.name,
+        title = card.name + if (card.closed) " · closed" else "",
         line = note,
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
         onClick = onClick,
@@ -222,7 +320,9 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var tab by rememberSaveable { mutableStateOf("expense") }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
     if (adding) NewCategorySheet(api, tab, { adding = false }, done)
+    chosen?.let { c -> CategorySheet(api, c, tab, { chosen = null }, open, done) }
     Column(modifier.fillMaxSize()) {
         PageTitle("Categories", actions = {
             ActionButton("plus", "New category") { adding = true }
@@ -238,40 +338,64 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             PageList(Modifier) {
                 if (v.rows.isEmpty()) item { Text("None yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
                 items(v.rows, key = { it.id }) { c ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { open("category/${c.id}") }) }
+                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }) }
                 }
             }
         }
     }
 }
 
-// ---------------------------------------------------------------- Settings
-
-/** Settings: who is signed in, and signing out. The rest of the settings are on the web for now. */
+/** A category's sheet, as on the web: its icon, name, kind and note, then Edit and Delete (asked first; one with
+ * entries or a rule is closed instead). The built-in Uncategorised has no Delete. */
 @Composable
-fun SettingsScreen(books: Books, email: String?, modifier: Modifier, open: Open, onBack: () -> Unit, onSignOut: () -> Unit) {
+private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: () -> Unit, open: Open, done: Done) {
     val t = LocalTokens.current
-    Column(modifier.fillMaxSize()) {
-        PageTitle("Settings", onBack = onBack)
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingRow("user", "Signed in as", email ?: "", first = true, last = false)
-            SettingRow("tag", "Currency", books.currency ?: "", first = false, last = true)
+    var editing by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
+    if (editing) {
+        CategoryFormSheet(api, tab, { editing = false; onDismiss() }, done, categoryId = c.id)
+        return
+    }
+    ActionSheet(c.name, onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (c.icon.isNotEmpty()) IconTile(c.icon)
+            Text(if (tab == "income") "Earning" else "Spending", color = t.muted, fontSize = 14.sp)
         }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            SettingRow("repeat", "Recurring", "Entries that repeat", first = true, last = true) { open("recurring") }
-        }
-        LockSetting()
-        Text(
-            "Your other settings, import, export and backup are in finode on the web.",
-            color = t.muted,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(16.dp),
+        c.details?.let { Text(it, color = t.text, fontSize = 15.sp) }
+        ConnectedButtons(
+            listOf(
+                GroupButton("Edit", primary = true) { editing = true },
+                GroupButton("Entries") {
+                    onDismiss()
+                    open("category/${c.id}")
+                },
+            ),
         )
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.padding(16.dp)) { ConnectedButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
-        Spacer(Modifier.height(24.dp))
+        saving.problem?.let { Text(it, color = t.danger) }
+        if (!c.builtIn) TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete", color = t.danger) }
+    }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Delete ${c.name}?") },
+            text = { Text("An unused category goes for good. One with entries or a recurring rule is closed instead; Restore brings it back.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    saving.run {
+                        val answer = api.deleteCategory(c.id)
+                        onDismiss()
+                        done(if (answer.outcome == "deleted") "Category deleted" else "Category closed: it has entries")
+                    }
+                }) { Text("Delete", color = t.danger) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+        )
     }
 }
+
+// ---------------------------------------------------------------- Settings
 
 /** A row of an expressive segmented list: the group's ends round, the rows between tight. */
 @Composable
@@ -301,7 +425,7 @@ fun SettingRow(icon: String, label: String, value: String, first: Boolean, last:
 
 /** The app lock's switch: shown only where the phone has a fingerprint, face or screen lock to ask for. */
 @Composable
-private fun LockSetting() {
+internal fun LockSetting() {
     val t = LocalTokens.current
     val context = LocalContext.current
     if (!AppLock.available(context)) return

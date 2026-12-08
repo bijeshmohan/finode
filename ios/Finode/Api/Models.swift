@@ -14,7 +14,28 @@ struct SignInBody: Encodable { let email: String; let password: String }
 struct RefreshBody: Encodable { let refreshToken: String }
 
 struct SessionRead: Decodable { let email: String?; let today: String }
-struct ProfileRead: Decodable { let defaultCurrency: String?; let firstName: String? }
+struct ProfileRead: Decodable {
+    let defaultCurrency: String?
+    let firstName: String?
+    var lastName: String? = nil
+    var accountTypeOrder: [String] = []
+}
+
+/// A change to the profile: only what is set is sent (a blank name clears it).
+struct ProfileUpdate: Encodable {
+    var firstName: String? = nil
+    var lastName: String? = nil
+    var defaultCurrency: String? = nil
+    var accountTypeOrder: [String]? = nil
+}
+
+struct CurrencyRead: Decodable, Identifiable {
+    let code: String
+    let name: String
+    let decimals: Int
+    var symbol: String? = nil
+    var id: String { code }
+}
 
 struct Glance: Decodable {
     let hasBudget: Bool
@@ -29,6 +50,7 @@ struct Step: Decodable, Identifiable {
     let key: String
     let title: String
     let done: Bool
+    let hint: String?
     var id: String { key }
 }
 
@@ -63,6 +85,47 @@ struct TransactionsView: Decodable {
     let isCurrent: Bool
     let rows: [TransactionRow]
     let total: Int
+    let summary: FilterSummary?
+    let upcoming: [UpcomingRow]
+    let upcomingTotal: String?
+    let applied: [AppliedFilter]
+}
+
+/// How many entries a filter found and, when they all go one way, what they come to ("spent" or "earned").
+struct FilterSummary: Decodable {
+    let count: Int
+    let total: String?
+    let word: String
+}
+
+/// A filter that is set: `key` account, category, merchant or tag; `label` what the line says.
+struct AppliedFilter: Decodable, Identifiable {
+    let key: String
+    let label: String
+    let name: String
+    var id: String { key }
+}
+
+struct FilterChoice: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let sub: String
+}
+
+/// The Filter sheet's choices: accounts, categories and payees (most used first).
+struct FilterOptions: Decodable {
+    let accounts: [FilterChoice]
+    let categories: [FilterChoice]
+    let merchants: [String]
+}
+
+/// The Transactions filters: an account or category id, an exact payee, a tag.
+struct ListFilter: Equatable, Hashable {
+    var account: String? = nil
+    var category: String? = nil
+    var merchant: String? = nil
+    var tag: String? = nil
+    var count: Int { [account, category, merchant, tag].compactMap { $0 }.count }
 }
 
 struct PickOption: Decodable, Identifiable, Equatable {
@@ -88,6 +151,10 @@ struct EntryFormView: Decodable {
     var toRows: [FormRow]? = nil
     var mode: String? = nil
     var personPage: String? = nil
+    /// The entry a new one is related to (a refund of a purchase).
+    var related: DetailRow? = nil
+    /// The person an expense or an income names after "@".
+    var payeePerson: PersonRef? = nil
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
@@ -95,6 +162,7 @@ struct FormRow: Decodable, Equatable {
     var choice: String? = nil
     var amount: String? = nil
     var categoryId: String? = nil
+    var postedOn: String? = nil
 }
 
 struct EntryRow: Encodable, Equatable {
@@ -104,6 +172,8 @@ struct EntryRow: Encodable, Equatable {
     let side: String
     let amount: String
     var categoryId: String? = nil
+    /// The day the account posts this line, when it is not the entry's own.
+    var postedOn: String? = nil
 }
 
 struct EntryForm: Encodable {
@@ -113,6 +183,9 @@ struct EntryForm: Encodable {
     let comment: String?
     var rows: [EntryRow] = []
     var tags: [String] = []
+    var relatedId: String? = nil
+    /// The person an expense or an income names after "@": a gift to or from them, nothing owed.
+    var payeeContact: String? = nil
     /// A bill shared with people: its amount and how it is shared, with no rows.
     var total: String? = nil
     var share: Share? = nil
@@ -123,6 +196,9 @@ struct SharePerson: Encodable, Equatable {
     let contactId: String
     var value: String? = nil
     var theirs: String? = nil
+    /// What they paid of a bill, or received of an income for you.
+    var paid: String? = nil
+    var received: String? = nil
 }
 
 /// A bill (`kind` expense: you paid all of it from `accountId`, shared by `method`) or an income (`kind` income: all of
@@ -133,6 +209,8 @@ struct Share: Encodable, Equatable {
     let accountId: String
     var method: String? = nil
     var selfValue: String? = nil
+    /// What you paid of a bill; none is whatever the others did not.
+    var selfPaid: String? = nil
     let people: [SharePerson]
 }
 
@@ -140,11 +218,19 @@ struct SharePreviewAsk: Encodable { let total: String; let date: String; let pay
 
 struct ShareLine: Decodable { let isSelf: Bool; let name: String; let shareAmount: String }
 
-struct ExpensePreview: Decodable { let userShare: String; let shares: [ShareLine] }
+struct ExpensePreview: Decodable {
+    let userShare: String
+    let shares: [ShareLine]
+    var owed: [OwedLine] = []
+    /// What of the bill no one has paid yet (negative when the payments are more than the bill).
+    var unfunded: String = "0"
+}
+
+struct OwedLine: Decodable { let name: String; let direction: String; let amount: String }
 
 struct IncomePart: Decodable { let name: String; let amount: String }
 
-struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart] }
+struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart]; var receivedBy: [IncomePart] = [] }
 
 struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview?; let income: IncomePreview? }
 
@@ -168,7 +254,21 @@ struct BudgetView: Decodable {
     let readyToAssign: String
     let pace: Int?
     let rows: [BudgetRowRead]
+    let sum: BudgetSum
+    let copyable: String
+    let overspent: String
+    let hasBudgetAccounts: Bool
 }
+
+/// What Ready to assign is made of (the "i").
+struct BudgetSum: Decodable {
+    let moneyInAccounts: String
+    let reservedForCards: String
+    let available: String
+    let assignedToLaterMonths: String
+}
+
+struct BudgetCopy: Encodable { let month: String }
 
 struct CardNote: Decodable {
     let kind: String
@@ -183,6 +283,7 @@ struct AccountCard: Decodable, Identifiable {
     let balance: String
     let owed: Bool
     let closed: Bool
+    var pinned: Bool? = nil
     let note: CardNote?
 }
 
@@ -198,9 +299,21 @@ struct KindRow: Decodable, Identifiable {
 
 struct AccountsView: Decodable {
     let netWorth: String
+    let netWorthLines: [NetWorthLine]
     let inAccounts: String
     let owedOnCards: String
+    let pinned: [AccountCard]
     let kinds: [KindRow]
+    let hasClosed: Bool
+}
+
+/// A line of the sum behind net worth: Cash, Reserve, People owe you, less Credit, Loan, You owe people.
+struct NetWorthLine: Decodable, Identifiable {
+    let key: String
+    let name: String
+    let amount: String
+    let owed: Bool
+    var id: String { key }
 }
 
 struct CategoryRowRead: Decodable, Identifiable {
@@ -208,6 +321,7 @@ struct CategoryRowRead: Decodable, Identifiable {
     let name: String
     let icon: String
     let details: String?
+    let builtIn: Bool
 }
 
 struct CategoriesView: Decodable {
@@ -233,14 +347,63 @@ struct CardBill: Decodable {
     let daysToDue: Int
     let statementDate: String
     let owedTotal: String
+    let paidSince: String
+    let roundedBy: String
+}
+
+/// One billing cycle of a card, from the day after a statement to the next statement day (`end`, which names it).
+struct CardCycle: Decodable {
+    let start: String
+    let end: String
+    let current: Bool
+    let latestStatement: Bool
+    let spent: String
+    let paid: String
+    let statementBalance: String?
+    let dueDate: String?
+    let previous: String?
+    let next: String?
+}
+
+/// One month of a Cash account: where it started and ended, money in and out.
+struct AccountMonth: Decodable {
+    let month: String
+    let current: Bool
+    let opening: String
+    let closing: String
+    let moneyIn: String
+    let moneyOut: String
+    let next: String?
+}
+
+/// An entry dated ahead, as the upcoming card lists it.
+struct UpcomingRow: Decodable, Identifiable {
+    let id: String
+    let date: String
+    let title: String
+    let line: [LinePart]
+    let amount: String
+    let kind: String
+    let icon: String
 }
 
 struct AccountView: Decodable {
     let id: String
     let name: String
+    let details: String?
+    let badge: String?
     let balance: String
     let sub: String
     let bill: CardBill?
+    let cycle: CardCycle?
+    let month: AccountMonth?
+    let billSoon: Bool
+    let canSetDays: Bool
+    let canPin: Bool
+    let pinned: Bool
+    let canEdit: Bool
+    let upcoming: [UpcomingRow]
+    let upcomingTotal: String?
     let entries: [RegisterRow]
     let hasMore: Bool
     let nextOffset: Int
@@ -257,6 +420,9 @@ struct CategoryBudget: Decodable {
 
 struct CategoryView: Decodable {
     let id: String
+    let builtIn: Bool
+    let closedOn: String?
+    let canDelete: Bool
     let name: String
     let kind: String
     let month: String
@@ -277,7 +443,15 @@ struct PeopleView: Decodable {
     let difference: String
     let waiting: Int
     let rows: [PersonRow]
+    /// Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
+    let show: String
+    let shows: [ShowChoice]
+    let hasArchived: Bool
+    /// Whether there is anyone not archived.
+    let everyone: Bool
 }
+
+struct ShowChoice: Decodable, Hashable { let key: String; let name: String }
 
 struct ActivityRow: Decodable, Identifiable {
     let transactionId: String
@@ -289,7 +463,7 @@ struct ActivityRow: Decodable, Identifiable {
     var id: String { transactionId }
 }
 
-struct LinkState: Decodable { let state: String }
+struct LinkState: Decodable { let state: String; var expiresAt: String? = nil }
 
 struct Proposal: Decodable, Identifiable {
     let id: String
@@ -306,7 +480,96 @@ struct PersonView: Decodable {
     let link: LinkState?
     let activity: [ActivityRow]
     let waiting: [Proposal]
+    var phone: String? = nil
+    var email: String? = nil
+    var notes: String? = nil
+    let archived: Bool
+    let receivable: String
+    let payable: String
+    let open: [OpenRow]
+    /// How many older entries are not listed.
+    let moreActivity: Int
 }
+
+/// Something still owed with a person: what it was, what is left of it, and (when part was paid back) of what.
+struct OpenRow: Decodable, Identifiable {
+    let transactionId: String
+    let name: String
+    let date: String
+    var who: String? = nil
+    var settled: String? = nil
+    let original: String
+    let outstanding: String
+    let receivable: Bool
+    var id: String { transactionId }
+}
+
+/// One entry with a person, as its sheet shows it: what can be done with it.
+struct PersonEntryView: Decodable {
+    let transactionId: String
+    let title: String
+    let date: String
+    let amount: String
+    let notes: [String]
+    let canEdit: Bool
+    let canReverse: Bool
+    /// A bill shared with this person alone, while linked: can_send or sent.
+    var send: String? = nil
+}
+
+/// A person's details; on a new person, what they already owed (`opening`). Blank details are cleared.
+struct ContactWrite: Encodable {
+    let name: String
+    let phone: String
+    let email: String
+    let notes: String
+    var opening: OpeningBalance? = nil
+}
+
+/// What a person already owed before finode: `receivable` they owe you, `payable` you owe them.
+struct OpeningBalance: Encodable {
+    let direction: String
+    let amount: String
+    let date: String
+    var description: String = ""
+}
+
+struct OpeningFormView: Decodable {
+    let personName: String
+    let editing: Bool
+    let direction: String
+    var amount: String? = nil
+    let date: String
+    let description: String
+    /// What was already paid back (editing only): the amount can't go below it and the direction can't change.
+    var paid: String? = nil
+}
+
+struct ForgiveFormView: Decodable {
+    let personName: String
+    /// Who owes whom now; none when nothing is owed either way.
+    var direction: String? = nil
+    let owed: String
+    let date: String
+    let categories: [PickGroup]
+}
+
+struct Forgive: Encodable {
+    let direction: String
+    let amount: String
+    let categoryId: String
+    let date: String
+    var description: String? = nil
+}
+
+/// A new one-time invite: `path` is the address to send, on finode's own address.
+struct InviteRead: Decodable { let token: String; let path: String; let expiresAt: String }
+
+struct Unlink: Encodable { let block: Bool }
+
+struct ProposalSend: Encodable { let transactionId: String }
+
+struct ContactDeleted: Decodable { let outcome: String }
 
 struct TodoBill: Decodable, Identifiable {
     let accountId: String
@@ -349,6 +612,7 @@ struct ComingUpView: Decodable { let days: [ComingDay] }
 struct DetailLine: Decodable {
     let name: String
     let amount: String
+    var postedOn: String? = nil
 }
 
 struct DetailRow: Decodable {
@@ -358,7 +622,12 @@ struct DetailRow: Decodable {
     let kind: String
     let date: String
     let icon: String
+    var recurring: Bool? = nil
 }
+
+struct PersonRef: Decodable, Equatable { let id: String; let name: String }
+
+struct PayeeSuggestions: Decodable { var names: [String] = []; var people: [PersonRef] = [] }
 
 struct TransactionDetails: Decodable {
     let row: DetailRow
@@ -368,6 +637,13 @@ struct TransactionDetails: Decodable {
     let toLines: [DetailLine]
     let comment: String?
     let tags: [String]
+    var relatedTo: DetailRow? = nil
+    var related: [DetailRow]? = nil
+    var person: PersonRef? = nil
+    var withNames: [String]? = nil
+    var source: String? = nil
+    var addedBy: String? = nil
+    var changedBy: String? = nil
 }
 
 // MARK: - Actions
@@ -392,18 +668,62 @@ struct AccountTypeChoice: Decodable, Identifiable {
     var id: String { key }
 }
 
-struct AccountFormView: Decodable { let types: [AccountTypeChoice] }
+struct AccountFormView: Decodable {
+    let types: [AccountTypeChoice]
+    var editing = false
+    var name = ""
+    var details: String? = nil
+    var balance: String? = nil
+    var type: String? = nil
+    var statementDay: Int? = nil
+    var dueDay: Int? = nil
+    var billRounding = "none"
+}
+
+/// A change to an account: only what is set is sent. `balance` is recorded as an adjustment.
+struct AccountUpdate: Encodable {
+    var name: String? = nil
+    var details: String? = nil
+    var balance: String? = nil
+    var pinned: Bool? = nil
+    var statementDay: Int? = nil
+    var dueDay: Int? = nil
+    var billRounding: String? = nil
+}
+
+struct CategoryFormView: Decodable {
+    let editing: Bool
+    let kind: String
+    let name: String
+    let details: String?
+    let icon: String?
+    let iconFixed: Bool
+}
+
+struct CategoryUpdate: Encodable {
+    var name: String? = nil
+    var details: String? = nil
+    var icon: String? = nil
+}
+
+struct CategoryDeleted: Decodable { let outcome: String }
 
 struct NewAccount: Encodable {
     let name: String
     let type: String
+    var details: String? = nil
     let balance: String
     let statementDay: Int?
     let dueDay: Int?
 }
 
 /// `kind` is `spending` or `earning`; `icon` one of the category icons.
-struct NewCategory: Encodable { let name: String; let kind: String; let icon: String }
+struct NewCategory: Encodable {
+    let name: String
+    let kind: String
+    let icon: String
+    var details: String? = nil
+}
 
 struct ProposalFormView: Decodable {
     let proposal: Proposal
@@ -419,7 +739,11 @@ struct Settle: Encodable { let direction: String; let amount: String; let accoun
 
 // MARK: - Sign-up
 
-struct AuthOptions: Decodable { let signupEnabled: Bool; let testNotice: Bool }
+struct AuthOptions: Decodable {
+    let signupEnabled: Bool
+    var resetEnabled: Bool = false
+    let testNotice: Bool
+}
 
 struct SignUpBody: Encodable {
     let email: String
@@ -459,7 +783,73 @@ struct RecurringForm: Encodable {
     let frequency: String
     var every: Int = 1
     let startDate: String
+    var endDate: String? = nil
+}
+
+/// One of the schedules a rule can have: `value` monthly, `name` "month" ("Every month", "Every 2 months").
+struct FrequencyChoice: Decodable, Hashable { let value: String; let name: String }
+
+/// Where the recurring form starts: a blank rule or a rule's rows and schedule, and for a rule being edited where it
+/// stands.
+struct RecurringFormView: Decodable {
+    let kind: String
+    var total: String? = nil
+    let payee: String
+    let comment: String
+    let tags: [String]
+    let fromRows: [FormRow]
+    let toRows: [FormRow]
+    let groups: [PickGroup]
+    let frequency: String
+    let every: Int
+    let startDate: String
+    var endDate: String? = nil
+    let frequencies: [FrequencyChoice]
+    var status: String? = nil
+    var schedule: String? = nil
+    var nextDate: String? = nil
+    var lastError: String? = nil
+
+    /// The rule's rows as the Add screen starts from them.
+    var asEntryForm: EntryFormView {
+        EntryFormView(date: startDate, groups: groups, kind: kind, total: total, payee: payee, comment: comment, tags: tags,
+                      fromRows: fromRows, toRows: toRows)
+    }
 }
 
 /// The body of a call that sends nothing (`{}`).
 struct NoBody: Encodable {}
+
+// MARK: Tags
+
+struct TagRead: Decodable, Identifiable {
+    let tag: String
+    let uses: Int
+    let lastUsed: String
+    var id: String { tag }
+}
+
+struct TagRename: Encodable { let name: String }
+
+// MARK: Import and restore: what a file would do (dry run) or did; errors mean nothing is saved
+
+struct ImportSummary: Decodable {
+    var errors: [String] = []
+    var warnings: [String] = []
+    var newAccounts: [String] = []
+    var newCategories: [String] = []
+    var transactions = 0
+    var dateFrom: String? = nil
+    var dateTo: String? = nil
+}
+
+struct RestoreSummary: Decodable {
+    var errors: [String] = []
+    var accounts = 0
+    var categories = 0
+    var contacts = 0
+    var transactions = 0
+    var recurring = 0
+    var tags = 0
+    var dateFrom: String? = nil
+}

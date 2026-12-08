@@ -12,6 +12,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,17 +38,21 @@ import app.finode.money.withCurrency
 
 /** Home: the month's budget at a glance, a new person's first steps, and the month's latest entries. */
 @Composable
-fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
+fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, onStep: (String) -> Unit = {}) {
     var view by remember { mutableStateOf<HomeView?>(null) }
     var recent by remember { mutableStateOf<TransactionsView?>(null) }
     var people by remember { mutableStateOf<PeopleView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(changes, attempt) {
+    var month by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAll by remember(month) { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(changes, attempt, month) {
         error = null
         try {
-            view = api.home()
-            recent = api.transactions()
+            view = api.home(month)
+            recent = api.transactions(month)
             people = runCatching { api.people() }.getOrNull()
         } catch (e: ApiError) {
             error = e.message
@@ -66,26 +74,66 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                 avatar()
             }
         }
-        item { Box(Modifier.padding(horizontal = 16.dp)) { Glance(v, books) } }
+        item {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                Glance(v, books) {
+                    val thisMonth = books.today.substring(0, 7)
+                    val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
+                    // Never a month ahead.
+                    StepPill(
+                        monthName(v.month) + year,
+                        back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
+                        forward = if (v.isCurrent) null else {
+                            { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString().takeIf { it != thisMonth } }
+                        },
+                    )
+                }
+            }
+        }
         people?.let { p -> item { Box(Modifier.padding(horizontal = 16.dp)) { PeopleLink(p, books) { open("people") } } } }
         v.steps?.let { steps ->
             item { SectionHeading("Get started · ${v.stepsDone} of ${v.stepsTotal}", Modifier.padding(horizontal = 16.dp)) }
             items(steps, key = { it.key }) { step ->
-                Text(
-                    (if (step.done) "✓  " else "○  ") + step.title,
-                    color = if (step.done) t.muted else t.text,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                Column(
+                    Modifier.fillMaxWidth().clickable(enabled = !step.done) { onStep(step.key) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text((if (step.done) "✓  " else "○  ") + step.title, color = if (step.done) t.muted else t.text)
+                    step.hint?.let { if (!step.done) Text(it, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp)) }
+                }
             }
         }
         val rows = recent?.rows.orEmpty()
         if (rows.isNotEmpty()) {
             item {
-                SectionHeading("Latest", Modifier.padding(horizontal = 16.dp)) {
-                    TextButton(onClick = { open("transactions") }) { Text("See all", fontWeight = FontWeight.SemiBold) }
+                SectionHeading("Transactions", Modifier.padding(horizontal = 16.dp)) {
+                    TextButton(onClick = { open("transactions") }) { Text("View all", fontWeight = FontWeight.SemiBold) }
                 }
             }
-            items(rows.take(8), key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(r, books) { open("entry/${r.id}") } } }
+            // The first 8, then Show more loads the rest of the month in place.
+            items(if (showAll) rows else rows.take(8), key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(r, books) { open("entry/${r.id}") } } }
+            val total = recent?.total ?: 0
+            if (!showAll && rows.size > 8 || showAll && rows.size < total) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        TextButton(enabled = !loadingMore, onClick = {
+                            if (!showAll) {
+                                showAll = true
+                            } else {
+                                loadingMore = true
+                                scope.launch {
+                                    try {
+                                        val more = api.transactions(v.month, offset = rows.size)
+                                        recent = recent?.copy(rows = rows + more.rows, total = more.total)
+                                    } catch (_: ApiError) {
+                                    } finally {
+                                        loadingMore = false
+                                    }
+                                }
+                            }
+                        }) { Text("Show more") }
+                    }
+                }
+            }
         } else if (recent != null) {
             item {
                 Column(
@@ -103,7 +151,7 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
 }
 
 @Composable
-private fun Glance(view: HomeView, books: Books) {
+private fun Glance(view: HomeView, books: Books, pill: @Composable () -> Unit) {
     val t = LocalTokens.current
     val g = view.glance
     val over = g.left.startsWith("-")
@@ -111,7 +159,7 @@ private fun Glance(view: HomeView, books: Books) {
         if (g.hasBudget) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (over) "Over budget" else "Left to spend", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Pill(monthName(view.month))
+                pill()
             }
             HeroFigure(withCurrency(formatMoney(g.left, books.grouping), books.currency), if (over) t.negative else t.text)
             BudgetBar(g.percent, if (view.isCurrent) g.pace else null, over)
@@ -123,7 +171,7 @@ private fun Glance(view: HomeView, books: Books) {
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Spent", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Pill(monthName(view.month))
+                pill()
             }
             HeroFigure(withCurrency(formatMoney(view.spent, books.grouping), books.currency))
             Text("Set up your budget in finode to see what is left to spend", color = t.muted, fontSize = 13.sp)

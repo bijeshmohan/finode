@@ -1,0 +1,97 @@
+package app.finode.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.finode.api.Api
+import app.finode.api.TagRead
+import app.finode.money.shortDate
+
+/** Tags: each with how many entries carry it; its sheet views the entries, renames (or merges) and deletes it. */
+@Composable
+fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
+    var chosen by remember { mutableStateOf<TagRead?>(null) }
+    Loaded(changes, load = { api.tags() }, modifier = modifier) { tags: List<TagRead> ->
+        val t = LocalTokens.current
+        PageList(modifier) {
+            item { PageTitle("Tags", onBack = onBack) }
+            if (tags.isEmpty()) {
+                item {
+                    Text("No tags yet. Add them on an entry, in the Tags box.", color = t.muted, modifier = Modifier.padding(16.dp))
+                }
+            }
+            items(tags, key = { it.tag }) { tag ->
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    ListRow(
+                        icon = null,
+                        title = "#${tag.tag}",
+                        line = "${tag.uses} ${if (tag.uses == 1) "entry" else "entries"} · last ${shortDate(tag.lastUsed, books.today)}",
+                        onClick = { chosen = tag },
+                    )
+                }
+            }
+        }
+    }
+    chosen?.let { tag -> TagSheet(api, tag, { chosen = null }, open, done) }
+}
+
+@Composable
+private fun TagSheet(api: Api, tag: TagRead, onDismiss: () -> Unit, open: Open, done: Done) {
+    val t = LocalTokens.current
+    val saving = rememberSaving()
+    var name by remember { mutableStateOf(tag.tag) }
+    var asking by remember { mutableStateOf(false) }
+    ActionSheet("#${tag.tag}", onDismiss) {
+        Text("${tag.uses} ${if (tag.uses == 1) "entry" else "entries"}", color = t.muted, fontSize = 14.sp)
+        ConnectedButtons(
+            listOf(
+                GroupButton("View entries", primary = true) {
+                    onDismiss()
+                    open("tag/${tag.tag}")
+                },
+            ),
+        )
+        FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Text("Naming another of your tags merges the two.", color = t.muted, fontSize = 13.sp)
+        SaveButton("Rename", saving) {
+            val to = name.trim()
+            if (to.isEmpty() || to == tag.tag) return@SaveButton
+            saving.run {
+                api.renameTag(tag.tag, to)
+                onDismiss()
+                done("Tag renamed")
+            }
+        }
+        TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete tag", color = t.danger) }
+    }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Delete #${tag.tag}?") },
+            text = { Text("It comes off every entry that carries it. The entries stay as they are.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    saving.run {
+                        api.deleteTag(tag.tag)
+                        onDismiss()
+                        done("Tag deleted")
+                    }
+                }) { Text("Delete", color = t.danger) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+        )
+    }
+}

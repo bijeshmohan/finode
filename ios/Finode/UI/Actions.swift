@@ -197,54 +197,120 @@ struct MoveSheet: View {
 
 // MARK: - Accounts and categories
 
-/// A new account: its type (kept for good: it decides the budget), a name and what is in it or owed today.
+
+/// A new account.
 struct NewAccountSheet: View {
     let api: Api
     let done: () -> Void
-    @State private var type = ""
-    @State private var name = ""
-    @State private var balance = ""
-    @State private var statementDay = ""
-    @State private var dueDay = ""
+    var body: some View { AccountSheet(api: api, done: done) }
+}
+
+/// The account form: a new account picks its type (kept for good: it decides the budget); editing keeps it. A name, a
+/// note, what is in it or owed today (a change is recorded as an adjustment), and a card's bill days and rounding.
+struct AccountSheet: View {
+    let api: Api
+    var accountId: String? = nil
+    let done: () -> Void
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "account-form", load: { try await api.accountForm() }) { (form: AccountFormView) in
-                ActionForm(title: "New account", button: "Add account", check: {
-                    if type.isEmpty { return "Choose a type" }
-                    if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
-                    return nil
-                }, save: {
-                    let card = type == "liabilities.cards"
-                    try await api.newAccount(NewAccount(
-                        name: name.trimmingCharacters(in: .whitespaces),
-                        type: type,
-                        balance: balance.isEmpty ? "0" : balance,
-                        statementDay: card ? Int(statementDay) : nil,
-                        dueDay: card ? Int(dueDay) : nil))
-                }, done: done) {
-                    Section {
-                        Picker("Type", selection: $type) {
-                            ForEach(form.types) { Text($0.name).tag($0.key) }
-                        }
-                        .pickerStyle(.segmented)
-                    } footer: {
-                        Text(typeNote)
+            Loaded(key: "account-form-\(accountId ?? "")", load: { try await api.accountForm(accountId: accountId) }) { (form: AccountFormView) in
+                AccountFields(api: api, form: form, accountId: accountId, done: done)
+            }
+        }
+    }
+}
+
+private struct AccountFields: View {
+    let api: Api
+    let form: AccountFormView
+    let accountId: String?
+    let done: () -> Void
+    @State private var type: String
+    @State private var name: String
+    @State private var details: String
+    @State private var balance: String
+    @State private var statementDay: String
+    @State private var dueDay: String
+    @State private var rounding: String
+    private let startBalance: String
+
+    init(api: Api, form: AccountFormView, accountId: String?, done: @escaping () -> Void) {
+        self.api = api
+        self.form = form
+        self.accountId = accountId
+        self.done = done
+        var b = form.balance ?? ""
+        if b.contains(".") {
+            while b.hasSuffix("0") { b.removeLast() }
+            if b.hasSuffix(".") { b.removeLast() }
+        }
+        startBalance = b
+        _type = State(initialValue: form.type ?? "")
+        _name = State(initialValue: form.name)
+        _details = State(initialValue: form.details ?? "")
+        _balance = State(initialValue: b)
+        _statementDay = State(initialValue: form.statementDay.map(String.init) ?? "")
+        _dueDay = State(initialValue: form.dueDay.map(String.init) ?? "")
+        _rounding = State(initialValue: form.billRounding)
+    }
+
+    private var card: Bool { type == "liabilities.cards" }
+    private var owed: Bool { card || type == "liabilities.loan" }
+
+    var body: some View {
+        ActionForm(title: form.editing ? "Edit account" : "New account", button: form.editing ? "Save changes" : "Add account", check: {
+            if type.isEmpty { return "Choose a type" }
+            if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
+            return nil
+        }, save: {
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            let note = details.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let accountId {
+                try await api.updateAccount(accountId, AccountUpdate(
+                    name: trimmed, details: note,
+                    balance: balance.isEmpty || balance == startBalance ? nil : balance,
+                    statementDay: card ? Int(statementDay) : nil, dueDay: card ? Int(dueDay) : nil,
+                    billRounding: card ? rounding : nil))
+            } else {
+                try await api.newAccount(NewAccount(
+                    name: trimmed, type: type, details: note.isEmpty ? nil : note,
+                    balance: balance.isEmpty ? "0" : balance,
+                    statementDay: card ? Int(statementDay) : nil, dueDay: card ? Int(dueDay) : nil))
+            }
+        }, done: done) {
+            if !form.editing {
+                Section {
+                    Picker("Type", selection: $type) {
+                        ForEach(form.types) { Text($0.name).tag($0.key) }
                     }
-                    Section {
-                        TextField("Name", text: $name)
-                        AmountRow(title: owed ? "Owed today" : "Balance today", amount: $balance)
-                        if type == "liabilities.cards" {
-                            TextField("Statement day", text: $statementDay).keyboardType(.numberPad)
-                            TextField("Due day", text: $dueDay).keyboardType(.numberPad)
-                        }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text(typeNote)
+                }
+            }
+            Section {
+                TextField("Name", text: $name)
+                TextField("Note", text: $details, axis: .vertical)
+            }
+            Section {
+                AmountRow(title: owed ? "Amount you owe now" : "Balance today", amount: $balance)
+            } footer: {
+                if form.editing { Text("A new balance is recorded as an adjustment.") }
+            }
+            if card {
+                Section("Bill") {
+                    TextField("Statement day", text: $statementDay).keyboardType(.numberPad)
+                    TextField("Due day", text: $dueDay).keyboardType(.numberPad)
+                    Picker("The bank rounds the bill", selection: $rounding) {
+                        Text("Not at all").tag("none")
+                        Text("To nearest").tag("nearest")
+                        Text("Up").tag("up")
                     }
                 }
             }
         }
     }
-
-    private var owed: Bool { type == "liabilities.cards" || type == "liabilities.loan" }
 
     private var typeNote: String {
         switch type {
@@ -255,26 +321,72 @@ struct NewAccountSheet: View {
     }
 }
 
-/// A new category of one kind (`expense` or `income`, as the Categories tab shows), with one of finode's icons.
+/// A new category of one kind (`expense` or `income`, as the Categories tab shows).
 struct NewCategorySheet: View {
     let api: Api
     let tab: String
     let done: () -> Void
-    @State private var name = ""
-    @State private var icon: String?
+    var body: some View { CategoryFormSheet(api: api, tab: tab, done: done) }
+}
+
+/// The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note.
+struct CategoryFormSheet: View {
+    let api: Api
+    let tab: String
+    var categoryId: String? = nil
+    let done: () -> Void
 
     var body: some View {
         ActionSheet {
-            ActionForm(title: tab == "income" ? "New earning category" : "New spending category", button: "Add category", check: {
-                if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
-                if icon == nil { return "Choose an icon" }
-                return nil
-            }, save: {
-                guard let icon else { return }
-                try await api.newCategory(NewCategory(name: name.trimmingCharacters(in: .whitespaces),
-                                                      kind: tab == "income" ? "earning" : "spending", icon: icon))
-            }, done: done) {
-                Section { TextField("Name", text: $name) }
+            Loaded(key: "category-form-\(categoryId ?? "")", load: { try await api.categoryForm(categoryId, root: tab) }) { (form: CategoryFormView) in
+                CategoryFields(api: api, form: form, tab: tab, categoryId: categoryId, done: done)
+            }
+        }
+    }
+}
+
+private struct CategoryFields: View {
+    let api: Api
+    let form: CategoryFormView
+    let tab: String
+    let categoryId: String?
+    let done: () -> Void
+    @State private var name: String
+    @State private var details: String
+    @State private var icon: String?
+
+    init(api: Api, form: CategoryFormView, tab: String, categoryId: String?, done: @escaping () -> Void) {
+        self.api = api
+        self.form = form
+        self.tab = tab
+        self.categoryId = categoryId
+        self.done = done
+        _name = State(initialValue: form.name)
+        _details = State(initialValue: form.details ?? "")
+        _icon = State(initialValue: form.icon)
+    }
+
+    var body: some View {
+        let title = categoryId != nil ? "Edit category" : tab == "income" ? "New earning category" : "New spending category"
+        ActionForm(title: title, button: categoryId != nil ? "Save changes" : "Add category", check: {
+            if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
+            if icon == nil && !form.iconFixed { return "Choose an icon" }
+            return nil
+        }, save: {
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            let note = details.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let categoryId {
+                try await api.updateCategory(categoryId, CategoryUpdate(name: trimmed, details: note, icon: form.iconFixed ? nil : icon))
+            } else if let icon {
+                try await api.newCategory(NewCategory(name: trimmed, kind: tab == "income" ? "earning" : "spending", icon: icon,
+                                                      details: note.isEmpty ? nil : note))
+            }
+        }, done: done) {
+            Section {
+                TextField("Name", text: $name)
+                TextField("Note", text: $details, axis: .vertical)
+            }
+            if !form.iconFixed {
                 ForEach(IconBook.groups, id: \.name) { group in
                     Section(group.name) {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {

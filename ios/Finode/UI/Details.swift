@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// An account's or a category's entry: green with a + when money came in, − when it went out.
-private struct RegisterRowView: View {
+struct RegisterRowView: View {
     let row: RegisterRow
     let books: Books
     var showBalance = false
@@ -31,7 +31,11 @@ struct EntryScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var asking = false
     @State private var editing = false
+    // A new entry started from this one: "repeat" (the same again) or "related" (a refund of a purchase).
+    @State private var starting: Starting?
     @State private var problem: String?
+
+    private struct Starting: Identifiable { let id: String }
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)", load: { try await api.entry(id) }) { (d: TransactionDetails) in
@@ -46,21 +50,47 @@ struct EntryScreen: View {
                     Text(friendlyDate(d.row.date, today: books.today)).font(.footnote).foregroundStyle(Tokens.muted)
                 }
                 .pageBlock()
+                HStack {
+                    Button("Repeat", systemImage: "repeat") { starting = Starting(id: "repeat") }
+                    Button("Related", systemImage: "link") { starting = Starting(id: "related") }
+                }
+                .buttonStyle(.glass)
+                .pageBlock()
                 Section {
                     ForEach(Array(d.fromLines.enumerated()), id: \.offset) { _, line in
-                        ListRow(icon: nil, title: line.name, figure: formatMoney(line.amount, books.grouping)).pageRow()
+                        ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
                     }
                 } header: { SectionHeading(text: d.fromLabel) }
                 Section {
                     ForEach(Array(d.toLines.enumerated()), id: \.offset) { _, line in
-                        ListRow(icon: nil, title: line.name, figure: formatMoney(line.amount, books.grouping)).pageRow()
+                        ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
                     }
                 } header: { SectionHeading(text: d.toLabel) }
+                if let names = d.withNames, !names.isEmpty {
+                    Text("With " + names.joined(separator: ", ")).foregroundStyle(Tokens.muted).pageBlock()
+                }
+                if let p = d.person {
+                    NavigationLink(value: Page.person(p.id)) { Text("Open \(p.name)'s page") }.pageRow()
+                }
+                if let r = d.relatedTo {
+                    Section { relatedRow(r) } header: { SectionHeading(text: "Related to") }
+                }
+                if let related = d.related, !related.isEmpty {
+                    Section {
+                        ForEach(related, id: \.id) { relatedRow($0) }
+                    } header: { SectionHeading(text: "Related entries") }
+                }
                 if let note = d.comment, !note.isEmpty {
                     Section { Text(note).pageRow() } header: { SectionHeading(text: "Note") }
                 }
                 if !d.tags.isEmpty {
                     Section { Text(d.tags.joined(separator: " · ")).pageRow() } header: { SectionHeading(text: "Tags") }
+                }
+                let more: [String] = moreLines(d)
+                if !more.isEmpty {
+                    Section {
+                        ForEach(more, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tokens.muted).pageRow() }
+                    } header: { SectionHeading(text: "More") }
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 Button("Delete entry", role: .destructive) { asking = true }
@@ -89,6 +119,32 @@ struct EntryScreen: View {
                 changed()
             }
         }
+        .sheet(item: $starting) { what in
+            AddScreen(api: api, books: books, ask: [what.id: id]) {
+                starting = nil
+                changed()
+            }
+        }
+    }
+
+    /// Who added or changed it, and where it came from.
+    private func moreLines(_ d: TransactionDetails) -> [String] {
+        var out: [String] = []
+        if let who = d.addedBy { out.append("Added by \(who)") }
+        if let who = d.changedBy { out.append("Changed by \(who)") }
+        if d.row.recurring == true { out.append("Recorded by a recurring rule") }
+        if let source = d.source { out.append("From \(source)") }
+        return out
+    }
+
+    private func posts(_ line: DetailLine) -> String? { line.postedOn.map { "Posts " + shortDate($0, today: books.today) } }
+
+    private func relatedRow(_ r: DetailRow) -> some View {
+        NavigationLink(value: Page.entry(r.id)) {
+            ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title, line: shortDate(r.date, today: books.today),
+                    figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)))
+        }
+        .pageRow()
     }
 
     private func delete() {
@@ -104,61 +160,6 @@ struct EntryScreen: View {
     }
 }
 
-// MARK: - Account
-
-/// An account: its balance (or a card's bill) as the hero, then its entries newest first with the running balance.
-struct AccountScreen: View {
-    let api: Api
-    let books: Books
-    let id: String
-    let changes: Int
-    @State private var extra: [RegisterRow] = []
-    @State private var next: Int?
-
-    var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.account(id) }) { (v: AccountView) in
-            List {
-                HeroCard {
-                    if let bill = v.bill {
-                        HStack {
-                            Text("Bill to pay").font(.subheadline).foregroundStyle(Tokens.muted)
-                            Spacer()
-                            Pill(text: "Due " + shortDate(bill.dueDate, today: books.today))
-                        }
-                        HeroFigure(text: withCurrency(formatMoney(bill.bill, books.grouping), books.currency))
-                        Text("Statement of \(shortDate(bill.statementDate, today: books.today)). Owed in all \(signedMoney(bill.owedTotal, books.grouping, books.currency, owedSign(bill.owedTotal, owed: true))).")
-                            .font(.footnote).foregroundStyle(Tokens.muted)
-                    } else {
-                        Text("Balance today").font(.subheadline).foregroundStyle(Tokens.muted)
-                        HeroFigure(text: signedMoney(v.balance, books.grouping, books.currency, sign(of: v.balance)))
-                    }
-                }
-                .pageBlock()
-                SectionHeading(text: "Entries").pageBlock()
-                if v.entries.isEmpty { Text("No entries yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.entries + extra) { RegisterRowView(row: $0, books: books, showBalance: true) }
-                if let offset = next ?? (v.hasMore ? v.nextOffset : nil) {
-                    Button("Show more") {
-                        Task {
-                            if let page = try? await api.account(id, offset: offset) {
-                                extra += page.entries
-                                next = page.hasMore ? page.nextOffset : -1
-                            }
-                        }
-                    }
-                    .opacity(offset < 0 ? 0 : 1)
-                    .frame(maxWidth: .infinity)
-                    .pageBlock()
-                }
-            }
-            .pageList()
-            .navigationTitle(v.name)
-            .navigationSubtitle(v.sub)
-        }
-        .navigationBarTitleDisplayMode(.large)
-    }
-}
-
 // MARK: - Category
 
 /// A category this month: what is left of its budget as the hero (or what it took in), then its entries.
@@ -170,13 +171,41 @@ struct CategoryScreen: View {
     let changed: () -> Void
     @State private var assigning = false
     @State private var moving = false
+    @State private var month: String?
+    @State private var reread = 0
+    @State private var problem: String?
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.category(id) }) { (v: CategoryView) in
+        Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", load: { try await api.category(id, month: month) }) { (v: CategoryView) in
+            let thisMonth = String(books.today.prefix(7))
             List {
+                if let closedOn = v.closedOn {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
+                            .font(.subheadline).foregroundStyle(Tokens.muted)
+                        if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                        Button("Restore category") {
+                            Task {
+                                do {
+                                    try await api.reopenCategory(v.id)
+                                    reread += 1
+                                    changed()
+                                } catch {
+                                    problem = error.localizedDescription
+                                }
+                            }
+                        }
+                    }
+                    .pageBlock()
+                }
+                // A spending category can look ahead, as Budgets does; an earning one never.
+                StepPill(label: monthName(v.month) + (v.month.prefix(4) != thisMonth.prefix(4) ? " \(v.month.prefix(4))" : ""),
+                         back: { month = shiftMonth(v.month, by: -1) },
+                         forward: v.kind == "income" && v.month >= thisMonth ? nil : { month = shiftMonth(v.month, by: 1) })
+                    .pageBlock()
                 HeroCard {
                     if let b = v.budget {
-                        Text("Left in \(v.name)").font(.subheadline).foregroundStyle(Tokens.muted)
+                        Text("Left in \(monthName(v.month))").font(.subheadline).foregroundStyle(Tokens.muted)
                         let negative = b.available.hasPrefix("-")
                         HeroFigure(text: signedMoney(b.available, books.grouping, books.currency, negative ? .outgoing : .none),
                                    color: negative ? Tokens.negative : Tokens.text)
@@ -184,7 +213,7 @@ struct CategoryScreen: View {
                         Text(formatMoney(b.activity, books.grouping) + (b.of.map { " spent of " + formatMoney($0, books.grouping) } ?? " spent"))
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     } else {
-                        Text(v.kind == "income" ? "Earned this month" : "Spent this month").font(.subheadline).foregroundStyle(Tokens.muted)
+                        Text((v.kind == "income" ? "Earned in " : "Spent in ") + monthName(v.month)).font(.subheadline).foregroundStyle(Tokens.muted)
                         HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
                     }
                 }
@@ -204,7 +233,7 @@ struct CategoryScreen: View {
             }
             .pageList()
             .navigationTitle(v.name)
-            .navigationSubtitle((v.kind == "income" ? "Earning · " : "Spending · ") + monthName(v.month))
+            .navigationSubtitle((v.kind == "income" ? "Earning" : "Spending") + (v.closedOn != nil ? " · closed" : ""))
             .sheet(isPresented: $assigning) { AssignSheet(api: api, books: books, category: v, done: changed) }
             .sheet(isPresented: $moving) { MoveSheet(api: api, books: books, category: v, done: changed) }
         }
@@ -213,113 +242,6 @@ struct CategoryScreen: View {
 }
 
 // MARK: - People
-
-private func owesLine(_ net: String, _ name: String? = nil) -> String {
-    switch sign(of: net) {
-    case .incoming: return name.map { "\($0) owes you" } ?? "Owes you"
-    case .outgoing: return name.map { "You owe \($0)" } ?? "You owe"
-    case .none: return "Settled up"
-    }
-}
-
-private func unsigned(_ value: String, _ books: Books) -> String {
-    withCurrency(formatMoney(value, books.grouping).replacingOccurrences(of: minus, with: ""), books.currency)
-}
-
-/// People: what everyone owes and is owed, then each person.
-struct PeopleScreen: View {
-    let api: Api
-    let books: Books
-    let changes: Int
-
-    var body: some View {
-        Loaded(key: "\(changes)", load: { try await api.people() }) { (v: PeopleView) in
-            List {
-                HeroCard {
-                    Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
-                    HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
-                    if v.waiting > 0 {
-                        Text("\(v.waiting) \(v.waiting == 1 ? "bill" : "bills") from linked people to accept. Open the person to answer.")
-                            .font(.footnote).foregroundStyle(Tokens.muted)
-                    }
-                }
-                .pageBlock()
-                SectionHeading(text: "People").pageBlock()
-                if v.rows.isEmpty { Text("No one yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.rows) { p in
-                    NavigationLink(value: Page.person(p.id)) {
-                        ListRow(icon: "user", title: p.name,
-                                line: [owesLine(p.net), p.sub].filter { !$0.isEmpty }.joined(separator: " · "),
-                                figure: unsigned(p.net, books))
-                    }
-                    .pageRow()
-                }
-            }
-            .pageList()
-        }
-        .navigationTitle("People")
-        .navigationBarTitleDisplayMode(.large)
-    }
-}
-
-/// A person: who owes whom as the hero, bills waiting, then what was done together.
-struct PersonScreen: View {
-    let api: Api
-    let books: Books
-    let id: String
-    let changes: Int
-    let changed: () -> Void
-    @State private var settling = false
-    @State private var accepting: Proposal?
-
-    var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.person(id) }) { (v: PersonView) in
-            List {
-                HeroCard {
-                    Text(owesLine(v.net, v.name)).font(.subheadline).foregroundStyle(Tokens.muted)
-                    HeroFigure(text: unsigned(v.net, books))
-                    if v.link?.state == "linked" {
-                        Label("Linked · \(v.name) uses finode", systemImage: "link").font(.footnote).foregroundStyle(Tokens.muted)
-                    }
-                }
-                .pageBlock()
-                if sign(of: v.net) != .none {
-                    Button { settling = true } label: { Text("Settle up").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.large)
-                        .pageBlock()
-                }
-                if !v.waiting.isEmpty {
-                    SectionHeading(text: "Bills to accept").pageBlock()
-                    ForEach(v.waiting) { p in
-                        Button { accepting = p } label: {
-                            ListRow(icon: "user", title: p.description, line: "Your share · tap to accept",
-                                    figure: withCurrency(formatMoney(p.share, books.grouping), books.currency))
-                        }
-                        .buttonStyle(.plain)
-                        .pageRow()
-                    }
-                }
-                SectionHeading(text: "Together").pageBlock()
-                if v.activity.isEmpty { Text("Nothing yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.activity) { a in
-                    NavigationLink(value: Page.entry(a.transactionId)) {
-                        ListRow(icon: nil, title: a.title,
-                                line: [shortDate(a.date, today: books.today), a.sub ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
-                                figure: withCurrency(formatMoney(a.amount, books.grouping), books.currency),
-                                figureColor: a.income ? Tokens.positive : Tokens.text)
-                    }
-                    .pageRow()
-                }
-            }
-            .pageList()
-            .navigationTitle(v.name)
-            .sheet(isPresented: $settling) { SettleUpSheet(api: api, books: books, person: v, done: changed) }
-            .sheet(item: $accepting) { p in AcceptBillSheet(api: api, books: books, proposal: p, done: changed) }
-        }
-        .navigationBarTitleDisplayMode(.large)
-    }
-}
 
 // MARK: - To-do and Coming up
 

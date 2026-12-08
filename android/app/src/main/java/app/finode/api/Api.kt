@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,6 +18,7 @@ import okhttp3.Authenticator
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -183,11 +185,25 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     suspend fun home(month: String? = null): HomeView = get("/api/views/home", HomeView.serializer(), mapOf("month" to month))
 
-    suspend fun transactions(month: String? = null, offset: Int = 0): TransactionsView = get(
+    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null, filter: ListFilter = ListFilter()): TransactionsView = get(
         "/api/views/transactions",
         TransactionsView.serializer(),
-        mapOf("month" to month, "offset" to offset.toString()),
+        mapOf(
+            "month" to month,
+            "offset" to offset.toString(),
+            "tag" to (tag ?: filter.tag),
+            "account" to filter.account,
+            "category" to filter.category,
+            "merchant" to filter.merchant,
+        ),
     )
+
+    suspend fun transactionFilters(): FilterOptions = get("/api/views/transaction-filters", FilterOptions.serializer())
+
+    /** Assigns a month what each category got the month before, where nothing is assigned yet. */
+    suspend fun copyBudget(month: String) {
+        post("/api/budget/copy", BudgetCopy("$month-01"), BudgetCopy.serializer(), JsonElement.serializer())
+    }
 
     suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
 
@@ -196,13 +212,79 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     /** The categories of one kind: `expense` (spending) or `income` (earning). */
     suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
 
-    suspend fun account(id: String, offset: Int = 0): AccountView =
-        get("/api/views/accounts/$id", AccountView.serializer(), mapOf("offset" to offset.takeIf { it > 0 }?.toString()))
+    /** An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. */
+    suspend fun account(id: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView = get(
+        "/api/views/accounts/$id",
+        AccountView.serializer(),
+        mapOf("offset" to offset.takeIf { it > 0 }?.toString(), "cycle" to cycle, "month" to month),
+    )
 
     suspend fun category(id: String, month: String? = null): CategoryView =
         get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
 
-    suspend fun people(): PeopleView = get("/api/views/people", PeopleView.serializer())
+    /** `show`: all, owed (they owe you), owe (you owe them) or archived. */
+    suspend fun people(show: String = "all"): PeopleView = get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
+
+    suspend fun personEntry(contactId: String, transactionId: String): PersonEntryView =
+        get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
+
+    suspend fun addPerson(body: ContactWrite) {
+        post("/api/contacts/", body, ContactWrite.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun updatePerson(id: String, body: ContactWrite) =
+        patch("/api/contacts/$id", json.encodeToString(ContactWrite.serializer(), body.copy(opening = null)))
+
+    /** `archive` or `restore`. */
+    suspend fun personAction(id: String, action: String) {
+        post("/api/contacts/$id/$action", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
+    }
+
+    /** Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived. */
+    suspend fun removePerson(id: String): String =
+        call(Request.Builder().url(url("/api/contacts/$id")).delete().build(), client, ContactDeleted.serializer()).outcome
+
+    suspend fun openingForm(contactId: String, transactionId: String? = null): OpeningFormView =
+        get("/api/views/opening-form", OpeningFormView.serializer(), mapOf("contact_id" to contactId, "transaction_id" to transactionId))
+
+    suspend fun addOpening(contactId: String, body: OpeningBalance) {
+        post("/api/contacts/$contactId/opening-balance", body, OpeningBalance.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun updateOpening(transactionId: String, body: OpeningBalance) =
+        patch("/api/transfers/$transactionId", json.encodeToString(OpeningBalance.serializer(), body))
+
+    suspend fun forgiveForm(contactId: String): ForgiveFormView = get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer())
+
+    suspend fun forgive(contactId: String, body: Forgive) {
+        post("/api/contacts/$contactId/forgive", body, Forgive.serializer(), JsonElement.serializer())
+    }
+
+    /** Undoes an entry with a person (it records the opposite). */
+    suspend fun reverseEntry(contactId: String, transactionId: String) {
+        send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
+    }
+
+    /** A new one-time invite for a person to link with you on finode (it replaces their open one). */
+    suspend fun makeInvite(contactId: String): InviteRead =
+        post("/api/contacts/$contactId/invite", JsonObject(emptyMap()), JsonObject.serializer(), InviteRead.serializer())
+
+    suspend fun cancelInvite(contactId: String) {
+        send(Request.Builder().url(url("/api/contacts/$contactId/invite")).delete().build())
+    }
+
+    suspend fun unlink(contactId: String, block: Boolean) {
+        post("/api/contacts/$contactId/unlink", Unlink(block), Unlink.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun unblock(contactId: String) {
+        post("/api/contacts/$contactId/unblock", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
+    }
+
+    /** Sends a bill shared with this person alone to them on finode, to accept into their own books. */
+    suspend fun sendBill(contactId: String, transactionId: String) {
+        post("/api/contacts/$contactId/proposals", ProposalSend(transactionId), ProposalSend.serializer(), JsonElement.serializer())
+    }
 
     suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
 
@@ -216,8 +298,9 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
 
     /** The Add screen's start: blank, or an entry to edit (`transactionId`). */
-    suspend fun entryForm(transactionId: String? = null): EntryFormView =
-        get("/api/views/entry-form", EntryFormView.serializer(), mapOf("transaction_id" to transactionId))
+    /** Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…). */
+    suspend fun entryForm(transactionId: String? = null, ask: Map<String, String> = emptyMap()): EntryFormView =
+        get("/api/views/entry-form", EntryFormView.serializer(), ask + mapOf("transaction_id" to transactionId))
 
     /** Changes an entry into what the form now says, all of it or nothing. */
     suspend fun updateEntry(id: String, form: EntryForm): EntrySaved {
@@ -246,7 +329,37 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         post("/api/budget/move", Move("$month-01", from, to, amount), Move.serializer(), JsonElement.serializer())
     }
 
-    suspend fun accountForm(): AccountFormView = get("/api/views/account-form", AccountFormView.serializer())
+    suspend fun accountForm(accountId: String? = null): AccountFormView =
+        get("/api/views/account-form", AccountFormView.serializer(), mapOf("account_id" to accountId))
+
+    private suspend fun patch(path: String, payload: String) =
+        call(Request.Builder().url(url(path)).patch(payload.toRequestBody(jsonType)).build(), client, JsonElement.serializer())
+
+    suspend fun updateAccount(id: String, change: AccountUpdate) {
+        patch("/api/accounts/$id", json.encodeToString(AccountUpdate.serializer(), change))
+    }
+
+    /** `close` or `reopen`. */
+    suspend fun accountAction(id: String, action: String) {
+        call(Request.Builder().url(url("/api/accounts/$id/$action")).post("{}".toRequestBody(jsonType)).build(), client, JsonElement.serializer())
+    }
+
+    suspend fun deleteAccount(id: String) = send(Request.Builder().url(url("/api/accounts/$id")).delete().build())
+
+    suspend fun categoryForm(categoryId: String?, root: String = "expense"): CategoryFormView =
+        get("/api/views/category-form", CategoryFormView.serializer(), mapOf("category_id" to categoryId, "root" to root))
+
+    suspend fun updateCategory(id: String, change: CategoryUpdate) {
+        patch("/api/categories/$id", json.encodeToString(CategoryUpdate.serializer(), change))
+    }
+
+    /** Removes an unused category for good, or closes one with history: the answer says which. */
+    suspend fun deleteCategory(id: String): CategoryDeleted =
+        call(Request.Builder().url(url("/api/categories/$id/delete")).post("{}".toRequestBody(jsonType)).build(), client, CategoryDeleted.serializer())
+
+    suspend fun reopenCategory(id: String) {
+        call(Request.Builder().url(url("/api/categories/$id/reopen")).post("{}".toRequestBody(jsonType)).build(), client, JsonElement.serializer())
+    }
 
     suspend fun newAccount(body: NewAccount) {
         post("/api/accounts/", body, NewAccount.serializer(), JsonElement.serializer())
@@ -281,6 +394,22 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         post("/api/recurring/form", form, RecurringForm.serializer(), JsonElement.serializer())
     }
 
+    /** A blank recurring form, or a rule's ([recurringId]) as the form shows it. */
+    suspend fun recurringForm(recurringId: String? = null): RecurringFormView =
+        get("/api/views/recurring-form", RecurringFormView.serializer(), mapOf("recurring_id" to recurringId))
+
+    /** Changes a rule into what the form now says; what it already recorded stays. */
+    suspend fun updateRecurring(id: String, form: RecurringForm) {
+        put("/api/recurring/$id/form", form, RecurringForm.serializer(), JsonElement.serializer())
+    }
+
+    /** The chips under the payee: names that match what is typed, or after an "@" people (`only` people: just them). */
+    suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = get(
+        "/api/transactions/payee-suggestions",
+        PayeeSuggestions.serializer(),
+        mapOf("payee" to payee, "only" to if (peopleOnly) "people" else null),
+    )
+
     /** `pause`, `resume` or `skip` (leave the next one out). */
     suspend fun ruleAction(id: String, action: String) {
         val empty = "{}".toRequestBody(jsonType)
@@ -289,4 +418,58 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     /** Deletes a rule; what it already recorded stays. */
     suspend fun deleteRule(id: String) = send(Request.Builder().url(url("/api/recurring/$id")).delete().build())
+
+    // ---- settings
+
+    /** A page of finode on the web (the same address as the API), for what the app leaves to the web. */
+    fun web(path: String): String = base.newBuilder().encodedPath(path).build().toString()
+
+    suspend fun updateProfile(change: ProfileUpdate): ProfileRead {
+        val payload = json.encodeToString(ProfileUpdate.serializer(), change).toRequestBody(jsonType)
+        return call(Request.Builder().url(url("/api/profile/")).patch(payload).build(), client, ProfileRead.serializer())
+    }
+
+    suspend fun currencies(): List<CurrencyRead> = get("/api/profile/currencies", ListSerializer(CurrencyRead.serializer()))
+
+    /** A file the server sends to download (export, backup): its name and its bytes. */
+    suspend fun download(path: String, query: Map<String, String?> = emptyMap()): Pair<String, ByteArray> =
+        withContext(Dispatchers.IO) {
+            val response = try {
+                client.newCall(Request.Builder().url(url(path, query)).get().build()).execute()
+            } catch (_: IOException) {
+                throw ApiError("Can't reach finode. Check your connection and try again.")
+            }
+            response.use { r ->
+                if (!r.isSuccessful) throw refusal(r.code, r.body.string())
+                val name = Regex("filename=\"([^\"]+)\"").find(r.header("Content-Disposition") ?: "")?.groupValues?.get(1)
+                (name ?: path.substringAfterLast('/')) to r.body.bytes()
+            }
+        }
+
+    /** Sends a file to import or restore: `dryRun` only says what it would do. */
+    private suspend fun <T> upload(path: String, name: String, bytes: ByteArray, dryRun: Boolean, read: KSerializer<T>): T {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", name, bytes.toRequestBody("application/octet-stream".toMediaType()))
+            .build()
+        val request = Request.Builder().url(url(path, mapOf("dry_run" to dryRun.toString()))).post(body).build()
+        return call(request, client, read)
+    }
+
+    suspend fun importFile(name: String, bytes: ByteArray, dryRun: Boolean): ImportSummary =
+        upload("/api/import", name, bytes, dryRun, ImportSummary.serializer())
+
+    suspend fun restoreFile(name: String, bytes: ByteArray, dryRun: Boolean): RestoreSummary =
+        upload("/api/restore", name, bytes, dryRun, RestoreSummary.serializer())
+
+    // ---- tags
+
+    suspend fun tags(): List<TagRead> = get("/api/tags/", ListSerializer(TagRead.serializer()))
+
+    /** Renames a tag; naming another of your tags merges the two. */
+    suspend fun renameTag(name: String, to: String) {
+        val payload = json.encodeToString(TagRename.serializer(), TagRename(to)).toRequestBody(jsonType)
+        call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, JsonElement.serializer())
+    }
+
+    suspend fun deleteTag(name: String) = send(Request.Builder().url(url("/api/tags/$name")).delete().build())
 }

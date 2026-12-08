@@ -61,6 +61,11 @@ struct SignInScreen: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+                // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
+                if options.resetEnabled && !signingUp {
+                    Link("Forgotten your password?", destination: api.web("/forgot"))
+                        .frame(maxWidth: .infinity)
+                }
             }
             .padding(24)
         }

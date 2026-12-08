@@ -34,7 +34,6 @@ import app.finode.api.ApiError
 import app.finode.api.CategoryView
 import app.finode.api.ComingUpView
 import app.finode.api.PeopleView
-import app.finode.api.PersonView
 import app.finode.api.RegisterRow
 import app.finode.api.TodoView
 import app.finode.api.TransactionDetails
@@ -54,7 +53,7 @@ typealias Open = (String) -> Unit
 
 /** An account's or a category's entry: in green with a + when money came in, − when it went out. */
 @Composable
-private fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBalance: Boolean) {
+internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBalance: Boolean) {
     val t = LocalTokens.current
     val sign = when {
         row.inflow -> Sign.IN
@@ -105,10 +104,44 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
                     }
                 }
             }
+            item {
+                // Repeat starts a new entry from this one; Related starts one that names it (a refund of a purchase).
+                ConnectedButtons(
+                    listOf(
+                        GroupButton("Repeat") { open("add/repeat=$id") },
+                        GroupButton("Related") { open("add/related=$id") },
+                    ),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             item { SectionHeading(d.fromLabel, Modifier.padding(horizontal = 16.dp)) }
-            items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, null, formatMoney(line.amount, books.grouping)) } }
+            items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
             item { SectionHeading(d.toLabel, Modifier.padding(horizontal = 16.dp)) }
-            items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, null, formatMoney(line.amount, books.grouping)) } }
+            items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
+            if (d.withNames.isNotEmpty()) {
+                item { Text("With " + d.withNames.joinToString(", "), color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+            }
+            d.person?.let { p ->
+                item {
+                    TextButton(onClick = { open("person/${p.id}") }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Open ${p.name}'s page") }
+                }
+            }
+            d.relatedTo?.let { r ->
+                item { SectionHeading("Related to", Modifier.padding(horizontal = 16.dp)) }
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") })
+                    }
+                }
+            }
+            if (d.related.isNotEmpty()) {
+                item { SectionHeading("Related entries", Modifier.padding(horizontal = 16.dp)) }
+                items(d.related, key = { "r-" + it.id }) { r ->
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") })
+                    }
+                }
+            }
             d.comment?.takeIf { it.isNotBlank() }?.let { note ->
                 item { SectionHeading("Note", Modifier.padding(horizontal = 16.dp)) }
                 item { Text(note, color = t.text, modifier = Modifier.padding(horizontal = 16.dp)) }
@@ -116,6 +149,16 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             if (d.tags.isNotEmpty()) {
                 item { SectionHeading("Tags", Modifier.padding(horizontal = 16.dp)) }
                 item { Text(d.tags.joinToString(" · "), color = t.text, modifier = Modifier.padding(horizontal = 16.dp)) }
+            }
+            val more = listOfNotNull(
+                d.addedBy?.let { "Added by $it" },
+                d.changedBy?.let { "Changed by $it" },
+                if (row.recurring) "Recorded by a recurring rule" else null,
+                d.source?.let { "From $it" },
+            )
+            if (more.isNotEmpty()) {
+                item { SectionHeading("More", Modifier.padding(horizontal = 16.dp)) }
+                items(more) { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) }
             }
             problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(16.dp)) } }
         }
@@ -145,87 +188,56 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     }
 }
 
-// ---------------------------------------------------------------- Account
-
-/** An account: its balance (or a card's bill) as the hero, then its entries newest first with the running balance. */
-@Composable
-fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
-    Loaded(id, changes, load = { api.account(id) }, modifier = modifier) { v: AccountView ->
-        val t = LocalTokens.current
-        var rows by remember(v) { mutableStateOf(v.entries) }
-        var more by remember(v) { mutableStateOf(v.hasMore) }
-        var next by remember(v) { mutableStateOf(v.nextOffset) }
-        val scope = rememberCoroutineScope()
-        PageList(modifier) {
-            item { PageTitle(v.name, sub = v.sub.ifEmpty { null }, onBack = onBack) }
-            item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        val bill = v.bill
-                        if (bill != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Bill to pay", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                Pill("Due " + shortDate(bill.dueDate, books.today))
-                            }
-                            HeroFigure(withCurrency(formatMoney(bill.bill, books.grouping), books.currency))
-                            Text(
-                                "Statement of ${shortDate(bill.statementDate, books.today)}. Owed in all " +
-                                    signedMoney(bill.owedTotal, books.grouping, books.currency, owedSign(bill.owedTotal, true)) + ".",
-                                color = t.muted,
-                                fontSize = 13.sp,
-                            )
-                        } else {
-                            Text("Balance today", color = t.muted, fontSize = 15.sp)
-                            HeroFigure(signedMoney(v.balance, books.grouping, books.currency, signOf(v.balance)))
-                        }
-                    }
-                }
-            }
-            item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
-            if (rows.isEmpty()) item { Text("No entries yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            items(rows, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RegisterRowView(r, books, open, showBalance = true) } }
-            if (more) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                try {
-                                    val page = api.account(id, next)
-                                    rows = rows + page.entries
-                                    more = page.hasMore
-                                    next = page.nextOffset
-                                } catch (_: ApiError) {
-                                    more = false
-                                }
-                            }
-                        }) { Text("Show more") }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Category
 
 /** A category this month: what is left of its budget as the hero (or what it took in, for earning), then its entries. */
 @Composable
 fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
-    Loaded(id, changes, load = { api.category(id) }, modifier = modifier) { v: CategoryView ->
+    var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    val saving = rememberSaving()
+    Loaded(id, changes, month, load = { api.category(id, month) }, modifier = modifier) { v: CategoryView ->
         val t = LocalTokens.current
+        val thisMonth = books.today.substring(0, 7)
         when (sheet) {
             "assign" -> AssignSheet(api, books, v, { sheet = null }, done)
             "move" -> MoveSheet(api, books, v, { sheet = null }, done)
         }
         PageList(modifier) {
-            item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning · " else "Spending · ") + monthName(v.month), onBack = onBack) }
+            item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning" else "Spending") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
+            if (v.closedOn != null) {
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        Text("Closed on ${shortDate(v.closedOn, books.today)}: nothing new can be labelled with it.", color = t.muted, fontSize = 14.sp)
+                        saving.problem?.let { Text(it, color = t.danger) }
+                        TextButton(onClick = {
+                            saving.run {
+                                api.reopenCategory(v.id)
+                                done("Category restored")
+                            }
+                        }) { Text("Restore category") }
+                    }
+                }
+            }
+            item {
+                // A spending category can look ahead, as Budgets does; an earning one never.
+                val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    StepPill(
+                        monthName(v.month) + year,
+                        back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
+                        forward = if (v.kind == "income" && v.month >= thisMonth) null else {
+                            { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString() }
+                        },
+                    )
+                }
+            }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         val b = v.budget
                         if (b != null) {
-                            Text("Left in ${v.name}", color = t.muted, fontSize = 15.sp)
+                            Text("Left in ${monthName(v.month)}", color = t.muted, fontSize = 15.sp)
                             val negative = b.available.startsWith("-")
                             HeroFigure(
                                 signedMoney(b.available, books.grouping, books.currency, if (negative) Sign.OUT else Sign.NONE),
@@ -238,7 +250,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                 fontSize = 13.sp,
                             )
                         } else {
-                            Text(if (v.kind == "income") "Earned this month" else "Spent this month", color = t.muted, fontSize = 15.sp)
+                            Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, fontSize = 15.sp)
                             HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
                         }
                     }
@@ -254,115 +266,6 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             }
             item { SectionHeading("${v.entries.size} ${if (v.entries.size == 1) "entry" else "entries"}", Modifier.padding(horizontal = 16.dp)) }
             items(v.entries, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RegisterRowView(r, books, open, showBalance = false) } }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- People
-
-private fun owesLine(net: String, name: String? = null): String = when (signOf(net)) {
-    Sign.IN -> if (name != null) "$name owes you" else "Owes you"
-    Sign.OUT -> if (name != null) "You owe $name" else "You owe"
-    Sign.NONE -> "Settled up"
-}
-
-/** People: what everyone owes and is owed, then each person. */
-@Composable
-fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
-    Loaded(changes, load = { api.people() }, modifier = modifier) { v: PeopleView ->
-        val t = LocalTokens.current
-        PageList(modifier) {
-            item { PageTitle("People", onBack = onBack) }
-            item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        Text(v.label, color = t.muted, fontSize = 15.sp)
-                        HeroFigure(withCurrency(formatMoney(v.difference, books.grouping), books.currency))
-                        if (v.waiting > 0) {
-                            Text(
-                                "${v.waiting} ${if (v.waiting == 1) "bill" else "bills"} from linked people to accept. Open the person to answer.",
-                                color = t.muted,
-                                fontSize = 13.sp,
-                            )
-                        }
-                    }
-                }
-            }
-            item { SectionHeading("People", Modifier.padding(horizontal = 16.dp)) }
-            if (v.rows.isEmpty()) item { Text("No one yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            items(v.rows, key = { it.id }) { p ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    ListRow(
-                        icon = "user",
-                        title = p.name,
-                        line = listOf(owesLine(p.net), p.sub).filter { it.isNotEmpty() }.distinct().joinToString(" · "),
-                        figure = withCurrency(formatMoney(p.net, books.grouping).removePrefix("−"), books.currency),
-                        onClick = { open("person/${p.id}") },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A person: who owes whom as the hero, bills waiting, then what was done together. */
-@Composable
-fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
-    var settling by rememberSaveable { mutableStateOf(false) }
-    var accepting by rememberSaveable { mutableStateOf<String?>(null) }
-    Loaded(id, changes, load = { api.person(id) }, modifier = modifier) { v: PersonView ->
-        val t = LocalTokens.current
-        if (settling) SettleUpSheet(api, books, v, { settling = false }, done)
-        v.waiting.firstOrNull { it.id == accepting }?.let { p -> AcceptBillSheet(api, books, p, { accepting = null }, done) }
-        PageList(modifier) {
-            item { PageTitle(v.name, onBack = onBack) }
-            item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        Text(owesLine(v.net, v.name), color = t.muted, fontSize = 15.sp)
-                        HeroFigure(withCurrency(formatMoney(v.net, books.grouping).removePrefix("−"), books.currency))
-                        if (v.link?.state == "linked") {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FinIcon("link", size = 16.dp, tint = t.muted)
-                                Text("Linked · ${v.name} uses finode", color = t.muted, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
-            }
-            if (signOf(v.net) != Sign.NONE) {
-                item {
-                    ConnectedButtons(listOf(GroupButton("Settle up", primary = true) { settling = true }), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
-                }
-            }
-            if (v.waiting.isNotEmpty()) {
-                item { SectionHeading("Bills to accept", Modifier.padding(horizontal = 16.dp)) }
-                items(v.waiting, key = { it.id }) { p ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        ListRow(
-                            "user",
-                            p.description,
-                            "Your share · tap to accept",
-                            withCurrency(formatMoney(p.share, books.grouping), books.currency),
-                            onClick = { accepting = p.id },
-                        )
-                    }
-                }
-            }
-            item { SectionHeading("Together", Modifier.padding(horizontal = 16.dp)) }
-            if (v.activity.isEmpty()) item { Text("Nothing yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            items(v.activity, key = { it.transactionId }) { a ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    ListRow(
-                        icon = null,
-                        title = a.title,
-                        line = listOfNotNull(shortDate(a.date, books.today), a.sub).joinToString(" · "),
-                        figure = withCurrency(formatMoney(a.amount, books.grouping), books.currency),
-                        figureColor = if (a.income) t.positive else t.text,
-                        onClick = { open("entry/${a.transactionId}") },
-                    )
-                }
-            }
         }
     }
 }
