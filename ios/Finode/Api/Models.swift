@@ -197,6 +197,7 @@ struct AccountView: Decodable {
 }
 
 struct CategoryBudget: Decodable {
+    let assigned: String
     let activity: String
     let available: String
     let of: String?
@@ -242,8 +243,10 @@ struct LinkState: Decodable { let state: String }
 
 struct Proposal: Decodable, Identifiable {
     let id: String
+    let fromName: String
     let description: String
     let share: String
+    let paid: String
 }
 
 struct PersonView: Decodable {
@@ -316,3 +319,50 @@ struct TransactionDetails: Decodable {
     let comment: String?
     let tags: [String]
 }
+
+// MARK: - Actions
+
+struct Assign: Encodable { let month: String; let amount: String }
+
+struct Move: Encodable {
+    let month: String
+    let fromCategory: String
+    let toCategory: String
+    let amount: String
+}
+
+struct MoveLine: Decodable { let categoryId: String; let name: String; let available: String }
+
+struct BudgetMoveView: Decodable { let month: String; let lines: [MoveLine] }
+
+struct AccountTypeChoice: Decodable, Identifiable {
+    let key: String
+    let name: String
+    let icon: String
+    var id: String { key }
+}
+
+struct AccountFormView: Decodable { let types: [AccountTypeChoice] }
+
+struct NewAccount: Encodable {
+    let name: String
+    let type: String
+    let balance: String
+    let statementDay: Int?
+    let dueDay: Int?
+}
+
+/// `kind` is `spending` or `earning`; `icon` one of the category icons.
+struct NewCategory: Encodable { let name: String; let kind: String; let icon: String }
+
+struct ProposalFormView: Decodable {
+    let proposal: Proposal
+    let categories: [PickGroup]
+    let accounts: [PickGroup]
+}
+
+struct AcceptBill: Encodable { let proposalId: String; let categoryId: String; let accountId: String? }
+
+struct DeclineBill: Encodable { let proposalId: String }
+
+struct Settle: Encodable { let direction: String; let amount: String; let accountId: String }

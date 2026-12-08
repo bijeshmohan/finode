@@ -154,6 +154,9 @@ struct CategoryScreen: View {
     let books: Books
     let id: String
     let changes: Int
+    let changed: () -> Void
+    @State private var assigning = false
+    @State private var moving = false
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)", load: { try await api.category(id) }) { (v: CategoryView) in
@@ -173,12 +176,24 @@ struct CategoryScreen: View {
                     }
                 }
                 .pageBlock()
+                if v.budget != nil {
+                    HStack(spacing: 10) {
+                        Button { assigning = true } label: { Text("Assign").frame(maxWidth: .infinity) }
+                            .buttonStyle(.glassProminent)
+                        Button { moving = true } label: { Text("Move money").frame(maxWidth: .infinity) }
+                            .buttonStyle(.glass)
+                    }
+                    .controlSize(.large)
+                    .pageBlock()
+                }
                 SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
                 ForEach(v.entries) { RegisterRowView(row: $0, books: books) }
             }
             .pageList()
             .navigationTitle(v.name)
             .navigationSubtitle((v.kind == "income" ? "Earning · " : "Spending · ") + monthName(v.month))
+            .sheet(isPresented: $assigning) { AssignSheet(api: api, books: books, category: v, done: changed) }
+            .sheet(isPresented: $moving) { MoveSheet(api: api, books: books, category: v, done: changed) }
         }
         .navigationBarTitleDisplayMode(.large)
     }
@@ -211,7 +226,7 @@ struct PeopleScreen: View {
                     Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
                     HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
                     if v.waiting > 0 {
-                        Text("\(v.waiting) \(v.waiting == 1 ? "bill" : "bills") from linked people to accept on the web for now.")
+                        Text("\(v.waiting) \(v.waiting == 1 ? "bill" : "bills") from linked people to accept. Open the person to answer.")
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }
@@ -240,6 +255,9 @@ struct PersonScreen: View {
     let books: Books
     let id: String
     let changes: Int
+    let changed: () -> Void
+    @State private var settling = false
+    @State private var accepting: Proposal?
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)", load: { try await api.person(id) }) { (v: PersonView) in
@@ -252,12 +270,21 @@ struct PersonScreen: View {
                     }
                 }
                 .pageBlock()
+                if sign(of: v.net) != .none {
+                    Button { settling = true } label: { Text("Settle up").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glassProminent)
+                        .controlSize(.large)
+                        .pageBlock()
+                }
                 if !v.waiting.isEmpty {
                     SectionHeading(text: "Bills to accept").pageBlock()
                     ForEach(v.waiting) { p in
-                        ListRow(icon: "user", title: p.description, line: "Your share · accept on the web for now",
-                                figure: withCurrency(formatMoney(p.share, books.grouping), books.currency))
-                            .pageRow()
+                        Button { accepting = p } label: {
+                            ListRow(icon: "user", title: p.description, line: "Your share · tap to accept",
+                                    figure: withCurrency(formatMoney(p.share, books.grouping), books.currency))
+                        }
+                        .buttonStyle(.plain)
+                        .pageRow()
                     }
                 }
                 SectionHeading(text: "Together").pageBlock()
@@ -274,6 +301,8 @@ struct PersonScreen: View {
             }
             .pageList()
             .navigationTitle(v.name)
+            .sheet(isPresented: $settling) { SettleUpSheet(api: api, books: books, person: v, done: changed) }
+            .sheet(item: $accepting) { p in AcceptBillSheet(api: api, books: books, proposal: p, done: changed) }
         }
         .navigationBarTitleDisplayMode(.large)
     }

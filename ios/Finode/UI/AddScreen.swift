@@ -176,7 +176,7 @@ private struct EntryEditor: View {
 }
 
 /// The groups of a side, in a sheet: accounts by type with their balances, or categories.
-private struct PickerSheet: View {
+struct PickerSheet: View {
     let groups: [PickGroup]
     let books: Books
     let onPick: (String) -> Void

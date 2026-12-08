@@ -12,6 +12,19 @@ enum IconBook {
         return ((json["paths"] as? [String: String]) ?? [:], (json["types"] as? [String: String]) ?? [:])
     }()
 
+    /// The icons a new category can take, in their groups ("Food and home": shopping-cart, utensils…).
+    static let groups: [(name: String, icons: [String])] = {
+        guard let url = Bundle.main.url(forResource: "category-icons", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let groups = json["groups"] as? [[String: Any]]
+        else { return [] }
+        return groups.compactMap { g in
+            guard let name = g["name"] as? String, let icons = g["icons"] as? [String] else { return nil }
+            return (name, icons)
+        }
+    }()
+
     nonisolated(unsafe) private static var cache: [String: Path] = [:]
     private static let lock = NSLock()
 

@@ -90,6 +90,8 @@ struct AccountsScreen: View {
     let api: Api
     let books: Books
     let changes: Int
+    let changed: () -> Void
+    @State private var adding = false
 
     var body: some View {
         Loaded(key: "\(changes)", load: { try await api.accounts() }) { (v: AccountsView) in
@@ -129,6 +131,13 @@ struct AccountsScreen: View {
         }
         .navigationTitle("Accounts")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New account")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        .sheet(isPresented: $adding) { NewAccountSheet(api: api, done: changed) }
     }
 
     private func summary(_ v: AccountsView) -> String {
@@ -157,7 +166,9 @@ struct AccountsScreen: View {
 struct CategoriesScreen: View {
     let api: Api
     let changes: Int
+    let changed: () -> Void
     @State private var tab = "expense"
+    @State private var adding = false
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
@@ -180,6 +191,13 @@ struct CategoriesScreen: View {
         }
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: tab, done: changed) }
     }
 }
 
