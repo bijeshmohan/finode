@@ -17,6 +17,24 @@ data class TokenPair(
 data class SignInBody(val email: String, val password: String)
 
 @Serializable
+data class AuthOptions(
+    @SerialName("signup_enabled") val signupEnabled: Boolean = false,
+    @SerialName("test_notice") val testNotice: Boolean = false,
+)
+
+@Serializable
+data class SignUpBody(
+    val email: String,
+    val password: String,
+    @SerialName("confirm_password") val confirmPassword: String,
+    @SerialName("invite_code") val inviteCode: String,
+    val accept: Boolean,
+)
+
+@Serializable
+data class TokenSignUpResult(@SerialName("signed_in") val signedIn: Boolean, val session: TokenPair? = null)
+
+@Serializable
 data class RefreshBody(@SerialName("refresh_token") val refreshToken: String)
 
 @Serializable
