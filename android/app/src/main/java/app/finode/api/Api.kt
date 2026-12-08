@@ -198,8 +198,12 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     /** The categories of one kind: `expense` (spending) or `income` (earning). */
     suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
 
-    suspend fun account(id: String, offset: Int = 0): AccountView =
-        get("/api/views/accounts/$id", AccountView.serializer(), mapOf("offset" to offset.takeIf { it > 0 }?.toString()))
+    /** An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. */
+    suspend fun account(id: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView = get(
+        "/api/views/accounts/$id",
+        AccountView.serializer(),
+        mapOf("offset" to offset.takeIf { it > 0 }?.toString(), "cycle" to cycle, "month" to month),
+    )
 
     suspend fun category(id: String, month: String? = null): CategoryView =
         get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
@@ -218,8 +222,9 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
 
     /** The Add screen's start: blank, or an entry to edit (`transactionId`). */
-    suspend fun entryForm(transactionId: String? = null): EntryFormView =
-        get("/api/views/entry-form", EntryFormView.serializer(), mapOf("transaction_id" to transactionId))
+    /** Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…). */
+    suspend fun entryForm(transactionId: String? = null, ask: Map<String, String> = emptyMap()): EntryFormView =
+        get("/api/views/entry-form", EntryFormView.serializer(), ask + mapOf("transaction_id" to transactionId))
 
     /** Changes an entry into what the form now says, all of it or nothing. */
     suspend fun updateEntry(id: String, form: EntryForm): EntrySaved {
@@ -248,7 +253,37 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         post("/api/budget/move", Move("$month-01", from, to, amount), Move.serializer(), JsonElement.serializer())
     }
 
-    suspend fun accountForm(): AccountFormView = get("/api/views/account-form", AccountFormView.serializer())
+    suspend fun accountForm(accountId: String? = null): AccountFormView =
+        get("/api/views/account-form", AccountFormView.serializer(), mapOf("account_id" to accountId))
+
+    private suspend fun patch(path: String, payload: String) =
+        call(Request.Builder().url(url(path)).patch(payload.toRequestBody(jsonType)).build(), client, JsonElement.serializer())
+
+    suspend fun updateAccount(id: String, change: AccountUpdate) {
+        patch("/api/accounts/$id", json.encodeToString(AccountUpdate.serializer(), change))
+    }
+
+    /** `close` or `reopen`. */
+    suspend fun accountAction(id: String, action: String) {
+        call(Request.Builder().url(url("/api/accounts/$id/$action")).post("{}".toRequestBody(jsonType)).build(), client, JsonElement.serializer())
+    }
+
+    suspend fun deleteAccount(id: String) = send(Request.Builder().url(url("/api/accounts/$id")).delete().build())
+
+    suspend fun categoryForm(categoryId: String?, root: String = "expense"): CategoryFormView =
+        get("/api/views/category-form", CategoryFormView.serializer(), mapOf("category_id" to categoryId, "root" to root))
+
+    suspend fun updateCategory(id: String, change: CategoryUpdate) {
+        patch("/api/categories/$id", json.encodeToString(CategoryUpdate.serializer(), change))
+    }
+
+    /** Removes an unused category for good, or closes one with history: the answer says which. */
+    suspend fun deleteCategory(id: String): CategoryDeleted =
+        call(Request.Builder().url(url("/api/categories/$id/delete")).post("{}".toRequestBody(jsonType)).build(), client, CategoryDeleted.serializer())
+
+    suspend fun reopenCategory(id: String) {
+        call(Request.Builder().url(url("/api/categories/$id/reopen")).post("{}".toRequestBody(jsonType)).build(), client, JsonElement.serializer())
+    }
 
     suspend fun newAccount(body: NewAccount) {
         post("/api/accounts/", body, NewAccount.serializer(), JsonElement.serializer())

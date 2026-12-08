@@ -169,12 +169,18 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
             "recurring" -> RecurringScreen(api, books, changes, modifier, back, done)
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
+            // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
+            "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) {
+                changes++
+                back()
+                scope.launch { snackbar.showSnackbar("Saved") }
+            }
             "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) {
                 changes++
                 back()
                 scope.launch { snackbar.showSnackbar("Saved") }
             }
-            "account" -> AccountScreen(api, books, id, changes, modifier, open, back)
+            "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
             "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
             "people" -> PeopleScreen(api, books, changes, modifier, open, back)
             "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
@@ -193,3 +199,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         }
     }
 }
+
+/** "pay=1&amount=2" as the entry form's query. */
+internal fun askOf(query: String): Map<String, String> =
+    query.split("&").mapNotNull { part -> part.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()

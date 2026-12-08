@@ -39,3 +39,14 @@ fun editStart(form: EntryFormView): EditStart {
     }
     return EditStart.Elsewhere("other")
 }
+
+/** A new entry started from somewhere (Pay bill, an account's or a category's page): what it already says, or null
+ * when it says nothing this screen shows (a blank form). */
+fun newStart(form: EntryFormView): EditStart.Ready? {
+    val kind = Kind.entries.firstOrNull { it.key == form.kind } ?: return null
+    val from = form.fromRows.firstOrNull()
+    val to = form.toRows.firstOrNull()
+    if (from == null && to == null && form.total == null) return null
+    val amount = amountOf(form.total ?: from?.amount ?: to?.amount)
+    return EditStart.Ready(kind, amount, from?.choice, to?.choice, from?.categoryId ?: to?.categoryId, null)
+}

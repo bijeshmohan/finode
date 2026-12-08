@@ -20,6 +20,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import app.finode.api.CategoryRowRead
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,6 +153,8 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
 @Composable
 fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var adding by rememberSaveable { mutableStateOf(false) }
+    var showClosed by rememberSaveable { mutableStateOf(false) }
+    var explaining by remember { mutableStateOf(false) }
     if (adding) NewAccountSheet(api, { adding = false }, done)
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
@@ -161,7 +168,10 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text("Net worth", color = t.muted, fontSize = 15.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Net worth", color = t.muted, fontSize = 15.sp)
+                            if (v.netWorthLines.isNotEmpty()) ActionButton("info", "How net worth is worked out") { explaining = true }
+                        }
                         val sign = signOf(v.netWorth)
                         Row(verticalAlignment = Alignment.Bottom) {
                             // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
@@ -176,7 +186,13 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     }
                 }
             }
-            v.kinds.filter { !it.allClosed }.forEach { kind ->
+            if (v.pinned.isNotEmpty()) {
+                item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
+                items(v.pinned, key = { "p-" + it.id }) { card ->
+                    Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
+                }
+            }
+            v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->
                 item(key = "k-${kind.type}") {
                     val outside = kind.type == "assets.investment" || kind.type == "liabilities.loan"
                     SectionHeading(kind.name + if (outside) " · outside the budget" else "", Modifier.padding(horizontal = 16.dp)) {
@@ -188,10 +204,38 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                         )
                     }
                 }
-                items(kind.cards.filter { !it.closed }, key = { it.id }) { card ->
+                items(kind.cards.filter { showClosed || !it.closed }, key = { it.id }) { card ->
                     Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
             }
+            if (v.hasClosed) {
+                item(key = "closed") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        TextButton(onClick = { showClosed = !showClosed }) { Text(if (showClosed) "Hide closed accounts" else "Load more") }
+                    }
+                }
+            }
+        }
+        if (explaining) NetWorthSheet(v, books) { explaining = false }
+    }
+}
+
+/** The sum behind net worth: what is owned, less what is owed. */
+@Composable
+private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) {
+    val t = LocalTokens.current
+    ActionSheet("Net worth", onDismiss) {
+        Text("Every account at what was paid, Reserve, Loan and people included.", color = t.muted, fontSize = 14.sp)
+        v.netWorthLines.forEach { line ->
+            Row(Modifier.fillMaxWidth()) {
+                Text((if (line.owed) "less " else "") + line.name, color = t.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(signedMoney(line.amount, books.grouping, books.currency, if (line.owed) Sign.OUT else signOf(line.amount)), color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
+            }
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth()) {
+            Text("Net worth", color = t.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(signedMoney(v.netWorth, books.grouping, books.currency, signOf(v.netWorth)), color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -208,7 +252,7 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
     }
     ListRow(
         icon = card.icon,
-        title = card.name,
+        title = card.name + if (card.closed) " · closed" else "",
         line = note,
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
         onClick = onClick,
@@ -222,7 +266,9 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var tab by rememberSaveable { mutableStateOf("expense") }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
     if (adding) NewCategorySheet(api, tab, { adding = false }, done)
+    chosen?.let { c -> CategorySheet(api, c, tab, { chosen = null }, open, done) }
     Column(modifier.fillMaxSize()) {
         PageTitle("Categories", actions = {
             ActionButton("plus", "New category") { adding = true }
@@ -238,10 +284,60 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             PageList(Modifier) {
                 if (v.rows.isEmpty()) item { Text("None yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
                 items(v.rows, key = { it.id }) { c ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { open("category/${c.id}") }) }
+                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }) }
                 }
             }
         }
+    }
+}
+
+/** A category's sheet, as on the web: its icon, name, kind and note, then Edit and Delete (asked first; one with
+ * entries or a rule is closed instead). The built-in Uncategorised has no Delete. */
+@Composable
+private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: () -> Unit, open: Open, done: Done) {
+    val t = LocalTokens.current
+    var editing by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
+    if (editing) {
+        CategoryFormSheet(api, tab, { editing = false; onDismiss() }, done, categoryId = c.id)
+        return
+    }
+    ActionSheet(c.name, onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (c.icon.isNotEmpty()) IconTile(c.icon)
+            Text(if (tab == "income") "Earning" else "Spending", color = t.muted, fontSize = 14.sp)
+        }
+        c.details?.let { Text(it, color = t.text, fontSize = 15.sp) }
+        ConnectedButtons(
+            listOf(
+                GroupButton("Edit", primary = true) { editing = true },
+                GroupButton("Entries") {
+                    onDismiss()
+                    open("category/${c.id}")
+                },
+            ),
+        )
+        saving.problem?.let { Text(it, color = t.danger) }
+        if (!c.builtIn) TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete", color = t.danger) }
+    }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Delete ${c.name}?") },
+            text = { Text("An unused category goes for good. One with entries or a recurring rule is closed instead; Restore brings it back.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    saving.run {
+                        val answer = api.deleteCategory(c.id)
+                        onDismiss()
+                        done(if (answer.outcome == "deleted") "Category deleted" else "Category closed: it has entries")
+                    }
+                }) { Text("Delete", color = t.danger) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+        )
     }
 }
 

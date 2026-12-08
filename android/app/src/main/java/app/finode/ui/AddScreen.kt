@@ -59,6 +59,7 @@ import app.finode.api.EntryForm
 import app.finode.api.EntryFormView
 import app.finode.api.PickGroup
 import app.finode.entry.Draft
+import app.finode.entry.newStart
 import app.finode.entry.Repeat
 import app.finode.entry.tagsOf
 import app.finode.api.RecurringForm
@@ -98,14 +99,23 @@ private enum class Picking { FROM, TO, CATEGORY }
 
 /** The Add screen: a kind, an amount, where it came from and went, a day, a payee and a note; one Save. */
 @Composable
-fun AddScreen(api: Api, books: Books, modifier: Modifier, editId: String? = null, onBack: (() -> Unit)? = null, open: Open = {}, onSaved: () -> Unit) {
+fun AddScreen(
+    api: Api,
+    books: Books,
+    modifier: Modifier,
+    editId: String? = null,
+    ask: Map<String, String> = emptyMap(),
+    onBack: (() -> Unit)? = null,
+    open: Open = {},
+    onSaved: () -> Unit,
+) {
     var form by remember { mutableStateOf<EntryFormView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         error = null
         try {
-            form = api.entryForm(editId)
+            form = api.entryForm(editId, ask)
         } catch (e: ApiError) {
             error = e.message
         }
@@ -119,7 +129,7 @@ fun AddScreen(api: Api, books: Books, modifier: Modifier, editId: String? = null
         return
     }
     if (editId == null) {
-        EntryEditor(api, books, f, modifier, null, null, null, onSaved)
+        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved)
         return
     }
     when (val start = editStart(f)) {
@@ -169,10 +179,12 @@ private fun EntryEditor(
     var from by rememberSaveable { mutableStateOf(start?.from) }
     var to by rememberSaveable { mutableStateOf(start?.to) }
     var category by rememberSaveable { mutableStateOf(start?.category) }
-    var date by rememberSaveable { mutableStateOf(if (editId != null) form.date else books.today) }
-    var payee by rememberSaveable { mutableStateOf(if (editId != null) form.payee else "") }
-    var note by rememberSaveable { mutableStateOf(if (editId != null) form.comment else "") }
-    var tags by rememberSaveable { mutableStateOf(if (editId != null) form.tags.joinToString(", ") else "") }
+    // An edited entry, or a new one started from somewhere (a repeat, a bill to pay), starts from what the form says.
+    val started = editId != null || start != null
+    var date by rememberSaveable { mutableStateOf(if (started) form.date else books.today) }
+    var payee by rememberSaveable { mutableStateOf(if (started) form.payee else "") }
+    var note by rememberSaveable { mutableStateOf(if (started) form.comment else "") }
+    var tags by rememberSaveable { mutableStateOf(if (started) form.tags.joinToString(", ") else "") }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NEVER) }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var choosingDate by remember { mutableStateOf(false) }
@@ -228,7 +240,11 @@ private fun EntryEditor(
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (editId != null) PageTitle("Edit entry", onBack = onBack) else PageTitleInline("New entry")
+        when {
+            editId != null -> PageTitle("Edit entry", onBack = onBack)
+            onBack != null -> PageTitle("New entry", onBack = onBack)
+            else -> PageTitleInline("New entry")
+        }
         KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
             val k = Kind.entries.first { it.key == key }
             kind = k

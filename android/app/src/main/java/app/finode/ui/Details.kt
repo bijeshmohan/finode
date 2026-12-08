@@ -54,7 +54,7 @@ typealias Open = (String) -> Unit
 
 /** An account's or a category's entry: in green with a + when money came in, − when it went out. */
 @Composable
-private fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBalance: Boolean) {
+internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBalance: Boolean) {
     val t = LocalTokens.current
     val sign = when {
         row.inflow -> Sign.IN
@@ -145,87 +145,56 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     }
 }
 
-// ---------------------------------------------------------------- Account
-
-/** An account: its balance (or a card's bill) as the hero, then its entries newest first with the running balance. */
-@Composable
-fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
-    Loaded(id, changes, load = { api.account(id) }, modifier = modifier) { v: AccountView ->
-        val t = LocalTokens.current
-        var rows by remember(v) { mutableStateOf(v.entries) }
-        var more by remember(v) { mutableStateOf(v.hasMore) }
-        var next by remember(v) { mutableStateOf(v.nextOffset) }
-        val scope = rememberCoroutineScope()
-        PageList(modifier) {
-            item { PageTitle(v.name, sub = v.sub.ifEmpty { null }, onBack = onBack) }
-            item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        val bill = v.bill
-                        if (bill != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Bill to pay", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                Pill("Due " + shortDate(bill.dueDate, books.today))
-                            }
-                            HeroFigure(withCurrency(formatMoney(bill.bill, books.grouping), books.currency))
-                            Text(
-                                "Statement of ${shortDate(bill.statementDate, books.today)}. Owed in all " +
-                                    signedMoney(bill.owedTotal, books.grouping, books.currency, owedSign(bill.owedTotal, true)) + ".",
-                                color = t.muted,
-                                fontSize = 13.sp,
-                            )
-                        } else {
-                            Text("Balance today", color = t.muted, fontSize = 15.sp)
-                            HeroFigure(signedMoney(v.balance, books.grouping, books.currency, signOf(v.balance)))
-                        }
-                    }
-                }
-            }
-            item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
-            if (rows.isEmpty()) item { Text("No entries yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            items(rows, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RegisterRowView(r, books, open, showBalance = true) } }
-            if (more) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                try {
-                                    val page = api.account(id, next)
-                                    rows = rows + page.entries
-                                    more = page.hasMore
-                                    next = page.nextOffset
-                                } catch (_: ApiError) {
-                                    more = false
-                                }
-                            }
-                        }) { Text("Show more") }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Category
 
 /** A category this month: what is left of its budget as the hero (or what it took in, for earning), then its entries. */
 @Composable
 fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
-    Loaded(id, changes, load = { api.category(id) }, modifier = modifier) { v: CategoryView ->
+    var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    val saving = rememberSaving()
+    Loaded(id, changes, month, load = { api.category(id, month) }, modifier = modifier) { v: CategoryView ->
         val t = LocalTokens.current
+        val thisMonth = books.today.substring(0, 7)
         when (sheet) {
             "assign" -> AssignSheet(api, books, v, { sheet = null }, done)
             "move" -> MoveSheet(api, books, v, { sheet = null }, done)
         }
         PageList(modifier) {
-            item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning · " else "Spending · ") + monthName(v.month), onBack = onBack) }
+            item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning" else "Spending") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
+            if (v.closedOn != null) {
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        Text("Closed on ${shortDate(v.closedOn, books.today)}: nothing new can be labelled with it.", color = t.muted, fontSize = 14.sp)
+                        saving.problem?.let { Text(it, color = t.danger) }
+                        TextButton(onClick = {
+                            saving.run {
+                                api.reopenCategory(v.id)
+                                done("Category restored")
+                            }
+                        }) { Text("Restore category") }
+                    }
+                }
+            }
+            item {
+                // A spending category can look ahead, as Budgets does; an earning one never.
+                val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    StepPill(
+                        monthName(v.month) + year,
+                        back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
+                        forward = if (v.kind == "income" && v.month >= thisMonth) null else {
+                            { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString() }
+                        },
+                    )
+                }
+            }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         val b = v.budget
                         if (b != null) {
-                            Text("Left in ${v.name}", color = t.muted, fontSize = 15.sp)
+                            Text("Left in ${monthName(v.month)}", color = t.muted, fontSize = 15.sp)
                             val negative = b.available.startsWith("-")
                             HeroFigure(
                                 signedMoney(b.available, books.grouping, books.currency, if (negative) Sign.OUT else Sign.NONE),
@@ -238,7 +207,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                 fontSize = 13.sp,
                             )
                         } else {
-                            Text(if (v.kind == "income") "Earned this month" else "Spent this month", color = t.muted, fontSize = 15.sp)
+                            Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, fontSize = 15.sp)
                             HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
                         }
                     }

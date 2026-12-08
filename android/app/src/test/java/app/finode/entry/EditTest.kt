@@ -33,4 +33,15 @@ class EditTest {
         assertEquals(EditStart.Elsewhere("shared"), editStart(form("expense", emptyList(), emptyList(), mode = "split")))
         assertEquals(EditStart.Elsewhere("other"), editStart(form("other", listOf(FormRow("a")), listOf(FormRow("b")))))
     }
+
+    @Test
+    fun payingABillStartsAsATransferToTheCardWithTheBill() {
+        val start = newStart(form("transfer", emptyList(), listOf(FormRow("card", "4500.00000000")), total = "4500.00000000"))
+        assertEquals(EditStart.Ready(Kind.TRANSFER, "4500.00", null, "card", null, null), start)
+    }
+
+    @Test
+    fun aBlankFormHasNoStart() {
+        assertEquals(null, newStart(form("expense", emptyList(), emptyList())))
+    }
 }

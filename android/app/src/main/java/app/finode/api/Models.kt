@@ -242,6 +242,7 @@ data class AccountCard(
     val balance: String,
     val owed: Boolean = false,
     val closed: Boolean = false,
+    val pinned: Boolean = false,
     val note: CardNote? = null,
 )
 
@@ -259,13 +260,26 @@ data class KindRow(
 @Serializable
 data class AccountsView(
     @SerialName("net_worth") val netWorth: String,
+    @SerialName("net_worth_lines") val netWorthLines: List<NetWorthLine> = emptyList(),
     @SerialName("in_accounts") val inAccounts: String,
     @SerialName("owed_on_cards") val owedOnCards: String,
+    val pinned: List<AccountCard> = emptyList(),
     val kinds: List<KindRow> = emptyList(),
+    @SerialName("has_closed") val hasClosed: Boolean = false,
 )
 
+/** A line of the sum behind net worth: Cash, Reserve, People owe you, less Credit, Loan, You owe people. */
 @Serializable
-data class CategoryRowRead(val id: String, val name: String, val icon: String = "", val details: String? = null)
+data class NetWorthLine(val key: String, val name: String, val amount: String, val owed: Boolean = false)
+
+@Serializable
+data class CategoryRowRead(
+    val id: String,
+    val name: String,
+    val icon: String = "",
+    val details: String? = null,
+    @SerialName("built_in") val builtIn: Boolean = false,
+)
 
 @Serializable
 data class CategoriesView(val tab: String, val rows: List<CategoryRowRead> = emptyList())
@@ -291,6 +305,48 @@ data class CardBill(
     @SerialName("statement_date") val statementDate: String,
     @SerialName("owed_total") val owedTotal: String,
     @SerialName("spent_since") val spentSince: String,
+    @SerialName("paid_since") val paidSince: String = "0",
+    @SerialName("statement_due") val statementDue: String = "0",
+    @SerialName("rounded_by") val roundedBy: String = "0",
+)
+
+/** One billing cycle of a card, from the day after a statement to the next statement day (`end`, which names it). */
+@Serializable
+data class CardCycle(
+    val start: String,
+    val end: String,
+    val current: Boolean,
+    @SerialName("latest_statement") val latestStatement: Boolean,
+    val spent: String,
+    val paid: String,
+    @SerialName("statement_balance") val statementBalance: String? = null,
+    @SerialName("due_date") val dueDate: String? = null,
+    val previous: String? = null,
+    val next: String? = null,
+)
+
+/** One month of a Cash account: where it started and ended, money in and out. */
+@Serializable
+data class AccountMonth(
+    val month: String,
+    val current: Boolean,
+    val opening: String,
+    val closing: String,
+    @SerialName("money_in") val moneyIn: String,
+    @SerialName("money_out") val moneyOut: String,
+    val next: String? = null,
+)
+
+/** An entry dated ahead, as the upcoming card lists it. */
+@Serializable
+data class UpcomingRow(
+    val id: String,
+    val date: String,
+    val title: String,
+    val line: List<LinePart> = emptyList(),
+    val amount: String,
+    val kind: String,
+    val icon: String = "",
 )
 
 @Serializable
@@ -298,9 +354,23 @@ data class AccountView(
     val id: String,
     val name: String,
     val icon: String? = null,
+    val details: String? = null,
+    val badge: String? = null,
+    @SerialName("closed_on") val closedOn: String? = null,
     val balance: String,
+    @SerialName("balance_after") val balanceAfter: String? = null,
     val sub: String = "",
     val bill: CardBill? = null,
+    val cycle: CardCycle? = null,
+    val month: AccountMonth? = null,
+    @SerialName("bill_soon") val billSoon: Boolean = false,
+    @SerialName("can_set_days") val canSetDays: Boolean = false,
+    @SerialName("can_pin") val canPin: Boolean = false,
+    val pinned: Boolean = false,
+    @SerialName("can_edit") val canEdit: Boolean = false,
+    val postable: Boolean = false,
+    val upcoming: List<UpcomingRow> = emptyList(),
+    @SerialName("upcoming_total") val upcomingTotal: String? = null,
     val entries: List<RegisterRow> = emptyList(),
     @SerialName("has_more") val hasMore: Boolean = false,
     @SerialName("next_offset") val nextOffset: Int = 0,
@@ -319,6 +389,9 @@ data class CategoryBudget(
 @Serializable
 data class CategoryView(
     val id: String,
+    @SerialName("built_in") val builtIn: Boolean = false,
+    @SerialName("closed_on") val closedOn: String? = null,
+    @SerialName("can_delete") val canDelete: Boolean = false,
     val name: String,
     val icon: String = "",
     val kind: String,
@@ -439,12 +512,51 @@ data class BudgetMoveView(val month: String, val lines: List<MoveLine> = emptyLi
 data class AccountTypeChoice(val key: String, val name: String, val icon: String)
 
 @Serializable
-data class AccountFormView(val types: List<AccountTypeChoice> = emptyList())
+data class AccountFormView(
+    val types: List<AccountTypeChoice> = emptyList(),
+    val editing: Boolean = false,
+    val name: String = "",
+    val details: String? = null,
+    val balance: String? = null,
+    val type: String? = null,
+    @SerialName("statement_day") val statementDay: Int? = null,
+    @SerialName("due_day") val dueDay: Int? = null,
+    @SerialName("bill_rounding") val billRounding: String = "none",
+)
+
+/** A change to an account: only what is set is sent. `balance` is recorded as an adjustment. */
+@Serializable
+data class AccountUpdate(
+    val name: String? = null,
+    val details: String? = null,
+    val balance: String? = null,
+    val pinned: Boolean? = null,
+    @SerialName("statement_day") val statementDay: Int? = null,
+    @SerialName("due_day") val dueDay: Int? = null,
+    @SerialName("bill_rounding") val billRounding: String? = null,
+)
+
+@Serializable
+data class CategoryFormView(
+    val editing: Boolean = false,
+    val kind: String = "spending",
+    val name: String = "",
+    val details: String? = null,
+    val icon: String? = null,
+    @SerialName("icon_fixed") val iconFixed: Boolean = false,
+)
+
+@Serializable
+data class CategoryUpdate(val name: String? = null, val details: String? = null, val icon: String? = null)
+
+@Serializable
+data class CategoryDeleted(val outcome: String)
 
 @Serializable
 data class NewAccount(
     val name: String,
     val type: String,
+    val details: String? = null,
     val balance: String = "0",
     @SerialName("statement_day") val statementDay: Int? = null,
     @SerialName("due_day") val dueDay: Int? = null,
@@ -452,7 +564,7 @@ data class NewAccount(
 
 /** `kind` is `spending` or `earning`; `icon` one of the category icons. */
 @Serializable
-data class NewCategory(val name: String, val kind: String, val icon: String)
+data class NewCategory(val name: String, val kind: String, val icon: String, val details: String? = null)
 
 @Serializable
 data class ProposalFormView(val proposal: Proposal, val categories: List<PickGroup> = emptyList(), val accounts: List<PickGroup> = emptyList())
