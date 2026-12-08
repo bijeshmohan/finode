@@ -102,6 +102,20 @@ func sign(ofKind kind: String) -> Sign {
     }
 }
 
+/// The sign a balance shows by its own value: "+" above zero, "−" below, none at zero.
+func sign(of value: String) -> Sign {
+    let text = formatMoney(value, .western)
+    if !text.contains(where: { "123456789".contains($0) }) { return .none }
+    return text.hasPrefix(minus) ? .outgoing : .incoming
+}
+
+/// A balance signed as it stands for the person: "+" held, "−" owed (and the other way once past zero).
+func owedSign(_ balance: String, owed: Bool) -> Sign {
+    let s = sign(of: balance)
+    if !owed || s == .none { return s }
+    return s == .incoming ? .outgoing : .incoming
+}
+
 /// An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD).
 func signedMoney(_ value: String, _ grouping: Grouping, _ code: String?, _ sign: Sign) -> String {
     var text = formatMoney(value, grouping)

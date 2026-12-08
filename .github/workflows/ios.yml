@@ -3,9 +3,9 @@ name: iOS
 on:
   push:
     branches: [main, develop]
-    paths: ["ios/**", "backend/tests/format_cases.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "backend/tests/format_cases.json", "frontend/src/components/category-icons.json", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["ios/**", "backend/tests/format_cases.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "backend/tests/format_cases.json", "frontend/src/components/category-icons.json", ".github/workflows/ios.yml"]
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -23,6 +23,12 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v5
+      - name: Use the newest Xcode (the app needs the iOS 26 SDK for Liquid Glass)
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       - run: brew install xcodegen
       - run: xcodegen generate
         env:

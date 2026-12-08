@@ -4,7 +4,7 @@ name: Finode
 options:
   bundleIdPrefix: app.finode
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "26.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -16,7 +16,11 @@ targets:
   Finode:
     type: application
     platform: iOS
-    sources: [Finode]
+    sources:
+      - Finode
+      # The category icon set, from its one source in the web app (the icons a category can have).
+      - path: ../frontend/src/components/category-icons.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.finode

@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-// The ledger look (frontend/src/styles/tokens.css, the owner's choice): ink on near-white paper, whatever you can act on
-// in plain ink, green only for money in, red only for a real negative, figures in a monospaced face so they line up.
+// The ledger look (frontend/src/styles/tokens.css, the owner's choice) under Liquid Glass (the iOS design the owner
+// approved, 2026-12-07): ink on near-white paper, controls on glass floating over the content, green only for money in,
+// red only for a real negative, figures in a monospaced face so they line up.
 
 private func token(_ light: UInt32, _ dark: UInt32) -> Color {
     func ui(_ hex: UInt32) -> UIColor {
@@ -13,16 +14,16 @@ private func token(_ light: UInt32, _ dark: UInt32) -> Color {
 }
 
 enum Tokens {
-    static let bg = token(0xF4F5F2, 0x0E0F11)
-    static let surface = token(0xFFFFFF, 0x17191C)
-    static let surface2 = token(0xE9EBE6, 0x222529)
-    static let text = token(0x16181D, 0xECEEE9)
-    static let muted = token(0x565B64, 0x9DA2A9)
-    static let faint = token(0x71767E, 0x7D828A)
-    static let border = token(0xE3E5E0, 0x25282C)
-    static let positive = token(0x1B7A4B, 0x5CC28F)
-    static let negative = token(0xB4372B, 0xEF8A78)
-    static let danger = token(0xB4372B, 0xEF8A78)
+    static let bg = token(0xF4F5F2, 0x111214)
+    static let surface = token(0xFFFFFF, 0x1C1E22)
+    static let surface2 = token(0xE9EBE6, 0x2A2D32)
+    static let text = token(0x16181D, 0xECEDEA)
+    static let muted = token(0x565B64, 0xA4A9B0)
+    static let faint = token(0x71767E, 0x8A8F96)
+    static let border = token(0xE3E5E0, 0x2A2D32)
+    static let positive = token(0x1B7A4B, 0x5BC48A)
+    static let negative = token(0xB4372B, 0xF08A7E)
+    static let danger = token(0xB4372B, 0xF08A7E)
 }
 
 extension Font {
@@ -37,34 +38,137 @@ struct Books {
     var grouping: Grouping { Finode.grouping(for: currency) }
 }
 
-/// A page's hero: its one card.
+/// A page's hero: its one card, with the large continuous corner the glass controls are concentric with.
 struct HeroCard<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) { content }
+        VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tokens.border))
+            .padding(20)
+            .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
 
-/// The shared row: name, a quiet second line, the figure at the right.
+/// A big figure in a hero.
+struct HeroFigure: View {
+    let text: String
+    var color: Color = Tokens.text
+    var body: some View {
+        Text(text).font(.figure(36)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
+/// The month (or other) pill at a hero's top right.
+struct Pill: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.footnote.weight(.medium)).foregroundStyle(Tokens.text)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .glassEffect(.regular, in: .capsule)
+    }
+}
+
+/// The shared row: an icon in its tile, the name, a quiet second line, the figure at the right.
+struct ListRow: View {
+    let icon: String?
+    let title: String
+    var line: String? = nil
+    var figure: String? = nil
+    var figureColor: Color = Tokens.text
+    var subFigure: String? = nil
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if let icon { IconTile(name: icon) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(Tokens.text).lineLimit(1)
+                if let line, !line.isEmpty { Text(line).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1) }
+            }
+            Spacer(minLength: 8)
+            if let figure {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(figure).font(.figure(15)).foregroundStyle(figureColor).lineLimit(1)
+                    if let subFigure { Text(subFigure).font(.caption).foregroundStyle(Tokens.muted) }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+    }
+}
+
+/// An entry as a row: money in is green with a +, money out has a −, a transfer has no sign.
 struct EntryRowView: View {
     let row: TransactionRow
     let books: Books
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.title).foregroundStyle(Tokens.text).lineLimit(1)
-                Text(row.line.map { $0.joint + $0.text }.joined()).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1)
+        ListRow(
+            icon: row.icon.flatMap { $0.isEmpty ? nil : $0 },
+            title: row.title,
+            line: row.line.map { $0.joint + $0.text }.joined(),
+            figure: signedMoney(row.amount, books.grouping, books.currency, sign(ofKind: row.kind)),
+            figureColor: row.kind == "income" ? Tokens.positive : Tokens.text)
+    }
+}
+
+/// A budget bar: ink for what is spent, red when over, a tick at where the month has got to.
+struct BudgetBar: View {
+    let percent: Int
+    var pace: Int? = nil
+    var over = false
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Tokens.surface2)
+                Capsule().fill(over ? Tokens.negative : Tokens.text)
+                    .frame(width: geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
+                if let pace {
+                    Capsule().fill(Tokens.muted).frame(width: 2, height: 12)
+                        .offset(x: geo.size.width * CGFloat(min(max(pace, 0), 100)) / 100 - 1)
+                }
             }
-            Spacer(minLength: 8)
-            Text(signedMoney(row.amount, books.grouping, books.currency, sign(ofKind: row.kind)))
-                .font(.figure(15))
-                .foregroundStyle(row.kind == "income" ? Tokens.positive : Tokens.text)
         }
-        .padding(.vertical, 6)
+        .frame(height: 6)
+        .accessibilityLabel("\(percent)% used")
+    }
+}
+
+/// A plain list on the page's paper, rows parted by hairlines.
+extension View {
+    func pageList() -> some View {
+        self.listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Tokens.bg)
+    }
+
+    /// A row of a plain list: the paper behind it, the page's margins, a hairline under it.
+    func pageRow() -> some View {
+        self.listRowBackground(Tokens.bg)
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+            .listRowSeparatorTint(Tokens.border)
+    }
+
+    /// A hero or heading in a plain list: no separator, no row background.
+    func pageBlock() -> some View {
+        self.listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// A section's heading inside a page.
+struct SectionHeading: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.title3.weight(.bold)).foregroundStyle(Tokens.text).padding(.top, 14)
+    }
+}
+
+/// The avatar that opens Settings, on glass in the toolbar.
+struct Avatar: View {
+    let initial: String
+    var body: some View {
+        Text(initial).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).accessibilityLabel("Settings")
     }
 }
 

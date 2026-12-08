@@ -13,28 +13,26 @@ struct TransactionsScreen: View {
     private var thisMonth: String { String(books.today.prefix(7)) }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch load {
-                case .loading: ProgressView()
-                case .failed(let message): LoadError(message: message) { attempt += 1 }
-                case .loaded(let page): list(page.rows, total: page.total)
-                }
+        Group {
+            switch load {
+            case .loading: ProgressView()
+            case .failed(let message): LoadError(message: message) { attempt += 1 }
+            case .loaded(let page): list(page.rows, total: page.total)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Tokens.bg)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { month = shiftMonth(current, by: -1) } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("Previous month")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { month = shiftMonth(current, by: 1) } label: { Image(systemName: "chevron.right") }
-                        .disabled(current >= thisMonth)
-                        .accessibilityLabel("Next month")
-                }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Tokens.bg)
+        .navigationTitle("Transactions")
+        .navigationSubtitle(subtitle)
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            // One glass capsule holds both month buttons.
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { month = shiftMonth(current, by: -1) } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("Previous month")
+                Button { month = shiftMonth(current, by: 1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(current >= thisMonth)
+                    .accessibilityLabel("Next month")
             }
         }
         .task(id: "\(current)-\(changes)-\(attempt)") {
@@ -50,8 +48,10 @@ struct TransactionsScreen: View {
 
     private var current: String { month.isEmpty ? thisMonth : month }
 
-    private var title: String {
-        monthName(current) + (current.prefix(4) == thisMonth.prefix(4) ? "" : " \(current.prefix(4))")
+    private var subtitle: String {
+        let name = monthName(current) + (current.prefix(4) == thisMonth.prefix(4) ? "" : " \(current.prefix(4))")
+        if case .loaded(let page) = load { return "\(name) · \(page.total) \(page.total == 1 ? "entry" : "entries")" }
+        return name
     }
 
     /// The days in the order the rows came (newest first).
@@ -68,22 +68,24 @@ struct TransactionsScreen: View {
     @ViewBuilder
     private func list(_ rows: [TransactionRow], total: Int) -> some View {
         if rows.isEmpty {
-            Text("Nothing recorded in \(monthName(current)).").foregroundStyle(Tokens.muted)
+            ContentUnavailableView("Nothing here yet", systemImage: "tag", description: Text("Nothing recorded in \(monthName(current))."))
         } else {
             List {
                 ForEach(days(rows), id: \.0) { entry in
-                    Section(friendlyDate(entry.0, today: books.today)) {
-                        ForEach(entry.1) { EntryRowView(row: $0, books: books) }
+                    Section {
+                        ForEach(entry.1) { EntryRowView(row: $0, books: books).pageRow() }
+                    } header: {
+                        Text(friendlyDate(entry.0, today: books.today)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.muted)
                     }
                 }
                 if rows.count < total {
                     Button(loadingMore ? "Loading…" : "Show more (\(total - rows.count))") { more(rows) }
                         .disabled(loadingMore)
                         .frame(maxWidth: .infinity)
+                        .pageBlock()
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .pageList()
         }
     }
 

@@ -55,6 +55,7 @@ struct TransactionRow: Decodable, Identifiable {
     let amount: String
     let kind: String
     let line: [LinePart]
+    let icon: String?
 }
 
 struct TransactionsView: Decodable {
@@ -98,3 +99,68 @@ struct EntryForm: Encodable {
 }
 
 struct EntrySaved: Decodable { let transactionId: String; let recorded: String }
+
+struct BudgetRowRead: Decodable, Identifiable {
+    let categoryId: String
+    let name: String
+    let icon: String
+    let activity: String
+    let available: String
+    let of: String?
+    let percent: Int
+    let over: Bool
+    var id: String { categoryId }
+}
+
+struct BudgetView: Decodable {
+    let month: String
+    let isCurrent: Bool
+    let readyToAssign: String
+    let pace: Int?
+    let rows: [BudgetRowRead]
+}
+
+struct CardNote: Decodable {
+    let kind: String
+    let on: String?
+    let soon: Bool
+}
+
+struct AccountCard: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let icon: String?
+    let balance: String
+    let owed: Bool
+    let closed: Bool
+    let note: CardNote?
+}
+
+struct KindRow: Decodable, Identifiable {
+    let type: String
+    let name: String
+    let total: String
+    let owed: Bool
+    let allClosed: Bool
+    let cards: [AccountCard]
+    var id: String { type }
+}
+
+struct AccountsView: Decodable {
+    let netWorth: String
+    let inAccounts: String
+    let owedOnCards: String
+    let kinds: [KindRow]
+}
+
+struct CategoryRowRead: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let icon: String
+    let details: String?
+}
+
+struct CategoriesView: Decodable {
+    let tab: String
+    let rows: [CategoryRowRead]
+}

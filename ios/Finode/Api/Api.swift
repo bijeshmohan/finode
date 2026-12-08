@@ -146,6 +146,10 @@ actor Api {
         try await call(url("/api/views/transactions", ["month": month, "offset": String(offset)]))
     }
 
+    func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
+    func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
+    /// The categories of one kind: `expense` (spending) or `income` (earning).
+    func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
     func entryForm() async throws -> EntryFormView { try await call(url("/api/views/entry-form")) }
 
     func save(_ form: EntryForm) async throws -> EntrySaved {

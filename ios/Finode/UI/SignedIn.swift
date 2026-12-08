@@ -1,55 +1,113 @@
 import SwiftUI
 
-/// Once signed in: who it is and how they write money, then the tabs, with "+" always in the bar.
+/// Who is signed in, for the avatar and Settings.
+struct Who {
+    let email: String?
+    let initial: String
+}
+
+/// Once signed in: who it is and how they write money, then the tabs.
 struct SignedIn: View {
     let api: Api
-    @State private var books: Load<Books> = .loading
+    @State private var load: Load<(Books, Who)> = .loading
     @State private var attempt = 0
 
     var body: some View {
         Group {
-            switch books {
+            switch load {
             case .loading: ProgressView()
             case .failed(let message): LoadError(message: message) { attempt += 1 }
-            case .loaded(let books): Tabs(api: api, books: books)
+            case .loaded(let (books, who)): Tabs(api: api, books: books, who: who)
             }
         }
         .task(id: attempt) {
-            books = .loading
+            load = .loading
             do {
                 async let session = api.session()
                 async let profile = api.profile()
-                books = .loaded(Books(today: try await session.today, currency: try await profile.defaultCurrency))
+                let (s, p) = (try await session, try await profile)
+                let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() } ?? "·"
+                load = .loaded((Books(today: s.today, currency: p.defaultCurrency), Who(email: s.email, initial: initial)))
             } catch {
-                books = .failed(error.localizedDescription)
+                load = .failed(error.localizedDescription)
             }
         }
     }
 }
 
-private enum Tab: Hashable { case home, add, transactions }
+enum AppTab: Hashable { case home, budgets, accounts, categories, add }
 
+/// The pages pushed onto a tab's stack.
+enum Page: Hashable { case transactions, settings }
+
+/// The iOS design (Liquid Glass, approved 2026-12-07): the tab bar floats on glass over the content with the four
+/// places, and Add sits in its own glass button at the bar's trailing end (the owner's choice: beside the bar, not in
+/// it). The bar shrinks while scrolling down.
 private struct Tabs: View {
     let api: Api
     let books: Books
-    @State private var tab = Tab.home
+    let who: Who
+    @State private var tab = AppTab.home
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
 
     var body: some View {
         TabView(selection: $tab) {
-            HomeScreen(api: api, books: books, changes: changes)
-                .tabItem { Label("Home", systemImage: "house") }
-                .tag(Tab.home)
-            AddScreen(api: api, books: books) {
-                changes += 1
-                tab = .transactions
+            Tab("Home", systemImage: "house", value: AppTab.home) {
+                Stack(api: api, books: books, who: who, changes: changes) { open in
+                    HomeScreen(api: api, books: books, changes: changes, open: open)
+                }
             }
-            .tabItem { Label("Add", systemImage: "plus.circle.fill") }
-            .tag(Tab.add)
-            TransactionsScreen(api: api, books: books, changes: changes)
-                .tabItem { Label("Transactions", systemImage: "list.bullet") }
-                .tag(Tab.transactions)
+            Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
+                Stack(api: api, books: books, who: who, changes: changes) { _ in
+                    BudgetsScreen(api: api, books: books, changes: changes)
+                }
+            }
+            Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {
+                Stack(api: api, books: books, who: who, changes: changes) { _ in
+                    AccountsScreen(api: api, books: books, changes: changes)
+                }
+            }
+            Tab("Categories", systemImage: "tag", value: AppTab.categories) {
+                Stack(api: api, books: books, who: who, changes: changes) { _ in
+                    CategoriesScreen(api: api, changes: changes)
+                }
+            }
+            // The search role is what places a tab in its own glass circle at the bar's end; here it holds Add.
+            Tab("Add", systemImage: "plus", value: AppTab.add, role: .search) {
+                AddScreen(api: api, books: books) {
+                    changes += 1
+                    tab = .home
+                }
+            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+    }
+}
+
+/// A tab's navigation stack, with the avatar (to Settings) in the toolbar of its first page.
+private struct Stack<Root: View>: View {
+    let api: Api
+    let books: Books
+    let who: Who
+    let changes: Int
+    @ViewBuilder let root: (_ open: @escaping (Page) -> Void) -> Root
+    @State private var path: [Page] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            root { path.append($0) }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { path.append(.settings) } label: { Avatar(initial: who.initial) }
+                    }
+                }
+                .navigationDestination(for: Page.self) { page in
+                    switch page {
+                    case .transactions: TransactionsScreen(api: api, books: books, changes: changes)
+                    case .settings: SettingsScreen(api: api, books: books, who: who)
+                    }
+                }
         }
     }
 }

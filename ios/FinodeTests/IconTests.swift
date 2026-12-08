@@ -1,0 +1,29 @@
+import SwiftUI
+import XCTest
+@testable import Finode
+
+final class IconTests: XCTestCase {
+    func testEveryCategoryIconDrawsInsideItsBox() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "category-icons", withExtension: "json"), "the icon set is bundled")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let paths = try XCTUnwrap(json["paths"] as? [String: String])
+        XCTAssertFalse(paths.isEmpty)
+        for name in paths.keys {
+            let box = IconBook.path(name).boundingRect
+            XCTAssertFalse(box.isEmpty, "\(name) draws nothing")
+            XCTAssertTrue(CGRect(x: -1, y: -1, width: 26, height: 26).contains(box), "\(name) spills out: \(box)")
+        }
+    }
+
+    func testAnArcIsDrawnThroughItsEnds() {
+        // A half circle of radius 5 from (2, 12) to (12, 12), sweeping over the top.
+        let box = PathData.parse("M2 12a5 5 0 0 1 10 0").boundingRect
+        XCTAssertEqual(box.minX, 2, accuracy: 0.01)
+        XCTAssertEqual(box.maxX, 12, accuracy: 0.01)
+        XCTAssertEqual(box.minY, 7, accuracy: 0.05)
+    }
+
+    func testAnAccountTypeHasItsIcon() {
+        XCTAssertFalse(IconBook.path("assets.cash").boundingRect.isEmpty)
+    }
+}
