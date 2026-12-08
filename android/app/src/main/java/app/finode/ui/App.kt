@@ -39,8 +39,6 @@ private enum class Tab(val label: String, val icon: String) {
     ADD("Add", "plus"),
 }
 
-/** A page opened over a tab, closed by Back. */
-private enum class Page { TRANSACTIONS, SETTINGS }
 
 /** Sign-in until there is a session; then the tabs, with the Add button on every screen. */
 @Composable
@@ -85,7 +83,12 @@ private data class Who(val email: String?, val initial: String)
 @Composable
 private fun Tabs(api: Api, books: Books, who: Who) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
+    var stack by rememberSaveable { mutableStateOf("") }
+    val pages = stack.split("|").filter { it.isNotEmpty() }
+    val page = pages.lastOrNull()
+    val open: Open = { route -> stack = (pages + route).joinToString("|") }
+    val back: () -> Unit = { stack = pages.dropLast(1).joinToString("|") }
     // Bumped after a save, so the lists read the books again.
     var changes by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
@@ -93,18 +96,18 @@ private fun Tabs(api: Api, books: Books, who: Who) {
     val t = LocalTokens.current
 
     BackHandler(enabled = page != null || tab != Tab.HOME) {
-        if (page != null) page = null else tab = Tab.HOME
+        if (page != null) back() else tab = Tab.HOME
     }
-    val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { page = Page.SETTINGS } }
+    val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
 
     Scaffold(
         containerColor = t.bg,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (page != Page.SETTINGS) {
+            if (page != "settings") {
                 MediumFloatingActionButton(
                     onClick = {
-                        page = null
+                        stack = ""
                         tab = Tab.ADD
                     },
                     containerColor = t.text,
@@ -120,7 +123,7 @@ private fun Tabs(api: Api, books: Books, who: Who) {
                     ShortNavigationBarItem(
                         selected = on,
                         onClick = {
-                            page = null
+                            stack = ""
                             tab = item
                         },
                         icon = { FinIcon(item.icon, tint = if (on) t.onInk else t.muted) },
@@ -132,14 +135,26 @@ private fun Tabs(api: Api, books: Books, who: Who) {
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
-        when (page) {
-            Page.TRANSACTIONS -> TransactionsScreen(api, books, changes, modifier) { page = null }
-            Page.SETTINGS -> SettingsScreen(books, who.email, modifier, onBack = { page = null }, onSignOut = { api.signOut() })
-            null -> when (tab) {
-                Tab.HOME -> HomeScreen(api, books, changes, modifier, avatar) { page = Page.TRANSACTIONS }
-                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, avatar)
-                Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, avatar)
-                Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, avatar)
+        val (route, id) = (page ?: "").split("/", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        val deleted: () -> Unit = {
+            changes++
+            back()
+            scope.launch { snackbar.showSnackbar("Deleted") }
+        }
+        when (route) {
+            "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
+            "settings" -> SettingsScreen(books, who.email, modifier, onBack = back, onSignOut = { api.signOut() })
+            "entry" -> EntryScreen(api, books, id, modifier, back, deleted)
+            "account" -> AccountScreen(api, books, id, changes, modifier, open, back)
+            "category" -> CategoryScreen(api, books, id, changes, modifier, open, back)
+            "people" -> PeopleScreen(api, books, changes, modifier, open, back)
+            "person" -> PersonScreen(api, books, id, changes, modifier, open, back)
+            "todo" -> TodoScreen(api, books, changes, modifier, open, back)
+            else -> when (tab) {
+                Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar)
+                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar)
+                Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar)
+                Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar)
                 Tab.ADD -> AddScreen(api, books, modifier) {
                     changes++
                     tab = Tab.HOME

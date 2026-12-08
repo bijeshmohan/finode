@@ -89,7 +89,7 @@ fun owedSign(balance: String, owed: Boolean): Sign {
 
 /** Budgets: Ready to assign as the hero, then each category's spent of what there was, with its wavy bar. */
 @Composable
-fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avatar: @Composable () -> Unit) {
+fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
     Loaded(changes, load = { api.budget() }, modifier = modifier) { v: BudgetView ->
         val t = LocalTokens.current
         PageList(modifier) {
@@ -115,7 +115,10 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avat
                 item { Text("No budget yet this month.", color = t.muted, modifier = Modifier.padding(16.dp)) }
             }
             items(v.rows, key = { it.categoryId }) { row ->
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.clickable { open("category/${row.categoryId}") }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         IconTile(row.icon.ifEmpty { "circle-dashed" }, 36.dp)
                         Text(row.name, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
@@ -140,7 +143,7 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avat
 
 /** Accounts: net worth as the hero, then the accounts under their types in the person's order. */
 @Composable
-fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avatar: @Composable () -> Unit) {
+fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
         PageList(modifier) {
@@ -176,7 +179,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ava
                     }
                 }
                 items(kind.cards.filter { !it.closed }, key = { it.id }) { card ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) }
+                    Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
             }
         }
@@ -184,7 +187,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ava
 }
 
 @Composable
-private fun AccountRow(card: AccountCard, books: Books) {
+private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
     val note = card.note?.let {
         when (it.kind) {
             "overdue" -> "Bill overdue"
@@ -198,6 +201,7 @@ private fun AccountRow(card: AccountCard, books: Books) {
         title = card.name,
         line = note,
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
+        onClick = onClick,
     )
 }
 
@@ -205,7 +209,7 @@ private fun AccountRow(card: AccountCard, books: Books) {
 
 /** Categories: spending and earning, each a plain list by name. */
 @Composable
-fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, avatar: @Composable () -> Unit) {
+fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("expense") }
     Column(modifier.fillMaxSize()) {
         PageTitle("Categories", actions = { avatar() })
@@ -219,7 +223,7 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, avatar: @Compos
             PageList(Modifier) {
                 if (v.rows.isEmpty()) item { Text("None yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
                 items(v.rows, key = { it.id }) { c ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details) }
+                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { open("category/${c.id}") }) }
                 }
             }
         }

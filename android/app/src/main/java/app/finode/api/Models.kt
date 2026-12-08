@@ -177,3 +177,140 @@ data class CategoryRowRead(val id: String, val name: String, val icon: String = 
 
 @Serializable
 data class CategoriesView(val tab: String, val rows: List<CategoryRowRead> = emptyList())
+
+@Serializable
+data class RegisterRow(
+    val id: String,
+    val date: String,
+    val title: String,
+    val sub: String = "",
+    val amount: String,
+    val balance: String? = null,
+    val inflow: Boolean = false,
+    val outflow: Boolean = false,
+    val icon: String? = null,
+)
+
+@Serializable
+data class CardBill(
+    val bill: String,
+    @SerialName("due_date") val dueDate: String,
+    @SerialName("days_to_due") val daysToDue: Int,
+    @SerialName("statement_date") val statementDate: String,
+    @SerialName("owed_total") val owedTotal: String,
+    @SerialName("spent_since") val spentSince: String,
+)
+
+@Serializable
+data class AccountView(
+    val id: String,
+    val name: String,
+    val icon: String? = null,
+    val balance: String,
+    val sub: String = "",
+    val bill: CardBill? = null,
+    val entries: List<RegisterRow> = emptyList(),
+    @SerialName("has_more") val hasMore: Boolean = false,
+    @SerialName("next_offset") val nextOffset: Int = 0,
+)
+
+@Serializable
+data class CategoryBudget(
+    val activity: String,
+    val available: String,
+    val of: String? = null,
+    val percent: Int = 0,
+    val over: Boolean = false,
+)
+
+@Serializable
+data class CategoryView(
+    val id: String,
+    val name: String,
+    val icon: String = "",
+    val kind: String,
+    val month: String,
+    @SerialName("is_current") val isCurrent: Boolean = true,
+    val total: String,
+    val budget: CategoryBudget? = null,
+    val entries: List<RegisterRow> = emptyList(),
+)
+
+@Serializable
+data class PersonRow(val id: String, val name: String, val net: String, val sub: String = "")
+
+@Serializable
+data class PeopleView(
+    val label: String,
+    val difference: String,
+    val waiting: Int = 0,
+    val rows: List<PersonRow> = emptyList(),
+)
+
+@Serializable
+data class ActivityRow(
+    @SerialName("transaction_id") val transactionId: String,
+    val title: String,
+    val date: String,
+    val sub: String? = null,
+    val amount: String,
+    val income: Boolean = false,
+)
+
+@Serializable
+data class LinkState(val state: String)
+
+@Serializable
+data class Proposal(val id: String, val description: String, val share: String, val date: String, @SerialName("from_name") val fromName: String)
+
+@Serializable
+data class PersonView(
+    val id: String,
+    val name: String,
+    val net: String,
+    val link: LinkState? = null,
+    val activity: List<ActivityRow> = emptyList(),
+    val waiting: List<Proposal> = emptyList(),
+)
+
+@Serializable
+data class TodoBill(@SerialName("account_id") val accountId: String, val name: String, val bill: String, @SerialName("due_date") val dueDate: String, @SerialName("days_to_due") val daysToDue: Int)
+
+@Serializable
+data class TodoRule(val name: String, val error: String)
+
+@Serializable
+data class TodoView(@SerialName("card_bills") val cardBills: List<TodoBill> = emptyList(), @SerialName("failing_rules") val failingRules: List<TodoRule> = emptyList(), val count: Int = 0)
+
+@Serializable
+data class ComingRow(
+    val title: String,
+    val amount: String,
+    val kind: String,
+    val icon: String = "",
+    val line: List<LinePart> = emptyList(),
+    @SerialName("transaction_id") val transactionId: String? = null,
+)
+
+@Serializable
+data class ComingDay(val date: String, val rows: List<ComingRow> = emptyList())
+
+@Serializable
+data class ComingUpView(val days: List<ComingDay> = emptyList())
+
+@Serializable
+data class DetailLine(val name: String, val amount: String)
+
+@Serializable
+data class DetailRow(val id: String, val title: String, val amount: String, val kind: String, val date: String, val icon: String = "", val line: List<LinePart> = emptyList())
+
+@Serializable
+data class TransactionDetails(
+    val row: DetailRow,
+    @SerialName("from_label") val fromLabel: String,
+    @SerialName("from_lines") val fromLines: List<DetailLine> = emptyList(),
+    @SerialName("to_label") val toLabel: String,
+    @SerialName("to_lines") val toLines: List<DetailLine> = emptyList(),
+    val comment: String? = null,
+    val tags: List<String> = emptyList(),
+)

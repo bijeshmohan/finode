@@ -34,7 +34,7 @@ import java.time.YearMonth
 
 /** One month's entries, newest first, under a heading per day; "Show more" reads the next page. */
 @Composable
-fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, onBack: () -> Unit) {
+fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var rows by remember { mutableStateOf<List<TransactionRow>?>(null) }
@@ -85,7 +85,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
             else -> {
                 list.groupBy { it.date }.forEach { (date, dayRows) ->
                     item(key = "day-$date") { Box(Modifier.padding(horizontal = 16.dp)) { DayHeading(date, books) } }
-                    dayRows.forEach { row -> item(key = row.id) { Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(row, books) } } }
+                    dayRows.forEach { row -> item(key = row.id) { Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(row, books) { open("entry/${row.id}") } } } }
                 }
                 if (list.size < total) {
                     item {

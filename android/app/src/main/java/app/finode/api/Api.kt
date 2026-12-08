@@ -111,6 +111,16 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
             }
         }
 
+    /** A call answered with no body (204). */
+    private suspend fun send(request: Request) = withContext(Dispatchers.IO) {
+        val response = try {
+            client.newCall(request).execute()
+        } catch (_: IOException) {
+            throw ApiError("Can't reach finode. Check your connection and try again.")
+        }
+        response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
+    }
+
     /** The server's message: {"detail": "..."}, {"detail": {"message", "code"}} or a 422 list of field errors. */
     private fun refusal(status: Int, text: String): ApiError {
         val detail = runCatching { json.parseToJsonElement(text).jsonObject["detail"] }.getOrNull()
@@ -165,6 +175,25 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
 
     /** The categories of one kind: `expense` (spending) or `income` (earning). */
     suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
+
+    suspend fun account(id: String, offset: Int = 0): AccountView =
+        get("/api/views/accounts/$id", AccountView.serializer(), mapOf("offset" to offset.takeIf { it > 0 }?.toString()))
+
+    suspend fun category(id: String, month: String? = null): CategoryView =
+        get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
+
+    suspend fun people(): PeopleView = get("/api/views/people", PeopleView.serializer())
+
+    suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
+
+    suspend fun todo(): TodoView = get("/api/views/todo", TodoView.serializer())
+
+    suspend fun comingUp(): ComingUpView = get("/api/views/coming-up", ComingUpView.serializer())
+
+    suspend fun entry(id: String): TransactionDetails = get("/api/views/transactions/$id", TransactionDetails.serializer())
+
+    /** Deletes an entry for good (finode keeps no history). */
+    suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
 
     suspend fun entryForm(): EntryFormView = get("/api/views/entry-form", EntryFormView.serializer())
 

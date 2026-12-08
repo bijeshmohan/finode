@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.HomeView
+import app.finode.api.PeopleView
 import app.finode.api.TransactionsView
 import app.finode.money.formatMoney
 import app.finode.money.monthName
@@ -30,9 +31,10 @@ import app.finode.money.withCurrency
 
 /** Home: the month's budget at a glance, a new person's first steps, and the month's latest entries. */
 @Composable
-fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avatar: @Composable () -> Unit, onSeeAll: () -> Unit) {
+fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit) {
     var view by remember { mutableStateOf<HomeView?>(null) }
     var recent by remember { mutableStateOf<TransactionsView?>(null) }
+    var people by remember { mutableStateOf<PeopleView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(changes, attempt) {
@@ -40,6 +42,7 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avatar:
         try {
             view = api.home()
             recent = api.transactions()
+            people = runCatching { api.people() }.getOrNull()
         } catch (e: ApiError) {
             error = e.message
         }
@@ -54,8 +57,14 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avatar:
     }
     val t = LocalTokens.current
     PageList(modifier) {
-        item { PageTitle(v.greeting, actions = { avatar() }) }
+        item {
+            PageTitle(v.greeting) {
+                ActionButton("bell", "To-do") { open("todo") }
+                avatar()
+            }
+        }
         item { Box(Modifier.padding(horizontal = 16.dp)) { Glance(v, books) } }
+        people?.let { p -> item { Box(Modifier.padding(horizontal = 16.dp)) { PeopleLink(p, books) { open("people") } } } }
         v.steps?.let { steps ->
             item { SectionHeading("Get started · ${v.stepsDone} of ${v.stepsTotal}", Modifier.padding(horizontal = 16.dp)) }
             items(steps, key = { it.key }) { step ->
@@ -70,10 +79,10 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, avatar:
         if (rows.isNotEmpty()) {
             item {
                 SectionHeading("Latest", Modifier.padding(horizontal = 16.dp)) {
-                    TextButton(onClick = onSeeAll) { Text("See all", fontWeight = FontWeight.SemiBold) }
+                    TextButton(onClick = { open("transactions") }) { Text("See all", fontWeight = FontWeight.SemiBold) }
                 }
             }
-            items(rows.take(8), key = { it.id }) { Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(it, books) } }
+            items(rows.take(8), key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(r, books) { open("entry/${r.id}") } } }
         }
     }
 }
