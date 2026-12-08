@@ -125,11 +125,7 @@ private fun Tabs(api: Api, books: Books, who: Who) {
                         },
                         icon = { FinIcon(item.icon, tint = if (on) t.onInk else t.muted) },
                         label = { Text(item.label) },
-                        colors = ShortNavigationBarItemDefaults.colors().copy(
-                            selectedIndicatorColor = t.text,
-                            selectedTextColor = t.text,
-                            unselectedTextColor = t.muted,
-                        ),
+                        colors = ShortNavigationBarItemDefaults.colors().copy(selectedIndicatorColor = t.text),
                     )
                 }
             }
