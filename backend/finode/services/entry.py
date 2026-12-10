@@ -185,12 +185,13 @@ class EntryService:
             raise ValueError("the shared bill has no entry!")
         return transaction_id
 
-    def _create_shared(self, form: EntryForm, people: set[UUID]) -> EntrySaved:
+    def _create_shared(self, form: EntryForm, people: set[UUID], key: str | None) -> EntrySaved:
         comment = (form.comment or "").strip() or None
         if isinstance(form.share, ExpenseShare):
             bill = self.expenses.create(
                 expense_create(form, form.share, people),
                 confirm=True,
+                key=key,
                 comment=comment,
                 tags=form.tags,
                 related_id=form.related_id,
@@ -199,9 +200,22 @@ class EntryService:
         if form.share is None:
             raise ValueError("nothing is shared!")
         income = self.incomes.create(
-            income_create(form, form.share, people), comment=comment, tags=form.tags, related_id=form.related_id
+            income_create(form, form.share, people),
+            key=key,
+            comment=comment,
+            tags=form.tags,
+            related_id=form.related_id,
         )
         return EntrySaved(transaction_id=income.transaction_id, recorded="income-shared")
+
+    def _replay(self, transaction_id: UUID) -> EntrySaved:
+        """What an entry saved earlier with the same key was recorded as, read back instead of saving it twice."""
+        purposes = {r.purpose for r in self.contacts.made_of(transaction_id)}
+        if "expense" in purposes:
+            return EntrySaved(transaction_id=transaction_id, recorded="expense-shared")
+        if "income" in purposes:
+            return EntrySaved(transaction_id=transaction_id, recorded="income-shared")
+        return EntrySaved(transaction_id=transaction_id, recorded="transfer" if purposes else "transaction")
 
     def _update_shared(
         self, transaction_id: UUID, form: EntryForm, people: set[UUID], purposes: set[str]
@@ -226,17 +240,21 @@ class EntryService:
         )
         return EntrySaved(transaction_id=transaction_id, recorded="income-shared")
 
-    def create(self, form: EntryForm) -> EntrySaved:
-        """Record a new entry. Nothing is kept when any part of it is refused."""
+    def create(self, form: EntryForm, key: str | None = None) -> EntrySaved:
+        """Record a new entry. Nothing is kept when any part of it is refused. `key` (the client's idempotency key, such
+        as a phone sending what it saved while offline) is remembered with the entry, in the same commit: the same key
+        again answers with that entry instead of a second one."""
+        if key and (found := self.transfers.ob.request(key)) is not None:
+            return self._replay(found.transaction_id)
         people = self._people()
         try:
             if form.share is not None:
-                return self._create_shared(form, people)
+                return self._create_shared(form, people, key)
             if people & {r.choice for r in form.rows}:
                 if form.tags or form.related_id:
                     raise ValueError("tags and related entries are not available for money moved to or from a person!")
                 person, data = person_transfer(people, form.rows, form)
-                return EntrySaved(transaction_id=self.transfers.move(person, data), recorded="transfer")
+                return EntrySaved(transaction_id=self.transfers.move(person, data, key), recorded="transfer")
             gift, way = named_person(form.payee_contact, form.kind)
             entry = self.transactions.create(
                 TransactionCreate(
@@ -251,6 +269,7 @@ class EntryService:
             )
             if gift is not None:
                 self.transfers.name_gift(entry.id, gift, way)
+            self.transfers.remember(key, entry.id)
             self.transactions.save()
             return EntrySaved(transaction_id=entry.id, recorded="transaction")
         except ValidationError as e:

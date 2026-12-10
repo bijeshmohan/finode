@@ -1245,6 +1245,8 @@ export interface paths {
          * @description Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is
          *     a loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`
          *     records a bill or an income shared with people (the Split), the server working out each share and what is owed.
+         *     The phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the
+         *     entry it already recorded, so a retry never records it twice.
          */
         post: operations["create_entry_api_entries_post"];
         delete?: never;
@@ -9173,7 +9175,10 @@ export interface operations {
     create_entry_api_entries_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send the same key again after a timeout and the first result comes back instead of a second entry. */
+                "idempotency-key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

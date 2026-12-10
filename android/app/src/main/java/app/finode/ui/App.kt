@@ -62,10 +62,13 @@ fun App(api: Api) {
     LaunchedEffect(attempt) {
         error = null
         try {
-            val session = api.session()
+            val (session, saved) = api.sessionOrSaved()
             val profile = api.profile()
             val currency = profile.currency
-            books = Books(session.today, currency, groupingFor(currency))
+            api.outbox?.claim(session.email)
+            // Offline, the saved session's day may be days old: the phone's own date stands in until the server answers.
+            val today = if (saved) maxOf(session.today, java.time.LocalDate.now().toString()) else session.today
+            books = Books(today, currency, groupingFor(currency))
             who = Who(session.email, (profile.firstName ?: session.email)?.firstOrNull()?.uppercase() ?: "·")
         } catch (e: ApiError) {
             error = e.message
@@ -108,17 +111,31 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
     val online = rememberOnline()
     var wasOffline by remember { mutableStateOf(false) }
+    val waiting = rememberWaiting(api)
     LaunchedEffect(online) {
-        if (!online) wasOffline = true
-        else if (wasOffline) {
+        if (!online) {
+            wasOffline = true
+            return@LaunchedEffect
+        }
+        // Online (at the start, or back): send what was saved offline, then keep a copy of the main screens and the
+        // Add screen's choices, so they open the next time there is no network.
+        api.outbox?.sync(api)
+        if (wasOffline) {
             wasOffline = false
             changes++ // back online: read the books again
         }
+        keepForOffline(api)
+    }
+    // An entry the server now has (sent here or by the background job): the lists read the books again.
+    var lastWaiting by remember { mutableIntStateOf(waiting.size) }
+    LaunchedEffect(waiting.size) {
+        if (waiting.size < lastWaiting) changes++
+        lastWaiting = waiting.size
     }
 
     Scaffold(
         containerColor = t.bg,
-        topBar = { if (!online) OfflineBar() },
+        topBar = { if (!online) OfflineBar(waiting.size) },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (page != "settings") {
@@ -176,15 +193,15 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             }
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
             // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
-            "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) {
+            "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) { message ->
                 changes++
                 back()
-                scope.launch { snackbar.showSnackbar("Saved") }
+                scope.launch { snackbar.showSnackbar(message) }
             }
-            "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) {
+            "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) { message ->
                 changes++
                 back()
-                scope.launch { snackbar.showSnackbar("Saved") }
+                scope.launch { snackbar.showSnackbar(message) }
             }
             "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
             "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
@@ -202,14 +219,25 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                 Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
-                Tab.ADD -> AddScreen(api, books, modifier) {
+                Tab.ADD -> AddScreen(api, books, modifier) { message ->
                     changes++
                     tab = Tab.HOME
-                    scope.launch { snackbar.showSnackbar("Saved") }
+                    scope.launch { snackbar.showSnackbar(message) }
                 }
             }
         }
     }
+}
+
+/** Reads the screens a person opens first, so each has a copy on the phone for when there is no network (the Add
+ * screen most of all: its accounts and categories). Failures are left alone: it is only a head start. */
+private suspend fun keepForOffline(api: Api) {
+    runCatching { api.entryForm() }
+    runCatching { api.home() }
+    runCatching { api.transactions() }
+    runCatching { api.budget() }
+    runCatching { api.accounts() }
+    runCatching { api.categories("expense") }
 }
 
 /** "pay=1&amount=2" as the entry form's query. */

@@ -14,7 +14,7 @@ from sqlmodel import Session, col, func, select
 
 from ..models.account import Account
 from ..models.category import BudgetCategory
-from ..models.contact import PartyTransaction
+from ..models.contact import ContactRequest, PartyTransaction
 from ..models.recurring import RecurringTransaction
 from ..models.tag import Tag, TransactionTag
 from ..models.transaction import Posting, PostingSide, Transaction
@@ -849,6 +849,12 @@ class TransactionRepository:
             )
         ).all():
             self.db.delete(link)
+        for request in self.db.exec(  # the key a phone saved it with (a later retry records it anew)
+            select(ContactRequest).where(
+                ContactRequest.user_id == self.uid, ContactRequest.transaction_id == transaction_id
+            )
+        ).all():
+            self.db.delete(request)
         LinkRepository(self.db, self.uid).withdraw(transaction_id)  # a bill sent from it to a linked person
         self.set_tags(transaction_id, [])
         self.db.delete(transaction)

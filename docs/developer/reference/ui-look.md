@@ -37,7 +37,7 @@ A round, faint `i` (`components/CalcInfo`) beside **Left to spend** (Home) and *
 
 ## Offline and failed saves
 
-`frontend/src/app/Offline.tsx` shows "You're offline…" while the device has no connection. A save that cannot reach the server says "finode can't be reached" and a server failure "Something went wrong"; the server's own words show only when it gave them as JSON (`api/messages.ts`). **A form is never cleared on failure.** There is no offline queue: nothing is saved until the connection is back. Browser tests: `backend/tests/e2e/test_states.py`. Empty states are a short sentence and one next step (`components/EmptyState`).
+`frontend/src/app/Offline.tsx` shows "You're offline…" while the device has no connection. A save that cannot reach the server says "finode can't be reached" and a server failure "Something went wrong"; the server's own words show only when it gave them as JSON (`api/messages.ts`). **A form is never cleared on failure.** The web app has no offline queue: nothing is saved until the connection is back (the phone apps keep new entries offline and send them later: `android/README.md`, `ios/README.md`). Browser tests: `backend/tests/e2e/test_states.py`. Empty states are a short sentence and one next step (`components/EmptyState`).
 
 ## The hero card and plain lists (2026-11-24)
 

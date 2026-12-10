@@ -32,11 +32,14 @@ struct SignedIn: View {
             // Read again after a change in Settings without leaving the screen; only the first read shows loading.
             if case .loaded = load {} else { load = .loading }
             do {
-                async let session = api.session()
+                async let session = api.sessionOrSaved()
                 async let profile = api.profile()
-                let (s, p) = (try await session, try await profile)
+                let ((s, saved), p) = (try await session, try await profile)
                 let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() } ?? "·"
-                load = .loaded((Books(today: s.today, currency: p.defaultCurrency), Who(email: s.email, initial: initial)))
+                api.outbox.claim(s.email)
+                // Offline, the saved session's day may be days old: the phone's own date stands in until the server answers.
+                let today = saved ? max(s.today, Day(local: Date()).iso) : s.today
+                load = .loaded((Books(today: today, currency: p.defaultCurrency), Who(email: s.email, initial: initial)))
             } catch {
                 load = .failed(error.localizedDescription)
             }
@@ -64,6 +67,8 @@ private struct Tabs: View {
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
     @StateObject private var online = Online()
+    @EnvironmentObject private var outbox: Outbox
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         TabView(selection: $tab) {
@@ -103,14 +108,36 @@ private struct Tabs: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !online.connected { OfflineBar() }
+            if !online.connected { OfflineBar(waiting: outbox.items.count) }
         }
         .onChange(of: online.connected) { _, up in
             if up { changes += 1 } // back online: read the books again
         }
+        // Online (at the start, back online, or back in front): send what was saved offline, then keep a copy of the
+        // main screens and the Add screen's choices, so they open the next time there is no network.
+        .task(id: "\(online.connected)-\(phase == .active)") {
+            guard online.connected, phase == .active else { return }
+            await outbox.sync(api: api)
+            await keepForOffline(api)
+        }
+        // An entry the server now has: the lists read the books again.
+        .onChange(of: outbox.items.count) { before, now in
+            if now < before { changes += 1 }
+        }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
         .task(id: changes) { await BillReminders.refresh(api: api, books: books) }
     }
+}
+
+/// Reads the screens a person opens first, so each has a copy on the phone for when there is no network (the Add
+/// screen most of all: its accounts and categories). Failures are left alone: it is only a head start.
+private func keepForOffline(_ api: Api) async {
+    _ = try? await api.entryForm()
+    _ = try? await api.home()
+    _ = try? await api.transactions()
+    _ = try? await api.budget()
+    _ = try? await api.accounts()
+    _ = try? await api.categories(tab: "expense")
 }
 
 /// A tab's navigation stack, with the avatar (to Settings) in the toolbar of its first page.

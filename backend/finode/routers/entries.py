@@ -9,18 +9,20 @@ from ..auth.identity import require_authenticated_user
 from ..dependencies import Entries
 from ..limits import LimitReached
 from ..schemas.entry import EntryForm, EntrySaved
-from .contact_utils import refused
+from .contact_utils import IdempotencyKey, refused
 
 router = APIRouter(prefix="/entries", tags=["entries"], dependencies=[Depends(require_authenticated_user)])
 
 
 @router.post("", status_code=201, response_model=EntrySaved)
-def create_entry(form: EntryForm, entries: Entries):
+def create_entry(form: EntryForm, entries: Entries, idempotency_key: IdempotencyKey = None):
     """Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is
     a loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`
-    records a bill or an income shared with people (the Split), the server working out each share and what is owed."""
+    records a bill or an income shared with people (the Split), the server working out each share and what is owed.
+    The phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the
+    entry it already recorded, so a retry never records it twice."""
     try:
-        return entries.create(form)
+        return entries.create(form, idempotency_key)
     except LimitReached as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:

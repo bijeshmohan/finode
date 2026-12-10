@@ -14963,8 +14963,29 @@
     },
     "/api/entries": {
       "post": {
-        "description": "Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is\na loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`\nrecords a bill or an income shared with people (the Split), the server working out each share and what is owed.",
+        "description": "Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is\na loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`\nrecords a bill or an income shared with people (the Split), the server working out each share and what is owed.\nThe phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the\nentry it already recorded, so a retry never records it twice.",
         "operationId": "create_entry_api_entries_post",
+        "parameters": [
+          {
+            "description": "Send the same key again after a timeout and the first result comes back instead of a second entry.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Send the same key again after a timeout and the first result comes back instead of a second entry.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

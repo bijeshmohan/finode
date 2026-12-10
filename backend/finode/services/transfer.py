@@ -143,7 +143,7 @@ class TransferService:
         if data.category_id is not None and data.purpose != "gift" and not data.outside:
             raise InvalidTransferPurposeError("only a gift has a category: a loan is not spending or income!")
 
-    def move(self, contact_id: UUID, data: TransferCreate) -> UUID:
+    def move(self, contact_id: UUID, data: TransferCreate, key: str | None = None) -> UUID:
         """Money that went to or came from a person, as the "+" screen records it. Money coming from someone who owes you
         pays that back first (and going to someone you owe pays what you owe first); only the rest, or all of it when
         nothing is owed that way, is a new borrowing (from them) or loan (to them). Returns the entry's id."""
@@ -155,7 +155,7 @@ class TransferService:
             Decimal(0),
         )
         if owed <= 0:
-            return self.record(contact_id, data).id
+            return self.record(contact_id, data, key).id
         return self.settlements.record(
             contact_id,
             SettlementCreate(
@@ -168,6 +168,7 @@ class TransferService:
                 outside=data.outside,
                 category_id=data.category_id,
             ),
+            key,
         ).id
 
     def name_gift(self, transaction_id: UUID, contact_id: UUID | None, direction: str) -> None:
