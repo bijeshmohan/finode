@@ -45,7 +45,9 @@ from .services.settlement import SettlementService
 from .services.todo import TodoService
 from .services.transfer import TransferService
 
-engine = create_engine(settings.database_url, echo=settings.database_echo)
+# pool_pre_ping: a pooled connection is checked before use and replaced if the database dropped it (a restart or
+# maintenance on the far side), instead of failing the next query.
+engine = create_engine(settings.database_url, echo=settings.database_echo, pool_pre_ping=True)
 
 
 def get_db_session():
