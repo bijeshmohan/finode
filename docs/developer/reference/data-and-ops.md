@@ -40,7 +40,7 @@ The interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off unless `FI
 
 ## Docker
 
-`Dockerfile` is multi-stage: uv resolves `uv.lock` into `/opt/venv`, and the runtime stage copies only that venv plus `backend/finode/`, `backend/migrations/`, `alembic.ini` and `pyproject.toml` (needed for the `[tool.fastapi]` entrypoint). If a new top-level file is needed at runtime, add it to the `COPY` lines and check `.dockerignore`. `compose.yaml` targets an existing Traefik on an external network; production uses Supabase Postgres, so there is no database service. Uvicorn reads `WEB_CONCURRENCY` and `FORWARDED_ALLOW_IPS` from the environment.
+`Dockerfile` is multi-stage: uv resolves `uv.lock` into `/opt/venv`, and the runtime stage copies only that venv plus `backend/finode/`, `backend/migrations/`, `alembic.ini` and `pyproject.toml` (needed for the `[tool.fastapi]` entrypoint). If a new top-level file is needed at runtime, add it to the `COPY` lines and check `.dockerignore`. `compose.yaml` targets an existing Traefik on an external network; production uses Supabase Postgres, so there is no database service. Uvicorn reads `WEB_CONCURRENCY` and `FORWARDED_ALLOW_IPS` from the environment. The database engine (`finode/dependencies.py`, used by requests, assistants and the recurring runner) has `pool_pre_ping`: a pooled connection the database dropped (a restart or maintenance on Supabase's side) is replaced before use instead of failing the next query (2026-12-10).
 
 **One address, two containers.** The app and the API answer on `APP_DOMAIN`. Traefik has two routers on that host
 (`compose.yaml`): the `app` container (the API) takes `/api`, `/mcp`, `/.well-known` and the API docs (`/docs`,
