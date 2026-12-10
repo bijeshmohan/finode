@@ -105,6 +105,8 @@ struct TransactionsScreen: View {
                 }
                 .pageBlock()
             }
+            // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
+            if tag == nil && view.applied.isEmpty { WaitingToSync(api: api, books: books) }
             if !view.upcoming.isEmpty {
                 HeroCard {
                     Button { upcomingOpen.toggle() } label: {

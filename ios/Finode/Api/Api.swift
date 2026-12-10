@@ -1,24 +1,29 @@
 import Foundation
 
-/// A refusal in the server's own words ({"detail": ...}), or a plain network failure.
+/// A refusal in the server's own words ({"detail": ...}), or a plain network failure (`offline`).
 struct ApiError: LocalizedError {
     let message: String
     var status = 0
     var code: String? = nil
+    var offline = false
     var errorDescription: String? { message }
 }
 
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
-/// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time.
+/// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. Every screen it
+/// reads is kept in `cache` and read from there while there is no network; entries saved offline wait in `outbox`.
 actor Api {
     private let base: URL
     private let tokens = TokenStore()
     private let session = URLSession(configuration: .ephemeral)
-    private var renewing: Task<TokenPair?, Never>?
+    private var renewing: Task<TokenPair?, Error>?
     private let onSignedOut: @Sendable () -> Void
+    private let cache = ViewCache()
+    nonisolated let outbox: Outbox
 
-    init(base: URL, onSignedOut: @escaping @Sendable () -> Void) {
+    init(base: URL, outbox: Outbox, onSignedOut: @escaping @Sendable () -> Void) {
         self.base = base
+        self.outbox = outbox
         self.onSignedOut = onSignedOut
     }
 
@@ -63,7 +68,7 @@ actor Api {
             let (data, response) = try await session.data(for: r)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
-            throw ApiError(message: "Can't reach finode. Check your connection and try again.")
+            throw ApiError(message: "Can't reach finode. Check your connection and try again.", offline: true)
         }
     }
 
@@ -88,37 +93,63 @@ actor Api {
         onSignedOut()
     }
 
-    private func renew(after sent: String) async -> TokenPair? {
+    /// The renewed pair, or nil when the server refused to renew (signed out). No network throws instead: being
+    /// offline never signs anyone out.
+    private func renew(after sent: String) async throws -> TokenPair? {
         if let current = tokens.load(), current.accessToken != sent { return current } // already renewed
-        if let renewing { return await renewing.value }
+        if let renewing { return try await renewing.value }
         guard let refresh = tokens.load()?.refreshToken else { return nil }
-        let task = Task<TokenPair?, Never> {
+        let task = Task<TokenPair?, Error> {
             let body = try? Api.encoder.encode(RefreshBody(refreshToken: refresh))
-            let answer = try? await self.send(self.request(self.url("/api/auth/token/refresh"), method: "POST", body: body))
-            guard let answer, answer.1 == 200 else { return nil }
+            let answer = try await self.send(self.request(self.url("/api/auth/token/refresh"), method: "POST", body: body))
+            guard answer.1 == 200 else { return nil }
             return try? Api.decoder.decode(TokenPair.self, from: answer.0)
         }
         renewing = task
-        let pair = await task.value
-        renewing = nil
+        defer { renewing = nil }
+        let pair = try await task.value
         if let pair { tokens.save(pair) }
         return pair
     }
 
-    /// A signed-in call, renewed once on a 401; signed out when renewing fails.
-    /// A signed-in call's answer as it came, renewed once on a 401; signed out when renewing fails.
-    private func fetch(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> Data {
+    /// A signed-in call's answer as it came, renewed once on a 401; signed out when renewing fails. A screen's data
+    /// (GET) is kept on the phone, and read from there when there is no network; `saved` says when it was.
+    private func fetch(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json",
+                       headers: [String: String] = [:]) async throws -> Data {
+        try await fetchSaved(url, method: method, body: body, contentType: contentType, headers: headers).0
+    }
+
+    private func fetchSaved(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json",
+                            headers: [String: String] = [:]) async throws -> (Data, Bool) {
+        do {
+            let data = try await live(url, method: method, body: body, contentType: contentType, headers: headers)
+            if method == "GET" { cache.write(url.absoluteString, data) }
+            return (data, false)
+        } catch let error as ApiError where error.offline && method == "GET" {
+            guard let copy = cache.read(url.absoluteString) else {
+                throw ApiError(message: "You're offline, and this page hasn't been opened on this phone yet.", offline: true)
+            }
+            return (copy, true)
+        }
+    }
+
+    private func live(_ url: URL, method: String, body: Data?, contentType: String, headers: [String: String]) async throws -> Data {
         guard let access = tokens.load()?.accessToken else {
             signedOut()
             throw ApiError(message: "Please sign in again.", status: 401)
         }
-        var (data, status) = try await send(request(url, method: method, body: body, bearer: access, contentType: contentType))
+        func ask(_ bearer: String) -> URLRequest {
+            var r = request(url, method: method, body: body, bearer: bearer, contentType: contentType)
+            for (name, value) in headers { r.setValue(value, forHTTPHeaderField: name) }
+            return r
+        }
+        var (data, status) = try await send(ask(access))
         if status == 401 {
-            guard let renewed = await renew(after: access) else {
+            guard let renewed = try await renew(after: access) else {
                 signedOut()
                 throw ApiError(message: "Your session has ended. Please sign in again.", status: 401)
             }
-            (data, status) = try await send(request(url, method: method, body: body, bearer: renewed.accessToken, contentType: contentType))
+            (data, status) = try await send(ask(renewed.accessToken))
         }
         guard (200..<300).contains(status) else { throw refusal(data, status) }
         return data
@@ -165,9 +196,24 @@ actor Api {
         return true
     }
 
-    func signOut() { signedOut() }
+    /// Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent).
+    func signOut() {
+        cache.clear()
+        let outbox = outbox
+        Task { @MainActor in outbox.clear() }
+        signedOut()
+    }
 
     func session() async throws -> SessionRead { try await call(url("/api/auth/session")) }
+
+    /// The session, and whether it is the copy kept on the phone (so its day may be an old one).
+    func sessionOrSaved() async throws -> (SessionRead, Bool) {
+        let (data, saved) = try await fetchSaved(url("/api/auth/session"))
+        guard let session = try? Api.decoder.decode(SessionRead.self, from: data) else {
+            throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
+        }
+        return (session, saved)
+    }
     func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
     func home(month: String? = nil) async throws -> HomeView { try await call(url("/api/views/home", ["month": month])) }
 
@@ -279,6 +325,14 @@ actor Api {
 
     func save(_ form: EntryForm) async throws -> EntrySaved {
         try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
+    }
+
+    /// The body the server is sent for a new entry, as an entry saved offline keeps it.
+    nonisolated func body(_ form: EntryForm) throws -> Data { try Api.encoder.encode(form) }
+
+    /// Sends an entry saved offline with its own key: sent again, the server answers with the entry it already has.
+    func send(entry body: Data, key: String) async throws {
+        _ = try await fetch(url("/api/entries"), method: "POST", body: body, headers: ["Idempotency-Key": key])
     }
 
     /// What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved.

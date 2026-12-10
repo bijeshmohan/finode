@@ -707,10 +707,24 @@ private struct EntryEditor: View {
                 othersPaid = false; related = nil
                 onSaved()
             } catch {
-                problem = error.localizedDescription
+                if keepOffline(form, error) {
+                    amount = ""; payee = ""; note = ""; tags = ""; people = []; values = [:]; mine = ""; paid = [:]; selfPaid = ""
+                    othersPaid = false; related = nil
+                    onSaved()
+                } else {
+                    problem = error.localizedDescription
+                }
             }
             saving = false
         }
+    }
+
+    /// Offline, a new entry waits on the phone and is sent when the network returns (Home and Transactions list it
+    /// until then). A change, a recurring rule or a repeat needs the server there and then. False when it was not kept.
+    private func keepOffline(_ form: EntryForm, _ error: Error) -> Bool {
+        guard (error as? ApiError)?.offline == true, editId == nil, rule == nil, let body = try? api.body(form) else { return false }
+        api.outbox.add(body: body, title: form.payee ?? kind.label, amount: amount, kind: kind.rawValue, date: form.date)
+        return true
     }
 
     private func save() {
@@ -755,7 +769,15 @@ private struct EntryEditor: View {
                     postsOn = nil; related = nil; person = nil
                     onSaved()
                 } catch {
-                    problem = error.localizedDescription
+                    if repeating == nil && keepOffline(form, error) {
+                        amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
+                        postsOn = nil; related = nil; person = nil
+                        onSaved()
+                    } else if (error as? ApiError)?.offline == true && repeating != nil && editId == nil && rule == nil {
+                        problem = "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
+                    } else {
+                        problem = error.localizedDescription
+                    }
                 }
                 saving = false
             }

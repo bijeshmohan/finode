@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -106,6 +107,17 @@ import app.finode.entry.withPostingDay
 
 private enum class Picking { FROM, TO, CATEGORY }
 
+internal const val SAVED_OFFLINE = "Saved on this phone. It will sync when you're back online."
+
+/** Keeps a new entry on the phone to send when the network returns, and asks for that to happen even if the app is
+ * closed by then. False when this app has nowhere to keep it. */
+internal fun keepOffline(api: Api, context: android.content.Context, form: EntryForm, payee: String, kind: Kind, amount: String): Boolean {
+    val outbox = api.outbox ?: return false
+    outbox.add(form, payee.trim().ifEmpty { kind.label }, amount, kind.key)
+    app.finode.sync.OutboxWorker.schedule(context)
+    return true
+}
+
 /** The recurring form's own part: the rule being changed (none for a new one) and its schedule as the server has it. */
 internal data class RuleSetup(val id: String?, val view: RecurringFormView)
 
@@ -119,7 +131,7 @@ fun AddScreen(
     ask: Map<String, String> = emptyMap(),
     onBack: (() -> Unit)? = null,
     open: Open = {},
-    onSaved: () -> Unit,
+    onSaved: (String) -> Unit,
 ) {
     var form by remember { mutableStateOf<EntryFormView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -185,7 +197,7 @@ fun RuleEditScreen(api: Api, books: Books, ruleId: String?, modifier: Modifier, 
         }
         return
     }
-    EntryEditor(api, books, form, modifier, null, start, onBack, onSaved, rule = RuleSetup(ruleId, v), reload = { attempt++ })
+    EntryEditor(api, books, form, modifier, null, start, onBack, { onSaved() }, rule = RuleSetup(ruleId, v), reload = { attempt++ })
 }
 
 /** An entry this screen can't show whole: where it is changed instead. */
@@ -220,7 +232,7 @@ private fun EntryEditor(
     editId: String?,
     start: EditStart.Ready?,
     onBack: (() -> Unit)?,
-    onSaved: () -> Unit,
+    onSaved: (String) -> Unit,
     rule: RuleSetup? = null,
     reload: () -> Unit = {},
     sharedWith: String? = null,
@@ -276,6 +288,7 @@ private fun EntryEditor(
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     // A choice stays only while the kind still offers it.
     fun keep(choice: String?, spec: SideSpec) =
@@ -626,22 +639,22 @@ private fun EntryEditor(
                             problem = null
                             saving = true
                             scope.launch {
+                                val shared = EntryForm(
+                                    kind = kind.key,
+                                    date = date,
+                                    payee = payee.trim().ifEmpty { null },
+                                    comment = note.trim().ifEmpty { null },
+                                    tags = tagsOf(tags),
+                                    relatedId = related?.id,
+                                    total = amount,
+                                    share = d.share,
+                                )
                                 try {
-                                    api.saveEntry(
-                                        EntryForm(
-                                            kind = kind.key,
-                                            date = date,
-                                            payee = payee.trim().ifEmpty { null },
-                                            comment = note.trim().ifEmpty { null },
-                                            tags = tagsOf(tags),
-                                            relatedId = related?.id,
-                                            total = amount,
-                                            share = d.share,
-                                        ),
-                                    )
-                                    onSaved()
+                                    api.saveEntry(shared)
+                                    onSaved("Saved")
                                 } catch (e: ApiError) {
-                                    problem = e.message
+                                    if (e.offline && keepOffline(api, context, shared, payee, kind, amount)) onSaved(SAVED_OFFLINE)
+                                    else problem = e.message
                                 } finally {
                                     saving = false
                                 }
@@ -657,6 +670,7 @@ private fun EntryEditor(
                         problem = null
                         saving = true
                         scope.launch {
+                            var built: EntryForm? = null
                             try {
                                 val entry = EntryForm(
                                     kind = kind.key,
@@ -669,6 +683,7 @@ private fun EntryEditor(
                                     payeeContact = if (canName) person?.id else null,
                                     outside = outsidePeople,
                                 )
+                                built = entry
                                 val repeating = repeat.frequency
                                 val times = every.toIntOrNull()
                                 when {
@@ -702,9 +717,19 @@ private fun EntryEditor(
                                     )
                                     else -> api.saveEntry(entry)
                                 }
-                                onSaved()
+                                onSaved("Saved")
                             } catch (e: ApiError) {
-                                problem = e.message
+                                // Offline, a new entry waits on the phone and is sent when the network returns; a change,
+                                // a recurring rule or a repeat needs the server there and then.
+                                val waiting = built?.takeIf { e.offline && editId == null && rule == null && repeat.frequency == null }
+                                problem = when {
+                                    waiting != null && keepOffline(api, context, waiting, payee, kind, amount) -> {
+                                        onSaved(SAVED_OFFLINE)
+                                        null
+                                    }
+                                    e.offline && editId == null && rule == null -> "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
+                                    else -> e.message
+                                }
                             } finally {
                                 saving = false
                             }

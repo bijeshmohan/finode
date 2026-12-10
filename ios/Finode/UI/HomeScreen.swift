@@ -65,6 +65,7 @@ struct HomeScreen: View {
                          })
             }
             .pageBlock()
+            WaitingToSync(api: api, books: books)
             if let people { PeopleLink(view: people, books: books).pageBlock() }
             if let steps = view.steps {
                 SectionHeading(text: "Get started · \(view.stepsDone) of \(view.stepsTotal)").pageBlock()

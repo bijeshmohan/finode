@@ -27,12 +27,17 @@ import okhttp3.Route
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** A refusal in the server's own words ({"detail": ...}), or a plain network failure. */
-class ApiError(message: String, val status: Int = 0, val code: String? = null) : Exception(message)
+/** A refusal in the server's own words ({"detail": ...}), or a plain network failure ([offline]). */
+class ApiError(message: String, val status: Int = 0, val code: String? = null, val offline: Boolean = false) : Exception(message)
+
+private const val UNREACHABLE = "Can't reach finode. Check your connection and try again."
+
+private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
- * the server answers 401). Every call runs off the main thread. */
-class Api(baseUrl: String, private val tokens: TokenStore) {
+ * the server answers 401). Every call runs off the main thread. Every screen it reads is kept in [cache], and read
+ * from there while there is no network; entries saved offline wait in [outbox]. */
+class Api(baseUrl: String, private val tokens: TokenStore, private val cache: ViewCache? = null, val outbox: Outbox? = null) {
     private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
     private val jsonType = "application/json".toMediaType()
@@ -76,12 +81,10 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         private fun refresh(refreshToken: String): TokenPair? {
             val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refreshToken)).toRequestBody(jsonType)
             val request = Request.Builder().url(url("/api/auth/token/refresh")).post(body).build()
-            return try {
-                plain.newCall(request).execute().use { r ->
-                    if (!r.isSuccessful) null else json.decodeFromString(TokenPair.serializer(), r.body.string())
-                }
-            } catch (_: IOException) {
-                null
+            // No network (IOException) is not a refused sign-in: it reaches the call as being offline, and the person
+            // stays signed in.
+            return plain.newCall(request).execute().use { r ->
+                if (!r.isSuccessful) null else json.decodeFromString(TokenPair.serializer(), r.body.string())
             }
         }
     }
@@ -105,7 +108,7 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
             val response = try {
                 http.newCall(request).execute()
             } catch (_: IOException) {
-                throw ApiError("Can't reach finode. Check your connection and try again.")
+                throw unreachable()
             }
             response.use { r ->
                 val text = r.body.string()
@@ -119,7 +122,7 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         val response = try {
             client.newCall(request).execute()
         } catch (_: IOException) {
-            throw ApiError("Can't reach finode. Check your connection and try again.")
+            throw unreachable()
         }
         response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
     }
@@ -143,7 +146,28 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
     }
 
     private suspend fun <T> get(path: String, read: KSerializer<T>, query: Map<String, String?> = emptyMap()): T =
-        call(Request.Builder().url(url(path, query)).get().build(), client, read)
+        fetch(path, read, query).first
+
+    /** A screen's data, and whether it came from the copy kept on the phone (no network) rather than the server. */
+    private suspend fun <T> fetch(path: String, read: KSerializer<T>, query: Map<String, String?> = emptyMap()): Pair<T, Boolean> =
+        withContext(Dispatchers.IO) {
+            val address = url(path, query)
+            val key = address.toString()
+            val response = try {
+                client.newCall(Request.Builder().url(address).get().build()).execute()
+            } catch (_: IOException) {
+                val saved = cache?.read(key)
+                    ?: throw ApiError("You're offline, and this page hasn't been opened on this phone yet.", offline = true)
+                return@withContext json.decodeFromString(read, saved) to true
+            }
+            response.use { r ->
+                val text = r.body.string()
+                if (!r.isSuccessful) throw refusal(r.code, text)
+                val value = json.decodeFromString(read, text)
+                cache?.write(key, text)
+                value to false
+            }
+        }
 
     private suspend fun <B, T> put(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>): T {
         val payload = json.encodeToString(write, body).toRequestBody(jsonType)
@@ -175,11 +199,17 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         return true
     }
 
+    /** Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent). */
     fun signOut() {
+        cache?.clear()
+        outbox?.clear()
         signOutLocally()
     }
 
     suspend fun session(): SessionRead = get("/api/auth/session", SessionRead.serializer())
+
+    /** The session, and whether it is the copy kept on the phone (so its day may be an old one). */
+    suspend fun sessionOrSaved(): Pair<SessionRead, Boolean> = fetch("/api/auth/session", SessionRead.serializer())
 
     suspend fun profile(): ProfileRead = get("/api/profile/", ProfileRead.serializer())
 
@@ -323,8 +353,14 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
         return call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
     }
 
-    suspend fun saveEntry(form: EntryForm): EntrySaved =
-        post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
+    /** Records a new entry. [key] (an entry saved offline sends its own) makes a retry answer with the same entry. */
+    suspend fun saveEntry(form: EntryForm, key: String? = null): EntrySaved {
+        val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
+        val request = Request.Builder().url(url("/api/entries")).post(payload).apply {
+            if (key != null) header("Idempotency-Key", key)
+        }.build()
+        return call(request, client, EntrySaved.serializer())
+    }
 
     /** What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved. */
     suspend fun sharePreview(ask: SharePreviewAsk): SharePreview =
@@ -452,7 +488,7 @@ class Api(baseUrl: String, private val tokens: TokenStore) {
             val response = try {
                 client.newCall(Request.Builder().url(url(path, query)).get().build()).execute()
             } catch (_: IOException) {
-                throw ApiError("Can't reach finode. Check your connection and try again.")
+                throw unreachable()
             }
             response.use { r ->
                 if (!r.isSuccessful) throw refusal(r.code, r.body.string())

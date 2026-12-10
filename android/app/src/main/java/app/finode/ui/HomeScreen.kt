@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.HomeView
+import app.finode.api.Pending
 import app.finode.api.PeopleView
 import app.finode.api.TransactionsView
 import app.finode.money.formatMoney
@@ -67,6 +68,9 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
         return
     }
     val t = LocalTokens.current
+    val waiting = rememberWaiting(api)
+    var chosen by remember { mutableStateOf<Pending?>(null) }
+    chosen?.let { WaitingDialog(api, it) { chosen = null } }
     PageList(modifier) {
         item {
             PageTitle(v.greeting) {
@@ -90,6 +94,7 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                 }
             }
         }
+        waitingToSync(books, waiting) { chosen = it }
         people?.let { p -> item { Box(Modifier.padding(horizontal = 16.dp)) { PeopleLink(p, books) { open("people") } } } }
         v.steps?.let { steps ->
             item { SectionHeading("Get started · ${v.stepsDone} of ${v.stepsTotal}", Modifier.padding(horizontal = 16.dp)) }

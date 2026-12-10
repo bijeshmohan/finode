@@ -10,11 +10,14 @@ private final class ModelRef: @unchecked Sendable {
 final class AppModel: ObservableObject {
     @Published var signedIn: Bool
     let api: Api
+    /// Entries saved offline, waiting to be sent.
+    let outbox = Outbox()
 
     init() {
         let address = Bundle.main.object(forInfoDictionaryKey: "FinodeAPIURL") as? String ?? "http://localhost:8000"
         let ref = ModelRef()
-        api = Api(base: URL(string: address)!) { Task { @MainActor in ref.model?.signedIn = false } }
+        outbox.load()
+        api = Api(base: URL(string: address)!, outbox: outbox) { Task { @MainActor in ref.model?.signedIn = false } }
         signedIn = api.hasSession
         ref.model = self
     }
@@ -32,6 +35,7 @@ struct FinodeApp: App {
             Group {
                 if model.signedIn {
                     SignedIn(api: model.api)
+                        .environmentObject(model.outbox)
                         .overlay { if lock.locked { LockScreen(lock: lock) } }
                 } else {
                     SignInScreen(api: model.api) { model.signedIn = true }

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.api.Pending
 import app.finode.api.AppliedFilter
 import app.finode.api.FilterOptions
 import app.finode.api.ListFilter
@@ -63,6 +64,10 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     var upcomingOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
+    // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
+    val waiting = rememberWaiting(api).takeIf { tag == null && filter.count == 0 }.orEmpty()
+    var chosen by remember { mutableStateOf<Pending?>(null) }
+    chosen?.let { WaitingDialog(api, it) { chosen = null } }
 
     LaunchedEffect(month, changes, attempt, filter) {
         rows = null
@@ -102,6 +107,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 }
             }
         }
+        waitingToSync(books, waiting) { chosen = it }
         val upcoming = view?.upcoming.orEmpty()
         if (upcoming.isNotEmpty()) {
             item {
