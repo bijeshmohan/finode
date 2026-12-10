@@ -1,6 +1,6 @@
 // The frame of every signed-in screen: on phones a top bar and a tab bar with the "+" docked in the middle; from 60rem a
 // sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
-// link); the name finode stays only in the sidebar.
+// link), its right side its own "…" menu, then the bell and Settings; the name finode stays only in the sidebar.
 import { useState } from "react";
 import { NavLink, Outlet, ScrollRestoration } from "react-router";
 
@@ -47,10 +47,12 @@ export function Layout() {
 function Frame() {
   const newEntry = useNewEntryUrl();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
   return (
-    <BarSlotProvider slot={slot}>
+    <BarSlotProvider slot={slot} actions={actions}>
       <header className={styles.topbar} aria-label="Top bar">
         <div className={styles.slot} ref={setSlot} />
+        <div className={styles.pageActions} ref={setActions} />
         <div className={styles.global}>
           <TodoBell place="bar" />
           <NavLink to="/settings" className={styles.avatar} aria-label="Settings">

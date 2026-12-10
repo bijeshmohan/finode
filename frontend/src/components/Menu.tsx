@@ -1,5 +1,6 @@
-// The "…" menu of an account's or a category's page (details.menu) and the "i" beside its name (details.note-info).
-// They open under the title in the same place, so the page keeps which one is open and opening one closes the other.
+// The "…" menu of an account's, a category's or a person's page (details.menu, in the top bar: TopBar's InBarActions)
+// and the "i" beside its name (details.note-info). The menu opens under the bar, the note under the title; the page keeps
+// which one is open, so opening one closes the other.
 import type { ReactNode } from "react";
 
 import { Icon } from "./Icon";

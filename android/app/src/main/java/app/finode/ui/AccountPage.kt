@@ -61,31 +61,39 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
         val closed = v.badge == "closed"
         PageList(modifier) {
             item {
-                PageTitle(v.name, sub = listOfNotNull(v.sub.ifEmpty { null }, if (closed) "closed" else null).joinToString(" · ").ifEmpty { null }, onBack = onBack) {
-                    if (v.canPin) {
-                        ActionButton("pin", if (v.pinned) "Unpin" else "Pin") {
-                            saving.run {
-                                api.updateAccount(v.id, AccountUpdate(pinned = !v.pinned))
-                                done(if (v.pinned) "Unpinned" else "Pinned")
-                            }
-                        }
-                    }
-                    if (v.canEdit) {
+                val sub = listOfNotNull(v.sub.ifEmpty { null }, if (closed) "closed" else null, if (v.pinned) "Pinned" else null)
+                PageTitle(v.name, sub = sub.joinToString(" · ").ifEmpty { null }, onBack = onBack) {
+                    // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and iOS.
+                    if (v.canEdit || v.canPin) {
                         Box {
                             ActionButton("more", "More") { menu = true }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
-                                DropdownMenuItem(
-                                    text = { Text(if (closed) "Reopen" else "Close") },
-                                    onClick = {
-                                        menu = false
-                                        saving.run {
-                                            api.accountAction(v.id, if (closed) "reopen" else "close")
-                                            done(if (closed) "Reopened" else "Closed")
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
+                                if (v.canPin) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (v.pinned) "Unpin" else "Pin to top") },
+                                        onClick = {
+                                            menu = false
+                                            saving.run {
+                                                api.updateAccount(v.id, AccountUpdate(pinned = !v.pinned))
+                                                done(if (v.pinned) "Unpinned" else "Pinned")
+                                            }
+                                        },
+                                    )
+                                }
+                                if (v.canEdit) {
+                                    DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
+                                    DropdownMenuItem(
+                                        text = { Text(if (closed) "Reopen" else "Close") },
+                                        onClick = {
+                                            menu = false
+                                            saving.run {
+                                                api.accountAction(v.id, if (closed) "reopen" else "close")
+                                                done(if (closed) "Reopened" else "Closed")
+                                            }
+                                        },
+                                    )
+                                    DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
+                                }
                             }
                         }
                     }

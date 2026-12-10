@@ -2,7 +2,7 @@ import SwiftUI
 
 /// An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
 /// and Pay bill), a Cash account one month at a time (balance, money in and out); then what is dated ahead and the
-/// entries with the running balance. Pin, Edit, Close or Reopen and Delete are in the toolbar.
+/// entries with the running balance. Pin, Edit, Close or Reopen and Delete are in the toolbar's one "…" menu.
 struct AccountScreen: View {
     let api: Api
     let books: Books
@@ -61,24 +61,25 @@ struct AccountScreen: View {
             }
             .pageList()
             .navigationTitle(v.name)
-            .navigationSubtitle([v.sub, v.badge == "closed" ? "closed" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+            .navigationSubtitle([v.sub, v.badge == "closed" ? "closed" : "", v.pinned ? "Pinned" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
             .toolbar {
-                if v.canPin {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(v.pinned ? "Unpin" : "Pin", systemImage: v.pinned ? "pin.slash" : "pin") {
-                            act { try await api.updateAccount(v.id, AccountUpdate(pinned: !v.pinned)) }
-                        }
-                    }
-                }
-                if v.canEdit {
+                // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and Android.
+                if v.canEdit || v.canPin {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Button("Edit", systemImage: "pencil") { editing = true }
-                            let closed = v.badge == "closed"
-                            Button(closed ? "Reopen" : "Close", systemImage: closed ? "arrow.uturn.backward" : "archivebox") {
-                                act { try await api.accountAction(v.id, closed ? "reopen" : "close") }
+                            if v.canPin {
+                                Button(v.pinned ? "Unpin" : "Pin to top", systemImage: v.pinned ? "pin.slash" : "pin") {
+                                    act { try await api.updateAccount(v.id, AccountUpdate(pinned: !v.pinned)) }
+                                }
                             }
-                            Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
+                            if v.canEdit {
+                                Button("Edit", systemImage: "pencil") { editing = true }
+                                let closed = v.badge == "closed"
+                                Button(closed ? "Reopen" : "Close", systemImage: closed ? "arrow.uturn.backward" : "archivebox") {
+                                    act { try await api.accountAction(v.id, closed ? "reopen" : "close") }
+                                }
+                                Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
+                            }
                         } label: {
                             Image(systemName: "ellipsis")
                         }

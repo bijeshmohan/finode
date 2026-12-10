@@ -201,7 +201,7 @@ def test_going_back_from_an_account_lands_on_the_accounts_page(signed_in_page: P
     page.goto("/accounts")
     page.get_by_role("link", name=re.compile("Visa Gold")).click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
-    expect(page.locator("header p").first).to_have_text("Credit")
+    expect(page.locator("main header p").first).to_have_text("Credit")
     page.get_by_role("banner", name="Top bar").get_by_role("link", name="Accounts").click()
     page.wait_for_url(re.compile(r"/accounts$"))
 
@@ -240,18 +240,21 @@ def test_editing_an_entry_from_an_accounts_page_comes_back_to_it(signed_in_page:
     expect(page.get_by_role("dialog")).to_have_count(0)
 
 
-def test_the_pin_button_lists_the_account_in_a_pinned_row_at_the_top(signed_in_page: Page, api: Api, books):
+def test_pin_in_the_menu_lists_the_account_in_a_pinned_row_at_the_top(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     nested(api, books)
     hdfc = next(a for a in api.get("/accounts/") if a["name"] == "HDFC")
     page.goto(f"/accounts/{hdfc['id']}")
-    page.get_by_role("button", name="Pin to top").click()
-    expect(page.get_by_role("button", name="Unpin")).to_be_visible()
+    bar = page.get_by_role("banner", name="Top bar")
+    bar.get_by_label("More actions").click()
+    bar.get_by_role("button", name="Pin to top").click()
+    expect(page.locator("main").get_by_text("· Pinned")).to_be_visible()
     page.goto("/accounts")
     expect(page.locator("main h2").first).to_have_text("Pinned")
     kind(page, "Pinned").get_by_role("link", name=re.compile("HDFC")).click()
-    page.get_by_role("button", name="Unpin").click()
-    expect(page.get_by_role("button", name="Pin to top")).to_be_visible()
+    bar.get_by_label("More actions").click()
+    bar.get_by_role("button", name="Unpin").click()
+    expect(page.locator("main").get_by_text("· Pinned")).to_have_count(0)
     page.goto("/accounts")
     expect(page.locator("main h2").first).not_to_have_text("Pinned")
 
@@ -271,9 +274,11 @@ def test_the_description_opens_from_the_i_and_gives_way_to_the_menu(signed_in_pa
     page.get_by_label("More actions").click()
     expect(note).to_be_hidden()
     expect(page.get_by_role("button", name="Close account")).to_be_visible()
+    # The menu opens under the top bar, over the name: closing it gives the "i" back.
+    page.get_by_label("More actions").click()
+    expect(page.get_by_role("button", name="Close account")).to_be_hidden()
     page.get_by_label("About Checking").click()
     expect(note).to_be_visible()
-    expect(page.get_by_role("button", name="Close account")).to_be_hidden()
 
 
 def test_no_description_means_no_i(signed_in_page: Page, books):
