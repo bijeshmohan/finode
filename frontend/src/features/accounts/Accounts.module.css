@@ -74,30 +74,15 @@
   color: var(--negative);
 }
 /* The one + beside the page's title: away from the rows, a full tap target. */
-.pinButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.375rem;
-  height: 2.375rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
+/* "Pinned" on an account's type line, with a small pin: the pin itself is in the "…" menu. */
+.pinned {
+  white-space: nowrap;
 }
-.pinButton :global(.icon) {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-.pinButton[aria-pressed="true"] {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.pinButton[aria-pressed="false"] :global(.icon) {
-  color: var(--muted);
+.pinned :global(.icon) {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.2rem;
+  vertical-align: -0.05em;
 }
 /* A card's bill */
 /* Inside the hero card, under the balance, past a hairline. */

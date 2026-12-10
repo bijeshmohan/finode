@@ -12,7 +12,7 @@ import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
-import { InBar } from "../../components/TopBar";
+import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { type HeroOpen, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import look from "../../components/Page.module.css";
@@ -227,6 +227,9 @@ export function PersonPage() {
           People
         </Link>
       </InBar>
+      <InBarActions>
+        <PersonMenu view={view} onError={setError} />
+      </InBarActions>
       <header className={look.accountHero}>
         <div className={look.title}>
           <div className={look.names}>
@@ -238,9 +241,6 @@ export function PersonPage() {
               </h1>
             </div>
             {details && <p className={look.sub}>{details}</p>}
-          </div>
-          <div className={look.actions}>
-            <PersonMenu view={view} onError={setError} />
           </div>
         </div>
         {error && (

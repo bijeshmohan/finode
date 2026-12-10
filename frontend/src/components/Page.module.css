@@ -165,12 +165,6 @@
   color: var(--muted);
   font-size: 0.875rem;
 }
-.actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5rem;
-}
 .heroBalance {
   margin: 0.15rem 0 0.75rem;
   font-family: var(--font-figure);

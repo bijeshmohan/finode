@@ -27,6 +27,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A page's own "…" menu, before the bell (components/TopBar: InBarActions). Its panel opens under the bar, at the
+   right. It stays on a wide screen, where the bell and Settings move to the sidebar. */
+.pageActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pageActions:not(:empty) + .global {
+  margin-left: 0.5rem;
+}
 .global {
   display: flex;
   flex: none;

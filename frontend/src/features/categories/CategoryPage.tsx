@@ -12,7 +12,7 @@ import { useToast } from "../../app/toast";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
-import { InBar } from "../../components/TopBar";
+import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { MonthPill } from "../../components/MonthPill";
@@ -152,6 +152,9 @@ export function CategoryPage() {
           {leaveName}
         </Link>
       </InBar>
+      <InBarActions>
+        <CategoryMenu view={view} open={heroOpen === "menu"} onToggle={toggle("menu")} onError={setError} />
+      </InBarActions>
       <div className={look.pillRow}>
         <MonthPill
           month={view.month}
@@ -182,9 +185,6 @@ export function CategoryPage() {
               )}
             </div>
             <p className={look.sub}>{earning ? "Earning" : "Spending"}</p>
-          </div>
-          <div className={look.actions}>
-            <CategoryMenu view={view} open={heroOpen === "menu"} onToggle={toggle("menu")} onError={setError} />
           </div>
         </div>
         {view.closed_on && (
