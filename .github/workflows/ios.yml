@@ -31,9 +31,6 @@ jobs:
           xcodebuild -version
       - run: brew install xcodegen
       - run: xcodegen generate
-        env:
-          # A repository variable pointing at the server; else the simulator's localhost.
-          FINODE_API_URL: ${{ vars.FINODE_API_URL || 'http://localhost:8000' }}
       - name: Pick a simulator
         id: sim
         run: |
@@ -43,6 +40,7 @@ jobs:
           phones = [d for runtime, ds in sorted(devices.items()) if "iOS" in runtime for d in ds if "iPhone" in d["name"]]
           print(phones[-1]["udid"])')
           echo "id=$id" >> "$GITHUB_OUTPUT"
+      # FINODE_API_URL: a repository variable pointing at the server; else the simulator's localhost.
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
           -destination "id=${{ steps.sim.outputs.id }}"
