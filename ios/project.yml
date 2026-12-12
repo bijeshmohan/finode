@@ -6,12 +6,14 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+# The server's address, the signing team and the app's identifier: the defaults, then this Mac's own Local.xcconfig.
+# A value set below would win over both, so those three are set only there.
+configFiles:
+  Debug: Finode.xcconfig
+  Release: Finode.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    # The API the app talks to: the simulator reaches a local `uv run fastapi dev` at localhost. Override with
-    # FINODE_API_URL=https://your-server xcodegen ... or in Xcode's build settings.
-    FINODE_API_URL: http://localhost:8000
 targets:
   Finode:
     type: application
@@ -23,7 +25,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.finode
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID)
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
@@ -39,6 +41,7 @@ targets:
       - target: Finode
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeTests
         GENERATE_INFOPLIST_FILE: true
 schemes:
   Finode:

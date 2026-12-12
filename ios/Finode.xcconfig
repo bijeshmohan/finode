@@ -1,0 +1,13 @@
+// The settings that differ from one Mac to the next, with the defaults everyone starts from. To change one, do not
+// edit this file or Xcode's build settings (`xcodegen` makes the project again and loses those): put your own value in
+// Local.xcconfig beside this file, which is not committed. See README.md.
+
+// The API the app talks to: the simulator reaches a local `make run` at localhost. In an xcconfig `//` starts a
+// comment, so an address is written with `/$()/`.
+FINODE_API_URL = http:/$()/localhost:8000
+// The app's identifier. Change it only when your Apple ID cannot sign this one.
+FINODE_BUNDLE_ID = app.finode
+// The Apple team that signs the app for an iPhone; the simulator needs none.
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

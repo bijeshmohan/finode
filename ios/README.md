@@ -11,10 +11,31 @@ the session in the Keychain on this device only.
    open it.
 3. Start the API (`make run` at the repository root). The simulator reaches it at `http://localhost:8000`, the
    default `FINODE_API_URL`.
-4. Run the `Finode` scheme on a simulator. To run on your own iPhone, pick your Apple ID team under Signing.
+4. Run the `Finode` scheme on a simulator, or on your own iPhone (below).
 
-To use a real server, run `FINODE_API_URL=https://your-server xcodegen`, or change `FINODE_API_URL` in the project's
-build settings. Only https is allowed, except a local server.
+### Your own server, your own iPhone
+
+What differs from one Mac to the next goes in `ios/Local.xcconfig`, which you make yourself and git ignores. Write only
+the lines you need; `Finode.xcconfig` holds the defaults:
+
+```
+FINODE_API_URL = https:/$()/your-server
+DEVELOPMENT_TEAM = ABCDE12345
+FINODE_BUNDLE_ID = com.example.finode
+```
+
+- `FINODE_API_URL`: the server, without `/api`. `//` starts a comment in this file, so write it as `/$()/`. Only https
+  is allowed, except a local server.
+- `DEVELOPMENT_TEAM`: the Apple team that signs the app, needed for an iPhone. Add your Apple ID in Xcode (Settings,
+  Apple Accounts), choose your team once under the Finode target's Signing & Capabilities, and copy the ID from the
+  `DEVELOPMENT_TEAM` build setting.
+- `FINODE_BUNDLE_ID`: only when Xcode says `app.finode` is not available to your team.
+
+Run `xcodegen` again after making the file. Settings changed in Xcode itself are lost the next time `xcodegen` runs;
+the ones in this file stay.
+
+The iPhone needs Developer Mode on (Settings, Privacy & Security). With a free Apple ID the app opens for 7 days, then
+has to be run from Xcode again; do not delete it first, or entries still waiting to sync are lost.
 
 ## Checks
 
