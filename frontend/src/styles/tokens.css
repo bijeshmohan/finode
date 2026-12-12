@@ -36,6 +36,11 @@
   --tabbar-h: 62px;
   --sidebar-w: 248px;
   --tap: 44px;
+  /* Motion (2026-12-12): quick feedback, a page or sheet arriving, digits and bars settling. Reduced motion cuts all. */
+  --motion-fast: 120ms;
+  --motion: 240ms;
+  --motion-roll: 650ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The icon tile a list row leads with, its icon, and where the hairline between such rows starts: at the text,
      past the tile and the row's 1rem gap (the owner's choice, 2026-11-29: https://claude.ai/artifact/TGUcqJ1egHMmvxCEg5yW86). */
   --tile: 44px;

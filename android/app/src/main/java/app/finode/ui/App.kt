@@ -22,6 +22,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -169,14 +171,18 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
+        // Every save and delete ends here: a firm tap under the finger (2026-12-12), then the snackbar.
+        val haptics = LocalHapticFeedback.current
         val (route, id) = (page ?: "").split("/", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
         val deleted: () -> Unit = {
             changes++
             back()
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch { snackbar.showSnackbar("Deleted") }
         }
         val done: Done = { message ->
             changes++
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch { snackbar.showSnackbar(message) }
         }
         when (route) {
@@ -189,6 +195,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "rule" -> RuleEditScreen(api, books, id.takeIf { it != "new" }, modifier, onBack = back) {
                 changes++
                 back()
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 scope.launch { snackbar.showSnackbar("Saved") }
             }
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
@@ -196,11 +203,13 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) { message ->
                 changes++
                 back()
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 scope.launch { snackbar.showSnackbar(message) }
             }
             "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) { message ->
                 changes++
                 back()
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 scope.launch { snackbar.showSnackbar(message) }
             }
             "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
@@ -222,6 +231,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                 Tab.ADD -> AddScreen(api, books, modifier) { message ->
                     changes++
                     tab = Tab.HOME
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch { snackbar.showSnackbar(message) }
                 }
             }

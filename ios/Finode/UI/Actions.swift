@@ -45,9 +45,11 @@ struct ActionForm<Content: View>: View {
         Task {
             do {
                 try await save()
+                Haptics.saved()
                 done()
                 dismiss()
             } catch {
+                Haptics.refused()
                 problem = error.localizedDescription
             }
             busy = false

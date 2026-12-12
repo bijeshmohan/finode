@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,7 +82,7 @@ import kotlinx.coroutines.launch
 typealias Done = (String) -> Unit
 
 /** A save in progress and its refusal. */
-class Saving(private val scope: CoroutineScope) {
+class Saving(private val scope: CoroutineScope, private val refused: () -> Unit = {}) {
     var busy by mutableStateOf(false)
         private set
     var problem by mutableStateOf<String?>(null)
@@ -93,6 +95,7 @@ class Saving(private val scope: CoroutineScope) {
             try {
                 block()
             } catch (e: ApiError) {
+                refused()
                 problem = e.message
             } finally {
                 busy = false
@@ -104,7 +107,9 @@ class Saving(private val scope: CoroutineScope) {
 @Composable
 fun rememberSaving(): Saving {
     val scope = rememberCoroutineScope()
-    return remember { Saving(scope) }
+    // A refusal gives a warning tap under the finger (2026-12-12), as a save gives a firm one (App.kt).
+    val haptics = LocalHapticFeedback.current
+    return remember { Saving(scope) { haptics.performHapticFeedback(HapticFeedbackType.Reject) } }
 }
 
 /** An amount as the sheet starts it: the figure without its sign, or empty for nothing. */

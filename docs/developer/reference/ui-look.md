@@ -90,4 +90,12 @@ From 60rem with a mouse (`(min-width: 60rem) and (hover: hover)`), a transaction
 
 ## Motion
 
-Sheets slide (CSS `@starting-style` on the dialog) and toasts rise in and fade. Reduced motion turns movement off; the browser tests run with reduced motion so measured positions never catch a screen mid-move.
+Motion and haptics (2026-12-12, the owner's choice from the design audit) make the app answer the finger; none of it carries meaning, so nothing is lost without it. The timings are tokens: `--motion-fast` (a press), `--motion` (a screen or sheet arriving), `--motion-roll` (digits and bars settling), eased with `--ease-out`.
+
+- **Figures roll.** A hero figure's digits roll to a new value like an odometer (`components/Digits`): each digit keeps its real character in the page, drawn transparent, so it reads, copies and is found by tests as ever, and a column of 0 to 9 laid over it moves to the digit. Digits are keyed from the right. iOS uses `.contentTransition(.numericText())`; Android slides the new figure up as the old one leaves (`AnimatedContent`).
+- **Bars grow.** Budget and Home bars grow from empty when they first show (`@starting-style`) and ease to a new width; on the phones they spring.
+- **Screens arrive** with a short rise and fade (`Layout`'s `.screen`, keyed by the path). Sheets slide (CSS `@starting-style` on the dialog) and toasts rise in and fade.
+- **Presses show at once:** a row darkens, a primary button and the "+" shrink slightly.
+- **Haptics.** On the phones a save gives a success tap, a refusal a warning tap, and switching the Add screen's kind a light tick (iOS `UINotificationFeedbackGenerator` / `sensoryFeedback`, Android `HapticFeedbackType.Confirm` / `Reject` / `SegmentTick`). On the web a toast gives a short buzz where the browser can (`lib/haptics.ts`; Android Chrome only).
+
+Reduced motion turns all movement off (base.css cuts every transition and animation; iOS reads Reduce Motion; Android's Remove animations stops Compose's), and the web's buzz with it. The browser tests run with reduced motion so measured positions never catch a screen mid-move.

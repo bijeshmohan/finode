@@ -2,6 +2,21 @@
 
 package app.finode.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,16 +90,28 @@ fun HeroFigure(text: String, color: Color = LocalTokens.current.text) {
         if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
         append(text.drop(lead.length))
     }
-    Text(
-        figure,
-        color = color,
-        fontFamily = FigureFont,
-        fontSize = 46.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.6).sp,
-        maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 46.sp),
-    )
+    // A new amount slides up into place as the old one leaves (2026-12-12). Android's "Remove animations" setting
+    // stops it, as it stops every Compose animation.
+    AnimatedContent(
+        targetState = figure,
+        transitionSpec = {
+            (slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeIn())
+                .togetherWith(slideOutVertically { -it / 2 } + fadeOut())
+                .using(SizeTransform(clip = true))
+        },
+        label = "hero figure",
+    ) { shown ->
+        Text(
+            shown,
+            color = color,
+            fontFamily = FigureFont,
+            fontSize = 46.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.6).sp,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 46.sp),
+        )
+    }
 }
 
 /** The month (or other) pill at the top right of a hero. */
@@ -235,9 +262,17 @@ fun AvatarButton(initial: String, onClick: () -> Unit) {
 @Composable
 fun BudgetBar(percent: Int, pace: Int? = null, over: Boolean = false) {
     val t = LocalTokens.current
+    // The bar grows from empty when it first shows and springs to a new amount (2026-12-12).
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val progress by animateFloatAsState(
+        if (shown) percent.coerceIn(0, 100) / 100f else 0f,
+        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
+        label = "budget bar",
+    )
     BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
         LinearWavyProgressIndicator(
-            progress = { percent.coerceIn(0, 100) / 100f },
+            progress = { progress },
             color = if (over) t.negative else t.text,
             trackColor = t.containerHigh,
             modifier = Modifier.fillMaxWidth(),

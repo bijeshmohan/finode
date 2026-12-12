@@ -1,8 +1,9 @@
-// One short message at a time ("Saved"), gone after three seconds, read out by screen readers. A screen outside the
+// One short message at a time ("Saved", with a short buzz where the phone can give one), gone after three seconds, read out by screen readers. A screen outside the
 // layout (a password reset) hands one over in the navigation: `navigate("/", { state: { toast: "…" } })`.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import { hapticSuccess } from "../lib/haptics";
 import styles from "./Layout.module.css";
 
 const TOAST_LIFE_MS = 3000;
@@ -12,6 +13,7 @@ const ToastContext = createContext<(message: string) => void>(() => undefined);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<{ text: string; id: string } | null>(null);
   const show = useCallback((text: string) => {
+    hapticSuccess();
     setMessage({ text, id: String(Date.now()) });
   }, []);
 

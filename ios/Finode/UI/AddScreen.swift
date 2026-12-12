@@ -282,6 +282,7 @@ private struct EntryEditor: View {
                     ForEach(Kind.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .sensoryFeedback(.selection, trigger: kind)
                 .onChange(of: kind) { _, k in
                     mode = "one"
                     from = keep(from, fromSide(k))
@@ -705,13 +706,16 @@ private struct EntryEditor: View {
                 _ = try await api.save(form)
                 amount = ""; payee = ""; note = ""; tags = ""; people = []; values = [:]; mine = ""; paid = [:]; selfPaid = ""
                 othersPaid = false; related = nil
+                Haptics.saved()
                 onSaved()
             } catch {
                 if keepOffline(form, error) {
                     amount = ""; payee = ""; note = ""; tags = ""; people = []; values = [:]; mine = ""; paid = [:]; selfPaid = ""
                     othersPaid = false; related = nil
+                    Haptics.saved()
                     onSaved()
                 } else {
+                    Haptics.refused()
                     problem = error.localizedDescription
                 }
             }
@@ -767,15 +771,18 @@ private struct EntryEditor: View {
                     }
                     amount = ""; payee = ""; note = ""; tags = ""; repeatChoice = .never; category = nil; lines = [SplitLine(), SplitLine()]
                     postsOn = nil; related = nil; person = nil
+                    Haptics.saved()
                     onSaved()
                 } catch {
                     if repeating == nil && keepOffline(form, error) {
                         amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
                         postsOn = nil; related = nil; person = nil
+                        Haptics.saved()
                         onSaved()
                     } else if (error as? ApiError)?.offline == true && repeating != nil && editId == nil && rule == nil {
                         problem = "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
                     } else {
+                        Haptics.refused()
                         problem = error.localizedDescription
                     }
                 }
