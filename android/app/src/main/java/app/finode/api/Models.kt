@@ -396,6 +396,18 @@ data class CardCycle(
     @SerialName("due_date") val dueDate: String? = null,
     val previous: String? = null,
     val next: String? = null,
+    /** Every cycle, newest first, for the cycle menu (empty from a server older than the menu). */
+    val cycles: List<CycleChoice> = emptyList(),
+)
+
+/** One of a card's cycles as the cycle menu lists it. */
+@Serializable
+data class CycleChoice(
+    val start: String,
+    val end: String,
+    val current: Boolean,
+    val spent: String,
+    @SerialName("statement_balance") val statementBalance: String? = null,
 )
 
 /** One month of a Cash account: where it started and ended, money in and out. */

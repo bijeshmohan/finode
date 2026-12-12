@@ -2193,6 +2193,13 @@
             "title": "Current",
             "type": "boolean"
           },
+          "cycles": {
+            "items": {
+              "$ref": "#/components/schemas/CycleChoice"
+            },
+            "title": "Cycles",
+            "type": "array"
+          },
           "due_date": {
             "anyOf": [
               {
@@ -2276,7 +2283,8 @@
           "statement_balance",
           "due_date",
           "previous",
-          "next"
+          "next",
+          "cycles"
         ],
         "title": "CardCycle",
         "type": "object"
@@ -3773,6 +3781,51 @@
           "decimals"
         ],
         "title": "CurrencyRead",
+        "type": "object"
+      },
+      "CycleChoice": {
+        "description": "One of a card's billing cycles as the cycle picker lists it: its days and its figure.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "statement_balance": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Balance"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "current",
+          "spent",
+          "statement_balance"
+        ],
+        "title": "CycleChoice",
         "type": "object"
       },
       "DataOptions": {

@@ -40,6 +40,11 @@ const THIS: Cycle = {
   due_date: null,
   previous: "2026-11-01",
   next: null,
+  cycles: [
+    { start: "2026-11-02", end: "2026-12-01", current: true, spent: "1250.00", statement_balance: null },
+    { start: "2026-10-02", end: "2026-11-01", current: false, spent: "900.00", statement_balance: "700.00" },
+    { start: "2026-09-02", end: "2026-10-01", current: false, spent: "300.00", statement_balance: "200.00" },
+  ],
 };
 
 const LAST: Cycle = {
@@ -53,6 +58,7 @@ const LAST: Cycle = {
   due_date: "2026-11-20",
   previous: "2026-10-01",
   next: "2026-12-01",
+  cycles: THIS.cycles,
 };
 
 const OLDER: Cycle = {
@@ -105,7 +111,6 @@ describe("a card's page, one billing cycle at a time", () => {
     // This cycle ends today on the picker: its statement day is still to come (the owner's choice, 2026-11-29).
     expect(within(hero()).getByText("2 Nov – Today")).toBeInTheDocument();
     expect(within(hero()).queryByText(/– 1 Dec/)).not.toBeInTheDocument();
-    expect(within(hero()).getByRole("button", { name: "Next cycle" })).toBeDisabled();
     expect(within(hero()).getByText("Last bill")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toHaveAttribute(
       "href",
@@ -114,9 +119,13 @@ describe("a card's page, one billing cycle at a time", () => {
     expect(screen.getByRole("button", { name: /Swiggy/ })).toBeInTheDocument();
   });
 
-  it("steps back to the last statement: what it billed, what is left to pay and its entries", async () => {
+  it("goes back to the last statement: what it billed, what is left to pay and its entries", async () => {
     const { router } = open();
-    await userEvent.click(await screen.findByRole("button", { name: "Previous cycle" }));
+    await userEvent.click(await screen.findByRole("button", { name: /choose a cycle/ }));
+    const sheet = screen.getByRole("dialog", { name: "Choose a cycle" });
+    expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveTextContent("1,250.00 spent so far");
+    await userEvent.click(within(sheet).getByRole("button", { name: /2 Oct – 1 Nov.*Statement.*700\.00/ }));
     expect(await screen.findByText("Statement")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?cycle=2026-11-01");
     expect(within(hero()).getByText("2 Oct – 1 Nov")).toBeInTheDocument();
@@ -126,17 +135,17 @@ describe("a card's page, one billing cycle at a time", () => {
     expect(within(hero()).getByText("Due 20 Nov")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Croma/ })).toBeInTheDocument();
-    await userEvent.click(within(hero()).getByRole("button", { name: "Next cycle" }));
-    // The cycle after it is this one: the address drops the cycle.
+    await userEvent.click(within(hero()).getByRole("button", { name: /choose a cycle/ }));
+    await userEvent.click(screen.getByRole("button", { name: /2 Nov – Today/ }));
+    // This cycle: the address drops the cycle.
     expect(await screen.findByText("Spent")).toBeInTheDocument();
     expect(router.state.location.search).toBe("");
   });
 
-  it("an older statement says when it was due, with nothing to pay and no way further back", async () => {
+  it("an older statement says when it was due, with nothing to pay", async () => {
     open(`/accounts/${ids.visa}?cycle=2026-10-01`);
     expect(await screen.findByText(/Statement of 1 Oct/)).toBeInTheDocument();
     expect(hero()).toHaveTextContent("Was due 20 Oct");
     expect(within(hero()).queryByRole("link", { name: "Pay bill" })).not.toBeInTheDocument();
-    expect(within(hero()).getByRole("button", { name: "Previous cycle" })).toBeDisabled();
   });
 });

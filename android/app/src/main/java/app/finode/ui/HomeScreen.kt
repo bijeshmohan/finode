@@ -34,7 +34,6 @@ import app.finode.api.Pending
 import app.finode.api.PeopleView
 import app.finode.api.TransactionsView
 import app.finode.money.formatMoney
-import app.finode.money.monthName
 import app.finode.money.withCurrency
 
 /** Home: the month's budget at a glance, a new person's first steps, and the month's latest entries. */
@@ -82,15 +81,8 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             Box(Modifier.padding(horizontal = 16.dp)) {
                 Glance(v, books) {
                     val thisMonth = books.today.substring(0, 7)
-                    val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
                     // Never a month ahead.
-                    StepPill(
-                        monthName(v.month) + year,
-                        back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
-                        forward = if (v.isCurrent) null else {
-                            { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString().takeIf { it != thisMonth } }
-                        },
-                    )
+                    MonthChip(v.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                 }
             }
         }

@@ -199,9 +199,8 @@ struct CategoryScreen: View {
                     .pageBlock()
                 }
                 // A spending category can look ahead, as Budgets does; an earning one never.
-                StepPill(label: monthName(v.month) + (v.month.prefix(4) != thisMonth.prefix(4) ? " \(v.month.prefix(4))" : ""),
-                         back: { month = shiftMonth(v.month, by: -1) },
-                         forward: v.kind == "income" && v.month >= thisMonth ? nil : { month = shiftMonth(v.month, by: 1) })
+                MonthButton(month: v.month, thisMonth: thisMonth, max: v.kind == "income" ? thisMonth : nil) { month = $0 }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .pageBlock()
                 HeroCard {
                     if let b = v.budget {

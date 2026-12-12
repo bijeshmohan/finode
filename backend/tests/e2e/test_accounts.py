@@ -417,14 +417,16 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
     label = hero.get_by_text("Spent", exact=True).bounding_box()
-    pill = hero.get_by_role("button", name="Next cycle").bounding_box()
+    picker = hero.get_by_role("button", name=re.compile("choose a cycle"))
+    pill = picker.bounding_box()
     card_box = hero.bounding_box()
     assert label and pill and card_box
     assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
     assert card_box["x"] + card_box["width"] - (pill["x"] + pill["width"]) < 24, "the pill at the card's right"
-    expect(hero.get_by_role("button", name="Next cycle")).to_be_disabled()
+    expect(hero.get_by_role("button", name=re.compile("previous|next", re.I))).to_have_count(0)
 
-    hero.get_by_role("button", name="Previous cycle").click()
+    picker.click()
+    page.get_by_role("dialog", name="Choose a cycle").get_by_role("button", name=re.compile("Statement")).first.click()
     page.wait_for_url(re.compile(rf"\?cycle={last_end.isoformat()}$"))
     expect(hero).to_contain_text(f"Statement of {last_end.day} {last_end.strftime('%b')}")
     expect(hero).to_contain_text("300.00")
@@ -432,7 +434,8 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
     expect(hero.get_by_role("link", name="Pay bill")).to_be_visible()
 
-    hero.get_by_role("button", name="Next cycle").click()
+    picker.click()
+    page.get_by_role("dialog", name="Choose a cycle").get_by_role("button", name=re.compile("Today")).click()
     page.wait_for_url(re.compile(rf"/accounts/{card['id']}$"))
     expect(hero).to_contain_text("Statement on")
     assert this_end > today
@@ -458,17 +461,21 @@ def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page:
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
     label = hero.get_by_text("Balance", exact=True).bounding_box()
-    pill = hero.get_by_role("button", name="Next month").bounding_box()
+    picker = hero.get_by_role("button", name=re.compile("choose a month"))
+    pill = picker.bounding_box()
     assert label and pill
     assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
-    expect(hero.get_by_role("button", name="Next month")).to_be_disabled()
 
-    hero.get_by_role("button", name="Previous month").click()
+    picker.click()
+    sheet = page.get_by_role("dialog", name="Choose a month")
+    sheet.get_by_role("button", name=str(last_month.year), exact=True).click()
+    sheet.get_by_role("button", name=last_month.strftime("%B %Y"), exact=True).click()
     page.wait_for_url(re.compile(rf"\?month={last_month.strftime('%Y-%m')}$"))
     expect(hero).to_contain_text("Money out300.00")
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
 
-    hero.get_by_role("button", name="Next month").click()
+    picker.click()
+    page.get_by_role("dialog", name="Choose a month").get_by_role("button", name="Back to this month").click()
     page.wait_for_url(re.compile(rf"/accounts/{books['checking']['id']}$"))
     expect(hero).to_contain_text("Today ·")

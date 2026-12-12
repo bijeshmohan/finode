@@ -1,34 +1,60 @@
-import { render, screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { MonthPill } from "./MonthPill";
+import { renderInApp } from "../test/render";
+import { MonthPill, pickerYears } from "./MonthPill";
+
+// The stubbed session's today is 2026-11-13.
+async function openSheet(name: RegExp) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return screen.getByRole("dialog", { name: "Choose a month" });
+}
 
 describe("MonthPill", () => {
-  it("names the month", () => {
-    render(<MonthPill month="2026-11" onChange={vi.fn()} />);
-    expect(screen.getByText("Nov 2026")).toBeInTheDocument();
+  it("shows only the month, with no arrows", async () => {
+    renderInApp(<MonthPill month="2026-11" onChange={vi.fn()} />);
+    expect(await screen.findByText("Nov 2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /previous|next/i })).not.toBeInTheDocument();
   });
 
-  it("goes back a month across a year", () => {
+  it("picks a month of another year from the sheet", async () => {
     const onChange = vi.fn();
-    render(<MonthPill month="2026-01" onChange={onChange} />);
-    screen.getByRole("button", { name: "Previous month" }).click();
+    renderInApp(<MonthPill month="2026-01" onChange={onChange} />);
+    const sheet = await openSheet(/January 2026/);
+    await userEvent.click(within(sheet).getByRole("button", { name: "2025" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "December 2025" }));
     expect(onChange).toHaveBeenCalledWith("2025-12");
   });
 
-  it("goes forward, but not past max", () => {
-    const onChange = vi.fn();
-    const { rerender } = render(<MonthPill month="2026-12" onChange={onChange} max="2027-01" />);
-    screen.getByRole("button", { name: "Next month" }).click();
-    expect(onChange).toHaveBeenCalledWith("2027-01");
-    rerender(<MonthPill month="2027-01" onChange={onChange} max="2027-01" />);
-    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+  it("marks the shown month and this month, and greys months past max", async () => {
+    renderInApp(<MonthPill month="2026-09" onChange={vi.fn()} max="2026-11" />);
+    const sheet = await openSheet(/September 2026/);
+    expect(within(sheet).getByRole("button", { name: "September 2026" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(sheet).getByRole("button", { name: "November 2026" })).toHaveAttribute("aria-current", "date");
+    expect(within(sheet).getByRole("button", { name: "December 2026" })).toBeDisabled();
+    expect(within(sheet).queryByRole("button", { name: "2027" })).not.toBeInTheDocument();
   });
 
-  it("offers the native month picker", () => {
-    render(<MonthPill month="2026-11" onChange={vi.fn()} max="2026-12" />);
-    const picker = screen.getByLabelText("Choose a month");
-    expect(picker).toHaveAttribute("type", "month");
-    expect(picker).toHaveAttribute("max", "2026-12");
+  it("goes back to this month, offered only away from it", async () => {
+    const onChange = vi.fn();
+    renderInApp(<MonthPill month="2024-03" onChange={onChange} />);
+    const sheet = await openSheet(/March 2024/);
+    await userEvent.click(within(sheet).getByRole("button", { name: "Back to this month" }));
+    expect(onChange).toHaveBeenCalledWith("2026-11");
+  });
+
+  it("offers no way back when this month is shown", async () => {
+    renderInApp(<MonthPill month="2026-11" onChange={vi.fn()} />);
+    const sheet = await openSheet(/November 2026/);
+    expect(within(sheet).queryByRole("button", { name: "Back to this month" })).not.toBeInTheDocument();
+  });
+});
+
+describe("pickerYears", () => {
+  it("reaches back a few years and on to next year, or to max", () => {
+    expect(pickerYears("2026-11", "2026-11", "2999-12")).toEqual([2021, 2022, 2023, 2024, 2025, 2026, 2027]);
+    expect(pickerYears("2026-11", "2026-11", "2026-11")).toEqual([2021, 2022, 2023, 2024, 2025, 2026]);
+    expect(pickerYears("2018-02", "2026-11", "2026-11")[0]).toBe(2013);
   });
 });

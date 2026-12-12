@@ -42,3 +42,17 @@ private val MONTH_NAMES = listOf(
 
 /** "2026-12" is "December". */
 fun monthName(month: String): String = MONTH_NAMES.getOrElse(month.substring(5, 7).toInt() - 1) { "" }
+
+/** "December", with the year when it is not this year's: "March 2025". */
+fun monthLabel(month: String, thisMonth: String): String =
+    monthName(month) + if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
+
+/** The years the month sheet offers, oldest first: five before this year (or the chosen one, if earlier), up to the
+ * last one `max` allows ("YYYY-MM"), or the year after this one (or the chosen one) when nothing stops it. */
+fun pickerYears(month: String, thisMonth: String, max: String?): List<Int> {
+    val chosen = month.substring(0, 4).toInt()
+    val now = thisMonth.substring(0, 4).toInt()
+    val first = maxOf(1900, minOf(chosen, now) - 5)
+    val last = minOf(max?.substring(0, 4)?.toInt() ?: 2999, maxOf(chosen, now + 1))
+    return (first..last).toList()
+}

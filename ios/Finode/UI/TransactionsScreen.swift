@@ -16,6 +16,7 @@ struct TransactionsScreen: View {
     @State private var attempt = 0
     @State private var loadingMore = false
     @State private var filtering = false
+    @State private var choosingMonth = false
     @State private var upcomingOpen = false
 
     private var thisMonth: String { String(books.today.prefix(7)) }
@@ -41,13 +42,18 @@ struct TransactionsScreen: View {
                 }
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            // One glass capsule holds both month buttons.
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { month = shiftMonth(current, by: -1) } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Previous month")
-                Button { month = shiftMonth(current, by: 1) } label: { Image(systemName: "chevron.right") }
-                    .disabled(current >= thisMonth)
-                    .accessibilityLabel("Next month")
+            // The month alone, in its own glass button: it opens the month wheel.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { choosingMonth = true } label: {
+                    MonthButtonLabel(text: monthLabel(current, thisMonth: thisMonth))
+                }
+                .accessibilityLabel("\(monthName(current)) \(current.prefix(4)), choose a month")
+            }
+        }
+        .sheet(isPresented: $choosingMonth) {
+            MonthSheet(month: current, thisMonth: thisMonth, max: thisMonth) { picked in
+                choosingMonth = false
+                if picked != current { month = picked == thisMonth ? "" : picked }
             }
         }
         .sheet(isPresented: $filtering) {

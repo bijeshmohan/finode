@@ -221,15 +221,8 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             }
             item {
                 // A spending category can look ahead, as Budgets does; an earning one never.
-                val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    StepPill(
-                        monthName(v.month) + year,
-                        back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
-                        forward = if (v.kind == "income" && v.month >= thisMonth) null else {
-                            { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString() }
-                        },
-                    )
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    MonthChip(v.month, thisMonth, max = if (v.kind == "income") thisMonth else null) { month = it }
                 }
             }
             item {

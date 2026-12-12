@@ -3597,6 +3597,8 @@ export interface components {
         CardCycle: {
             /** Current */
             current: boolean;
+            /** Cycles */
+            cycles: components["schemas"]["CycleChoice"][];
             /** Due Date */
             due_date: string | null;
             /**
@@ -4172,6 +4174,28 @@ export interface components {
             name: string;
             /** Symbol */
             symbol?: string | null;
+        };
+        /**
+         * CycleChoice
+         * @description One of a card's billing cycles as the cycle picker lists it: its days and its figure.
+         */
+        CycleChoice: {
+            /** Current */
+            current: boolean;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Spent */
+            spent: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Statement Balance */
+            statement_balance: string | null;
         };
         /**
          * DataOptions

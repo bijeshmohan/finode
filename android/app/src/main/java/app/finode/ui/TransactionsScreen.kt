@@ -42,7 +42,6 @@ import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 import kotlinx.coroutines.launch
-import java.time.YearMonth
 
 /**
  * One month's entries, newest first, under a heading per day; "Show more" reads the next page. As on the web: the
@@ -94,10 +93,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 onBack = onBack,
             ) {
                 ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
-                ActionButton("back", "Earlier month") { month = YearMonth.parse(month).minusMonths(1).toString() }
-                if (month < thisMonth) {
-                    ActionButton("chevron-right", "Later month") { month = YearMonth.parse(month).plusMonths(1).toString() }
-                }
+                MonthChip(month, thisMonth, max = thisMonth) { month = it }
             }
         }
         view?.applied?.takeIf { it.isNotEmpty() }?.let { applied ->

@@ -1,5 +1,5 @@
 // A card's hero, one billing cycle at a time (the owner's choice, 2026-11-29: option B of
-// https://claude.ai/artifact/VKbdjzT6et5mrf7xavV4Nt). The cycle selector sits in the card's top row, as the month pill
+// https://claude.ai/artifact/VKbdjzT6et5mrf7xavV4Nt). The cycle selector (`CyclePill`) sits in the card's top row, as the month pill
 // does on Home, and the card follows it: this cycle is what was spent in it, with what is owed in all and the last
 // bill to pay; a closed cycle is its statement, and the latest one what is left to pay of it. The figures are the
 // server's (`AccountView.cycle`, `AccountView.bill`).
@@ -8,7 +8,7 @@ import { Link } from "react-router";
 import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Figure } from "../../components/Figure";
-import { StepPill } from "../../components/StepPill";
+import { cycleLabel, CyclePill } from "../../components/CyclePill";
 import { shortDate } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { positive, sameAmount } from "../../lib/split";
@@ -45,30 +45,19 @@ export function CardCycle({
     </Link>
   );
   const dueClass = (b: Bill) => (b.days_to_due < 0 ? styles.over : view.bill_soon ? styles.warn : "");
-  const { previous, next } = cycle;
   const label = cycle.current ? "Spent" : "Statement";
   return (
     <section className={look.heroCard} aria-label="Balance and bill">
       <div className={look.heroTop}>
         <span>{label}</span>
-        <StepPill
-          label={`${day(cycle.start)} – ${cycle.current ? "Today" : day(cycle.end)}`}
-          unit="cycle"
-          onPrevious={
-            previous
-              ? () => {
-                  onCycle(previous);
-                }
-              : null
-          }
-          onNext={
-            next
-              ? () => {
-                  // The cycle after it is this one: the address drops the cycle.
-                  onCycle(next === view.bill?.next_statement_date ? null : next);
-                }
-              : null
-          }
+        <CyclePill
+          end={cycle.end}
+          label={cycleLabel(cycle, today)}
+          cycles={cycle.cycles}
+          onPick={(picked) => {
+            // This cycle's address drops the cycle.
+            onCycle(picked.current ? null : picked.end);
+          }}
         />
       </div>
       <p className={look.heroBalance}>

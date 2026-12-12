@@ -368,6 +368,17 @@ struct CardCycle: Decodable {
     let dueDate: String?
     let previous: String?
     let next: String?
+    /// Every cycle, newest first, for the cycle menu (nil from a server older than the menu).
+    let cycles: [CycleChoice]?
+}
+
+/// One of a card's cycles as the cycle menu lists it.
+struct CycleChoice: Decodable {
+    let start: String
+    let end: String
+    let current: Bool
+    let spent: String
+    let statementBalance: String?
 }
 
 /// One month of a Cash account: where it started and ended, money in and out.

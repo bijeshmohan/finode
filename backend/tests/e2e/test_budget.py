@@ -191,7 +191,7 @@ def test_the_month_pill_sits_on_the_same_line_in_home_and_budgets_heroes(signed_
         tops, ends = {}, {}
         for path in ("/", "/budget"):
             page.goto(path)
-            pill = page.get_by_label("Choose a month").locator("xpath=../..")
+            pill = page.get_by_role("button", name=re.compile("choose a month"))
             expect(pill).to_have_count(1)
             box = pill.bounding_box()
             assert box

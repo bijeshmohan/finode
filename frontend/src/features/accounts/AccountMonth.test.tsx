@@ -63,21 +63,24 @@ describe("a bank account's page, one month at a time", () => {
     expect(hero()).toHaveTextContent(/Today · .*1,270\.00 on 1 Nov/);
     expect(hero()).toHaveTextContent(/Money in\s*\+50\.00/);
     expect(hero()).toHaveTextContent(/Money out\s*400\.00/);
-    expect(within(hero()).getByRole("button", { name: "Next month" })).toBeDisabled();
+    await userEvent.click(within(hero()).getByRole("button", { name: /choose a month/ }));
+    expect(screen.getByRole("button", { name: "December 2026" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Rent/ })).toBeInTheDocument();
   });
 
-  it("steps back to a past month: where it ended, its own entries, and back again", async () => {
+  it("goes back to a past month: where it ended, its own entries, and back again", async () => {
     const { router } = open();
-    await userEvent.click(await screen.findByRole("button", { name: "Previous month" }));
+    await userEvent.click(await screen.findByRole("button", { name: /choose a month/ }));
+    await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
     expect(await screen.findByText("Oct 2026")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
     expect(hero()).toHaveTextContent("1,270.00");
     expect(hero()).toHaveTextContent(/On 31 Oct · .*1,000\.00 on 1 Oct/);
     expect(hero()).toHaveTextContent(/Money in\s*\+500\.00/);
     expect(screen.getByRole("button", { name: /Groceries/ })).toBeInTheDocument();
-    await userEvent.click(within(hero()).getByRole("button", { name: "Next month" }));
-    // The month after is this one: the address drops the month.
+    await userEvent.click(within(hero()).getByRole("button", { name: /choose a month/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to this month" }));
+    // This month: the address drops the month.
     expect(await screen.findByText("Nov 2026")).toBeInTheDocument();
     expect(router.state.location.search).toBe("");
   });
