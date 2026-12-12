@@ -83,6 +83,10 @@
   background: var(--surface-2);
 }
 .bar i {
+  transition: width var(--motion-roll) var(--ease-out);
+  @starting-style {
+    width: 0;
+  }
   display: block;
   max-width: 100%;
   height: 100%;
@@ -216,6 +220,10 @@
   background: var(--surface-2);
 }
 .glanceBar i {
+  transition: width var(--motion-roll) var(--ease-out);
+  @starting-style {
+    width: 0;
+  }
   display: block;
   max-width: 100%;
   height: 100%;
@@ -246,6 +254,10 @@
   background: var(--surface-2);
 }
 .heroBar i {
+  transition: width var(--motion-roll) var(--ease-out);
+  @starting-style {
+    width: 0;
+  }
   display: block;
   max-width: 100%;
   height: 100%;

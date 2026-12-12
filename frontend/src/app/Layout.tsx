@@ -2,7 +2,7 @@
 // sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
 // link), its right side its own "…" menu, then the bell and Settings; the name finode stays only in the sidebar.
 import { useState } from "react";
-import { NavLink, Outlet, ScrollRestoration } from "react-router";
+import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 
 import { Icon, type IconName } from "../components/Icon";
 import { BarSlotProvider } from "../components/TopBar";
@@ -45,6 +45,7 @@ export function Layout() {
 }
 
 function Frame() {
+  const { pathname } = useLocation();
   const newEntry = useNewEntryUrl();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
@@ -81,7 +82,9 @@ function Frame() {
       <Offline />
 
       <main className={styles.main}>
-        <Outlet />
+        <div key={pathname} className={styles.screen}>
+          <Outlet />
+        </div>
       </main>
 
       <nav className={styles.tabbar} aria-label="Tab bar">

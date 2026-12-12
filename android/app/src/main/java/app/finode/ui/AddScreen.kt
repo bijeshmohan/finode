@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -287,6 +289,7 @@ private fun EntryEditor(
     var previewNote by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -361,6 +364,7 @@ private fun EntryEditor(
         }
         KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
             val k = Kind.entries.first { it.key == key }
+            if (k != kind) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             kind = k
             mode = "one"
             from = keep(from, fromSide(k))
@@ -654,7 +658,10 @@ private fun EntryEditor(
                                     onSaved("Saved")
                                 } catch (e: ApiError) {
                                     if (e.offline && keepOffline(api, context, shared, payee, kind, amount)) onSaved(SAVED_OFFLINE)
-                                    else problem = e.message
+                                    else {
+                                        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                        problem = e.message
+                                    }
                                 } finally {
                                     saving = false
                                 }
@@ -730,6 +737,7 @@ private fun EntryEditor(
                                     e.offline && editId == null && rule == null -> "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
                                     else -> e.message
                                 }
+                                if (problem != null) haptics.performHapticFeedback(HapticFeedbackType.Reject)
                             } finally {
                                 saving = false
                             }

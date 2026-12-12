@@ -69,6 +69,7 @@ struct HeroCard<Content: View>: View {
 struct HeroFigure: View {
     let text: String
     var color: Color = Tokens.text
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
         let lead = String(text.prefix { !$0.isNumber })
@@ -79,8 +80,20 @@ struct HeroFigure: View {
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.55)
+            // A new amount rolls its digits into place (2026-12-12); with Reduce Motion it simply changes.
+            .contentTransition(reduceMotion ? .identity : .numericText())
+            .animation(reduceMotion ? nil : .snappy(duration: 0.5), value: text)
             .accessibilityLabel(text)
     }
+}
+
+/// The phone's taps under the finger (2026-12-12): a firm one when something is saved, a warning when it was refused,
+/// a light tick when a choice changes. iOS leaves them out itself when System Haptics is off.
+@MainActor
+enum Haptics {
+    static func saved() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func refused() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+    static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
 /// The month (or other) pill at a hero's top right.
@@ -141,12 +154,16 @@ struct BudgetBar: View {
     let percent: Int
     var pace: Int? = nil
     var over = false
+    /// The bar grows from empty when it first shows and springs to a new amount (2026-12-12); not with Reduce Motion.
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Tokens.surface2)
                 Capsule().fill(over ? Tokens.negative : Tokens.text)
-                    .frame(width: geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
+                    .frame(width: grown || reduceMotion ? geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100 : 0)
+                    .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.15), value: percent)
                 if let pace {
                     Capsule().fill(Tokens.muted).frame(width: 2, height: 12)
                         .offset(x: geo.size.width * CGFloat(min(max(pace, 0), 100)) / 100 - 1)
@@ -154,6 +171,10 @@ struct BudgetBar: View {
             }
         }
         .frame(height: 6)
+        .onAppear {
+            guard !grown else { return }
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.15).delay(0.05)) { grown = true }
+        }
         .accessibilityLabel("\(percent)% used")
     }
 }

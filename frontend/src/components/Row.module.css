@@ -11,6 +11,12 @@
   border: 0;
   font: inherit;
   text-align: left;
+  transition: background-color var(--motion-fast) ease;
+}
+/* A press shows at once, before the next screen arrives. */
+a.row:active,
+button.row:active {
+  background: var(--surface-2);
 }
 @media (hover: hover) {
   a.row:hover,

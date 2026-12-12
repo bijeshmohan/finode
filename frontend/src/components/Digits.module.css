@@ -1,0 +1,23 @@
+/* One rolling digit (Digits.tsx): the real digit holds the place, transparent; the column 0–9 drawn over it is moved up
+   by the digit (--d) rows. Rows are further apart than the digit's own line, so a neighbour never shows inside the clip,
+   and the clip keeps them hidden without changing where the text sits. */
+.digit {
+  position: relative;
+  display: inline-block;
+  line-height: 1.1;
+  clip-path: inset(0 -0.1em);
+  -webkit-text-fill-color: transparent;
+}
+.digit::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  position: absolute;
+  top: -0.25em; /* centres a 1.6em row on the 1.1em line */
+  left: 0;
+  right: 0;
+  line-height: 1.6em;
+  white-space: pre;
+  text-align: center;
+  -webkit-text-fill-color: currentcolor;
+  transform: translateY(calc(var(--d) * -1.6em));
+  transition: transform var(--motion-roll) var(--ease-out);
+}
