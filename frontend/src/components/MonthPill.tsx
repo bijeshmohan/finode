@@ -1,4 +1,4 @@
-// The month selector: just the month, "Nov 2026 ⌄", which opens a sheet to choose another (the owner's choice,
+// The month selector: just the month, "November ⌄" ("March 2025 ⌄" in another year), which opens a sheet to choose another (the owner's choice,
 // 2026-12-12, replacing the ‹ › arrows): years as chips, the months in a grid, and a way back to this month.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,6 +31,13 @@ export function shiftMonth(month: string, step: number): string {
   const [year = 0, number = 1] = month.split("-").map(Number);
   const index = year * 12 + (number - 1) + step;
   return `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/** "December", with the year only when it is not this year's: "March 2025" (the owner's choice, 2026-12-12; the
+ * same on iOS and Android). */
+export function monthLabel(month: string, thisMonth: string): string {
+  const name = FULL[Number(month.slice(5, 7)) - 1] ?? month;
+  return month.slice(0, 4) === thisMonth.slice(0, 4) ? name : `${name} ${month.slice(0, 4)}`;
 }
 
 /** The years the sheet offers, oldest first: a few before this year (or the chosen one, if earlier), up to the last
@@ -66,9 +73,7 @@ export function MonthPill({ month, onChange, max = "2999-12" }: MonthPillProps) 
           setOpen(true);
         }}
       >
-        <span>
-          {MONTHS[Number(number) - 1]} {year}
-        </span>
+        <span>{monthLabel(month, thisMonth)}</span>
         <span className={styles.caret}>
           <Icon name="caret" />
         </span>

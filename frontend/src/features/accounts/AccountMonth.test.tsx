@@ -51,14 +51,14 @@ describe("a bank account's page, one month at a time", () => {
       ...SIGNED_IN,
       [PAGE]: [200, account({ month: { ...NOV, money_in: "0.00" } })],
     });
-    expect(await screen.findByText("Nov 2026")).toBeInTheDocument();
+    expect(await screen.findByText("November")).toBeInTheDocument();
     expect(hero()).toHaveTextContent(/Money in\s*0\.00Money out/);
     expect(hero()).not.toHaveTextContent("+0.00");
   });
 
   it("opens on this month: the balance today, what it started at, and the money in and out", async () => {
     open();
-    expect(await screen.findByText("Nov 2026")).toBeInTheDocument();
+    expect(await screen.findByText("November")).toBeInTheDocument();
     expect(hero()).toHaveTextContent("920.00");
     expect(hero()).toHaveTextContent(/Today · .*1,270\.00 on 1 Nov/);
     expect(hero()).toHaveTextContent(/Money in\s*\+50\.00/);
@@ -72,7 +72,7 @@ describe("a bank account's page, one month at a time", () => {
     const { router } = open();
     await userEvent.click(await screen.findByRole("button", { name: /choose a month/ }));
     await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
-    expect(await screen.findByText("Oct 2026")).toBeInTheDocument();
+    expect(await screen.findByText("October")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
     expect(hero()).toHaveTextContent("1,270.00");
     expect(hero()).toHaveTextContent(/On 31 Oct · .*1,000\.00 on 1 Oct/);
@@ -81,7 +81,7 @@ describe("a bank account's page, one month at a time", () => {
     await userEvent.click(within(hero()).getByRole("button", { name: /choose a month/ }));
     await userEvent.click(screen.getByRole("button", { name: "Back to this month" }));
     // This month: the address drops the month.
-    expect(await screen.findByText("Nov 2026")).toBeInTheDocument();
+    expect(await screen.findByText("November")).toBeInTheDocument();
     expect(router.state.location.search).toBe("");
   });
 });
