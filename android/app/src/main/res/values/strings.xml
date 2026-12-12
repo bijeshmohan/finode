@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">finode</string>
+    <string name="shortcut_add">New transaction</string>
+    <string name="shortcut_transactions">Transactions</string>
+    <string name="shortcut_budgets">Budgets</string>
 </resources>

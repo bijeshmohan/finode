@@ -107,6 +107,18 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
 
+    // A long-press shortcut on the icon: the place it names, over a fresh stack.
+    val shortcut by Shortcuts.pending.collectAsState()
+    LaunchedEffect(shortcut) {
+        when (shortcut) {
+            "add" -> { stack = ""; tab = Tab.ADD }
+            "budgets" -> { stack = ""; tab = Tab.BUDGETS }
+            "transactions" -> { tab = Tab.HOME; stack = "transactions" }
+            else -> return@LaunchedEffect
+        }
+        Shortcuts.taken()
+    }
+
     BackHandler(enabled = page != null || tab != Tab.HOME) {
         if (page != null) back() else tab = Tab.HOME
     }

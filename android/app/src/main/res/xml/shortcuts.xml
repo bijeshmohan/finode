@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a long press on finode's icon offers (2026-12-12): each opens the app at that place (MainActivity reads the
+     intent's "open" extra; ui/Shortcuts.kt). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.finode"
+            android:targetClass="app.finode.MainActivity">
+            <extra android:name="open" android:value="add" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="transactions"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_transactions"
+        android:shortcutShortLabel="@string/shortcut_transactions">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.finode"
+            android:targetClass="app.finode.MainActivity">
+            <extra android:name="open" android:value="transactions" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="budgets"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_budgets"
+        android:shortcutShortLabel="@string/shortcut_budgets">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.finode"
+            android:targetClass="app.finode.MainActivity">
+            <extra android:name="open" android:value="budgets" />
+        </intent>
+    </shortcut>
+</shortcuts>

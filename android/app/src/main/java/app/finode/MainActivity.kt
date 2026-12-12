@@ -1,5 +1,6 @@
 package app.finode
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -8,18 +9,27 @@ import app.finode.lock.AppLock
 import app.finode.ui.App
 import app.finode.ui.FinodeTheme
 import app.finode.ui.Look
+import app.finode.ui.Shortcuts
 
 // A FragmentActivity, because the fingerprint and face prompt (androidx.biometric) needs one.
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) AppLock.opened(this)
+        if (savedInstanceState == null) {
+            AppLock.opened(this)
+            Shortcuts.from(intent)
+        }
         Look.load(this)
         val api = (application as FinodeApplication).api
         setContent {
             FinodeTheme { App(api) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Shortcuts.from(intent)
     }
 
     override fun onStart() {

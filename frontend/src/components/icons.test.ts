@@ -32,7 +32,7 @@ describe("icons.json and category-icons.json", () => {
     for (const name of ["home", "budget", "plus", "bell", "gear", "back", "close", "trash", "robot"]) {
       expect(icons, name).toHaveProperty(name);
     }
-    for (const asset of ["favicon.svg", "apple-touch-icon.png"])
+    for (const asset of ["favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"])
       expect(existsSync(`public/${asset}`), asset).toBe(true);
   });
 });
