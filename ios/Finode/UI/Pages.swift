@@ -90,11 +90,16 @@ struct BudgetsScreen: View {
                             IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, size: 36)
                             Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
                             Spacer(minLength: 8)
+                            // Spent / budget stays on one line, as on the web: the name gives way first (it truncates),
+                            // and only a figure too wide for the row is drawn a little smaller.
                             HStack(spacing: 0) {
                                 Text(formatMoney(row.activity, books.grouping)).foregroundStyle(row.over ? Tokens.negative : Tokens.text)
                                 if let of = row.of { Text(" / " + formatMoney(of, books.grouping)).foregroundStyle(Tokens.muted) }
                             }
                             .font(.figure(15))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .layoutPriority(1)
                         }
                         if row.of != nil { BudgetBar(percent: row.percent, over: row.over) }
                     }

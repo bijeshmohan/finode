@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import app.finode.api.AccountCard
 import app.finode.api.AccountsView
@@ -162,15 +163,34 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         IconTile(row.icon.ifEmpty { "circle-dashed" }, 36.dp)
-                        Text(row.name, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            row.name,
+                            color = t.text,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Spent / budget stays on one line, as on the web: the name gives way (it truncates).
                         Row {
                             Text(
                                 formatMoney(row.activity, books.grouping),
                                 color = if (row.over) t.negative else t.text,
                                 fontFamily = FigureFont,
                                 fontSize = 15.sp,
+                                maxLines = 1,
+                                softWrap = false,
                             )
-                            row.of?.let { Text(" / " + formatMoney(it, books.grouping), color = t.muted, fontFamily = FigureFont, fontSize = 15.sp) }
+                            row.of?.let {
+                                Text(
+                                    " / " + formatMoney(it, books.grouping),
+                                    color = t.muted,
+                                    fontFamily = FigureFont,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                     if (row.of != null) BudgetBar(row.percent, over = row.over)
