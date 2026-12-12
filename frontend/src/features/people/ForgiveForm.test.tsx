@@ -90,7 +90,7 @@ describe("forgiving", () => {
   it("says when they let you off", async () => {
     open(view({ direction: "payable", owed: "90.00", categories: [] }));
     expect(await screen.findByRole("heading", { level: 1, name: "Alice let you off" })).toBeInTheDocument();
-    expect(screen.getByText(/You owe Alice .*90\.00\. What they let you off counts as earning/)).toBeInTheDocument();
+    expect(screen.getByText(/You owe Alice .*90\. What they let you off counts as earning/)).toBeInTheDocument();
   });
 
   it("has nothing to do when nothing is owed", async () => {

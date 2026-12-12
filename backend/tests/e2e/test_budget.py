@@ -50,9 +50,9 @@ def assign_on_its_page(page: Page, name: str, amount: str) -> None:
 def test_assigning_changes_ready_to_assign_without_a_reload(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/budget")
-    expect(ready(page)).to_have_text("₹5,000.00")
+    expect(ready(page)).to_have_text("₹5,000")
     assign_on_its_page(page, "Groceries", "1200")
-    expect(ready(page)).to_have_text("₹3,800.00")
+    expect(ready(page)).to_have_text("₹3,800")
     open_category(page, "Groceries")
     expect(assigned(page)).to_have_value("1,200.00")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
@@ -64,7 +64,7 @@ def test_copying_last_months_amounts(signed_in_page: Page, api: Api, books):
     api.put(f"/budget/categories/{books['rent']['id']}", month=LAST_MONTH.isoformat(), amount="900")
     page.goto("/budget")
     button = page.get_by_role("button", name=re.compile("^Copy last month's amounts"))
-    expect(button).to_contain_text("1,200.00")
+    expect(button).to_contain_text("1,200")
     button.click()
     expect(button).to_have_count(0)
     open_category(page, "Rent")
@@ -81,11 +81,11 @@ def test_a_card_the_budget_includes_is_in_the_sum(signed_in_page: Page, api: Api
     page.get_by_label("How what is ready to assign is worked out").click()
     panel = page.get_by_role("region", name="How this is worked out")
     expect(panel).to_contain_text("Set aside for card bills")
-    expect(panel).to_contain_text("120.00")
+    expect(panel).to_contain_text("120")
     assign_on_its_page(page, "Rent", "500")
-    expect(ready(page)).to_have_text("₹4,500.00")
+    expect(ready(page)).to_have_text("₹4,500")
     page.get_by_label("How what is ready to assign is worked out").click()
-    expect(panel).to_contain_text("380.00"), "the sum follows"
+    expect(panel).to_contain_text("380"), "the sum follows"
 
 
 def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_page: Page, api: Api, books):
@@ -99,8 +99,8 @@ def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_
     for width in (390, 1100):
         page.set_viewport_size({"width": width, "height": 800})
         page.goto("/budget")
-        expect(category(page, "Groceries")).to_contain_text("290.00 / 1,000.00")
-        expect(category(page, "Rent")).to_contain_text("0.00 / 900.00")
+        expect(category(page, "Groceries")).to_contain_text("290 / 1,000")
+        expect(category(page, "Rent")).to_contain_text("0 / 900")
         expect(page.locator("main")).not_to_contain_text("spent")
         rows = page.locator("main a:has([data-icon-tile])")
         found = rows.evaluate_all(
@@ -142,7 +142,7 @@ def test_the_i_opens_the_sum_behind_ready_to_assign(signed_in_page: Page, books)
     panel = page.get_by_role("region", name="How this is worked out")
     expect(panel).to_have_count(0)
     page.get_by_label("How what is ready to assign is worked out").click()
-    expect(panel).to_contain_text("₹5,000.00")
+    expect(panel).to_contain_text("₹5,000")
     page.get_by_label("How what is ready to assign is worked out").click()
     expect(panel).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -159,8 +159,8 @@ def test_a_categorys_page_reads_as_its_row_and_fits_a_phone(signed_in_page: Page
         page.goto("/budget")
         open_category(page, "Groceries")
         expect(page.get_by_text(re.compile("^Left in "))).to_be_visible()
-        expect(page.get_by_text("₹710.00", exact=True)).to_be_visible()
-        expect(page.get_by_test_id("budget-spent")).to_have_text("290.00 spent of 1,000.00")
+        expect(page.get_by_text("₹710", exact=True)).to_be_visible()
+        expect(page.get_by_test_id("budget-spent")).to_have_text("290 spent of 1,000")
         bar = page.get_by_test_id("budget-bar").locator("i").evaluate("e => e.style.width")
         assert bar == "29%", bar
         save = page.get_by_role("button", name="Save").bounding_box()
@@ -176,7 +176,7 @@ def test_a_later_months_budget_is_set_from_its_page(signed_in_page: Page, api: A
     page.goto(f"/budget?month={later}")
     assign_on_its_page(page, "Rent", "700")
     assert page.url.endswith(f"/budget?month={later}"), page.url
-    expect(category(page, "Rent")).to_contain_text("700.00")
+    expect(category(page, "Rent")).to_contain_text("700")
 
 
 def test_the_month_pill_sits_on_the_same_line_in_home_and_budgets_heroes(signed_in_page: Page, api: Api, books):
@@ -236,15 +236,15 @@ def test_move_money_picks_in_our_sheet_with_what_each_has_left(signed_in_page: P
     page.get_by_label("Amount").fill("120")
     page.get_by_role("button", name=re.compile("^From")).click()
     picker = page.get_by_role("dialog", name="From")
-    expect(picker.get_by_role("button", name=re.compile("Groceries"))).to_contain_text("300.00 left")
+    expect(picker.get_by_role("button", name=re.compile("Groceries"))).to_contain_text("300 left")
     picker.get_by_role("button", name=re.compile("Groceries")).click()
     expect(page.get_by_role("button", name=re.compile("^From"))).to_have_text("Groceries")
     page.get_by_role("button", name=re.compile("^To(?! do)")).click()
     page.get_by_role("dialog", name="To").get_by_role("button", name=re.compile("Rent")).click()
     page.get_by_role("button", name="Move money").click()
     page.wait_for_url(re.compile(r"/budget\?month="))
-    expect(category(page, "Rent")).to_contain_text("170.00")
-    expect(category(page, "Groceries")).to_contain_text("180.00")
+    expect(category(page, "Rent")).to_contain_text("170")
+    expect(category(page, "Groceries")).to_contain_text("180")
 
 
 def test_move_money_without_both_categories_says_so(signed_in_page: Page, books):
@@ -269,6 +269,6 @@ def test_moving_from_a_categorys_page_starts_from_it_and_comes_back(signed_in_pa
     page.get_by_role("dialog", name="To").get_by_role("button", name=re.compile("Groceries")).click()
     page.get_by_role("button", name="Move money").click()
     page.wait_for_url(here)
-    expect(page.get_by_test_id("budget-spent")).to_have_text("0.00 spent of 200.00")
+    expect(page.get_by_test_id("budget-spent")).to_have_text("0 spent of 200")
     back_to_budgets(page)
-    expect(category(page, "Groceries")).to_contain_text("0.00 / 100.00")
+    expect(category(page, "Groceries")).to_contain_text("0 / 100")

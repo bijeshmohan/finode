@@ -21,7 +21,7 @@ interface PickerProps {
   otherSide?: string | null;
   /** When the row may name nothing, the label of that first choice ("No category"). */
   clearable?: string;
-  /** A word after each option's figure ("120.00 left", on Move money). */
+  /** A word after each option's figure ("120 left", on Move money). */
   suffix?: string;
   /** Offer to make a new one ("＋ New account"): what is made, and what to do when it is pressed. */
   onNew?: { noun: "account" | "category"; open: () => void };

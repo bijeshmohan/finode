@@ -49,8 +49,8 @@ def test_typing_less_adds_a_row_with_the_remainder_and_removing_it_brings_it_bac
     choose(page, "Spent on", "Groceries")
     tune(page, "Spent on", amount="600")
     expect(rows(page, "Spent on")).to_have_count(2)
-    expect(rows(page, "Spent on").nth(0)).to_contain_text("600.00")
-    expect(rows(page, "Spent on").nth(1)).to_contain_text("400.00 left")
+    expect(rows(page, "Spent on").nth(0)).to_contain_text("600")
+    expect(rows(page, "Spent on").nth(1)).to_contain_text("400 left")
     tune(page, "Spent on", amount="1000")
     expect(rows(page, "Spent on")).to_have_count(1)
 
@@ -114,7 +114,7 @@ def test_a_row_shows_its_amount_only_when_it_differs_from_the_total(signed_in_pa
     choose(page, "Paid from", "Checking")
     expect(rows(page, "Paid from").first).not_to_contain_text("500")
     tune(page, "Paid from", amount="200")
-    expect(rows(page, "Paid from").first).to_contain_text("200.00")
+    expect(rows(page, "Paid from").first).to_contain_text("200")
 
 
 def test_a_later_date_is_stored_and_shown_on_the_row(signed_in_page: Page, books, api: Api):
@@ -144,9 +144,9 @@ def test_a_split_across_two_cards_has_a_date_for_each(signed_in_page: Page, book
     page.get_by_label("Amount", exact=True).fill("1250")
     choose(page, "Paid from", "Regalia Gold")
     tune(page, "Paid from", amount="800", day=later)
-    expect(rows(page, "Paid from").nth(1)).to_contain_text("450.00 left")
+    expect(rows(page, "Paid from").nth(1)).to_contain_text("450 left")
     pick(page, "Paid from", 1, "NEUCARD")
-    expect(rows(page, "Paid from").nth(1)).to_contain_text("450.00")
+    expect(rows(page, "Paid from").nth(1)).to_contain_text("450")
     choose(page, "Spent on", "Groceries")
     page.get_by_role("button", name="Save", exact=True).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
@@ -187,7 +187,7 @@ def test_an_entry_with_several_lines_opens_with_them(signed_in_page: Page, books
     )
     page.goto(f"/transactions/{entry['id']}/edit")
     expect(rows(page, "Spent on")).to_have_count(2)
-    expect(rows(page, "Spent on").nth(0)).to_contain_text("600.00")
+    expect(rows(page, "Spent on").nth(0)).to_contain_text("600")
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     amounts = sorted(p["amount"] for p in api.get(f"/transactions/{entry['id']}")["postings"])

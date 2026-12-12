@@ -52,17 +52,17 @@ describe("a bank account's page, one month at a time", () => {
       [PAGE]: [200, account({ month: { ...NOV, money_in: "0.00" } })],
     });
     expect(await screen.findByText("November")).toBeInTheDocument();
-    expect(hero()).toHaveTextContent(/Money in\s*0\.00Money out/);
-    expect(hero()).not.toHaveTextContent("+0.00");
+    expect(hero()).toHaveTextContent(/Money in\s*0Money out/);
+    expect(hero()).not.toHaveTextContent("+0");
   });
 
   it("opens on this month: the balance today, what it started at, and the money in and out", async () => {
     open();
     expect(await screen.findByText("November")).toBeInTheDocument();
-    expect(hero()).toHaveTextContent("920.00");
-    expect(hero()).toHaveTextContent(/Today · .*1,270\.00 on 1 Nov/);
-    expect(hero()).toHaveTextContent(/Money in\s*\+50\.00/);
-    expect(hero()).toHaveTextContent(/Money out\s*400\.00/);
+    expect(hero()).toHaveTextContent("920");
+    expect(hero()).toHaveTextContent(/Today · .*1,270 on 1 Nov/);
+    expect(hero()).toHaveTextContent(/Money in\s*\+50/);
+    expect(hero()).toHaveTextContent(/Money out\s*400/);
     await userEvent.click(within(hero()).getByRole("button", { name: /choose a month/ }));
     expect(screen.getByRole("button", { name: "December 2026" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Rent/ })).toBeInTheDocument();
@@ -74,9 +74,9 @@ describe("a bank account's page, one month at a time", () => {
     await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
     expect(await screen.findByText("October")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
-    expect(hero()).toHaveTextContent("1,270.00");
-    expect(hero()).toHaveTextContent(/On 31 Oct · .*1,000\.00 on 1 Oct/);
-    expect(hero()).toHaveTextContent(/Money in\s*\+500\.00/);
+    expect(hero()).toHaveTextContent("1,270");
+    expect(hero()).toHaveTextContent(/On 31 Oct · .*1,000 on 1 Oct/);
+    expect(hero()).toHaveTextContent(/Money in\s*\+500/);
     expect(screen.getByRole("button", { name: /Groceries/ })).toBeInTheDocument();
     await userEvent.click(within(hero()).getByRole("button", { name: /choose a month/ }));
     await userEvent.click(screen.getByRole("button", { name: "Back to this month" }));

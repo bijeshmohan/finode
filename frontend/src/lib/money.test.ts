@@ -17,11 +17,11 @@ describe("withCurrency puts the currency where the server does", () => {
 
 describe("signedMoney puts the sign before the currency", () => {
   it.each([
-    ["1200", "indian", "INR", "+", "+₹1,200.00"],
-    ["500", "indian", "INR", "−", "−₹500.00"],
-    ["-500", "indian", "INR", "−", "−₹500.00"],
-    ["250", "indian", "INR", "", "₹250.00"],
-    ["5", "western", "USD", "+", "+5.00 USD"],
+    ["1200", "indian", "INR", "+", "+₹1,200"],
+    ["500", "indian", "INR", "−", "−₹500"],
+    ["-500", "indian", "INR", "−", "−₹500"],
+    ["250", "indian", "INR", "", "₹250"],
+    ["5", "western", "USD", "+", "+5 USD"],
   ] as const)("%s %s %s %s → %s", (value, grouping, code, sign, expected) => {
     expect(signedMoney(value, grouping, code, sign)).toBe(expected);
   });
@@ -29,7 +29,7 @@ describe("signedMoney puts the sign before the currency", () => {
   it("signOf reads a balance's own sign, and none at zero", () => {
     expect(signOf("12.5")).toBe("+");
     expect(signOf("-3")).toBe("−");
-    expect(signOf("0.00")).toBe("");
+    expect(signOf("0")).toBe("");
     expect(signOf("-0")).toBe("");
   });
 });

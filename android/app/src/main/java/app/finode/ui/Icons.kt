@@ -27,6 +27,7 @@ object IconBook {
     private var app: Map<String, String> = emptyMap()
     private var category: Map<String, String> = emptyMap()
     private var types: Map<String, String> = emptyMap()
+    private var tints: Map<String, String> = emptyMap()
     private val built = HashMap<String, ImageVector>()
 
     /** The category icons a new category can take, in their groups ("Food and home": shopping-cart, utensils…). */
@@ -41,6 +42,7 @@ object IconBook {
         val cat = read("category-icons.json")
         category = cat.getValue("paths").jsonObject.mapValues { it.value.jsonPrimitive.content }
         types = cat.getValue("types").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        tints = cat["tints"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty()
         groups = cat.getValue("groups").jsonArray.map { g ->
             val o = g.jsonObject
             o.getValue("name").jsonPrimitive.content to o.getValue("icons").jsonArray.map { it.jsonPrimitive.content }
@@ -53,6 +55,10 @@ object IconBook {
         val markup = app[name] ?: category[name] ?: types[name]?.let { category[it] } ?: return null
         return build(markup).also { built[name] = it }
     }
+
+    /** The soft tint an icon's tile takes (category-icons.json's `tints`, as on the web): slate for system marks and
+     * anything the set does not know. */
+    fun tint(name: String): String = tints[name] ?: types[name]?.let { tints[it] } ?: "slate"
 
     private val element = Regex("<(path|circle|rect|line|polyline|polygon|ellipse)\\b([^>]*)>")
     private val attribute = Regex("([\\w-]+)=\"([^\"]*)\"")

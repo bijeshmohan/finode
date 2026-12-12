@@ -11,9 +11,9 @@ describe("TransactionList", () => {
     renderInApp(
       <TransactionList
         rows={[
-          row({ id: "a", title: "Swiggy", amount: "30.00" }),
+          row({ id: "a", title: "Swiggy", amount: "30" }),
           row({ id: "b", title: "Zomato", amount: "20.50" }),
-          row({ id: "c", title: "DMart", date: "2026-11-12", amount: "10.00" }),
+          row({ id: "c", title: "DMart", date: "2026-11-12", amount: "10" }),
         ]}
         days={[{ date: "2026-11-13", spent: "50.50" }]}
         onOpen={vi.fn()}
@@ -31,19 +31,19 @@ describe("TransactionList", () => {
             id: "a",
             title: "Salary",
             kind: "income",
-            amount: "50000.00",
+            amount: "50000",
             line: [
               { text: "Bank", joint: "", icon: "landmark" },
               { text: "Salary", joint: " · ", icon: null },
             ],
           }),
-          row({ id: "b", title: "Rent", amount: "900.00" }),
+          row({ id: "b", title: "Rent", amount: "900" }),
         ]}
         onOpen={vi.fn()}
       />,
     );
-    expect(await screen.findByText("+50,000.00")).toBeInTheDocument();
-    expect(screen.getByText("−900.00")).toBeInTheDocument();
+    expect(await screen.findByText("+50,000")).toBeInTheDocument();
+    expect(screen.getByText("−900")).toBeInTheDocument();
   });
 
   it("folds several opening balances of one day into one row", async () => {
@@ -71,9 +71,7 @@ describe("TransactionList", () => {
     const onOpen = vi.fn();
     renderInApp(
       <TransactionList
-        rows={[
-          row({ id: "refund", title: "Refund", related: { id: "original", date: "2026-11-02", amount: "100.00" } }),
-        ]}
+        rows={[row({ id: "refund", title: "Refund", related: { id: "original", date: "2026-11-02", amount: "100" } })]}
         onOpen={onOpen}
       />,
     );

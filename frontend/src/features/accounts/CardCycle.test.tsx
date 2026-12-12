@@ -106,8 +106,8 @@ describe("a card's page, one billing cycle at a time", () => {
   it("opens on this cycle: what was spent in it, what is owed in all, and the last bill to pay", async () => {
     open();
     expect(await screen.findByText("Spent")).toBeInTheDocument();
-    expect(hero()).toHaveTextContent("1,250.00");
-    expect(hero()).toHaveTextContent("Statement on 1 Dec · 1,750.00 owed in all");
+    expect(hero()).toHaveTextContent("1,250");
+    expect(hero()).toHaveTextContent("Statement on 1 Dec · 1,750 owed in all");
     // This cycle ends today on the picker: its statement day is still to come (the owner's choice, 2026-11-29).
     expect(within(hero()).getByText("2 Nov – Today")).toBeInTheDocument();
     expect(within(hero()).queryByText(/– 1 Dec/)).not.toBeInTheDocument();
@@ -124,14 +124,14 @@ describe("a card's page, one billing cycle at a time", () => {
     await userEvent.click(await screen.findByRole("button", { name: /choose a cycle/ }));
     const sheet = screen.getByRole("dialog", { name: "Choose a cycle" });
     expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveAttribute("aria-pressed", "true");
-    expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveTextContent("1,250.00 spent so far");
-    await userEvent.click(within(sheet).getByRole("button", { name: /2 Oct – 1 Nov.*Statement.*700\.00/ }));
+    expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveTextContent("1,250 spent so far");
+    await userEvent.click(within(sheet).getByRole("button", { name: /2 Oct – 1 Nov.*Statement.*700/ }));
     expect(await screen.findByText("Statement")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?cycle=2026-11-01");
     expect(within(hero()).getByText("2 Oct – 1 Nov")).toBeInTheDocument();
-    expect(hero()).toHaveTextContent("700.00");
-    expect(hero()).toHaveTextContent("Statement of 1 Nov · 900.00 spent, 400.00 paid");
-    expect(hero()).toHaveTextContent(/Left to pay\s*500\.00/);
+    expect(hero()).toHaveTextContent("700");
+    expect(hero()).toHaveTextContent("Statement of 1 Nov · 900 spent, 400 paid");
+    expect(hero()).toHaveTextContent(/Left to pay\s*500/);
     expect(within(hero()).getByText("Due 20 Nov")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Croma/ })).toBeInTheDocument();

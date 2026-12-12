@@ -19,7 +19,7 @@ describe("the Recurring list", () => {
     const row = await screen.findByRole("link", { name: /Landlord/ });
     expect(row).toHaveAttribute("href", `/recurring/${RULE}/edit`);
     expect(row).toHaveTextContent("Every month · next 1 Dec");
-    expect(row).toHaveTextContent("1,500.00");
+    expect(row).toHaveTextContent("1,500");
     expect(screen.getByRole("link", { name: "New recurring" })).toHaveAttribute("href", "/recurring/new");
   });
 

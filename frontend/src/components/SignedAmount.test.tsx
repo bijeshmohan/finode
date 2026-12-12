@@ -16,7 +16,7 @@ describe("SignedAmount", () => {
     );
     const prefix = await screen.findByText("−₹");
     expect(prefix.className).toMatch(/prefix/);
-    expect(screen.getByTestId("amount")).toHaveTextContent(/^−₹40\.00$/);
+    expect(screen.getByTestId("amount")).toHaveTextContent(/^−₹40$/);
   });
 
   it("puts any other currency's code after the digits", async () => {
@@ -26,6 +26,6 @@ describe("SignedAmount", () => {
       </p>,
       { ...SIGNED_IN, "/api/profile/": [200, { default_currency: "USD" }] },
     );
-    expect(await screen.findByText("+5.00 USD")).toBeInTheDocument();
+    expect(await screen.findByText("+5 USD")).toBeInTheDocument();
   });
 });

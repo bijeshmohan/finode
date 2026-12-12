@@ -6,13 +6,12 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync("src/styles/base.css", "utf8");
 
 describe("base.css", () => {
-  it("uses the app's own IBM Plex faces: Sans for text, Mono for the figures", () => {
-    expect(css).toContain('font-family: "IBM Plex Sans"');
-    expect(css).toContain('font-family: "IBM Plex Mono"');
-    for (const file of ["ibm-plex-sans", "ibm-plex-mono-medium", "ibm-plex-mono-semibold"]) {
-      expect(css).toContain(`./fonts/${file}.woff2`);
-    }
+  it("uses the app's own Inter for text and figures, with tabular digits so amounts line up", () => {
+    expect(css).toContain('font-family: "Inter"');
+    expect(css).toContain("./fonts/inter.woff2");
+    expect(css).not.toContain("IBM Plex");
     expect(css).toContain("var(--font-sans)");
+    expect(css).toContain("font-variant-numeric: tabular-nums");
   });
 
   it("draws the rupee sign from the app's own font, not the phone's", () => {

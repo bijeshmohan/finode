@@ -263,6 +263,7 @@
 .budgetSpent b {
   color: var(--text);
   font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 .assignForm {

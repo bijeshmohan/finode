@@ -16,7 +16,7 @@ const IDS = {
 function todo(over: Partial<TodoView> = {}): TodoView {
   return {
     count: 2,
-    card_bills: [{ account_id: IDS.card, name: "Visa", bill: "1250.00", due_date: "2026-11-15", days_to_due: 2 }],
+    card_bills: [{ account_id: IDS.card, name: "Visa", bill: "1250", due_date: "2026-11-15", days_to_due: 2 }],
     failing_rules: [{ recurring_id: IDS.rule, name: "Rent", error: "Bank can no longer be posted to" }],
     ...over,
   };
@@ -67,10 +67,10 @@ describe("the to-do bell", () => {
     const sheet = await screen.findByRole("dialog", { name: "To do" });
     expect(within(sheet).queryByText(/has no category|not in the budget/)).not.toBeInTheDocument();
     expect(within(sheet).getByText("Visa bill is due in 2 days")).toBeInTheDocument();
-    expect(within(sheet).getByText("₹1,250.00 · due 15 Nov")).toBeInTheDocument();
+    expect(within(sheet).getByText("₹1,250 · due 15 Nov")).toBeInTheDocument();
     expect(within(sheet).getByRole("link", { name: "Pay bill" })).toHaveAttribute(
       "href",
-      `/transactions/new?pay=${IDS.card}&amount=1250.00&back=/accounts/${IDS.card}`,
+      `/transactions/new?pay=${IDS.card}&amount=1250&back=/accounts/${IDS.card}`,
     );
     expect(within(sheet).getByText("Rent could not be recorded")).toBeInTheDocument();
     expect(within(sheet).getByText("Bank can no longer be posted to")).toBeInTheDocument();
@@ -84,10 +84,10 @@ describe("the to-do bell", () => {
     open(
       todo({
         card_bills: [
-          { account_id: IDS.card, name: "Visa", bill: "1.00", due_date: "2026-11-13", days_to_due: 0 },
-          { account_id: IDS.loan, name: "Amex", bill: "2.00", due_date: "2026-11-12", days_to_due: -1 },
-          { account_id: IDS.rule, name: "Rupay", bill: "3.00", due_date: "2026-11-10", days_to_due: -3 },
-          { account_id: IDS.emi, name: "Diners", bill: "4.00", due_date: "2026-11-14", days_to_due: 1 },
+          { account_id: IDS.card, name: "Visa", bill: "1", due_date: "2026-11-13", days_to_due: 0 },
+          { account_id: IDS.loan, name: "Amex", bill: "2", due_date: "2026-11-12", days_to_due: -1 },
+          { account_id: IDS.rule, name: "Rupay", bill: "3", due_date: "2026-11-10", days_to_due: -3 },
+          { account_id: IDS.emi, name: "Diners", bill: "4", due_date: "2026-11-14", days_to_due: 1 },
         ],
       }),
     );

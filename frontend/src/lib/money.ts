@@ -5,15 +5,17 @@ import { type Grouping, groupDigits } from "./amount";
 const MINUS = "−"; // a true minus sign lines up with "+" and reads better than a hyphen
 const SYMBOLS: Readonly<Record<string, string>> = { INR: "₹" };
 
-/** Grouped digits and at least two decimals; padding zeros beyond two are dropped (100.00000000 is 100.00, 0.01250000
- * is 0.0125). A value that is not a decimal number comes back as it is. */
+/** Grouped digits, and decimals only when the amount has a fraction, then at least two: 100.00000000 is 100, 1870.5 is
+ * 1,870.50, 0.01250000 is 0.0125 (the owner's choice, 2026-12-12: no .00 on whole amounts). A value that is not a decimal
+ * number comes back as it is. */
 export function formatMoney(value: string, grouping: Grouping): string {
   const plain = plainDecimal(value.trim());
   if (plain === null) return value;
   const [, sign = "", whole = "", fraction = ""] = /^(-?)(\d*)\.?(\d*)$/.exec(plain) ?? [];
   const digits = whole.replace(/^0+(?=\d)/, "") || "0";
-  const decimals = fraction.replace(/0+$/, "").padEnd(2, "0");
-  return (sign ? MINUS : "") + groupDigits(digits, grouping) + "." + decimals;
+  const trimmed = fraction.replace(/0+$/, "");
+  const decimals = trimmed ? "." + trimmed.padEnd(2, "0") : "";
+  return (sign ? MINUS : "") + groupDigits(digits, grouping) + decimals;
 }
 
 /** A decimal as plain digits: "1E-7" is "0.0000001", "+5" is "5" (the API writes Decimals the way Python's str() does).

@@ -73,7 +73,7 @@ def test_a_bill_due_soon_is_in_the_bell_and_pay_bill_opens_the_form(signed_in_pa
     sheet = todo_sheet(page)
     expect(sheet).to_contain_text("Amex bill is due in 2 days")
     sheet.get_by_role("link", name="Pay bill").click()
-    page.wait_for_url(re.compile(rf"/transactions/new\?pay={card['id']}&amount=300\.00"))
+    page.wait_for_url(re.compile(rf"/transactions/new\?pay={card['id']}&amount=300"))
     expect(todo_sheet(page)).to_have_count(0)
 
 
@@ -131,11 +131,11 @@ def test_coming_up_opens_from_the_sum_and_lists_what_is_ahead(signed_in_page: Pa
     page.goto("/budget")
     page.get_by_label("How what is ready to assign is worked out").click()
     note = page.get_by_role("link", name=re.compile("2 payments coming up by"))
-    expect(note).to_contain_text("1,570.00")
+    expect(note).to_contain_text("1,570")
     note.click()
     page.wait_for_url("**/budget/coming-up")
     expect(page.locator("main h1")).to_have_text("Coming up")
-    expect(page.get_by_test_id("coming-figure")).to_have_text("₹1,570.00")
+    expect(page.get_by_test_id("coming-figure")).to_have_text("₹1,570")
     cab = page.locator("main").get_by_role("link", name=re.compile("^Cab"))
     expect(cab).to_be_visible()
     landlord = page.locator("main").get_by_role("link", name=re.compile("^Landlord"))

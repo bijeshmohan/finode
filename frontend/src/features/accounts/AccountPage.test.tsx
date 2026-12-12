@@ -13,13 +13,13 @@ describe("an account's page", () => {
       ...SIGNED_IN,
       [PAGE]: [
         200,
-        account({ entries: [entry("t1"), entry("t2", { title: "Salary", inflow: true, balance: "5000.00" })] }),
+        account({ entries: [entry("t1"), entry("t2", { title: "Salary", inflow: true, balance: "5000" })] }),
       ],
     });
     expect(await screen.findByRole("heading", { level: 1, name: "HDFC" })).toBeInTheDocument();
     expect(screen.getByText("Cash")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Salary/ })).toHaveTextContent("+30.00");
-    expect(screen.getByRole("button", { name: /Swiggy/ })).toHaveTextContent("4,970.00");
+    expect(screen.getByRole("button", { name: /Salary/ })).toHaveTextContent("+30");
+    expect(screen.getByRole("button", { name: /Swiggy/ })).toHaveTextContent("4,970");
     // The back link and the tab bar both go to the Accounts page.
     expect(screen.getAllByRole("link", { name: "Accounts" }).every((l) => l.getAttribute("href") === "/accounts")).toBe(
       true,
@@ -38,16 +38,16 @@ describe("an account's page", () => {
             account_id: ids.visa,
             statement_day: 1,
             due_day: 20,
-            owed_total: "700.00",
-            statement_due: "700.00",
+            owed_total: "700",
+            statement_due: "700",
             statement_date: "2026-11-01",
             due_date: "2026-11-20",
             next_statement_date: "2026-12-01",
-            statement_balance: "700.00",
-            paid_since: "0.00",
-            spent_since: "0.00",
-            rounded_by: "0.00",
-            bill: "700.00",
+            statement_balance: "700",
+            paid_since: "0",
+            spent_since: "0",
+            rounded_by: "0",
+            bill: "700",
             days_to_due: 7,
           },
         }),
@@ -56,7 +56,7 @@ describe("an account's page", () => {
     expect(await screen.findByText("Due 20 Nov")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pay bill" })).toHaveAttribute(
       "href",
-      `/transactions/new?pay=${ids.visa}&amount=700.00&back=/accounts/${ids.visa}`,
+      `/transactions/new?pay=${ids.visa}&amount=700&back=/accounts/${ids.visa}`,
     );
   });
 
@@ -85,7 +85,7 @@ describe("an account's page", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const { router } = renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
-      [PAGE]: [200, account({ balance: "0.00" })],
+      [PAGE]: [200, account({ balance: "0" })],
       [`/api/accounts/${ids.hdfc}/close`]: [200, {}],
       "/api/views/accounts": [
         200,
@@ -106,10 +106,10 @@ describe("an account's page", () => {
     renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
       [PAGE]: [200, account()],
-      [`/api/accounts/${ids.hdfc}/close`]: [400, { detail: "HDFC still holds 5,000.00: empty it first!" }],
+      [`/api/accounts/${ids.hdfc}/close`]: [400, { detail: "HDFC still holds 5,000: empty it first!" }],
     });
     await userEvent.click(await screen.findByLabelText("More actions"));
-    expect(screen.getByText(/It has to be empty first: it still holds 5,000.00/)).toBeInTheDocument();
+    expect(screen.getByText(/It has to be empty first: it still holds 5,000/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close account" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("empty it first!");
   });

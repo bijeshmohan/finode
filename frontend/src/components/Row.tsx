@@ -1,6 +1,6 @@
 // The shared list row: a name, a quiet second line, a figure at the right.
 // Green only for money in; red only for a real negative; everything else is plain ink. The figure comes signed
-// (+₹1,200.00, −₹500.00: lib/money.signedMoney).
+// (+₹1,200, −₹500.50: lib/money.signedMoney).
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 

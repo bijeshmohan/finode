@@ -235,8 +235,8 @@ describe("several lines on a side", () => {
     await settings(1, "600");
     const spent = screen.getAllByRole("button", { name: /^Spent on/ });
     expect(spent).toHaveLength(2);
-    expect(spent[0]).toHaveTextContent("600.00");
-    expect(spent[1]).toHaveTextContent("400.00 left");
+    expect(spent[0]).toHaveTextContent("600");
+    expect(spent[1]).toHaveTextContent("400 left");
   });
 
   it("removing a row brings the remainder back to one row", async () => {
@@ -249,7 +249,7 @@ describe("several lines on a side", () => {
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
     const spent = screen.getAllByRole("button", { name: /^Spent on/ });
     expect(spent).toHaveLength(1);
-    expect(spent[0]).not.toHaveTextContent("1,000.00");
+    expect(spent[0]).not.toHaveTextContent("1,000");
   });
 
   it("several rows are sent, each with its amount and posting date", async () => {
@@ -279,7 +279,7 @@ describe("several lines on a side", () => {
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
     await settings(0, "1200");
-    expect(await screen.findByText("200.00 INR over")).toBeInTheDocument();
+    expect(await screen.findByText("200 INR over")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("debits (1,000.00) must equal credits (1,200.00)!");
     expect(calledPaths(fetch)).toContain("/api/entries");

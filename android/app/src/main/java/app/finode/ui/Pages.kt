@@ -249,8 +249,8 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                         Row(verticalAlignment = Alignment.Bottom) {
                             // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
                             val symbol = withCurrency("", books.currency).takeUnless { it.startsWith(" ") } ?: ""
-                            Text(sign.text + symbol, color = t.muted, fontFamily = FigureFont, fontSize = 22.sp)
-                            Text(formatMoney(v.netWorth, books.grouping).removePrefix("−"), color = t.text, fontFamily = FigureFont, fontSize = 38.sp, maxLines = 1)
+                            Text(sign.text + symbol, color = t.muted, fontFamily = FigureFont, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                            Text(formatMoney(v.netWorth, books.grouping).removePrefix("−"), color = t.text, fontFamily = FigureFont, fontSize = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp, maxLines = 1)
                         }
                         val held = signedMoney(v.inAccounts, books.grouping, books.currency, signOf(v.inAccounts)) + " in your accounts"
                         val cards = if (signOf(v.owedOnCards) == Sign.NONE) "" else

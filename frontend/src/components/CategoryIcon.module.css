@@ -3,8 +3,9 @@
   display: block;
   flex: none;
 }
-/* The tile a list row's icon sits in: a rounded square with a hairline border, so names line up beside it. --tile
-   (44px) with a --tile-icon (24px) icon, centred on the row's text. */
+/* The tile a list row's icon sits in: a circle filled with the icon's soft tint, the icon in the tint's deep shade (the
+   owner's choice, 2026-12-12: one round shape in all three apps), so names line up beside it. --tile (44px) with a
+   --tile-icon (24px) icon, centred on the row's text. Which tint an icon takes is category-icons.json's `tints`. */
 .tile {
   display: grid;
   flex: none;
@@ -13,13 +14,43 @@
   box-sizing: border-box;
   width: var(--tile);
   height: var(--tile);
-  color: var(--muted);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-sm);
+  color: var(--tint-slate-ink);
+  background: var(--tint-slate);
+  border-radius: 50%;
+}
+.amber {
+  color: var(--tint-amber-ink);
+  background: var(--tint-amber);
+}
+.orange {
+  color: var(--tint-orange-ink);
+  background: var(--tint-orange);
+}
+.rose {
+  color: var(--tint-rose-ink);
+  background: var(--tint-rose);
+}
+.violet {
+  color: var(--tint-violet-ink);
+  background: var(--tint-violet);
+}
+.blue {
+  color: var(--tint-blue-ink);
+  background: var(--tint-blue);
+}
+.cyan {
+  color: var(--tint-cyan-ink);
+  background: var(--tint-cyan);
+}
+.olive {
+  color: var(--tint-olive-ink);
+  background: var(--tint-olive);
 }
 /* The line that adds one more: the same tile, dashed, around its "+". */
 .dashed {
-  border-style: dashed;
+  color: var(--muted);
+  background: none;
+  border: 1px dashed var(--field-border);
 }
 .tile :global(.icon) {
   width: var(--tile-icon);

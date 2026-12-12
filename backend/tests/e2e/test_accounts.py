@@ -298,7 +298,7 @@ def test_pay_bill_opens_the_form_with_the_card_and_the_amount(signed_in_page: Pa
         postings=[leg(books["food"], "debit", "1250"), leg(card, "credit", "1250")],
     )
     page.goto(f"/accounts/{card['id']}")
-    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("1,250.00")
+    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("1,250")
     page.get_by_role("link", name="Pay bill").click()
     page.wait_for_url(re.compile(r"/transactions/new"))
     expect(page.get_by_label("Amount", exact=True)).to_have_value("1,250.00")
@@ -390,7 +390,7 @@ def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_
     )
     page.goto(f"/accounts/{books['checking']['id']}")
     row = page.get_by_role("button", name=re.compile("Refund"))
-    expect(row).to_contain_text("4.00")
+    expect(row).to_contain_text("4")
     assert row.evaluate(PLUS_GAP) < 2, "the +₹ sits right beside the amount"
 
 
@@ -413,7 +413,7 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     page.goto(f"/accounts/{card['id']}")
     hero = page.get_by_role("region", name="Balance and bill")
     expect(hero).to_contain_text("Statement on")
-    expect(hero).to_contain_text("40.00")
+    expect(hero).to_contain_text("40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
     label = hero.get_by_text("Spent", exact=True).bounding_box()
@@ -429,7 +429,7 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     page.get_by_role("dialog", name="Choose a cycle").get_by_role("button", name=re.compile("Statement")).first.click()
     page.wait_for_url(re.compile(rf"\?cycle={last_end.isoformat()}$"))
     expect(hero).to_contain_text(f"Statement of {last_end.day} {last_end.strftime('%b')}")
-    expect(hero).to_contain_text("300.00")
+    expect(hero).to_contain_text("300")
     expect(page.get_by_role("button", name=re.compile("Older"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
     expect(hero.get_by_role("link", name="Pay bill")).to_be_visible()
@@ -457,7 +457,7 @@ def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page:
     page.goto(f"/accounts/{books['checking']['id']}")
     hero = page.get_by_role("region", name="Balance")
     expect(hero).to_contain_text("Today ·")
-    expect(hero).to_contain_text("Money out40.00")
+    expect(hero).to_contain_text("Money out40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
     label = hero.get_by_text("Balance", exact=True).bounding_box()
@@ -471,7 +471,7 @@ def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page:
     sheet.get_by_role("button", name=str(last_month.year), exact=True).click()
     sheet.get_by_role("button", name=last_month.strftime("%B %Y"), exact=True).click()
     page.wait_for_url(re.compile(rf"\?month={last_month.strftime('%Y-%m')}$"))
-    expect(hero).to_contain_text("Money out300.00")
+    expect(hero).to_contain_text("Money out300")
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
 

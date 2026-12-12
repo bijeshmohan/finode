@@ -26,7 +26,8 @@ def group_digits(digits: str, style: str) -> str:
 
 
 def money(value: Decimal | str | None, style: str) -> str:
-    """Grouped digits and at least two decimals; coins and fund units keep their extra places."""
+    """Grouped digits, and decimals only when the amount has a fraction, then at least two (1,870.50, but 2,340: the
+    owner's choice, 2026-12-12); coins and fund units keep their extra places."""
     if value is None:
         return ""
     text = format(normalize_amount(Decimal(value)), "f")
@@ -34,5 +35,6 @@ def money(value: Decimal | str | None, style: str) -> str:
     if text.startswith("-"):
         # A true minus sign lines up with "+" and reads better than a hyphen.
         sign, text = "−", text[1:]
-    whole, dot, fraction = text.partition(".")
-    return f"{sign}{group_digits(whole, style)}{dot}{fraction}"
+    whole, _, fraction = text.partition(".")
+    decimals = f".{fraction}" if fraction.strip("0") else ""
+    return f"{sign}{group_digits(whole, style)}{decimals}"

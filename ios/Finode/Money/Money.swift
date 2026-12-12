@@ -74,6 +74,8 @@ func formatMoney(_ value: String, _ grouping: Grouping) -> String {
     if whole.isEmpty { whole = "0" }
     var decimals = parts.count > 1 ? String(parts[1]) : ""
     while decimals.hasSuffix("0") { decimals.removeLast() }
+    // Decimals only when the amount has a fraction, then at least two (the owner's choice, 2026-12-12).
+    if decimals.isEmpty { return (negative ? minus : "") + groupDigits(whole, grouping) }
     while decimals.count < 2 { decimals += "0" }
     return (negative ? minus : "") + groupDigits(whole, grouping) + "." + decimals
 }

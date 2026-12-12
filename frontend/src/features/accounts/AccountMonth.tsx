@@ -57,7 +57,7 @@ export function AccountMonth({
       <dl className={`${styles.billRows} ${styles.monthRows}`}>
         <div>
           <dt>Money in</dt>
-          {/* Green and "+" only for money that came in: a month with none reads a plain 0.00. */}
+          {/* Green and "+" only for money that came in: a month with none reads a plain 0. */}
           <dd className={positive(month.money_in) ? styles.moneyIn : undefined}>
             {positive(month.money_in) ? "+" : ""}
             {money(month.money_in)}

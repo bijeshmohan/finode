@@ -23,20 +23,20 @@ describe("the People list", () => {
     expect(screen.getAllByRole("link", { name: "Settings" }).map((l) => l.getAttribute("href"))).toContain("/settings");
     expect(await screen.findByText("Owed to you")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByTestId("people-figure")).toHaveTextContent("₹300.00");
+      expect(screen.getByTestId("people-figure")).toHaveTextContent("₹300");
     });
-    expect(screen.getByText("500.00 owed to you · 200.00 you owe")).toBeInTheDocument();
+    expect(screen.getByText("500 owed to you · 200 you owe")).toBeInTheDocument();
     const alice = screen.getByRole("link", { name: /Alice/ });
     expect(alice).toHaveAttribute("href", `/people/${ids.alice}`);
     expect(alice).toHaveTextContent("Last 2 Nov");
-    expect(within(alice).getByText("500.00")).toHaveClass(/income/);
+    expect(within(alice).getByText("500")).toHaveClass(/income/);
     const bob = screen.getByRole("link", { name: /Bob/ });
-    expect(within(bob).getByText("200.00")).toHaveClass(/out/);
+    expect(within(bob).getByText("200")).toHaveClass(/out/);
     expect(screen.getByRole("link", { name: "Add person" })).toHaveAttribute("href", "/people/new");
   });
 
   it("reads you owe when you owe more, in total when only one way, settled when nothing is owed", async () => {
-    open(people({ owed_total: "0.00", owe_total: "200.00", difference: "200.00", label: "You owe", rows: [] }));
+    open(people({ owed_total: "0", owe_total: "200", difference: "200", label: "You owe", rows: [] }));
     expect(await screen.findByTestId("people-head")).toHaveTextContent(/^You owe/);
     expect(screen.getByText("in total")).toBeInTheDocument();
   });
@@ -44,11 +44,11 @@ describe("the People list", () => {
   it("everything settled has no figure", async () => {
     open(
       people({
-        owed_total: "0.00",
-        owe_total: "0.00",
-        difference: "0.00",
+        owed_total: "0",
+        owe_total: "0",
+        difference: "0",
         label: "Everything is settled",
-        rows: [{ id: ids.alice, name: "Alice", sub: "Settled up", net: "0.00" }],
+        rows: [{ id: ids.alice, name: "Alice", sub: "Settled up", net: "0" }],
       }),
     );
     expect(await screen.findByText("Everything is settled")).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("the People list", () => {
   });
 
   it("with nobody at all offers to add someone", async () => {
-    open(people({ everyone: false, rows: [], owed_total: "0.00", owe_total: "0.00", difference: "0.00" }));
+    open(people({ everyone: false, rows: [], owed_total: "0", owe_total: "0", difference: "0" }));
     expect(await screen.findByText("Keep track of money you lend, borrow and share with people.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add a person" })).toHaveAttribute("href", "/people/new");
     expect(screen.queryByRole("radiogroup", { name: "Show" })).not.toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("the People list", () => {
       people({
         show: "archived",
         has_archived: true,
-        rows: [{ id: ids.bob, name: "Bob", sub: "Archived", net: "0.00" }],
+        rows: [{ id: ids.bob, name: "Bob", sub: "Archived", net: "0" }],
       }),
       "/people?show=archived",
     );

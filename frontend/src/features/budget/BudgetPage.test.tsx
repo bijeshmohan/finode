@@ -26,15 +26,15 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string, 
 describe("the Budgets head", () => {
   it("says what is ready to assign", async () => {
     open();
-    expect(await screen.findByText(figureText("₹1,000.00"))).toBeInTheDocument();
+    expect(await screen.findByText(figureText("₹1,000"))).toBeInTheDocument();
     expect(screen.getByText("Ready to assign")).toBeInTheDocument();
     expect(screen.getByText("Give it a job: tap a category")).toBeInTheDocument();
   });
 
   it("over-assigned shows zero and says so; zero says every rupee has a job; nothing says so", async () => {
     open(budget({ ready_to_assign: "-200.00" }));
-    expect(await screen.findByText("Over-assigned by ₹200.00 · take some back from a category")).toBeInTheDocument();
-    expect(screen.getByText(figureText("₹0.00"))).toBeInTheDocument();
+    expect(await screen.findByText("Over-assigned by ₹200 · take some back from a category")).toBeInTheDocument();
+    expect(screen.getByText(figureText("₹0"))).toBeInTheDocument();
   });
 
   it("at zero every rupee has a job", async () => {
@@ -58,7 +58,7 @@ describe("the Budgets head", () => {
     expect(within(panel).getByText("Left in your categories")).toBeInTheDocument();
     const coming = await within(panel).findByRole("link", { name: /2 payments coming up by 30 Nov/ });
     expect(coming).toHaveAttribute("href", "/budget/coming-up");
-    expect(coming).toHaveTextContent("450.00");
+    expect(coming).toHaveTextContent("450");
   });
 });
 
@@ -74,13 +74,13 @@ describe("the Budgets list", () => {
       }),
     );
     const rent = await screen.findByRole("link", { name: /Rent/ });
-    expect(rent).toHaveTextContent("1,761.00 / 6,000.00");
+    expect(rent).toHaveTextContent("1,761 / 6,000");
     expect(rent.querySelector("i")).toHaveStyle({ width: "29%" });
     const food = screen.getByRole("link", { name: /Food/ });
-    expect(food).toHaveTextContent("120.00 / 100.00");
+    expect(food).toHaveTextContent("120 / 100");
     expect(food).not.toHaveTextContent(/overspent|all spent|of /);
     const fuel = screen.getByRole("link", { name: /Fuel/ });
-    expect(fuel).toHaveTextContent(/Fuel\s*0\.00$/);
+    expect(fuel).toHaveTextContent(/Fuel\s*0$/);
     expect(fuel.querySelector("i")).toBeNull();
   });
 
@@ -95,7 +95,7 @@ describe("the Budgets list", () => {
 
   it("copying last month sends the month", async () => {
     const { fetch } = open(budget({ copyable: "1200.00" }), { "/api/budget/copy": [200, {}] });
-    await userEvent.click(await screen.findByRole("button", { name: "Copy last month's amounts · 1,200.00" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Copy last month's amounts · 1,200" }));
     expect(await sent(fetch, "/api/budget/copy", "POST")).toEqual({ month: "2026-11-01" });
   });
 
@@ -109,6 +109,6 @@ describe("the Budgets list", () => {
     open(budget({ show_intro: true, overspent: "50.00" }));
     expect(await screen.findByText("Give every ₹ a job")).toBeInTheDocument();
     expect(screen.getByText("Tap a category below to set aside your first amount.")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Overspent by ₹50.00");
+    expect(screen.getByRole("alert")).toHaveTextContent("Overspent by ₹50");
   });
 });
