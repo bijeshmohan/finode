@@ -4,3 +4,6 @@ DerivedData/
 build/
 .build/
 Local.xcconfig
+FinodeWidgets/Info.plist
+Finode/Finode.entitlements
+FinodeWidgets/FinodeWidgets.entitlements

@@ -53,6 +53,18 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `Finode/Entry/Kinds.swift` | What each kind of entry offers, and which line carries a category |
 | `Finode/UI/` | Sign-in, Home, Transactions, Add |
+| `Shared/WidgetSnapshot.swift` | What the widgets show, saved by the app (`UI/WidgetFeed.swift`) in the app group |
+| `FinodeWidgets/` | The widgets: Left to spend (home and lock screen) and Coming up |
+
+## Widgets and shortcuts
+
+The home screen widgets (Left to spend with the month's bar; Coming up) and the lock screen ones draw a snapshot the
+app saves, already worded, each time it comes to the front and after every change, in the app group
+`group.<bundle id>`; they never call the server or hold the sign-in. Opening finode brings them up to date. Xcode
+registers the app group when it signs, which a paid Apple developer account allows; with a free Apple ID, if Xcode
+refuses the App Groups capability, the app will not install until the widget target and both entitlements are taken
+out of `project.yml`. A long press on the icon offers New transaction, Transactions and Budgets
+(`UIApplicationShortcutItems` in `Info.plist`, `UI/QuickActions.swift`).
 
 ## Offline
 

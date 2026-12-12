@@ -148,7 +148,11 @@ private struct Tabs: View {
             if now < before { changes += 1 }
         }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
-        .task(id: changes) { await BillReminders.refresh(api: api, books: books) }
+        // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.
+        .task(id: "\(changes)-\(phase == .active)") {
+            await BillReminders.refresh(api: api, books: books)
+            if phase == .active { await WidgetFeed.refresh(api: api, books: books) }
+        }
     }
 }
 

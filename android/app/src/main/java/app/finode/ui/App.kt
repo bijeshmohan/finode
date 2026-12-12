@@ -15,6 +15,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import app.finode.widget.WidgetFeed
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,6 +51,8 @@ private enum class Tab(val label: String, val icon: String) {
 fun App(api: Api) {
     val signedIn by api.signedIn.collectAsState()
     if (!signedIn) {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { WidgetFeed.clear(context) } // signed out: the widgets go back to "Open finode"
         SignInScreen(api)
         return
     }
@@ -106,6 +110,10 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
+
+    // The home screen widgets follow the books: read again at the start and after every change.
+    val context = LocalContext.current
+    LaunchedEffect(changes) { WidgetFeed.refresh(context, api, books.today, books.currency, books.grouping) }
 
     // A long-press shortcut on the icon: the place it names, over a fresh stack.
     val shortcut by Shortcuts.pending.collectAsState()

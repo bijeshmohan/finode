@@ -4,4 +4,8 @@
     <string name="shortcut_add">New transaction</string>
     <string name="shortcut_transactions">Transactions</string>
     <string name="shortcut_budgets">Budgets</string>
+    <string name="widget_left_name">Left to spend</string>
+    <string name="widget_left_description">What is left in this month\'s budget</string>
+    <string name="widget_coming">Coming up</string>
+    <string name="widget_coming_description">Bills and repeats due before the month ends</string>
 </resources>

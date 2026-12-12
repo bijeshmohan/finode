@@ -1,0 +1,175 @@
+import SwiftUI
+import WidgetKit
+
+// finode's home screen and lock screen widgets (2026-12-12): Left to spend, with the month's bar, and Coming up. They
+// draw what the app last saved (Shared/WidgetSnapshot.swift); opening the app brings it up to date.
+
+@main
+struct FinodeWidgets: WidgetBundle {
+    var body: some Widget {
+        LeftToSpendWidget()
+        ComingUpWidget()
+    }
+}
+
+struct SnapshotEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot?
+}
+
+struct SnapshotProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: .now, snapshot: .sample) }
+
+    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+        completion(SnapshotEntry(date: .now, snapshot: context.isPreview ? (WidgetSnapshot.load() ?? .sample) : WidgetSnapshot.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+        // The app asks for a redraw whenever it saves a new snapshot; this only rereads it now and then.
+        let entry = SnapshotEntry(date: .now, snapshot: WidgetSnapshot.load())
+        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(60 * 60))))
+    }
+}
+
+private enum Ink {
+    static let text = Color.primary
+    static let muted = Color.secondary
+    static let negative = Color(red: 0.71, green: 0.22, blue: 0.17)
+}
+
+/// A thin bar: what is spent, red when over, and a tick where the month has got to.
+private struct Bar: View {
+    let percent: Int
+    let pace: Int?
+    let over: Bool
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.12))
+                Capsule().fill(over ? Ink.negative : Color.primary)
+                    .frame(width: geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
+                if let pace {
+                    Capsule().fill(Ink.muted).frame(width: 2, height: 9)
+                        .offset(x: geo.size.width * CGFloat(min(max(pace, 0), 100)) / 100 - 1)
+                }
+            }
+        }
+        .frame(height: 5)
+    }
+}
+
+private struct Empty: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("finode").font(.headline)
+            Text("Open finode to fill this in.").font(.caption).foregroundStyle(Ink.muted)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+// MARK: - Left to spend
+
+struct LeftToSpendWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "LeftToSpend", provider: SnapshotProvider()) { entry in
+            LeftToSpendView(snapshot: entry.snapshot)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Left to spend")
+        .description("What is left in this month's budget.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct LeftToSpendView: View {
+    let snapshot: WidgetSnapshot?
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if let s = snapshot {
+            switch family {
+            case .accessoryInline:
+                Text("\(s.figure) \(s.over ? "over" : "left")")
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s.label).font(.caption2).foregroundStyle(.secondary)
+                    Text(s.figure).font(.system(.title3, weight: .semibold).monospacedDigit())
+                    if let percent = s.percent { Bar(percent: percent, pace: s.pace, over: s.over) }
+                }
+            default:
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(s.label).font(.caption.weight(.medium)).foregroundStyle(Ink.muted)
+                        Spacer()
+                        Text(s.month).font(.caption).foregroundStyle(Ink.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Text(s.figure)
+                        .font(.system(size: family == .systemSmall ? 30 : 36, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(s.over ? Ink.negative : Ink.text)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .contentTransition(.numericText())
+                    if let percent = s.percent { Bar(percent: percent, pace: s.pace, over: s.over) }
+                    if family == .systemMedium, let next = s.coming.first {
+                        Text("Next: \(next.title) · \(next.amount) · \(next.day)")
+                            .font(.caption).foregroundStyle(Ink.muted).lineLimit(1)
+                    }
+                }
+            }
+        } else {
+            Empty()
+        }
+    }
+}
+
+// MARK: - Coming up
+
+struct ComingUpWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "ComingUp", provider: SnapshotProvider()) { entry in
+            ComingUpView(snapshot: entry.snapshot)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Coming up")
+        .description("Bills and repeats due before the month ends.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct ComingUpView: View {
+    let snapshot: WidgetSnapshot?
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if let s = snapshot {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Coming up").font(.caption.weight(.medium)).foregroundStyle(Ink.muted)
+                    Spacer()
+                    if s.comingCount > 0 { Text("\(s.comingCount)").font(.caption.monospacedDigit()).foregroundStyle(Ink.muted) }
+                }
+                if s.coming.isEmpty {
+                    Spacer(minLength: 0)
+                    Text("Nothing due before \(s.month) ends.").font(.subheadline).foregroundStyle(Ink.muted)
+                    Spacer(minLength: 0)
+                } else {
+                    ForEach(s.coming.prefix(family == .systemSmall ? 2 : 3), id: \.self) { item in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(item.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                                Text(item.day).font(.caption2).foregroundStyle(Ink.muted)
+                            }
+                            Spacer(minLength: 6)
+                            Text(item.amount).font(.subheadline.monospacedDigit()).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        } else {
+            Empty()
+        }
+    }
+}

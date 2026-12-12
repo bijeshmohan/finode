@@ -200,6 +200,7 @@ actor Api {
     func signOut() {
         cache.clear()
         UserDefaults.standard.removeObject(forKey: SavedGreeting.key)
+        Task { @MainActor in WidgetFeed.clear() }
         let outbox = outbox
         Task { @MainActor in outbox.clear() }
         signedOut()

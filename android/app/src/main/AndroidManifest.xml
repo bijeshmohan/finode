@@ -30,6 +30,29 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- The home screen widgets (widget/Widgets.kt). -->
+        <receiver
+            android:name=".widget.LeftToSpendWidget"
+            android:exported="false"
+            android:label="@string/widget_left_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_left_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.ComingUpWidget"
+            android:exported="false"
+            android:label="@string/widget_coming">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_coming_info" />
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

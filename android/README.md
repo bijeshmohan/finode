@@ -60,3 +60,12 @@ bundled as `app/src/main/res/font/google_sans_flex.ttf`: `GoogleSansFlex[ROND,op
 fontTools `varLib.instancer` to width 100, slant 0, roundness 0 and no optical size, weight 400-700 kept variable, then
 `pyftsubset --no-hinting` to the Latin range plus the rupee sign. Every text style takes tabular digits (`tnum`), so amounts
 line up (`ui/Theme.kt`).
+
+## Widgets and shortcuts
+
+Two home screen widgets (`widget/Widgets.kt`, plain `RemoteViews`, no extra library): **Left to spend** (the label,
+the month, the figure, the month's bar; tapping opens Budgets) and **Coming up** (the next three bills and repeats
+before the month ends; tapping opens Transactions). They draw a snapshot the app saves, already worded, at the start and
+after every change (`WidgetFeed.refresh`), so they never call the server themselves; signing out clears it. A long
+press on the icon offers New transaction, Transactions and Budgets (`res/xml/shortcuts.xml`; `MainActivity` hands the
+intent's `open` extra to `ui/Shortcuts.kt`).
