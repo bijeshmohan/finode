@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
 
 @main
 struct FinodeApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
     @StateObject private var lock = AppLock()
     @AppStorage("appearance") private var appearance = Appearance.auto

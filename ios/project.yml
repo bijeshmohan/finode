@@ -20,9 +20,17 @@ targets:
     platform: iOS
     sources:
       - Finode
+      - Shared
       # The category icon set, from its one source in the web app (the icons a category can have).
       - path: ../frontend/src/components/category-icons.json
         buildPhase: resources
+    dependencies:
+      - target: FinodeWidgets
+    # The app group the home screen widgets read from (Shared/WidgetSnapshot.swift); Xcode registers it on signing.
+    entitlements:
+      path: Finode/Finode.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(FINODE_BUNDLE_ID)]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID)
@@ -33,6 +41,33 @@ targets:
         INFOPLIST_FILE: Finode/Info.plist
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # The home screen and lock screen widgets (2026-12-12): Left to spend and Coming up, drawn from what the app saved.
+  FinodeWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - FinodeWidgets
+      - Shared
+    info:
+      path: FinodeWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: finode
+        FinodeAppGroup: group.$(FINODE_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: FinodeWidgets/FinodeWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(FINODE_BUNDLE_ID)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).widgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: true
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: true
   FinodeTests:
     type: bundle.unit-test
     platform: iOS

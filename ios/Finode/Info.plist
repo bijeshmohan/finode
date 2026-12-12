@@ -4,10 +4,41 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>finode</string>
+	<!-- The app group the widgets read their snapshot from (Shared/WidgetSnapshot.swift). -->
+	<key>FinodeAppGroup</key>
+	<string>group.$(FINODE_BUNDLE_ID)</string>
 	<key>FinodeAPIURL</key>
 	<string>$(FINODE_API_URL)</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>finode uses Face ID to unlock your books when you turn on Lock finode in Settings.</string>
+	<!-- What a long press on finode's icon offers (2026-12-12); UI/QuickActions.swift takes them. -->
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>add</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>New transaction</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>transactions</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Transactions</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>list.bullet</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>budgets</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Budgets</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>chart.pie</string>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

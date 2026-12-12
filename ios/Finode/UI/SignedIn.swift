@@ -67,6 +67,9 @@ private struct Tabs: View {
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
     @StateObject private var online = Online()
+    @ObservedObject private var quick = QuickActions.shared
+    /// Set by the Transactions quick action: Home's stack opens Transactions.
+    @State private var homeOpens: Page?
     @EnvironmentObject private var outbox: Outbox
     @Environment(\.scenePhase) private var phase
 
@@ -80,7 +83,7 @@ private struct Tabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }, opens: $homeOpens) { open in
                     HomeScreen(api: api, books: books, changes: changes, open: open) { step in
                         switch step {
                         case "account": tab = .accounts
@@ -114,6 +117,19 @@ private struct Tabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // A long press on the icon: the place it names (QuickActions).
+        .task(id: quick.pending) {
+            guard let action = quick.pending else { return }
+            switch action {
+            case "add": tab = .add
+            case "budgets": tab = .budgets
+            case "transactions":
+                tab = .home
+                homeOpens = .transactions
+            default: break
+            }
+            quick.pending = nil
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             if !online.connected { OfflineBar(waiting: outbox.items.count) }
         }
@@ -132,7 +148,11 @@ private struct Tabs: View {
             if now < before { changes += 1 }
         }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
-        .task(id: changes) { await BillReminders.refresh(api: api, books: books) }
+        // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.
+        .task(id: "\(changes)-\(phase == .active)") {
+            await BillReminders.refresh(api: api, books: books)
+            if phase == .active { await WidgetFeed.refresh(api: api, books: books) }
+        }
     }
 }
 
@@ -154,12 +174,19 @@ private struct Stack<Root: View>: View {
     let who: Who
     let changes: Int
     let changed: () -> Void
+    /// A page to open over the root from outside (a quick action), taken once.
+    var opens: Binding<Page?> = .constant(nil)
     @ViewBuilder let root: (_ open: @escaping (Page) -> Void) -> Root
     @State private var path: [Page] = []
 
     var body: some View {
         NavigationStack(path: $path) {
             root { path.append($0) }
+                .task(id: opens.wrappedValue) {
+                    guard let page = opens.wrappedValue else { return }
+                    path = [page]
+                    opens.wrappedValue = nil
+                }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { path.append(.settings) } label: { Avatar(initial: who.initial) }

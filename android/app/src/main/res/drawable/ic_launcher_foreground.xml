@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- finode's mark (frontend/public/favicon.svg), drawn on the adaptive icon's 108dp canvas: the 32-unit mark scaled by
-     2.25 into the 72dp a launcher shows. -->
+<!-- finode's icon, A · Ledger lines (the owner's pick, 2026-12-12; frontend/public/favicon.svg): three stacked bars, the
+     last green, on the adaptive icon's 108dp canvas. The 32-unit mark is scaled by 2.25 into the 72dp a launcher shows. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M38.25,69.75V38.25H65.25M38.25,54H58.5"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M38.25,36h36a4.5,4.5 0,0 1,0 9h-36a4.5,4.5 0,0 1,0 -9z" />
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M38.25,49.5h24.75a4.5,4.5 0,0 1,0 9h-24.75a4.5,4.5 0,0 1,0 -9z" />
+    <path
+        android:fillColor="#5CC28F"
+        android:pathData="M38.25,63h13.5a4.5,4.5 0,0 1,0 9h-13.5a4.5,4.5 0,0 1,0 -9z" />
 </vector>

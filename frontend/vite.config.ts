@@ -13,7 +13,7 @@ export default defineConfig({
       registerType: "prompt",
       // Registered in main.tsx, where a failure is caught: the app works online without it.
       injectRegister: false,
-      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      includeAssets: ["favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"],
       manifest: {
         name: "finode",
         short_name: "finode",
@@ -23,7 +23,10 @@ export default defineConfig({
         background_color: "#f4f5f2",
         theme_color: "#f4f5f2",
         icons: [
+          // finode's icon, A · Ledger lines (the owner's pick, 2026-12-12); the bars sit inside the maskable safe zone.
           { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
           { src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
         ],
       },

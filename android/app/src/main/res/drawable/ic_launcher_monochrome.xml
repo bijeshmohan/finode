@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mark alone, for themed icons (Android 13 and later tint it). -->
+<!-- The bars alone, for themed icons (Android 13 and later tint them); the lighter bars keep their place by alpha. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M38.25,69.75V38.25H65.25M38.25,54H58.5"
-        android:strokeColor="#000000"
-        android:strokeWidth="7.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="#000000"
+        android:pathData="M38.25,36h36a4.5,4.5 0,0 1,0 9h-36a4.5,4.5 0,0 1,0 -9z" />
+    <path
+        android:fillColor="#B3000000"
+        android:pathData="M38.25,49.5h24.75a4.5,4.5 0,0 1,0 9h-24.75a4.5,4.5 0,0 1,0 -9z" />
+    <path
+        android:fillColor="#80000000"
+        android:pathData="M38.25,63h13.5a4.5,4.5 0,0 1,0 9h-13.5a4.5,4.5 0,0 1,0 -9z" />
 </vector>
