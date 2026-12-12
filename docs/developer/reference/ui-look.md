@@ -31,9 +31,9 @@ For INR the unit is the rupee sign, **in front**; in a large figure (`components
 
 Every progress bar is **3 px thick**, from the one token `--bar-h`: change it there, never per bar. Bars of the current month carry a **pace notch** (a small triangle under the bar) at how far through the month today is (`pace`, from `clock.month_progress`; none for other months).
 
-## The "i" beside Home's and Budgets' figure
+## The caret beside Home's, Budgets' and Accounts' figure
 
-A round, faint `i` (`components/CalcInfo`) beside **Left to spend** (Home) and **Ready to assign** (Budgets) opens, under the figure, the sum behind it with the person's own numbers. Home: carried in + assigned this month − spent = left. Budgets: money in the accounts − set aside for card bills − left in the categories − assigned to later months = ready to assign (the panel shows the true figure; the headline stays at zero). Every line shows even at zero so the column adds up; a negative line flips its sign. If the budget's arithmetic changes, change these lines and their tests.
+A small caret (`components/CalcInfo`; a round, faint "i" until 2026-12-12, iOS `chevron.down`, Android `CaretButton`) that turns over when open, beside **Left to spend** (Home) and **Ready to assign** (Budgets) opens, under the figure, the sum behind it with the person's own numbers. Home: carried in + assigned this month − spent = left. Budgets: money in the accounts − set aside for card bills − left in the categories − assigned to later months = ready to assign (the panel shows the true figure; the headline stays at zero). Every line shows even at zero so the column adds up; a negative line flips its sign. If the budget's arithmetic changes, change these lines and their tests.
 
 ## Offline and failed saves
 
@@ -59,7 +59,9 @@ Replaced the passbook look (2026-11-07) on the owner's pick of three directions 
 
 **Decimals only when there are some** (the owner's choice, 2026-12-12): a whole amount reads `₹2,340`, one with paise `₹1,870.50` (always two places then, more for a coin's extra places). One rule for the server (`formatting.money`), the app (`lib/money.formatMoney`), iOS and Android, held together by `backend/tests/format_cases.json`.
 
-**Labels** over a figure, a day's heading in a list, the Add screen's "Paid from" / "Spent on" and Settings' section names are small **uppercase** labels (0.72–0.75rem, weight 600, `letter-spacing: 0.07em`, `--muted`).
+**Labels** over a hero's figure ("Net worth", "Left to spend") are sentence case, 0.875rem, weight 500, `--muted` (2026-12-12: they were small capitals; quieter now that the figure leads). A day's heading in a list, the Add screen's "Paid from" / "Spent on" and Settings' section names stay small **uppercase** labels (0.72–0.75rem, weight 600, `letter-spacing: 0.07em`, `--muted`).
+
+**The top bar** (2026-12-12): every round button in it is the same, `--bar-button` (36px) on `--surface-2` in ink: a page's "…", the bell, and Settings, which shows your initial (your first name's, else your email's; the gear until it is known) and turns ink when open. The phones already had an avatar.
 
 **Corners** follow what a thing is: tiles and sheets `--radius` (14px), fields `--radius-sm` (10px), buttons `--radius-button` (10px), the docked "+" a rounded square (`--radius`); chips and switchers stay fully round.
 

@@ -48,7 +48,7 @@ struct BudgetsScreen: View {
                 HeroCard {
                     HStack {
                         Text("Ready to assign").font(.subheadline).foregroundStyle(Tokens.muted)
-                        Button { explaining = true } label: { Image(systemName: "info.circle") }
+                        Button { explaining = true } label: { Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Tokens.muted) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("What Ready to assign is made of")
                         Spacer()
@@ -85,24 +85,7 @@ struct BudgetsScreen: View {
                 }
                 ForEach(v.rows) { row in
                     NavigationLink(value: Page.category(row.categoryId)) {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 12) {
-                            IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, size: 36)
-                            Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
-                            Spacer(minLength: 8)
-                            // Spent / budget stays on one line, as on the web: the name gives way first (it truncates),
-                            // and only a figure too wide for the row is drawn a little smaller.
-                            HStack(spacing: 0) {
-                                Text(formatMoney(row.activity, books.grouping)).foregroundStyle(row.over ? Tokens.negative : Tokens.text)
-                                if let of = row.of { Text(" / " + formatMoney(of, books.grouping)).foregroundStyle(Tokens.muted) }
-                            }
-                            .font(.figure(15))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .layoutPriority(1)
-                        }
-                        if row.of != nil { BudgetBar(percent: row.percent, over: row.over) }
-                    }
+                    BudgetLine(row: row, books: books)
                     }
                     .padding(.vertical, 8)
                     .pageRow()
@@ -168,7 +151,7 @@ struct AccountsScreen: View {
                     HStack {
                         Text("Net worth").font(.subheadline).foregroundStyle(Tokens.muted)
                         if !v.netWorthLines.isEmpty {
-                            Button { explaining = true } label: { Image(systemName: "info.circle") }
+                            Button { explaining = true } label: { Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Tokens.muted) }
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel("How net worth is worked out")
                         }
@@ -385,6 +368,49 @@ private struct CategorySheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("An unused category goes for good. One with entries or a recurring rule is closed instead; Restore brings it back.")
+        }
+    }
+}
+
+/// A Budgets row (2026-12-12, as on the web): the name and what is left in words ("₹710 left", or "₹100 over" in red),
+/// then the bar beside what was spent of what there was ("290 of 1,000"), quieter. A row with nothing to spend shows
+/// only what was spent. `available` is the server's: what is left, below zero when over.
+struct BudgetLine: View {
+    let row: BudgetRowRead
+    let books: Books
+
+    var body: some View {
+        let money = { (value: String) in formatMoney(value, books.grouping) }
+        VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, size: 36)
+                Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
+                Spacer(minLength: 8)
+                Group {
+                    if row.of == nil {
+                        Text(money(row.activity)).foregroundStyle(Tokens.text)
+                    } else {
+                        let short = row.available.hasPrefix("-")
+                        let left = withCurrency(money(short ? String(row.available.dropFirst()) : row.available), books.currency)
+                        Text(left + (short ? " over" : " left")).foregroundStyle(short ? Tokens.negative : Tokens.text)
+                    }
+                }
+                .font(.figure(15, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .layoutPriority(1)
+            }
+            if let of = row.of {
+                HStack(spacing: 12) {
+                    BudgetBar(percent: row.percent, over: row.over)
+                    Text(money(row.activity) + " of " + money(of))
+                        .font(.figure(13))
+                        .foregroundStyle(Tokens.muted)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .padding(.leading, 48)
+            }
         }
     }
 }
