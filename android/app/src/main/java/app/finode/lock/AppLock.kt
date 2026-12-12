@@ -46,8 +46,11 @@ object AppLock {
         leftAt = SystemClock.elapsedRealtime()
     }
 
+    /** Back on screen. The time away is used once, so a later return without leaving again never locks by itself. */
     fun returning(context: Context) {
-        if (enabled(context) && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > AWAY_MS) lockedState.value = true
+        val away = leftAt
+        leftAt = 0L
+        if (enabled(context) && away > 0 && SystemClock.elapsedRealtime() - away > AWAY_MS) lockedState.value = true
     }
 
     /** Asks for the fingerprint, face or screen lock; unlocks when it is given. */

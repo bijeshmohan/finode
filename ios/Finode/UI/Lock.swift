@@ -11,6 +11,10 @@ final class AppLock: ObservableObject {
 
     @Published private(set) var locked: Bool
     private var leftAt: Date?
+    // One Face ID question at a time, and only one asked by itself each time finode locks: the rest come from the
+    // Unlock button.
+    private var unlocking = false
+    private var asked = false
 
     init() {
         locked = UserDefaults.standard.bool(forKey: AppLock.key)
@@ -33,14 +37,29 @@ final class AppLock: ObservableObject {
         }
     }
 
-    func leaving() { leftAt = Date() }
+    func leaving(at now: Date = Date()) { leftAt = now }
 
-    func returning() {
-        guard enabled, let leftAt, Date().timeIntervalSince(leftAt) > AppLock.away else { return }
+    /// Back on screen. The time away is used once: the Face ID sheet itself takes finode off screen and back, and
+    /// reading the same time again would lock it straight after it unlocked, and ask again, over and over.
+    func returning(at now: Date = Date()) {
+        guard let away = leftAt else { return }
+        leftAt = nil
+        guard enabled, now.timeIntervalSince(away) > AppLock.away else { return }
         locked = true
+        asked = false
+    }
+
+    /// The question finode asks by itself when the lock screen shows: once each time it locks.
+    func unlockOnce() async {
+        guard locked, !asked else { return }
+        asked = true
+        await unlock()
     }
 
     func unlock() async {
+        guard locked, !unlocking else { return }
+        unlocking = true
+        defer { unlocking = false }
         let context = LAContext()
         let given = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your books")) ?? false
         if given { locked = false }
@@ -50,6 +69,7 @@ final class AppLock: ObservableObject {
 /// finode locked: nothing of the books shows until Face ID, Touch ID or the passcode is given.
 struct LockScreen: View {
     @ObservedObject var lock: AppLock
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         VStack(spacing: 16) {
@@ -68,6 +88,10 @@ struct LockScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.ultraThinMaterial)
         .background(Tokens.bg)
-        .task { await lock.unlock() }
+        // Asked only once finode is on screen: a question started while it is still opening is cancelled by the phone.
+        .task(id: phase == .active) {
+            guard phase == .active else { return }
+            await lock.unlockOnce()
+        }
     }
 }
