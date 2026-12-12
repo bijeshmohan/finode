@@ -70,6 +70,13 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
   // While a field in it is focused the sheet shows only what is needed, so it fits above the keyboard (`typing`).
   const [typing, setTyping] = useState(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // A field's blur can start the timer just as the sheet closes: never let it set state after that.
+  useEffect(
+    () => () => {
+      clearTimeout(typingTimer.current);
+    },
+    [],
+  );
   // A press that began inside never closes the sheet, even when the sheet moves under the finger and the release lands
   // on the dimmed area; a tap on the dimmed area while typing only puts the keyboard away.
   const pressedInside = useRef(false);
