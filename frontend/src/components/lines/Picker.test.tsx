@@ -27,7 +27,7 @@ describe("Picker", () => {
     picker();
     const sheet = await screen.findByRole("dialog", { name: "Paid from" });
     expect(within(sheet).getByRole("heading", { name: "Cash" })).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: /Bank/ })).toHaveTextContent("5,000.00");
+    expect(within(sheet).getByRole("button", { name: /Bank/ })).toHaveTextContent("5,000");
   });
 
   it("search narrows the list and names the group under each", async () => {

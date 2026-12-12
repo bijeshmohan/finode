@@ -1,6 +1,7 @@
 /* ---------- Design tokens ---------- */
-/* Ledger (2026-11-21): ink on near-white paper. Whatever you can act on is plain ink (no brand colour), so green for money in
-   and red for a real negative are the only colours on a screen. Figures are set in a monospaced face so they line up. */
+/* Ledger (2026-11-21): ink on near-white paper. Whatever you can act on is plain ink (no brand colour); green is for money in
+   and red for a real negative, and the only other colours are the soft tints of category tiles (2026-12-12, --tint-*), none
+   of them that green or that red. Figures use the text face's tabular digits so they line up (2026-12-12). */
 :root {
   --bar-h: 3px; /* every progress bar: Home, Budget, Categories */
   --bg: #f4f5f2;
@@ -25,8 +26,9 @@
   --negative: #b4372b;
   --shadow: 0 1px 2px rgb(22 24 29 / 4%);
   --shadow-lg: 0 10px 30px rgb(22 24 29 / 16%);
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-figure: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* amounts that line up */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Amounts: the same face, with tabular digits (font-variant-numeric) so they line up (2026-12-12; was a monospace). */
+  --font-figure: var(--font-sans);
   --radius: 14px;
   --radius-sm: 10px; /* fields */
   --radius-button: 10px; /* buttons; chips and switchers stay fully round */
@@ -39,6 +41,23 @@
   --tile: 44px;
   --tile-icon: 24px;
   --tile-inset: calc(var(--tile) + 1rem);
+  /* Category tiles: a soft tint behind the icon, the icon in the tint's deep shade (2026-12-12). */
+  --tint-amber: #f7ebd3;
+  --tint-amber-ink: #8a5a00;
+  --tint-orange: #fbe6d9;
+  --tint-orange-ink: #a84b16;
+  --tint-rose: #f8e3ea;
+  --tint-rose-ink: #9e3a62;
+  --tint-violet: #ece5f8;
+  --tint-violet-ink: #5e43a3;
+  --tint-blue: #e1eaf7;
+  --tint-blue-ink: #2c5696;
+  --tint-cyan: #ddeff3;
+  --tint-cyan-ink: #1e6a7a;
+  --tint-olive: #eceedb;
+  --tint-olive-ink: #5b6418;
+  --tint-slate: #e9ebe6;
+  --tint-slate-ink: #565b64;
   color-scheme: light;
 }
 
@@ -66,6 +85,22 @@
     --negative: #ef8a78;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-lg: 0 10px 30px rgb(0 0 0 / 60%);
+    --tint-amber: #3a2e17;
+    --tint-amber-ink: #f0c46a;
+    --tint-orange: #3c2519;
+    --tint-orange-ink: #f5a06e;
+    --tint-rose: #38212a;
+    --tint-rose-ink: #f09aba;
+    --tint-violet: #2a2338;
+    --tint-violet-ink: #b9a3f2;
+    --tint-blue: #1c2738;
+    --tint-blue-ink: #8db4f0;
+    --tint-cyan: #172c31;
+    --tint-cyan-ink: #7fcbdd;
+    --tint-olive: #2b2d1c;
+    --tint-olive-ink: #c7cf7e;
+    --tint-slate: #25282d;
+    --tint-slate-ink: #9da2a9;
     color-scheme: dark;
   }
 }
@@ -92,5 +127,21 @@
   --negative: #ef8a78;
   --shadow: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-lg: 0 10px 30px rgb(0 0 0 / 60%);
+  --tint-amber: #3a2e17;
+  --tint-amber-ink: #f0c46a;
+  --tint-orange: #3c2519;
+  --tint-orange-ink: #f5a06e;
+  --tint-rose: #38212a;
+  --tint-rose-ink: #f09aba;
+  --tint-violet: #2a2338;
+  --tint-violet-ink: #b9a3f2;
+  --tint-blue: #1c2738;
+  --tint-blue-ink: #8db4f0;
+  --tint-cyan: #172c31;
+  --tint-cyan-ink: #7fcbdd;
+  --tint-olive: #2b2d1c;
+  --tint-olive-ink: #c7cf7e;
+  --tint-slate: #25282d;
+  --tint-slate-ink: #9da2a9;
   color-scheme: dark;
 }

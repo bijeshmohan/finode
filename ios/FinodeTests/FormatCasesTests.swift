@@ -41,10 +41,10 @@ final class FormatCasesTests: XCTestCase {
     }
 
     func testSignedMoney() {
-        XCTAssertEqual(signedMoney("1200", .indian, "INR", .incoming), "+₹1,200.00")
+        XCTAssertEqual(signedMoney("1200", .indian, "INR", .incoming), "+₹1,200")
         XCTAssertEqual(signedMoney("-1234567.5", .indian, "INR", .outgoing), "−₹12,34,567.50")
-        XCTAssertEqual(signedMoney("500", .indian, "INR", .none), "₹500.00")
-        XCTAssertEqual(signedMoney("5", .western, "USD", .incoming), "+5.00 USD")
+        XCTAssertEqual(signedMoney("500", .indian, "INR", .none), "₹500")
+        XCTAssertEqual(signedMoney("5", .western, "USD", .incoming), "+5 USD")
         XCTAssertEqual(sign(ofKind: "transfer"), Sign.none)
     }
 

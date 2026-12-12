@@ -34,7 +34,7 @@ describe("Move money", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "120");
     await userEvent.click(screen.getByRole("button", { name: /^To(?! do)/ }));
     const sheet = await screen.findByRole("dialog", { name: "To" });
-    expect(within(sheet).getByRole("button", { name: /Dining/ })).toHaveTextContent("120.00 left");
+    expect(within(sheet).getByRole("button", { name: /Dining/ })).toHaveTextContent("120 left");
     await userEvent.click(within(sheet).getByRole("button", { name: /Dining/ }));
     await userEvent.click(screen.getByRole("button", { name: "Move money" }));
     await waitFor(() => {

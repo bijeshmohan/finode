@@ -41,8 +41,8 @@ def test_tapping_a_row_opens_the_details_sheet(signed_in_page: Page, books, api:
     page.goto("/transactions")
     row(page, "Swiggy").click()
     expect(sheet(page)).to_be_visible()
-    expect(sheet(page)).to_contain_text("597.00")
-    expect(sheet(page)).not_to_contain_text("−597.00")
+    expect(sheet(page)).to_contain_text("597")
+    expect(sheet(page)).not_to_contain_text("−597")
     expect(sheet(page)).to_contain_text("Paid from")
 
 
@@ -213,7 +213,7 @@ def test_the_pill_opens_the_original_and_the_row_opens_its_own_sheet(signed_in_p
     page.goto("/transactions")
     pill = page.get_by_role("link", name=re.compile("^Related to an entry of"))
     expect(pill).to_have_count(1)
-    expect(pill).to_contain_text("4,998.00")
+    expect(pill).to_contain_text("4,998")
     pill.click()
     expect(sheet(page).get_by_role("heading", name="Amazon", exact=True)).to_be_visible()
     page.keyboard.press("Escape")

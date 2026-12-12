@@ -28,18 +28,18 @@ describe("TransactionSheet", () => {
       [PATH]: [
         200,
         details({
-          row: row({ title: "DMart", amount: "100.00" }),
+          row: row({ title: "DMart", amount: "100" }),
           to_lines: [
-            { name: "Food", amount: "70.00", posted_on: null },
-            { name: "Rent", amount: "30.00", posted_on: "2026-11-20" },
+            { name: "Food", amount: "70", posted_on: null },
+            { name: "Rent", amount: "30", posted_on: "2026-11-20" },
           ],
-          from_lines: [{ name: "Bank", amount: "100.00", posted_on: null }],
+          from_lines: [{ name: "Bank", amount: "100", posted_on: null }],
         }),
       ],
     });
     expect(await screen.findByRole("heading", { name: "DMart" })).toBeInTheDocument();
     expect(screen.getByText("Spent on")).toBeInTheDocument();
-    expect(screen.getByText("70.00")).toBeInTheDocument();
+    expect(screen.getByText("70")).toBeInTheDocument();
     expect(screen.getByText("posts 20 Nov")).toBeInTheDocument();
     expect(screen.getByText("Today · 13 Nov 2026")).toBeInTheDocument();
   });

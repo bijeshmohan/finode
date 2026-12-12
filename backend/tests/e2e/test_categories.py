@@ -86,7 +86,7 @@ def test_a_categorys_page_from_budgets_adds_a_transaction_and_comes_back(signed_
     rent = books["rent"]["id"]
     spend(api, books, books["rent"], "900")
     page.goto(f"/categories/{rent}")
-    expect(page.get_by_test_id("budget-spent")).to_have_text("900.00 spent of 0.00")
+    expect(page.get_by_test_id("budget-spent")).to_have_text("900 spent of 0")
     expect(
         page.get_by_role("navigation", name="Tab bar").get_by_role("link", name="New transaction")
     ).to_have_attribute("href", f"/transactions/new?category={rent}&back=/categories/{rent}")

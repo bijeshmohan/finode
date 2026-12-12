@@ -1,4 +1,4 @@
-// The rows of a budget: a category and what was spent of what there was to spend ("1,761.00 / 6,000.00", the spent
+// The rows of a budget: a category and what was spent of what there was to spend ("1,761 / 6,000", the spent
 // part in ink), with the bar on the row's second line; no words ("overspent", "all spent"): a row over its budget is
 // red (option A of https://claude.ai/artifact/JraLBXuJVmR6N8tw9SgiYj, the owner's choice, 2026-11-30). The bars part the
 // rows, so Budgets draws no hairline between them. How each reads is the server's (services/budget_view). A row opens

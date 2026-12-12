@@ -109,8 +109,8 @@ def test_the_accounts_hero_is_net_worth_with_what_is_held_and_owed_on_cards_unde
     hero = page.get_by_test_id("accounts-hero")
     expect(hero).to_contain_text("Net worth")
     # Checking: 5,000 less the market's 40 and Alice's 500
-    expect(hero).to_contain_text("+₹4,460.00 in your accounts · −₹300.00 on cards")
+    expect(hero).to_contain_text("+₹4,460 in your accounts · −₹300 on cards")
     worth = api.get("/reports/net-worth")["net_worth"]
-    expect(page.get_by_test_id("net-worth")).to_contain_text(f"{float(worth):,.2f}")
+    expect(page.get_by_test_id("net-worth")).to_contain_text(f"{float(worth):,.2f}".removesuffix(".00"))
     page.get_by_role("button", name="How net worth is worked out").click()
     expect(page.get_by_role("region", name="How this is worked out")).to_contain_text("People owe you")

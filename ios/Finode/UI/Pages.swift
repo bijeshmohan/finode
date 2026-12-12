@@ -177,9 +177,10 @@ struct AccountsScreen: View {
                     HStack(alignment: .lastTextBaseline, spacing: 0) {
                         let symbol = withCurrency("", books.currency)
                         Text(sign(of: v.netWorth).rawValue + (symbol.hasPrefix(" ") ? "" : symbol))
-                            .font(.figure(22)).foregroundStyle(Tokens.muted)
+                            .font(.figure(28)).foregroundStyle(Tokens.muted)
                         Text(formatMoney(v.netWorth, books.grouping).replacingOccurrences(of: minus, with: ""))
-                            .font(.figure(36)).foregroundStyle(Tokens.text).lineLimit(1).minimumScaleFactor(0.6)
+                            .font(.figure(46, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
+                            .lineLimit(1).minimumScaleFactor(0.55)
                     }
                     Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
                 }

@@ -26,18 +26,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,7 +68,23 @@ fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
 /** A big figure in the hero. */
 @Composable
 fun HeroFigure(text: String, color: Color = LocalTokens.current.text) {
-    Text(text, color = color, fontFamily = FigureFont, fontSize = 38.sp, maxLines = 1)
+    // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
+    val lead = text.takeWhile { !it.isDigit() }
+    val muted = LocalTokens.current.muted
+    val figure = buildAnnotatedString {
+        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
+        append(text.drop(lead.length))
+    }
+    Text(
+        figure,
+        color = color,
+        fontFamily = FigureFont,
+        fontSize = 46.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.6).sp,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 46.sp),
+    )
 }
 
 /** The month (or other) pill at the top right of a hero. */
@@ -82,24 +100,15 @@ fun Pill(text: String) {
     )
 }
 
-// The expressive shapes a row's icon sits in; which one is fixed by the icon's name, so a category keeps its shape.
-private val tileShapes = listOf(
-    MaterialShapes.Cookie9Sided,
-    MaterialShapes.Clover4Leaf,
-    MaterialShapes.Sunny,
-    MaterialShapes.Flower,
-    MaterialShapes.Puffy,
-)
-
-@Composable
-private fun tileShape(name: String): Shape = tileShapes[Math.floorMod(name.hashCode(), tileShapes.size)].toShape()
-
-/** An icon in its expressive shape. */
+/** An icon in its tile: one round shape everywhere, filled with the icon's soft tint and the icon in the tint's deep
+ * shade (the owner's choice, 2026-12-12; the same tints as the web and iOS). */
 @Composable
 fun IconTile(name: String, size: Dp = 40.dp) {
     val t = LocalTokens.current
-    Box(Modifier.size(size).clip(tileShape(name)).background(t.containerHigh), contentAlignment = Alignment.Center) {
-        FinIcon(name, size = size / 2)
+    IconBook.load(LocalContext.current)
+    val (ground, ink) = t.tints[IconBook.tint(name)] ?: t.tints.getValue("slate")
+    Box(Modifier.size(size).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
+        FinIcon(name, size = size / 2, tint = ink)
     }
 }
 

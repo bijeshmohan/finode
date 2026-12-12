@@ -6,15 +6,15 @@ import org.junit.Test
 class SignedMoneyTest {
     @Test
     fun signGoesBeforeTheCurrency() {
-        assertEquals("+₹1,200.00", signedMoney("1200", Grouping.INDIAN, "INR", Sign.IN))
+        assertEquals("+₹1,200", signedMoney("1200", Grouping.INDIAN, "INR", Sign.IN))
         assertEquals("−₹12,34,567.50", signedMoney("1234567.5", Grouping.INDIAN, "INR", Sign.OUT))
-        assertEquals("₹500.00", signedMoney("500", Grouping.INDIAN, "INR", Sign.NONE))
-        assertEquals("+5.00 USD", signedMoney("5", Grouping.WESTERN, "USD", Sign.IN))
+        assertEquals("₹500", signedMoney("500", Grouping.INDIAN, "INR", Sign.NONE))
+        assertEquals("+5 USD", signedMoney("5", Grouping.WESTERN, "USD", Sign.IN))
     }
 
     @Test
     fun aNegativeValueShowsItsSizeAndTheGivenSign() {
-        assertEquals("−₹500.00", signedMoney("-500", Grouping.INDIAN, "INR", Sign.OUT))
+        assertEquals("−₹500", signedMoney("-500", Grouping.INDIAN, "INR", Sign.OUT))
     }
 
     @Test

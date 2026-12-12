@@ -16,8 +16,8 @@ const READY = {
   skipped_empty: 1,
   date_from: "2026-01-05",
   date_to: "2026-03-31",
-  assets: "4000.00",
-  liabilities: "-200.00",
+  assets: "4000",
+  liabilities: "-200",
 };
 const RESTORABLE = {
   errors: [],
@@ -129,7 +129,7 @@ describe("Your data", () => {
     if (!box) throw new Error("no preview");
     expect(within(box).getByText("12 transactions, 5 Jan 2026 to 31 Mar 2026")).toBeInTheDocument();
     expect(within(box).getByText("1 new account, 1 existing reused, 1 new category")).toBeInTheDocument();
-    expect(within(box).getByText("Assets 4,000.00 · Liabilities −200.00")).toBeInTheDocument();
+    expect(within(box).getByText("Assets 4,000 · Liabilities −200")).toBeInTheDocument();
     expect(within(box).getByText("1 zero-amount transaction skipped")).toBeInTheDocument();
     expect(within(box).getByText("2 entries had no payee")).toBeInTheDocument();
     const [first] = calls(fetch, "/api/import");

@@ -4,13 +4,20 @@ import SwiftUI
 // app and this one draw a category with the same mark. The app's own controls use SF Symbols, as iOS apps do.
 
 enum IconBook {
-    private static let book: (paths: [String: String], types: [String: String]) = {
+    private static let book: (paths: [String: String], types: [String: String], tints: [String: String]) = {
         guard let url = Bundle.main.url(forResource: "category-icons", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return ([:], [:]) }
-        return ((json["paths"] as? [String: String]) ?? [:], (json["types"] as? [String: String]) ?? [:])
+        else { return ([:], [:], [:]) }
+        return ((json["paths"] as? [String: String]) ?? [:], (json["types"] as? [String: String]) ?? [:],
+                (json["tints"] as? [String: String]) ?? [:])
     }()
+
+    /// The soft tint an icon's tile takes (category-icons.json's `tints`, as on the web): slate for system marks and
+    /// anything the set does not know.
+    static func tint(_ name: String) -> String {
+        book.tints[name] ?? book.types[name].flatMap { book.tints[$0] } ?? "slate"
+    }
 
     /// The icons a new category can take, in their groups ("Food and home": shopping-cart, utensils…).
     static let groups: [(name: String, icons: [String])] = {
@@ -55,15 +62,17 @@ struct FinIcon: View {
     }
 }
 
-/// An icon in its tile: a continuous rounded square, as the design draws them.
+/// An icon in its tile: a circle in the icon's soft tint, the icon in the tint's deep shade (the owner's choice,
+/// 2026-12-12; the same shape and tints on the web and Android).
 struct IconTile: View {
     let name: String
     var size: CGFloat = 40
 
     var body: some View {
-        FinIcon(name: name, size: size / 2)
+        let (ground, ink) = Tokens.tints[IconBook.tint(name)] ?? (Tokens.surface2, Tokens.muted)
+        FinIcon(name: name, size: size / 2, color: ink)
             .frame(width: size, height: size)
-            .background(Tokens.surface2, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .background(ground, in: Circle())
     }
 }
 

@@ -16,15 +16,15 @@ function home(overrides: Partial<HomeView> = {}): HomeView {
     has_recorded: true,
     glance: {
       has_budget: true,
-      left: "400.00",
-      spent: "600.00",
-      assigned: "1000.00",
-      carried: "0.00",
-      of: "1000.00",
+      left: "400",
+      spent: "600",
+      assigned: "1000",
+      carried: "0",
+      of: "1000",
       percent: 60,
       pace: 43,
     },
-    spent: "600.00",
+    spent: "600",
     steps: null,
     steps_done: 3,
     steps_total: 3,
@@ -85,8 +85,8 @@ describe("Home", () => {
             has_budget: true,
             left: "-50.50",
             spent: "150.50",
-            assigned: "100.00",
-            carried: "0.00",
+            assigned: "100",
+            carried: "0",
             of: "150.50",
             percent: 100,
             pace: 43,
@@ -116,7 +116,7 @@ describe("Home", () => {
     renderApp("/", { ...SIGNED_IN, ...INR, "/api/views/home": [200, home()] });
     expect(await screen.findByText("Left to spend")).toBeInTheDocument();
     expect(screen.getByTestId("glance-figure").className).not.toMatch(/over/);
-    expect(screen.getByText("Spent so far 600.00 of 1,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Spent so far 600 of 1,000")).toBeInTheDocument();
   });
 
   it("the info button shows how left to spend is worked out", async () => {
@@ -125,7 +125,7 @@ describe("Home", () => {
     const panel = screen.getByRole("region", { name: "How this is worked out" });
     expect(within(panel).getByText("Assigned in November")).toBeInTheDocument();
     expect(within(panel).getByText("Left to spend")).toBeInTheDocument();
-    expect(await within(panel).findByText("₹400.00")).toBeInTheDocument();
+    expect(await within(panel).findByText("₹400")).toBeInTheDocument();
   });
 
   it("without a budget, it says what was spent and how to plan", async () => {

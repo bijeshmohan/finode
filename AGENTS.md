@@ -84,7 +84,7 @@ Python commands run in `backend/` (`cd backend`), npm commands in `frontend/`; `
 
 Back at the owner's request (2026-12-02, `docs/developer/budget-boundary.md`): net worth at what was paid (step 5), investment and loan accounts outside the budget, and type accounts as fixed parents. Market values, groups of one's own, sub-accounts a person makes and groups of categories stay removed.
 
-History, undo and Recently deleted · savings goals · budget targets and notes · the period lock · the Advanced switch · Build and Earn on the budget · search box and "Recently used" on Accounts · charts and colours on Categories · quick amounts on the Add screen · pre-filled accounts or categories (payee chips fill only the name) · ordering single accounts / Move up/down · per-person depth limits · multiple currencies, prices and conversions · groups of one's own · sub-accounts a person makes · groups of categories (subcategories, a group's own budget and screen). Details: `reference/removed.md` and the reference pages.
+History, undo and Recently deleted · savings goals · budget targets and notes · the period lock · the Advanced switch · Build and Earn on the budget · search box and "Recently used" on Accounts · charts on Categories (soft tints behind category icons are back, the owner's choice, 2026-12-12) · quick amounts on the Add screen · pre-filled accounts or categories (payee chips fill only the name) · ordering single accounts / Move up/down · per-person depth limits · multiple currencies, prices and conversions · groups of one's own · sub-accounts a person makes · groups of categories (subcategories, a group's own budget and screen). Details: `reference/removed.md` and the reference pages.
 
 ## Testing
 

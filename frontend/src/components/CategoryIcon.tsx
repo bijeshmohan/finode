@@ -6,6 +6,13 @@ import set from "./category-icons.json";
 import styles from "./CategoryIcon.module.css";
 
 const paths: Record<string, string> = set.paths;
+const tints: Record<string, string> = set.tints;
+
+/** The soft tint an icon's tile takes (category-icons.json's `tints`; the phones read the same file): slate for the
+ * system marks and for a name this build does not know. */
+export function iconTint(name: string): string {
+  return tints[name] ?? "slate";
+}
 
 /** Each account type's icon, for the one screen that shows a type without a view naming it (Settings' order of
  * types); the server's copy is services/account_types.TYPE_ICONS, held equal by a test. */
@@ -41,11 +48,14 @@ export function CategoryIcon({ name, size = 20 }: { name: string; size?: 14 | 16
   );
 }
 
-/** A rounded square a list row leads with: 44px (--tile), centred on the row's text (the owner's choice, 2026-11-29: option A
- * of https://claude.ai/artifact/XKCsATyEgYMPap7giequBM). `dashed` for the line that adds one more. */
-export function IconTile({ children, dashed = false }: { children: ReactNode; dashed?: boolean }) {
+/** The circle a list row leads with: 44px (--tile), centred on the row's text (2026-11-29, option A of
+ * https://claude.ai/artifact/XKCsATyEgYMPap7giequBM; round and tinted since 2026-12-12). `dashed` for the line that adds one
+ * more. */
+export function IconTile({ children, dashed = false, tint }: { children: ReactNode; dashed?: boolean; tint?: string }) {
+  const tinted = tint === undefined ? undefined : (styles as Readonly<Record<string, string | undefined>>)[tint];
+  const classes = [styles.tile, dashed ? styles.dashed : tinted].filter(Boolean).join(" ");
   return (
-    <span className={dashed ? `${styles.tile} ${styles.dashed}` : styles.tile} data-icon-tile="">
+    <span className={classes} data-icon-tile="" data-tint={dashed ? undefined : (tint ?? "slate")}>
       {children}
     </span>
   );
@@ -54,7 +64,7 @@ export function IconTile({ children, dashed = false }: { children: ReactNode; da
 /** A category's icon in its tile, so every list draws it the same way (Home, Transactions, Categories, Budgets). */
 export function CategoryIconTile({ name }: { name: string }) {
   return (
-    <IconTile>
+    <IconTile tint={iconTint(name)}>
       <CategoryIcon name={name} size={24} />
     </IconTile>
   );

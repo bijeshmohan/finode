@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalTextApi::class)
 
 package app.finode.ui
 
@@ -14,14 +14,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import app.finode.R
 
 // Material 3 Expressive in the ledger look (frontend/src/styles/tokens.css, the owner's choice): ink is the primary
 // colour, the surfaces are tonal containers of the paper, green only for money in, red only for a real negative, and
-// figures in a monospaced face so they line up. The design: /mnt/project-files/mobile-apps/design (Android canvas).
+// figures with tabular digits so they line up, and category tiles in soft tints. The design: /mnt/project-files/mobile-apps/design (Android canvas).
 
 @Immutable
 data class Tokens(
@@ -40,6 +44,33 @@ data class Tokens(
     val positive: Color,
     val negative: Color,
     val danger: Color,
+    /** Category tiles: the soft tint and the icon's deep shade, by hue (category-icons.json `tints`; 2026-12-12). */
+    val tints: Map<String, Pair<Color, Color>>,
+)
+
+private fun hex(v: Long) = Color(0xFF000000 or v)
+
+// The same eight tints as the web's tokens.css: (tint, ink), light then dark. None is the green of money in or the red
+// of a real negative.
+private val LightTints = mapOf(
+    "amber" to (hex(0xF7EBD3) to hex(0x8A5A00)),
+    "orange" to (hex(0xFBE6D9) to hex(0xA84B16)),
+    "rose" to (hex(0xF8E3EA) to hex(0x9E3A62)),
+    "violet" to (hex(0xECE5F8) to hex(0x5E43A3)),
+    "blue" to (hex(0xE1EAF7) to hex(0x2C5696)),
+    "cyan" to (hex(0xDDEFF3) to hex(0x1E6A7A)),
+    "olive" to (hex(0xECEEDB) to hex(0x5B6418)),
+    "slate" to (hex(0xE9EBE6) to hex(0x565B64)),
+)
+private val DarkTints = mapOf(
+    "amber" to (hex(0x3A2E17) to hex(0xF0C46A)),
+    "orange" to (hex(0x3C2519) to hex(0xF5A06E)),
+    "rose" to (hex(0x38212A) to hex(0xF09ABA)),
+    "violet" to (hex(0x2A2338) to hex(0xB9A3F2)),
+    "blue" to (hex(0x1C2738) to hex(0x8DB4F0)),
+    "cyan" to (hex(0x172C31) to hex(0x7FCBDD)),
+    "olive" to (hex(0x2B2D1C) to hex(0xC7CF7E)),
+    "slate" to (hex(0x25282D) to hex(0x9DA2A9)),
 )
 
 private val Light = Tokens(
@@ -58,6 +89,7 @@ private val Light = Tokens(
     positive = Color(0xFF1B7A4B),
     negative = Color(0xFFB4372B),
     danger = Color(0xFFB4372B),
+    tints = LightTints,
 )
 
 private val Dark = Tokens(
@@ -76,22 +108,43 @@ private val Dark = Tokens(
     positive = Color(0xFF5BC48A),
     negative = Color(0xFFF08A7E),
     danger = Color(0xFFF08A7E),
+    tints = DarkTints,
 )
 
 val LocalTokens = staticCompositionLocalOf { Light }
 
-/** Amounts that line up. */
-val FigureFont = FontFamily.Monospace
+/** Google Sans Flex (OFL, bundled: res/font, cut to weight 400-700, Latin and the rupee sign), the face of Material 3
+ * Expressive, for words and figures alike (the owner's choice, 2026-12-12, in place of a monospace for figures). */
+private fun weight(w: Int) = Font(
+    R.font.google_sans_flex,
+    weight = FontWeight(w),
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+val AppFont = FontFamily(weight(400), weight(500), weight(600), weight(700))
 
-// Expressive type: bigger, heavier headlines; body text as Material has it.
+/** Amounts: the same face; every style below takes tabular digits ("tnum"), so figures still line up. */
+val FigureFont = AppFont
+
+private fun TextStyle.app() = copy(fontFamily = AppFont, fontFeatureSettings = "tnum")
+
+// Expressive type: bigger, heavier headlines; body text as Material has it; all of it in the app's face with tabular digits.
 private val Type = Typography().let { base ->
-    base.copy(
-        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-        headlineLarge = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    Typography(
+        displayLarge = base.displayLarge.app(),
+        displayMedium = base.displayMedium.app(),
+        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.SemiBold).app(),
+        headlineLarge = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp).app(),
+        headlineMedium = base.headlineMedium.app(),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold).app(),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold).app(),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold).app(),
+        titleSmall = base.titleSmall.app(),
+        bodyLarge = base.bodyLarge.app(),
+        bodyMedium = base.bodyMedium.app(),
+        bodySmall = base.bodySmall.app(),
+        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold).app(),
+        labelMedium = base.labelMedium.app(),
+        labelSmall = base.labelSmall.app(),
     )
 }
 

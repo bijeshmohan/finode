@@ -57,7 +57,7 @@ def test_a_split_rule_from_the_form(signed_in_page: Page, api: Api, books):
     pick(page, "Spent on", 0, "Rent")
     tune(page, "Spent on", 0, "700")
     expect(rows(page, "Spent on")).to_have_count(2)
-    expect(rows(page, "Spent on").nth(1)).to_contain_text("300.00 left")
+    expect(rows(page, "Spent on").nth(1)).to_contain_text("300 left")
     pick(page, "Spent on", 1, "Groceries")
     page.get_by_placeholder("Payee or Merchant?").fill("Landlord")
     save(page)

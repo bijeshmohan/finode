@@ -55,7 +55,7 @@ def test_lend_from_a_persons_page(signed_in_page: Page, api: Api, books):
     page.get_by_role("button", name="Save", exact=True).click()
     page.wait_for_url(f"**/people/{who['id']}")
     expect(page.get_by_text("Alice owes you")).to_be_visible()
-    expect(figure(page)).to_contain_text("500.00")
+    expect(figure(page)).to_contain_text("500")
     checking = next(a for a in api.get("/accounts/") if a["name"] == "Checking")
     assert float(checking["balance"]) == 4500
 
@@ -71,14 +71,14 @@ def test_settle_opens_the_add_screen_with_what_is_owed(signed_in_page: Page, api
     expect(side(page, "From")).to_contain_text("Alice")  # they pay you back
     expect(note(page)).to_have_text("Alice pays back in full.")
     page.get_by_label("Amount", exact=True).fill("200")
-    expect(note(page)).to_have_text("Alice pays back 200.00 of the 500.00 owed to you.")
+    expect(note(page)).to_have_text("Alice pays back 200 of the 500 owed to you.")
     page.get_by_label("Amount", exact=True).fill("800")
-    expect(note(page)).to_contain_text("The other 300.00 is borrowed")
+    expect(note(page)).to_contain_text("The other 300 is borrowed")
     choose(page, "To", "Checking")
     page.get_by_role("button", name="Save", exact=True).click()
     page.wait_for_url(f"**/people/{who['id']}")
     expect(page.get_by_text("You owe Alice")).to_be_visible()
-    expect(figure(page)).to_contain_text("300.00")
+    expect(figure(page)).to_contain_text("300")
 
 
 def test_lending_from_the_add_screen_with_a_transfer(signed_in_page: Page, api: Api, books):
@@ -124,13 +124,13 @@ def test_reversing_an_entry_asks_first(signed_in_page: Page, api: Api, books):
     who = alice_of(api)
     lend(api, books, who)
     page.goto(f"/people/{who['id']}")
-    expect(figure(page)).to_contain_text("500.00")
+    expect(figure(page)).to_contain_text("500")
     page.locator("main").get_by_role("button", name=re.compile("^Loan")).first.click()
     sheet = page.get_by_role("dialog", name="Loan")
     expect(sheet).to_be_visible()
     page.once("dialog", lambda dialog: dialog.dismiss())
     sheet.get_by_role("button", name="Reverse").click()
-    expect(figure(page)).to_contain_text("500.00")  # declined: still there
+    expect(figure(page)).to_contain_text("500")  # declined: still there
     page.once("dialog", lambda dialog: dialog.accept())
     sheet.get_by_role("button", name="Reverse").click()
     expect(sheet).to_have_count(0)
@@ -248,7 +248,7 @@ def test_a_new_person_can_start_with_an_opening_balance(signed_in_page: Page, ap
     page.get_by_role("button", name="Add person").click()
     page.wait_for_url(re.compile(r"/people/[0-9a-f-]{36}$"))
     expect(page.get_by_text("Alice owes you")).to_be_visible()
-    expect(figure(page)).to_contain_text("4,000.00")
+    expect(figure(page)).to_contain_text("4,000")
     expect(page.locator("main")).to_contain_text("Opening balance")
     page.get_by_label("More actions").click()
     page.get_by_role("link", name="Add an opening balance").click()
@@ -256,7 +256,7 @@ def test_a_new_person_can_start_with_an_opening_balance(signed_in_page: Page, ap
     page.get_by_label("Amount").fill("1000")
     page.get_by_role("button", name="Add opening balance").click()
     page.wait_for_url(re.compile(r"/people/[0-9a-f-]{36}$"))
-    expect(figure(page)).to_contain_text("3,000.00")
+    expect(figure(page)).to_contain_text("3,000")
     assert float(next(a for a in api.get("/accounts/") if a["name"] == "Checking")["balance"]) == 5000
 
 
@@ -285,7 +285,7 @@ def test_an_opening_balance_can_be_edited_from_its_sheet(signed_in_page: Page, a
     page.get_by_label("Amount").fill("2500")
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(f"**/people/{who['id']}")
-    expect(figure(page)).to_contain_text("2,500.00")
+    expect(figure(page)).to_contain_text("2,500")
 
 
 def test_removing_someone_never_dealt_with_deletes_them_and_back_does_not_return(signed_in_page: Page, api: Api, books):

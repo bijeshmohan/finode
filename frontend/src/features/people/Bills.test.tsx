@@ -27,10 +27,10 @@ function bill(over: Partial<ProposalRead> = {}): ProposalRead {
     contact_name: "Alice",
     description: "Dinner",
     date: "2026-11-12",
-    total_amount: "1200.00",
-    share: "600.00",
-    paid: "0.00",
-    owed: "600.00",
+    total_amount: "1200",
+    share: "600",
+    paid: "0",
+    owed: "600",
     ...over,
   };
 }
@@ -39,7 +39,7 @@ function form(over: Partial<ProposalRead> = {}): ProposalFormView {
   return {
     proposal: bill(over),
     categories: [{ title: "Expenses", options: [{ id: FOOD, label: "Food", budget: false, balance: null }] }],
-    accounts: [{ title: "Cash", options: [{ id: SBI, label: "SBI", budget: true, balance: "3000.00" }] }],
+    accounts: [{ title: "Cash", options: [{ id: SBI, label: "SBI", budget: true, balance: "3000" }] }],
   };
 }
 
@@ -58,7 +58,7 @@ describe("a bill shared with you", () => {
     const { fetch } = openForm(form(), { "/api/proposals/accept": [200, { transaction_id: BILL }] });
     expect(await screen.findByRole("heading", { level: 1, name: "Dinner" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toHaveTextContent(
-      "Ann shared a bill of 1,200.00 with you. Your share is 600.00. You'll owe Alice 600.00.",
+      "Ann shared a bill of 1,200 with you. Your share is 600. You'll owe Alice 600.",
     );
     expect(screen.queryByRole("button", { name: /Paid from/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Accept" }));
@@ -77,12 +77,12 @@ describe("a bill shared with you", () => {
   });
 
   it("asks which account you paid your part from", async () => {
-    const { fetch } = openForm(form({ paid: "800.00", owed: "-200.00" }), {
+    const { fetch } = openForm(form({ paid: "800", owed: "-200" }), {
       "/api/proposals/accept": [200, { transaction_id: BILL }],
     });
     await screen.findByRole("heading", { level: 1, name: "Dinner" });
     expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toHaveTextContent(
-      "Your share is 600.00 and you paid 800.00 of it. Alice will owe you 200.00.",
+      "Your share is 600 and you paid 800 of it. Alice will owe you 200.",
     );
     await userEvent.click(screen.getByRole("button", { name: "Category: Choose…" }));
     await userEvent.click(await screen.findByRole("button", { name: /Food/ }));
@@ -156,7 +156,7 @@ describe("sending a bill", () => {
               title: "Dinner",
               date: "2026-11-12",
               sub: null,
-              amount: "600.00",
+              amount: "600",
               income: false,
               outside: false,
             },

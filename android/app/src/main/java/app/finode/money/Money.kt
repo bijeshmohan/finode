@@ -50,8 +50,10 @@ fun formatMoney(value: String, grouping: Grouping): String {
     val whole = body.substringBefore(".")
     val fraction = body.substringAfter(".", "")
     val digits = whole.replace(Regex("^0+(?=\\d)"), "").ifEmpty { "0" }
-    val decimals = fraction.trimEnd('0').padEnd(2, '0')
-    return (if (negative) MINUS else "") + groupDigits(digits, grouping) + "." + decimals
+    // Decimals only when the amount has a fraction, then at least two (the owner's choice, 2026-12-12).
+    val trimmed = fraction.trimEnd('0')
+    val decimals = if (trimmed.isEmpty()) "" else "." + trimmed.padEnd(2, '0')
+    return (if (negative) MINUS else "") + groupDigits(digits, grouping) + decimals
 }
 
 /** The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after. */

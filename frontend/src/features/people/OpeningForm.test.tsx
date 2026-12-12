@@ -97,7 +97,7 @@ describe("an opening balance", () => {
     });
     expect(
       await screen.findByText(
-        "100.00 of this has been paid back. The amount can't go below that, and who owes whom can't change.",
+        "100 of this has been paid back. The amount can't go below that, and who owes whom can't change.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();

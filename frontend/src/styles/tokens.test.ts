@@ -83,6 +83,30 @@ describe("tokens.css", () => {
     expect(ratio(light.get("muted"), light.get("surface-2")), "also on a grey chip").toBeGreaterThanOrEqual(4.5);
     expect(ratio(light.get("faint"), light.get("bg")), "placeholders and glyphs").toBeGreaterThanOrEqual(3.5);
   });
+
+  it("gives every category tint a readable icon (4.5 : 1) in both themes, and every tint the category icons name", () => {
+    const icons = JSON.parse(readFileSync("src/components/category-icons.json", "utf8")) as {
+      tints: Record<string, string>;
+    };
+    const hues = new Set(Object.values(icons.tints));
+    expect(hues.size).toBe(8);
+    for (const hue of hues) {
+      for (const [name, theme] of [
+        ["light", light],
+        ["dark", chosenDark],
+      ] as const) {
+        expect(ratio(theme.get(`tint-${hue}-ink`), theme.get(`tint-${hue}`)), `${name}: ${hue}`).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+    }
+  });
+
+  it("keeps the tints off the colours that mean something: money in and a real negative", () => {
+    for (const [key, value] of light) {
+      if (key.startsWith("tint-")) expect([light.get("positive"), light.get("negative")], key).not.toContain(value);
+    }
+  });
 });
 
 describe("the style sheets", () => {

@@ -41,22 +41,22 @@ describe("a person's page", () => {
     expect(screen.getAllByRole("link", { name: "People" }).map((l) => l.getAttribute("href"))).toContain("/people");
     expect(screen.getByText("99 · alice@example.com")).toBeInTheDocument();
     expect(screen.getByText("Alice owes you")).toBeInTheDocument();
-    expect(screen.getByTestId("person-figure")).toHaveTextContent("₹400.00");
+    expect(screen.getByTestId("person-figure")).toHaveTextContent("₹400");
   });
 
   it("reads you owe them, and all settled up", async () => {
-    open(person({ net: "-150.00", receivable: "0.00", payable: "150.00" }));
+    open(person({ net: "-150", receivable: "0", payable: "150" }));
     expect(await screen.findByText("You owe Alice")).toBeInTheDocument();
-    expect(screen.getByTestId("person-figure")).toHaveTextContent("₹150.00");
+    expect(screen.getByTestId("person-figure")).toHaveTextContent("₹150");
   });
 
   it("says what is owed on each side when part of it is outside the budget, and settles each apart", async () => {
     open(
       person({
-        net: "50400.00",
-        receivable_outside: "50000.00",
-        inside_net: "400.00",
-        outside_net: "50000.00",
+        net: "50400",
+        receivable_outside: "50000",
+        inside_net: "400",
+        outside_net: "50000",
         open: [
           {
             transaction_id: ids.loan,
@@ -64,8 +64,8 @@ describe("a person's page", () => {
             date: "2026-11-02",
             who: null,
             settled: null,
-            original: "50000.00",
-            outstanding: "50000.00",
+            original: "50000",
+            outstanding: "50000",
             receivable: true,
             outside: true,
           },
@@ -73,7 +73,7 @@ describe("a person's page", () => {
       }),
     );
     expect(await screen.findByTestId("person-sides")).toHaveTextContent(
-      "Owes you 400.00 inside the budget · Owes you 50,000.00 outside the budget",
+      "Owes you 400 inside the budget · Owes you 50,000 outside the budget",
     );
     expect(screen.getByRole("button", { name: /Loan.*outside the budget/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Settle outside" }).getAttribute("href")).toContain("outside=1");
@@ -84,7 +84,7 @@ describe("a person's page", () => {
   });
 
   it("all settled up", async () => {
-    open(person({ net: "0.00", receivable: "0.00", payable: "0.00", open: [] }));
+    open(person({ net: "0", receivable: "0", payable: "0", open: [] }));
     expect(await screen.findByText("All settled up")).toBeInTheDocument();
   });
 
@@ -110,7 +110,7 @@ describe("a person's page", () => {
   });
 
   it("an archived person has no short-hands, and is restored from the menu", async () => {
-    const { fetch } = open(person({ archived: true, net: "0.00", receivable: "0.00", payable: "0.00", open: [] }), {
+    const { fetch } = open(person({ archived: true, net: "0", receivable: "0", payable: "0", open: [] }), {
       [`/api/contacts/${ids.alice}/restore`]: [200, {}],
     });
     expect(await screen.findByText("archived")).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe("a person's page", () => {
   });
 
   it("archives someone nothing is owed with", async () => {
-    const { fetch } = open(person({ net: "0.00", receivable: "0.00", payable: "0.00", open: [] }), {
+    const { fetch } = open(person({ net: "0", receivable: "0", payable: "0", open: [] }), {
       [`/api/contacts/${ids.alice}/archive`]: [200, {}],
     });
     await menu();
@@ -184,20 +184,20 @@ describe("a person's page", () => {
 
   it("a removal refused shows the server's words", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    open(person(), { [`/api/contacts/${ids.alice}`]: [400, { detail: "Alice still owes you 400.00!" }] });
+    open(person(), { [`/api/contacts/${ids.alice}`]: [400, { detail: "Alice still owes you 400!" }] });
     await menu();
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Alice still owes you 400.00!");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Alice still owes you 400!");
   });
 
   it("lists what is open and what was done, each with its line", async () => {
     open();
     const open_ = await tileAfter("Open");
-    expect(within(open_).getByRole("button", { name: /Loan/ })).toHaveTextContent("Mon, 2 Nov · 100.00 of 500.00 paid");
-    expect(within(open_).getByText("400.00")).toHaveClass(/income/);
+    expect(within(open_).getByRole("button", { name: /Loan/ })).toHaveTextContent("Mon, 2 Nov · 100 of 500 paid");
+    expect(within(open_).getByText("400")).toHaveClass(/income/);
     const activity = await tileAfter("Activity");
     expect(within(activity).getByRole("button", { name: /Paid back/ })).toHaveTextContent("Thu, 5 Nov");
-    expect(within(activity).getByText("100.00")).toHaveClass(/income/);
+    expect(within(activity).getByText("100")).toHaveClass(/income/);
     expect(within(activity).getByRole("button", { name: /Loan/ })).toHaveTextContent("Mon, 2 Nov · Rent help");
   });
 
@@ -211,8 +211,8 @@ describe("a person's page", () => {
             date: "2026-11-02",
             who: "they owe you",
             settled: null,
-            original: "500.00",
-            outstanding: "500.00",
+            original: "500",
+            outstanding: "500",
             receivable: true,
             outside: false,
           },
@@ -240,7 +240,7 @@ describe("an entry's sheet", () => {
       [`/api/contacts/${ids.alice}/entries/${ids.loan}/reverse`]: [204, null],
     });
     expect(within(dialog).getByText("Mon, 2 Nov · Alice")).toBeInTheDocument();
-    expect(within(dialog).getByText("500.00")).toBeInTheDocument();
+    expect(within(dialog).getByText("500")).toBeInTheDocument();
     expect(within(dialog).getByText("Rent help")).toBeInTheDocument();
     expect(
       within(dialog).getByText(

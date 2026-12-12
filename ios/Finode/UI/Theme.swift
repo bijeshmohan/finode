@@ -3,7 +3,7 @@ import UIKit
 
 // The ledger look (frontend/src/styles/tokens.css, the owner's choice) under Liquid Glass (the iOS design the owner
 // approved, 2026-12-07): ink on near-white paper, controls on glass floating over the content, green only for money in,
-// red only for a real negative, figures in a monospaced face so they line up.
+// red only for a real negative, figures with tabular digits so they line up, category tiles in soft tints.
 
 private func token(_ light: UInt32, _ dark: UInt32) -> Color {
     func ui(_ hex: UInt32) -> UIColor {
@@ -24,11 +24,27 @@ enum Tokens {
     static let positive = token(0x1B7A4B, 0x5BC48A)
     static let negative = token(0xB4372B, 0xF08A7E)
     static let danger = token(0xB4372B, 0xF08A7E)
+
+    /// Category tiles: (tint, ink) by hue, the same eight as the web's tokens.css (2026-12-12). None is the green of
+    /// money in or the red of a real negative.
+    static let tints: [String: (Color, Color)] = [
+        "amber": (token(0xF7EBD3, 0x3A2E17), token(0x8A5A00, 0xF0C46A)),
+        "orange": (token(0xFBE6D9, 0x3C2519), token(0xA84B16, 0xF5A06E)),
+        "rose": (token(0xF8E3EA, 0x38212A), token(0x9E3A62, 0xF09ABA)),
+        "violet": (token(0xECE5F8, 0x2A2338), token(0x5E43A3, 0xB9A3F2)),
+        "blue": (token(0xE1EAF7, 0x1C2738), token(0x2C5696, 0x8DB4F0)),
+        "cyan": (token(0xDDEFF3, 0x172C31), token(0x1E6A7A, 0x7FCBDD)),
+        "olive": (token(0xECEEDB, 0x2B2D1C), token(0x5B6418, 0xC7CF7E)),
+        "slate": (token(0xE9EBE6, 0x25282D), token(0x565B64, 0x9DA2A9)),
+    ]
 }
 
 extension Font {
-    /// Amounts that line up.
-    static func figure(_ size: CGFloat) -> Font { .system(size: size, design: .monospaced) }
+    /// Amounts: SF Pro with monospaced (tabular) digits, so they line up without a typewriter face (the owner's choice,
+    /// 2026-12-12, in place of SF Mono).
+    static func figure(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
+        .system(size: size, weight: weight).monospacedDigit()
+    }
 }
 
 /// Who is signed in and how they write money and days: the server's today, the person's one currency.
@@ -54,7 +70,16 @@ struct HeroFigure: View {
     let text: String
     var color: Color = Tokens.text
     var body: some View {
-        Text(text).font(.figure(36)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+        // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
+        let lead = String(text.prefix { !$0.isNumber })
+        let digits = String(text.dropFirst(lead.count))
+        Text("\(Text(lead).font(.figure(28, weight: .medium)).foregroundStyle(Tokens.muted))\(Text(digits))")
+            .font(.figure(46, weight: .semibold))
+            .tracking(-1)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .accessibilityLabel(text)
     }
 }
 

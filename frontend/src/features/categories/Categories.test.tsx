@@ -145,8 +145,8 @@ describe("a category's page", () => {
   it("a spending category shows what is left, its bar and what was spent of what there was", async () => {
     renderApp(`/categories/${ids.food}`, { ...SIGNED_IN, ...INR, [path]: [200, category()] });
     expect(await screen.findByText("Left in November")).toBeInTheDocument();
-    expect(screen.getByText(figureText("₹150.00"))).toBeInTheDocument();
-    expect(screen.getByTestId("budget-spent")).toHaveTextContent("350.00 spent of 500.00");
+    expect(screen.getByText(figureText("₹150"))).toBeInTheDocument();
+    expect(screen.getByTestId("budget-spent")).toHaveTextContent("350 spent of 500");
     expect(screen.getByTestId("budget-bar").querySelector("i")).toHaveStyle({ width: "70%" });
     expect(screen.getByLabelText("Assigned in November")).toHaveValue("500.00");
   });

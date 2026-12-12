@@ -52,3 +52,11 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
 
 The money rules (account types, the budget's edge, categories) are the server's: the app shows what the views say and
 the server refuses anything else.
+
+## Type
+
+Words and figures are set in Google Sans Flex (SIL Open Font License 1.1, https://github.com/google/fonts/tree/main/ofl/googlesansflex),
+bundled as `app/src/main/res/font/google_sans_flex.ttf`: `GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf` pinned with
+fontTools `varLib.instancer` to width 100, slant 0, roundness 0 and no optical size, weight 400-700 kept variable, then
+`pyftsubset --no-hinting` to the Latin range plus the rupee sign. Every text style takes tabular digits (`tnum`), so amounts
+line up (`ui/Theme.kt`).

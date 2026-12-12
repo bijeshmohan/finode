@@ -38,13 +38,13 @@ describe("the Transactions page", () => {
       "/api/views/transactions": [
         200,
         page({
-          summary: { count: 2, total: "50.00", word: "spent" },
+          summary: { count: 2, total: "50", word: "spent" },
           applied: [{ key: "category", label: "Category", name: "Food" }],
         }),
       ],
     });
     await waitFor(() => {
-      expect(screen.getByTestId("summary")).toHaveTextContent("2 transactions · 50.00 spent");
+      expect(screen.getByTestId("summary")).toHaveTextContent("2 transactions · 50 spent");
     });
     expect(screen.getByRole("button", { name: "Filter · 1" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Remove the category filter" }));
@@ -89,7 +89,7 @@ describe("the Transactions page", () => {
               date: "2026-11-20",
               title: "Rent",
               line: [{ text: "Bank", joint: "", icon: "landmark" }],
-              amount: "900.00",
+              amount: "900",
               income: false,
               kind: "expense",
               icon: "tag",
@@ -99,18 +99,18 @@ describe("the Transactions page", () => {
               date: "2026-11-25",
               title: "Gym",
               line: [{ text: "Card", joint: "", icon: "credit-card" }],
-              amount: "50.00",
+              amount: "50",
               income: false,
               kind: "expense",
               icon: "tag",
             },
           ],
-          upcoming_total: "950.00",
+          upcoming_total: "950",
         }),
       ],
     });
     expect(await screen.findByText("2 upcoming")).toBeInTheDocument();
-    expect(screen.getByText("· 950.00 in all")).toBeInTheDocument();
+    expect(screen.getByText("· 950 in all")).toBeInTheDocument();
   });
 
   it("a filter that does not parse is said above the list", async () => {
@@ -161,7 +161,7 @@ describe("the Transactions page", () => {
           : [
               200,
               page({
-                summary: { count: 2, total: "50.00", word: "spent" },
+                summary: { count: 2, total: "50", word: "spent" },
                 applied: [{ key: "category", label: "Category", name: "Food" }],
               }),
             ],

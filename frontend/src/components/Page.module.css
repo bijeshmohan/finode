@@ -49,9 +49,9 @@
 }
 .figure {
   font-family: var(--font-figure);
-  font-size: 2.5rem;
-  font-weight: 500;
-  letter-spacing: -0.05em;
+  font-size: 2.75rem;
+  font-weight: 650;
+  letter-spacing: -0.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -168,9 +168,9 @@
 .heroBalance {
   margin: 0.15rem 0 0.75rem;
   font-family: var(--font-figure);
-  font-size: 2.5rem;
-  font-weight: 500;
-  letter-spacing: -0.05em;
+  font-size: 2.75rem;
+  font-weight: 650;
+  letter-spacing: -0.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }

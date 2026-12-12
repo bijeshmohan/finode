@@ -13,11 +13,11 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
   return {
     through: "2026-11-30",
     count: 3,
-    total: "1600.00",
+    total: "1600",
     days: [
       {
         date: "2026-11-14",
-        total: "1600.00",
+        total: "1600",
         rows: [
           {
             title: "Landlord",
@@ -25,7 +25,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
               { text: "Bank", joint: "", icon: "landmark" },
               { text: "Rent", joint: " · ", icon: null },
             ],
-            amount: "1500.00",
+            amount: "1500",
             income: false,
             kind: "expense",
             icon: "tag",
@@ -38,7 +38,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
               { text: "Bank", joint: "", icon: "landmark" },
               { text: "Taxi", joint: " · ", icon: null },
             ],
-            amount: "100.00",
+            amount: "100",
             income: false,
             kind: "expense",
             icon: "tag",
@@ -57,7 +57,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
               { text: "Bank", joint: "", icon: "landmark" },
               { text: "Salary", joint: " · ", icon: null },
             ],
-            amount: "500.00",
+            amount: "500",
             income: true,
             kind: "income",
             icon: "tag",
@@ -82,7 +82,7 @@ describe("Coming up", () => {
     expect(screen.getAllByRole("link", { name: "Budgets" }).map((l) => l.getAttribute("href"))).toContain("/budget");
     expect(await screen.findByText("Until Mon, 30 Nov")).toBeInTheDocument();
     expect(screen.getByText("3 payments that touch your budget accounts")).toBeInTheDocument();
-    expect(screen.getByTestId("coming-figure")).toHaveTextContent("₹1,600.00");
+    expect(screen.getByTestId("coming-figure")).toHaveTextContent("₹1,600");
   });
 
   it("one payment reads in the singular, and no total means no figure", async () => {
@@ -95,7 +95,7 @@ describe("Coming up", () => {
     open(coming());
     const first = (await screen.findByText("Sat, 14 Nov")).closest("section");
     if (!first) throw new Error("no day");
-    expect(within(first).getByText("1,600.00")).toBeInTheDocument();
+    expect(within(first).getByText("1,600")).toBeInTheDocument();
     const rule = within(first).getByRole("link", { name: /Landlord/ });
     expect(rule).toHaveAttribute("href", `/recurring/${RULE}/edit`);
     // Two lines, no "Repeats" under them: the account (its type's icon beside it), then the category.
@@ -109,8 +109,8 @@ describe("Coming up", () => {
     const later = screen.getByText("Fri, 20 Nov").closest("section");
     if (!later) throw new Error("no day");
     const pay = within(later).getByRole("link", { name: /Work/ });
-    expect(pay).toHaveTextContent("+₹500.00");
-    expect(rule).toHaveTextContent("−₹1,500.00");
+    expect(pay).toHaveTextContent("+₹500");
+    expect(rule).toHaveTextContent("−₹1,500");
     expect(pay).toHaveTextContent("Bank · Salary");
   });
 
