@@ -218,15 +218,86 @@ struct Avatar: View {
     }
 }
 
+/// When a screen could not be read: calm and centred, a quiet mark, a heading, the server's words and Try again
+/// (2026-12-12). Nothing was lost, so no red.
 struct LoadError: View {
     let message: String
     let retry: () -> Void
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
+            Image(systemName: "icloud.slash")
+                .font(.title3)
+                .foregroundStyle(Tokens.muted)
+                .frame(width: 48, height: 48)
+                .background(Tokens.surface2, in: Circle())
+                .padding(.bottom, 6)
+                .accessibilityHidden(true)
+            Text("Couldn’t load this").font(.headline).foregroundStyle(Tokens.text)
             Text(message).foregroundStyle(Tokens.muted).multilineTextAlignment(.center)
+                .padding(.bottom, 10)
             Button("Try again", action: retry)
+                .buttonStyle(.glass)
+                .controlSize(.large)
         }
         .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// While a screen is on its way: grey shapes where its hero and rows will be, instead of a spinner (2026-12-12).
+/// They show only after a moment, so a quick load never flashes them, and pulse softly (still with Reduce Motion).
+struct Placeholder: View {
+    var hero = true
+    var rows = 6
+    @State private var shown = false
+    @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if hero {
+                    VStack(alignment: .leading, spacing: 12) {
+                        bar(width: 90, height: 12)
+                        bar(width: 170, height: 40, radius: 8)
+                        bar(width: 210, height: 12)
+                    }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .padding(.horizontal)
+                    .padding(.bottom, 20)
+                }
+                ForEach(0..<rows, id: \.self) { row in
+                    HStack(spacing: 14) {
+                        Circle().fill(Tokens.surface2).frame(width: 44, height: 44)
+                        VStack(alignment: .leading, spacing: 7) {
+                            bar(width: CGFloat(110 + (row * 37) % 80), height: 13)
+                            bar(width: 70, height: 10)
+                        }
+                        Spacer()
+                        bar(width: 64, height: 13)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                }
+            }
+            .padding(.top, 8)
+        }
+        .scrollDisabled(true)
+        .opacity(shown ? (dim ? 0.55 : 1) : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation(.easeOut(duration: 0.25)) { shown = true }
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
+        }
+    }
+
+    private func bar(width: CGFloat, height: CGFloat, radius: CGFloat = 6) -> some View {
+        RoundedRectangle(cornerRadius: radius).fill(Tokens.surface2).frame(width: width, height: height)
     }
 }
 

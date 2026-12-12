@@ -9,6 +9,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import look from "../../components/Page.module.css";
 import rows from "../../components/Rows.module.css";
 import { formatMoney } from "../../lib/money";
@@ -72,6 +73,7 @@ export function PeoplePage() {
       <div className={look.pageHead}>
         <h1>People</h1>
       </div>
+      {!view && <Skeleton />}
       {view && (
         <>
           {(view.everyone || view.show === "archived") && (

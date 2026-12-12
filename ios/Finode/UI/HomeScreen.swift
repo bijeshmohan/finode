@@ -26,7 +26,7 @@ struct HomeScreen: View {
     var body: some View {
         Group {
             switch load {
-            case .loading: ProgressView()
+            case .loading: Placeholder()
             case .failed(let message): LoadError(message: message) { attempt += 1 }
             case .loaded(let (view, list)): content(view, list)
             }

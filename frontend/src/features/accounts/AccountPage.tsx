@@ -13,6 +13,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
@@ -173,7 +174,13 @@ export function AccountPage() {
   if (pages.isError) return <LoadError error={pages.error} onRetry={() => void pages.refetch()} />;
   const loaded = pages.data?.pages ?? [];
   const view = loaded[0];
-  if (!view) return <h1 className="sr-only">Account</h1>;
+  if (!view)
+    return (
+      <>
+        <h1 className="sr-only">Account</h1>
+        <Skeleton />
+      </>
+    );
   const entries = loaded.flatMap((p) => p.entries);
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);

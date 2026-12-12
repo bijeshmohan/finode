@@ -2,6 +2,17 @@
 
 package app.finode.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Spring
@@ -43,7 +54,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -353,11 +363,80 @@ fun KindToggle(options: List<Pair<String, String>>, selected: String, modifier: 
     }
 }
 
+/** When a screen could not be read: calm and centred, a quiet mark, a heading, the server's words and Try again (2026-12-12). */
 @Composable
 fun LoadError(message: String, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, color = LocalTokens.current.muted)
-        TextButton(onClick = onRetry) { Text("Try again") }
+    val t = LocalTokens.current
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(t.surface2), contentAlignment = Alignment.Center) {
+            Text("!", color = t.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("Couldn’t load this", color = t.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(message, color = t.muted, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        FilledTonalButton(onClick = onRetry) { Text("Try again") }
+    }
+}
+
+/**
+ * While a screen is on its way: grey shapes where its hero and rows will be, instead of a spinner (2026-12-12). They
+ * show only after a moment, so a quick load never flashes them, and pulse softly.
+ */
+@Composable
+fun Placeholder(hero: Boolean = true, rows: Int = 6) {
+    val t = LocalTokens.current
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(300)
+        shown = true
+    }
+    val appear by animateFloatAsState(if (shown) 1f else 0f, tween(250), label = "placeholder")
+    val pulse by rememberInfiniteTransition(label = "placeholder pulse").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "placeholder alpha",
+    )
+    @Composable
+    fun Bar(width: Dp, height: Dp, radius: Dp = 6.dp) =
+        Box(Modifier.width(width).height(height).clip(RoundedCornerShape(radius)).background(t.surface2))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .alpha(appear * pulse)
+            .semantics { contentDescription = "Loading" },
+    ) {
+        if (hero) {
+            Column(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(t.container).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Bar(90.dp, 12.dp)
+                Bar(170.dp, 40.dp, 8.dp)
+                Bar(210.dp, 12.dp)
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+        repeat(rows) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(t.surface2))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Bar((110 + (row * 37) % 80).dp, 13.dp)
+                    Bar(70.dp, 10.dp)
+                }
+                Bar(64.dp, 13.dp)
+            }
+        }
     }
 }
 

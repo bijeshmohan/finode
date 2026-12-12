@@ -11,6 +11,7 @@ import { Chips } from "../../components/Chips";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import look from "../../components/Page.module.css";
 import styles from "../../components/Rows.module.css";
 import { CategorySheet } from "./CategorySheet";
@@ -70,6 +71,7 @@ export function CategoriesPage() {
         />
       </div>
       {view.isError && <LoadError error={view.error} onRetry={() => void view.refetch()} />}
+      {!page && !view.isError && <Skeleton hero={false} />}
       {page &&
         (page.rows.length ? (
           <>

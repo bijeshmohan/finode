@@ -14,6 +14,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
@@ -136,7 +137,13 @@ export function CategoryPage() {
   useTabTitle(view?.name);
 
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
-  if (!view) return <h1 className="sr-only">Category</h1>;
+  if (!view)
+    return (
+      <>
+        <h1 className="sr-only">Category</h1>
+        <Skeleton />
+      </>
+    );
   const earning = view.kind === "earning";
   const leave = back ? safeNext(back) : earning ? "/categories?tab=income" : "/categories";
   const leaveName = leave.startsWith("/budget") ? "Budgets" : "Categories";

@@ -1,0 +1,70 @@
+/* Skeleton.tsx: the shapes of a hero and its rows in --surface-2, with a soft light passing over them. */
+.skeleton {
+  animation: skeleton-in var(--motion) var(--ease-out) 0.3s backwards;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+.skeleton i {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--border) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.hero {
+  gap: 0.6rem;
+}
+.label {
+  width: 6rem;
+  height: 0.75rem;
+}
+.figure {
+  width: 10rem;
+  height: 2.5rem;
+  border-radius: 8px;
+}
+.line {
+  width: 13rem;
+  height: 0.75rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 56px;
+  padding: 0.6rem 1rem;
+}
+.skeleton .tile {
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: 50%;
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.title {
+  height: 0.85rem;
+}
+.sub {
+  width: 30%;
+  height: 0.7rem;
+}
+.amount {
+  flex: none;
+  width: 4rem;
+  height: 0.85rem;
+}

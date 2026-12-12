@@ -1,8 +1,9 @@
-"""Offline and a failed save: say what is wrong and never lose what the person typed."""
+"""Offline, a failed save, a screen on its way and one that could not be read: say what is wrong and never lose what the
+person typed."""
 
 import re
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from ..books import leg
 from .conftest import Api
@@ -59,3 +60,37 @@ def test_a_server_error_is_explained_without_clearing_the_form(signed_in_page: P
     expect(page.get_by_text("Something went wrong. Please try again.")).to_be_visible()
     expect(page.get_by_label("Payee")).to_have_value("Changed")
     assert api.get(f"/transactions/{entry['id']}")["payee"] == "Old"
+
+
+def test_a_screen_on_its_way_shows_the_shapes_of_what_is_coming_then_the_screen(signed_in_page: Page, books):
+    page = signed_in_page
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:  # answered only once let go below
+        held.append(route)
+
+    page.route("**/api/views/accounts**", hold)
+    page.goto("/accounts")
+    expect(page.get_by_test_id("skeleton")).to_be_visible()
+    expect(page.get_by_test_id("skeleton")).to_contain_text("Loading")
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/views/accounts**")
+    expect(page.get_by_test_id("accounts-hero")).to_be_visible()
+    expect(page.get_by_test_id("skeleton")).to_have_count(0)
+
+
+def test_a_screen_that_cannot_be_read_says_so_calmly_and_tries_again(signed_in_page: Page, books):
+    page = signed_in_page
+    answer = '{"detail": "The server is busy. Try again in a minute."}'
+    page.route(
+        "**/api/views/budget**",
+        lambda route: route.fulfill(status=503, body=answer, content_type="application/json"),
+    )
+    page.goto("/budget")
+    expect(page.get_by_text("Couldn’t load this")).to_be_visible(timeout=15_000)
+    expect(page.get_by_role("alert")).to_have_text("The server is busy. Try again in a minute.")
+    expect(page.get_by_test_id("skeleton")).to_have_count(0)
+    page.unroute("**/api/views/budget**")
+    page.get_by_role("button", name="Try again").click()
+    expect(page.get_by_text("Couldn’t load this")).to_have_count(0)
