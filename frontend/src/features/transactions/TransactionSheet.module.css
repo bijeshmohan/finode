@@ -4,23 +4,23 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .title h2 {
   margin: 0;
-  font-size: 1.375rem;
+  font-size: var(--text-title);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .title p {
-  margin: 0.15rem 0 0;
-  font-size: 0.875rem;
+  margin: var(--space-0-5) 0 0;
+  font-size: var(--text-md);
 }
 .muted {
   color: var(--muted);
 }
 .amount {
-  font-size: 1.625rem;
+  font-size: var(--text-display);
   font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
@@ -31,16 +31,16 @@
   color: var(--positive);
 }
 .facts {
-  margin: 1.25rem 0 0;
+  margin: var(--space-5) 0 0;
   border-top: 1px solid var(--border);
 }
 .facts > div {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 0;
+  gap: var(--space-4);
+  padding: var(--space-3-5) 0;
   border-bottom: 1px solid var(--border);
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
 }
 .facts dt {
   color: var(--muted);
@@ -53,13 +53,13 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.15rem;
+  gap: var(--space-0-5);
 }
 .facts dd.tags {
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.25rem 0.75rem;
+  gap: var(--space-1) var(--space-3);
 }
 .tags a {
   display: inline-flex;
@@ -75,7 +75,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
   min-height: 3rem;
   list-style: none;
   cursor: pointer;
@@ -95,18 +95,18 @@
   transform: rotate(90deg);
 }
 .related {
-  margin-top: 0.25rem;
+  margin-top: var(--space-1);
 }
 .relatedHead {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--space-1);
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 .relatedRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
   min-height: 3rem;
   margin: 0;
@@ -116,7 +116,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
   text-align: left;
 }
 .relatedRow > span:first-child {
@@ -125,15 +125,15 @@
   min-width: 0;
 }
 .relatedRow small {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 .by {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  margin: 0.9rem 0;
+  gap: var(--space-1-5);
+  margin: var(--space-3-5) 0;
   color: var(--auto);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 .by a {
   color: inherit;
@@ -147,18 +147,18 @@
   color: var(--danger);
   background: var(--danger-soft);
   border-radius: var(--radius-sm);
-  padding: 0.6rem 0.8rem;
-  margin: 0.75rem 0 0;
+  padding: var(--space-2-5) var(--space-3);
+  margin: var(--space-3) 0 0;
 }
 .hint {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 .actions {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  margin-top: 1.1rem;
+  gap: var(--space-2-5);
+  margin-top: var(--space-5);
 }
 .button {
   display: inline-flex;
@@ -166,7 +166,7 @@
   align-items: center;
   justify-content: center;
   min-height: 3.125rem;
-  padding: 0.5rem;
+  padding: var(--space-2);
   border-radius: var(--radius-button);
   color: var(--on-accent);
   background: var(--accent);
@@ -177,8 +177,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 1.5rem;
-  margin-top: 0.6rem;
+  gap: var(--space-6);
+  margin-top: var(--space-2-5);
 }
 .links a,
 .delete {
@@ -186,10 +186,10 @@
   align-items: center;
   min-height: 2.5rem;
   margin: 0;
-  padding: 0 0.25rem;
+  padding: 0 var(--space-1);
   color: var(--muted);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
   font-weight: 500;
   background: none;
   border: 0;
@@ -201,7 +201,7 @@
 .placeholder {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .placeholder span {
   display: block;
@@ -215,5 +215,5 @@
 }
 /* A clear gap under More, so a tap meant for it cannot reach Edit. */
 .extra ~ .actions {
-  margin-top: 1.5rem;
+  margin-top: var(--space-6);
 }

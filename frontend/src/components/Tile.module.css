@@ -2,13 +2,13 @@
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
-  padding: 0 1rem;
+  padding: 0 var(--space-4);
   overflow: hidden;
 }
 .title {
   margin: 0;
-  padding: 0.9rem 0 0.25rem;
-  font-size: 0.875rem;
+  padding: var(--space-3-5) 0 var(--space-1);
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--muted);
 }

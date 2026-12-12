@@ -2,21 +2,21 @@
 .level {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-1-5);
 }
 .example {
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   color: var(--muted);
   font-style: italic;
 }
 .list {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 .list li::before {
   display: inline-block;
@@ -32,6 +32,6 @@
   color: var(--muted);
 }
 .hint {
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   color: var(--muted);
 }

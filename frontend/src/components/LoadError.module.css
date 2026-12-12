@@ -3,9 +3,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  margin: 1.5rem 0;
-  padding: 1.5rem 1rem;
+  gap: var(--space-1-5);
+  margin: var(--space-6) 0;
+  padding: var(--space-6) var(--space-4);
   text-align: center;
 }
 .mark {
@@ -14,7 +14,7 @@
   justify-content: center;
   width: var(--tile);
   height: var(--tile);
-  margin-bottom: 0.4rem;
+  margin-bottom: var(--space-1-5);
   border-radius: 50%;
   color: var(--muted);
   background: var(--surface-2);
@@ -25,17 +25,17 @@
 }
 .title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 .error {
   max-width: 22rem;
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-3);
   color: var(--muted);
 }
 .retry {
   min-height: var(--tap);
-  padding: 0.5rem 1.25rem;
+  padding: var(--space-2) var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-button);
   color: var(--text);

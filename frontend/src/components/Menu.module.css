@@ -47,7 +47,7 @@
   right: 0;
   max-width: 24rem;
   margin-left: auto;
-  padding: 0.35rem 1rem;
+  padding: var(--space-1-5) var(--space-4);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -57,7 +57,7 @@
 .panel > button {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
   width: 100%;
   min-height: 2.875rem;
   margin: 0;
@@ -84,8 +84,8 @@
 }
 .note {
   margin: 0;
-  padding: 0.6rem 0;
-  font-size: 0.8125rem;
+  padding: var(--space-2-5) 0;
+  font-size: var(--text-sm);
   line-height: 1.45;
   color: var(--muted);
   border-top: 1px solid var(--surface-2);
@@ -94,11 +94,11 @@
   border-top: 0;
 }
 .infoPanel {
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-4);
 }
 .infoPanel .note {
   padding: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
   color: var(--text);
   overflow-wrap: anywhere;
 }

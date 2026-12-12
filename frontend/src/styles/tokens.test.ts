@@ -129,6 +129,25 @@ describe("the style sheets", () => {
     }
   });
 
+  it("size text only from the type scale (a relative em inside a figure aside)", () => {
+    for (const [path, sheet] of otherSheets) {
+      for (const [, value = ""] of sheet.matchAll(/(?<![-\w])font-size:\s*([^;}]+)/g)) {
+        expect(/var\(--text-[a-z0-9]+\)/.test(value) || /^[0-9.]+em$/.test(value.trim()), `${path}: ${value}`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("space things only from the spacing scale (px hairlines and widths centred on the viewport aside)", () => {
+    for (const [path, sheet] of otherSheets) {
+      const props = /(?<![-\w])((?:row-|column-)?gap|padding(?:-[a-z-]+)?|margin(?:-[a-z-]+)?):\s*([^;}]+)/g;
+      for (const [, prop = "", value = ""] of sheet.matchAll(props)) {
+        if (!value.includes("vw")) expect(value, `${path}: ${prop}`).not.toMatch(/(?<![-\w])[0-9.]+rem/);
+      }
+    }
+  });
+
   it("never blank every checkbox and radio on iOS (appearance: none belongs on a class)", () => {
     for (const [path, sheet] of otherSheets) {
       for (const [, selectors = "", body = ""] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

@@ -1,10 +1,10 @@
 /* .empty-state. */
 .empty {
   text-align: center;
-  padding: 2.5rem 1rem;
+  padding: var(--space-10) var(--space-4);
 }
 .title {
-  margin: 0 0 1rem;
-  font-size: 1.0625rem;
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-lg);
   color: var(--muted);
 }

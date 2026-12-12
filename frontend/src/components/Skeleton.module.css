@@ -22,7 +22,7 @@
   }
 }
 .hero {
-  gap: 0.6rem;
+  gap: var(--space-2-5);
 }
 .label {
   width: 6rem;
@@ -40,9 +40,9 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   min-height: 56px;
-  padding: 0.6rem 1rem;
+  padding: var(--space-2-5) var(--space-4);
 }
 .skeleton .tile {
   flex: none;
@@ -54,7 +54,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-1-5);
 }
 .title {
   height: 0.85rem;

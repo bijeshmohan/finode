@@ -2,6 +2,6 @@
    the line's text so the line can still end in "…". */
 .icon {
   display: inline-block;
-  margin-right: 0.25rem;
+  margin-right: var(--space-1);
   vertical-align: -0.15em;
 }
