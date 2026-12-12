@@ -45,7 +45,7 @@ A credit card's balance is what you owe. A purchase on it is spending the day yo
 
 ### A month of an account
 
-A bank account's, a cash account's or a prepaid wallet's page shows **one month at a time**. The card at the top has the month in its top row (Nov 2026, as on Home): it shows the **balance** (today's for this month, the month's last day for a past one), what it started the month at, and the **money in** and **money out** that month, transfers between your own accounts included. The list below holds only that month's transactions. Tap the month to pick another.
+A bank account's, a cash account's or a prepaid wallet's page shows **one month at a time**. The card at the top has the month in its top row (November, as on Home; the year shows for another year): it shows the **balance** (today's for this month, the month's last day for a past one), what it started the month at, and the **money in** and **money out** that month, transfers between your own accounts included. The list below holds only that month's transactions. Tap the month to pick another.
 
 ### A card's bill
 

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderInApp } from "../test/render";
-import { MonthPill, pickerYears } from "./MonthPill";
+import { monthLabel, MonthPill, pickerYears } from "./MonthPill";
 
 // The stubbed session's today is 2026-11-13.
 async function openSheet(name: RegExp) {
@@ -12,9 +12,9 @@ async function openSheet(name: RegExp) {
 }
 
 describe("MonthPill", () => {
-  it("shows only the month, with no arrows", async () => {
+  it("shows only the month, with no arrows, and its year only outside this year", async () => {
     renderInApp(<MonthPill month="2026-11" onChange={vi.fn()} />);
-    expect(await screen.findByText("Nov 2026")).toBeInTheDocument();
+    expect(await screen.findByText("November")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /previous|next/i })).not.toBeInTheDocument();
   });
 
@@ -48,6 +48,14 @@ describe("MonthPill", () => {
     renderInApp(<MonthPill month="2026-11" onChange={vi.fn()} />);
     const sheet = await openSheet(/November 2026/);
     expect(within(sheet).queryByRole("button", { name: "Back to this month" })).not.toBeInTheDocument();
+  });
+});
+
+describe("monthLabel", () => {
+  it("names the year only when it is not this year's", () => {
+    expect(monthLabel("2026-12", "2026-12")).toBe("December");
+    expect(monthLabel("2025-03", "2026-12")).toBe("March 2025");
+    expect(monthLabel("2027-01", "2026-12")).toBe("January 2027");
   });
 });
 
