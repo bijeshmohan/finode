@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// Where the phone keeps Home's last greeting.
+enum SavedGreeting {
+    static let key = "homeGreeting"
+}
+
 /// Home: the month's budget at a glance, a new person's first steps, and the month's latest entries.
 struct HomeScreen: View {
     let api: Api
@@ -14,6 +19,9 @@ struct HomeScreen: View {
     @State private var month: String?
     @State private var showAll = false
     @State private var loadingMore = false
+    /// The last greeting the server gave, kept on the phone so the title says it while Home loads rather than
+    /// "Home" for a moment. Cleared on signing out.
+    @AppStorage(SavedGreeting.key) private var lastGreeting = ""
 
     var body: some View {
         Group {
@@ -37,7 +45,9 @@ struct HomeScreen: View {
             do {
                 async let home = api.home(month: month)
                 async let list = api.transactions(month: month)
-                load = .loaded((try await home, try await list))
+                let loaded = (try await home, try await list)
+                load = .loaded(loaded)
+                lastGreeting = loaded.0.greeting
                 people = try? await api.people()
             } catch {
                 load = .failed(error.localizedDescription)
@@ -47,7 +57,7 @@ struct HomeScreen: View {
 
     private var title: String {
         if case .loaded(let (view, _)) = load { return view.greeting }
-        return "Home"
+        return lastGreeting
     }
 
     private func content(_ view: HomeView, _ list: TransactionsView) -> some View {

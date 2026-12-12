@@ -199,6 +199,7 @@ actor Api {
     /// Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent).
     func signOut() {
         cache.clear()
+        UserDefaults.standard.removeObject(forKey: SavedGreeting.key)
         let outbox = outbox
         Task { @MainActor in outbox.clear() }
         signedOut()
