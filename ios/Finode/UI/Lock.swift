@@ -13,8 +13,10 @@ final class AppLock: ObservableObject {
     private var leftAt: Date?
     // One Face ID question at a time, and only one asked by itself each time finode locks: the rest come from the
     // Unlock button.
-    private var unlocking = false
-    private var asked = false
+    // While the phone is asking, the lock screen shows only the wordmark; the locked note and Unlock button come once
+    // a question has ended without unlocking (cancelled, or the face not matched).
+    @Published private(set) var unlocking = false
+    @Published private(set) var asked = false
 
     init() {
         locked = UserDefaults.standard.bool(forKey: AppLock.key)
@@ -52,12 +54,12 @@ final class AppLock: ObservableObject {
     /// The question finode asks by itself when the lock screen shows: once each time it locks.
     func unlockOnce() async {
         guard locked, !asked else { return }
-        asked = true
         await unlock()
     }
 
     func unlock() async {
         guard locked, !unlocking else { return }
+        asked = true
         unlocking = true
         defer { unlocking = false }
         let context = LAContext()
@@ -66,28 +68,40 @@ final class AppLock: ObservableObject {
     }
 }
 
-/// finode locked: nothing of the books shows until Face ID, Touch ID or the passcode is given.
+/// finode locked: nothing of the books shows until Face ID, Touch ID or the passcode is given. While the phone asks,
+/// only the wordmark shows on the plain page, as when finode opens; the locked note and the Unlock button come only if
+/// the question ends without unlocking.
 struct LockScreen: View {
     @ObservedObject var lock: AppLock
     @Environment(\.scenePhase) private var phase
 
+    private var choosing: Bool { lock.asked && !lock.unlocking }
+
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(Tokens.text)
-            Text("finode is locked").font(.title2.weight(.semibold)).foregroundStyle(Tokens.text)
-            Text("Use \(AppLock.method) to open your books.").foregroundStyle(Tokens.muted)
-            Spacer()
-            Button { Task { await lock.unlock() } } label: {
-                Text("Unlock").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+        ZStack {
+            Tokens.bg.ignoresSafeArea()
+            if choosing {
+                VStack(spacing: 16) {
+                    Spacer()
+                    Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(Tokens.text)
+                    Text("finode is locked").font(.title2.weight(.semibold)).foregroundStyle(Tokens.text)
+                    Text("Use \(AppLock.method) to open your books.").foregroundStyle(Tokens.muted)
+                    Spacer()
+                    Button { Task { await lock.unlock() } } label: {
+                        Text("Unlock").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
+                }
+                .padding(24)
+                .transition(.opacity)
+            } else {
+                Text("finode").font(.largeTitle.weight(.semibold)).foregroundStyle(Tokens.text)
+                    .accessibilityLabel("finode is locked")
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
         }
-        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.ultraThinMaterial)
-        .background(Tokens.bg)
+        .animation(.easeOut(duration: 0.2), value: choosing)
         // Asked only once finode is on screen: a question started while it is still opening is cancelled by the phone.
         .task(id: phase == .active) {
             guard phase == .active else { return }
