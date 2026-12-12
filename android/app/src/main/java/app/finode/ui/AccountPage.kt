@@ -30,7 +30,6 @@ import app.finode.api.ApiError
 import app.finode.api.CardBill
 import app.finode.money.Sign
 import app.finode.money.formatMoney
-import app.finode.money.monthName
 import app.finode.money.shortDate
 import app.finode.money.signOf
 import app.finode.money.signOfKind
@@ -108,11 +107,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                         val m = v.month
                         when {
                             c != null -> {
-                                StepPill(
-                                    if (c.current) "${shortDate(c.start, books.today)} – Today" else "${shortDate(c.start, books.today)} – ${shortDate(c.end, books.today)}",
-                                    back = c.previous?.let { { cycle = it } },
-                                    forward = c.next?.let { nextEnd -> { cycle = if (nextEnd >= books.today) null else nextEnd } },
-                                )
+                                CycleChip(c, books.today, ::money) { cycle = it }
                                 if (c.current) {
                                     Text("Spent", color = t.muted, fontSize = 15.sp)
                                     HeroFigure(money(c.spent))
@@ -146,12 +141,8 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                                 }
                             }
                             m != null -> {
-                                val year = if (m.month.substring(0, 4) != books.today.substring(0, 4)) " ${m.month.substring(0, 4)}" else ""
-                                StepPill(
-                                    monthName(m.month) + year,
-                                    back = { month = java.time.YearMonth.parse(m.month).minusMonths(1).toString() },
-                                    forward = m.next?.let { n -> { month = if (n >= books.today.substring(0, 7)) null else n } },
-                                )
+                                val thisMonth = books.today.substring(0, 7)
+                                MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                                 Text("Balance", color = t.muted, fontSize = 15.sp)
                                 HeroFigure(signedMoney(m.closing, books.grouping, books.currency, signOf(m.closing)))
                                 Text(
@@ -258,16 +249,5 @@ private fun Line(label: String, value: String, color: androidx.compose.ui.graphi
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = t.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Text(value, color = color, fontFamily = FigureFont, fontSize = 15.sp)
-    }
-}
-
-/** A pill that steps back and forth (a billing cycle, a month): ‹ label ›, the arrows only where there is a step. */
-@Composable
-fun StepPill(label: String, back: (() -> Unit)?, forward: (() -> Unit)?) {
-    val t = LocalTokens.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) ActionButton("back", "Earlier", back)
-        Text(label, color = t.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        if (forward != null) ActionButton("chevron-right", "Later", forward)
     }
 }

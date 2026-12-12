@@ -128,6 +128,20 @@ def test_the_first_cycle_has_nothing_before_it(session, history):
     assert cycle.latest_statement is False and str(cycle.statement_balance) == "1000.00"
 
 
+def test_the_cycle_picker_lists_every_cycle_newest_first_with_its_statement(session, history):
+    """The picker that replaced the cycle arrows (2026-12-12): every cycle back to the card's first line, each with
+    what was spent in it and what its statement billed, whichever cycle is open."""
+    for opened in (None, date(2026, 10, 15)):
+        cycles = page_of(session, history, opened).cycle.cycles
+        assert [(c.start, c.end, c.current) for c in cycles] == [
+            (date(2026, 11, 16), date(2026, 12, 15), True),
+            (date(2026, 10, 16), date(2026, 11, 15), False),
+            (date(2026, 9, 16), date(2026, 10, 15), False),
+        ]
+        assert [str(c.spent) for c in cycles] == ["1621.00", "12380.00", "1000.00"]
+        assert [c.statement_balance and str(c.statement_balance) for c in cycles] == [None, "4380.00", "1000.00"]
+
+
 def test_an_account_without_bill_days_has_no_cycles(client, session, root_accounts, account, expense_account):
     plain = post_account(client, {"name": "Axis", "parent_id": root_accounts["Liabilities"]}).json()
     entry(client, expense_account, plain, "100", "2026-11-01", "Shop")

@@ -167,7 +167,8 @@ describe("the Transactions page", () => {
             ],
     });
     await screen.findByRole("button", { name: "Filter · 1" });
-    await userEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
+    await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
     await userEvent.click(screen.getByRole("button", { name: "Filter · 1" }));
     await userEvent.click(screen.getByRole("button", { name: "Show transactions" }));
     expect(router.state.location.search).toContain("category=c1");

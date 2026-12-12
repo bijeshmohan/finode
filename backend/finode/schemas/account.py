@@ -164,6 +164,17 @@ class CardBill(BaseModel):
     owed_total: Decimal
 
 
+class CycleChoice(BaseModel):
+    """One of a card's billing cycles as the cycle picker lists it: its days and its figure."""
+
+    start: Date
+    end: Date
+    current: bool
+    # What was spent in the cycle, and what its statement billed (never below zero; null for the current cycle).
+    spent: Decimal
+    statement_balance: Decimal | None
+
+
 class CardCycle(BaseModel):
     """One billing cycle of a card: from the day after a statement to the next statement day (`end`, which names it).
     A line belongs to the cycle the card posts it in (its posting date, else its entry's date), as the bill counts it;
@@ -185,6 +196,8 @@ class CardCycle(BaseModel):
     # The cycles either side, by their statement dates: null before the card's first line and after the current one.
     previous: Date | None
     next: Date | None
+    # Every cycle from the current one back to the card's first line, newest first, for the picker.
+    cycles: list[CycleChoice]
 
 
 class AccountMonth(BaseModel):

@@ -51,7 +51,6 @@ import app.finode.api.BudgetView
 import app.finode.api.CategoriesView
 import app.finode.money.Sign
 import app.finode.money.formatMoney
-import app.finode.money.monthName
 import app.finode.money.shortDate
 import app.finode.money.signOf
 import app.finode.money.signedMoney
@@ -118,13 +117,8 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                             Text("Ready to assign", color = t.muted, fontSize = 15.sp)
                             if (v.sum != null) ActionButton("info", "What Ready to assign is made of") { explaining = true }
                             Spacer(Modifier.weight(1f))
-                            val year = if (v.month.substring(0, 4) != thisMonth.substring(0, 4)) " ${v.month.substring(0, 4)}" else ""
                             // Budgets can look ahead: money is assigned to later months here.
-                            StepPill(
-                                monthName(v.month) + year,
-                                back = { month = java.time.YearMonth.parse(v.month).minusMonths(1).toString() },
-                                forward = { month = java.time.YearMonth.parse(v.month).plusMonths(1).toString().takeIf { it != thisMonth } },
-                            )
+                            MonthChip(v.month, thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                         }
                         val negative = v.readyToAssign.startsWith("-")
                         HeroFigure(

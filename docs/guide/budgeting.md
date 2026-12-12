@@ -39,7 +39,7 @@ You have ₹50,000 in your bank account, and no budget yet.
 
 ## Using the page
 
-- Use the arrows around the month at the top (**‹ Oct 2026 ›**) to look at the next or previous month, including future ones, or tap the month itself to pick any month and year.
+- Tap the month at the top (**Oct 2026**) to look at any other month and year, including future ones.
 - The list is ranked, **biggest budget first**. Each row shows what you have spent of what there was to spend ("1,761.00 / 6,000.00") and a bar under it; a category you have spent more on than it had turns red.
 - Every category is one row. Tapping it opens the **category's page** for that month: what is **left**, the bar and what you spent of what there was, **Assigned in** the month (type the amount and **Save**), **Move money** to another category (it brings you back to the page), and the month's transactions. **‹ Budgets** at the top takes you back.
 - Budgets looks at the **whole month**, so an entry dated later this month already counts as spent in its category, while Home's Transactions list, account balances count up to today.

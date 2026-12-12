@@ -31,6 +31,7 @@ from ..schemas.account import (
     BillRounding,
     CardBill,
     CardCycle,
+    CycleChoice,
     MergeResult,
 )
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate
@@ -54,6 +55,8 @@ from .simple import label_simple
 
 # How many entries an account's page shows before "Load more" (a day is never split, so a chunk can run a little over).
 REGISTER_PAGE = 30
+# How many billing cycles a card's cycle picker lists (ten years of monthly statements).
+MAX_CYCLE_CHOICES = 120
 OPENING_BALANCES_ACCOUNT_NAME = "Opening Balances"
 ROOT_ACCOUNT_NAMES = ("Assets", "Expenses", "Equity", "Income", "Liabilities")
 DEBIT_ROOT_NAMES = frozenset({"Assets", "Expenses"})
@@ -878,6 +881,7 @@ class AccountService:
                     paid += fact.amount
         bill = self._bill_of(account, facts, day)
         closed = last != current
+        cycles = self._cycle_choices(statement_day, facts, day, current, first)
         cycle = CardCycle(
             start=start,
             end=last,
@@ -889,8 +893,48 @@ class AccountService:
             due_date=cards.due_date(last, statement_day, cast(int, account.due_day)) if closed else None,
             previous=start - timedelta(days=1) if first is not None and first < start else None,
             next=cards.cycle_end(statement_day, last + timedelta(days=1)) if closed else None,
+            cycles=cycles,
         )
         return bill, cycle
+
+    @staticmethod
+    def _cycle_choices(
+        statement_day: int, facts: Sequence[Any], day: date, current: date, first: date | None
+    ) -> builtins.list[CycleChoice]:
+        """Every billing cycle from the current one back to the one holding the card's first line (at most
+        `MAX_CYCLE_CHOICES`), newest first, with what was spent in each and what each statement billed."""
+        spent: dict[date, Decimal] = {}
+        moved: dict[date, Decimal] = {}
+        for fact in facts:
+            posted = fact.posted_on or fact.date
+            if posted > day:
+                continue
+            end = cards.cycle_end(statement_day, posted)
+            credit = fact.side == PostingSide.CREDIT
+            moved[end] = moved.get(end, Decimal("0.00")) + (fact.amount if credit else -fact.amount)
+            if credit:
+                spent[end] = spent.get(end, Decimal("0.00")) + fact.amount
+        ends = [current]
+        while first is not None and len(ends) < MAX_CYCLE_CHOICES:
+            start = cards.cycle_start(statement_day, ends[-1])
+            if first >= start:
+                break
+            ends.append(start - timedelta(days=1))
+        # What was owed at each statement: everything up to it, the cycles older than the list's last included.
+        owed = sum((v for end, v in moved.items() if end < ends[-1]), Decimal("0.00"))
+        choices: builtins.list[CycleChoice] = []
+        for end in reversed(ends):
+            owed += moved.get(end, Decimal("0.00"))
+            choices.append(
+                CycleChoice(
+                    start=cards.cycle_start(statement_day, end),
+                    end=end,
+                    current=end == current,
+                    spent=spent.get(end, Decimal("0.00")),
+                    statement_balance=None if end == current else max(owed, Decimal("0.00")),
+                )
+            )
+        return choices[::-1]
 
     def _bills(self, accounts: Sequence[Account], day: date) -> dict[UUID, CardBill]:
         """The bill of each open account that has its statement and due days, from one read of their lines (none when

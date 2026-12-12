@@ -118,10 +118,7 @@ struct AccountScreen: View {
 
     @ViewBuilder private func hero(_ v: AccountView) -> some View {
         if let c = v.cycle {
-            StepPill(label: c.current ? "\(shortDate(c.start, today: books.today)) – Today"
-                     : "\(shortDate(c.start, today: books.today)) – \(shortDate(c.end, today: books.today))",
-                     back: c.previous.map { p in { cycle = p } },
-                     forward: c.next.map { n in { cycle = n >= books.today ? nil : n } })
+            CycleButton(cycle: c, today: books.today, money: money) { cycle = $0 }
             if c.current {
                 Text("Spent").font(.subheadline).foregroundStyle(Tokens.muted)
                 HeroFigure(text: money(c.spent))
@@ -147,10 +144,8 @@ struct AccountScreen: View {
                 }
             }
         } else if let m = v.month {
-            let year = m.month.prefix(4) != books.today.prefix(4) ? " \(m.month.prefix(4))" : ""
-            StepPill(label: monthName(m.month) + year,
-                     back: { month = shiftMonth(m.month, by: -1) },
-                     forward: m.next.map { n in { month = n >= String(books.today.prefix(7)) ? nil : n } })
+            let thisMonth = String(books.today.prefix(7))
+            MonthButton(month: m.month, thisMonth: thisMonth, max: thisMonth) { month = $0 == thisMonth ? nil : $0 }
             Text("Balance").font(.subheadline).foregroundStyle(Tokens.muted)
             HeroFigure(text: signedMoney(m.closing, books.grouping, books.currency, sign(of: m.closing)))
             Text((m.current ? "Today" : "At the month's end") + " · started at " + signedMoney(m.opening, books.grouping, books.currency, sign(of: m.opening)))
@@ -207,27 +202,4 @@ struct AccountScreen: View {
 private struct Paying: Identifiable {
     let amount: String
     var id: String { amount }
-}
-
-/// A pill that steps back and forth (a billing cycle, a month): ‹ label ›, the arrows only where there is a step.
-struct StepPill: View {
-    let label: String
-    let back: (() -> Void)?
-    let forward: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let back {
-                Button(action: back) { Image(systemName: "chevron.left") }.accessibilityLabel("Earlier")
-            }
-            Text(label).font(.subheadline)
-            if let forward {
-                Button(action: forward) { Image(systemName: "chevron.right") }.accessibilityLabel("Later")
-            }
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .glassEffect()
-    }
 }

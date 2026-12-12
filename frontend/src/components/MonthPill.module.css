@@ -1,61 +1,158 @@
-/* .month-pill: plain text, no box around the month. */
+/* .month-pill: the month as plain text with a small caret, which opens the month sheet. Card cycles use the same look
+   (CyclePill). */
 .pill {
   display: inline-flex;
   flex: none;
   align-items: center;
+  gap: 0.25rem;
   /* In a hero's top row, beside an uppercase label: the period reads in plain case, on one line. */
   color: var(--text);
   letter-spacing: normal;
   text-transform: none;
   white-space: nowrap;
   margin-right: -0.5rem;
-  padding: 0 0.15rem;
+  padding: 0 0.6rem 0 0.75rem;
   min-height: 2.5rem;
+  font: inherit;
   font-weight: 600;
   font-size: 0.9375rem;
-}
-.arrow {
-  display: grid;
-  place-items: center;
-  /* Slim enough to sit beside "Ready to assign" in Budgets' hero on a 390px phone, as beside Home's label. */
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  color: var(--muted);
   background: none;
   border: 0;
   border-radius: 999px;
+  cursor: pointer;
 }
-.arrow:disabled {
-  opacity: 0.3;
+.pill:active {
+  background: var(--surface-2);
 }
 @media (hover: hover) {
-  .arrow:not(:disabled):hover {
+  .pill:hover {
     background: var(--surface-2);
   }
 }
-.forward {
-  transform: scaleX(-1);
-}
-.pick {
-  position: relative;
+.caret {
   display: grid;
-  place-items: center;
-  min-height: 2.25rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  color: var(--text);
-  cursor: pointer;
+  color: var(--muted);
 }
-.input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
+.caret :global(.icon) {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* The sheet: years as chips, the months in a grid. */
+.choice {
+  display: grid;
+  gap: 1rem;
+}
+.years {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 -1.25rem;
+  padding: 0 1.25rem 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.year {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+}
+.year[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.month {
+  min-height: 3rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface-2);
   border: 0;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 16px;
+  border-radius: var(--radius-button);
+}
+.month[aria-current="date"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.month[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 600;
+}
+.month:disabled {
+  color: var(--faint);
+  background: none;
+}
+@media (hover: hover) {
+  .month:not(:disabled, [aria-pressed="true"]):hover,
+  .year:not([aria-pressed="true"]):hover {
+    background: var(--accent-soft);
+  }
+}
+.back {
+  min-height: 3rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
+}
+
+/* The card cycles' sheet: one row per cycle. */
+.cycles {
+  margin: 0 -1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.cycle {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.6rem 1.25rem;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+.cycles li:last-child .cycle {
+  border-bottom: 0;
+}
+.cycle > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.cycle b {
+  display: block;
+  font-weight: 500;
+}
+.cycle small {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.tick {
+  display: grid;
+  color: var(--text);
+}
+@media (hover: hover) {
+  .cycle:hover {
+    background: var(--surface-2);
+  }
 }

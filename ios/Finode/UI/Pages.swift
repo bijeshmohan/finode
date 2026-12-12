@@ -53,12 +53,7 @@ struct BudgetsScreen: View {
                             .accessibilityLabel("What Ready to assign is made of")
                         Spacer()
                         // Budgets can look ahead: money is assigned to later months here.
-                        StepPill(label: monthName(v.month) + (v.month.prefix(4) != thisMonth.prefix(4) ? " \(v.month.prefix(4))" : ""),
-                                 back: { month = shiftMonth(v.month, by: -1) },
-                                 forward: {
-                                     let next = shiftMonth(v.month, by: 1)
-                                     month = next == thisMonth ? nil : next
-                                 })
+                        MonthButton(month: v.month, thisMonth: thisMonth) { month = $0 == thisMonth ? nil : $0 }
                     }
                     let negative = v.readyToAssign.hasPrefix("-")
                     HeroFigure(text: signedMoney(v.readyToAssign, books.grouping, books.currency, negative ? .outgoing : .none),

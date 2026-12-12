@@ -66,13 +66,10 @@ struct HomeScreen: View {
         return List {
             GlanceCard(view: view, books: books) {
                 // Never a month ahead.
-                StepPill(label: monthName(view.month) + (view.month.prefix(4) != thisMonth.prefix(4) ? " \(view.month.prefix(4))" : ""),
-                         back: { month = shiftMonth(view.month, by: -1); showAll = false },
-                         forward: view.isCurrent ? nil : {
-                             let next = shiftMonth(view.month, by: 1)
-                             month = next == thisMonth ? nil : next
-                             showAll = false
-                         })
+                MonthButton(month: view.month, thisMonth: thisMonth, max: thisMonth) {
+                    month = $0 == thisMonth ? nil : $0
+                    showAll = false
+                }
             }
             .pageBlock()
             WaitingToSync(api: api, books: books)

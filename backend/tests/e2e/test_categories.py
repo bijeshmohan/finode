@@ -2,7 +2,7 @@
 test_categories_page.py and test_under_picker.py; the comparisons with Budgets wait for step 6)."""
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from playwright.sync_api import Page, expect
 
@@ -42,7 +42,7 @@ def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet
     names = page.locator("main [data-icon-tile] + span > span:first-child").all_text_contents()
     assert names == sorted(names, key=str.lower), names
     expect(page.locator("main")).not_to_contain_text("₹")
-    expect(page.get_by_label("Choose a month")).to_have_count(0)
+    expect(page.get_by_role("button", name=re.compile("choose a month"))).to_have_count(0)
     row(page, "Rent").click()
     sheet = page.get_by_role("dialog", name="Rent")
     expect(sheet).to_contain_text("Spending")
@@ -119,8 +119,15 @@ def test_a_categorys_month_pill_goes_straight_to_that_month(signed_in_page: Page
         postings=[leg(books["checking"], "debit", "5000"), leg(books["salary"], "credit", "5000")],
     )
     page.goto(f"/categories/{books['salary']['id']}")
-    month = page.get_by_label("Choose a month")
-    assert month.get_attribute("type") == "month" and month.get_attribute("max") == date.today().strftime("%Y-%m")
-    month.fill("2026-02")
+    page.get_by_role("button", name=re.compile("choose a month")).click()
+    sheet = page.get_by_role("dialog", name="Choose a month")
+    # What came in is never ahead: the month after this one is greyed, or its year is not offered.
+    ahead = date.today().replace(day=28) + timedelta(days=5)
+    if ahead.year == date.today().year:
+        expect(sheet.get_by_role("button", name=ahead.strftime("%B %Y"), exact=True)).to_be_disabled()
+    else:
+        expect(sheet.get_by_role("button", name=str(ahead.year), exact=True)).to_have_count(0)
+    sheet.get_by_role("button", name="2026", exact=True).click()
+    sheet.get_by_role("button", name="February 2026", exact=True).click()
     page.wait_for_url(re.compile(r"month=2026-02"))
     expect(page.get_by_text("Earned in February")).to_be_visible()
