@@ -8,7 +8,7 @@ final class LockTests: XCTestCase {
     /// An unlocked finode with the lock on, as after the person has opened it.
     private func unlocked() -> AppLock {
         UserDefaults.standard.set(false, forKey: AppLock.key)
-        let lock = unlocked()
+        let lock = AppLock()
         UserDefaults.standard.set(true, forKey: AppLock.key)
         return lock
     }
