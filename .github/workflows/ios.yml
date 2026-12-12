@@ -17,13 +17,14 @@ permissions:
 jobs:
   build:
     name: iOS unit tests and simulator build
-    runs-on: macos-latest
+    # The Xcode 27 image: the app uses the iOS 27 SDK (TabRole.prominent), which macos-latest's Xcode 26 lacks.
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v5
-      - name: Use the newest Xcode (the app needs the iOS 26 SDK for Liquid Glass)
+      - name: Use the newest Xcode (the app needs the iOS 27 SDK)
         run: |
           xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
           echo "Using $xcode"

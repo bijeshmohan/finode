@@ -70,6 +70,13 @@ private struct Tabs: View {
     @EnvironmentObject private var outbox: Outbox
     @Environment(\.scenePhase) private var phase
 
+    /// iOS 26 sets a search tab apart in its own circle; iOS 27 keeps a search tab inside the bar (seen on an
+    /// iPhone 16, 2026-12-12) and sets apart a prominent one instead.
+    private static var addRole: TabRole {
+        if #available(iOS 27, *) { return .prominent }
+        return .search
+    }
+
     var body: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
@@ -98,8 +105,8 @@ private struct Tabs: View {
                     CategoriesScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
-            // The search role is what places a tab in its own glass circle at the bar's end; here it holds Add.
-            Tab("Add", systemImage: "plus", value: AppTab.add, role: .search) {
+            // The role is what places a tab in its own glass circle beside the bar; here it holds Add.
+            Tab("Add", systemImage: "plus", value: AppTab.add, role: Tabs.addRole) {
                 AddScreen(api: api, books: books) {
                     changes += 1
                     tab = .home
