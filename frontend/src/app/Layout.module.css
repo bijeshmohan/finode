@@ -55,21 +55,26 @@
   color: var(--text);
 }
 
+/* Settings is your initial in a round button, the same size and colour as the bell and a page's "…" (2026-12-12). */
 .avatar {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: var(--bar-button);
+  height: var(--bar-button);
   border-radius: 999px;
   background: var(--surface-2);
-  color: var(--muted);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
 }
 .avatar :global(.icon) {
   width: 1.1rem;
   height: 1.1rem;
 }
 .avatar[aria-current="page"] {
-  color: var(--text);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .sidebar {

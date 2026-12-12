@@ -115,7 +115,7 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                     HeroCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Ready to assign", color = t.muted, fontSize = 15.sp)
-                            if (v.sum != null) ActionButton("info", "What Ready to assign is made of") { explaining = true }
+                            if (v.sum != null) CaretButton("What Ready to assign is made of") { explaining = true }
                             Spacer(Modifier.weight(1f))
                             // Budgets can look ahead: money is assigned to later months here.
                             MonthChip(v.month, thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
@@ -170,29 +170,40 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        // Spent / budget stays on one line, as on the web: the name gives way (it truncates).
-                        Row {
+                        // What is left, in words (2026-12-12, as on the web): "₹710 left", or "₹100 over" in red; a row with
+                        // nothing to spend shows only what was spent. `available` is the server's, below zero when over.
+                        val of = row.of
+                        val short = row.available.startsWith("-")
+                        Text(
+                            if (of == null) formatMoney(row.activity, books.grouping)
+                            else withCurrency(formatMoney(row.available.removePrefix("-"), books.grouping), books.currency) +
+                                if (short) " over" else " left",
+                            color = if (of != null && short) t.negative else t.text,
+                            fontFamily = FigureFont,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    row.of?.let { of ->
+                        // The bar beside what was spent of what there was, quieter.
+                        Row(
+                            Modifier.padding(start = 50.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(Modifier.weight(1f)) { BudgetBar(row.percent, over = row.over) }
                             Text(
-                                formatMoney(row.activity, books.grouping),
-                                color = if (row.over) t.negative else t.text,
+                                formatMoney(row.activity, books.grouping) + " of " + formatMoney(of, books.grouping),
+                                color = t.muted,
                                 fontFamily = FigureFont,
-                                fontSize = 15.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 softWrap = false,
                             )
-                            row.of?.let {
-                                Text(
-                                    " / " + formatMoney(it, books.grouping),
-                                    color = t.muted,
-                                    fontFamily = FigureFont,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
                         }
                     }
-                    if (row.of != null) BudgetBar(row.percent, over = row.over)
                 }
             }
         }
@@ -242,7 +253,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     HeroCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Net worth", color = t.muted, fontSize = 15.sp)
-                            if (v.netWorthLines.isNotEmpty()) ActionButton("info", "How net worth is worked out") { explaining = true }
+                            if (v.netWorthLines.isNotEmpty()) CaretButton("How net worth is worked out") { explaining = true }
                         }
                         val sign = signOf(v.netWorth)
                         Row(verticalAlignment = Alignment.Bottom) {

@@ -74,6 +74,26 @@
   font-weight: 500;
   color: var(--muted);
 }
+/* What is left, in words, leads the row's right side; what was spent of what there was sits quietly under it, beside
+   the bar (2026-12-12). */
+.left {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: right;
+}
+.withIcon > .bar {
+  grid-column: 2;
+  align-self: center;
+}
+.withIcon > .of {
+  grid-column: 3;
+  margin-top: 0.3rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
 .bar {
   display: block;
   grid-column: 2 / -1;

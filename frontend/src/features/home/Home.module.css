@@ -51,10 +51,8 @@
 }
 .glanceLabel {
   margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--muted);
 }
 .glanceFigure {

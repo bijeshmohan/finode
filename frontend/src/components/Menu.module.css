@@ -14,12 +14,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.375rem;
-  height: 2.375rem;
+  width: var(--bar-button);
+  height: var(--bar-button);
   padding: 0;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 50%;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
 }
 .circ :global(.icon) {

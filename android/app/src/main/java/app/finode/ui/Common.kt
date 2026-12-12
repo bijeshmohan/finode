@@ -255,6 +255,16 @@ fun ActionButton(icon: String, label: String, onClick: () -> Unit) {
     ) { FinIcon(icon, label = label) }
 }
 
+/** The small caret beside a hero's label that opens how its figure is worked out (the "i" until 2026-12-12). */
+@Composable
+fun CaretButton(label: String, onClick: () -> Unit) {
+    val t = LocalTokens.current
+    Box(
+        Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { FinIcon("caret", label = label, tint = t.muted, size = 18.dp) }
+}
+
 /** The avatar that opens Settings. */
 @Composable
 fun AvatarButton(initial: String, onClick: () -> Unit) {

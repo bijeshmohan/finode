@@ -36,6 +36,7 @@
   --tabbar-h: 62px;
   --sidebar-w: 248px;
   --tap: 44px;
+  --bar-button: 36px; /* every round button in the top bar: a page's "…", the bell, your initial (2026-12-12) */
   /* Motion (2026-12-12): quick feedback, a page or sheet arriving, digits and bars settling. Reduced motion cuts all. */
   --motion-fast: 120ms;
   --motion: 240ms;

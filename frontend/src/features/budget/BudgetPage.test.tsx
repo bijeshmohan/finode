@@ -63,22 +63,32 @@ describe("the Budgets head", () => {
 });
 
 describe("the Budgets list", () => {
-  it("a row reads spent / what there was, with its bar and no words", async () => {
+  it("a row reads what is left (or over), then spent of what there was, with its bar", async () => {
     open(
       budget({
         rows: [
-          row({ activity: "1761.00", of: "6000.00", percent: 29 }),
-          row({ category_id: ids.food, name: "Food", activity: "120.00", of: "100.00", over: true, percent: 100 }),
+          row({ activity: "1761.00", available: "4239.00", of: "6000.00", percent: 29 }),
+          row({
+            category_id: ids.food,
+            name: "Food",
+            activity: "120.00",
+            available: "-20.00",
+            of: "100.00",
+            over: true,
+            percent: 100,
+          }),
           row({ category_id: ids.travel, name: "Fuel", activity: "0.00", of: null }),
         ],
       }),
     );
     const rent = await screen.findByRole("link", { name: /Rent/ });
-    expect(rent).toHaveTextContent("1,761 / 6,000");
+    expect(rent).toHaveTextContent("₹4,239 left");
+    expect(rent).toHaveTextContent("1,761 of 6,000");
     expect(rent.querySelector("i")).toHaveStyle({ width: "29%" });
     const food = screen.getByRole("link", { name: /Food/ });
-    expect(food).toHaveTextContent("120 / 100");
-    expect(food).not.toHaveTextContent(/overspent|all spent|of /);
+    expect(food).toHaveTextContent("₹20 over");
+    expect(food).toHaveTextContent("120 of 100");
+    expect(food).not.toHaveTextContent(/overspent|all spent|left/);
     const fuel = screen.getByRole("link", { name: /Fuel/ });
     expect(fuel).toHaveTextContent(/Fuel\s*0$/);
     expect(fuel.querySelector("i")).toBeNull();

@@ -4,15 +4,14 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: var(--bar-button);
+  height: var(--bar-button);
   margin-left: auto;
-  margin-right: 0.25rem;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: none;
-  color: var(--muted);
+  background: var(--surface-2);
+  color: var(--text);
   cursor: pointer;
 }
 .bar :global(.icon) {

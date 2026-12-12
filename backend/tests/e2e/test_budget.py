@@ -88,10 +88,12 @@ def test_a_card_the_budget_includes_is_in_the_sum(signed_in_page: Page, api: Api
     expect(panel).to_contain_text("380"), "the sum follows"
 
 
-def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_page: Page, api: Api, books):
-    """A Budgets row is its name, "spent / what there was" and a bar under both (option A of
-    https://claude.ai/artifact/JraLBXuJVmR6N8tw9SgiYj, the owner's choice, 2026-11-30): no words, and the bars part
-    the rows, so no hairline between them; the tile sits in the middle of the row."""
+def test_rows_read_what_is_left_then_spent_of_what_there_was_with_a_bar_and_no_hairline(
+    signed_in_page: Page, api: Api, books
+):
+    """A Budgets row is its name and what is left ("₹710 left"), then its bar beside "spent of what there was" (2026-12-12,
+    the owner's choice from the design audit; it was "spent / what there was", 2026-11-30). The bars part the rows, so
+    no hairline between them; the tile sits in the middle of the row."""
     page = signed_in_page
     api.put(f"/budget/categories/{books['rent']['id']}", amount="900")
     api.put(f"/budget/categories/{books['food']['id']}", amount="1000")
@@ -99,8 +101,10 @@ def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_
     for width in (390, 1100):
         page.set_viewport_size({"width": width, "height": 800})
         page.goto("/budget")
-        expect(category(page, "Groceries")).to_contain_text("290 / 1,000")
-        expect(category(page, "Rent")).to_contain_text("0 / 900")
+        expect(category(page, "Groceries")).to_contain_text("710 left")
+        expect(category(page, "Groceries")).to_contain_text("290 of 1,000")
+        expect(category(page, "Rent")).to_contain_text("900 left")
+        expect(category(page, "Rent")).to_contain_text("0 of 900")
         expect(page.locator("main")).not_to_contain_text("spent")
         rows = page.locator("main a:has([data-icon-tile])")
         found = rows.evaluate_all(
@@ -108,16 +112,18 @@ def test_rows_read_spent_of_what_there_was_with_a_bar_and_no_hairline(signed_in_
                  const t = e.querySelector('[data-icon-tile]').getBoundingClientRect();
                  const bar = e.querySelector('[aria-hidden] > i')?.parentElement.getBoundingClientRect();
                  const name = e.children[1].getBoundingClientRect();
+                 const of = e.lastElementChild.getBoundingClientRect();
                  const line = getComputedStyle(e, '::before');
                  return { middle: Math.abs((t.top + t.height / 2) - (r.top + r.height / 2)),
-                          bar: bar && [Math.round(bar.left - name.left), Math.round(r.right - bar.right)],
+                          bar: bar && [Math.round(bar.left - name.left), Math.round(r.right - of.right),
+                                       bar.right <= of.left],
                           hairline: line.content !== 'none' && line.display !== 'none' && line.borderTopStyle === 'solid' };
                })"""
         )
         assert len(found) >= 2, found
         for row in found:
             assert row["middle"] < 2, f"at {width}px: tile centred, {row}"
-            assert row["bar"] == [0, 0], f"at {width}px: the bar runs from the name to the row's end, {row}"
+            assert row["bar"] == [0, 0, True], f"at {width}px: the bar runs from the name to spent-of, {row}"
             assert not row["hairline"], f"at {width}px: the bars part the rows, {row}"
 
 
@@ -271,4 +277,4 @@ def test_moving_from_a_categorys_page_starts_from_it_and_comes_back(signed_in_pa
     page.wait_for_url(here)
     expect(page.get_by_test_id("budget-spent")).to_have_text("0 spent of 200")
     back_to_budgets(page)
-    expect(category(page, "Groceries")).to_contain_text("0 / 100")
+    expect(category(page, "Groceries")).to_contain_text("0 of 100")

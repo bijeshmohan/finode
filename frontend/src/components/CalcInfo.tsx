@@ -1,4 +1,4 @@
-// The "i" beside a headline figure and the panel it opens: the sum behind the figure, with the person's own numbers.
+// The small caret beside a hero's label (the "i" until 2026-12-12) and the panel it opens: the sum behind the figure, with the person's own numbers.
 // A negative line flips its sign, so every line is a positive number and the column adds up.
 import { type ReactNode, useId } from "react";
 
@@ -23,7 +23,7 @@ export function CalcButton({ what, open, onToggle }: { what: string; open: boole
       title="How this is worked out"
       onClick={onToggle}
     >
-      <Icon name="info" />
+      <Icon name="caret" />
     </button>
   );
 }

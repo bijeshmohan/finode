@@ -1,6 +1,6 @@
 // The frame of every signed-in screen: on phones a top bar and a tab bar with the "+" docked in the middle; from 60rem a
 // sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
-// link), its right side its own "…" menu, then the bell and Settings; the name finode stays only in the sidebar.
+// link), its right side its own "…" menu, then the bell and Settings (your initial), all three the same round button; the name finode stays only in the sidebar.
 import { useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 
@@ -8,8 +8,10 @@ import { Icon, type IconName } from "../components/Icon";
 import { BarSlotProvider } from "../components/TopBar";
 import { TodoBell } from "../features/todo/TodoBell";
 import styles from "./Layout.module.css";
+import { useProfile } from "./currency";
 import { NewEntryProvider, useNewEntryUrl } from "./newEntry";
 import { Offline } from "./Offline";
+import { useSession } from "./session";
 
 interface Page {
   to: string;
@@ -31,6 +33,15 @@ function PageLink({ page, className = "" }: { page: Page; className?: string }) 
       <span>{page.label}</span>
     </NavLink>
   );
+}
+
+/** The first letter of your first name (or of your email) for the Settings button; the gear until it is known. */
+function Initial() {
+  const profile = useProfile();
+  const { email } = useSession();
+  const name = profile.data?.first_name?.trim() ?? "";
+  const letter = (name === "" ? (email ?? "") : name).charAt(0).toUpperCase();
+  return letter ? <span aria-hidden="true">{letter}</span> : <Icon name="gear" />;
 }
 
 export function Layout() {
@@ -57,7 +68,7 @@ function Frame() {
         <div className={styles.global}>
           <TodoBell place="bar" />
           <NavLink to="/settings" className={styles.avatar} aria-label="Settings">
-            <Icon name="gear" />
+            <Initial />
           </NavLink>
         </div>
       </header>
