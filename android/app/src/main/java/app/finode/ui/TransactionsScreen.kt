@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -136,10 +135,8 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         val list = rows
         when {
             list == null -> item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    val message = error
-                    if (message != null) LoadError(message) { attempt++ } else CircularProgressIndicator()
-                }
+                val message = error
+                if (message != null) LoadError(message) { attempt++ } else Placeholder(hero = false, rows = 8)
             }
             list.isEmpty() -> item {
                 Text(

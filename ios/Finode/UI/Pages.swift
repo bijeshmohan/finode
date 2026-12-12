@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Reads a view (again whenever `key` changes) and shows it; a spinner meanwhile, the error with Try again on failure.
+/// Reads a view (again whenever `key` changes) and shows it; placeholder shapes meanwhile, the error with Try again on failure.
 struct Loaded<T, Content: View>: View {
     let key: String
     let load: () async throws -> T
@@ -11,7 +11,7 @@ struct Loaded<T, Content: View>: View {
     var body: some View {
         Group {
             switch state {
-            case .loading: ProgressView()
+            case .loading: Placeholder()
             case .failed(let message): LoadError(message: message) { attempt += 1 }
             case .loaded(let value): content(value)
             }

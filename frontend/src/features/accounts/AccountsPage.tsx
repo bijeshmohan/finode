@@ -13,6 +13,7 @@ import { SignedAmount } from "../../components/SignedAmount";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { signOf } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { AccountRows, owedSign } from "./AccountRows";
@@ -33,6 +34,7 @@ export function AccountsPage() {
       <InBar>
         <h1>Accounts</h1>
       </InBar>
+      {!page && <Skeleton />}
       {page && (
         <>
           <section className={look.hero} data-testid="accounts-hero">

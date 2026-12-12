@@ -1,16 +1,37 @@
+/* LoadError.tsx: centred and calm, a muted mark, the heading, the server's words, Try again. */
 .box {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin: 0.5rem 0 1rem;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 1.5rem 0;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tile);
+  height: var(--tile);
+  margin-bottom: 0.4rem;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+.mark :global(.icon) {
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+}
+.title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 .error {
-  margin: 0;
-  color: var(--danger);
-  background: var(--danger-soft);
-  border-radius: var(--radius-sm);
-  padding: 0.6rem 0.8rem;
+  max-width: 22rem;
+  margin: 0 0 0.75rem;
+  color: var(--muted);
 }
 .retry {
   min-height: var(--tap);

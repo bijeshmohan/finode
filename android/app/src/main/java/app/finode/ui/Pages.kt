@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import app.finode.api.CategoryRowRead
 import androidx.compose.material3.AlertDialog
@@ -73,9 +72,9 @@ fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifie
     }
     val v = value
     if (v == null) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val message = error
-            if (message != null) LoadError(message) { attempt++ } else CircularProgressIndicator()
+            if (message != null) LoadError(message) { attempt++ } else Placeholder()
         }
     } else {
         content(v)

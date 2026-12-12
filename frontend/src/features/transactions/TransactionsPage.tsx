@@ -8,6 +8,7 @@ import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { MonthPill } from "../../components/MonthPill";
@@ -95,6 +96,7 @@ export function TransactionsPage() {
         />
       </div>
       {list.isError && !first && <LoadError error={list.error} onRetry={() => void list.refetch()} />}
+      {!first && !list.isError && <Skeleton hero={false} rows={8} />}
       {first?.error && (
         <p className={styles.error} role="alert">
           {first.error}

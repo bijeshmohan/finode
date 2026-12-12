@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,9 +59,9 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
     }
     val v = view
     if (v == null) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val message = error
-            if (message != null) LoadError(message) { attempt++ } else CircularProgressIndicator()
+            if (message != null) LoadError(message) { attempt++ } else Placeholder()
         }
         return
     }

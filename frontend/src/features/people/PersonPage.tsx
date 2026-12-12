@@ -14,6 +14,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import look from "../../components/Page.module.css";
 import rows from "../../components/Rows.module.css";
@@ -207,7 +208,13 @@ export function PersonPage() {
   const view = query.data;
   useTabTitle(view?.name);
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
-  if (!view) return <h1 className="sr-only">Person</h1>;
+  if (!view)
+    return (
+      <>
+        <h1 className="sr-only">Person</h1>
+        <Skeleton />
+      </>
+    );
   const money = (value: string) => formatMoney(value, grouping);
   const settled = sameAmount(view.net, "0");
   const owesYou = positive(view.net);

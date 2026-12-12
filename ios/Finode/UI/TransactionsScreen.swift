@@ -24,7 +24,7 @@ struct TransactionsScreen: View {
     var body: some View {
         Group {
             switch load {
-            case .loading: ProgressView()
+            case .loading: Placeholder(hero: false, rows: 8)
             case .failed(let message): LoadError(message: message) { attempt += 1 }
             case .loaded(let page): list(page.view, page.rows)
             }

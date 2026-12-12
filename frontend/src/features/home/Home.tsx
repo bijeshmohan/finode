@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { MonthPill } from "../../components/MonthPill";
 import { formatMoney } from "../../lib/money";
 import { TransactionList } from "../transactions/TransactionList";
@@ -121,7 +122,7 @@ export function Home() {
         <InBar>
           <h1 className="sr-only">Home</h1>
         </InBar>
-        {home.isError && <LoadError error={home.error} onRetry={() => void home.refetch()} />}
+        {home.isError ? <LoadError error={home.error} onRetry={() => void home.refetch()} /> : <Skeleton />}
       </>
     );
   }

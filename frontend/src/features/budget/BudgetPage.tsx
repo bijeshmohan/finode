@@ -12,6 +12,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { Skeleton } from "../../components/Skeleton";
 import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthName, shortDate } from "../../lib/dates";
@@ -122,6 +123,7 @@ export function BudgetPage() {
         <h1>Budgets</h1>
       </InBar>
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
+      {!view && !query.isError && <Skeleton />}
       {view && (
         <>
           <Head
