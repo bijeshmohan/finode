@@ -1,20 +1,24 @@
-// Home: the month's budget at a glance, a new person's first steps, and the month's entries, a few
-// first and "Show more" for the rest. The month and an open entry live in the address.
+// Home: the month's budget at a glance (what is left, per day, and the pace chart against last month), Next 7 days,
+// Where it went, net worth, a new person's first steps, and the month's entries, a few first and "Show more" for the
+// rest (the owner's choice, 2026-12-13: the blend of directions A and B). The month and an open entry live in the
+// address.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import { useGrouping } from "../../app/currency";
+import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { MonthPill } from "../../components/MonthPill";
-import { formatMoney } from "../../lib/money";
+import { formatMoney, signedMoney, signOf } from "../../lib/money";
 import { TransactionList } from "../transactions/TransactionList";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
 import { CalcButton, CalcPanel } from "../../components/CalcInfo";
 import { Figure } from "../../components/Figure";
 import { GetStarted } from "./GetStarted";
+import { PaceChart } from "./PaceChart";
+import { NetWorth, NextDays, WhereItWent } from "./Tiles";
 import styles from "./Home.module.css";
 import { HOME_MORE, type HomeView, useHome, useHomeList } from "./queries";
 import { InBar } from "../../components/TopBar";
@@ -38,17 +42,38 @@ function monthName(month: string): string {
   return MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? "";
 }
 
+/** "· ₹2,300 less than by 13 Nov" (this month) or "· ₹2,300 more than in November" (a past one); nothing when equal. */
+function Versus({ view, first = false }: { view: HomeView; first?: boolean }) {
+  const grouping = useGrouping();
+  const code = useCurrency();
+  const today = useToday();
+  const p = view.pace;
+  const way = signOf(p.versus_last);
+  if (way === "" || p.last_month_name === "") return null;
+  const when = view.is_current
+    ? `by ${String(Number(today.slice(8, 10)))} ${p.last_month_name.slice(0, 3)}`
+    : `in ${p.last_month_name}`;
+  return (
+    <>
+      {first ? "" : " · "}
+      <b>
+        {signedMoney(p.versus_last, grouping, code, "")} {way === "−" ? "less" : "more"}
+      </b>{" "}
+      than {when}
+    </>
+  );
+}
+
 function Glance({ view, onMonth }: { view: HomeView; onMonth: (month: string) => void }) {
   const today = useToday();
   const grouping = useGrouping();
+  const code = useCurrency();
   const [explaining, setExplaining] = useState(false);
   const g = view.glance;
   const over = g.left.startsWith("-");
   const name = monthName(view.month);
   const spentWord = view.is_current ? "Spent so far" : "Spent";
-  const barLabel =
-    `${String(g.percent)}% of what there was to spend is spent` +
-    (g.pace !== null ? `, and ${String(g.pace)}% of the month has passed` : "");
+  const barLabel = `What ${name} spent day by day, against ${view.pace.last_month_name} and the budget`;
 
   return (
     <section className={styles.glance}>
@@ -74,12 +99,23 @@ function Glance({ view, onMonth }: { view: HomeView; onMonth: (month: string) =>
           <p className={`${styles.glanceFigure} ${over ? styles.over : ""}`.trim()} data-testid="glance-figure">
             <Figure value={g.left} />
           </p>
-          <div className={styles.glanceBar} role="img" aria-label={barLabel}>
-            <i style={{ width: `${String(g.percent)}%` }} />
-            {g.pace !== null && <b className={styles.pace} style={{ left: `${String(g.pace)}%` }} />}
-          </div>
+          {view.per_day !== null && !over && (
+            <p className={styles.answer}>
+              About <b>{signedMoney(view.per_day, grouping, code, "")} a day</b> for {view.days_left}{" "}
+              {view.days_left === 1 ? "day" : "days"}
+            </p>
+          )}
+          <PaceChart
+            month={view.month}
+            thisMonth={view.pace.this_month}
+            lastMonth={view.pace.last_month}
+            budget={view.pace.budget}
+            isCurrent={view.is_current}
+            label={barLabel}
+          />
           <p className={styles.glanceCaption}>
             {spentWord} {formatMoney(g.spent, grouping)} of {formatMoney(g.of, grouping)}
+            <Versus view={view} />
           </p>
           {explaining && (
             <CalcPanel
@@ -98,6 +134,17 @@ function Glance({ view, onMonth }: { view: HomeView; onMonth: (month: string) =>
         <>
           <p className={styles.glanceFigure} data-testid="glance-figure">
             <Figure value={view.spent} />
+          </p>
+          <PaceChart
+            month={view.month}
+            thisMonth={view.pace.this_month}
+            lastMonth={view.pace.last_month}
+            budget={null}
+            isCurrent={view.is_current}
+            label={`What ${name} spent day by day, against ${view.pace.last_month_name}`}
+          />
+          <p className={styles.glanceCaption}>
+            <Versus view={view} first />
           </p>
           <p className={styles.glanceNote}>
             <Link to={`/budget?month=${view.month}`}>Set up your budget</Link> to see what is left to spend
@@ -164,6 +211,9 @@ export function Home() {
         ) : (
           <>
             <Glance view={view} onMonth={toMonth} />
+            {view.soon && view.soon.rows.length > 0 && <NextDays soon={view.soon} />}
+            {view.where.length > 0 && <WhereItWent view={view} />}
+            {view.worth && <NetWorth worth={view.worth} />}
             {steps && (
               <section className={styles.getStarted}>
                 <p className={styles.sectionLabel}>
@@ -174,9 +224,9 @@ export function Home() {
             )}
             <div className={styles.recent}>
               <div className={styles.sectionHead}>
-                <h2>Transactions</h2>
+                <h2>Recent</h2>
                 <Link className={styles.quietLink} to={`/transactions?month=${view.month}`}>
-                  View all ›
+                  All transactions ›
                 </Link>
               </div>
               {list.isError && pages.length === 0 && (

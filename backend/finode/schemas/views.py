@@ -175,6 +175,83 @@ class StepRead(BaseModel):
     hint: str | None
 
 
+class PaceRead(BaseModel):
+    """Home's pace chart: what was spent by the end of each day, in thousandths of the chart's height, for the month
+    (day 1 to today) and the month before (every day), and the budget's line (null without a budget)."""
+
+    this_month: list[int]
+    last_month: list[int]
+    budget: int | None
+    last_month_name: str
+    # What the month before had spent by the same day, and the difference (negative: less this month).
+    last_by_now: Decimal
+    versus_last: Decimal
+
+
+class SoonRowRead(BaseModel):
+    """One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill (`bill`)."""
+
+    date: Date
+    title: str
+    amount: Decimal
+    kind: Kind
+    icon: str
+    tint: str | None
+    line: list[LinePartRead]
+    bill: bool
+    # The card, for a bill (Pay bill).
+    account_id: UUID | None
+
+
+class SoonRead(BaseModel):
+    rows: list[SoonRowRead]
+    # What leaves the Cash accounts (bank, cash, wallets), and what they will still hold afterwards.
+    going_out: Decimal
+    cash_after: Decimal
+
+
+class ShareRead(BaseModel):
+    """A part of Where it went: a category, or the rest together as Other (no id)."""
+
+    category_id: UUID | None
+    name: str
+    icon: str
+    tint: str | None
+    amount: Decimal
+    # Its share of the month's spending, in thousandths: the width of its piece of the bar.
+    part: int
+
+
+class WatchRead(BaseModel):
+    """A category worth a look: overspent (`left` below zero) or nearly out; `spent` of `of`."""
+
+    category_id: UUID
+    name: str
+    icon: str
+    tint: str | None
+    spent: Decimal
+    of: Decimal
+    left: Decimal
+
+
+class InsightRead(BaseModel):
+    """A category that spent `difference` less (`less`) or more than by the same day of `last_month_name`."""
+
+    category_id: UUID
+    name: str
+    icon: str
+    tint: str | None
+    difference: Decimal
+    less: bool
+    last_month_name: str
+
+
+class WorthRead(BaseModel):
+    total: Decimal
+    # Since the end of last month.
+    change: Decimal
+
+
 class HomeView(BaseModel):
     # What the top bar says on Home: "Good morning, Bijesh" (finode's clock, the first name from Settings).
     greeting: str
@@ -188,6 +265,17 @@ class HomeView(BaseModel):
     steps: list[StepRead] | None
     steps_done: int
     steps_total: int
+    # This month only: the days left (today included) and what is left to spend spread over them (whole units).
+    days_left: int
+    per_day: Decimal | None
+    pace: PaceRead
+    # This month only: Next 7 days (null for a past month).
+    soon: SoonRead | None
+    where: list[ShareRead]
+    watch: list[WatchRead]
+    insight: InsightRead | None
+    # This month only, once there is an account.
+    worth: WorthRead | None
 
 
 class FormRow(BaseModel):

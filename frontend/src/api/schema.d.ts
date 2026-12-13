@@ -4450,7 +4450,7 @@ export interface components {
             /** Owed */
             owed: components["schemas"]["OwedRead"][];
             /** Shares */
-            shares: components["schemas"]["ShareRead"][];
+            shares: components["schemas"]["finode__schemas__shared_expense__ShareRead"][];
             /**
              * Split Method
              * @enum {string}
@@ -4666,15 +4666,22 @@ export interface components {
         };
         /** HomeView */
         HomeView: {
+            /** Days Left */
+            days_left: number;
             glance: components["schemas"]["GlanceRead"];
             /** Greeting */
             greeting: string;
             /** Has Recorded */
             has_recorded: boolean;
+            insight: components["schemas"]["InsightRead"] | null;
             /** Is Current */
             is_current: boolean;
             /** Month */
             month: string;
+            pace: components["schemas"]["PaceRead"];
+            /** Per Day */
+            per_day: string | null;
+            soon: components["schemas"]["SoonRead"] | null;
             /** Spent */
             spent: string;
             /** Steps */
@@ -4683,6 +4690,11 @@ export interface components {
             steps_done: number;
             /** Steps Total */
             steps_total: number;
+            /** Watch */
+            watch: components["schemas"]["WatchRead"][];
+            /** Where */
+            where: components["schemas"]["finode__schemas__views__ShareRead"][];
+            worth: components["schemas"]["WorthRead"] | null;
         };
         /**
          * ImportSummary
@@ -4864,6 +4876,29 @@ export interface components {
             kind: "income";
             /** People */
             people?: components["schemas"]["IncomePart-Output"][];
+        };
+        /**
+         * InsightRead
+         * @description A category that spent `difference` less (`less`) or more than by the same day of `last_month_name`.
+         */
+        InsightRead: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Difference */
+            difference: string;
+            /** Icon */
+            icon: string;
+            /** Last Month Name */
+            last_month_name: string;
+            /** Less */
+            less: boolean;
+            /** Name */
+            name: string;
+            /** Tint */
+            tint: string | null;
         };
         /** InviteAnswer */
         InviteAnswer: {
@@ -5205,6 +5240,25 @@ export interface components {
             direction: "receivable" | "payable";
             /** Name */
             name: string;
+        };
+        /**
+         * PaceRead
+         * @description Home's pace chart: what was spent by the end of each day, in thousandths of the chart's height, for the month
+         *     (day 1 to today) and the month before (every day), and the budget's line (null without a budget).
+         */
+        PaceRead: {
+            /** Budget */
+            budget: number | null;
+            /** Last By Now */
+            last_by_now: string;
+            /** Last Month */
+            last_month: number[];
+            /** Last Month Name */
+            last_month_name: string;
+            /** This Month */
+            this_month: number[];
+            /** Versus Last */
+            versus_last: string;
         };
         /**
          * ParticipantIn
@@ -6337,23 +6391,6 @@ export interface components {
             /** Total */
             total: number | string;
         };
-        /** ShareRead */
-        ShareRead: {
-            /** Contact Id */
-            contact_id: string | null;
-            /** Contributed */
-            contributed: string;
-            /** Is Self */
-            is_self: boolean;
-            /** Name */
-            name: string;
-            /** Net */
-            net: string;
-            /** Share Amount */
-            share_amount: string;
-            /** Share Value */
-            share_value: string | null;
-        };
         /** SharedExpenseCreate */
         SharedExpenseCreate: {
             /** Category Id */
@@ -6405,7 +6442,7 @@ export interface components {
             /** Owed */
             owed: components["schemas"]["OwedRead"][];
             /** Shares */
-            shares: components["schemas"]["ShareRead"][];
+            shares: components["schemas"]["finode__schemas__shared_expense__ShareRead"][];
             /**
              * Split Method
              * @enum {string}
@@ -6546,6 +6583,45 @@ export interface components {
         SignUpResult: {
             /** Signed In */
             signed_in: boolean;
+        };
+        /** SoonRead */
+        SoonRead: {
+            /** Cash After */
+            cash_after: string;
+            /** Going Out */
+            going_out: string;
+            /** Rows */
+            rows: components["schemas"]["SoonRowRead"][];
+        };
+        /**
+         * SoonRowRead
+         * @description One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill (`bill`).
+         */
+        SoonRowRead: {
+            /** Account Id */
+            account_id: string | null;
+            /** Amount */
+            amount: string;
+            /** Bill */
+            bill: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Icon */
+            icon: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "transfer";
+            /** Line */
+            line: components["schemas"]["LinePartRead"][];
+            /** Tint */
+            tint: string | null;
+            /** Title */
+            title: string;
         };
         /**
          * StepRead
@@ -7132,6 +7208,36 @@ export interface components {
             spent: string;
         };
         /**
+         * WatchRead
+         * @description A category worth a look: overspent (`left` below zero) or nearly out; `spent` of `of`.
+         */
+        WatchRead: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Icon */
+            icon: string;
+            /** Left */
+            left: string;
+            /** Name */
+            name: string;
+            /** Of */
+            of: string;
+            /** Spent */
+            spent: string;
+            /** Tint */
+            tint: string | null;
+        };
+        /** WorthRead */
+        WorthRead: {
+            /** Change */
+            change: string;
+            /** Total */
+            total: string;
+        };
+        /**
          * LineRead
          * @description One line of the ledger entry that confirming will record (or recorded).
          */
@@ -7147,6 +7253,23 @@ export interface components {
             category_id: string | null;
             side: components["schemas"]["PostingSide"];
         };
+        /** ShareRead */
+        finode__schemas__shared_expense__ShareRead: {
+            /** Contact Id */
+            contact_id: string | null;
+            /** Contributed */
+            contributed: string;
+            /** Is Self */
+            is_self: boolean;
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+            /** Share Amount */
+            share_amount: string;
+            /** Share Value */
+            share_value: string | null;
+        };
         /**
          * LineRead
          * @description One side's line in a transaction's details.
@@ -7158,6 +7281,24 @@ export interface components {
             name: string;
             /** Posted On */
             posted_on: string | null;
+        };
+        /**
+         * ShareRead
+         * @description A part of Where it went: a category, or the rest together as Other (no id).
+         */
+        finode__schemas__views__ShareRead: {
+            /** Amount */
+            amount: string;
+            /** Category Id */
+            category_id: string | null;
+            /** Icon */
+            icon: string;
+            /** Name */
+            name: string;
+            /** Part */
+            part: number;
+            /** Tint */
+            tint: string | null;
         };
     };
     responses: never;

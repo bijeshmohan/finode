@@ -73,12 +73,14 @@ from ..schemas.views import (
     FrequencyChoice,
     GlanceRead,
     HomeView,
+    InsightRead,
     KindRow,
     LinePartRead,
     LineRead,
     MoveLine,
     OpeningFormView,
     OpenRowRead,
+    PaceRead,
     PeopleView,
     PersonEntryView,
     PersonRef,
@@ -94,7 +96,10 @@ from ..schemas.views import (
     RuleRowRead,
     SharePreview,
     SharePreviewAsk,
+    ShareRead,
     ShowChoice,
+    SoonRead,
+    SoonRowRead,
     StepRead,
     ToCategoriseView,
     TodoBill,
@@ -104,6 +109,8 @@ from ..schemas.views import (
     UpcomingRead,
     WaitingEntryRead,
     WaitingSummaryRead,
+    WatchRead,
+    WorthRead,
 )
 from ..services import budget_view, cards
 from ..services import people_view as people_view_service
@@ -298,12 +305,13 @@ def home(
     recurring: Recurring,
     budget: Budget,
     profiles: Profiles,
+    coming: ComingUp,
     month: str = "",
 ):
     """Home for a month (`YYYY-MM`, never ahead): a greeting, the budget at a glance and a new person's first steps
     while some are left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together."""
     recurring.catch_up()  # record what has fallen due before Home is read
-    found = home_view(parse_month(month, local_today()), accounts, categories, reports, transactions, budget)
+    found = home_view(parse_month(month, local_today()), accounts, categories, reports, transactions, budget, coming)
     g = found.glance
     return HomeView(
         greeting=greeting(local_now().hour, profiles.read().first_name),
@@ -326,6 +334,35 @@ def home(
         else None,
         steps_done=sum(1 for s in found.steps if s.done),
         steps_total=len(found.steps),
+        days_left=found.days_left,
+        per_day=found.per_day,
+        pace=PaceRead(**vars(found.pace))
+        if found.pace
+        else PaceRead(this_month=[], last_month=[], budget=None, last_month_name="", last_by_now=0, versus_last=0),
+        soon=SoonRead(
+            rows=[
+                SoonRowRead(
+                    date=r.date,
+                    title=r.title,
+                    amount=r.amount,
+                    kind=r.kind,
+                    icon=r.icon,
+                    tint=r.tint,
+                    line=parts_read(r.line),
+                    bill=r.bill,
+                    account_id=r.account_id,
+                )
+                for r in found.soon.rows
+            ],
+            going_out=found.soon.going_out,
+            cash_after=found.soon.cash_after,
+        )
+        if found.soon
+        else None,
+        where=[ShareRead(**vars(s)) for s in found.where],
+        watch=[WatchRead(**vars(w)) for w in found.watch],
+        insight=InsightRead(**vars(found.insight)) if found.insight else None,
+        worth=WorthRead(total=found.worth.total, change=found.worth.change) if found.worth else None,
     )
 
 
