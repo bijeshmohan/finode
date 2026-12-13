@@ -7,8 +7,9 @@ from uuid import UUID, uuid4
 import pytest
 
 from finode.clock import local_today
-from finode.services.row_icon import row_icon
+from finode.services.row_icon import row_icon, row_tint
 from tests.books import leg
+from tests.svc import services
 
 
 @dataclass
@@ -197,3 +198,70 @@ def test_account_upcoming_rows_carry_icons(client, books):
     assert client.post("/api/transactions/", json=body).status_code == 201
     upcoming = client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["upcoming"]
     assert _by_title(upcoming)["Later"] == "utensils"
+
+
+# ---- the colour a person picks for a category (2026-12-13) -------------------------------------------------------
+
+
+def test_row_tint_is_the_one_categorys_picked_colour():
+    tints = {FOOD: "rose"}
+    assert row_tint([Line(EXPENSES, FOOD), Line(BANK)], ROOTS, tints) == "rose"
+    assert row_tint([Line(EXPENSES, FEES), Line(BANK)], ROOTS, tints) is None, "no colour picked: the icon's own"
+    assert row_tint([Line(EXPENSES, FOOD), Line(EXPENSES, FEES), Line(BANK)], ROOTS, tints) is None, "several"
+    assert row_tint([Line(EXPENSES, None), Line(BANK)], ROOTS, tints) is None
+    assert row_tint([Line(CARD), Line(BANK)], ROOTS, tints) is None
+
+
+def test_a_category_takes_a_colour_and_gives_it_back(client, books):
+    food = books["food"]["id"]
+    assert client.get(f"/api/categories/{food}").json()["tint"] is None
+    assert client.patch(f"/api/categories/{food}", json={"tint": "violet"}).json()["tint"] == "violet"
+    assert client.patch(f"/api/categories/{food}", json={"name": "Food"}).json()["tint"] == "violet", "left out: kept"
+    assert client.patch(f"/api/categories/{food}", json={"tint": None}).json()["tint"] is None, "null: the icon's own"
+    refused = client.patch(f"/api/categories/{food}", json={"tint": "green"})
+    assert refused.status_code == 422 and "category colours" in refused.text
+    made = client.post(
+        "/api/categories/", json={"name": "Pets", "kind": "spending", "icon": "paw-print", "tint": "cyan"}
+    )
+    assert made.status_code == 201 and made.json()["tint"] == "cyan"
+    form = client.get("/api/views/category-form", params={"category_id": made.json()["id"]}).json()
+    assert form["tint"] == "cyan" and form["tints"][:2] == ["amber", "orange"] and len(form["tints"]) == 8
+
+
+def test_the_built_in_uncategorised_keeps_its_colour(client, books, session):
+    built_in = {"id": str(services(session).categories.uncategorised("spending").id)}
+    refused = client.patch(f"/api/categories/{built_in['id']}", json={"tint": "rose"})
+    assert refused.status_code in (400, 409, 422) and "keeps its colour" in refused.text
+
+
+def test_every_row_led_by_a_category_carries_its_colour(client, books, monkeypatch):
+    food = books["food"]["id"]
+    assert client.patch(f"/api/categories/{food}", json={"tint": "violet"}).status_code == 200
+
+    def tints(rows):
+        return {r.get("title") or r.get("name") or r.get("label"): r.get("tint") for r in rows}
+
+    view = client.get("/api/views/transactions").json()
+    assert tints(view["rows"])["Swiggy"] == "violet" and tints(view["rows"])["Card bill"] is None
+    assert tints(client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["entries"])["Swiggy"] == "violet"
+    assert tints(client.get("/api/views/budget").json()["rows"])["Food"] == "violet"
+    assert tints(client.get("/api/views/categories").json()["rows"])["Food"] == "violet"
+    assert client.get(f"/api/views/categories/{food}").json()["tint"] == "violet"
+    options = [o for g in client.get("/api/views/entry-form").json()["groups"] for o in g["options"]]
+    assert tints(options)["Food"] == "violet"
+    later = {
+        "date": "2999-01-05",
+        "payee": "Later",
+        "postings": [
+            leg({"id": books["expenses"]}, "debit", "20", category_id=food),
+            leg(books["hdfc"], "credit", "20"),
+        ],
+    }
+    assert client.post("/api/transactions/", json=later).status_code == 201
+    assert tints(client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["upcoming"])["Later"] == "violet"
+    monkeypatch.setattr("finode.services.coming_up.local_today", lambda: AHEAD)
+    monkeypatch.setattr("finode.services.budget.local_today", lambda: AHEAD)
+    feast = {**later, "date": "2999-11-04", "payee": "Feast"}
+    assert client.post("/api/transactions/", json=feast).status_code == 201
+    days = client.get("/api/views/coming-up").json()["days"]
+    assert [r["tint"] for d in days for r in d["rows"] if r["title"] == "Feast"] == ["violet"]

@@ -36,7 +36,7 @@ function Rows({ view, onOpen }: { view: CategoriesView; onOpen: (row: Row) => vo
             onOpen(r);
           }}
         >
-          <CategoryIconTile name={r.icon} />
+          <CategoryIconTile name={r.icon} tint={r.tint} />
           <span className={styles.main}>
             <span className={styles.name}>{r.name}</span>
             {r.details && <span className={styles.rowSub}>{r.details}</span>}

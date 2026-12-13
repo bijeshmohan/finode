@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..category_icons import check_icon
+from ..category_icons import check_icon, check_tint
 from .account import MergeResult, clean_name
 
 CategoryKindName = Literal["spending", "earning"]
@@ -17,7 +17,14 @@ class CategoryCreate(BaseModel):
     kind: CategoryKindName
     # One of finode's category icons (finode/category_icons.py): a new category always names one.
     icon: str
+    # A colour from finode's tints (category_icons.TINTS); left out, the category takes its icon's colour.
+    tint: str | None = None
     details: str | None = Field(default=None, max_length=200)
+
+    @field_validator("tint")
+    @classmethod
+    def _known_tint(cls, value: str | None) -> str | None:
+        return None if value is None else check_tint(value)
 
     @field_validator("name")
     @classmethod
@@ -34,6 +41,13 @@ class CategoryUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=40)
     details: str | None = Field(default=None, max_length=200)
     icon: str | None = None
+    # A colour from finode's tints; null (sent) goes back to the icon's colour, left out keeps it.
+    tint: str | None = None
+
+    @field_validator("tint")
+    @classmethod
+    def _known_tint(cls, value: str | None) -> str | None:
+        return None if value is None else check_tint(value)
 
     @field_validator("name")
     @classmethod
@@ -51,6 +65,8 @@ class CategoryRead(BaseModel):
     name: str
     kind: CategoryKindName
     icon: str
+    # The colour the person picked, or null: its icon's colour.
+    tint: str | None = None
     details: str | None = None
     closed_on: Date | None = None
     # "uncategorised.spending" / "uncategorised.earning" on the built-in ones.

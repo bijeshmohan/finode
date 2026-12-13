@@ -68,6 +68,7 @@ export function ComingUpPage() {
                       <li key={`${r.recurring_id ?? r.transaction_id ?? ""}-${String(i)}`}>
                         <Row
                           icon={r.icon}
+                          tint={r.tint}
                           title={r.title}
                           detail={<RowLine line={r.line} />}
                           figure={<SignedAmount value={r.amount} sign={KIND_SIGN[r.kind]} />}

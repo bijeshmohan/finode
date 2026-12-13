@@ -1,0 +1,45 @@
+/* The category form's Colour field: nine tiles in a wrapping row, the chosen one ringed in ink. */
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+.label {
+  font-weight: 500;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease;
+}
+.swatch[aria-checked="true"] {
+  border-color: var(--text);
+}
+.swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* "Auto" under the first tile: the icon's own colour. */
+.auto {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 1.4;
+  transform: translateX(-50%);
+}

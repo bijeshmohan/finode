@@ -341,6 +341,24 @@ describe("the category form", () => {
     expect(screen.queryByRole("button", { name: /Change|Choose an icon/ })).not.toBeInTheDocument();
   });
 
+  it("picks a colour for a category, or goes back to the icon's own", async () => {
+    const { fetch } = renderApp(`/categories/${ids.food}/edit`, {
+      ...SIGNED_IN,
+      "/api/views/category-form": [
+        200,
+        categoryForm({ editing: true, name: "Food", icon: "shopping-cart", tint: "rose" }),
+      ],
+      [`/api/categories/${ids.food}`]: [200, { id: ids.food }],
+    });
+    const colours = await screen.findByRole("radiogroup", { name: "Colour" });
+    expect(within(colours).getAllByRole("radio")).toHaveLength(9);
+    expect(within(colours).getByRole("radio", { name: "Rose" })).toBeChecked();
+    expect(within(colours).getByRole("radio", { name: "Automatic (Amber)" })).not.toBeChecked();
+    await userEvent.click(within(colours).getByRole("radio", { name: "Automatic (Amber)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await sent(fetch, `/api/categories/${ids.food}`, "PATCH")).toEqual({ tint: null });
+  });
+
   it("adds a category; there is no group to choose", async () => {
     const { fetch, router } = renderApp("/categories/new", {
       ...SIGNED_IN,
@@ -361,6 +379,7 @@ describe("the category form", () => {
       name: "Groceries",
       kind: "spending",
       icon: "shopping-cart",
+      tint: null,
       details: null,
     });
     await waitFor(() => {

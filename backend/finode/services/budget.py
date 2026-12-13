@@ -260,6 +260,7 @@ class BudgetService:
                     category_id=category.id,
                     name=category.name,
                     icon=category.icon,
+                    tint=category.tint,
                     assigned=a,
                     activity=s,
                     available=v,

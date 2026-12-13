@@ -47,6 +47,7 @@ def rich(client, root_accounts):
     emi = acct(client, "EMI", root_accounts["Expenses"])
     for made, icon in ((groceries, "shopping-cart"), (emi, "landmark")):
         assert client.patch(f"/api/categories/{made['id']}", json={"icon": icon}).status_code == 200
+    assert client.patch(f"/api/categories/{emi['id']}", json={"tint": "rose"}).status_code == 200
     salary = acct(client, "Salary", root_accounts["Income"])
     assert client.post(f"/api/accounts/{old['id']}/close").status_code == 200
 
@@ -221,7 +222,7 @@ def canonical(doc: dict) -> dict:
             for a in doc["accounts"]
         )
         + sorted(
-            (paths[c["id"]], c["details"], c["closed_on"] is not None, c["system_key"], c["icon"])
+            (paths[c["id"]], c["details"], c["closed_on"] is not None, c["system_key"], c["icon"], c.get("tint"))
             for c in doc["categories"]
         ),
         "transactions": [
@@ -750,6 +751,22 @@ def test_the_backup_keeps_category_icons(client, rich):
     doc = client.get("/api/backup").json()
     assert doc["version"] == 8
     assert {c["name"]: c["icon"] for c in doc["categories"]}["Groceries"] == "shopping-cart"
+
+
+def test_the_backup_keeps_a_categorys_colour_and_drops_an_unknown_one(client, rich):
+    doc = client.get("/api/backup").json()
+    assert {c["name"]: c.get("tint") for c in doc["categories"]}["EMI"] == "rose"
+    for c in doc["categories"]:
+        if c["name"] == "Groceries":
+            c["tint"] = "neon"
+    try:
+        as_user(OTHER)
+        response = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
+        assert response.status_code == 200, response.text
+        tints = {c["name"]: c["tint"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
+    finally:
+        as_user(TEST_USER_ID)
+    assert tints["EMI"] == "rose" and tints["Groceries"] is None
 
 
 def test_old_backup_gets_default_icons(client, rich):

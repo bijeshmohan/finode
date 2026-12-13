@@ -24,6 +24,8 @@ class ComingRow:
     icon: str = "arrow-left-right"
     # Spending, earning or a move between accounts: the figure's sign ("−", "+", none).
     kind: RowKind = "transfer"
+    # The colour picked for the category it leads with; None: the icon's own.
+    tint: str | None = None
 
 
 @dataclass
@@ -61,6 +63,7 @@ def coming_days(
             title=item.payee or unnamed,
             line=line,
             icon=index.icon([*item.debits, *item.credits], [line.account_id for line in item.debits]),
+            tint=index.tint([*item.debits, *item.credits]),
         )
 
     days: list[ComingDay] = []

@@ -136,6 +136,8 @@ class RegisterEntry(BaseModel):
     accounts: list[str] = []
     # The icon the entry's row leads with (services/row_icon.py).
     icon: str = "arrow-left-right"
+    # The colour picked for the category it leads with, if any (services/row_icon.row_tint).
+    tint: str | None = None
 
 
 class CardBill(BaseModel):

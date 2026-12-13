@@ -55,6 +55,8 @@ export function categoryForm(over: Partial<CategoryFormView> = {}): CategoryForm
     details: null,
     icon: null,
     icon_fixed: false,
+    tint: null,
+    tints: ["amber", "orange", "rose", "violet", "blue", "cyan", "olive", "slate"],
     ...over,
   };
 }

@@ -21,7 +21,7 @@ function Inside({ row }: { row: BudgetRow }) {
   if (row.of === null)
     return (
       <>
-        <CategoryIconTile name={row.icon} />
+        <CategoryIconTile name={row.icon} tint={row.tint} />
         <span className={styles.name}>{row.name}</span>
         <span className={styles.spentOf}>
           <span className={styles.spent}>{money(row.activity)}</span>
@@ -32,7 +32,7 @@ function Inside({ row }: { row: BudgetRow }) {
   const left = withCurrency(money(short ? row.available.slice(1) : row.available), code);
   return (
     <>
-      <CategoryIconTile name={row.icon} />
+      <CategoryIconTile name={row.icon} tint={row.tint} />
       <span className={styles.name}>{row.name}</span>
       <span className={short ? `${styles.left} ${styles.negative}` : styles.left}>
         {left} {short ? "over" : "left"}

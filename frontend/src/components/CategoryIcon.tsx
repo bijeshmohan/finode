@@ -61,10 +61,11 @@ export function IconTile({ children, dashed = false, tint }: { children: ReactNo
   );
 }
 
-/** A category's icon in its tile, so every list draws it the same way (Home, Transactions, Categories, Budgets). */
-export function CategoryIconTile({ name }: { name: string }) {
+/** A category's icon in its tile, so every list draws it the same way (Home, Transactions, Categories, Budgets). The
+ * colour is the one the person picked for the category (`tint`, from the server), else the icon's own (2026-12-13). */
+export function CategoryIconTile({ name, tint }: { name: string; tint?: string | null | undefined }) {
   return (
-    <IconTile tint={iconTint(name)}>
+    <IconTile tint={tint ?? iconTint(name)}>
       <CategoryIcon name={name} size={24} />
     </IconTile>
   );

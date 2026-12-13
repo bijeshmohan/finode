@@ -82,6 +82,8 @@ class BackupCategory(BaseModel):
     system_key: str | None = None
     # Version 8: one of finode's category icons. An older file's categories restore with the generic tag.
     icon: str | None = None
+    # The colour picked for it (category_icons.TINTS); absent or unknown: its icon's own (2026-12-13).
+    tint: str | None = None
 
 
 class BackupPosting(BaseModel):

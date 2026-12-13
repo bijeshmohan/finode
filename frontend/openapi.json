@@ -1723,6 +1723,17 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Overspent Last Month",
             "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "required": [
@@ -1975,6 +1986,17 @@
           "percent": {
             "title": "Percent",
             "type": "integer"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "required": [
@@ -2438,6 +2460,17 @@
             "maxLength": 40,
             "title": "Name",
             "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "required": [
@@ -2513,6 +2546,25 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          },
+          "tints": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tints",
+            "type": "array"
           }
         },
         "required": [
@@ -2630,6 +2682,17 @@
               }
             ],
             "title": "System Key"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "required": [
@@ -2671,6 +2734,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "required": [
@@ -2719,6 +2793,17 @@
               }
             ],
             "title": "Name"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "title": "CategoryUpdate",
@@ -2814,6 +2899,17 @@
               }
             ],
             "title": "New Transaction Url"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           },
           "total": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -2953,6 +3049,17 @@
               }
             ],
             "title": "Recurring Id"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           },
           "title": {
             "title": "Title",
@@ -6835,6 +6942,17 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           }
         },
         "required": [
@@ -8294,6 +8412,17 @@
               }
             ]
           },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          },
           "transaction_id": {
             "format": "uuid",
             "title": "Transaction Id",
@@ -8374,6 +8503,17 @@
           "sub": {
             "title": "Sub",
             "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           },
           "title": {
             "title": "Title",
@@ -8598,6 +8738,17 @@
                 "type": "null"
               }
             ]
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           },
           "title": {
             "title": "Title",
@@ -11189,6 +11340,17 @@
             },
             "title": "Line",
             "type": "array"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
           },
           "title": {
             "title": "Title",

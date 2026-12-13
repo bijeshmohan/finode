@@ -155,6 +155,19 @@ CARD = "credit-card"
 SYSTEM: frozenset[str] = frozenset({UNCATEGORISED, SEVERAL, TRANSFER, PERSON, OPENING, CASH, CARD})
 
 
+# The tile colours a person may pick for a category (2026-12-13): the eight soft tints of the app's tokens
+# (`--tint-<hue>`), none of them money-in green or negative red. A category with none takes its icon's colour
+# (category-icons.json's `tints`).
+TINTS: tuple[str, ...] = ("amber", "orange", "rose", "violet", "blue", "cyan", "olive", "slate")
+
+
+def check_tint(name: str) -> str:
+    """The name, when a category may take that colour."""
+    if name not in TINTS:
+        raise ValueError(f"'{name}' is not one of finode's category colours")
+    return name
+
+
 def check_icon(name: str) -> str:
     """The name, when a category may have it."""
     if name not in CHOOSABLE:

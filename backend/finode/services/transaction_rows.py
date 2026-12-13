@@ -22,7 +22,7 @@ from ..tags import clean_tag
 from .account_tree import build_tree, person_labels, without_contacts
 from .account_types import type_icon
 from .contact import ContactService, person_name
-from .row_icon import IconLine, row_icon
+from .row_icon import IconLine, row_icon, row_tint
 from .transaction import TransactionService
 
 PAGE_SIZE = 25
@@ -65,6 +65,8 @@ class UpcomingItem:
     icon: str = "arrow-left-right"
     # Spending, earning or a move between accounts: the figure's sign ("−", "+", none).
     kind: RowKind = "transfer"
+    # The colour picked for the category it leads with; None: the icon's own.
+    tint: str | None = None
 
 
 @dataclass
@@ -74,6 +76,8 @@ class TransactionRow:
     kind: RowKind
     # The icon the row leads with (services/row_icon.py).
     icon: str
+    # The colour picked for the category it leads with; None: the icon's own (services/row_icon.row_tint).
+    tint: str | None = None
     # What the row is called without a payee (where the money went) and its quiet second line (`row_line`).
     unnamed: str = ""
     line: list[LinePart] = field(default_factory=list)
@@ -122,6 +126,8 @@ class AccountIndex:
     categories: dict[UUID, str] = field(default_factory=dict)
     # What a row leads with: the categories' icons, the people's accounts and Opening Balances (services/row_icon.py).
     icons: dict[UUID, str] = field(default_factory=dict)
+    # The colours people picked for their categories (only those given one).
+    tints: dict[UUID, str] = field(default_factory=dict)
     contacts: frozenset[UUID] = frozenset()
     opening: UUID | None = None
     # Each typed account's type icon: a transfer shows the receiving account's.
@@ -139,6 +145,7 @@ class AccountIndex:
             roots,
             {c.id: c.name for c in categories or []},
             {c.id: c.icon for c in categories or []},
+            {c.id: c.tint for c in categories or [] if c.tint},
             frozenset(a.id for a in accounts if a.contact_account),
             next((a.id for a in accounts if a.name == OPENING_BALANCES and roots.get(a.id) == "Equity"), None),
             {a.id: icon for a in accounts if (icon := type_icon(a))},
@@ -148,6 +155,10 @@ class AccountIndex:
     def icon(self, lines: list[IconLine], into: list[UUID]) -> str:
         """The icon a row of these lines leads with; `into` is the accounts on the debit side."""
         return row_icon(lines, into, self.roots, self.icons, self.contacts, self.opening, self.types)
+
+    def tint(self, lines: list[IconLine]) -> str | None:
+        """The colour picked for the category a row of these lines leads with, if any (services/row_icon.row_tint)."""
+        return row_tint(lines, self.roots, self.tints)
 
     def line_name(self, posting: PostingBase) -> str:
         """What a line is called in an entry's sheet: its category when it sits on Expenses or Income, else its
@@ -264,6 +275,7 @@ def to_row(transaction: TransactionRead, index: AccountIndex) -> TransactionRow:
         icon=index.icon(
             list(transaction.postings), [p.account_id for p in transaction.postings if p.side == PostingSide.DEBIT]
         ),
+        tint=index.tint(list(transaction.postings)),
     )
 
 
@@ -314,7 +326,7 @@ def upcoming_items(ahead: Iterable[TransactionRead], index: AccountIndex) -> lis
     items = []
     for t in sorted(ahead, key=lambda t: (t.date, t.created)):
         r = to_row(t, index)
-        items.append(UpcomingItem(t.id, t.date, r.title, r.line, r.amount, r.kind == "income", r.icon, r.kind))
+        items.append(UpcomingItem(t.id, t.date, r.title, r.line, r.amount, r.kind == "income", r.icon, r.kind, r.tint))
     return items
 
 
@@ -573,6 +585,8 @@ class RegisterRow:
     balance: Decimal | None
     # The icon the row leads with; none on a category's page (its header shows it once).
     icon: str | None = None
+    # The colour picked for the category it leads with; None: the icon's own.
+    tint: str | None = None
 
 
 def is_inflow(root_name: str, change: Decimal) -> bool:
@@ -601,6 +615,7 @@ def account_register_row(entry: RegisterEntry, root_name: str) -> RegisterRow:
         outflow=not is_inflow(root_name, entry.change),
         balance=entry.balance,
         icon=entry.icon,
+        tint=entry.tint,
     )
 
 

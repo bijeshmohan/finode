@@ -49,3 +49,5 @@ class BudgetCategory(TimestampMixin, table=True):
     closed_on: Date | None = Field(default=None)
     # One of finode's category icons (finode/category_icons.py); the built-in Uncategorised has "circle-dashed".
     icon: str = Field(max_length=40)
+    # A tile colour the person picked (finode/category_icons.TINTS); none for the colour its icon takes (2026-12-13).
+    tint: str | None = Field(default=None, max_length=12)

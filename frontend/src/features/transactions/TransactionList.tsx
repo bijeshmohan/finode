@@ -27,6 +27,7 @@ function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: s
     <li className={row.is_system ? styles.system : undefined}>
       <ListRow
         icon={row.icon}
+        tint={row.tint}
         title={
           <span className={row.related ? styles.titleWithPill : undefined}>
             <span className={styles.titleText}>{row.title}</span>

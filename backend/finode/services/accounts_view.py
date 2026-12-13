@@ -267,6 +267,7 @@ def account_page(
             abs(e.change),
             is_inflow(root.account.name, e.change),
             e.icon,
+            tint=e.tint,
         )
         for e in page.upcoming
     ]

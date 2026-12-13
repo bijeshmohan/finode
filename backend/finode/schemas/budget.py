@@ -29,8 +29,9 @@ class BudgetCard(BaseModel):
 class BudgetLine(BaseModel):
     category_id: UUID
     name: str
-    # The category's icon (finode/category_icons.py).
+    # The category's icon (finode/category_icons.py), and the colour picked for it (null: the icon's own).
     icon: str
+    tint: str | None = None
     # What was assigned in the month, what was spent (refunds subtract) and what is left,
     # counting everything assigned and spent in earlier months too.
     assigned: Decimal = Money
