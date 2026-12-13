@@ -1,12 +1,7 @@
 package app.finode.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -252,8 +247,9 @@ private fun EntryEditor(
     val groups = form.groups
     // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
     var kind by rememberSaveable { mutableStateOf(startKind?.takeIf { editId == null && rule == null } ?: start?.kind ?: Kind.EXPENSE) }
-    // The bold page (2026-12-13): its keypad shows while the amount is being typed.
+    // The bold page (2026-12-13): its keypad shows while the amount is being typed; the small sheet it has open.
     var typing by rememberSaveable { mutableStateOf(true) }
+    var panel by rememberSaveable { mutableStateOf<String?>(null) }
     var amount by rememberSaveable { mutableStateOf(start?.amount ?: "") }
     var from by rememberSaveable { mutableStateOf(start?.from) }
     var to by rememberSaveable { mutableStateOf(start?.to) }
@@ -476,74 +472,9 @@ private fun EntryEditor(
 
     LaunchedEffect(picking, choosing) { if (picking != null || choosing != null) typing = false }
 
-    // An entry's page takes its kind's colour (2026-12-13); the recurring form keeps the plain look.
-    KindPage(if (rule == null) kind else null) { paint ->
-    val t = LocalTokens.current
-    val focus = LocalFocusManager.current
-    var kindMenu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(t.bg).then(modifier)) {
-    if (paint != null) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onBack?.invoke() }) { FinIcon("close", size = 24.dp, tint = paint.ink, label = "Close") }
-            Spacer(Modifier.weight(1f))
-            Box {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(t.container)
-                        .clickable(onClickLabel = "Change the kind") { kindMenu = true }
-                        .padding(horizontal = 18.dp, vertical = 10.dp)
-                        .semantics { contentDescription = "Kind: ${kind.label}" },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(kind.label, color = paint.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(6.dp))
-                    FinIcon("caret", size = 18.dp, tint = paint.ink)
-                }
-                DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
-                    listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { k ->
-                        DropdownMenuItem(
-                            text = { Text(k.label) },
-                            leadingIcon = { FinIcon(k.glyph, size = 20.dp) },
-                            onClick = {
-                                kindMenu = false
-                                setKind(k)
-                            },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(48.dp))
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClickLabel = "Type the amount") {
-                    focus.clearFocus()
-                    typing = true
-                }
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .semantics { contentDescription = "Amount " + typedFigure(amount, books) },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            if (books.currency == "INR") Text("₹", color = t.muted, fontFamily = FigureFont, fontSize = 30.sp, modifier = Modifier.padding(bottom = 10.dp, end = 6.dp))
-            Text(
-                typedFigure(amount, books),
-                color = if (amount.isEmpty()) t.faint else paint.ink,
-                fontFamily = FigureFont,
-                fontSize = 64.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-    }
-    Column(
-        Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    // The whole form, as a column: the page itself for the recurring form, and the More sheet on the bold page.
+    val formFields: @Composable (KindPaint?) -> Unit = { paint ->
+        val t = LocalTokens.current
         if (paint == null) {
             when {
                 rule != null -> PageTitle(if (rule.id == null) "New recurring" else "Edit recurring", onBack = onBack)
@@ -836,19 +767,118 @@ private fun EntryEditor(
         }
         Spacer(Modifier.height(16.dp))
     }
-    if (paint != null) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            problem?.let { Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-            if (typing) Keypad(amount, paint.ink) { amount = it }
-            Button(
-                enabled = !saving,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = paint.button, contentColor = paint.buttonInk),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                onClick = { save() },
-            ) { Text(if (saving) "Saving…" else if (editId != null) "Save changes" else "Save", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+
+    // An entry's page takes its kind's colour (2026-12-13); the recurring form keeps the plain look.
+    KindPage(if (rule == null) kind else null) { paint ->
+        if (paint == null) {
+            Column(
+                modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { formFields(null) }
+        } else {
+            BoldEntryPage(
+                paint = paint,
+                kind = kind,
+                amount = amount,
+                payee = payee,
+                dateLabel = if (date == books.today) "Today" else dateChip(date, books.today),
+                books = books,
+                modifier = modifier,
+                from = optionOf(from, groups),
+                to = optionOf(to, groups),
+                fromGroup = app.finode.entry.groupOf(from, groups),
+                toGroup = app.finode.entry.groupOf(to, groups),
+                categorySide = when {
+                    shown != "one" -> null
+                    kind == Kind.EXPENSE && !bareTo -> "to"
+                    kind == Kind.INCOME && !bareFrom -> "from"
+                    else -> null
+                },
+                splitLabel = when (shown) {
+                    "lines" -> "Split across categories"
+                    "people" -> "Shared with people"
+                    else -> null
+                },
+                crossing = crossing?.let { if (it == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)" },
+                crossingCategory = optionOf(category, groups),
+                canSplit = canSplit || canShare,
+                noteSet = note.isNotEmpty(),
+                tagsSet = tags.isNotEmpty(),
+                moreSet = repeat != Repeat.NEVER || postsOn != null || related != null || outside,
+                problem = problem,
+                saving = saving,
+                saveLabel = if (editId != null) "Save changes" else "Save ${kind.key}",
+                onClose = { onBack?.invoke() },
+                onKind = { setKind(it) },
+                onDate = { choosing = "date" },
+                onAmount = { amount = it },
+                onPick = { which ->
+                    picking = when (which) {
+                        "from" -> Picking.FROM
+                        "to" -> Picking.TO
+                        else -> Picking.CATEGORY
+                    }
+                },
+                onSwap = {
+                    val was = from
+                    from = to
+                    to = was
+                    category = null
+                },
+                onSplit = {
+                    if (shown == "one") mode = if (canSplit) "lines" else "people"
+                    panel = "more"
+                },
+                onPanel = { panel = it },
+                onSave = { save() },
+            )
+            when (panel) {
+                "payee", "note", "tags" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
+                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (panel) {
+                            "payee" -> {
+                                FilledField(value = payee, onValueChange = {
+                                    payee = it
+                                    picked = false
+                                }, label = { Text("Payee or merchant") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                val chipPeople = if (canName) suggestions.people else emptyList()
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    suggestions.names.forEach { name ->
+                                        SuggestionChip(onClick = {
+                                            picked = true
+                                            payee = name
+                                            panel = null
+                                        }, label = { Text(name) })
+                                    }
+                                    chipPeople.forEach { p ->
+                                        SuggestionChip(onClick = {
+                                            picked = true
+                                            payee = p.name
+                                            person = p
+                                            panel = null
+                                        }, label = { Text("@" + p.name) })
+                                    }
+                                }
+                            }
+                            "note" -> FilledField(value = note, onValueChange = { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+                            else -> FilledField(value = tags, onValueChange = { tags = it }, label = { Text("Tags, parted by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
+                    }
+                }
+                "more" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
+                    Column(
+                        Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        formFields(paint)
+                        Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
+                else -> {}
+            }
         }
-    }
-    }
     }
 
     picking?.let { which ->

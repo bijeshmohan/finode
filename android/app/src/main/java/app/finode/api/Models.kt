@@ -144,6 +144,8 @@ data class PickOption(
     val budget: Boolean = false,
     val balance: String? = null,
     val icon: String? = null,
+    /** The colour picked for a category; null: its icon's own. */
+    val tint: String? = null,
 )
 
 @Serializable
