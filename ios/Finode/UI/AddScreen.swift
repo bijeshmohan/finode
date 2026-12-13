@@ -219,8 +219,6 @@ private struct EntryEditor: View {
             _endDate = State(initialValue: rule.view.endDate.flatMap { Day($0)?.localDate })
         }
         if let posted = start?.postedOn, posted != start?.date { _postsOn = State(initialValue: Day(posted)?.localDate) }
-        // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
-        if let startKind, editId == nil, rule == nil { _kind = State(initialValue: startKind) }
         if let start {
             _kind = State(initialValue: start.kind)
             _amount = State(initialValue: start.amount)
@@ -236,6 +234,9 @@ private struct EntryEditor: View {
                 _lines = State(initialValue: lines + Array(repeating: SplitLine(), count: max(0, 2 - lines.count)))
             }
         }
+        // The kind picked from the + sheet wins. It comes after the start on purpose: a blank form still says a kind
+        // (expense), and setting it first let that overwrite the pick (the bug Bijesh hit twice, 2026-12-13).
+        if let startKind, editId == nil, rule == nil { _kind = State(initialValue: startKind) }
     }
 
     @State private var kind = Kind.expense
