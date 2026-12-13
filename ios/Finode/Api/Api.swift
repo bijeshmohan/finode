@@ -234,6 +234,13 @@ actor Api {
     }
 
     func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
+    /// The entries saved without a category, for the Categorise sheet (2026-12-13).
+    func toCategorise() async throws -> ToCategoriseView { try await call(url("/api/views/to-categorise")) }
+    /// Files an entry's waiting lines under a category; the answer is what still waits.
+    func categorise(_ transactionId: String, categoryId: String) async throws -> WaitingSummary {
+        try await call(url("/api/transactions/\(transactionId)/categorise"), method: "POST",
+                       body: try Api.encoder.encode(CategoriseBody(categoryId: categoryId)))
+    }
     func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
     func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }

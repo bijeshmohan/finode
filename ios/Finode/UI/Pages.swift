@@ -42,6 +42,7 @@ struct BudgetsScreen: View {
     @State private var reread = 0
     @State private var explaining = false
     @State private var problem: String?
+    @State private var categorising = false
 
     var body: some View {
         Loaded(key: "\(changes)-\(reread)-\(month ?? "")", load: { try await api.budget(month: month) }) { (v: BudgetView) in
@@ -70,6 +71,10 @@ struct BudgetsScreen: View {
                 }
                 .pageBlock()
                 .sheet(isPresented: $explaining) { BudgetSumSheet(sum: v.sum, books: books) }
+                if let waiting = v.toCategorise, waiting.count > 0 {
+                    CategoriseCard(waiting: waiting, books: books) { categorising = true }
+                        .pageBlock()
+                }
                 HStack(spacing: 10) {
                     if sign(of: v.copyable) != .none {
                         Button { copy(v.month) } label: { Text("Copy last month's amounts").frame(maxWidth: .infinity) }
@@ -99,6 +104,9 @@ struct BudgetsScreen: View {
         }
         .navigationTitle("Budgets")
         .navigationBarTitleDisplayMode(.large)
+        .sheet(isPresented: $categorising, onDismiss: { reread += 1 }) {
+            CategoriseSheet(api: api, books: books, changed: changed)
+        }
     }
 
     private func copy(_ month: String) {
