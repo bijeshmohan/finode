@@ -22,7 +22,10 @@ TILES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t =
   const row = t.parentElement.getBoundingClientRect();
   return { left: box.left, top: box.top, width: box.width, height: box.height, icon: [icon.width, icon.height],
            tileMiddle: box.top + box.height / 2, textMiddle: text.top + text.height / 2,
-           rowMiddle: row.top + row.height / 2 };
+           rowMiddle: row.top + row.height / 2,
+           // The card a tile sits on (Home's tiles, 2026-12-13), else the page: each is a list of its own.
+           list: t.closest('section[aria-labelledby], section[aria-label]')?.getAttribute('aria-labelledby')
+             ?? t.closest('section[aria-label]')?.getAttribute('aria-label') ?? 'page' };
 })"""
 
 
@@ -54,7 +57,9 @@ def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(sign
         # A Budgets row's second line is its bar: the tile is centred on the whole row (name and bar).
         middle = tile["rowMiddle"] if path == "/budget" else tile["textMiddle"]
         assert abs(tile["tileMiddle"] - middle) < 2, f"{path}: centred on its text, {tile}"
-    assert len({round(t["left"]) for t in tiles}) == 1, f"{path}: one column, {tiles}"
+    for name in {t["list"] for t in tiles}:
+        column = {round(t["left"]) for t in tiles if t["list"] == name}
+        assert len(column) == 1, f"{path}: one column in {name}, {tiles}"
 
 
 def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_page: Page, spent):
