@@ -52,7 +52,7 @@ def test_lend_from_a_persons_page(signed_in_page: Page, api: Api, books):
     expect(side(page, "To")).to_contain_text("Alice")  # the short-hand filled the person in
     choose(page, "From", "Checking")
     expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(f"**/people/{who['id']}")
     expect(page.get_by_text("Alice owes you")).to_be_visible()
     expect(figure(page)).to_contain_text("500")
@@ -75,7 +75,7 @@ def test_settle_opens_the_add_screen_with_what_is_owed(signed_in_page: Page, api
     page.get_by_label("Amount", exact=True).fill("800")
     expect(note(page)).to_contain_text("The other 300 is borrowed")
     choose(page, "To", "Checking")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(f"**/people/{who['id']}")
     expect(page.get_by_text("You owe Alice")).to_be_visible()
     expect(figure(page)).to_contain_text("300")
@@ -94,7 +94,7 @@ def test_lending_from_the_add_screen_with_a_transfer(signed_in_page: Page, api: 
     choose(page, "From", "Checking")
     choose(page, "To", "Alice")
     expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions$"))
     assert float(api.get(f"/contacts/{who['id']}")["receivable"]) == 300
 

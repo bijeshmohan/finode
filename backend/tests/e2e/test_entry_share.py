@@ -14,7 +14,8 @@ def person(api: Api, name: str = "Alice") -> dict:
 
 
 def split(page: Page):
-    page.get_by_role("radio", name="Split").check()
+    page.get_by_role("button", name="Split").click()
+    expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "true")
 
 
 def add_people(page: Page, *names: str):
@@ -43,9 +44,9 @@ def test_more_rows_is_still_simple_split_is_for_people(signed_in_page: Page, boo
     choose(page, "Paid from", "Checking")
     choose(page, "Spent on", "Groceries")
     tune(page, "Spent on", amount="600")
-    expect(page.get_by_role("radio", name="Simple")).to_be_checked()
+    expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "false")
     split(page)
-    page.get_by_role("radio", name="Simple").check()
+    page.get_by_role("button", name="Split").click()
     expect(page.get_by_role("button", name=re.compile("^Spent on"))).to_have_count(2)
 
 
@@ -55,7 +56,7 @@ def test_a_bill_shared_shows_its_result_as_you_type(signed_in_page: Page, books,
     page.goto(f"/transactions/new?mode=split&with={alice['id']}")
     expect(page.get_by_role("button", name="Remove Alice")).to_be_visible()
     page.get_by_label("Amount", exact=True).fill("900")
-    page.get_by_placeholder("Payee or Merchant?").fill("Dinner")
+    page.get_by_placeholder("Add a payee").fill("Dinner")
     field(page, "Category", "Groceries")
     field(page, "You paid from", "Checking")
     expect(preview(page)).to_contain_text("Alice owes you")
@@ -68,7 +69,7 @@ def test_a_bill_shared_shows_its_result_as_you_type(signed_in_page: Page, books,
     page.get_by_label("Alice's share value").fill("30")
     page.get_by_label("Bob's share value").fill("20")
     expect(preview(page)).to_contain_text("270")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert float(api.get(f"/contacts/{alice['id']}")["receivable"]) == 270
     assert float(api.get(f"/contacts/{bob['id']}")["receivable"]) == 180
@@ -80,7 +81,7 @@ def test_switching_to_split_carries_over_what_the_rows_say(signed_in_page: Page,
     person(api, "Bob")
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("1500")
-    page.get_by_placeholder("Payee or Merchant?").fill("Dinner")
+    page.get_by_placeholder("Add a payee").fill("Dinner")
     choose(page, "Paid from", "Checking")
     choose(page, "Spent on", "Groceries")
     split(page)
@@ -88,7 +89,7 @@ def test_switching_to_split_carries_over_what_the_rows_say(signed_in_page: Page,
     expect(page.get_by_role("button", name=re.compile("^You paid from:"))).to_have_text("Checking")
     add_people(page, "Alice", "Bob")
     expect(preview(page)).to_contain_text("500")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert float(api.get(f"/contacts/{alice['id']}")["receivable"]) == 500
     assert float(next(a for a in api.get("/accounts/") if a["name"] == "Checking")["balance"]) == 3500
@@ -104,7 +105,7 @@ def test_a_friend_who_paid_can_be_recorded(signed_in_page: Page, books, api: Api
     page.get_by_role("textbox", name=re.compile("^You paid")).fill("0")
     page.get_by_label("Alice paid").fill("1000")
     expect(preview(page)).to_contain_text("Alice")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     got = api.get(f"/contacts/{alice['id']}")
     assert float(got["payable"]) == 500 and float(got["receivable"]) == 0
@@ -137,7 +138,7 @@ def test_an_old_expense_can_be_edited_into_a_shared_bill(signed_in_page: Page, b
         ],
     )
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(page.get_by_role("radio", name="Simple")).to_be_checked()
+    expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "false")
     split(page)
     expect(page.get_by_role("button", name=re.compile("^Category:"))).to_have_text("Groceries")
     add_people(page, "Alice", "Bob")
@@ -147,7 +148,7 @@ def test_an_old_expense_can_be_edited_into_a_shared_bill(signed_in_page: Page, b
     assert float(api.get(f"/contacts/{alice['id']}")["receivable"]) == 1000
     assert api.get(f"/transactions/{entry['id']}")["date"] == "2026-10-09"
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(page.get_by_role("radio", name="Split")).to_be_checked()
+    expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("button", name="Remove Bob")).to_be_visible()
 
 
@@ -157,7 +158,7 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     page.goto("/transactions/new")
     pick_kind(page, "Income")
     page.get_by_label("Amount", exact=True).fill("10000")
-    page.get_by_placeholder("Payee or Merchant?").fill("Rent, Flat 4B")
+    page.get_by_placeholder("Add a payee").fill("Rent, Flat 4B")
     split(page)
     field(page, "Earned from", "Salary")
     field(page, "Paid into", "Checking")
@@ -166,13 +167,13 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     expect(preview(page)).to_contain_text("Your income")
     expect(preview(page)).to_contain_text("6,000")
     expect(preview(page)).to_contain_text("you hold it for them")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert float(api.get(f"/contacts/{who['id']}")["payable"]) == 4000
     assert float(next(a for a in api.get("/accounts/") if a["name"] == "Checking")["balance"]) == 15000
     entry = next(t for t in api.get("/transactions/") if t["payee"] == "Rent, Flat 4B")
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(page.get_by_role("radio", name="Split")).to_be_checked()
+    expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_label("Alice's part")).to_have_value("4,000.00")
 
 
@@ -206,5 +207,5 @@ def test_the_mode_switch_is_drawn_in_the_kinds_colour(signed_in_page: Page, book
     person(api)
     page.goto("/transactions/new")
     ink = page.locator("[data-entry-kind]").evaluate("(el) => getComputedStyle(el).color")
-    mode = page.get_by_role("radio", name="Simple").locator("xpath=..").evaluate("(el) => getComputedStyle(el).color")
+    mode = page.get_by_role("button", name="Split").evaluate("(el) => getComputedStyle(el).color")
     assert ink == "rgb(255, 255, 255)" and mode in (ink, "rgba(255, 255, 255, 0.78)"), (ink, mode)

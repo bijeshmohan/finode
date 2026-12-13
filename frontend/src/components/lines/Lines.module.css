@@ -259,3 +259,66 @@
 .empty .placeholder {
   color: inherit;
 }
+
+/* The category's tile while it is left out (2026-12-13): optional, so dashed, with a small "optional" tag. */
+.optional {
+  border-style: dashed;
+  border-color: var(--muted);
+  background: transparent;
+}
+.optionalTag {
+  margin-left: var(--space-1-5);
+  padding: 0 var(--space-1-5);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--text-2xs);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* On the Add page (mock-up 2): the amount large with the ₹ raised beside it, the tiles soft on the kind's colour, the
+   side's name small and in sentence case inside its tile, and Swap riding between From and To. */
+[data-entry-kind] .total {
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+[data-entry-kind] .symbol {
+  padding: var(--space-3) 0 0;
+  color: var(--text);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+[data-entry-kind] .side {
+  gap: 0;
+  padding: var(--space-2) var(--space-3-5) var(--space-1);
+  border-color: transparent;
+  border-radius: 1.4rem;
+}
+[data-entry-kind] .side.optional {
+  border-color: var(--muted);
+}
+[data-entry-kind] .sideTitle {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-entry-kind] .rowPick {
+  min-height: 2.25rem;
+  padding: 0 0 var(--space-1);
+}
+[data-entry-kind] .swapRow {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  margin: calc(-1 * var(--space-2)) 0;
+}
+[data-entry-kind] .swapRow .swap {
+  position: absolute;
+  right: var(--space-12);
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}

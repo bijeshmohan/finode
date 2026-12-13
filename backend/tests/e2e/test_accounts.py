@@ -216,7 +216,7 @@ def test_saving_an_entry_started_from_an_accounts_page_comes_back_to_it(signed_i
     page.get_by_label("Amount", exact=True).fill("75")
     page.get_by_role("button", name=re.compile("^Spent on")).click()
     page.get_by_role("dialog", name="Spent on").get_by_role("button", name=re.compile("Groceries")).first.click()
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(rf"/accounts/{account}$"))
     expect(page.get_by_role("button", name=re.compile("Groceries")).first).to_be_visible()
 

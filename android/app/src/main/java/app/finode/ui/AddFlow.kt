@@ -34,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -289,5 +292,311 @@ private fun Chip(chip: CategoryChip, strong: Boolean, onClick: () -> Unit) {
         IconTile(chip.icon, 26.dp, tint = chip.tint)
         Spacer(Modifier.width(8.dp))
         Text(chip.name, color = t.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** The Add page (2026-12-13, the owner's choice, drawn as mock-up 4): the whole screen in the kind's colour. Close and
+ * the kind (a menu) at the top left, the date at the right; the amount large with the payee under it; tonal tiles for
+ * the accounts and the category (dashed and optional while left out); Split, Note and Tags chips; a keypad of rounded
+ * tonal keys; and the big pill "Save expense". What the mock-up leaves out lives behind More. */
+@Composable
+internal fun BoldEntryPage(
+    paint: KindPaint,
+    kind: Kind,
+    amount: String,
+    payee: String,
+    dateLabel: String,
+    books: Books,
+    modifier: Modifier,
+    from: app.finode.api.PickOption?,
+    to: app.finode.api.PickOption?,
+    fromGroup: String?,
+    toGroup: String?,
+    /** Which side holds the category ("from" on income, "to" on an expense), or null when none is shown. */
+    categorySide: String?,
+    splitLabel: String?,
+    crossing: String?,
+    crossingCategory: app.finode.api.PickOption?,
+    canSplit: Boolean,
+    noteSet: Boolean,
+    tagsSet: Boolean,
+    moreSet: Boolean,
+    problem: String?,
+    saving: Boolean,
+    saveLabel: String,
+    onClose: () -> Unit,
+    onKind: (Kind) -> Unit,
+    onDate: () -> Unit,
+    onAmount: (String) -> Unit,
+    onPick: (String) -> Unit,
+    onSwap: () -> Unit,
+    onSplit: () -> Unit,
+    onPanel: (String) -> Unit,
+    onSave: () -> Unit,
+) {
+    val tile = paint.ink.copy(alpha = 0.14f)
+    var kindMenu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(paint.page).then(modifier)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = onClose) { FinIcon("close", size = 24.dp, tint = paint.ink, label = "Close") }
+            Box {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(onClickLabel = "Change the kind") { kindMenu = true }
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .semantics { contentDescription = "Kind: ${kind.label}" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(kind.label, color = paint.ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(4.dp))
+                    FinIcon("caret", size = 20.dp, tint = paint.ink)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
+                    listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { k ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(k.label) },
+                            leadingIcon = { FinIcon(k.glyph, size = 20.dp) },
+                            onClick = {
+                                kindMenu = false
+                                onKind(k)
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, paint.ink.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                    .clickable(onClickLabel = "Change the date", onClick = onDate)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FinIcon("calendar", size = 16.dp, tint = paint.ink)
+                Spacer(Modifier.width(6.dp))
+                Text(dateLabel, color = paint.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                Modifier.semantics { contentDescription = "Amount " + typedFigure(amount, books) },
+                verticalAlignment = Alignment.Top,
+            ) {
+                if (books.currency == "INR") {
+                    Text("₹", color = paint.ink, fontFamily = FigureFont, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, end = 2.dp))
+                }
+                Text(
+                    typedFigure(amount, books),
+                    color = if (amount.isEmpty()) paint.ink.copy(alpha = 0.6f) else paint.ink,
+                    fontFamily = FigureFont,
+                    fontSize = if (amount.length > 9) 52.sp else 76.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Box(Modifier.padding(start = 3.dp, top = 14.dp).width(3.dp).height(64.dp).clip(RoundedCornerShape(2.dp)).background(paint.ink.copy(alpha = 0.7f)))
+            }
+            Text(
+                payee.ifEmpty { "Add a payee or note" },
+                color = if (payee.isEmpty()) paint.ink.copy(alpha = 0.78f) else paint.ink,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Add a payee") { onPanel("payee") }.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val fromTitle = app.finode.entry.fromSide(kind).title
+            val toTitle = app.finode.entry.toSide(kind).title
+            when (kind) {
+                Kind.EXPENSE -> {
+                    EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
+                    when {
+                        splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
+                        categorySide == "to" -> CategoryTile(to, paint, tile) { onPick("to") }
+                    }
+                }
+                Kind.INCOME -> {
+                    EntryTile(toTitle, to, toGroup, paint, tile) { onPick("to") }
+                    when {
+                        splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
+                        categorySide == "from" -> CategoryTile(from, paint, tile) { onPick("from") }
+                    }
+                }
+                Kind.TRANSFER -> {
+                    Box {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
+                            EntryTile(toTitle, to, toGroup, paint, tile) { onPick("to") }
+                        }
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 48.dp)
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(paint.page)
+                                .border(1.dp, paint.ink.copy(alpha = 0.4f), CircleShape)
+                                .clickable(onClickLabel = "Swap", onClick = onSwap),
+                            contentAlignment = Alignment.Center,
+                        ) { FinIcon("swap", size = 18.dp, tint = paint.ink) }
+                    }
+                    if (crossing != null) EntryTile(crossing, crossingCategory, null, paint, tile) { onPick("category") }
+                }
+            }
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canSplit) PageChip("Split", "user", splitLabel != null, paint, onSplit)
+                PageChip("Note", "list", noteSet, paint) { onPanel("note") }
+                PageChip("Tags", "tag", tagsSet, paint) { onPanel("tags") }
+                PageChip("More", "more", moreSet, paint) { onPanel("more") }
+            }
+            TonalKeypad(amount, paint, onAmount)
+            problem?.let {
+                Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            androidx.compose.material3.Button(
+                enabled = !saving,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = paint.button, contentColor = paint.buttonInk),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+                onClick = onSave,
+            ) { Text(if (saving) "Saving…" else saveLabel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+/** An account (or a chosen category) as a tonal tile: its mark, the side's name small, what was chosen, a chevron. */
+@Composable
+private fun EntryTile(label: String, option: app.finode.api.PickOption?, group: String?, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(18.dp)).background(fill).clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val icon = option?.icon
+        if (icon != null) {
+            IconTile(icon, 32.dp, tint = option?.tint)
+        } else {
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(paint.ink.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                FinIcon(if (group == "People") "user" else "accounts", size = 18.dp, tint = paint.ink)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(label, color = paint.ink.copy(alpha = 0.8f), fontSize = 12.sp)
+            Text(option?.label ?: "Choose", color = if (option == null) paint.ink.copy(alpha = 0.62f) else paint.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        FinIcon("chevron-right", size = 18.dp, tint = paint.ink.copy(alpha = 0.8f))
+    }
+}
+
+/** The category: optional, so while it is left out the tile is dashed and says "Later is fine". */
+@Composable
+private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    if (option != null) {
+        EntryTile("Category", option, null, paint, fill, onClick)
+        return
+    }
+    val ink = paint.ink
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .drawBehind {
+                drawRoundRect(
+                    color = ink.copy(alpha = 0.6f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 1.2.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f)),
+                    ),
+                )
+            }
+            .clickable(onClickLabel = "Category, optional", onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(32.dp).clip(CircleShape).background(ink.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            FinIcon("plus", size = 18.dp, tint = ink)
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Category", color = ink.copy(alpha = 0.8f), fontSize = 12.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("optional", color = ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(ink.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 1.dp))
+            }
+            Text("Later is fine", color = ink.copy(alpha = 0.8f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        FinIcon("chevron-right", size = 18.dp, tint = ink.copy(alpha = 0.8f))
+    }
+}
+
+/** A split or a shared bill: the tile says so and opens More, where it is set. */
+@Composable
+private fun MoreTile(text: String, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(18.dp)).background(fill).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, color = paint.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        FinIcon("chevron-right", size = 18.dp, tint = paint.ink)
+    }
+}
+
+/** An outlined chip on the page: Split, Note, Tags, More; filled when it holds something. */
+@Composable
+private fun PageChip(label: String, icon: String, on: Boolean, paint: KindPaint, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (on) paint.ink.copy(alpha = 0.2f) else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, paint.ink.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .clickable(onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FinIcon(icon, size = 16.dp, tint = paint.ink)
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = paint.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** The keypad of rounded tonal keys (Material 3 Expressive), on the page's colour. */
+@Composable
+private fun TonalKeypad(amount: String, paint: KindPaint, onChange: (String) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫"))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { keys ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                keys.forEach { key ->
+                    val label = when (key) {
+                        "⌫" -> "Delete a digit"
+                        "." -> "Decimal point"
+                        else -> key
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(paint.ink.copy(alpha = 0.14f))
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onChange(press(amount, key))
+                            }
+                            .semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (key == "⌫") FinIcon("backspace", size = 24.dp, tint = paint.ink)
+                        else Text(key, color = paint.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, fontFamily = FigureFont)
+                    }
+                }
+            }
+        }
     }
 }

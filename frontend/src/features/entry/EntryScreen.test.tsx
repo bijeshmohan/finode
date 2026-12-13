@@ -36,7 +36,7 @@ describe("the Add screen", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
     });
@@ -92,7 +92,7 @@ describe("the Add screen", () => {
     await userEvent.click(screen.getByRole("button", { name: /^What for/ }));
     expect(screen.queryByRole("heading", { name: "Income" })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
     });
@@ -125,7 +125,7 @@ describe("the Add screen", () => {
     expect(screen.getByTestId("outside-note")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^What for/ }));
     await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
     });
@@ -151,7 +151,7 @@ describe("the Add screen", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
-    const form = screen.getByRole("button", { name: "Save" }).closest("form");
+    const form = screen.getByRole("button", { name: /^Save/ }).closest("form");
     if (!form) throw new Error("no form");
     fireEvent.submit(form);
     fireEvent.submit(form);
@@ -165,7 +165,7 @@ describe("the Add screen", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("every posting needs an account!");
     expect(screen.getByLabelText("Amount")).toHaveValue("30.00"); // kept, and written out whole on leaving it
   });
@@ -263,7 +263,7 @@ describe("several lines on a side", () => {
     await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
     await settings(0, null, "2026-11-20");
     expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Posts 20 Nov");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect((await bodySent(fetch)).rows).toEqual([
       { choice: ids.bank, side: "credit", amount: "1000.00", category_id: null, posted_on: "2026-11-20" },
       { choice: ids.food, side: "debit", amount: "600.00", category_id: null, posted_on: null },
@@ -281,7 +281,7 @@ describe("several lines on a side", () => {
     await choose("Spent on", "Food");
     await settings(0, "1200");
     expect(await screen.findByText("200 INR over")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("debits (1,000.00) must equal credits (1,200.00)!");
     expect(calledPaths(fetch)).toContain("/api/entries");
   });
@@ -307,8 +307,8 @@ describe("the bold Add page (2026-12-13)", () => {
     const { fetch } = await screenWith();
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("Paid from", "Bank");
-    expect(screen.getByText("Category · optional")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Later is fine")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
     });

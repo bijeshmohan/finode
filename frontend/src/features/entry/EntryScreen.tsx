@@ -20,7 +20,7 @@ import { safeNext } from "../../lib/safeNext";
 import { personNote, positive } from "../../lib/split";
 import { useDeleteTransaction } from "../transactions/queries";
 import styles from "../../components/lines/Form.module.css";
-import { NoteAndTags } from "../../components/lines/NoteAndTags";
+import { TagsSheet } from "../../components/lines/NoteAndTags";
 import { PayeeField } from "../../components/lines/PayeeField";
 import type { PickGroup } from "../../components/lines/queries";
 import { Related } from "./RelatedPicker";
@@ -116,6 +116,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [keypad] = useState(wantsKeypad);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const person =
     state.kind === "transfer" &&
     withPerson(
@@ -125,6 +127,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const outside = person && (state.outside ?? false);
   const note = outside ? "" : noteForPeople(state, groups, grouping);
   const editing = transactionId !== undefined;
+  const noteShown = noteOpen || state.comment !== "";
   const leave = () => void navigate(back ? safeNext(back) : "/transactions", { replace: true });
 
   const change = (next: Partial<EntryState>) => {
@@ -225,6 +228,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const kindName = colour === "other" ? "Other" : KIND_NAMES[colour];
   const date = (
     <DateChip
+      short
       value={state.date}
       onChange={(day) => {
         update((now) => ({
@@ -277,125 +281,166 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           hideSides={split}
           showKinds={false}
           keypad={keypad}
-        >
-          <PayeeField
-            value={state.payee}
-            onChange={(payee) => {
-              change({ payee });
-            }}
-            person={state.payeePerson}
-            onPerson={(payeePerson) => {
-              change({ payeePerson });
-            }}
-            editing={editing}
-            canName={shareable(state.kind) && !split}
-          />
-          <div className={styles.metaRow}>
-            <Related
-              value={state.related}
-              exclude={transactionId}
-              onChange={(related) => {
-                change({ related });
-              }}
-            />
-          </div>
-
-          {person && (
+          afterTotal={
+            <div className={bold.payee}>
+              <PayeeField
+                value={state.payee}
+                onChange={(payee) => {
+                  change({ payee });
+                }}
+                person={state.payeePerson}
+                onPerson={(payeePerson) => {
+                  change({ payeePerson });
+                }}
+                editing={editing}
+                canName={shareable(state.kind) && !split}
+                placeholder="Add a payee"
+              />
+            </div>
+          }
+          below={
             <>
-              <div className={styles2.seg} role="radiogroup" aria-label="Inside or outside the budget">
-                {([false, true] as const).map((o) => (
-                  <label key={String(o)}>
-                    <input
-                      type="radio"
-                      name="outside"
-                      checked={(state.outside ?? false) === o}
-                      onChange={() => {
-                        // The category a crossing row says goes with the side it was chosen for.
-                        update((now) => ({
-                          ...now,
-                          outside: o,
-                          credit: now.credit.map((r) => ({ ...r, category: null })),
-                          debit: now.debit.map((r) => ({ ...r, category: null })),
-                        }));
-                      }}
-                    />
-                    <span>{o ? "Outside the budget" : "Inside the budget"}</span>
-                  </label>
-                ))}
+              {/* Split, Note and Tags (as the mock-up), and the related entry. */}
+              <div className={bold.chips}>
+                {shareable(state.kind) && (
+                  <button
+                    type="button"
+                    className={bold.chip}
+                    aria-pressed={split}
+                    onClick={() => {
+                      chooseMode(split ? "simple" : "split");
+                    }}
+                  >
+                    <Icon name="user" />
+                    Split
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={bold.chip}
+                  aria-pressed={noteShown}
+                  aria-label="Add a note"
+                  onClick={() => {
+                    setNoteOpen(true);
+                  }}
+                >
+                  <Icon name="list" />
+                  Note
+                </button>
+                <button
+                  type="button"
+                  className={bold.chip}
+                  aria-pressed={state.tags.length > 0}
+                  aria-label={state.tags.length > 0 ? "Change the tags" : "Tags"}
+                  onClick={() => {
+                    setTagsOpen(true);
+                  }}
+                >
+                  {state.tags.length > 0 ? state.tags.map((tag) => `#${tag}`).join(" ") : "# Tags"}
+                </button>
+                <Related
+                  value={state.related}
+                  exclude={transactionId}
+                  onChange={(related) => {
+                    change({ related });
+                  }}
+                />
               </div>
-              {outside && (
-                <p className={styles.personNote} data-testid="outside-note">
-                  A large loan kept out of the budget: it does not count in Ready to assign. Money from or into a Cash
-                  or Credit account says what it was for.
-                </p>
+              {noteShown && (
+                <input
+                  className={bold.note}
+                  type="text"
+                  maxLength={200}
+                  placeholder="Note"
+                  aria-label="Note"
+                  value={state.comment}
+                  autoFocus={noteOpen && !state.comment}
+                  onChange={(event) => {
+                    change({ comment: event.target.value });
+                  }}
+                />
+              )}
+
+              {person && (
+                <>
+                  <div className={styles2.seg} role="radiogroup" aria-label="Inside or outside the budget">
+                    {([false, true] as const).map((o) => (
+                      <label key={String(o)}>
+                        <input
+                          type="radio"
+                          name="outside"
+                          checked={(state.outside ?? false) === o}
+                          onChange={() => {
+                            // The category a crossing row says goes with the side it was chosen for.
+                            update((now) => ({
+                              ...now,
+                              outside: o,
+                              credit: now.credit.map((r) => ({ ...r, category: null })),
+                              debit: now.debit.map((r) => ({ ...r, category: null })),
+                            }));
+                          }}
+                        />
+                        <span>{o ? "Outside the budget" : "Inside the budget"}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {outside && (
+                    <p className={styles.personNote} data-testid="outside-note">
+                      A large loan kept out of the budget: it does not count in Ready to assign. Money from or into a
+                      Cash or Credit account says what it was for.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {split && state.kind === "expense" && (
+                <ExpenseShareEditor
+                  share={state.expenseShare}
+                  people={form.people}
+                  groups={groups}
+                  onChange={(expenseShare) => {
+                    change({ expenseShare });
+                  }}
+                />
+              )}
+              {split && state.kind === "income" && (
+                <IncomeShareEditor
+                  share={state.incomeShare}
+                  people={form.people}
+                  groups={groups}
+                  onChange={(incomeShare) => {
+                    change({ incomeShare });
+                  }}
+                />
+              )}
+              {split && form.people.length > 0 && (
+                <SharePreview
+                  ask={
+                    positive(state.total)
+                      ? {
+                          total: tidyAmount(state.total, places).replace(/,/g, ""),
+                          date: state.date,
+                          payee: state.payee,
+                          share: shareOf(state),
+                        }
+                      : null
+                  }
+                />
               )}
             </>
-          )}
-
-          {shareable(state.kind) && (
-            <div className={styles2.seg} role="radiogroup" aria-label="How it is recorded">
-              {(["simple", "split"] as const).map((m) => (
-                <label key={m}>
-                  <input
-                    type="radio"
-                    name="mode"
-                    checked={state.mode === m}
-                    onChange={() => {
-                      chooseMode(m);
-                    }}
-                  />
-                  <span>{m === "simple" ? "Simple" : "Split"}</span>
-                </label>
-              ))}
-            </div>
-          )}
-
-          {split && state.kind === "expense" && (
-            <ExpenseShareEditor
-              share={state.expenseShare}
-              people={form.people}
-              groups={groups}
-              onChange={(expenseShare) => {
-                change({ expenseShare });
-              }}
-            />
-          )}
-          {split && state.kind === "income" && (
-            <IncomeShareEditor
-              share={state.incomeShare}
-              people={form.people}
-              groups={groups}
-              onChange={(incomeShare) => {
-                change({ incomeShare });
-              }}
-            />
-          )}
-          {split && form.people.length > 0 && (
-            <SharePreview
-              ask={
-                positive(state.total)
-                  ? {
-                      total: tidyAmount(state.total, places).replace(/,/g, ""),
-                      date: state.date,
-                      payee: state.payee,
-                      share: shareOf(state),
-                    }
-                  : null
-              }
-            />
-          )}
-        </Lines>
-
-        <NoteAndTags
-          note={state.comment}
-          onNote={(comment) => {
-            change({ comment });
-          }}
-          tags={state.tags}
-          onTags={(tags) => {
-            change({ tags });
-          }}
+          }
         />
+        {tagsOpen && (
+          <TagsSheet
+            chosen={state.tags}
+            onChange={(tags) => {
+              change({ tags });
+            }}
+            onClose={() => {
+              setTagsOpen(false);
+            }}
+          />
+        )}
 
         {/* Always in the page, hidden while empty: a live region that appears with its text is not read out. */}
         <p className={styles.personNote} data-testid="person-note" aria-live="polite" hidden={!note}>
@@ -414,7 +459,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             disabled={save.isPending}
             aria-busy={save.isPending}
           >
-            {editing ? "Save changes" : "Save"}
+            {editing ? "Save changes" : colour === "other" ? "Save" : `Save ${colour}`}
           </button>
         </div>
       </form>

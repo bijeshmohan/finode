@@ -14,15 +14,19 @@ interface ChipProps {
   prefix?: string;
   /** What the chip reads with no day ("never"); without it a day is always set. */
   emptyLabel?: string;
+  /** Only "Today", or the day, as the Add page's top bar has it (2026-12-13). */
+  short?: boolean;
 }
 
-export function DateChip({ value, onChange, label = "Date", prefix, emptyLabel }: ChipProps) {
+export function DateChip({ value, onChange, label = "Date", prefix, emptyLabel, short = false }: ChipProps) {
   const today = useToday();
   return (
     <label className={styles.chip}>
       <Icon name="calendar" />
       {prefix && <span className={styles.prefix}>{prefix}</span>}
-      <span className={value ? undefined : styles.empty}>{value ? dateChip(value, today) : emptyLabel}</span>
+      <span className={value ? undefined : styles.empty}>
+        {value ? (short && value === today ? "Today" : dateChip(value, today)) : emptyLabel}
+      </span>
       <input
         type="date"
         aria-label={label}
