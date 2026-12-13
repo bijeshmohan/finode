@@ -46,7 +46,13 @@ struct AccountScreen: View {
                 }
                 SectionHeading(text: "Entries").pageBlock()
                 if v.entries.isEmpty { Text("No entries here.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.entries + extra) { RegisterRowView(row: $0, books: books, showBalance: true) }
+                ForEach(byDay(v.entries + extra, date: \.date), id: \.day) { day in
+                    Section {
+                        ForEach(day.rows) { RegisterRowView(row: $0, books: books, showBalance: true) }
+                    } header: {
+                        DayHeader(date: day.day, books: books)
+                    }
+                }
                 if let offset = next ?? (v.hasMore ? v.nextOffset : nil), offset >= 0 {
                     Button("Show more") {
                         Task {

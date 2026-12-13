@@ -90,17 +90,6 @@ struct TransactionsScreen: View {
         return line
     }
 
-    /// The days in the order the rows came (newest first).
-    private func days(_ rows: [TransactionRow]) -> [(String, [TransactionRow])] {
-        var order: [String] = []
-        var byDay: [String: [TransactionRow]] = [:]
-        for row in rows {
-            if byDay[row.date] == nil { order.append(row.date) }
-            byDay[row.date, default: []].append(row)
-        }
-        return order.map { ($0, byDay[$0]!) }
-    }
-
     @ViewBuilder
     private func list(_ view: TransactionsView, _ rows: [TransactionRow]) -> some View {
         List {
@@ -144,13 +133,14 @@ struct TransactionsScreen: View {
                     .foregroundStyle(Tokens.muted)
                     .pageBlock()
             }
-            ForEach(days(rows), id: \.0) { entry in
+            let spent = Dictionary((view.days ?? []).map { ($0.date, $0.spent) }, uniquingKeysWith: { a, _ in a })
+            ForEach(byDay(rows, date: \.date), id: \.day) { day in
                 Section {
-                    ForEach(entry.1) { r in
+                    ForEach(day.rows) { r in
                         NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
                     }
                 } header: {
-                    Text(friendlyDate(entry.0, today: books.today)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.muted)
+                    DayHeader(date: day.day, books: books, spent: spent[day.day])
                 }
             }
             if rows.count < view.total {
@@ -177,7 +167,9 @@ struct TransactionsScreen: View {
         Task {
             do {
                 let next = try await api.transactions(month: current, offset: rows.count, filter: filter)
-                load = .loaded((view, rows + next.rows))
+                var merged = view
+                merged.days = (view.days ?? []) + (next.days ?? [])
+                load = .loaded((merged, rows + next.rows))
             } catch {
                 load = .failed(error.localizedDescription)
             }
