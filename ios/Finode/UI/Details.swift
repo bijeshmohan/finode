@@ -10,7 +10,7 @@ struct RegisterRowView: View {
         let s: Sign = row.inflow ? .incoming : (row.outflow ? .outgoing : .none)
         NavigationLink(value: Page.entry(row.id)) {
             ListRow(icon: row.icon.flatMap { $0.isEmpty ? nil : $0 }, title: row.title,
-                    line: [shortDate(row.date, today: books.today), row.sub].filter { !$0.isEmpty }.joined(separator: " · "),
+                    line: row.sub.isEmpty ? nil : row.sub,
                     figure: signedMoney(row.amount, books.grouping, books.currency, s),
                     figureColor: s == .incoming ? Tokens.positive : Tokens.text,
                     subFigure: showBalance ? row.balance.map { formatMoney($0, books.grouping) } : nil,
@@ -229,7 +229,13 @@ struct CategoryScreen: View {
                     .pageBlock()
                 }
                 SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
-                ForEach(v.entries) { RegisterRowView(row: $0, books: books) }
+                ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
+                    Section {
+                        ForEach(day.rows) { RegisterRowView(row: $0, books: books) }
+                    } header: {
+                        DayHeader(date: day.day, books: books)
+                    }
+                }
             }
             .pageList()
             .navigationTitle(v.name)
@@ -282,7 +288,7 @@ struct TodoScreen: View {
                                 .pageRow()
                         }
                     } header: {
-                        Text(friendlyDate(day.date, today: books.today)).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.muted)
+                        DayHeader(date: day.date, books: books)
                     }
                 }
             }

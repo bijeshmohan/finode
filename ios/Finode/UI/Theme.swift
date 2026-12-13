@@ -228,6 +228,44 @@ extension View {
     }
 }
 
+/// A day's heading over its entries in a plain list, as the web writes it: TODAY, YESTERDAY, MON, 28 SEP (the year only
+/// for another year's day), with what the day spent at the right when it had more than one entry. Used as a Section's
+/// header, so it stays pinned at the top while its day scrolls by, on the page's paper (2026-12-13).
+struct DayHeader: View {
+    let date: String
+    let books: Books
+    var spent: String? = nil
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(friendlyDate(date, today: books.today)).font(.caption.weight(.semibold))
+            Spacer(minLength: 12)
+            if let spent { Text("Spent \(formatMoney(spent, books.grouping))").font(.figure(12)) }
+        }
+        .tracking(0.8)
+        .textCase(.uppercase)
+        .foregroundStyle(Tokens.muted)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tokens.bg)
+        .listRowInsets(EdgeInsets())
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Rows by day in the order they came (newest first), for a list under day headings.
+func byDay<Row>(_ rows: [Row], date: (Row) -> String) -> [(day: String, rows: [Row])] {
+    var order: [String] = []
+    var days: [String: [Row]] = [:]
+    for row in rows {
+        let day = date(row)
+        if days[day] == nil { order.append(day) }
+        days[day, default: []].append(row)
+    }
+    return order.map { ($0, days[$0]!) }
+}
+
 /// A section's heading inside a page.
 struct SectionHeading: View {
     let text: String

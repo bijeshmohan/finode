@@ -169,6 +169,15 @@ struct TransactionsView: Decodable {
     let upcoming: [UpcomingRow]
     let upcomingTotal: String?
     let applied: [AppliedFilter]
+    /// What each day spent, for the days with more than one entry (a page holds whole days). Optional so a copy saved
+    /// on the phone before it came still reads.
+    var days: [DayTotal]? = nil
+}
+
+/// What a day of a list spent: the figure at the right of its heading.
+struct DayTotal: Decodable {
+    let date: String
+    let spent: String
 }
 
 /// How many entries a filter found and, when they all go one way, what they come to ("spent" or "earned").

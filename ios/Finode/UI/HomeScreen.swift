@@ -107,8 +107,16 @@ struct HomeScreen: View {
                 }
                 .pageBlock()
                 // The first 8, then Show more loads the rest of the month in place.
-                ForEach(showAll ? Array(rows) : Array(rows.prefix(8))) { r in
-                    NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
+                // Under a heading per day, as on Transactions and the web (2026-12-13).
+                let spent = Dictionary((list.days ?? []).map { ($0.date, $0.spent) }, uniquingKeysWith: { a, _ in a })
+                ForEach(byDay(showAll ? Array(rows) : Array(rows.prefix(8)), date: \.date), id: \.day) { day in
+                    Section {
+                        ForEach(day.rows) { r in
+                            NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
+                        }
+                    } header: {
+                        DayHeader(date: day.day, books: books, spent: spent[day.day])
+                    }
                 }
                 if (!showAll && rows.count > 8) || (showAll && rows.count < list.total) {
                     Button(loadingMore ? "Loading…" : "Show more") { more(view, list) }
@@ -131,7 +139,8 @@ struct HomeScreen: View {
         Task {
             if let next = try? await api.transactions(month: view.month, offset: list.rows.count) {
                 load = .loaded((view, TransactionsView(month: list.month, isCurrent: list.isCurrent, rows: list.rows + next.rows,
-                                                      total: next.total, summary: nil, upcoming: [], upcomingTotal: nil, applied: [])))
+                                                      total: next.total, summary: nil, upcoming: [], upcomingTotal: nil, applied: [],
+                                                      days: (list.days ?? []) + (next.days ?? []))))
             }
             loadingMore = false
         }

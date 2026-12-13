@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -63,7 +64,7 @@ internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBal
     ListRow(
         icon = row.icon,
         title = row.title,
-        line = listOf(shortDate(row.date, books.today), row.sub).filter { it.isNotEmpty() }.joinToString(" · "),
+        line = row.sub.ifEmpty { null },
         figure = signedMoney(row.amount, books.grouping, books.currency, sign),
         figureColor = if (sign == Sign.IN) t.positive else t.text,
         subFigure = if (showBalance) row.balance?.let { formatMoney(it, books.grouping) } else null,
@@ -259,7 +260,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 }
             }
             item { SectionHeading("${v.entries.size} ${if (v.entries.size == 1) "entry" else "entries"}", Modifier.padding(horizontal = 16.dp)) }
-            items(v.entries, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RegisterRowView(r, books, open, showBalance = false) } }
+            byDay(v.entries, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = false) }
         }
     }
 }
@@ -267,6 +268,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
 // ---------------------------------------------------------------- To-do and Coming up
 
 /** The to-do bell: card bills due and rules that failed, then what is coming up to the end of the month. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
     Loaded(changes, load = { api.todo() to api.comingUp() }, modifier = modifier) { (todo: TodoView, coming: ComingUpView) ->
@@ -295,7 +297,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             item { SectionHeading("Coming up this month", Modifier.padding(horizontal = 16.dp)) }
             if (coming.days.isEmpty()) item { Text("Nothing else this month.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             coming.days.forEach { day ->
-                item(key = "day-${day.date}") { Box(Modifier.padding(horizontal = 16.dp)) { DayHeading(day.date, books) } }
+                stickyHeader(key = "day-${day.date}") { DayHeading(day.date, books) }
                 items(day.rows) { r ->
                     Box(Modifier.padding(horizontal = 16.dp)) {
                         ListRow(

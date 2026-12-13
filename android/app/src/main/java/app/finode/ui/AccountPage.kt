@@ -187,7 +187,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             }
             item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
             if (rows.isEmpty()) item { Text("No entries here.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            items(rows, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RegisterRowView(r, books, open, showBalance = true) } }
+            byDay(rows, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = true) }
             if (more) {
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

@@ -133,7 +133,11 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                 }
             }
             // The first 8, then Show more loads the rest of the month in place.
-            items(if (showAll) rows else rows.take(8), key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { EntryRowView(r, books) { open("entry/${r.id}") } } }
+            // Under a sticky heading per day, as on Transactions and the web (2026-12-13).
+            val daySpent = recent?.days.orEmpty().associate { it.date to it.spent }
+            byDay(if (showAll) rows else rows.take(8), books, date = { it.date }, key = { it.id }, spent = daySpent) { r ->
+                EntryRowView(r, books) { open("entry/${r.id}") }
+            }
             val total = recent?.total ?: 0
             if (!showAll && rows.size > 8 || showAll && rows.size < total) {
                 item {
@@ -146,7 +150,7 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                                 scope.launch {
                                     try {
                                         val more = api.transactions(v.month, offset = rows.size)
-                                        recent = recent?.copy(rows = rows + more.rows, total = more.total)
+                                        recent = recent?.copy(rows = rows + more.rows, total = more.total, days = recent?.days.orEmpty() + more.days)
                                     } catch (_: ApiError) {
                                     } finally {
                                         loadingMore = false

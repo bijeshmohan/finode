@@ -11,6 +11,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
@@ -72,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.LinePart
 import app.finode.api.TransactionRow
 import app.finode.money.Grouping
+import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
@@ -206,16 +211,46 @@ fun EntryRowView(row: TransactionRow, books: Books, onClick: (() -> Unit)? = nul
 
 fun lineText(line: List<LinePart>): String = line.joinToString("") { it.joint + it.text }
 
-/** The month's entries under a heading per day. */
+/**
+ * A day's heading over its entries, as the web writes it: TODAY, YESTERDAY, MON, 28 SEP (the year only for another
+ * year's day), with what the day spent at the right when it had more than one entry. It sits on the page's paper, so it
+ * covers the rows when it is pinned as a sticky header (2026-12-13).
+ */
 @Composable
-fun DayHeading(date: String, books: Books) {
-    Text(
-        friendlyDate(date, books.today),
-        color = LocalTokens.current.muted,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 18.dp, bottom = 2.dp),
-    )
+fun DayHeading(date: String, books: Books, spent: String? = null) {
+    val t = LocalTokens.current
+    Row(
+        Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp).semantics { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            friendlyDate(date, books.today).uppercase(),
+            color = t.muted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.weight(1f),
+        )
+        if (spent != null) {
+            Text("SPENT ${formatMoney(spent, books.grouping)}", color = t.muted, fontSize = 12.sp, letterSpacing = 0.8.sp)
+        }
+    }
+}
+
+/** Rows under a sticky heading per day, in the order they came (newest first), as the web lists them. */
+@OptIn(ExperimentalFoundationApi::class)
+fun <T> LazyListScope.byDay(
+    rows: List<T>,
+    books: Books,
+    date: (T) -> String,
+    key: ((T) -> Any)? = null,
+    spent: Map<String, String> = emptyMap(),
+    row: @Composable (T) -> Unit,
+) {
+    rows.groupBy(date).forEach { (day, dayRows) ->
+        stickyHeader(key = "day-$day") { DayHeading(day, books, spent[day]) }
+        items(dayRows, key = key) { Box(Modifier.padding(horizontal = 16.dp)) { row(it) } }
+    }
 }
 
 /** A section's heading inside a page. */

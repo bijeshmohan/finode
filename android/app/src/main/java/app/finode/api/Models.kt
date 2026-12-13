@@ -194,7 +194,13 @@ data class TransactionsView(
     val upcoming: List<UpcomingRow> = emptyList(),
     @SerialName("upcoming_total") val upcomingTotal: String? = null,
     val applied: List<AppliedFilter> = emptyList(),
+    /** What each day spent, for the days with more than one entry (a page holds whole days). */
+    val days: List<DayTotal> = emptyList(),
 )
+
+/** What a day of a list spent: the figure at the right of its heading. */
+@Serializable
+data class DayTotal(val date: String, val spent: String)
 
 /** A filter that is set: `key` account, category, merchant or tag; `label` what the line says. */
 @Serializable
