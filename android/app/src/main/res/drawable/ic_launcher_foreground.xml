@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- finode's icon, A · Ledger lines (the owner's pick, 2026-12-12; frontend/public/favicon.svg): three stacked bars, the
-     last green, on the adaptive icon's 108dp canvas. The 32-unit mark is scaled by 2.25 into the 72dp a launcher shows. -->
+<!-- finode's icon, A · Ledger F (the owner's pick, 2026-12-13): green, yellow, red bars. Drawn by scripts/app-icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38.25,36h36a4.5,4.5 0,0 1,0 9h-36a4.5,4.5 0,0 1,0 -9z" />
+        android:fillColor="#0C8446"
+        android:pathData="M40.68,36h26.64a4.68,4.68 0,0 1,0 9.36h-26.64a4.68,4.68 0,0 1,0 -9.36z" />
     <path
-        android:fillColor="#B3FFFFFF"
-        android:pathData="M38.25,49.5h24.75a4.5,4.5 0,0 1,0 9h-24.75a4.5,4.5 0,0 1,0 -9z" />
+        android:fillColor="#F2B400"
+        android:pathData="M40.68,49.32h16.56a4.68,4.68 0,0 1,0 9.36h-16.56a4.68,4.68 0,0 1,0 -9.36z" />
     <path
-        android:fillColor="#5CC28F"
-        android:pathData="M38.25,63h13.5a4.5,4.5 0,0 1,0 9h-13.5a4.5,4.5 0,0 1,0 -9z" />
+        android:fillColor="#D6342A"
+        android:pathData="M40.68,62.64h6.48a4.68,4.68 0,0 1,0 9.36h-6.48a4.68,4.68 0,0 1,0 -9.36z" />
 </vector>

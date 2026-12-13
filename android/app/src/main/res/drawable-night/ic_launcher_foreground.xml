@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- finode's icon in dark: the kinds' bright colours on dark ink. Drawn by scripts/app-icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#47D98F"
+        android:pathData="M40.68,36h26.64a4.68,4.68 0,0 1,0 9.36h-26.64a4.68,4.68 0,0 1,0 -9.36z" />
+    <path
+        android:fillColor="#FFC928"
+        android:pathData="M40.68,49.32h16.56a4.68,4.68 0,0 1,0 9.36h-16.56a4.68,4.68 0,0 1,0 -9.36z" />
+    <path
+        android:fillColor="#FF7A6B"
+        android:pathData="M40.68,62.64h6.48a4.68,4.68 0,0 1,0 9.36h-6.48a4.68,4.68 0,0 1,0 -9.36z" />
+</vector>

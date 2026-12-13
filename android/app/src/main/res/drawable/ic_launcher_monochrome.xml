@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The bars alone, for themed icons (Android 13 and later tint them); the lighter bars keep their place by alpha. -->
+<!-- The bars alone, for themed icons (Android 13 and later tint them, dark in dark mode) and the notification
+     icon; the bars keep their place by strength. Drawn by scripts/app-icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,11 +8,11 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#000000"
-        android:pathData="M38.25,36h36a4.5,4.5 0,0 1,0 9h-36a4.5,4.5 0,0 1,0 -9z" />
+        android:pathData="M40.68,36h26.64a4.68,4.68 0,0 1,0 9.36h-26.64a4.68,4.68 0,0 1,0 -9.36z" />
     <path
-        android:fillColor="#B3000000"
-        android:pathData="M38.25,49.5h24.75a4.5,4.5 0,0 1,0 9h-24.75a4.5,4.5 0,0 1,0 -9z" />
+        android:fillColor="#B2000000"
+        android:pathData="M40.68,49.32h16.56a4.68,4.68 0,0 1,0 9.36h-16.56a4.68,4.68 0,0 1,0 -9.36z" />
     <path
-        android:fillColor="#80000000"
-        android:pathData="M38.25,63h13.5a4.5,4.5 0,0 1,0 9h-13.5a4.5,4.5 0,0 1,0 -9z" />
+        android:fillColor="#73000000"
+        android:pathData="M40.68,62.64h6.48a4.68,4.68 0,0 1,0 9.36h-6.48a4.68,4.68 0,0 1,0 -9.36z" />
 </vector>
