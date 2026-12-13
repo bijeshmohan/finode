@@ -283,11 +283,14 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                 Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
-                Tab.ADD -> AddScreen(api, books, modifier, onBack = { tab = Tab.HOME }, startKind = addKind) { message ->
-                    changes++
-                    tab = Tab.HOME
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    scope.launch { snackbar.showSnackbar(message) }
+                // Keyed by the pick, so a page's remembered state can never carry one kind into another.
+                Tab.ADD -> key(addKind) {
+                    AddScreen(api, books, modifier, onBack = { tab = Tab.HOME }, startKind = addKind) { message ->
+                        changes++
+                        tab = Tab.HOME
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        scope.launch { snackbar.showSnackbar(message) }
+                    }
                 }
             }
         }
