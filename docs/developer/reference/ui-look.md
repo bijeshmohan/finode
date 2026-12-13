@@ -98,12 +98,16 @@ From 60rem with a mouse (`(min-width: 60rem) and (hover: hover)`), a transaction
 
 ## Motion
 
-Motion and haptics (2026-12-12, the owner's choice from the design audit) make the app answer the finger; none of it carries meaning, so nothing is lost without it. The timings are tokens: `--motion-fast` (a press), `--motion` (a screen or sheet arriving), `--motion-roll` (digits and bars settling), eased with `--ease-out`.
+Motion and haptics (2026-12-12, the owner's choice from the design audit) make the app answer the finger; none of it carries meaning, so nothing is lost without it. The timings are tokens: `--motion-fast` (a press), `--motion` (a sheet, a menu or a row arriving), `--motion-page` (a page sliding in), `--motion-roll` (digits and bars settling), eased with `--ease-out`.
 
 - **Figures roll.** A hero figure's digits roll to a new value like an odometer (`components/Digits`): each digit keeps its real character in the page, drawn transparent, so it reads, copies and is found by tests as ever, and a column of 0 to 9 laid over it moves to the digit. Digits are keyed from the right. iOS uses `.contentTransition(.numericText())`; Android slides the new figure up as the old one leaves (`AnimatedContent`).
 - **Bars grow.** Budget and Home bars grow from empty when they first show (`@starting-style`) and ease to a new width; on the phones they spring.
-- **Screens arrive** with a short rise and fade (`Layout`'s `.screen`, keyed by the path). Sheets slide (CSS `@starting-style` on the dialog) and toasts rise in and fade.
+- **Screens arrive like a phone's** (2026-12-13, `app/screenMotion.ts`): a page opened from another slides in from the right, Back brings the earlier one in from the left, and the tab bar's pages fade into each other with a small rise (`Layout`'s `.screen[data-motion]`, keyed by the path). The tab you land on gives its icon a small pop.
+- **Content arrives with its data:** the hero card fades up, and the first rows of any list on a screen rise one after another (30ms apart, at most 210ms; lists inside a sheet do not).
+- **Sheets and menus:** a sheet slides up while the dimmed page behind it fades (`::backdrop`), and both leave the same way; a "…" menu grows out of its button; the sum under the ⌄ caret unfolds.
+- **Switchers slide:** the highlight under a `Chips` switcher's chosen option slides to the next (worked out from the option count, since the options share the width equally).
+- **Toasts** rise in and fade away just before they go.
 - **Presses show at once:** a row darkens, a primary button and the "+" shrink slightly.
 - **Haptics.** On the phones a save gives a success tap, a refusal a warning tap, and switching the Add screen's kind a light tick (iOS `UINotificationFeedbackGenerator` / `sensoryFeedback`, Android `HapticFeedbackType.Confirm` / `Reject` / `SegmentTick`). On the web a toast gives a short buzz where the browser can (`lib/haptics.ts`; Android Chrome only).
 
-Reduced motion turns all movement off (base.css cuts every transition and animation; iOS reads Reduce Motion; Android's Remove animations stops Compose's), and the web's buzz with it. The browser tests run with reduced motion so measured positions never catch a screen mid-move.
+Reduced motion turns all movement off (base.css stops every animation, so an entrance never shows its first frame or waits out a delay, and cuts every transition; iOS reads Reduce Motion; Android's Remove animations stops Compose's), and the web's buzz with it. The browser tests run with reduced motion so measured positions never catch a screen mid-move.

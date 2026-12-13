@@ -68,6 +68,7 @@
   /* Motion (2026-12-12): quick feedback, a page or sheet arriving, digits and bars settling. Reduced motion cuts all. */
   --motion-fast: 120ms;
   --motion: 240ms;
+  --motion-page: 320ms; /* a page sliding in, a tab's pop */
   --motion-roll: 650ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The icon tile a list row leads with, its icon, and where the hairline between such rows starts: at the text,

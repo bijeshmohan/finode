@@ -2,7 +2,7 @@
 // sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
 // link), its right side its own "…" menu, then the bell and Settings (your initial), all three the same round button; the name finode stays only in the sidebar.
 import { useState } from "react";
-import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { NavigationType, NavLink, Outlet, ScrollRestoration, useLocation, useNavigationType } from "react-router";
 
 import { Icon, type IconName } from "../components/Icon";
 import { BarSlotProvider } from "../components/TopBar";
@@ -10,6 +10,7 @@ import { TodoBell } from "../features/todo/TodoBell";
 import styles from "./Layout.module.css";
 import { useProfile } from "./currency";
 import { NewEntryProvider, useNewEntryUrl } from "./newEntry";
+import { type Motion, screenMotion } from "./screenMotion";
 import { Offline } from "./Offline";
 import { useSession } from "./session";
 
@@ -57,6 +58,12 @@ export function Layout() {
 
 function Frame() {
   const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  // Worked out while rendering, from the address before (React's way to adjust state to a new input).
+  const [arrival, setArrival] = useState<{ path: string; motion: Motion }>({ path: pathname, motion: "fade" });
+  if (arrival.path !== pathname) {
+    setArrival({ path: pathname, motion: screenMotion(arrival.path, pathname, navigation === NavigationType.Pop) });
+  }
   const newEntry = useNewEntryUrl();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
@@ -93,7 +100,7 @@ function Frame() {
       <Offline />
 
       <main className={styles.main}>
-        <div key={pathname} className={styles.screen}>
+        <div key={pathname} className={styles.screen} data-motion={arrival.motion}>
           <Outlet />
         </div>
       </main>

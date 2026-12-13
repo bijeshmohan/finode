@@ -134,17 +134,78 @@
   height: 24px;
 }
 
-/* Each screen arrives with a short rise and fade (2026-12-12); reduced motion shows it at once (base.css). */
-.screen {
-  animation: screen-in var(--motion) var(--ease-out);
+/* The tab you land on: its icon gives a small pop (2026-12-13). */
+.tabbar a[aria-current="page"] :global(.icon) {
+  animation: tab-pop var(--motion-page) var(--ease-out);
 }
-@keyframes screen-in {
+@keyframes tab-pop {
+  40% {
+    transform: scale(1.18) translateY(-1px);
+  }
+}
+
+/* How each screen arrives (2026-12-13; Layout.tsx screenMotion): a page opened from another slides in from the right,
+   Back brings the earlier one from the left, the tab bar's pages fade with a small rise. Reduced motion: at once. */
+.screen {
+  animation: screen-fade var(--motion) var(--ease-out);
+}
+.screen[data-motion="forward"] {
+  animation: screen-forward var(--motion-page) var(--ease-out);
+}
+.screen[data-motion="back"] {
+  animation: screen-back var(--motion-page) var(--ease-out);
+}
+@keyframes screen-fade {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(var(--space-2));
+  }
+}
+@keyframes screen-forward {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-10));
+  }
+}
+@keyframes screen-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--space-10)));
+  }
+}
+/* Rows and the hero arrive with their data: the hero fades up, the first rows of a list rise one after another. */
+.screen :is(ul, ol):not(dialog *) > li {
+  animation: row-in var(--motion) var(--ease-out) backwards;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(2) {
+  animation-delay: 30ms;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(3) {
+  animation-delay: 60ms;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(4) {
+  animation-delay: 90ms;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(5) {
+  animation-delay: 120ms;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(6) {
+  animation-delay: 150ms;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(7) {
+  animation-delay: 180ms;
+}
+.screen :is(ul, ol):not(dialog *) > li:nth-child(n + 8) {
+  animation-delay: 210ms;
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
   }
 }
 .main {
+  overflow-x: clip; /* a screen sliding in never widens the page */
   max-width: 44rem;
   margin: 0 auto;
   padding: var(--space-4) var(--space-5) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-8));
@@ -183,7 +244,15 @@
   border-radius: 999px;
   box-shadow: var(--shadow-lg);
   font-weight: 500;
-  animation: toast-in 0.25s ease-out;
+  animation:
+    toast-in var(--motion) var(--ease-out),
+    toast-out var(--motion) ease-in 2.7s forwards; /* gone at 3s (toast.tsx) */
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
 }
 @keyframes toast-in {
   from {

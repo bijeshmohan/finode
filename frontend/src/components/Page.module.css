@@ -24,6 +24,13 @@
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
+  animation: hero-in var(--motion) var(--ease-out);
+}
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
 }
 .heroCard {
   gap: 0;

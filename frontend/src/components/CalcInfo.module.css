@@ -30,6 +30,15 @@
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius-sm);
+  transform-origin: top;
+  animation: calc-in var(--motion) var(--ease-out);
+}
+/* The sum unfolds under the figure (2026-12-13). */
+@keyframes calc-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2))) scaleY(0.96);
+  }
 }
 .calcPanel h3 {
   margin: 0 0 var(--space-2);
