@@ -23,7 +23,7 @@ The tokens are CSS variables in `frontend/src/styles/tokens.css`, loaded first b
 | Meaning | `--positive`, `--negative`, `--danger`, `--danger-soft`, `--warn`, `--warn-soft`, `--auto` |
 | Shape and size | `--radius` (20px, tiles and sheets), `--radius-sm` (14px, fields), `--tap` (44px), `--topbar-h`, `--tabbar-h`, `--sidebar-w`, `--bar-h` (3px, every progress bar) |
 
-**Dark mode.** There are three blocks: the light tokens on `:root`, an automatic `prefers-color-scheme: dark` block, and a manual `[data-theme="dark"]` block. The two dark blocks must define the same tokens (a test compares them). The choice is per browser (`lib/theme.ts`, in `localStorage`), applied by `index.html` before the first paint. `favicon.svg` is ink, off-white in dark; `apple-touch-icon.png` is the same ink mark.
+**Dark mode.** There are three blocks: the light tokens on `:root`, an automatic `prefers-color-scheme: dark` block, and a manual `[data-theme="dark"]` block. The two dark blocks must define the same tokens (a test compares them). The choice is per browser (`lib/theme.ts`, in `localStorage`), applied by `index.html` before the first paint. `favicon.svg` is the app icon, light or dark with the browser; `apple-touch-icon.png` is the light one (`scripts/app-icon.py` draws them all).
 
 **Type.** Inter for text and amounts (its tabular digits for amounts, so they line up), self-hosted (`frontend/src/styles/fonts/`, Latin plus the rupee sign; the `@font-face` rules are in `styles/base.css`, and the build gives the files hashed names). See "The Ledger look" in `reference/ui-look.md`. Text inputs are 16px or more so iOS does not zoom.
 
