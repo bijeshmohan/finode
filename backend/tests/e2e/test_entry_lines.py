@@ -128,7 +128,7 @@ def test_a_later_date_is_stored_and_shown_on_the_row(signed_in_page: Page, books
     expect(rows(page, "Paid from").first).to_contain_text("Posts")
     expect(rows(page, "Paid from").first).not_to_contain_text("180")
     choose(page, "Spent on", "Groceries")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = api.get("/transactions/")[:1]
     line = next(p for p in entry["postings"] if p["account_id"] == regalia["id"])
@@ -148,7 +148,7 @@ def test_a_split_across_two_cards_has_a_date_for_each(signed_in_page: Page, book
     pick(page, "Paid from", 1, "NEUCARD")
     expect(rows(page, "Paid from").nth(1)).to_contain_text("450")
     choose(page, "Spent on", "Groceries")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = api.get("/transactions/")[:1]
     days = {p["account_id"]: p["posted_on"] for p in entry["postings"] if p["side"] == "credit"}
@@ -167,7 +167,7 @@ def test_editing_shows_a_posting_date_and_keeps_it(signed_in_page: Page, books, 
     )
     page.goto(f"/transactions/{entry['id']}/edit")
     expect(rows(page, "Paid from").first).to_contain_text("Posts")
-    page.get_by_placeholder("Payee or Merchant?").fill("IGST on fuel")
+    page.get_by_placeholder("Add a payee").fill("IGST on fuel")
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     kept = api.get(f"/transactions/{entry['id']}")

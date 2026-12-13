@@ -75,8 +75,8 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
     page.get_by_label("Amount", exact=True).fill("250")
     choose(page, "Paid from", "Checking")
     choose(page, "Spent on", "Groceries")
-    page.get_by_placeholder("Payee or Merchant?").fill("DMart")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_placeholder("Add a payee").fill("DMart")
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     expect(page.get_by_role("button", name=re.compile("^DMart"))).to_be_visible()
     [entry] = [t for t in api.get("/transactions/") if t["payee"] == "DMart"]
@@ -96,8 +96,8 @@ def test_a_sip_into_an_investment_says_what_it_was_for(signed_in_page: Page, boo
     choose(page, "To", "Index fund")
     side(page, "What for").click()
     page.get_by_role("dialog", name="Category").get_by_role("button", name=re.compile("SIP")).first.click()
-    page.get_by_placeholder("Payee or Merchant?").fill("Monthly SIP")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_placeholder("Add a payee").fill("Monthly SIP")
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = [t for t in api.get("/transactions/") if t["payee"] == "Monthly SIP"]
     into = next(p for p in entry["postings"] if p["account_id"] == fund["id"])
@@ -165,9 +165,9 @@ def test_a_payee_chip_fills_the_payee_only_and_moves_on_to_the_amount(signed_in_
     history(api, books)
     page.goto("/transactions/new")
     expect(chips(page)).to_have_count(0)
-    page.get_by_placeholder("Payee or Merchant?").fill("sw")
+    page.get_by_placeholder("Add a payee").fill("sw")
     chips(page).filter(has_text="Swiggy").click()
-    expect(page.get_by_placeholder("Payee or Merchant?")).to_have_value("Swiggy")
+    expect(page.get_by_placeholder("Add a payee")).to_have_value("Swiggy")
     expect(chips(page)).to_have_count(0)
     expect(side(page, "Paid from")).to_contain_text("Account…")
     expect(page.get_by_label("Amount", exact=True)).to_be_focused()
@@ -178,10 +178,10 @@ def test_the_chips_narrow_as_you_type(signed_in_page: Page, books, api: Api):
     history(api, books, "Swiggy")
     history(api, books, "DMart", "checking")
     page.goto("/transactions/new")
-    page.get_by_placeholder("Payee or Merchant?").fill("dm")
+    page.get_by_placeholder("Add a payee").fill("dm")
     expect(chips(page)).to_have_count(1)
     expect(chips(page)).to_have_text("DMart")
-    page.get_by_placeholder("Payee or Merchant?").fill("")
+    page.get_by_placeholder("Add a payee").fill("")
     expect(chips(page)).to_have_count(0)
 
 
@@ -231,7 +231,7 @@ def test_add_related_opens_the_form_linked_and_saves_the_link(signed_in_page: Pa
     pick_kind(page, "Transfer")  # every account
     choose(page, "From", "Groceries")
     choose(page, "To", "Visa")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert any(t.get("related_id") == first["id"] for t in api.get("/transactions/"))
 
@@ -251,7 +251,7 @@ def test_the_picker_relates_an_entry_and_the_chip_removes_it(signed_in_page: Pag
 def test_the_date_is_a_chip_that_names_the_day(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    expect(page.get_by_label("Date").locator("xpath=..")).to_contain_text(re.compile(r"^Today, \d{1,2} \w{3}"))
+    expect(page.get_by_label("Date").locator("xpath=..")).to_contain_text(re.compile(r"^Today$"))
 
 
 def test_an_account_is_chosen_in_a_sheet_and_the_other_side_is_greyed(signed_in_page: Page, books):
@@ -296,13 +296,14 @@ def test_choosing_tags_and_making_a_new_one(signed_in_page: Page, books, api: Ap
     page.get_by_label("Amount", exact=True).fill("12")
     choose(page, "Paid from", "Checking")
     choose(page, "Spent on", "Groceries")
-    page.get_by_label("Note").fill("lunch #work")
+    page.get_by_role("button", name="Add a note").click()
+    page.get_by_label("Note", exact=True).fill("lunch #work")
     page.get_by_role("button", name="Tags", exact=True).click()
     page.get_by_label("Search or create a tag").fill("Goa Trip")
     page.get_by_role("button", name="＋ Create “#goa-trip”").click()
     page.get_by_role("button", name="Done").click()
     expect(page.get_by_role("button", name="Change the tags")).to_have_text("#goa-trip")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     newest = api.get("/transactions/")[0]
     assert newest["tags"] == ["goa-trip"] and newest["comment"] == "lunch #work"
@@ -338,15 +339,15 @@ def test_repeat_and_edit_from_the_sheet(signed_in_page: Page, books, api: Api):
     page.get_by_role("dialog", name="Transaction details").get_by_role("link", name="Repeat").click()
     page.wait_for_url(re.compile(r"/transactions/new\?repeat="))
     expect(page.get_by_label("Amount", exact=True)).to_have_value("1,286.00")
-    expect(page.get_by_placeholder("Payee or Merchant?")).to_have_value("DMart")
+    expect(page.get_by_placeholder("Add a payee")).to_have_value("DMart")
     expect(side(page, "Paid from")).to_contain_text("Checking")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert len([t for t in api.get("/transactions/") if t["payee"] == "DMart"]) == 2
     page.get_by_role("button", name=re.compile("^DMart")).first.click()
     page.get_by_role("dialog", name="Transaction details").get_by_role("link", name="Edit", exact=True).click()
     page.wait_for_url(re.compile(r"/edit\?back="))
-    expect(page.get_by_placeholder("Payee or Merchant?")).to_have_value("DMart")
+    expect(page.get_by_placeholder("Add a payee")).to_have_value("DMart")
 
 
 def test_a_new_account_can_be_made_from_the_sheet(signed_in_page: Page, books, api: Api):
@@ -391,9 +392,9 @@ def test_the_amount_is_a_bare_figure_with_the_rupee_sign_against_it(signed_in_pa
     )
     assert look == ["0px", "none", "none"], look
     sign = app.locator("main").get_by_text("₹", exact=True).first
-    # On the kind's page the sign is the page's ink, quieter than the digits (2026-12-13).
-    colour = "e => getComputedStyle(e).color"
-    assert sign.evaluate(colour) == "color(srgb 1 1 1 / 0.78)" != field.evaluate(colour), "muted"
+    # On the kind's page the sign is the page's ink, raised and smaller than the digits (mock-up, 2026-12-13).
+    size = "e => parseFloat(getComputedStyle(e).fontSize)"
+    assert sign.evaluate(size) < field.evaluate(size), "smaller than the digits"
     sign_box, field_box = sign.bounding_box(), field.bounding_box()
     assert sign_box and field_box
     assert 0 <= field_box["x"] - (sign_box["x"] + sign_box["width"]) <= 16, "the sign sits against the digits"
@@ -427,8 +428,8 @@ def test_an_expense_saved_without_a_category_is_filed_from_budgets(signed_in_pag
     expect(page.locator("[data-entry-kind]")).to_have_attribute("data-entry-kind", "expense")
     page.get_by_label("Amount", exact=True).fill("120")
     choose(page, "Paid from", "Checking")
-    page.get_by_placeholder("Payee or Merchant?").fill("Corner shop")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_placeholder("Add a payee").fill("Corner shop")
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\\?|$)"))
     page.goto("/budget")
     page.get_by_role("button", name=re.compile("1 entry to categorise")).click()

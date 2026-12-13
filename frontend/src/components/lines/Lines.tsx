@@ -177,6 +177,10 @@ interface LinesProps<S extends LinesState> {
   showKinds?: boolean;
   /** The screen brings its own keypad for the amount. */
   keypad?: boolean;
+  /** Drawn right under the amount (the Add page's payee, 2026-12-13). */
+  afterTotal?: ReactNode;
+  /** Drawn after the sides (the Add page's chips and what they open). */
+  below?: ReactNode;
 }
 
 export function Lines<S extends LinesState>({
@@ -191,6 +195,8 @@ export function Lines<S extends LinesState>({
   children,
   showKinds = true,
   keypad = false,
+  afterTotal,
+  below,
 }: LinesProps<S>) {
   const grouping = useGrouping();
   const places = usePlaces();
@@ -253,10 +259,17 @@ export function Lines<S extends LinesState>({
     const title = KINDS[state.kind][s].title;
     const category = isCategorySide(state.kind, s);
     const said = status(s);
+    // The category is optional (2026-12-13): while nothing is chosen its tile is dashed and says so.
+    const optional = category && state[s].every((r) => r.choice === null);
     return (
-      <section key={s} className={styles.side}>
+      <section key={s} className={optional ? `${styles.side} ${styles.optional}` : styles.side}>
         <h2 id={ids[s]} className={styles.sideTitle}>
           {title}
+          {optional && (
+            <span className={styles.optionalTag} aria-hidden="true">
+              optional
+            </span>
+          )}
         </h2>
         {state[s].map((r, index) => {
           const label = labelOf(r.choice, groups);
@@ -281,7 +294,7 @@ export function Lines<S extends LinesState>({
                       </span>
                     )}
                     <span className={label ? styles.rowLabel : `${styles.rowLabel} ${styles.placeholder}`}>
-                      {label ?? (category ? "Category · optional" : "Account…")}
+                      {label ?? (category ? "Later is fine" : "Account…")}
                     </span>
                     {when && <span className={styles.rowWhen}>{when}</span>}
                     {amount && <span className={styles.rowAmount}>{amount}</span>}
@@ -376,6 +389,8 @@ export function Lines<S extends LinesState>({
         {symbol !== "₹" && <span className={styles.code}>{symbol}</span>}
       </div>
 
+      {afterTotal}
+
       {children}
 
       {!hideSides && side(first ?? "credit")}
@@ -393,6 +408,8 @@ export function Lines<S extends LinesState>({
         </div>
       )}
       {!hideSides && side(second ?? "debit")}
+
+      {below}
 
       {/* The sheets sit outside the screen's form, as they did before the rows were shared: a sheet's own form must not
           submit the screen's (React carries a submit up through a portal, so it is stopped here too). */}

@@ -17,9 +17,19 @@ interface PayeeProps {
   editing: boolean;
   /** People can be named on an expense or an income only. */
   canName: boolean;
+  /** What the empty field says. */
+  placeholder?: string;
 }
 
-export function PayeeField({ value, onChange, person, onPerson, editing, canName }: PayeeProps) {
+export function PayeeField({
+  value,
+  onChange,
+  person,
+  onPerson,
+  editing,
+  canName,
+  placeholder = "Payee or Merchant?",
+}: PayeeProps) {
   const api = useApi();
   // A chip just chosen: the suggestions go until something is typed again.
   const [picked, setPicked] = useState(false);
@@ -47,7 +57,7 @@ export function PayeeField({ value, onChange, person, onPerson, editing, canName
           id="payee"
           type="text"
           maxLength={40}
-          placeholder="Payee or Merchant?"
+          placeholder={placeholder}
           autoComplete="off"
           autoCapitalize="words"
           value={value}

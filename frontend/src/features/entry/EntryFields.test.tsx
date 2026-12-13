@@ -45,7 +45,7 @@ async function saveExpense() {
   await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
   await userEvent.click(screen.getByRole("button", { name: /^Spent on/ }));
   await userEvent.click(await screen.findByRole("button", { name: /Food/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
 }
 
 async function sent(fetch: Awaited<ReturnType<typeof open>>["fetch"]) {
@@ -60,18 +60,18 @@ async function sent(fetch: Awaited<ReturnType<typeof open>>["fetch"]) {
 describe("the payee", () => {
   it("a chip fills the payee only, and the chips narrow as you type", async () => {
     await open();
-    await userEvent.type(screen.getByPlaceholderText("Payee or Merchant?"), "swiggy i");
+    await userEvent.type(screen.getByPlaceholderText("Add a payee"), "swiggy i");
     const chips = await screen.findByRole("group", { name: "People you pay" });
     expect(chips).toHaveTextContent("Swiggy Instamart");
     expect(chips).not.toHaveTextContent(/^Swiggy$/);
     await userEvent.click(screen.getByRole("button", { name: "Swiggy Instamart" }));
-    expect(screen.getByPlaceholderText("Payee or Merchant?")).toHaveValue("Swiggy Instamart");
+    expect(screen.getByPlaceholderText("Add a payee")).toHaveValue("Swiggy Instamart");
     expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Account…");
   });
 
   it("after an @, a person is named on the entry and sent with it", async () => {
     const { fetch } = await open();
-    await userEvent.type(screen.getByPlaceholderText("Payee or Merchant?"), "@a");
+    await userEvent.type(screen.getByPlaceholderText("Add a payee"), "@a");
     await userEvent.click(await screen.findByRole("button", { name: "Ada" }));
     expect(screen.getByText("Nothing is owed.", { exact: false })).toBeInTheDocument();
     await saveExpense();
@@ -80,7 +80,7 @@ describe("the payee", () => {
 
   it("a transfer cannot name a person: switching to one takes them off", async () => {
     await open();
-    await userEvent.type(screen.getByPlaceholderText("Payee or Merchant?"), "@a");
+    await userEvent.type(screen.getByPlaceholderText("Add a payee"), "@a");
     await userEvent.click(await screen.findByRole("button", { name: "Ada" }));
     await pickKind("Transfer");
     expect(screen.queryByText("Nothing is owed.", { exact: false })).not.toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("the payee", () => {
 describe("the date", () => {
   it("is a chip that names the day", async () => {
     await open();
-    expect(screen.getByLabelText("Date").closest("label")).toHaveTextContent("Today, 13 Nov");
+    expect(screen.getByLabelText("Date").closest("label")).toHaveTextContent("Today");
   });
 });
 
@@ -113,13 +113,14 @@ describe("a related entry", () => {
 describe("the note and its tags", () => {
   it("tags chosen and made in the sheet are sent; a # in the note stays text", async () => {
     const { fetch } = await open();
+    await userEvent.click(screen.getByRole("button", { name: "Add a note" }));
     await userEvent.type(screen.getByLabelText("Note"), "lunch #work");
     await userEvent.click(screen.getByRole("button", { name: "Tags" }));
     await userEvent.click(await screen.findByRole("button", { name: /#goa-trip/ }));
     await userEvent.type(screen.getByLabelText("Search or create a tag"), "Team Lunch");
     await userEvent.click(screen.getByRole("button", { name: "＋ Create “#team-lunch”" }));
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "Change the tags" })).toHaveTextContent("#goa-trip#team-lunch");
+    expect(screen.getByRole("button", { name: "Change the tags" })).toHaveTextContent("#goa-trip #team-lunch");
     await saveExpense();
     expect(await sent(fetch)).toMatchObject({ comment: "lunch #work", tags: ["goa-trip", "team-lunch"] });
   });

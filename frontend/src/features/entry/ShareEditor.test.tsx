@@ -44,7 +44,7 @@ describe("Split: a bill shared with people", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "900");
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     expect(screen.getByRole("button", { name: /^You paid from/ })).toHaveTextContent("Bank");
     expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Food");
     expect(screen.queryByRole("button", { name: /^Spent on/ })).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("Split: a bill shared with people", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "900");
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     await addPeople("Ada", "Bob");
     await userEvent.click(screen.getByRole("radio", { name: "Amounts" }));
     await userEvent.type(screen.getByLabelText("Your share value"), "300");
@@ -63,7 +63,7 @@ describe("Split: a bill shared with people", () => {
     await userEvent.type(screen.getByLabelText("Bob's share value"), "300");
     await userEvent.click(screen.getByRole("button", { name: "Remove Bob" }));
     expect(screen.queryByLabelText("Bob's share value")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
     });
@@ -104,7 +104,7 @@ describe("Split: a bill shared with people", () => {
       ],
     });
     await userEvent.type(screen.getByLabelText("Amount"), "900");
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     await addPeople("Ada");
     expect(await screen.findByText("Ada owes you", {}, { timeout: 2000 })).toBeInTheDocument();
     expect(screen.getByText("After this")).toBeInTheDocument();
@@ -116,27 +116,27 @@ describe("Split: a bill shared with people", () => {
       "/api/views/entry-share-preview": [400, { detail: "choose the account you paid from!" }],
     });
     await userEvent.type(screen.getByLabelText("Amount"), "900");
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     await addPeople("Ada");
     expect(await screen.findByText("choose the account you paid from!", {}, { timeout: 2000 })).toBeInTheDocument();
   });
 
   it("a transfer goes back to Simple and Expense comes back with the people", async () => {
     await screenWith();
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     await addPeople("Ada");
     await pickKind("Transfer");
-    expect(screen.queryByRole("radio", { name: "Split" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Split" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^From/ })).toBeInTheDocument();
     await pickKind("Expense");
-    expect(screen.getByRole("radio", { name: "Simple" })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    expect(screen.getByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     expect(screen.getByRole("button", { name: "Remove Ada" })).toBeInTheDocument();
   });
 
   it("with no people it asks to add one", async () => {
     await screenWith(view());
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     expect(screen.getByText("Add the people you share costs with first.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add a person" })).toHaveAttribute("href", "/people/new");
   });
@@ -148,11 +148,11 @@ describe("Split: a bill shared with people", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "10000");
     await choose("Earned from", "Salary");
     await choose("Paid into", "Bank");
-    await userEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
     expect(screen.getByRole("button", { name: /^Paid into/ })).toHaveTextContent("Bank");
     await addPeople("Ada");
     await userEvent.type(screen.getByLabelText("Ada's part"), "4000");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
     });

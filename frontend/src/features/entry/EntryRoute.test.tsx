@@ -15,7 +15,7 @@ describe("the Add and Edit addresses", () => {
         return [200, view({ payee: "Swiggy" })];
       },
     });
-    expect(await screen.findByPlaceholderText("Payee or Merchant?")).toHaveValue("Swiggy");
+    expect(await screen.findByPlaceholderText("Add a payee")).toHaveValue("Swiggy");
     expect(asked[0]).toBe("?repeat=r1");
     expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/budget");
   });
@@ -53,7 +53,7 @@ describe("the Add and Edit addresses", () => {
       ...SIGNED_IN,
       "/api/views/entry-form": [200, view({ editing: true, mode: "split", people: [{ id: ids.ada, name: "Ada" }] })],
     });
-    expect(await screen.findByRole("radio", { name: "Split" })).toBeChecked();
+    expect(await screen.findByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
   });
 

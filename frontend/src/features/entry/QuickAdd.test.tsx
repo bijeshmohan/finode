@@ -63,7 +63,7 @@ describe("adding from the picker", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: /^Paid from/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect((await sent(fetch, "/api/entries")).rows).toContainEqual(
       expect.objectContaining({ choice: NEW, side: "debit" }),
     );
