@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.api.savedCopy
 import app.finode.api.Pending
 import app.finode.api.AppliedFilter
 import app.finode.api.FilterOptions
@@ -68,15 +69,23 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     chosen?.let { WaitingDialog(api, it) { chosen = null } }
 
     LaunchedEffect(month, changes, attempt, filter) {
-        rows = null
         error = null
+        // The phone's copy of this month at once; the placeholder only when it has none (2026-12-13).
+        val copy = savedCopy { api.transactions(month, filter = filter) }
+        if (copy != null) {
+            view = copy
+            rows = copy.rows
+            total = copy.total
+        } else {
+            rows = null
+        }
         try {
             val v = api.transactions(month, filter = filter)
             view = v
             rows = v.rows
             total = v.total
         } catch (e: ApiError) {
-            error = e.message
+            if (rows == null) error = e.message
         }
     }
 

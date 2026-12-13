@@ -32,11 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import app.finode.entry.Kind
 import androidx.compose.ui.unit.dp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.api.Prefetch
+import app.finode.api.ProfileRead
+import app.finode.api.SessionRead
+import app.finode.api.savedCopy
 import app.finode.lock.AppLock
 import app.finode.money.groupingFor
 import kotlinx.coroutines.launch
@@ -71,17 +77,32 @@ fun App(api: Api) {
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         error = null
-        try {
-            val (session, saved) = api.sessionOrSaved()
-            val profile = api.profile()
+        // Who is signed in and how they write money. A saved session's day may be days old: the phone's own date
+        // stands in until the server answers.
+        fun take(session: SessionRead, profile: ProfileRead, saved: Boolean) {
             val currency = profile.currency
-            api.outbox?.claim(session.email)
-            // Offline, the saved session's day may be days old: the phone's own date stands in until the server answers.
             val today = if (saved) maxOf(session.today, java.time.LocalDate.now().toString()) else session.today
             books = Books(today, currency, groupingFor(currency))
             who = Who(session.email, (profile.firstName ?: session.email)?.firstOrNull()?.uppercase() ?: "·")
+        }
+        // The tabs open at once on what the phone kept from the last run, and take the server's answer when it comes
+        // (2026-12-13); the two are read side by side.
+        if (books == null) {
+            val session = savedCopy { api.session() }
+            val profile = savedCopy { api.profile() }
+            if (session != null && profile != null) take(session, profile, saved = true)
+        }
+        try {
+            coroutineScope {
+                val session = async { api.sessionOrSaved() }
+                val profile = async { api.profile() }
+                val (s, saved) = session.await()
+                val p = profile.await()
+                api.outbox?.claim(s.email)
+                take(s, p, saved)
+            }
         } catch (e: ApiError) {
-            error = e.message
+            if (books == null) error = e.message
         }
     }
     val ready = books
@@ -150,7 +171,12 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
 
     // The home screen widgets follow the books: read again at the start and after every change.
     val context = LocalContext.current
-    LaunchedEffect(changes) { WidgetFeed.refresh(context, api, books.today, books.currency, books.grouping) }
+    LaunchedEffect(changes) {
+        // The books changed: the main pages' copies on the phone are read again, so a page opened next shows the
+        // change at once (the pages on screen read it themselves).
+        if (changes > 0) Prefetch.run(api, everything = false)
+        WidgetFeed.refresh(context, api, books.today, books.currency, books.grouping)
+    }
 
     // A long-press shortcut on the icon: the place it names, over a fresh stack.
     val shortcut by Shortcuts.pending.collectAsState()
@@ -183,7 +209,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             wasOffline = false
             changes++ // back online: read the books again
         }
-        keepForOffline(api)
+        Prefetch.run(api, everything = true)
     }
     // An entry the server now has (sent here or by the background job): the lists read the books again.
     var lastWaiting by remember { mutableIntStateOf(waiting.size) }
@@ -296,17 +322,6 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         }
     }
     if (askingKind) KindSheet(onDismiss = { askingKind = false }, onPick = startAdd)
-}
-
-/** Reads the screens a person opens first, so each has a copy on the phone for when there is no network (the Add
- * screen most of all: its accounts and categories). Failures are left alone: it is only a head start. */
-private suspend fun keepForOffline(api: Api) {
-    runCatching { api.entryForm() }
-    runCatching { api.home() }
-    runCatching { api.transactions() }
-    runCatching { api.budget() }
-    runCatching { api.accounts() }
-    runCatching { api.categories("expense") }
 }
 
 /** "pay=1&amount=2" as the entry form's query. */

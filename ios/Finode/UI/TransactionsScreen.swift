@@ -64,11 +64,14 @@ struct TransactionsScreen: View {
         }
         .task(id: "\(current)-\(changes)-\(attempt)-\(filter.hashValue)-\(started)") {
             guard started else { return }
-            load = .loading
+            // The phone's copy of this month at once; the placeholder only when it has none (2026-12-13).
+            let read = { [api, current, filter] in try await api.transactions(month: current, filter: filter) }
+            if let copy = await savedCopy(read) { load = .loaded((copy, copy.rows)) } else { load = .loading }
             do {
-                let view = try await api.transactions(month: current, filter: filter)
+                let view = try await read()
                 load = .loaded((view, view.rows))
             } catch {
+                if case .loaded = load { return }
                 load = .failed(error.localizedDescription)
             }
         }

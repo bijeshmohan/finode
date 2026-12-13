@@ -48,6 +48,7 @@ import app.finode.api.AccountsView
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.BudgetView
+import app.finode.api.savedCopy
 import app.finode.api.CategoriesView
 import app.finode.money.Sign
 import app.finode.money.formatMoney
@@ -56,18 +57,23 @@ import app.finode.money.signOf
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 
-/** Reads a view (again whenever [keys] change) and shows it; a spinner meanwhile, the error with Try again on failure. */
+/** Reads a view (again whenever [keys] change) and shows it. The copy the phone kept of it shows at once, and the
+ * server's answer replaces it when it comes (2026-12-13: pages open instantly); placeholder shapes only when the phone
+ * has no copy yet, the error with Try again only when there is nothing to show. [fresh] waits for the server: for a
+ * form whose fields start from what it reads. */
 @Composable
-fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifier = Modifier, fresh: Boolean = false, content: @Composable (T) -> Unit) {
     var value by remember { mutableStateOf<T?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(*keys, attempt) {
         error = null
+        if (!fresh) savedCopy(load)?.let { value = it }
         try {
             value = load()
         } catch (e: ApiError) {
-            error = e.message
+            // What is showing stays (the phone's copy, offline); the error only where there is nothing.
+            if (value == null) error = e.message
         }
     }
     val v = value

@@ -42,9 +42,15 @@ struct AddScreen: View {
             }
         }
         .task(id: attempt) {
+            let read = { [api, editId, ask] in try await api.entryForm(transactionId: editId, ask: ask) }
+            // A new entry opens at once on the phone's copy of its choices (accounts, categories), and takes the
+            // server's when they come; an entry being changed waits for the server, so it is never changed from an
+            // old copy (2026-12-13).
+            form = await openSaved(form, fresh: editId != nil, read)
             do {
-                form = .loaded(try await api.entryForm(transactionId: editId, ask: ask))
+                form = .loaded(try await read())
             } catch {
+                if case .loaded = form { return }
                 form = .failed(error.localizedDescription)
             }
         }

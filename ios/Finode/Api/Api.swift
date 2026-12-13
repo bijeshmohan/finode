@@ -29,6 +29,7 @@ actor Api {
 
     nonisolated var hasSession: Bool { TokenStore().load() != nil }
 
+
     private static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase
@@ -121,6 +122,10 @@ actor Api {
 
     private func fetchSaved(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json",
                             headers: [String: String] = [:]) async throws -> (Data, Bool) {
+        if SavedFirst.only && method == "GET" {
+            guard let copy = cache.read(url.absoluteString) else { throw ApiError(message: "Not saved on this phone yet.", offline: true) }
+            return (copy, true)
+        }
         do {
             let data = try await live(url, method: method, body: body, contentType: contentType, headers: headers)
             if method == "GET" { cache.write(url.absoluteString, data) }
@@ -200,7 +205,7 @@ actor Api {
     func signOut() {
         cache.clear()
         UserDefaults.standard.removeObject(forKey: SavedGreeting.key)
-        Task { @MainActor in WidgetFeed.clear() }
+        Task { @MainActor in WidgetFeed.clear(); Prefetch.shared.forget() }
         let outbox = outbox
         Task { @MainActor in outbox.clear() }
         signedOut()
@@ -475,6 +480,20 @@ actor Api {
     func settle(_ contactId: String, _ body: Settle) async throws {
         try await write("/api/contacts/\(contactId)/settlements", body)
     }
+}
+
+/// Pages open on the copy the phone kept of them, then read the server behind it (2026-12-13): `Loaded` shows
+/// `savedCopy { load }` at once, and the server's answer replaces it when it comes.
+enum SavedFirst {
+    /// While set, a read (GET) answers from the copy kept on the phone without asking the server, and throws when
+    /// there is none.
+    @TaskLocal static var only = false
+}
+
+/// The copy of a read kept on the phone, or nil when there is none: `load` is the same call a page makes.
+@MainActor
+func savedCopy<T>(_ load: () async throws -> T) async -> T? {
+    try? await SavedFirst.$only.withValue(true) { try await load() }
 }
 
 /// The answer of a call that answers with nothing (204).

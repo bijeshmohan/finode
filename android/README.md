@@ -31,14 +31,23 @@ artifact.
 | `entry/Kinds.kt` | What each kind of entry offers, and which line carries a category |
 | `ui/` | Sign-in, Home, Transactions, Add |
 
-## Offline
+## Offline and opening instantly
 
-The phone apps work without a network, the same way on both (here `api/ViewCache.kt`, `api/Outbox.kt`, `sync/OutboxWorker.kt`):
+The phone apps work without a network, the same way on both (here `api/ViewCache.kt`, `api/Prefetch.kt`, `api/Outbox.kt`, `sync/OutboxWorker.kt`):
 
-- **Reading.** Every screen's answer (`GET` under `/api`) is kept on the phone, one file per address, in storage that
-  is not backed up. Offline, a screen opens from that copy; one never opened says so. Online, the app also reads the
-  Add screen's choices, Home, Transactions, Budgets, Accounts and Categories, so they are there for the next time.
-  Offline, the session's day may be old, so the phone's own date stands in until the server answers.
+- **Reading, saved first.** Every screen's answer (`GET` under `/api`) is kept on the phone, one file per address, in
+  storage that is not backed up. A screen opens at once on that copy and takes the server's answer when it comes
+  (online or not), so pages never wait on the network; placeholder shapes show only for a page the phone has no copy
+  of, and an error only when there is nothing to show. Forms whose fields start from what they read (an account's,
+  a category's, editing an entry, opening balance, forgive, move money, a bill sent to you) wait for the server, so
+  nothing is changed from an old copy; a new entry's Add screen opens on its saved choices. The app starts the same
+  way: the saved session and profile open the tabs, and the server's replace them.
+- **Reading ahead.** Online (on start, on coming back to the front on iOS), the app reads the main pages side by side
+  (the Add screen's choices, Home, Transactions, Budgets, Accounts, both Categories tabs, People), then, at most every
+  15 minutes, every account's, category's and person's page, To-do, Coming up, Recurring, Tags, and each recent entry
+  the phone has no copy of, four at a time. After any change it reads the main pages again. The copies are the
+  server's own answers: no money rule runs on the phone. The session's day may be old in a copy, so the phone's own
+  date stands in until the server answers.
 - **Adding.** A new entry saved offline waits on the phone with its own key (a UUID) and is listed under "Waiting to
   sync" on Home and Transactions; the offline bar counts them. Balances and budgets do not include it until it is sent.
   Changing or deleting an entry, a repeat or a recurring rule, and every other action, need the network.
