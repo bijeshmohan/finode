@@ -40,6 +40,7 @@ export function budget(over: Partial<BudgetView> = {}): BudgetView {
     show_intro: false,
     has_budget_accounts: true,
     overspent: "0.00",
+    to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
     rows: [
       row(),
       row({

@@ -2203,6 +2203,28 @@ export interface paths {
         patch: operations["update_transaction_api_transactions__transaction_id__patch"];
         trace?: never;
     };
+    "/api/transactions/{transaction_id}/categorise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Categorise Transaction
+         * @description File an entry that was saved without a category: its lines waiting on Uncategorised (of the category's kind)
+         *     take the category. Answers what still waits. 404: no such entry or category of yours; 400: nothing of that kind
+         *     waits on it, the category is closed or built in, or the entry is a person's bill or loan.
+         */
+        post: operations["categorise_transaction_api_transactions__transaction_id__categorise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/{transaction_id}/related": {
         parameters: {
             query?: never;
@@ -2702,6 +2724,27 @@ export interface paths {
          *     without `exclude` (the entry being edited) and the system's opening balances.
          */
         get: operations["related_entries_api_views_related_entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/to-categorise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To Categorise View
+         * @description The Categorise sheet: the entries saved without a category, newest first (up to 50), each with the categories
+         *     its payee went to before, and every open category, most used first.
+         */
+        get: operations["to_categorise_view_api_views_to_categorise_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3542,6 +3585,7 @@ export interface components {
             /** Show Intro */
             show_intro: boolean;
             sum: components["schemas"]["BudgetSum"];
+            to_categorise: components["schemas"]["WaitingSummaryRead"];
         };
         /**
          * CardBill
@@ -3655,6 +3699,17 @@ export interface components {
             tab: "expense" | "income";
         };
         /**
+         * CategoriseRequest
+         * @description The category an entry that waits for one takes (`POST /api/transactions/{transaction_id}/categorise`).
+         */
+        CategoriseRequest: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+        };
+        /**
          * CategoryBudgetRead
          * @description A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
          *     spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).
@@ -3674,6 +3729,25 @@ export interface components {
             overspent_last_month: string;
             /** Percent */
             percent: number;
+        };
+        /** CategoryChipRead */
+        CategoryChipRead: {
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "spending" | "earning";
+            /** Name */
+            name: string;
+            /** Tint */
+            tint?: string | null;
         };
         /** CategoryCreate */
         CategoryCreate: {
@@ -6535,6 +6609,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * ToCategoriseView
+         * @description The Categorise sheet: the entries that wait for a category, newest first, and every open category, most used
+         *     first.
+         */
+        ToCategoriseView: {
+            /** Categories */
+            categories: components["schemas"]["CategoryChipRead"][];
+            /** Entries */
+            entries: components["schemas"]["WaitingEntryRead"][];
+            summary: components["schemas"]["WaitingSummaryRead"];
+        };
         /** TodoBill */
         TodoBill: {
             /**
@@ -7015,6 +7101,35 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WaitingEntryRead
+         * @description An entry that waits for a category: its row, the kind of category it takes, what waits, and the categories its
+         *     payee went to before (most used first).
+         */
+        WaitingEntryRead: {
+            /** Amount */
+            amount: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "spending" | "earning";
+            row: components["schemas"]["RowRead"];
+            /** Suggested */
+            suggested: string[];
+        };
+        /**
+         * WaitingSummaryRead
+         * @description Entries saved without a category (services/categorise.py): how many, and what they spent and earned.
+         */
+        WaitingSummaryRead: {
+            /** Count */
+            count: number;
+            /** Earned */
+            earned: string;
+            /** Spent */
+            spent: string;
         };
         /**
          * LineRead
@@ -11053,6 +11168,41 @@ export interface operations {
             };
         };
     };
+    categorise_transaction_api_transactions__transaction_id__categorise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoriseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingSummaryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     related_transactions_api_transactions__transaction_id__related_get: {
         parameters: {
             query?: never;
@@ -11830,6 +11980,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    to_categorise_view_api_views_to_categorise_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToCategoriseView"];
                 };
             };
         };

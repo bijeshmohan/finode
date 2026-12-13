@@ -31,6 +31,7 @@
   justify-content: center;
   align-items: flex-end;
   gap: var(--space-2);
+  padding-block: var(--total-pad, 0); /* the Add screen gives its amount room (features/entry/EntryPage.module.css) */
 }
 .symbol {
   padding-bottom: var(--space-4);

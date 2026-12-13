@@ -3,6 +3,7 @@
 // With `panelOnWide`, a wide screen with a mouse shows it as a panel beside the page instead (not modal: the list
 // stays usable), with a close button (dialog.side-panel).
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import styles from "./Sheet.module.css";
 
@@ -129,7 +130,10 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
     };
   }, [open, panel, onClose]);
 
-  return (
+  // Drawn at the end of the page, not inside whatever opened it: a sheet keeps the app's own look even when it opens
+  // from the Add screen, whose page re-points the colours at its kind (tokens.css, [data-entry-kind]). React still
+  // passes its events up to the parts that opened it.
+  return createPortal(
     // A tap on the dialog itself (not its content) is a tap on the dimmed area around the sheet; Escape is the keyboard
     // way to close it, through the dialog's own cancel event.
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions
@@ -207,6 +211,7 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
         )}
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

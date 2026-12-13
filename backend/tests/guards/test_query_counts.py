@@ -45,6 +45,9 @@ ONE_CATEGORY_CEILING = 10
 BUDGET_VIEW_CEILING = {"move": 6}
 SCHEDULE_CEILING = {"todo": 8, "coming up": 7, "recurring": 7}
 RECURRING_FORM_CEILING = {"new": 4, "edit": 6}
+# With entries waiting for a category: Budgets reads what waits and which of them a person's bill owns (+2); the sheet
+# reads the entries, their postings and tags, the payees' past categories and how much each category is used.
+WAITING_CEILING = {"budget": 8, "to-categorise": 11}
 
 from tests.books import category, post_account  # noqa: E402
 from tests.conftest import TEST_USER_ID  # noqa: E402
@@ -727,3 +730,28 @@ def test_the_recurring_form_view_does_not_grow_either(client, root_accounts, cou
     for kind in views:
         assert second[kind] <= first[kind] + 2, f"{kind}: {first[kind]} -> {second[kind]} as the books grew"
         assert second[kind] <= RECURRING_FORM_CEILING[kind], (kind, second[kind])
+
+
+def _waiting(client, bank_id: str, n: int, payee: str = "Shop") -> None:
+    for _ in range(n):
+        body = {
+            "kind": "expense",
+            "payee": payee,
+            "rows": [
+                {"choice": bank_id, "side": "credit", "amount": "3"},
+                {"choice": None, "side": "debit", "amount": "3"},
+            ],
+        }
+        assert client.post("/api/entries", json=body).status_code == 201
+
+
+def test_entries_waiting_for_a_category_cost_the_same_however_many(client, root_accounts, count_queries):
+    bank = post_account(client, {"name": "Waiting bank", "parent_id": root_accounts["Assets"], "balance": "999"}).json()
+    _waiting(client, bank["id"], 2)
+    views = {"budget": "/api/views/budget", "to-categorise": "/api/views/to-categorise"}
+    first = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
+    _waiting(client, bank["id"], 20, payee="Other shop")
+    second = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
+    for kind in views:
+        assert second[kind] == first[kind], f"{kind}: {first[kind]} -> {second[kind]} as entries waited"
+        assert second[kind] <= WAITING_CEILING[kind], (kind, second[kind])

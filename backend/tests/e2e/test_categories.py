@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from playwright.sync_api import Page, expect
 
 from ..books import leg
-from .conftest import Api
+from .conftest import Api, new_entry
 
 
 def spend(api: Api, books, category, amount="300"):
@@ -87,9 +87,9 @@ def test_a_categorys_page_from_budgets_adds_a_transaction_and_comes_back(signed_
     spend(api, books, books["rent"], "900")
     page.goto(f"/categories/{rent}")
     expect(page.get_by_test_id("budget-spent")).to_have_text("900 spent of 0")
-    expect(
-        page.get_by_role("navigation", name="Tab bar").get_by_role("link", name="New transaction")
-    ).to_have_attribute("href", f"/transactions/new?category={rent}&back=/categories/{rent}")
+    new_entry(page)
+    page.wait_for_url(re.compile(rf"/transactions/new\?category={rent}&back=/categories/{rent}&kind=expense$"))
+    page.go_back()
     page.get_by_label("More actions").click()
     expect(page.get_by_role("link", name="See in Budgets")).to_be_visible()
 

@@ -21,6 +21,8 @@ interface AmountFieldProps {
   /** Whether what is typed is refused as it stands (a group's budget below its categories): drawn red. Undefined: not
    * checked here. */
   invalid?: boolean;
+  /** The screen brings its own keypad (the Add screen on a phone): the phone's keyboard stays down. */
+  keypad?: boolean;
 }
 
 const KEPT = /[\d.-]/;
@@ -75,6 +77,7 @@ export function AmountField({
   big = false,
   autoFocus = false,
   invalid,
+  keypad = false,
 }: AmountFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
@@ -98,7 +101,7 @@ export function AmountField({
         className={styles.input}
         style={big ? widthOf(value) : undefined}
         type="text"
-        inputMode="decimal"
+        inputMode={keypad ? "none" : "decimal"}
         autoComplete="off"
         // The Add screen's amount on a computer (the screen decides; never on a phone, where it would raise the keypad).
         // eslint-disable-next-line jsx-a11y-x/no-autofocus

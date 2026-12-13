@@ -623,6 +623,77 @@ class TransactionRepository:
             ).all()
         )
 
+    def contact_owned(self, transaction_ids: builtins.list[UUID]) -> set[UUID]:
+        """Which of these entries a contact's activity is built on (as `owned_by_contacts`, one query for many)."""
+        if not transaction_ids:
+            return set()
+        return set(
+            self.db.exec(
+                select(PartyTransaction.transaction_id).where(
+                    PartyTransaction.user_id == self.uid,
+                    col(PartyTransaction.transaction_id).in_(transaction_ids),
+                    PartyTransaction.purpose != "gift",
+                )
+            ).all()
+        )
+
+    def payee_categories(
+        self, payees: builtins.list[str], leaving_out: set[UUID]
+    ) -> dict[str, builtins.list[tuple[UUID, int]]]:
+        """For each payee (by its lower-case name): the categories its entries' lines carry and on how many entries,
+        most first, leaving out some categories (the Uncategorised ones). One query."""
+        wanted = sorted({p.strip().lower() for p in payees if p.strip()})
+        if not wanted:
+            return {}
+        name = func.lower(Transaction.payee)
+        statement = (
+            select(name, Posting.category_id, func.count(func.distinct(Posting.transaction_id)))
+            .join(Transaction, Transaction.id == Posting.transaction_id)
+            .where(
+                Posting.user_id == self.uid,
+                col(Posting.category_id).is_not(None),
+                col(Posting.category_id).not_in(builtins.list(leaving_out) or [UUID(int=0)]),
+                name.in_(wanted),
+            )
+            .group_by(name, col(Posting.category_id))
+        )
+        found: dict[str, builtins.list[tuple[UUID, int]]] = {}
+        for payee, category_id, uses in self.db.exec(statement).all():
+            found.setdefault(payee, []).append((category_id, int(uses)))
+        for uses in found.values():
+            uses.sort(key=lambda u: -u[1])
+        return found
+
+    def category_uses(self) -> dict[UUID, int]:
+        """On how many entries each category is used. One query."""
+        statement = (
+            select(Posting.category_id, func.count(func.distinct(Posting.transaction_id)))
+            .where(Posting.user_id == self.uid, col(Posting.category_id).is_not(None))
+            .group_by(col(Posting.category_id))
+        )
+        return {category_id: int(uses) for category_id, uses in self.db.exec(statement).all()}
+
+    def relabel_lines(
+        self, transaction_id: UUID, posting_ids: builtins.list[UUID], category_id: UUID, origin: str | None
+    ) -> None:
+        """Give some lines of one entry another category (filing an entry that waited for one); the entry records who
+        did it. Nothing is committed."""
+        self.db.exec(
+            update(Posting)
+            .where(
+                Posting.user_id == self.uid,
+                Posting.transaction_id == transaction_id,
+                col(Posting.id).in_(posting_ids),
+            )
+            .values(category_id=category_id)
+        )
+        self.db.exec(
+            update(Transaction)
+            .where(Transaction.user_id == self.uid, Transaction.id == transaction_id)
+            .values(updated_via=origin)
+        )
+        self.db.expire_all()  # the bulk updates above changed rows the session may hold
+
     def labelled(self, category: UUID) -> builtins.list[UUID]:
         """The entries that have a line labelled with a category."""
         return builtins.list(

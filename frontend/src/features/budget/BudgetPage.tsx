@@ -20,6 +20,7 @@ import { formatMoney, withCurrency } from "../../lib/money";
 import { positive } from "../../lib/split";
 import styles from "./Budget.module.css";
 import { BudgetRows } from "./BudgetRows";
+import { CategoriseCard } from "./Categorise";
 import { type BudgetView, useBudget, useComingUp, useCopyLastMonth } from "./queries";
 
 function ComingNote() {
@@ -137,6 +138,7 @@ export function BudgetPage() {
               />
             }
           />
+          <CategoriseCard waiting={view.to_categorise} />
           {positive(view.copyable) && (
             <div className={styles.copy}>
               <button

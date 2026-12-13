@@ -88,14 +88,13 @@ func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: S
     switch kind {
     case .expense:
         guard let from else { return .missing("Choose where it was paid from") }
+        // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Budgets.
         let bare = noCategory(kind, account: from, groups)
-        if !bare && to == nil { return .missing("Choose what it was spent on") }
         return .ready([EntryRow(choice: from, side: "credit", amount: amount),
                        EntryRow(choice: bare ? nil : to, side: "debit", amount: amount)])
     case .income:
         guard let to else { return .missing("Choose where it was paid into") }
         let bare = noCategory(kind, account: to, groups)
-        if !bare && from == nil { return .missing("Choose where it was earned from") }
         return .ready([EntryRow(choice: bare ? nil : from, side: "credit", amount: amount),
                        EntryRow(choice: to, side: "debit", amount: amount)])
     case .transfer:

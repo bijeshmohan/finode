@@ -323,3 +323,25 @@ def test_delete_account(client, books, monkeypatch):
     assert response.status_code == 204 and len(deleted) == 1
     assert any(c.startswith("finode_access=") and "Max-Age=0" in c for c in response.headers.get_list("set-cookie"))
     assert client.get("/api/transactions/").json() == []
+
+
+def test_an_entry_saved_without_a_category_is_filed_through_the_api(client, books):
+    body = {
+        "kind": "expense",
+        "payee": "Corner shop",
+        "rows": [
+            {"choice": books["bank"]["id"], "side": "credit", "amount": "12"},
+            {"choice": None, "side": "debit", "amount": "12"},
+        ],
+    }
+    saved = client.post("/api/entries", json=body)
+    assert saved.status_code == 201, saved.text
+    waiting = client.get("/api/views/to-categorise").json()
+    assert waiting["summary"]["count"] == 1
+    transaction_id = waiting["entries"][0]["row"]["id"]
+    filed = client.post(f"/api/transactions/{transaction_id}/categorise", json={"category_id": books["food"]["id"]})
+    assert filed.status_code == 200 and filed.json()["count"] == 0, filed.text
+    assert (
+        client.post(f"/api/transactions/{MISSING}/categorise", json={"category_id": books["food"]["id"]}).status_code
+        == 404
+    )

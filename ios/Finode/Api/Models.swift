@@ -267,7 +267,43 @@ struct BudgetView: Decodable {
     let copyable: String
     let overspent: String
     let hasBudgetAccounts: Bool
+    /// Entries saved without a category (2026-12-13); optional so an older server still reads.
+    let toCategorise: WaitingSummary?
 }
+
+/// How many entries wait for a category, and what they spent and earned.
+struct WaitingSummary: Decodable {
+    let count: Int
+    let spent: String
+    let earned: String
+}
+
+/// The Categorise sheet: the entries waiting, newest first, and every open category, most used first.
+struct ToCategoriseView: Decodable {
+    let summary: WaitingSummary
+    let entries: [WaitingEntry]
+    let categories: [CategoryChip]
+}
+
+struct WaitingEntry: Decodable, Identifiable {
+    let row: TransactionRow
+    /// The kind of category it takes: spending or earning.
+    let kind: String
+    let amount: String
+    /// The categories its payee went to before.
+    let suggested: [String]
+    var id: String { row.id }
+}
+
+struct CategoryChip: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let kind: String
+    let icon: String
+    let tint: String?
+}
+
+struct CategoriseBody: Encodable { let categoryId: String }
 
 /// What Ready to assign is made of (the "i").
 struct BudgetSum: Decodable {

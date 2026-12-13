@@ -238,6 +238,13 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
 
+    /** The entries saved without a category, for the Categorise sheet (2026-12-13). */
+    suspend fun toCategorise(): ToCategoriseView = get("/api/views/to-categorise", ToCategoriseView.serializer())
+
+    /** Files an entry's waiting lines under a category; the answer is what still waits. */
+    suspend fun categorise(transactionId: String, categoryId: String): WaitingSummary =
+        post("/api/transactions/$transactionId/categorise", CategoriseBody(categoryId), CategoriseBody.serializer(), WaitingSummary.serializer())
+
     suspend fun accounts(): AccountsView = get("/api/views/accounts", AccountsView.serializer())
 
     /** The categories of one kind: `expense` (spending) or `income` (earning). */

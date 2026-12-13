@@ -107,7 +107,7 @@ def test_an_amount_must_be_a_positive_number_with_the_currencys_places(client, r
     assert len(client.get("/api/transactions/").json()) == before, "nothing is saved"
 
 
-def test_a_root_account_a_single_line_and_a_line_with_no_account_are_refused(client, root_accounts):
+def test_a_root_account_and_a_single_line_are_refused(client, root_accounts):
     bank, _food, _ = made(client, root_accounts)
     root = client.post(
         "/api/entries",
@@ -119,14 +119,6 @@ def test_a_root_account_a_single_line_and_a_line_with_no_account_are_refused(cli
     assert root.status_code == 400 and "root account" in root.json()["detail"]
     one = client.post("/api/entries", json={"kind": "expense", "rows": rows((bank["id"], "credit", "5", None))})
     assert one.status_code in (400, 422)
-    nobody = client.post(
-        "/api/entries",
-        json={
-            "kind": "expense",
-            "rows": [{"choice": None, "side": "debit", "amount": "5"}, *rows((bank["id"], "credit", "5", None))],
-        },
-    )
-    assert nobody.status_code in (400, 422)
 
 
 def test_an_unbalanced_entry_says_it_must_balance(client, root_accounts):

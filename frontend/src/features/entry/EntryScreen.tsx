@@ -10,13 +10,12 @@ import { useSubmitOnce } from "../../api/useSubmitOnce";
 import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
 import { Icon } from "../../components/Icon";
-import { InBar } from "../../components/TopBar";
-import look from "../../components/Page.module.css";
+import { type EntryKind, KIND_NAMES, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
 import { type Kind, withPerson } from "../../components/lines/kinds";
-import { Lines, linesBody, type LinesState, useLines } from "../../components/lines/Lines";
+import { Lines, linesBody, type LinesState, useLines, withKindChosen } from "../../components/lines/Lines";
 import { datesFrom, type RowState, startRows } from "../../components/lines/rows";
-import { type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
+import { cleanAmount, type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import { safeNext } from "../../lib/safeNext";
 import { personNote, positive } from "../../lib/split";
 import { useDeleteTransaction } from "../transactions/queries";
@@ -38,6 +37,8 @@ import {
 import { ExpenseShareEditor, IncomeShareEditor } from "./ShareEditor";
 import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
+import bold from "./EntryPage.module.css";
+import { type Key, Keypad, wantsKeypad } from "./Keypad";
 import { type EntryBody, type EntryFormView, useSaveEntry } from "./queries";
 
 const ASK = "Delete this transaction? Account balances will change. This cannot be undone.";
@@ -86,13 +87,20 @@ interface ScreenProps {
   transactionId?: string;
   /** Where to go after saving or deleting (inside the app only). */
   back?: string | null;
+  /** The kind chosen on the + sheet, when it differs from where the form starts. */
+  startKind?: EntryKind | null;
+}
+
+/** The page's colour: the kind's, or the plain page for "other" (an expense turned round, every account offered). */
+function colourOf(kind: Kind): EntryKind | "other" {
+  return kind === "other" ? "other" : kind;
 }
 
 function firstChoice(rows: RowState[]): string | null {
   return rows.find((r) => r.choice !== null)?.choice ?? null;
 }
 
-export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
+export function EntryScreen({ form, transactionId, back = null, startKind = null }: ScreenProps) {
   const grouping = useGrouping();
   const places = usePlaces();
   const navigate = useNavigate();
@@ -100,9 +108,14 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
   const save = useSaveEntry(transactionId);
   const remove = useDeleteTransaction();
   const submit = useSubmitOnce(save);
-  const [state, update] = useLines<EntryState>(() => startState(form, grouping));
-  const [problem, setProblem] = useState<string | null>(null);
   const groups = form.groups;
+  const [state, update] = useLines<EntryState>(() => {
+    const start = startState(form, grouping);
+    return startKind && startKind !== start.kind ? withKindChosen(start, startKind, groups) : start;
+  });
+  const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [keypad] = useState(wantsKeypad);
   const person =
     state.kind === "transfer" &&
     withPerson(
@@ -130,6 +143,14 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
   };
 
   const split = state.mode === "split" && shareable(state.kind);
+
+  const press = (key: Key) => {
+    update((now) => {
+      const raw = now.total.replace(/,/g, "");
+      const next = key === "back" ? raw.slice(0, -1) : raw + key;
+      return { ...now, total: groupAmount(cleanAmount(next, places), grouping) };
+    });
+  };
 
   const chooseMode = (mode: "simple" | "split") => {
     update((now) => {
@@ -200,17 +221,45 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
     });
   };
 
+  const colour = colourOf(state.kind);
+  const kindName = colour === "other" ? "Other" : KIND_NAMES[colour];
+  const date = (
+    <DateChip
+      value={state.date}
+      onChange={(day) => {
+        update((now) => ({
+          ...now,
+          date: day,
+          credit: datesFrom(now.credit, day),
+          debit: datesFrom(now.debit, day),
+        }));
+      }}
+    />
+  );
+
   return (
-    <>
-      <InBar>
-        <Link className={look.back} to={back ? safeNext(back) : "/transactions"}>
-          <Icon name="back" />
-          Back
+    <div className={bold.page} data-entry-kind={colour}>
+      <div className={bold.top}>
+        <Link className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
+          <Icon name="close" />
         </Link>
-      </InBar>
+        <button
+          type="button"
+          className={bold.kind}
+          aria-haspopup="dialog"
+          aria-label={`Kind: ${kindName}`}
+          onClick={() => {
+            setAsking(true);
+          }}
+        >
+          {kindName}
+          <Icon name="caret" />
+        </button>
+        <div className={bold.date}>{date}</div>
+      </div>
       <h1 className="sr-only">{editing ? "Edit transaction" : "New transaction"}</h1>
       <form
-        className={styles.form}
+        className={`${styles.form} ${bold.form}`}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -226,6 +275,8 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
           autoFocus={!editing && onComputer()}
           onKind={kindChanged}
           hideSides={split}
+          showKinds={false}
+          keypad={keypad}
         >
           <PayeeField
             value={state.payee}
@@ -240,17 +291,6 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
             canName={shareable(state.kind) && !split}
           />
           <div className={styles.metaRow}>
-            <DateChip
-              value={state.date}
-              onChange={(date) => {
-                update((now) => ({
-                  ...now,
-                  date,
-                  credit: datesFrom(now.credit, date),
-                  debit: datesFrom(now.debit, date),
-                }));
-              }}
-            />
             <Related
               value={state.related}
               exclude={transactionId}
@@ -366,8 +406,14 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
             {problem ?? messageOf(save.error)}
           </p>
         )}
-        <div className={styles.actions}>
-          <button type="submit" className={styles.primary} disabled={save.isPending} aria-busy={save.isPending}>
+        {keypad && <Keypad onKey={press} places={places} />}
+        <div className={`${styles.actions} ${bold.actions}`}>
+          <button
+            type="submit"
+            className={`${styles.primary} ${bold.save}`}
+            disabled={save.isPending}
+            aria-busy={save.isPending}
+          >
             {editing ? "Save changes" : "Save"}
           </button>
         </div>
@@ -394,7 +440,18 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
           </button>
         </section>
       )}
-    </>
+
+      <KindSheet
+        open={asking}
+        current={state.kind}
+        onClose={() => {
+          setAsking(false);
+        }}
+        onPick={(kind) => {
+          update((now) => kindChanged(withKindChosen(now, kind, groups), now));
+        }}
+      />
+    </div>
   );
 }
 

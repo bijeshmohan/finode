@@ -12,7 +12,7 @@ from finode.models.account import Account
 from finode.services import cards as card_dates
 
 from ..books import leg
-from .conftest import Api
+from .conftest import Api, new_entry
 
 
 def cards(page: Page) -> list[str]:
@@ -211,7 +211,7 @@ def test_saving_an_entry_started_from_an_accounts_page_comes_back_to_it(signed_i
     account = books["checking"]["id"]
     page.goto(f"/accounts/{account}")
     expect(page.get_by_role("heading", level=1, name="Checking")).to_be_visible()
-    page.get_by_role("navigation", name="Tab bar").get_by_role("link", name="New transaction").click()
+    new_entry(page)
     page.wait_for_url(re.compile(r"/transactions/new"))
     page.get_by_label("Amount", exact=True).fill("75")
     page.get_by_role("button", name=re.compile("^Spent on")).click()

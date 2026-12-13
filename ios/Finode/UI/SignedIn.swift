@@ -70,6 +70,10 @@ private struct Tabs: View {
     @ObservedObject private var quick = QuickActions.shared
     /// Set by the Transactions quick action: Home's stack opens Transactions.
     @State private var homeOpens: Page?
+    /// The + asks which kind first (2026-12-13); the pick opens the Add page over everything, in that kind's colour.
+    @State private var askingKind = false
+    @State private var picked: Kind?
+    @State private var adding: Kind?
     @EnvironmentObject private var outbox: Outbox
     @Environment(\.scenePhase) private var phase
 
@@ -88,7 +92,7 @@ private struct Tabs: View {
                         switch step {
                         case "account": tab = .accounts
                         case "budget": tab = .budgets
-                        default: tab = .add
+                        default: askingKind = true
                         }
                     }
                 }
@@ -108,12 +112,33 @@ private struct Tabs: View {
                     CategoriesScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
-            // The role is what places a tab in its own glass circle beside the bar; here it holds Add.
+            // The role is what places a tab in its own glass circle beside the bar. It never stays selected: tapping it
+            // asks which kind, and the Add page opens over the tabs.
             Tab("Add", systemImage: "plus", value: AppTab.add, role: Tabs.addRole) {
-                AddScreen(api: api, books: books) {
-                    changes += 1
-                    tab = .home
-                }
+                Color.clear
+            }
+        }
+        .onChange(of: tab) { before, now in
+            guard now == .add else { return }
+            tab = before
+            askingKind = true
+        }
+        .sheet(isPresented: $askingKind, onDismiss: {
+            // Opened once the sheet has gone: one presentation at a time.
+            if let kind = picked {
+                picked = nil
+                adding = kind
+            }
+        }) {
+            KindSheet { kind in
+                picked = kind
+                askingKind = false
+            }
+        }
+        .fullScreenCover(item: $adding) { kind in
+            AddScreen(api: api, books: books, startKind: kind) {
+                changes += 1
+                adding = nil
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -121,7 +146,7 @@ private struct Tabs: View {
         .task(id: quick.pending) {
             guard let action = quick.pending else { return }
             switch action {
-            case "add": tab = .add
+            case "add": adding = .expense // the long-press shortcut goes straight to Expense, as holding + does
             case "budgets": tab = .budgets
             case "transactions":
                 tab = .home

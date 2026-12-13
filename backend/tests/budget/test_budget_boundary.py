@@ -146,11 +146,14 @@ def test_income_earned_on_a_reserve_has_no_category(client, books):
     assert client.get(f"/api/accounts/{books['fund']['id']}").json()["balance"] == "40.00"
 
 
-def test_spending_from_the_budget_still_needs_a_category(client, books):
+def test_spending_from_the_budget_with_no_category_waits_as_uncategorised(client, books):
     saved = client.post(
         "/api/entries", json=_form(_row(books["bank"]["id"], "credit", "30"), _row(None, "debit", "30"))
     )
-    assert saved.status_code == 400 and "category" in saved.text, saved.text
+    assert saved.status_code == 201, saved.text
+    lines = client.get(f"/api/transactions/{saved.json()['transaction_id']}").json()["postings"]
+    built_in = {c["id"] for c in client.get("/api/categories/").json() if c["system_key"] == "uncategorised.spending"}
+    assert [p["category_id"] for p in lines if p["side"] == "debit"] == [*built_in]
 
 
 def test_editing_interest_opens_with_no_category(client, books):
@@ -188,8 +191,8 @@ def test_monthly_interest_can_be_a_recurring_rule_with_no_category(client, books
         None,
     )
     body["rows"][0] = _row(books["bank"]["id"], "credit", "750")
-    refused = client.post("/api/recurring/form", json=body)
-    assert refused.status_code == 400 and "category" in refused.text, refused.text
+    later = client.post("/api/recurring/form", json=body)  # filed later, as the Add screen's entries are
+    assert later.status_code == 201, later.text
     interest = category(client, "Interest")
     body["rows"] = [_row(books["home"]["id"], "credit", "750"), _row(interest["id"], "debit", "750")]
     labelled = client.post("/api/recurring/form", json=body)

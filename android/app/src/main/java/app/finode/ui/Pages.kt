@@ -104,7 +104,18 @@ fun owedSign(balance: String, owed: Boolean): Sign {
 fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var month by rememberSaveable { mutableStateOf<String?>(null) }
     var explaining by remember { mutableStateOf(false) }
+    var categorising by remember { mutableStateOf(false) }
+    var filed by remember { mutableStateOf(false) }
     val saving = rememberSaving()
+    if (categorising) {
+        CategoriseSheet(api, books, onFiled = { filed = true }) {
+            categorising = false
+            if (filed) {
+                filed = false
+                done("Categorised")
+            }
+        }
+    }
     Loaded(changes, month, load = { api.budget(month) }, modifier = modifier) { v: BudgetView ->
         val t = LocalTokens.current
         val thisMonth = books.today.substring(0, 7)
@@ -129,6 +140,13 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                             Text("Overspent " + withCurrency(formatMoney(v.overspent, books.grouping), books.currency) + " in all", color = t.negative, fontSize = 13.sp)
                         }
                         if (!v.hasBudgetAccounts) Text("Add a Cash or Credit account to start a budget.", color = t.muted, fontSize = 13.sp)
+                    }
+                }
+            }
+            v.toCategorise?.takeIf { it.count > 0 }?.let { waiting ->
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+                        CategoriseCard(waiting, books) { categorising = true }
                     }
                 }
             }

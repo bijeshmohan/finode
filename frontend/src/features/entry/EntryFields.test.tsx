@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
 import { row } from "../transactions/fixtures";
 import { EntryScreen } from "./EntryScreen";
@@ -81,7 +82,7 @@ describe("the payee", () => {
     await open();
     await userEvent.type(screen.getByPlaceholderText("Payee or Merchant?"), "@a");
     await userEvent.click(await screen.findByRole("button", { name: "Ada" }));
-    await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    await pickKind("Transfer");
     expect(screen.queryByText("Nothing is owed.", { exact: false })).not.toBeInTheDocument();
   });
 });

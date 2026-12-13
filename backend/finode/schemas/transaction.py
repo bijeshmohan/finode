@@ -313,3 +313,9 @@ class PayeeSuggestions(BaseModel):
 
     names: list[str] = Field(default_factory=list)
     people: list[PersonChip] = Field(default_factory=list)
+
+
+class CategoriseRequest(BaseModel):
+    """The category an entry that waits for one takes (`POST /api/transactions/{transaction_id}/categorise`)."""
+
+    category_id: UUID

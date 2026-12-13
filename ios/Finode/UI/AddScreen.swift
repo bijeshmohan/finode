@@ -8,9 +8,18 @@ struct AddScreen: View {
     var editId: String? = nil
     /// A new entry started from somewhere (Pay bill: pay and amount).
     var ask: [String: String] = [:]
+    /// The kind picked from the + sheet (2026-12-13).
+    var startKind: Kind? = nil
     let onSaved: () -> Void
     @State private var form: Load<EntryFormView> = .loading
     @State private var attempt = 0
+    @Environment(\.dismiss) private var dismiss
+
+    /// Whether the bold page shows, which draws its own top bar (Close, the kind).
+    private var bold: Bool {
+        guard case .loaded(let view) = form else { return false }
+        return editId == nil || EntryStart(editStart(view), view) != nil
+    }
 
     var body: some View {
         NavigationStack {
@@ -24,6 +33,13 @@ struct AddScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Tokens.bg)
             .navigationTitle(editId == nil ? "New entry" : "Edit entry")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(bold ? .hidden : .visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                }
+            }
         }
         .task(id: attempt) {
             do {
@@ -55,7 +71,7 @@ extension AddScreen {
         } else {
             EntryEditor(api: api, books: books, groups: view.groups, start: newStart(view).flatMap { EntryStart($0, view) },
                         related: view.related, person: view.payeePerson, sharedWith: ask["mode"] == "split" ? ask["with"] : nil,
-                        onSaved: onSaved, reload: reload)
+                        startKind: startKind, onSaved: onSaved, reload: reload)
         }
     }
 }
@@ -164,7 +180,8 @@ private struct EntryEditor: View {
     private let startDate: String?
 
     init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, start: EntryStart? = nil, related: DetailRow? = nil,
-         person: PersonRef? = nil, sharedWith: String? = nil, rule: RuleSetup? = nil, onSaved: @escaping () -> Void,
+         person: PersonRef? = nil, sharedWith: String? = nil, startKind: Kind? = nil, rule: RuleSetup? = nil,
+         onSaved: @escaping () -> Void,
          reload: @escaping () -> Void = {}) {
         self.api = api
         self.books = books
@@ -187,6 +204,7 @@ private struct EntryEditor: View {
             _endDate = State(initialValue: rule.view.endDate.flatMap { Day($0)?.localDate })
         }
         if let posted = start?.postedOn, posted != start?.date { _postsOn = State(initialValue: Day(posted)?.localDate) }
+        if start == nil, let startKind { _kind = State(initialValue: startKind) }
         if let start {
             _kind = State(initialValue: start.kind)
             _amount = State(initialValue: start.amount)
@@ -245,6 +263,18 @@ private struct EntryEditor: View {
     @State private var making: String?
     // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
     @State private var outside = false
+    // The bold page (2026-12-13): its keypad shows while the amount is being typed.
+    @State private var typing = true
+    @FocusState private var writing: String?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
+
+    /// The kind's colour: every entry's page has one; the recurring form keeps the plain look.
+    private var paint: KindPaint? { rule == nil ? kind.paint(dark: scheme == .dark) : nil }
+    private var ink: Color { paint?.ink ?? Tokens.text }
+    private var muted: Color { paint?.muted ?? Tokens.muted }
+    private var faint: Color { paint?.faint ?? Tokens.faint }
+    private var danger: Color { paint?.ink ?? Tokens.danger }
 
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
     private var peopleGroup: PickGroup? { editId == nil && rule == nil ? groups.first { $0.title == "People" } : nil }
@@ -273,167 +303,16 @@ private struct EntryEditor: View {
     private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
 
     var body: some View {
-        Form {
-            if let view = rule?.view, let line = ruleLine(view) {
-                Text(line).foregroundStyle(view.status == "error" ? Tokens.danger : Tokens.muted)
-            }
-            Section {
-                Picker("Kind", selection: $kind) {
-                    ForEach(Kind.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .sensoryFeedback(.selection, trigger: kind)
-                .onChange(of: kind) { _, k in
-                    mode = "one"
-                    from = keep(from, fromSide(k))
-                    to = keep(to, toSide(k))
-                    category = nil
-                }
-                HStack {
-                    if books.currency == "INR" { Text("₹").font(.figure(24)).foregroundStyle(Tokens.muted) }
-                    TextField("Amount", text: $amount)
-                        .font(.figure(24))
-                        .keyboardType(.decimalPad)
-                        .onChange(of: amount) { _, typed in
-                            let clean = cleanAmount(typed, places: 2)
-                            if clean != typed { amount = clean }
-                        }
-                }
-            }
-            Section {
-                if !bareFrom { choice(fromSide(kind).title, from, .from) }
-                if canSplit || canShare {
-                    Picker("How", selection: $mode) {
-                        Text("One").tag("one")
-                        if canSplit { Text("Split").tag("lines") }
-                        if canShare { Text("Share").tag("people") }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                if !bareTo && shown != "lines" { choice(toSide(kind).title, to, .to) }
-                if bareTo || bareFrom {
-                    Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(Tokens.muted)
-                }
-                if personMove {
-                    Picker("Budget", selection: $outside) {
-                        Text("Inside the budget").tag(false)
-                        Text("Outside the budget").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: outside) { _, _ in category = nil }
-                    Text(outside
-                         ? "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
-                         : "Counts in the budget, like any of your accounts.")
-                        .font(.footnote).foregroundStyle(Tokens.muted)
-                }
-                if let crossing {
-                    choice(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)",
-                           category, .category)
-                }
-                DatePicker(rule == nil ? "Date" : "Starts", selection: $date, displayedComponents: .date)
-                if rule == nil && shown != "people" && postingAccount != nil {
-                    if let posts = postsOn {
-                        HStack {
-                            DatePicker("\(optionOf(postingAccount, groups)?.label ?? "The account") posts it on",
-                                       selection: Binding(get: { posts }, set: { postsOn = $0 }), displayedComponents: .date)
-                            Button { postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Same day as the entry")
-                        }
-                    } else {
-                        Button("The account posts it on another day") { postsOn = date }
-                    }
-                }
-            }
-            splitSections
-            Section {
-                TextField("Payee", text: $payee)
-                if let chosen = person, canName {
-                    HStack {
-                        Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(Tokens.muted)
-                        Spacer()
-                        Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Take the person off")
-                    }
-                }
-                let chipPeople = canName ? suggestions.people : []
-                if !suggestions.names.isEmpty || !chipPeople.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(suggestions.names, id: \.self) { name in
-                                Button(name) {
-                                    pickedName = name
-                                    payee = name
-                                }
-                                .buttonStyle(.glass)
-                            }
-                            ForEach(chipPeople, id: \.id) { p in
-                                Button("@" + p.name) {
-                                    pickedName = p.name
-                                    payee = p.name
-                                    person = p
-                                }
-                                .buttonStyle(.glass)
-                            }
-                        }
-                    }
-                }
-                TextField("Note", text: $note, axis: .vertical)
-                TextField("Tags, parted by commas", text: $tags)
-                    .textInputAutocapitalization(.never)
-                if let r = related {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("Related to").font(.caption).foregroundStyle(Tokens.muted)
-                            Text("\(r.title) · \(shortDate(r.date, today: books.today))")
-                        }
-                        Spacer()
-                        Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Not related")
-                    }
-                }
-                // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
-                if editId == nil && rule == nil && shown != "people" {
-                    Picker("Repeat", selection: $repeatChoice) {
-                        ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
-                    }
-                }
-            }
-            if let rule {
-                Section("Repeats") {
-                    Picker("Every", selection: $frequency) {
-                        ForEach(rule.view.frequencies, id: \.value) { f in
-                            Text(every > 1 ? "Every \(every) \(f.name)s" : "Every \(f.name)").tag(f.value)
-                        }
-                    }
-                    Stepper("Every \(every)", value: $every, in: 1...366)
-                    if let end = endDate {
-                        HStack {
-                            DatePicker("Ends", selection: Binding(get: { end }, set: { endDate = $0 }), displayedComponents: .date)
-                            Button { endDate = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Never ends")
-                        }
-                    } else {
-                        Button("Set an end date") { endDate = date }
-                    }
-                }
-            }
-            if let problem {
-                Text(problem).foregroundStyle(Tokens.danger)
-            }
-            Button(action: save) {
-                Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            .disabled(saving)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+        page
+        .sensoryFeedback(.selection, trigger: kind)
+        .onChange(of: kind) { _, k in
+            mode = "one"
+            from = keep(from, fromSide(k))
+            to = keep(to, toSide(k))
+            category = nil
         }
-        .scrollContentBackground(.hidden)
+        .onChange(of: writing) { _, now in if now != nil { typing = false } }
+        .onChange(of: picking) { _, now in if now != nil { typing = false } }
         .onAppear { if let day = Day(startDate ?? books.today) { date = day.localDate } }
         .task(id: previewKey) { await askPreview() }
         .task(id: "\(payee)|\(person?.id ?? "")") { await askSuggestions() }
@@ -462,6 +341,270 @@ private struct EntryEditor: View {
                     reload()
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        if let paint {
+            boldPage(paint)
+        } else {
+            fields.scrollContentBackground(.hidden)
+        }
+    }
+
+    /// The Add page (2026-12-13, the owner's choice): the whole screen in the kind's colour, Close and the kind at the
+    /// top, the amount large, the choices below, and finode's own keypad and Save at the bottom.
+    private func boldPage(_ paint: KindPaint) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                        .background(paint.field, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                Spacer()
+                Menu {
+                    ForEach([Kind.income, .transfer, .expense]) { k in
+                        Button { kind = k } label: { Label(k.label, systemImage: k.symbol) }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(kind.label).font(.headline)
+                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+                    .background(paint.field, in: Capsule())
+                }
+                .accessibilityLabel("Kind: \(kind.label)")
+                Spacer()
+                Color.clear.frame(width: 44, height: 44)
+            }
+            .foregroundStyle(paint.ink)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            Button {
+                writing = nil
+                typing = true
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if books.currency == "INR" { Text("₹").font(.figure(30)).foregroundStyle(paint.muted) }
+                    Text(typedFigure)
+                        .font(.figure(64, weight: .semibold))
+                        .tracking(-1.5)
+                        .foregroundStyle(amount.isEmpty ? paint.faint : paint.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .contentTransition(.numericText())
+                        .animation(.snappy(duration: 0.25), value: amount)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .padding(.horizontal, 20)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Amount")
+            .accessibilityValue(amount.isEmpty ? "None" : typedFigure)
+            fields
+                .scrollContentBackground(.hidden)
+                .environment(\.colorScheme, paint.scheme)
+                .tint(paint.ink)
+                .foregroundStyle(paint.ink)
+            VStack(spacing: 8) {
+                if let problem {
+                    Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(paint.ink).multilineTextAlignment(.center)
+                }
+                if typing { Keypad(amount: $amount, paint: paint) }
+                Button(action: save) {
+                    Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes")
+                        .font(.headline)
+                        .foregroundStyle(paint.buttonInk)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(paint.button, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(saving)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+        }
+        .background(paint.page.ignoresSafeArea())
+        .animation(.snappy(duration: 0.3), value: kind)
+        .animation(.snappy(duration: 0.25), value: typing)
+    }
+
+    /// The amount as typed, grouped, with what was typed after the point kept as it is.
+    private var typedFigure: String {
+        if amount.isEmpty { return "0" }
+        let parts = amount.split(separator: ".", omittingEmptySubsequences: false)
+        let whole = formatMoney(parts[0].isEmpty ? "0" : String(parts[0]), books.grouping)
+        return parts.count > 1 ? whole + "." + parts[1] : whole
+    }
+
+    private var fields: some View {
+        Form {
+          Group {
+            if let view = rule?.view, let line = ruleLine(view) {
+                Text(line).foregroundStyle(view.status == "error" ? danger : muted)
+            }
+            if paint == nil {
+            Section {
+                Picker("Kind", selection: $kind) {
+                    ForEach(Kind.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                HStack {
+                    if books.currency == "INR" { Text("₹").font(.figure(24)).foregroundStyle(muted) }
+                    TextField("Amount", text: $amount)
+                        .font(.figure(24))
+                        .keyboardType(.decimalPad)
+                        .onChange(of: amount) { _, typed in
+                            let clean = cleanAmount(typed, places: 2)
+                            if clean != typed { amount = clean }
+                        }
+                }
+            }
+            }
+            Section {
+                if !bareFrom { choice(fromSide(kind).title, from, .from) }
+                if canSplit || canShare {
+                    Picker("How", selection: $mode) {
+                        Text("One").tag("one")
+                        if canSplit { Text("Split").tag("lines") }
+                        if canShare { Text("Share").tag("people") }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if !bareTo && shown != "lines" { choice(toSide(kind).title, to, .to) }
+                if bareTo || bareFrom {
+                    Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(muted)
+                }
+                if personMove {
+                    Picker("Budget", selection: $outside) {
+                        Text("Inside the budget").tag(false)
+                        Text("Outside the budget").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: outside) { _, _ in category = nil }
+                    Text(outside
+                         ? "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                         : "Counts in the budget, like any of your accounts.")
+                        .font(.footnote).foregroundStyle(muted)
+                }
+                if let crossing {
+                    choice(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)",
+                           category, .category)
+                }
+                DatePicker(rule == nil ? "Date" : "Starts", selection: $date, displayedComponents: .date)
+                if rule == nil && shown != "people" && postingAccount != nil {
+                    if let posts = postsOn {
+                        HStack {
+                            DatePicker("\(optionOf(postingAccount, groups)?.label ?? "The account") posts it on",
+                                       selection: Binding(get: { posts }, set: { postsOn = $0 }), displayedComponents: .date)
+                            Button { postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Same day as the entry")
+                        }
+                    } else {
+                        Button("The account posts it on another day") { postsOn = date }
+                    }
+                }
+            }
+            splitSections
+            Section {
+                TextField("Payee", text: $payee, prompt: Text("Payee").foregroundStyle(faint))
+                    .focused($writing, equals: "payee")
+                if let chosen = person, canName {
+                    HStack {
+                        Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(muted)
+                        Spacer()
+                        Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Take the person off")
+                    }
+                }
+                let chipPeople = canName ? suggestions.people : []
+                if !suggestions.names.isEmpty || !chipPeople.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(suggestions.names, id: \.self) { name in
+                                Button(name) {
+                                    pickedName = name
+                                    payee = name
+                                }
+                                .buttonStyle(.glass)
+                            }
+                            ForEach(chipPeople, id: \.id) { p in
+                                Button("@" + p.name) {
+                                    pickedName = p.name
+                                    payee = p.name
+                                    person = p
+                                }
+                                .buttonStyle(.glass)
+                            }
+                        }
+                    }
+                }
+                TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(faint), axis: .vertical)
+                    .focused($writing, equals: "note")
+                TextField("Tags, parted by commas", text: $tags, prompt: Text("Tags, parted by commas").foregroundStyle(faint))
+                    .focused($writing, equals: "tags")
+                    .textInputAutocapitalization(.never)
+                if let r = related {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text("Related to").font(.caption).foregroundStyle(muted)
+                            Text("\(r.title) · \(shortDate(r.date, today: books.today))")
+                        }
+                        Spacer()
+                        Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Not related")
+                    }
+                }
+                // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
+                if editId == nil && rule == nil && shown != "people" {
+                    Picker("Repeat", selection: $repeatChoice) {
+                        ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
+                    }
+                }
+            }
+            if let rule {
+                Section("Repeats") {
+                    Picker("Every", selection: $frequency) {
+                        ForEach(rule.view.frequencies, id: \.value) { f in
+                            Text(every > 1 ? "Every \(every) \(f.name)s" : "Every \(f.name)").tag(f.value)
+                        }
+                    }
+                    Stepper("Every \(every)", value: $every, in: 1...366)
+                    if let end = endDate {
+                        HStack {
+                            DatePicker("Ends", selection: Binding(get: { end }, set: { endDate = $0 }), displayedComponents: .date)
+                            Button { endDate = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Never ends")
+                        }
+                    } else {
+                        Button("Set an end date") { endDate = date }
+                    }
+                }
+            }
+            if paint == nil {
+                if let problem {
+                    Text(problem).foregroundStyle(danger)
+                }
+                Button(action: save) {
+                    Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .disabled(saving)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+          }
+          .modifier(RowFill(color: paint?.field))
         }
     }
 
@@ -523,11 +666,17 @@ private struct EntryEditor: View {
     private func choice(_ title: String, _ id: String?, _ which: Picking) -> some View {
         Button { picking = which } label: {
             HStack {
-                Text(title).foregroundStyle(Tokens.muted)
+                Text(title).foregroundStyle(muted)
                 Spacer()
-                Text(optionOf(id, groups)?.label ?? "Choose").foregroundStyle(id == nil ? Tokens.faint : Tokens.text)
+                Text(optionOf(id, groups)?.label ?? placeholder(which)).foregroundStyle(id == nil ? faint : ink)
             }
         }
+    }
+
+    /// What an empty choice says: the category of an expense or an income is optional (2026-12-13; left out, the entry
+    /// waits on Budgets to be categorised).
+    private func placeholder(_ which: Picking) -> String {
+        (which == .to && kind == .expense) || (which == .from && kind == .income) ? "Optional" : "Choose"
     }
 
     /// The split's category lines, or who shares the bill and what each share comes to.
@@ -554,7 +703,7 @@ private struct EntryEditor: View {
             } footer: {
                 let left = leftToAllocate(amount, lines)
                 Text(left == "0" ? "All allocated" : "Left " + formatMoney(left, books.grouping))
-                    .foregroundStyle(left.hasPrefix("-") ? Tokens.danger : Tokens.muted)
+                    .foregroundStyle(left.hasPrefix("-") ? danger : muted)
             }
         }
         if shown == "people", let peopleGroup {
@@ -593,7 +742,7 @@ private struct EntryEditor: View {
                         previewLine(o.name + (o.direction == "receivable" ? " owes you" : " is owed by you"), o.amount, strong: false)
                     }
                     if let warning = unfundedNote(expense.unfunded) {
-                        Text(warning).font(.footnote).foregroundStyle(Tokens.danger)
+                        Text(warning).font(.footnote).foregroundStyle(danger)
                     }
                 }
                 if let income = preview?.income {
@@ -667,7 +816,7 @@ private struct EntryEditor: View {
 
     private func previewLine(_ label: String, _ amount: String, strong: Bool) -> some View {
         HStack {
-            Text(label).foregroundStyle(strong ? Tokens.text : Tokens.muted)
+            Text(label).foregroundStyle(strong ? ink : muted)
             Spacer()
             Text(formatMoney(amount, books.grouping)).font(.figure(15))
         }
@@ -886,3 +1035,11 @@ private struct PeopleRow: View {
 
 /// A new account or category being made from a picker.
 private struct Making: Identifiable { let id: String }
+
+/// The rows' fill on the bold page; the plain form keeps the system's own.
+private struct RowFill: ViewModifier {
+    let color: Color?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let color { content.listRowBackground(color) } else { content }
+    }
+}

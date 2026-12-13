@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import Page, expect
 
-from .conftest import Api
+from .conftest import Api, pick_kind
 from .test_entry import choose
 from .test_entry_lines import tune
 
@@ -155,7 +155,7 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     who = person(api)
     page.goto("/transactions/new")
-    page.get_by_role("button", name="Income", exact=True).click()
+    pick_kind(page, "Income")
     page.get_by_label("Amount", exact=True).fill("10000")
     page.get_by_placeholder("Payee or Merchant?").fill("Rent, Flat 4B")
     split(page)
@@ -201,12 +201,10 @@ def test_only_the_people_added_are_listed_and_the_sheet_adds_and_removes_them(si
     expect(page.get_by_label(re.compile(r"^\w+ paid$"))).to_have_count(1)  # only Alice: the one who is in the bill
 
 
-def test_the_mode_switch_looks_like_the_kind_switch(signed_in_page: Page, books, api: Api):
+def test_the_mode_switch_is_drawn_in_the_kinds_colour(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     person(api)
     page.goto("/transactions/new")
-    look = """(el) => { const s = getComputedStyle(el);
-        return {radius: s.borderRadius, colour: s.color, weight: s.fontWeight, shadow: s.boxShadow}; }"""
-    kind = page.get_by_role("button", name="Expense", exact=True).evaluate(look)
-    mode = page.get_by_role("radio", name="Simple").locator("xpath=..").evaluate(look)
-    assert kind == mode
+    ink = page.locator("[data-entry-kind]").evaluate("(el) => getComputedStyle(el).color")
+    mode = page.get_by_role("radio", name="Simple").locator("xpath=..").evaluate("(el) => getComputedStyle(el).color")
+    assert ink == "rgb(255, 255, 255)" and mode in (ink, "rgba(255, 255, 255, 0.78)"), (ink, mode)

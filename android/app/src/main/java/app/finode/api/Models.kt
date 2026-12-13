@@ -294,7 +294,31 @@ data class BudgetView(
     val sum: BudgetSum? = null,
     val copyable: String = "0",
     val overspent: String = "0",
+    /** Entries saved without a category (2026-12-13). */
+    @SerialName("to_categorise") val toCategorise: WaitingSummary? = null,
 )
+
+/** How many entries wait for a category, and what they spent and earned. */
+@Serializable
+data class WaitingSummary(val count: Int, val spent: String = "0", val earned: String = "0")
+
+/** The Categorise sheet: the entries waiting, newest first, and every open category, most used first. */
+@Serializable
+data class ToCategoriseView(
+    val summary: WaitingSummary,
+    val entries: List<WaitingEntry> = emptyList(),
+    val categories: List<CategoryChip> = emptyList(),
+)
+
+/** An entry that waits: its row, the kind of category it takes (spending, earning) and its payee's usual ones. */
+@Serializable
+data class WaitingEntry(val row: TransactionRow, val kind: String, val amount: String, val suggested: List<String> = emptyList())
+
+@Serializable
+data class CategoryChip(val id: String, val name: String, val kind: String, val icon: String, val tint: String? = null)
+
+@Serializable
+data class CategoriseBody(@SerialName("category_id") val categoryId: String)
 
 /** What Ready to assign is made of (the "i"). */
 @Serializable

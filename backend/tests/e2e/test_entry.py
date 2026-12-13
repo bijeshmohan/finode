@@ -6,8 +6,7 @@ import re
 from playwright.sync_api import Page, expect
 
 from ..books import leg
-from .conftest import Api
-from .test_home import MUTED
+from .conftest import Api, pick_kind
 
 
 def side(page: Page, title: str):
@@ -32,31 +31,41 @@ def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
     assert (offered(page, "Paid from"), offered(page, "Spent on")) == (["Cash", "Credit"], ["Expenses"])
-    page.get_by_role("button", name="Income", exact=True).click()
+    pick_kind(page, "Income")
     assert (offered(page, "Earned from"), offered(page, "Paid into")) == (["Income"], ["Cash", "Credit"])
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     assert offered(page, "From") == ["Cash", "Credit"]
-    page.get_by_role("button", name="Transfer", exact=True).click()  # tapping the selected kind again selects nothing
-    expect(page.locator("[aria-pressed=true]", has_text="Transfer")).to_have_count(0)
+    pick_kind(page, "Transfer")  # tapping the selected kind again selects nothing
+    expect(page.get_by_role("button", name="Kind: Other")).to_be_visible()
     assert len(offered(page, "From")) == 5, "no kind offers every account"
 
 
 def test_the_order_and_the_default(signed_in_page: Page, books):
+    """The + asks the kind first, Expense lowest (nearest the thumb); a page opened plainly starts as an expense."""
     page = signed_in_page
+    page.goto("/")
+    page.get_by_role("navigation", name="Tab bar").get_by_role("button", name="New transaction").click()
+    sheet = page.get_by_role("dialog", name="What are you adding?")
+    assert sheet.get_by_role("button").all_inner_texts()[:3] == [
+        "Income\nSalary, a refund, interest",
+        "Transfer\nMoving money, paying a card",
+        "Expense\nShopping, bills, food",
+    ]
+    sheet.get_by_role("button", name="Transfer", exact=True).click()
+    page.wait_for_url(re.compile(r"/transactions/new\?kind=transfer$"))
+    expect(page.get_by_role("button", name="Kind: Transfer")).to_be_visible()
+    expect(page.locator("[data-entry-kind]")).to_have_attribute("data-entry-kind", "transfer")
     page.goto("/transactions/new")
-    kinds = page.get_by_role("group", name=re.compile("What kind of entry")).get_by_role("button")
-    expect(kinds).to_have_count(3)
-    assert kinds.all_inner_texts() == ["Expense", "Income", "Transfer"]
-    expect(page.get_by_role("button", name="Expense", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="Kind: Expense")).to_be_visible()
 
 
 def test_a_choice_survives_a_kind_that_still_offers_it(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
     choose(page, "Paid from", "Checking")
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     expect(side(page, "From")).to_contain_text("Checking")
-    page.get_by_role("button", name="Income", exact=True).click()
+    pick_kind(page, "Income")
     expect(side(page, "Earned from")).not_to_contain_text("Checking"), "an asset is not an income source"
 
 
@@ -81,7 +90,7 @@ def test_a_sip_into_an_investment_says_what_it_was_for(signed_in_page: Page, boo
     fund = api.post("/accounts/", name="Index fund", type="assets.investment")
     sip = api.post("/categories/", name="SIP", kind="spending", icon="trending-up")
     page.goto("/transactions/new")
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     page.get_by_label("Amount", exact=True).fill("500")
     choose(page, "From", "Checking")
     choose(page, "To", "Index fund")
@@ -99,13 +108,13 @@ def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed
     page = signed_in_page
     page.goto("/transactions/new")
     expect(page.get_by_role("button", name="Swap From and To")).to_have_count(0)
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
     choose(page, "To", "Cash")
     page.get_by_role("button", name="Swap From and To").click()
     expect(side(page, "From")).to_contain_text("Cash")
     expect(side(page, "To")).to_contain_text("Checking")
-    expect(page.get_by_role("button", name="Transfer", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="Kind: Transfer")).to_be_visible()
 
 
 def test_editing_keeps_what_was_recorded(signed_in_page: Page, books, api: Api):
@@ -116,7 +125,7 @@ def test_editing_keeps_what_was_recorded(signed_in_page: Page, books, api: Api):
         postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
     )
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(page.get_by_role("button", name="Expense", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="Kind: Expense")).to_be_visible()
     expect(page.get_by_label("Amount", exact=True)).to_have_value("40.00")
     page.get_by_label("Amount", exact=True).fill("55")
     page.get_by_role("button", name="Save changes").click()
@@ -218,8 +227,8 @@ def test_add_related_opens_the_form_linked_and_saves_the_link(signed_in_page: Pa
     page.goto(f"/transactions/new?related={first['id']}")
     expect(page.get_by_text("Related to")).to_be_visible()
     page.get_by_label("Amount", exact=True).fill("1000")
-    page.get_by_role("button", name="Transfer", exact=True).click()
-    page.get_by_role("button", name="Transfer", exact=True).click()  # every account
+    pick_kind(page, "Transfer")
+    pick_kind(page, "Transfer")  # every account
     choose(page, "From", "Groceries")
     choose(page, "To", "Visa")
     page.get_by_role("button", name="Save", exact=True).click()
@@ -248,7 +257,7 @@ def test_the_date_is_a_chip_that_names_the_day(signed_in_page: Page, books):
 def test_an_account_is_chosen_in_a_sheet_and_the_other_side_is_greyed(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
     side(page, "To").click()
     sheet = page.get_by_role("dialog", name="To")
@@ -382,7 +391,9 @@ def test_the_amount_is_a_bare_figure_with_the_rupee_sign_against_it(signed_in_pa
     )
     assert look == ["0px", "none", "none"], look
     sign = app.locator("main").get_by_text("₹", exact=True).first
-    assert sign.evaluate("e => getComputedStyle(e).color") == app.evaluate(MUTED), "muted"
+    # On the kind's page the sign is the page's ink, quieter than the digits (2026-12-13).
+    colour = "e => getComputedStyle(e).color"
+    assert sign.evaluate(colour) == "color(srgb 1 1 1 / 0.78)" != field.evaluate(colour), "muted"
     sign_box, field_box = sign.bounding_box(), field.bounding_box()
     assert sign_box and field_box
     assert 0 <= field_box["x"] - (sign_box["x"] + sign_box["width"]) <= 16, "the sign sits against the digits"
@@ -407,3 +418,23 @@ def test_the_rows_read_a_plus_until_chosen_then_a_glyph_or_the_categorys_icon(si
     assert category["content"] == "none", "a category shows its own icon alone, not a generic tag beside it"
     assert side(page, "Spent on").locator("svg").count() == 1, "the category's own icon"
     assert account["weight"] == "600"
+
+
+def test_an_expense_saved_without_a_category_is_filed_from_budgets(signed_in_page: Page, books, api: Api):
+    """Recording and categorising are two steps (2026-12-13): the entry waits on Budgets, one tap files it."""
+    page = signed_in_page
+    page.goto("/transactions/new?kind=expense")
+    expect(page.locator("[data-entry-kind]")).to_have_attribute("data-entry-kind", "expense")
+    page.get_by_label("Amount", exact=True).fill("120")
+    choose(page, "Paid from", "Checking")
+    page.get_by_placeholder("Payee or Merchant?").fill("Corner shop")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.wait_for_url(re.compile(r"/transactions(\\?|$)"))
+    page.goto("/budget")
+    page.get_by_role("button", name=re.compile("1 entry to categorise")).click()
+    sheet = page.get_by_role("dialog", name="Categorise")
+    sheet.get_by_role("button", name="Groceries", exact=True).click()
+    expect(page.get_by_text("Everything has a category")).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("to categorise"))).to_have_count(0)
+    [entry] = [t for t in api.get("/transactions/") if t["payee"] == "Corner shop"]
+    assert books["food"]["id"] in {p["category_id"] for p in entry["postings"]}

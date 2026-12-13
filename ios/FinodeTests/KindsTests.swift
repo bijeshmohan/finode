@@ -18,6 +18,17 @@ final class KindsTests: XCTestCase {
                     EntryRow(choice: "food", side: "debit", amount: "30")]))
     }
 
+    func testAnExpenseCanBeSavedWithoutACategory() {
+        XCTAssertEqual(
+            draft(.expense, amount: "30", from: "bank", to: nil, category: nil, groups),
+            .ready([EntryRow(choice: "bank", side: "credit", amount: "30"),
+                    EntryRow(choice: nil, side: "debit", amount: "30")]))
+        XCTAssertEqual(
+            draft(.income, amount: "30", from: nil, to: "bank", category: nil, groups),
+            .ready([EntryRow(choice: nil, side: "credit", amount: "30"),
+                    EntryRow(choice: "bank", side: "debit", amount: "30")]))
+    }
+
     func testInterestAddedToALoanTakesNoCategory() {
         XCTAssertEqual(
             draft(.expense, amount: "120", from: "home-loan", to: "food", category: nil, groups),

@@ -348,3 +348,70 @@ enum Load<T> {
 extension AnyTransition {
     static var arrive: AnyTransition { .opacity.combined(with: .offset(y: 10)) }
 }
+
+/// The Add page's bold colour for each kind (2026-12-13, the owner's choice, after Cash App): Expense red, Income
+/// green, Transfer yellow, as the web's tokens.css draws them. Light pages are the full colour; dark ones a deep shade
+/// with the bright colour on Save. Fixed colours, not dynamic ones: the page sets its own colour scheme for the
+/// controls on it, so the colours are picked for the phone's scheme before that.
+struct KindPaint {
+    let page: Color
+    let ink: Color
+    let button: Color
+    let buttonInk: Color
+    /// The round mark in the kind sheet.
+    let dot: Color
+    let dotInk: Color
+    /// The scheme the page's own controls (date picker, segmented controls) are drawn in.
+    let scheme: ColorScheme
+
+    var muted: Color { ink.opacity(0.78) }
+    var faint: Color { ink.opacity(0.6) }
+    /// Behind a row or a field on the page.
+    var field: Color { ink.opacity(0.12) }
+}
+
+private func hex(_ value: UInt32) -> Color {
+    Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+}
+
+extension Kind {
+    func paint(dark: Bool) -> KindPaint {
+        switch (self, dark) {
+        case (.expense, false):
+            KindPaint(page: hex(0xD6342A), ink: .white, button: .white, buttonInk: hex(0xB3261E), dot: hex(0xD6342A),
+                      dotInk: .white, scheme: .dark)
+        case (.income, false):
+            KindPaint(page: hex(0x0C8446), ink: .white, button: .white, buttonInk: hex(0x0A6B39), dot: hex(0x0C8446),
+                      dotInk: .white, scheme: .dark)
+        case (.transfer, false):
+            KindPaint(page: hex(0xFFC928), ink: hex(0x241C00), button: hex(0x241C00), buttonInk: hex(0xFFC928),
+                      dot: hex(0xFFC928), dotInk: hex(0x241C00), scheme: .light)
+        case (.expense, true):
+            KindPaint(page: hex(0x4A1410), ink: hex(0xFFE4E0), button: hex(0xFF7A6B), buttonInk: hex(0x3A0703),
+                      dot: hex(0xFF7A6B), dotInk: hex(0x3A0703), scheme: .dark)
+        case (.income, true):
+            KindPaint(page: hex(0x0B3A23), ink: hex(0xDAF8E7), button: hex(0x47D98F), buttonInk: hex(0x03230F),
+                      dot: hex(0x47D98F), dotInk: hex(0x03230F), scheme: .dark)
+        case (.transfer, true):
+            KindPaint(page: hex(0x3A3003), ink: hex(0xFFF1BF), button: hex(0xFFC928), buttonInk: hex(0x241C00),
+                      dot: hex(0xFFC928), dotInk: hex(0x241C00), scheme: .dark)
+        }
+    }
+
+    /// The kind sheet's glyph and its line.
+    var symbol: String {
+        switch self {
+        case .expense: "arrow.up.right"
+        case .income: "arrow.down.left"
+        case .transfer: "arrow.left.arrow.right"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .expense: "Shopping, bills, food"
+        case .income: "Salary, a refund, interest"
+        case .transfer: "Moving money, paying a card"
+        }
+    }
+}

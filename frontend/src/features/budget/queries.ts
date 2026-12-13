@@ -95,3 +95,35 @@ export function useMoveMoney() {
     onSuccess: refresh,
   });
 }
+
+export type ToCategoriseView = components["schemas"]["ToCategoriseView"];
+
+/** The entries saved without a category and every category they could take (the Categorise sheet). */
+export function useToCategorise(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "to-categorise"],
+    queryFn: () => data(api.GET("/api/views/to-categorise")),
+    enabled,
+  });
+}
+
+/** File an entry under a category. The sheet keeps its own list while open, so only Budgets' card is refreshed here;
+ * everything is refreshed when the sheet closes. */
+export function useFileEntry() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: ({ transactionId, categoryId }: { transactionId: string; categoryId: string }) =>
+      data(
+        api.POST("/api/transactions/{transaction_id}/categorise", {
+          params: { path: { transaction_id: transactionId } },
+          body: { category_id: categoryId },
+        }),
+      ),
+  });
+}
+
+/** Refresh every view (after the Categorise sheet closes). */
+export function useRefreshViews() {
+  return useRefresh();
+}

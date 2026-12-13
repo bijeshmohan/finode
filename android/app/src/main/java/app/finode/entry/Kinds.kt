@@ -95,14 +95,13 @@ fun draft(
     return when (kind) {
         Kind.EXPENSE -> {
             if (from == null) return Draft.Missing("Choose where it was paid from")
+            // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Budgets.
             val bare = noCategory(kind, from, groups)
-            if (!bare && to == null) return Draft.Missing("Choose what it was spent on")
             Draft.Ready(listOf(EntryRow(from, "credit", amount), EntryRow(if (bare) null else to, "debit", amount)))
         }
         Kind.INCOME -> {
             if (to == null) return Draft.Missing("Choose where it was paid into")
             val bare = noCategory(kind, to, groups)
-            if (!bare && from == null) return Draft.Missing("Choose where it was earned from")
             Draft.Ready(listOf(EntryRow(if (bare) null else from, "credit", amount), EntryRow(to, "debit", amount)))
         }
         Kind.TRANSFER -> {
