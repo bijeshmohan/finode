@@ -1,15 +1,15 @@
 /* Settings and the pages under it (.settings, .settings-label, .setting, .setting-title, .setting-value, a.setting-link,
    .signout-row, .grid-form and .danger-title). */
 .label {
-  margin: 1.5rem 0 0.45rem 0.25rem;
-  font-size: 0.72rem;
+  margin: var(--space-6) 0 var(--space-1-5) var(--space-1);
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .tile {
-  padding: 0 1rem;
+  padding: 0 var(--space-4);
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
@@ -23,10 +23,10 @@
 .head {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   width: 100%;
   min-height: 52px;
-  padding: 0.6rem 0;
+  padding: var(--space-2-5) 0;
   border: 0;
   border-radius: 0;
   background: none;
@@ -52,10 +52,10 @@
 }
 .value {
   margin-left: auto;
-  padding: 0 0.25rem 0 0.75rem;
+  padding: 0 var(--space-1) 0 var(--space-3);
   flex: none;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-base);
   text-align: right;
   white-space: nowrap;
 }
@@ -65,8 +65,8 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.75rem 0 1rem;
+  gap: var(--space-3);
+  padding: var(--space-3) 0 var(--space-4);
 }
 .body p {
   margin: 0;
@@ -77,23 +77,23 @@
 .names {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .names label,
 .body > label {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: var(--space-1-5);
   font-weight: 500;
 }
 .body input:not([type="radio"]):not([type="file"]),
 .body select {
   min-height: var(--tap);
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 .themes {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .themes button {
   flex: 1;
@@ -113,7 +113,7 @@
 .primary {
   align-self: flex-start;
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-button);
   background: var(--accent);
@@ -127,7 +127,7 @@
   align-items: center;
   align-self: flex-start;
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-button);
   background: var(--surface);
@@ -140,7 +140,7 @@
 .dangerButton {
   align-self: flex-start;
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-button);
   background: var(--danger);
@@ -152,7 +152,7 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .error {
   margin: 0;
@@ -167,21 +167,21 @@
   background: none;
   color: var(--danger);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text-body);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 .plainList {
-  margin: 0.35rem 0 0;
-  padding-left: 1.1rem;
+  margin: var(--space-1-5) 0 0;
+  padding-left: var(--space-5);
 }
 .plainList li + li {
-  margin-top: 0.2rem;
+  margin-top: var(--space-1);
 }
 .subhead {
-  margin: 0.5rem 0 0;
-  font-size: 1rem;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-body);
 }
 .body input[type="file"] {
   font: inherit;
@@ -190,9 +190,9 @@
 .tokens {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
-  padding: 0.75rem 0;
+  padding: var(--space-3) 0;
   list-style: none;
 }
 .tokens li {
@@ -200,21 +200,21 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .tokenLine {
   display: block;
-  margin-top: 0.15rem;
+  margin-top: var(--space-0-5);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 .badge {
-  margin-left: 0.4rem;
-  padding: 0 0.45rem;
+  margin-left: var(--space-1-5);
+  padding: 0 var(--space-1-5);
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: var(--text-2xs);
 }
 .badgeWrite {
   background: var(--accent-soft);
@@ -224,66 +224,66 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.4rem;
+  gap: var(--space-1-5);
 }
 .small {
   min-height: 2.25rem;
-  padding: 0 0.9rem;
+  padding: 0 var(--space-3-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-button);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   cursor: pointer;
 }
 .copyRow {
   display: flex;
   align-items: stretch;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .secret {
   display: block;
   flex: 1;
   margin: 0;
-  padding: 0.6rem 0.75rem;
+  padding: var(--space-2-5) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   overflow-wrap: anywhere;
   user-select: all;
 }
 .snippet {
   margin: 0;
-  padding: 0.6rem 0.75rem;
+  padding: var(--space-2-5) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   overflow-x: auto;
   white-space: pre;
 }
 .card {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  margin: 0.75rem 0 1rem;
-  padding: 1rem;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--accent);
   border-radius: var(--radius);
   background: var(--surface);
 }
 .card h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 .notice {
   margin: 0;
-  padding: 0.75rem;
+  padding: var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
 }
@@ -313,25 +313,25 @@
 .fieldset {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   border: 0;
 }
 .fieldset legend {
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--space-1-5);
   font-weight: 500;
 }
 .hintLine {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   font-weight: 400;
 }
 /* The order of the account types: one row each, the move buttons at the right. */
 .order {
   display: flex;
   flex-direction: column;
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -339,7 +339,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: var(--tap);
 }
 .order li + li {
@@ -348,14 +348,14 @@
 .orderName {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
 }
 .orderName svg {
   color: var(--muted);
 }
 .orderButtons {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--space-1-5);
 }
 .orderButtons :global(.icon) {
   width: 1rem;

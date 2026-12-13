@@ -4,9 +4,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   min-height: 2.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .pageHead h1 {
@@ -18,16 +18,16 @@
 .heroCard {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  margin: 0 0 1.25rem;
-  padding: 0.875rem 1.125rem 1.125rem;
+  gap: var(--space-0-5);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3-5) var(--space-5) var(--space-5);
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
 .heroCard {
   gap: 0;
-  margin: 0.75rem 0 0;
+  margin: var(--space-3) 0 0;
 }
 .heroCard > :first-child {
   margin-top: 0;
@@ -39,23 +39,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 1.75rem;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
   color: var(--muted);
 }
 .figure {
   font-family: var(--font-figure);
-  font-size: 2.75rem;
+  font-size: var(--text-hero);
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 .figure small {
-  margin-left: 0.4rem;
-  font-size: 0.875rem;
+  margin-left: var(--space-1-5);
+  font-size: var(--text-md);
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
@@ -64,17 +64,17 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 0.35rem;
-  font-size: 0.8125rem;
+  margin-top: var(--space-1-5);
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .badge {
-  margin-left: 0.4rem;
-  padding: 0 0.45rem;
+  margin-left: var(--space-1-5);
+  padding: 0 var(--space-1-5);
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -82,11 +82,11 @@
   vertical-align: middle;
 }
 .toggle {
-  margin: 1rem 0 0;
+  margin: var(--space-4) 0 0;
   text-align: center;
 }
 .linkButton {
-  padding: 0.5rem;
+  padding: var(--space-2);
   border: 0;
   background: none;
   color: var(--accent);
@@ -98,7 +98,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: var(--tap);
   margin: 0;
   border-top: 1px solid var(--border);
@@ -109,9 +109,9 @@
 .back {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   min-height: var(--tap);
-  margin-left: -0.35rem;
+  margin-left: calc(-1 * var(--space-1-5));
   color: var(--muted);
   text-decoration: none;
   font-weight: 500;
@@ -123,14 +123,14 @@
 }
 /* An account's own page */
 .accountHero {
-  padding: 0 0 0.5rem;
+  padding: 0 0 var(--space-2);
 }
 .title {
   position: relative;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .names {
   min-width: 0;
@@ -139,7 +139,7 @@
    https://claude.ai/artifact/HGun8TSmv3s7V7jG5v7qDB, the owner's choice, 2026-11-30). */
 .withTile {
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .withTile .names {
   flex: 1;
@@ -147,34 +147,34 @@
 .nameRow {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 .nameRow h1 {
   min-width: 0;
   margin: 0;
-  font-size: 1.75rem;
+  font-size: var(--text-display);
   line-height: 1.15;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 .sub {
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 .heroBalance {
-  margin: 0.15rem 0 0.75rem;
+  margin: var(--space-0-5) 0 var(--space-3);
   font-family: var(--font-figure);
-  font-size: 2.75rem;
+  font-size: var(--text-hero);
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 .heroBalance small {
-  margin-left: 0.4rem;
-  font-size: 0.875rem;
+  margin-left: var(--space-1-5);
+  font-size: var(--text-md);
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
@@ -183,20 +183,20 @@
   color: var(--muted);
 }
 .balanceAfter {
-  margin: -0.25rem 0 0.75rem;
-  font-size: 0.875rem;
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .error {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--negative);
 }
 .sectionHead {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 1rem;
-  margin: 1.75rem 0 0.6rem;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 var(--space-2-5);
 }
 .sectionHead h2 {
   margin: 0;
@@ -204,11 +204,11 @@
 .more {
   display: flex;
   justify-content: center;
-  padding: 0.25rem 0 1rem;
+  padding: var(--space-1) 0 var(--space-4);
 }
 .secondary {
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-button);
   background: var(--surface);
@@ -222,7 +222,7 @@
   align-items: center;
   justify-content: center;
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border-radius: var(--radius-button);
   color: var(--on-accent);
   background: var(--accent);
@@ -233,8 +233,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
 }
 .empty p {
   margin: 0;
@@ -247,5 +247,5 @@
   justify-content: flex-end;
   align-items: center;
   min-height: 2.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }

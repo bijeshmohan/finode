@@ -2,10 +2,10 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
   min-height: 56px;
-  padding: 0.6rem 1rem;
+  padding: var(--space-2-5) var(--space-4);
   color: inherit;
   background: none;
   border: 0;
@@ -37,7 +37,7 @@ button.row:active {
   white-space: nowrap;
 }
 .sub {
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;

@@ -7,7 +7,8 @@
   align-items: center;
   justify-content: space-between;
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(1.25rem, env(safe-area-inset-right)) 0 max(1.25rem, env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(var(--space-5), env(safe-area-inset-right)) 0
+    max(var(--space-5), env(safe-area-inset-left));
   background: var(--bg);
 }
 
@@ -16,13 +17,13 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 /* Shrinks a little on the narrowest phones, so Home's longest greeting ("Good afternoon, …") fits at 360px. */
 .slot h1 {
   margin: 0;
-  font-size: min(1.5rem, 6.25vw);
+  font-size: min(var(--text-title), 6.25vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -33,24 +34,24 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .pageActions:not(:empty) + .global {
-  margin-left: 0.5rem;
+  margin-left: var(--space-2);
 }
 .global {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   font-weight: 600;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   letter-spacing: -0.02em;
   color: var(--text);
 }
@@ -64,7 +65,7 @@
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   font-weight: 600;
   text-decoration: none;
 }
@@ -99,8 +100,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.15rem;
-  font-size: 0.6875rem;
+  gap: var(--space-0-5);
+  font-size: var(--text-2xs);
   font-weight: 500;
   color: var(--faint);
   touch-action: manipulation;
@@ -117,7 +118,7 @@
 .tabbar a.fab {
   width: 3rem;
   height: 3rem;
-  margin: -1rem auto 0;
+  margin: calc(-1 * var(--space-4)) auto 0;
   flex: none;
   border-radius: var(--radius);
   color: var(--on-accent);
@@ -146,7 +147,7 @@
 .main {
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1rem 1.25rem calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 2rem);
+  padding: var(--space-4) var(--space-5) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-8));
 }
 
 .netBanner {
@@ -155,11 +156,11 @@
   top: calc(env(safe-area-inset-top) + 0.5rem);
   left: 1rem;
   right: 1rem;
-  padding: 0.7rem 0.9rem;
+  padding: var(--space-2-5) var(--space-3-5);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   line-height: 1.4;
   box-shadow: var(--shadow-lg);
 }
@@ -176,7 +177,7 @@
   display: block;
   width: max-content;
   max-width: calc(100vw - 2rem);
-  padding: 0.7rem 1.1rem;
+  padding: var(--space-2-5) var(--space-5);
   color: var(--bg);
   background: var(--text);
   border-radius: 999px;
@@ -200,9 +201,9 @@
   /* The bar keeps the page's title or back link, over the page's column; the bell and Settings are in the sidebar. */
   .topbar {
     max-width: 44rem;
-    margin-left: max(calc(var(--sidebar-w) + 1rem), calc(50vw + var(--sidebar-w) / 2 - 22rem));
+    margin-left: max(calc(var(--sidebar-w) + var(--space-4)), calc(50vw + var(--sidebar-w) / 2 - 22rem));
     margin-right: auto;
-    padding: 0 2rem;
+    padding: 0 var(--space-8);
   }
   .sidebar {
     position: fixed;
@@ -211,21 +212,21 @@
     width: var(--sidebar-w);
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 1rem 0.75rem;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-3);
     background: var(--surface-2);
     border-right: 1px solid var(--border);
     overflow-y: auto;
   }
   .sidebar .brand {
-    padding: 0.25rem 0.5rem 1rem;
+    padding: var(--space-1) var(--space-2) var(--space-4);
   }
   .sidebarNew {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-    padding: 0.6rem 0.9rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2-5) var(--space-3-5);
     border: 1px solid var(--border);
     border-radius: 999px;
     color: var(--accent);
@@ -241,12 +242,12 @@
   .sidenav a {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 2.5rem;
-    padding: 0 0.75rem;
+    padding: 0 var(--space-3);
     border-radius: 10px;
     color: var(--muted);
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     font-weight: 500;
   }
   .sidenav a:hover,
@@ -256,18 +257,18 @@
   }
   /* Centred in the space beside the sidebar. */
   .main {
-    margin-left: max(calc(var(--sidebar-w) + 1rem), calc(50vw + var(--sidebar-w) / 2 - 22rem));
+    margin-left: max(calc(var(--sidebar-w) + var(--space-4)), calc(50vw + var(--sidebar-w) / 2 - 22rem));
     margin-right: auto;
-    padding: 1rem 2rem 4rem;
+    padding: var(--space-4) var(--space-8) var(--space-16);
   }
   /* A transaction's details open beside the list: the column moves over to make room. */
   :global(body):has(dialog[data-side-panel][open]) .topbar,
   :global(body):has(dialog[data-side-panel][open]) .main {
-    margin-left: calc(var(--sidebar-w) + 2rem);
+    margin-left: calc(var(--sidebar-w) + var(--space-8));
     max-width: 38rem;
   }
   .netBanner {
-    left: calc(var(--sidebar-w) + 2rem);
+    left: calc(var(--sidebar-w) + var(--space-8));
     right: 2rem;
     max-width: 40rem;
   }

@@ -52,7 +52,7 @@ describe("AmountField", () => {
   it("is at least 16px, so iOS does not zoom into it", () => {
     // jsdom does not apply CSS modules, so the rule itself is read (Vitest runs from frontend/).
     const css = readFileSync("src/components/AmountField.module.css", "utf8");
-    expect(css).toMatch(/\.input \{[^}]*font-size: max\(16px, 1rem\)/);
+    expect(css).toMatch(/\.input \{[^}]*font-size: var\(--text-input\)/);
   });
 
   it("a letter typed in the middle is dropped and the cursor stays where it was", async () => {

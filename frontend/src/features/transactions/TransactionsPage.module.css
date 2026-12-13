@@ -4,17 +4,17 @@
   color: var(--danger);
   background: var(--danger-soft);
   border-radius: var(--radius-sm);
-  padding: 0.6rem 0.8rem;
-  margin: 0.5rem 0;
+  padding: var(--space-2-5) var(--space-3);
+  margin: var(--space-2) 0;
 }
 .filterbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   min-height: 2.5rem;
-  margin: 0 0 0.25rem;
-  font-size: 0.875rem;
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .summary b {
@@ -24,14 +24,14 @@
 .filterOpen {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-1-5);
   min-height: 2.5rem;
-  padding: 0 0.25rem;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   cursor: pointer;
 }
@@ -42,9 +42,9 @@
 .applied {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
 }
 .applied a {
   color: var(--muted);
@@ -61,10 +61,10 @@
 }
 /* What is dated ahead, folded: a plain line between hairlines (look A, 2026-11-24), not a card. */
 .upcoming {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--space-4);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
 }
 .upcoming > summary {
   display: flex;
@@ -72,7 +72,7 @@
   align-items: center;
   min-height: 2.75rem;
   padding: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
   cursor: pointer;
   list-style: none;
@@ -106,9 +106,9 @@
 .upRow {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   width: 100%;
-  padding: 0.7rem 0;
+  padding: var(--space-2-5) 0;
   color: inherit;
   background: none;
   border: 0;
@@ -125,11 +125,11 @@
   line-height: 1.05;
 }
 .upDate b {
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 .upDate span {
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   color: var(--muted);
   letter-spacing: 0.04em;
 }
@@ -147,35 +147,35 @@
 }
 .upSubLine {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .more {
-  margin: 0.25rem 0 1rem;
+  margin: var(--space-1) 0 var(--space-4);
 }
 .moreRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
   min-height: 3rem;
   margin: 0;
-  padding: 0 0.25rem;
+  padding: 0 var(--space-1);
   border: 0;
   border-top: 1px solid var(--border);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 .moreRow small {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--muted);
 }
@@ -183,9 +183,9 @@
   color: var(--muted);
 }
 .end {
-  margin: 0.5rem 0 1rem;
+  margin: var(--space-2) 0 var(--space-4);
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .primary,
@@ -194,7 +194,7 @@
   align-items: center;
   justify-content: center;
   min-height: var(--tap);
-  padding: 0.5rem 1.25rem;
+  padding: var(--space-2) var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-button);
   font: inherit;
@@ -211,15 +211,15 @@
   border-color: var(--border);
 }
 .filterTitle {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 .filterRow {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
   min-height: 3.25rem;
   padding: 0;
@@ -228,7 +228,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
 }
@@ -257,7 +257,7 @@
 }
 .sheetActions {
   display: flex;
-  margin-top: 1.1rem;
+  margin-top: var(--space-5);
 }
 .sheetActions .primary {
   flex: 1;
@@ -266,20 +266,20 @@
 .filterClear {
   display: block;
   width: 100%;
-  margin-top: 0.5rem;
-  padding: 0.5rem 0;
+  margin-top: var(--space-2);
+  padding: var(--space-2) 0;
   border: 0;
   background: none;
   text-align: center;
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 .filterHead {
   display: flex;
   align-items: baseline;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .filterHead .filterTitle {
   margin: 0;
@@ -294,12 +294,12 @@
   cursor: pointer;
 }
 .filterSearch {
-  margin: 0.75rem 0 0.25rem;
+  margin: var(--space-3) 0 var(--space-1);
   font: inherit;
-  font-size: max(16px, 1rem);
+  font-size: var(--text-input);
   min-height: var(--tap);
   width: 100%;
-  padding: 0.55rem 0.7rem;
+  padding: var(--space-2) var(--space-2-5);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--field-border);
@@ -316,7 +316,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
   min-height: 3rem;
   margin: 0;
@@ -326,7 +326,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
 }
@@ -337,5 +337,5 @@
 }
 .filterOptions small {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }

@@ -8,30 +8,30 @@
   color: var(--muted);
 }
 .smallPrint {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 .empty {
-  padding: 0.5rem 0 1rem;
+  padding: var(--space-2) 0 var(--space-4);
 }
 .headline {
-  margin: 0.25rem 0 0.5rem;
-  font-size: 1.875rem;
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-display);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.15;
 }
 .sectionLabel {
-  margin: 2rem 0 0.25rem;
-  font-size: 0.8125rem;
+  margin: var(--space-8) 0 var(--space-1);
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--muted);
 }
 /* The month at a glance: Home's hero, its one card (look A, the owner's choice, 2026-11-24). */
 .glance {
   /* The same card as every hero (look.hero), so Home's and Budgets' months sit on one line in their heroes. */
-  margin: 0 0 1.25rem;
-  padding: 0.875rem 1.125rem 1.125rem;
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3-5) var(--space-5) var(--space-5);
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
@@ -40,33 +40,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 2.75rem;
-  margin-bottom: 0.6rem;
+  margin-bottom: var(--space-2-5);
 }
 .calcRow {
   display: flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: var(--space-0-5);
 }
 .glanceLabel {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
   color: var(--muted);
 }
 .glanceFigure {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   font-family: var(--font-figure);
-  font-size: 2.75rem;
+  font-size: var(--text-hero);
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 .glanceFigure small {
-  margin-left: 0.4rem;
-  font-size: 0.875rem;
+  margin-left: var(--space-1-5);
+  font-size: var(--text-md);
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
@@ -76,7 +76,7 @@
 }
 .glanceBar {
   position: relative;
-  margin-top: 1.5rem;
+  margin-top: var(--space-6);
   height: var(--bar-h);
   border-radius: calc(var(--bar-h) / 2);
   background: var(--border);
@@ -106,14 +106,14 @@
   pointer-events: none;
 }
 .glanceCaption {
-  margin: 0.6rem 0 0;
-  font-size: 0.8125rem;
+  margin: var(--space-2-5) 0 0;
+  font-size: var(--text-sm);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .glanceNote {
-  margin: 1rem 0 0;
-  font-size: 0.8125rem;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .glanceNote a {
@@ -122,7 +122,7 @@
   text-underline-offset: 0.2em;
 }
 .getStarted {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }
 .getStarted .sectionLabel {
   margin-top: 0;
@@ -137,7 +137,7 @@
 .steps li {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: 3.25rem;
 }
 .steps li + li {
@@ -146,10 +146,10 @@
 .stepLink {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   width: 100%;
   min-height: 3.25rem;
-  padding: 0.5rem 0;
+  padding: var(--space-2) 0;
   font-weight: 500;
   color: var(--text);
 }
@@ -165,7 +165,7 @@
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   font-weight: 700;
   color: var(--muted);
   background: var(--surface-2);
@@ -181,7 +181,7 @@
   display: block;
   color: var(--muted);
   font-weight: 400;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
 }
 .done {
   color: var(--muted);
@@ -194,52 +194,52 @@
   background: var(--positive);
 }
 .recent {
-  margin-top: 1.75rem;
+  margin-top: var(--space-8);
 }
 .sectionHead {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 1rem;
-  margin: 0 0 0.6rem;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-2-5);
 }
 .sectionHead h2 {
   margin: 0;
 }
 .quietLink {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 .more {
-  margin: 0.25rem 0 1rem;
+  margin: var(--space-1) 0 var(--space-4);
 }
 .moreRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
   min-height: 3rem;
   margin: 0;
-  padding: 0 0.25rem;
+  padding: 0 var(--space-1);
   border: 0;
   border-top: 1px solid var(--border);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 .moreRow small {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--muted);
 }
 .end {
-  margin: 0.5rem 0 1rem;
+  margin: var(--space-2) 0 var(--space-4);
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }

@@ -7,16 +7,16 @@
   color: var(--danger);
 }
 .origin {
-  margin: -0.5rem 0 0;
-  font-size: 0.875rem;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .repeat {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
   min-height: var(--tap);
-  padding: 0 0.7rem;
+  padding: 0 var(--space-2-5);
   background: var(--surface);
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
@@ -36,13 +36,13 @@
   width: 4.2rem;
   min-height: 2.25rem;
   margin: 0;
-  padding: 0.2rem 0.5rem;
+  padding: var(--space-1) var(--space-2);
   text-align: center;
   border: 0;
   border-radius: 9px;
   background: var(--surface-2);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-input);
   font-weight: 600;
   appearance: textfield;
 }
@@ -56,18 +56,18 @@
   width: auto;
   min-height: 2.25rem;
   margin: 0;
-  padding: 0.2rem 0.7rem;
+  padding: var(--space-1) var(--space-2-5);
   border: 0;
   border-radius: 9px;
   background: var(--surface-2);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-input);
   font-weight: 500;
 }
 .endChip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .endClear {
   display: grid;
@@ -80,28 +80,28 @@
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 .hint {
-  margin: -0.3rem 0 0;
-  font-size: 0.8125rem;
+  margin: calc(-1 * var(--space-1)) 0 0;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .card {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
   max-width: 36rem;
-  margin-top: 1.25rem;
-  padding: 1rem 1.25rem;
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
 .card h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 .card p {
   margin: 0;
@@ -110,7 +110,7 @@
 .secondary {
   align-self: flex-start;
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-button);
   background: var(--surface);
@@ -122,7 +122,7 @@
 .primary {
   align-self: flex-start;
   min-height: var(--tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-button);
   background: var(--accent);

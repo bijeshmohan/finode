@@ -2,26 +2,26 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: var(--space-1);
 }
 .fieldLabel {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
   color: var(--muted);
 }
 .pick {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
   width: 100%;
   min-height: var(--tap);
-  padding: 0.55rem 0.7rem;
+  padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: max(16px, 1rem);
+  font-size: var(--text-input);
   text-align: left;
   cursor: pointer;
 }
@@ -42,25 +42,25 @@
   text-transform: uppercase;
 }
 .change {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .empty {
   color: var(--muted);
 }
 .group + .group {
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
 }
 .groupTitle {
-  margin: 0 0 0.35rem;
-  font-size: 0.8125rem;
+  margin: 0 0 var(--space-1-5);
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--muted);
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .cell {
   display: grid;

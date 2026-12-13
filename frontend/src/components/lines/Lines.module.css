@@ -16,7 +16,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.84rem;
+  font-size: var(--text-md);
   font-weight: 500;
   cursor: pointer;
 }
@@ -30,32 +30,32 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .symbol {
-  padding-bottom: 1rem;
-  font-size: 2rem;
+  padding-bottom: var(--space-4);
+  font-size: var(--text-display);
   font-weight: 500;
   color: var(--muted);
 }
 .code {
-  padding-bottom: 1.2rem;
+  padding-bottom: var(--space-5);
   font-weight: 500;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   color: var(--muted);
 }
 .side {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.7rem 1rem 0.3rem;
+  gap: var(--space-0-5);
+  padding: var(--space-2-5) var(--space-4) var(--space-1);
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
 .sideTitle {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -66,7 +66,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--tap);
   padding: 0;
@@ -74,7 +74,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text-body);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -83,9 +83,9 @@
    category, and a dashed "+" while nothing is chosen. */
 .rowPick {
   justify-content: flex-start;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
   min-height: 2.9rem;
-  padding: 0.35rem 0;
+  padding: var(--space-1-5) 0;
   font-weight: 600;
 }
 .rowPick::before {
@@ -123,7 +123,7 @@
   -webkit-mask: none;
   mask: none;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   line-height: 1;
   font-weight: 500;
 }
@@ -139,7 +139,7 @@
 .rowLine {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .rowLine > .rowPick {
   flex: 1;
@@ -149,7 +149,7 @@
   display: flex;
   flex: 1;
   align-items: baseline;
-  gap: 0.6rem;
+  gap: var(--space-2-5);
   min-width: 0;
 }
 .rowIcon {
@@ -168,7 +168,7 @@
 .rowWhen {
   flex: none;
   color: var(--auto);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -213,7 +213,7 @@
 }
 .status {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -223,7 +223,7 @@
 }
 .rowCategory > span:first-child {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 .placeholder {
   color: var(--faint);
@@ -231,14 +231,14 @@
 .swapRow {
   position: relative;
   height: 0;
-  margin-block: -0.5rem;
+  margin-block: calc(-1 * var(--space-2));
   z-index: 2;
 }
 .swap {
   position: absolute;
   left: 50%;
   top: -1.125rem;
-  margin-left: -1.125rem;
+  margin-left: calc(-1 * var(--space-5));
   width: 2.25rem;
   height: 2.25rem;
   padding: 0;
