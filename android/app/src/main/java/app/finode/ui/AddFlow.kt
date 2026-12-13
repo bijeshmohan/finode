@@ -69,9 +69,9 @@ internal val Kind.glyph: String
 
 private val Kind.hint: String
     get() = when (this) {
-        Kind.EXPENSE -> "Shopping, bills, food"
-        Kind.INCOME -> "Salary, a refund, interest"
-        Kind.TRANSFER -> "Moving money, paying a card"
+        Kind.EXPENSE -> "Spend money from account"
+        Kind.INCOME -> "Add money to account"
+        Kind.TRANSFER -> "Move money between accounts"
     }
 
 /** What the + asks first (2026-12-13, the owner's choice): Income, Transfer or Expense, Expense nearest the thumb. A

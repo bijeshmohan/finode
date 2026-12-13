@@ -409,9 +409,9 @@ extension Kind {
 
     var hint: String {
         switch self {
-        case .expense: "Shopping, bills, food"
-        case .income: "Salary, a refund, interest"
-        case .transfer: "Moving money, paying a card"
+        case .expense: "Spend money from account"
+        case .income: "Add money to account"
+        case .transfer: "Move money between accounts"
         }
     }
 }
