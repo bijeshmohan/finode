@@ -385,6 +385,21 @@ private struct EntryEditor: View {
                 .glassEffect(.regular.tint(paint.field), in: .circle)
                 .accessibilityLabel("Close")
                 Spacer()
+                Button { panel = .date } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "calendar").font(.footnote.weight(.semibold))
+                        Text(dateLabel).font(.subheadline.weight(.semibold))
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 36)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(paint.field), in: .capsule)
+                .accessibilityLabel("Date: \(dateLabel)")
+            }
+            // The kind sits on the page's centre line whatever the widths of Close and the date beside it
+            // (Bijesh, 2026-12-13: with Spacers it drifted towards the narrower side).
+            .overlay {
                 Menu {
                     ForEach([Kind.income, .transfer, .expense]) { k in
                         Button { kind = k } label: { Label(k.label, systemImage: k.symbol) }
@@ -399,18 +414,6 @@ private struct EntryEditor: View {
                 }
                 .glassEffect(.regular.tint(paint.field), in: .capsule)
                 .accessibilityLabel("Kind: \(kind.label)")
-                Spacer()
-                Button { panel = .date } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar").font(.footnote.weight(.semibold))
-                        Text(dateLabel).font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 36)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(paint.field), in: .capsule)
-                .accessibilityLabel("Date: \(dateLabel)")
             }
             .foregroundStyle(paint.ink)
             .padding(.horizontal, 16)
