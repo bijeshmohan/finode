@@ -101,7 +101,7 @@ export function PeoplePage() {
             </Link>
           )}
           {view.rows.length > 0 ? (
-            <div className={rows.tile}>
+            <div className={rows.tile} data-list-card="">
               {view.rows.map((r) => (
                 <Link key={r.id} className={rows.row} to={`/people/${r.id}`}>
                   <span className={rows.main}>

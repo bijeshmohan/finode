@@ -34,21 +34,24 @@ struct AccountScreen: View {
                         if let total = v.upcomingTotal { Text(money(total)).font(.footnote).foregroundStyle(Tokens.muted) }
                     }
                     .pageBlock()
-                    ForEach(v.upcoming) { u in
+                    ForEach(Array(v.upcoming.enumerated()), id: \.element.id) { i, u in
                         NavigationLink(value: Page.entry(u.id)) {
                             ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
                                     line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
                                     figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
-                                    tint: u.tint)
+                                    tint: u.tint, bare: true)
                         }
-                        .pageRow()
+                        .dayCardRow(first: i == 0, last: i == v.upcoming.count - 1)
                     }
                 }
                 SectionHeading(text: "Entries").pageBlock()
                 if v.entries.isEmpty { Text("No entries here.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(byDay(v.entries + extra, date: \.date), id: \.day) { day in
                     Section {
-                        ForEach(day.rows) { RegisterRowView(row: $0, books: books, showBalance: true) }
+                        ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
+                            RegisterRowView(row: r, books: books, showBalance: true)
+                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
+                        }
                     } header: {
                         DayHeader(date: day.day, books: books)
                     }

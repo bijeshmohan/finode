@@ -4,31 +4,36 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+/* A day's heading over its card, in sentence case, with what the day spent quiet at the right (day cards, the owner's
+   choice, 2026-12-13: direction B of project files txn-list/). */
 .dayHead {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-4);
-  margin: 0 0 var(--space-1-5);
-  font-size: var(--text-2xs);
+  margin: 0 0 var(--space-2);
+  padding-inline: var(--space-1);
+  font-size: var(--text-base);
   font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .dayTotal {
+  font-size: var(--text-md);
   font-weight: 400;
-  font-family: var(--font-figure);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-/* Plain on the page (look A, 2026-11-24): only the hero is a card; the rows part with a hairline. */
+/* Each day is one card (2026-12-13, replacing rows plain on the page, look A of 2026-11-24): the card holds the day
+   together, so rows lead with a bare icon and part with a hairline that starts at the text. Every list whose rows open
+   something sits in a card the same way (the owner's choice, 2026-12-13). */
 .tile {
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
 }
-/* The hairline between rows; between rows led by an icon tile it starts at the text, so the tiles stand in a clear
-   column (the owner's choice, 2026-11-29). Drawn over the row, so a hovered row does not hide it. */
 .tile > li + li {
   position: relative;
 }
@@ -37,17 +42,20 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: 0;
+  left: var(--space-4);
   z-index: 1;
   border-top: 1px solid var(--border);
   pointer-events: none;
 }
+.tile > li + li:has([data-icon-glyph])::before {
+  left: calc(var(--space-4) * 2 + var(--glyph));
+}
 .tile > li + li:has([data-icon-tile])::before {
-  left: var(--tile-inset);
+  left: calc(var(--space-4) + var(--tile-inset));
 }
 .tile :global(button),
 .tile :global(a) {
-  padding-inline: 0;
+  padding-inline: var(--space-4);
 }
 .system {
   color: var(--muted);
@@ -86,7 +94,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 56px;
-  padding: var(--space-2-5) 0;
+  padding: var(--space-2-5) var(--space-4);
   list-style: none;
   cursor: pointer;
   color: var(--muted);

@@ -70,3 +70,15 @@ export function CategoryIconTile({ name, tint }: { name: string; tint?: string |
     </IconTile>
   );
 }
+
+/** A category's icon on its own, in its tint's deep shade and with nothing behind it: how an entry leads in a day card
+ * (the owner's choice, 2026-12-13, direction B of project files txn-list/: the card already holds the rows together, so
+ * a tile behind every icon only added noise). */
+export function CategoryGlyph({ name, tint }: { name: string; tint?: string | null | undefined }) {
+  const colour = (styles as Readonly<Record<string, string | undefined>>)[`${tint ?? iconTint(name)}Ink`];
+  return (
+    <span className={[styles.glyph, colour].filter(Boolean).join(" ")} data-icon-glyph="">
+      <CategoryIcon name={name} size={22} />
+    </span>
+  );
+}

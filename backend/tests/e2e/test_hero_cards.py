@@ -23,6 +23,8 @@ CARDS = """() => {
   probe.remove();
   return [...document.querySelectorAll('main *')].filter(e => {
     if (e.closest('button, a, input, select, textarea, label, [role=radiogroup], [role=dialog], details > summary')) return false;
+    // A list whose rows open something sits on a card of its own (2026-12-13): a list, not a hero.
+    if (e.closest('[data-list-card]')) return false;
     const s = getComputedStyle(e);
     return s.backgroundColor === surface && parseFloat(s.borderTopLeftRadius) > 0
       && e.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true });

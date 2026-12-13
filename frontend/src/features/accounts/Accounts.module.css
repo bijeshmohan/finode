@@ -46,11 +46,15 @@
   font-size: var(--text-xs);
   letter-spacing: 0;
 }
-/* A list of accounts: the shared rows, plain on the page (look A, 2026-11-24), the add line last. */
+/* A list of accounts: the shared rows in a card (the owner's choice, 2026-12-13: every list whose rows open something
+   sits in one). */
 .list {
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-4);
   list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
 }
 /* Between two accounts the hairline starts at the text, clear of the tiles' column (as on every list with tiles). */
 .list > li + li {

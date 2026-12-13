@@ -291,7 +291,7 @@ export function PersonPage() {
           <div className={look.sectionHead}>
             <h2>Shared with you</h2>
           </div>
-          <div className={rows.tile}>
+          <div className={rows.tile} data-list-card="">
             {view.waiting.map((b) => (
               <BillRow key={b.id} bill={b} />
             ))}
@@ -304,7 +304,7 @@ export function PersonPage() {
           <div className={look.sectionHead}>
             <h2>Open</h2>
           </div>
-          <div className={rows.tile}>
+          <div className={rows.tile} data-list-card="">
             {view.open.map((o) => (
               <button
                 key={o.transaction_id}
@@ -337,7 +337,7 @@ export function PersonPage() {
       </div>
       {view.activity.length > 0 ? (
         <>
-          <div className={rows.tile}>
+          <div className={rows.tile} data-list-card="">
             {view.activity.map((a) => (
               <button
                 key={a.transaction_id}

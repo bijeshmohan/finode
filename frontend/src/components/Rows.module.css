@@ -11,9 +11,13 @@
 .catBar > * {
   flex: 1 1 auto;
 }
-/* Plain on the page (look A, 2026-11-24): only the hero is a card; the rows part with a hairline. */
+/* A list whose rows open something sits in a card (the owner's choice, 2026-12-13, replacing look A's rows plain on
+   the page); the rows part with a hairline inside it. */
 .tile {
-  padding: 0;
+  padding: 0 var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
 }
 .row {
   display: flex;

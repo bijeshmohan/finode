@@ -1,13 +1,13 @@
 // A list of transactions in day sections, newest first. How each row names itself is
 // the server's (services/transaction_rows.py); several opening balances on one day fold into one quiet row.
 import { useToday } from "../../app/session";
-import { useGrouping } from "../../app/currency";
+import { useCurrency, useGrouping } from "../../app/currency";
 import { Icon } from "../../components/Icon";
 import { Row as ListRow } from "../../components/Row";
 import { RowLine } from "../../components/RowLine";
 import { SignedAmount } from "../../components/SignedAmount";
 import { friendlyDate } from "../../lib/dates";
-import { formatMoney, type Sign } from "../../lib/money";
+import { formatMoney, withCurrency, type Sign } from "../../lib/money";
 import type { DayTotal, Row } from "./queries";
 import { RelatedPill } from "./RelatedPill";
 import styles from "./TransactionList.module.css";
@@ -28,13 +28,14 @@ function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: s
       <ListRow
         icon={row.icon}
         tint={row.tint}
+        bare
         title={
           <span className={row.related ? styles.titleWithPill : undefined}>
             <span className={styles.titleText}>{row.title}</span>
             {row.related && <RelatedPill related={row.related} today={today} onOpen={onOpen} />}
           </span>
         }
-        detail={<RowLine line={row.line} />}
+        detail={row.line.length > 0 ? <RowLine line={row.line} /> : undefined}
         figure={<SignedAmount value={row.amount} sign={KIND_SIGN[row.kind]} />}
         figureTone={row.kind === "income" ? "in" : "plain"}
         onClick={() => {
@@ -48,6 +49,7 @@ function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: s
 export function TransactionList({ rows, days = [], onOpen }: ListProps) {
   const today = useToday();
   const grouping = useGrouping();
+  const currency = useCurrency();
   const spent = new Map(days.map((d) => [d.date, d.spent]));
   const byDay = new Map<string, Row[]>();
   for (const row of rows) byDay.set(row.date, [...(byDay.get(row.date) ?? []), row]);
@@ -63,9 +65,11 @@ export function TransactionList({ rows, days = [], onOpen }: ListProps) {
           <section key={day}>
             <h3 className={styles.dayHead}>
               <span>{friendlyDate(day, today)}</span>
-              {total !== undefined && <span className={styles.dayTotal}>Spent {formatMoney(total, grouping)}</span>}
+              {total !== undefined && (
+                <span className={styles.dayTotal}>{withCurrency(formatMoney(total, grouping), currency)} spent</span>
+              )}
             </h3>
-            <ul className={styles.tile}>
+            <ul className={styles.tile} data-list-card="">
               {items
                 .filter((r) => !(fold && r.is_opening))
                 .map((r) => (

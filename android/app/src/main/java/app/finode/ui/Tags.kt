@@ -3,7 +3,7 @@ package app.finode.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,13 +32,14 @@ fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                     Text("No tags yet. Add them on an entry, in the Tags box.", color = t.muted, modifier = Modifier.padding(16.dp))
                 }
             }
-            items(tags, key = { it.tag }) { tag ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
+            itemsIndexed(tags, key = { _, x -> x.tag }) { i, tag ->
+                Box(Modifier.listCardPiece(i, tags.size)) {
                     ListRow(
                         icon = null,
                         title = "#${tag.tag}",
                         line = "${tag.uses} ${if (tag.uses == 1) "entry" else "entries"} · last ${shortDate(tag.lastUsed, books.today)}",
                         onClick = { chosen = tag },
+                        inCard = true,
                     )
                 }
             }

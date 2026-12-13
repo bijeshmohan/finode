@@ -6013,6 +6013,11 @@ export interface components {
             accounts: string[];
             /** Balance */
             balance: string;
+            /**
+             * Categorised
+             * @default false
+             */
+            categorised: boolean;
             /** Change */
             change: string;
             /** Comment */

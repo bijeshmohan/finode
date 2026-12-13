@@ -3,7 +3,7 @@ package app.finode.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,9 +45,9 @@ fun RecurringScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                 }
             }
             if (v.live.isNotEmpty()) item { SectionHeading("Live", Modifier.padding(horizontal = 16.dp)) }
-            items(v.live, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RuleRowView(r, books) { chosen = r } } }
+            itemsIndexed(v.live, key = { _, x -> x.id }) { i, r -> Box(Modifier.listCardPiece(i, v.live.size)) { RuleRowView(r, books) { chosen = r } } }
             if (v.stopped.isNotEmpty()) item { SectionHeading("Stopped", Modifier.padding(horizontal = 16.dp)) }
-            items(v.stopped, key = { it.id }) { r -> Box(Modifier.padding(horizontal = 16.dp)) { RuleRowView(r, books) { chosen = r } } }
+            itemsIndexed(v.stopped, key = { _, x -> x.id }) { i, r -> Box(Modifier.listCardPiece(i, v.stopped.size)) { RuleRowView(r, books) { chosen = r } } }
         }
     }
     chosen?.let { rule ->
@@ -74,6 +74,7 @@ private fun RuleRowView(r: RuleRow, books: Books, onClick: () -> Unit) {
         figure = withCurrency(formatMoney(r.amount, books.grouping), books.currency),
         figureColor = if (r.status == "error") t.negative else t.text,
         onClick = onClick,
+        inCard = true,
     )
 }
 

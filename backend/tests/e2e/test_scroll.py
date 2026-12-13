@@ -59,7 +59,7 @@ def test_opening_and_closing_an_entry_keeps_your_place_in_the_list(signed_in_pag
     page.evaluate("window.scrollTo(0, 1200)")
     page.wait_for_function("window.scrollY > 1000")
     target = page.get_by_text("Shop 10", exact=True)
-    target.scroll_into_view_if_needed()
+    target.evaluate("e => e.scrollIntoView({ block: 'center' })")
     page.wait_for_timeout(200)
     place = page.evaluate("window.scrollY")
     assert place > 500

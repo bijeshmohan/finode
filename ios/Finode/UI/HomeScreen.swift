@@ -111,8 +111,9 @@ struct HomeScreen: View {
                 let spent = Dictionary((list.days ?? []).map { ($0.date, $0.spent) }, uniquingKeysWith: { a, _ in a })
                 ForEach(byDay(showAll ? Array(rows) : Array(rows.prefix(8)), date: \.date), id: \.day) { day in
                     Section {
-                        ForEach(day.rows) { r in
-                            NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }.pageRow()
+                        ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
+                            NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }
+                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
                         }
                     } header: {
                         DayHeader(date: day.day, books: books, spent: spent[day.day])

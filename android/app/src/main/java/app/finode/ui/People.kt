@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -116,8 +116,8 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                     )
                 }
             }
-            items(v.rows, key = { it.id }) { p ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
+            itemsIndexed(v.rows, key = { _, x -> x.id }) { i, p ->
+                Box(Modifier.listCardPiece(i, v.rows.size)) {
                     ListRow(
                         icon = "user",
                         title = p.name,
@@ -125,6 +125,7 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                         figure = withCurrency(formatMoney(p.net, books.grouping).removePrefix("−"), books.currency),
                         figureColor = if (signOf(p.net) == Sign.IN) t.positive else t.text,
                         onClick = { open("person/${p.id}") },
+                        inCard = true,
                     )
                 }
             }
@@ -263,22 +264,23 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             }
             if (v.waiting.isNotEmpty()) {
                 item { SectionHeading("Shared with you", Modifier.padding(horizontal = 16.dp)) }
-                items(v.waiting, key = { it.id }) { p ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
+                itemsIndexed(v.waiting, key = { _, x -> x.id }) { i, p ->
+                    Box(Modifier.listCardPiece(i, v.waiting.size)) {
                         ListRow(
                             "user",
                             p.description,
                             "Your share · tap to accept",
                             withCurrency(formatMoney(p.share, books.grouping), books.currency),
                             onClick = { accepting = p.id },
+                            inCard = true,
                         )
                     }
                 }
             }
             if (v.open.isNotEmpty()) {
                 item { SectionHeading("Open", Modifier.padding(horizontal = 16.dp)) }
-                items(v.open, key = { "open-" + it.transactionId }) { o ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
+                itemsIndexed(v.open, key = { _, x -> "open-" + x.transactionId }) { i, o ->
+                    Box(Modifier.listCardPiece(i, v.open.size)) {
                         ListRow(
                             icon = null,
                             title = o.name,
@@ -291,14 +293,15 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                             figure = withCurrency(formatMoney(o.outstanding, books.grouping), books.currency),
                             figureColor = if (o.receivable) t.positive else t.text,
                             onClick = { sheet = "entry/${o.transactionId}" },
+                            inCard = true,
                         )
                     }
                 }
             }
             item { SectionHeading("Activity", Modifier.padding(horizontal = 16.dp)) }
             if (v.activity.isEmpty()) item { Text("Nothing yet with ${v.name}.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            items(v.activity, key = { it.transactionId }) { a ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
+            itemsIndexed(v.activity, key = { _, x -> x.transactionId }) { i, a ->
+                Box(Modifier.listCardPiece(i, v.activity.size)) {
                     ListRow(
                         icon = null,
                         title = a.title,
@@ -306,6 +309,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                         figure = withCurrency(formatMoney(a.amount, books.grouping), books.currency),
                         figureColor = if (a.income) t.positive else t.text,
                         onClick = { sheet = "entry/${a.transactionId}" },
+                        inCard = true,
                     )
                 }
             }

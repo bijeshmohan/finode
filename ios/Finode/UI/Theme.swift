@@ -119,10 +119,14 @@ struct ListRow: View {
     var subFigure: String? = nil
     /// The colour picked for the category the row leads with; nil: the icon's own.
     var tint: String? = nil
+    /// The icon bare, with no tile behind it: an entry in a day card (2026-12-13).
+    var bare = false
 
     var body: some View {
         HStack(spacing: 14) {
-            if let icon { IconTile(name: icon, tint: tint) }
+            if let icon {
+                if bare { IconGlyph(name: icon, tint: tint) } else { IconTile(name: icon, tint: tint) }
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(Tokens.text).lineLimit(1)
                 if let line, !line.isEmpty { Text(line).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1) }
@@ -140,10 +144,12 @@ struct ListRow: View {
     }
 }
 
-/// An entry as a row: money in is green with a +, money out has a −, a transfer has no sign.
+/// An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. In a day card it leads
+/// with the bare icon and says a second line only when the server has one (2026-12-13).
 struct EntryRowView: View {
     let row: TransactionRow
     let books: Books
+    var bare = true
     var body: some View {
         ListRow(
             icon: row.icon.flatMap { $0.isEmpty ? nil : $0 },
@@ -151,7 +157,8 @@ struct EntryRowView: View {
             line: row.line.map { $0.joint + $0.text }.joined(),
             figure: signedMoney(row.amount, books.grouping, books.currency, sign(ofKind: row.kind)),
             figureColor: row.kind == "income" ? Tokens.positive : Tokens.text,
-            tint: row.tint)
+            tint: row.tint,
+            bare: bare)
     }
 }
 
@@ -202,7 +209,7 @@ extension View {
 
     /// A row of rows grouped on one rounded card (Budgets): the card's top corners on the first, its bottom ones on the
     /// last, a hairline between that starts after the icon.
-    func cardRow(first: Bool, last: Bool) -> some View {
+    func cardRow(first: Bool, last: Bool, textInset: CGFloat = 48) -> some View {
         let r: CGFloat = 22
         return self
             .listRowBackground(
@@ -216,8 +223,20 @@ extension View {
             .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
             .listRowSeparator(.hidden, edges: .top)
             .listRowSeparatorTint(Tokens.border)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 48 }
+            .alignmentGuide(.listRowSeparatorLeading) { _ in textInset }
             .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
+    }
+
+    /// A row of a list in a card (the owner's choice, 2026-12-13: every list whose rows open something sits in one),
+    /// by its place in the list; `tiled` when the rows lead with a 40pt tile, so the hairline starts at the text.
+    func listCardRow(_ index: Int, of count: Int, tiled: Bool = true) -> some View {
+        cardRow(first: index == 0, last: index == count - 1, textInset: tiled ? 54 : 0)
+    }
+
+    /// A row of a day card (2026-12-13): the card's corners on its first and last rows, the hairline from the text,
+    /// after the bare icon.
+    func dayCardRow(first: Bool, last: Bool) -> some View {
+        cardRow(first: first, last: last, textInset: IconGlyph.width + 14)
     }
 
     /// A hero or heading in a plain list: no separator, no row background.
@@ -228,25 +247,25 @@ extension View {
     }
 }
 
-/// A day's heading over its entries in a plain list, as the web writes it: TODAY, YESTERDAY, MON, 28 SEP (the year only
-/// for another year's day), with what the day spent at the right when it had more than one entry. Used as a Section's
-/// header, so it stays pinned at the top while its day scrolls by, on the page's paper (2026-12-13).
+/// A day's heading over its card (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for another
+/// year's day), in sentence case, with what the day spent quiet at the right when it had more than one entry. Used as a
+/// Section's header, so it stays pinned at the top while its day scrolls by, on the page's paper.
 struct DayHeader: View {
     let date: String
     let books: Books
     var spent: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(friendlyDate(date, today: books.today)).font(.caption.weight(.semibold))
+            Text(friendlyDate(date, today: books.today)).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.text)
             Spacer(minLength: 12)
-            if let spent { Text("Spent \(formatMoney(spent, books.grouping))").font(.figure(12)) }
+            if let spent {
+                Text("\(withCurrency(formatMoney(spent, books.grouping), books.currency)) spent")
+                    .font(.footnote).foregroundStyle(Tokens.muted)
+            }
         }
-        .tracking(0.8)
-        .textCase(.uppercase)
-        .foregroundStyle(Tokens.muted)
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.bg)
         .listRowInsets(EdgeInsets())

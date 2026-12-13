@@ -76,6 +76,7 @@
   --tile: 44px;
   --tile-icon: 24px;
   --tile-inset: calc(var(--tile) + 1rem);
+  --glyph: 24px; /* an entry's bare icon in a day card */
   /* Category tiles: a soft tint behind the icon, the icon in the tint's deep shade (2026-12-12). */
   --tint-amber: #f7ebd3;
   --tint-amber-ink: #8a5a00;

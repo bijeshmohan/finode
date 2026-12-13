@@ -56,3 +56,35 @@
   width: var(--tile-icon);
   height: var(--tile-icon);
 }
+/* An entry's icon in a day card: no tile, the icon in its tint's deep shade, in a fixed column so names line up. */
+.glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--glyph);
+  color: var(--tint-slate-ink);
+}
+.amberInk {
+  color: var(--tint-amber-ink);
+}
+.orangeInk {
+  color: var(--tint-orange-ink);
+}
+.roseInk {
+  color: var(--tint-rose-ink);
+}
+.violetInk {
+  color: var(--tint-violet-ink);
+}
+.blueInk {
+  color: var(--tint-blue-ink);
+}
+.cyanInk {
+  color: var(--tint-cyan-ink);
+}
+.oliveInk {
+  color: var(--tint-olive-ink);
+}
+.slateInk {
+  color: var(--tint-slate-ink);
+}

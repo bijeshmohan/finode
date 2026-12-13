@@ -78,39 +78,34 @@ def text(parts: list[LinePart]) -> str:
     return "".join(p.joint + p.text for p in parts)
 
 
-def test_one_account_and_one_category_read_category_then_account_with_the_accounts_icon():
+def test_one_account_and_one_category_say_nothing_more_the_icon_shows_the_category():
     title, parts = row_line(INDEX, [spend(FOOD, "640")], [on(BANK, "640")], payee=True)
     assert title == "Eating out"
-    assert parts == [LinePart("Eating out"), LinePart("HDFC Savings", joint=" · ", icon="landmark")]
-    assert "→" not in text(parts)
+    assert parts == []
 
 
-def test_income_reads_the_same_way_round():
+def test_income_reads_the_same_way():
     _, parts = row_line(INDEX, [on(BANK, "85000")], [earn(SALARY, "85000")], payee=True)
-    assert parts == [LinePart("Salary"), LinePart("HDFC Savings", joint=" · ", icon="landmark")]
+    assert parts == []
 
 
-def test_several_accounts_name_the_one_that_paid_most_and_count_the_rest():
+def test_several_accounts_are_left_to_the_entrys_own_screen():
     _, two = row_line(INDEX, [spend(GROCERIES, "2400")], [on(CASH, "1000"), on(CARD, "1400")], payee=True)
-    assert two[1] == LinePart("HDFC Card (+1)", joint=" · ", icon="credit-card")
-    _, three = row_line(
-        INDEX, [spend(GROCERIES, "3150")], [on(CASH, "150"), on(CARD, "2000"), on(WALLET, "1000")], payee=True
-    )
-    assert text(three) == "Groceries · HDFC Card (+2)"
+    assert two == []
 
 
 def test_several_categories_name_the_largest_and_count_the_rest():
     _, two = row_line(INDEX, [spend(GROCERIES, "700"), spend(HOUSEHOLD, "2500")], [on(CARD, "3200")], payee=True)
-    assert text(two) == "Household (+1) · HDFC Card"
+    assert two == [LinePart("Household (+1)")]
     _, three = row_line(
         INDEX,
         [spend(GROCERIES, "4000"), spend(HOUSEHOLD, "2000"), spend(CARE, "800")],
         [on(BANK, "6800")],
         payee=True,
     )
-    assert text(three) == "Groceries (+2) · HDFC Savings"
+    assert text(three) == "Groceries (+2)"
     _, income = row_line(INDEX, [on(BANK, "92000")], [earn(SALARY, "85000"), earn(BONUS, "7000")], payee=True)
-    assert text(income) == "Salary (+1) · HDFC Savings"
+    assert text(income) == "Salary (+1)"
 
 
 def test_lines_on_one_category_add_up_before_the_largest_is_picked():
@@ -120,33 +115,31 @@ def test_lines_on_one_category_add_up_before_the_largest_is_picked():
         [on(CARD, "1100")],
         payee=True,
     )
-    assert text(parts) == "Household (+1) · HDFC Card"
+    assert text(parts) == "Household (+1)"
+    _, one = row_line(INDEX, [spend(HOUSEHOLD, "300"), spend(HOUSEHOLD, "500")], [on(CARD, "800")], payee=True)
+    assert one == []
 
 
 def test_a_tie_goes_to_the_name_first_in_the_alphabet():
     _, parts = row_line(INDEX, [spend(GROCERIES, "500"), spend(HOUSEHOLD, "500")], [on(CARD, "1000")], payee=True)
-    assert text(parts) == "Groceries (+1) · HDFC Card"
+    assert text(parts) == "Groceries (+1)"
 
 
 def test_a_shared_bill_says_who_with_by_name_and_icon():
     _, one = row_line(INDEX, [spend(FOOD, "600"), on(DUE_FROM_ANU, "600")], [on(BANK, "1200")], payee=True)
-    assert one == [
-        LinePart("Eating out"),
-        LinePart("HDFC Savings", joint=" · ", icon="landmark"),
-        LinePart("Anu", joint=" · with ", icon="user"),
-    ]
+    assert one == [LinePart("Anu", joint="With ", icon="user")]
     _, three = row_line(
         INDEX,
         [spend(FOOD, "2000"), on(DUE_FROM_ANU, "2000"), on(DUE_FROM_RAVI, "3000"), on(DUE_FROM_MEERA, "2000")],
         [on(CARD, "9000")],
         payee=True,
     )
-    assert text(three) == "Eating out · HDFC Card · with Ravi (+2)"
+    assert text(three) == "With Ravi (+2)"
 
 
-def test_someone_who_paid_for_you_stands_where_the_account_would():
+def test_someone_who_paid_for_you_is_named():
     _, parts = row_line(INDEX, [spend(FOOD, "800")], [on(DUE_TO_ANU, "800")], payee=True)
-    assert parts == [LinePart("Eating out"), LinePart("Anu", joint=" · ", icon="user")]
+    assert parts == [LinePart("Anu", joint="Paid by ", icon="user")]
 
 
 def test_money_between_accounts_or_people_reads_from_to():
@@ -158,21 +151,26 @@ def test_money_between_accounts_or_people_reads_from_to():
     assert text(back) == "Anu to HDFC Savings"
 
 
-def test_without_a_payee_the_title_takes_one_side_and_the_line_the_other():
+def test_without_a_payee_the_title_takes_where_the_money_went():
     title, parts = row_line(INDEX, [spend(FOOD, "10")], [on(CARD, "10")], payee=False)
-    assert (title, text(parts)) == ("Eating out", "HDFC Card")
+    assert (title, text(parts)) == ("Eating out", "")
     title, parts = row_line(INDEX, [spend(GROCERIES, "700"), spend(HOUSEHOLD, "2500")], [on(CARD, "3200")], payee=False)
-    assert (title, text(parts)) == ("Household (+1)", "HDFC Card")
+    assert (title, text(parts)) == ("Household (+1)", "")
     title, parts = row_line(INDEX, [on(CARD, "100")], [on(BANK, "100")], payee=False)
     assert (title, text(parts)) == ("HDFC Card", "HDFC Savings")
     title, parts = row_line(INDEX, [on(BANK, "50")], [earn(SALARY, "50")], payee=False)
-    assert (title, text(parts)) == ("HDFC Savings", "Salary")
+    assert (title, text(parts)) == ("HDFC Savings", "")
+    title, parts = row_line(INDEX, [on(BANK, "92")], [earn(SALARY, "85"), earn(BONUS, "7")], payee=False)
+    assert (title, text(parts)) == ("HDFC Savings", "Salary (+1)")
 
 
 def test_a_note_follows_the_line():
-    _, parts = row_line(INDEX, [spend(FOOD, "120")], [on(CASH, "120")], payee=True, note="with Anu")
-    assert text(parts) == "Eating out · Cash · with Anu"
-    assert parts[-1] == LinePart("with Anu", joint=" · ")
+    _, parts = row_line(INDEX, [spend(FOOD, "120")], [on(CASH, "120")], payee=True, note="birthday")
+    assert parts == [LinePart("birthday")]
+    _, shared = row_line(
+        INDEX, [spend(FOOD, "600"), on(DUE_FROM_ANU, "600")], [on(BANK, "1200")], payee=True, note="birthday"
+    )
+    assert text(shared) == "With Anu · birthday"
 
 
 def test_an_opening_balance_names_just_the_account():

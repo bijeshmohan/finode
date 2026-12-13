@@ -20,7 +20,7 @@ describe("TransactionList", () => {
       />,
     );
     const days = await screen.findAllByRole("heading", { level: 3 });
-    expect(days.map((d) => d.textContent)).toEqual(["TodaySpent 50.50", "Yesterday"]);
+    expect(days.map((d) => d.textContent)).toEqual(["Today50.50 spent", "Yesterday"]);
   });
 
   it("shows money in with a plus and spending with a minus", async () => {

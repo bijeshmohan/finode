@@ -1,8 +1,11 @@
 """How a row of a list names itself (services/transaction_rows.py): the same on every list of the app."""
 
-from uuid import UUID
+from datetime import date
+from decimal import Decimal
+from uuid import UUID, uuid4
 
-from finode.services.transaction_rows import AccountIndex, to_row
+from finode.schemas.account import RegisterEntry
+from finode.services.transaction_rows import AccountIndex, account_register_row, category_register_row, to_row
 from tests.books import category, leg, post_account
 from tests.svc import services
 
@@ -29,10 +32,10 @@ def test_a_row_names_itself_as_the_list_does(client, session, root_accounts):
     noted = entry(client, payee="Cafe", comment="lunch", postings=[leg(food, "debit", "5"), leg(bank, "credit", "5")])
 
     swiggy = row_of(session, paid)
-    assert (swiggy.title, swiggy.sub, swiggy.kind, swiggy.is_system) == ("Swiggy", "Food · Card", "expense", False)
+    assert (swiggy.title, swiggy.sub, swiggy.kind, swiggy.is_system) == ("Swiggy", "", "expense", False)
     unnamed = row_of(session, plain)
-    assert (unnamed.title, unnamed.sub) == ("Food", "Card")
-    assert row_of(session, noted).sub == "Food · Bank · lunch"
+    assert (unnamed.title, unnamed.sub) == ("Food", ""), "the icon shows the category, the entry the account"
+    assert row_of(session, noted).sub == "lunch"
 
     opening = next(
         t for t in client.get("/api/transactions/").json() if t["payee"] == "Opening balance" and t["comment"]
@@ -40,3 +43,45 @@ def test_a_row_names_itself_as_the_list_does(client, session, root_accounts):
     opened = row_of(session, opening["id"])
     assert opened.is_system and opened.sub == "Bank", "the system account and the stock note say nothing"
     assert not opened.recurring
+
+
+def _entry(**given):
+    base = {
+        "transaction_id": uuid4(),
+        "date": date(2026, 12, 13),
+        "payee": "Card payment",
+        "comment": None,
+        "counter_accounts": ["ICICI Card"],
+        "change": Decimal("-100"),
+        "balance": Decimal("0"),
+    }
+    return RegisterEntry(**{**base, **given})
+
+
+def test_an_account_page_row_names_only_what_its_icon_and_page_do_not():
+    """Day cards (2026-12-13): a category is the icon's to show; a move names where it went, then the note."""
+    assert account_register_row(_entry(), "Assets").sub == "To ICICI Card"
+    assert account_register_row(_entry(change=Decimal("100")), "Assets").sub == "From ICICI Card"
+    spent = _entry(payee="Swiggy", counter_accounts=["Food"], categorised=True, comment="lunch")
+    assert account_register_row(spent, "Assets").sub == "lunch"
+    assert account_register_row(_entry(payee=None), "Assets").sub == "", "the title already names the other account"
+
+
+def test_a_category_page_row_keeps_only_the_note():
+    assert category_register_row(_entry(payee="Swiggy", counter_accounts=["HDFC"]), earning=False).sub == ""
+    noted = _entry(payee="Swiggy", counter_accounts=["HDFC"], comment="lunch")
+    assert category_register_row(noted, earning=False).sub == "lunch"
+
+
+def test_an_opening_balance_on_its_account_says_no_route():
+    opening = _entry(payee="Opening balance", counter_accounts=["Opening Balances"], change=Decimal("100"))
+    assert account_register_row(opening, "Assets").sub == ""
+
+
+def test_the_account_page_reads_the_category_from_the_icon(client, session, root_accounts):
+    bank = post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"]}).json()
+    food = category(client, "Food")
+    entry(client, payee="Swiggy", postings=[leg(food, "debit", "30"), leg(bank, "credit", "30")])
+    page = services(session).accounts.register_page(UUID(bank["id"]), date(2999, 1, 1))
+    assert page is not None
+    assert [account_register_row(e, "Assets").sub for e in page.entries if e.payee == "Swiggy"] == [""]

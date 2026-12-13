@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import app.finode.api.CategoryRowRead
@@ -179,9 +179,10 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
             if (v.rows.isEmpty()) {
                 item { Text("No budget yet this month.", color = t.muted, modifier = Modifier.padding(16.dp)) }
             }
-            items(v.rows, key = { it.categoryId }) { row ->
+            itemsIndexed(v.rows, key = { _, x -> x.categoryId }) { i, row ->
                 Column(
-                    Modifier.clickable { open("category/${row.categoryId}") }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.listCardPiece(i, v.rows.size).clickable { open("category/${row.categoryId}") }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -295,8 +296,8 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
             }
             if (v.pinned.isNotEmpty()) {
                 item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
-                items(v.pinned, key = { "p-" + it.id }) { card ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
+                itemsIndexed(v.pinned, key = { _, x -> "p-" + x.id }) { i, card ->
+                    Box(Modifier.listCardPiece(i, v.pinned.size)) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
             }
             v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->
@@ -311,8 +312,9 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                         )
                     }
                 }
-                items(kind.cards.filter { showClosed || !it.closed }, key = { it.id }) { card ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { AccountRow(card, books) { open("account/${card.id}") } }
+                val cards = kind.cards.filter { showClosed || !it.closed }
+                itemsIndexed(cards, key = { _, x -> x.id }) { i, card ->
+                    Box(Modifier.listCardPiece(i, cards.size)) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
             }
             if (v.hasClosed) {
@@ -363,6 +365,7 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
         line = note,
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
         onClick = onClick,
+        inCard = true,
     )
 }
 
@@ -390,8 +393,10 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             val t = LocalTokens.current
             PageList(Modifier) {
                 if (v.rows.isEmpty()) item { Text("None yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-                items(v.rows, key = { it.id }) { c ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint) }
+                itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
+                    Box(Modifier.listCardPiece(i, v.rows.size)) {
+                        ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
+                    }
                 }
             }
         }
