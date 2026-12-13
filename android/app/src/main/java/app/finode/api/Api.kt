@@ -10,6 +10,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -401,7 +402,10 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         get("/api/views/category-form", CategoryFormView.serializer(), mapOf("category_id" to categoryId, "root" to root))
 
     suspend fun updateCategory(id: String, change: CategoryUpdate) {
-        patch("/api/categories/$id", json.encodeToString(CategoryUpdate.serializer(), change))
+        // Nulls are left out of what is sent, but a colour going back to the icon's own is sent as null.
+        val body = json.encodeToJsonElement(CategoryUpdate.serializer(), change).jsonObject.toMutableMap()
+        if (change.sendsTint) body["tint"] = change.tint?.let { JsonPrimitive(it) } ?: JsonNull
+        patch("/api/categories/$id", JsonObject(body).toString())
     }
 
     /** Removes an unused category for good, or closes one with history: the answer says which. */

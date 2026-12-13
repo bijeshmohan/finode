@@ -51,6 +51,7 @@ class CategoryService:
             name=category.name,
             kind="spending" if category.kind == "spending" else "earning",
             icon=category.icon,
+            tint=category.tint,
             details=category.details,
             closed_on=category.closed_on,
             system_key=category.system_key,
@@ -96,13 +97,15 @@ class CategoryService:
         ensure_room(len(self.cr.list()), settings.max_categories, "categories")
         self._check_name_free(data.name, data.kind)
         made = self.cr.add(
-            BudgetCategory(user_id=self.uid, name=data.name, details=data.details, kind=data.kind, icon=data.icon)
+            BudgetCategory(
+                user_id=self.uid, name=data.name, details=data.details, kind=data.kind, icon=data.icon, tint=data.tint
+            )
         )
         self.db.commit()
         return self._read(made.id)
 
     def update(self, category_id: UUID, data: CategoryUpdate) -> CategoryRead:
-        """Rename it, change its note or its icon. The built-in Uncategorised keeps its icon."""
+        """Rename it, change its note, its icon or its colour. The built-in Uncategorised keeps its icon and colour."""
         category = self._get(category_id)
         if data.icon is not None and data.icon != category.icon:
             if category.system_key is not None:
@@ -114,6 +117,10 @@ class CategoryService:
         category.name = name
         if "details" in data.model_fields_set:
             category.details = data.details
+        if "tint" in data.model_fields_set and data.tint != category.tint:
+            if category.system_key is not None:
+                raise ValueError("the built-in Uncategorised keeps its colour")
+            category.tint = data.tint
         self.cr.save(category)
         self.db.commit()
         return self._read(category_id)

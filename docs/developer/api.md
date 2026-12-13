@@ -67,10 +67,10 @@ A category is what money was for (Groceries, EMI, Salary), apart from the accoun
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/categories/` | Your categories with their name, kind and `icon`. `kind` narrows to `spending` or `earning`; `include_closed` adds closed ones. |
-| `POST` | `/categories/` | Make a category with its `icon` (required: a name from `finode/category_icons.py`; unknown names and the system marks are a 422). Names are unique per kind, capitals aside. |
+| `GET` | `/categories/` | Your categories with their name, kind, `icon` and `tint` (the colour picked for it, one of `amber orange rose violet blue cyan olive slate`; null: its icon's own). `kind` narrows to `spending` or `earning`; `include_closed` adds closed ones. |
+| `POST` | `/categories/` | Make a category with its `icon` (required: a name from `finode/category_icons.py`; unknown names and the system marks are a 422) and, if wanted, a `tint` (`category_icons.TINTS`; anything else is a 422). Names are unique per kind, capitals aside. |
 | `GET` | `/categories/{category_id}` | One category. |
-| `PATCH` | `/categories/{category_id}` | Rename it, or change its note or its `icon` (the built-in Uncategorised keeps its own). |
+| `PATCH` | `/categories/{category_id}` | Rename it, or change its note, its `icon` or its `tint` (`null` goes back to the icon's own colour; left out keeps it). The built-in Uncategorised keeps its icon and colour. Every view row led by a category carries its `tint` beside `icon`. |
 | `POST` | `/categories/{category_id}/close` | Close it: history stays, nothing more can be labelled with it. |
 | `POST` | `/categories/{category_id}/reopen` | Reopen it. |
 | `POST` | `/categories/{category_id}/delete` | Remove an unused category for good. One with history is closed instead; the answer's `outcome` says `deleted` or `closed`. |

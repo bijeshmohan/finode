@@ -161,7 +161,7 @@ fun BudgetsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        IconTile(row.icon.ifEmpty { "circle-dashed" }, 36.dp)
+                        IconTile(row.icon.ifEmpty { "circle-dashed" }, 36.dp, tint = row.tint)
                         Text(
                             row.name,
                             color = t.text,
@@ -367,7 +367,7 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             PageList(Modifier) {
                 if (v.rows.isEmpty()) item { Text("None yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
                 items(v.rows, key = { it.id }) { c ->
-                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }) }
+                    Box(Modifier.padding(horizontal = 16.dp)) { ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint) }
                 }
             }
         }
@@ -388,7 +388,7 @@ private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: 
     }
     ActionSheet(c.name, onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (c.icon.isNotEmpty()) IconTile(c.icon)
+            if (c.icon.isNotEmpty()) IconTile(c.icon, tint = c.tint)
             Text(if (tab == "income") "Earning" else "Spending", color = t.muted, fontSize = 14.sp)
         }
         c.details?.let { Text(it, color = t.text, fontSize = 15.sp) }

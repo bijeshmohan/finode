@@ -180,6 +180,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                             line = shortDate(u.date, books.today) + " · " + lineText(u.line),
                             figure = signedMoney(u.amount, books.grouping, books.currency, signOfKind(u.kind)),
                             onClick = { open("entry/${u.id}") },
+                            tint = u.tint,
                         )
                     }
                 }

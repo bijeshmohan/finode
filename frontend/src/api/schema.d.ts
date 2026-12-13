@@ -3404,6 +3404,8 @@ export interface components {
             name: string;
             /** Overspent Last Month */
             overspent_last_month: string;
+            /** Tint */
+            tint?: string | null;
         };
         /**
          * BudgetMove
@@ -3502,6 +3504,8 @@ export interface components {
             overspent_last_month: string;
             /** Percent */
             percent: number;
+            /** Tint */
+            tint?: string | null;
         };
         /**
          * BudgetSum
@@ -3684,6 +3688,8 @@ export interface components {
             kind: "spending" | "earning";
             /** Name */
             name: string;
+            /** Tint */
+            tint?: string | null;
         };
         /** CategoryDeleteResult */
         CategoryDeleteResult: {
@@ -3714,6 +3720,13 @@ export interface components {
             kind: "spending" | "earning";
             /** Name */
             name: string;
+            /** Tint */
+            tint?: string | null;
+            /**
+             * Tints
+             * @default []
+             */
+            tints: string[];
         };
         /**
          * CategoryMergeResult
@@ -3759,6 +3772,8 @@ export interface components {
             name: string;
             /** System Key */
             system_key?: string | null;
+            /** Tint */
+            tint?: string | null;
         };
         /**
          * CategoryRowRead
@@ -3779,6 +3794,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Tint */
+            tint?: string | null;
         };
         /** CategoryUpdate */
         CategoryUpdate: {
@@ -3788,6 +3805,8 @@ export interface components {
             icon?: string | null;
             /** Name */
             name?: string | null;
+            /** Tint */
+            tint?: string | null;
         };
         /**
          * CategoryView
@@ -3825,6 +3844,8 @@ export interface components {
             name: string;
             /** New Transaction Url */
             new_transaction_url: string | null;
+            /** Tint */
+            tint?: string | null;
             /** Total */
             total: string;
         };
@@ -3879,6 +3900,8 @@ export interface components {
             line: components["schemas"]["LinePartRead"][];
             /** Recurring Id */
             recurring_id: string | null;
+            /** Tint */
+            tint?: string | null;
             /** Title */
             title: string;
             /** Transaction Id */
@@ -5376,6 +5399,8 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /** Tint */
+            tint?: string | null;
         };
         /** PostingCreate */
         "PostingCreate-Input": {
@@ -5881,6 +5906,8 @@ export interface components {
             /** Posted On */
             posted_on?: string | null;
             related?: components["schemas"]["RelatedRef"] | null;
+            /** Tint */
+            tint?: string | null;
             /**
              * Transaction Id
              * Format: uuid
@@ -5915,6 +5942,8 @@ export interface components {
             related: components["schemas"]["RelatedRef"] | null;
             /** Sub */
             sub: string;
+            /** Tint */
+            tint?: string | null;
             /** Title */
             title: string;
         };
@@ -6049,6 +6078,8 @@ export interface components {
             /** Recurring */
             recurring: boolean;
             related: components["schemas"]["RelatedRef"] | null;
+            /** Tint */
+            tint?: string | null;
             /** Title */
             title: string;
         };
@@ -6967,6 +6998,8 @@ export interface components {
             kind: "expense" | "income" | "transfer";
             /** Line */
             line: components["schemas"]["LinePartRead"][];
+            /** Tint */
+            tint?: string | null;
             /** Title */
             title: string;
         };

@@ -98,6 +98,8 @@ data class TransactionRow(
     val kind: String,
     val line: List<LinePart> = emptyList(),
     val icon: String = "",
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
 )
 
 @Serializable
@@ -271,6 +273,8 @@ data class BudgetRowRead(
     @SerialName("category_id") val categoryId: String,
     val name: String,
     val icon: String = "",
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
     val assigned: String,
     val activity: String,
     val available: String,
@@ -350,6 +354,8 @@ data class CategoryRowRead(
     val id: String,
     val name: String,
     val icon: String = "",
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
     val details: String? = null,
     @SerialName("built_in") val builtIn: Boolean = false,
 )
@@ -368,6 +374,8 @@ data class RegisterRow(
     val inflow: Boolean = false,
     val outflow: Boolean = false,
     val icon: String? = null,
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
 )
 
 @Serializable
@@ -432,6 +440,8 @@ data class UpcomingRow(
     val amount: String,
     val kind: String,
     val icon: String = "",
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
 )
 
 @Serializable
@@ -479,6 +489,8 @@ data class CategoryView(
     @SerialName("can_delete") val canDelete: Boolean = false,
     val name: String,
     val icon: String = "",
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
     val kind: String,
     val month: String,
     @SerialName("is_current") val isCurrent: Boolean = true,
@@ -687,6 +699,8 @@ data class ComingRow(
     val amount: String,
     val kind: String,
     val icon: String = "",
+    /** The colour picked for its category; null: the icon's own (2026-12-13). */
+    val tint: String? = null,
     val line: List<LinePart> = emptyList(),
     @SerialName("transaction_id") val transactionId: String? = null,
 )
@@ -788,10 +802,20 @@ data class CategoryFormView(
     val details: String? = null,
     val icon: String? = null,
     @SerialName("icon_fixed") val iconFixed: Boolean = false,
+    /** The colour picked (null: the icon's own) and the eight the form offers (2026-12-13). */
+    val tint: String? = null,
+    val tints: List<String> = listOf("amber", "orange", "rose", "violet", "blue", "cyan", "olive", "slate"),
 )
 
 @Serializable
-data class CategoryUpdate(val name: String? = null, val details: String? = null, val icon: String? = null)
+data class CategoryUpdate(
+    val name: String? = null,
+    val details: String? = null,
+    val icon: String? = null,
+    /** Sent when [sendsTint], as null too (Api.updateCategory): null goes back to the icon's own colour. */
+    val tint: String? = null,
+    @kotlinx.serialization.Transient val sendsTint: Boolean = false,
+)
 
 @Serializable
 data class CategoryDeleted(val outcome: String)
@@ -808,7 +832,13 @@ data class NewAccount(
 
 /** `kind` is `spending` or `earning`; `icon` one of the category icons. */
 @Serializable
-data class NewCategory(val name: String, val kind: String, val icon: String, val details: String? = null)
+data class NewCategory(
+    val name: String,
+    val kind: String,
+    val icon: String,
+    val tint: String? = null,
+    val details: String? = null,
+)
 
 @Serializable
 data class ProposalFormView(val proposal: Proposal, val categories: List<PickGroup> = emptyList(), val accounts: List<PickGroup> = emptyList())

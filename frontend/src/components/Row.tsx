@@ -19,13 +19,15 @@ interface RowProps {
   onClick?: () => void;
   /** The icon the row leads with (a category's, or the server's mark for the entry), quiet, before the name. */
   icon?: string | undefined;
+  /** The colour picked for the category the row leads with; none: the icon's own. */
+  tint?: string | null | undefined;
 }
 
-export function Row({ title, detail, figure, figureTone = "plain", to, onClick, icon }: RowProps) {
+export function Row({ title, detail, figure, figureTone = "plain", to, onClick, icon, tint }: RowProps) {
   const toneClass = figureTone === "plain" ? "" : styles[figureTone];
   const content = (
     <>
-      {icon !== undefined && <CategoryIconTile name={icon} />}
+      {icon !== undefined && <CategoryIconTile name={icon} tint={tint} />}
       <span className={styles.main}>
         <span className={styles.title}>{title}</span>
         {detail !== undefined && <span className={styles.sub}>{detail}</span>}

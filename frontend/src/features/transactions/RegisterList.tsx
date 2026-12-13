@@ -36,6 +36,7 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
               <li key={row.id}>
                 <Row
                   icon={row.icon ?? undefined}
+                  tint={row.tint}
                   title={
                     <span className={row.related ? listStyles.titleWithPill : undefined}>
                       <span className={listStyles.titleText}>{row.title}</span>

@@ -21,7 +21,7 @@ export function CategorySheet({ row, tab, onClose }: { row: Row; tab: "expense" 
   return (
     <Sheet open onClose={onClose} title={row.name} showTitle={false}>
       <div className={styles.head}>
-        <CategoryIconTile name={row.icon} />
+        <CategoryIconTile name={row.icon} tint={row.tint} />
         <h2>{row.name}</h2>
       </div>
       <dl className={styles.facts}>

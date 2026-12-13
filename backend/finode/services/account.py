@@ -50,7 +50,7 @@ from .account_types import (
     type_key,
     type_order,
 )
-from .row_icon import row_icon
+from .row_icon import row_icon, row_tint
 from .simple import label_simple
 
 # How many entries an account's page shows before "Load more" (a day is never split, so a chunk can run a little over).
@@ -681,28 +681,35 @@ class AccountService:
                     balance=balance,
                     related=related.get(transaction.related_id) if transaction.related_id else None,
                     posted_on=next((p.posted_on for p in own if p.posted_on), None),
-                    icon=icon_of(postings_of.get(transaction.id, [])),
+                    icon=(mark := icon_of(postings_of.get(transaction.id, [])))[0],
+                    tint=mark[1],
                 )
             )
         return entries
 
     def _icon_of(
         self, all_accounts: builtins.list[Account], accounts_by_id: dict[UUID, Account]
-    ) -> Callable[[Sequence[Posting]], str]:
-        """What an entry's row leads with (services/row_icon.py), from what is already loaded: no query per row."""
+    ) -> Callable[[Sequence[Posting]], tuple[str, str | None]]:
+        """What an entry's row leads with (services/row_icon.py): its icon and the colour picked for its category, from
+        what is already loaded: no query per row."""
         roots = {a.id: self._get_root_name(a, accounts_by_id) for a in all_accounts}
-        icons = {c.id: c.icon for c in CategoryRepository(self.ar.db, self.ar.uid).list()}
+        categories = CategoryRepository(self.ar.db, self.ar.uid).list()
+        icons = {c.id: c.icon for c in categories}
+        tints = {c.id: c.tint for c in categories if c.tint}
         contacts = self.ar.contact_account_ids()
         opening = next((a.id for a in all_accounts if self.is_opening_balances(a, all_accounts)), None)
         types = {a.id: icon for a in all_accounts if (icon := type_icon(a))}
-        return lambda postings: row_icon(
-            postings,
-            [p.account_id for p in postings if p.side == PostingSide.DEBIT],
-            roots,
-            icons,
-            contacts,
-            opening,
-            types,
+        return lambda postings: (
+            row_icon(
+                postings,
+                [p.account_id for p in postings if p.side == PostingSide.DEBIT],
+                roots,
+                icons,
+                contacts,
+                opening,
+                types,
+            ),
+            row_tint(postings, roots, tints),
         )
 
     def _counter_name(self, posting: Posting | PostingBase, accounts_by_id: dict[UUID, Account]) -> str:
@@ -1051,7 +1058,8 @@ class AccountService:
                 accounts=list(dict.fromkeys(accounts_by_id[p.account_id].name for p in own))
                 if len(target_ids) > 1
                 else [],
-                icon=icon_of(postings_of.get(transaction_id, [])),
+                icon=(mark := icon_of(postings_of.get(transaction_id, [])))[0],
+                tint=mark[1],
             )
 
         return RegisterPage(

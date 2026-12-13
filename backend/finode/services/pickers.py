@@ -23,6 +23,8 @@ class PickOption:
     balance: Decimal | None = None
     # A category's icon, or an account's type's (none for an untyped account).
     icon: str | None = None
+    # The colour picked for a category; None: its icon's own.
+    tint: str | None = None
 
 
 PickGroups = list[tuple[str, list[PickOption]]]
@@ -68,7 +70,9 @@ def category_groups(categories: list[CategoryRead], keep: Collection[UUID] = fro
     found: PickGroups = []
     for root, kind in (("Income", "earning"), ("Expenses", "spending")):
         mine = [c for c in categories if c.kind == kind and (c.closed_on is None or c.id in keep)]
-        options = [PickOption(c.id, c.name, icon=c.icon) for c in sorted(mine, key=lambda c: c.name.lower())]
+        options = [
+            PickOption(c.id, c.name, icon=c.icon, tint=c.tint) for c in sorted(mine, key=lambda c: c.name.lower())
+        ]
         if options:
             found.append((root, options))
     return found

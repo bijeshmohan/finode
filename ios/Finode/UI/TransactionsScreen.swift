@@ -128,7 +128,8 @@ struct TransactionsScreen: View {
                             NavigationLink(value: Page.entry(u.id)) {
                                 ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
                                         line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
-                                        figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)))
+                                        figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
+                                    tint: u.tint)
                             }
                         }
                     }

@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from ..category_icons import CHOOSABLE as CHOOSABLE_ICONS
 from ..category_icons import DEFAULT as DEFAULT_ICON
+from ..category_icons import TINTS
 from ..category_icons import UNCATEGORISED as UNCATEGORISED_ICON
 from ..config import settings
 from ..currencies import find as find_currency
@@ -158,6 +159,7 @@ class BackupService:
                     closed_on=c.closed_on,
                     system_key=c.system_key,
                     icon=c.icon,
+                    tint=c.tint,
                 )
                 for c in sorted(self.cr.list(), key=lambda c: (c.kind, c.name.lower()))
             ],
@@ -890,6 +892,7 @@ class BackupService:
                         system_key=c.system_key,
                         closed_on=c.closed_on,
                         icon=UNCATEGORISED_ICON if c.system_key else c.icon or DEFAULT_ICON,
+                        tint=None if c.system_key or c.tint not in TINTS else c.tint,
                     )
                 )
                 cats[c.id] = made_category.id

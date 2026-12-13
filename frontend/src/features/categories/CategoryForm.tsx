@@ -1,10 +1,11 @@
-// Adding or editing a category: its name, its icon and a note. An edit sends only what changed. Opened with `back` (the
+// Adding or editing a category: its name, its icon, its colour and a note. An edit sends only what changed. Opened with `back` (the
 // Categories page's sheet and +, a category's page) it goes back there; otherwise to Categories.
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useToast } from "../../app/toast";
+import { ColourPicker } from "../../components/ColourPicker";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { IconPicker } from "../../components/IconPicker";
@@ -33,6 +34,7 @@ function FormBody({
   const [name, setName] = useState(view.name);
   const [note, setNote] = useState(view.details ?? "");
   const [icon, setIcon] = useState<string | null>(view.icon ?? null);
+  const [tint, setTint] = useState<string | null>(view.tint ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const tab = view.kind === "earning" ? "income" : "expense";
   const back = from ? safeNext(from) : `/categories?tab=${tab}`;
@@ -50,7 +52,7 @@ function FormBody({
         return;
       }
       add.mutate(
-        { name: name.trim(), kind: view.kind, icon, details },
+        { name: name.trim(), kind: view.kind, icon, tint, details },
         {
           onSuccess: () => {
             toast("Category added");
@@ -65,6 +67,7 @@ function FormBody({
     if (name.trim() !== view.name) changes.name = name.trim();
     if (details !== view.details) changes.details = details;
     if (icon && icon !== view.icon && !view.icon_fixed) changes.icon = icon;
+    if (tint !== (view.tint ?? null) && !view.icon_fixed) changes.tint = tint;
     if (!categoryId || Object.keys(changes).length === 0) {
       void navigate(back);
       return;
@@ -120,6 +123,7 @@ function FormBody({
             }}
           />
         )}
+        {!view.icon_fixed && <ColourPicker tints={view.tints} value={tint} icon={icon} onChange={setTint} />}
         <details className={form.note} open={view.details ? true : undefined}>
           <summary>{view.details ? "Note" : "+ Add a note"}</summary>
           <label>

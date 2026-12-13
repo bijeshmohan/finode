@@ -137,13 +137,14 @@ fun Pill(text: String) {
     )
 }
 
-/** An icon in its tile: one round shape everywhere, filled with the icon's soft tint and the icon in the tint's deep
- * shade (the owner's choice, 2026-12-12; the same tints as the web and iOS). */
+/** An icon in its tile: a circle (Android's own shape for a list's leading icon; the iPhone draws its rounded square,
+ * 2026-12-13) filled with a soft tint and the icon in the tint's deep shade. The tint is the one picked for the
+ * category ([tint]), else the icon's own (the same tints as the web and iOS). */
 @Composable
-fun IconTile(name: String, size: Dp = 40.dp) {
+fun IconTile(name: String, size: Dp = 40.dp, tint: String? = null) {
     val t = LocalTokens.current
     IconBook.load(LocalContext.current)
-    val (ground, ink) = t.tints[IconBook.tint(name)] ?: t.tints.getValue("slate")
+    val (ground, ink) = t.tints[tint ?: IconBook.tint(name)] ?: t.tints.getValue("slate")
     Box(Modifier.size(size).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
         FinIcon(name, size = size / 2, tint = ink)
     }
@@ -159,6 +160,7 @@ fun ListRow(
     figureColor: Color = LocalTokens.current.text,
     subFigure: String? = null,
     onClick: (() -> Unit)? = null,
+    tint: String? = null,
 ) {
     val t = LocalTokens.current
     Row(
@@ -170,7 +172,7 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) IconTile(icon)
+        if (icon != null) IconTile(icon, tint = tint)
         Column(Modifier.weight(1f)) {
             Text(title, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!line.isNullOrEmpty()) {
@@ -198,6 +200,7 @@ fun EntryRowView(row: TransactionRow, books: Books, onClick: (() -> Unit)? = nul
         figure = signedMoney(row.amount, books.grouping, books.currency, signOfKind(row.kind)),
         figureColor = if (row.kind == "income") t.positive else t.text,
         onClick = onClick,
+        tint = row.tint,
     )
 }
 

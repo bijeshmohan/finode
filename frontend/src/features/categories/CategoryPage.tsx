@@ -174,7 +174,7 @@ export function CategoryPage() {
       </div>
       <header className={look.accountHero}>
         <div className={`${look.title} ${look.withTile}`}>
-          <CategoryIconTile name={view.icon} />
+          <CategoryIconTile name={view.icon} tint={view.tint} />
           <div className={look.names}>
             <div className={look.nameRow}>
               <h1>

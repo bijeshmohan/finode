@@ -331,7 +331,7 @@ struct NewCategorySheet: View {
     var body: some View { CategoryFormSheet(api: api, tab: tab, done: done) }
 }
 
-/// The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note.
+/// The category form: a name, one of finode's icons and a colour (the built-in Uncategorised keeps its own) and a note.
 struct CategoryFormSheet: View {
     let api: Api
     let tab: String
@@ -356,6 +356,7 @@ private struct CategoryFields: View {
     @State private var name: String
     @State private var details: String
     @State private var icon: String?
+    @State private var tint: String?
 
     init(api: Api, form: CategoryFormView, tab: String, categoryId: String?, done: @escaping () -> Void) {
         self.api = api
@@ -366,6 +367,7 @@ private struct CategoryFields: View {
         _name = State(initialValue: form.name)
         _details = State(initialValue: form.details ?? "")
         _icon = State(initialValue: form.icon)
+        _tint = State(initialValue: form.tint)
     }
 
     var body: some View {
@@ -378,10 +380,11 @@ private struct CategoryFields: View {
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             let note = details.trimmingCharacters(in: .whitespacesAndNewlines)
             if let categoryId {
-                try await api.updateCategory(categoryId, CategoryUpdate(name: trimmed, details: note, icon: form.iconFixed ? nil : icon))
+                try await api.updateCategory(categoryId, CategoryUpdate(name: trimmed, details: note, icon: form.iconFixed ? nil : icon,
+                                                                        tint: tint, sendsTint: !form.iconFixed && tint != form.tint))
             } else if let icon {
                 try await api.newCategory(NewCategory(name: trimmed, kind: tab == "income" ? "earning" : "spending", icon: icon,
-                                                      details: note.isEmpty ? nil : note))
+                                                      tint: tint, details: note.isEmpty ? nil : note))
             }
         }, done: done) {
             Section {
@@ -389,6 +392,32 @@ private struct CategoryFields: View {
                 TextField("Note", text: $details, axis: .vertical)
             }
             if !form.iconFixed {
+                // The colour (2026-12-13, the owner's choice): the chosen icon in each tint, after Automatic (its own).
+                Section("Colour") {
+                    let drawn = icon ?? "tag"
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
+                        ForEach([String?.none] + (form.tints ?? Tokens.tintNames).map { Optional($0) }, id: \.self) { each in
+                            let on = each == tint
+                            Button { tint = each } label: {
+                                IconTile(name: drawn, size: 40, tint: each)
+                                    .padding(3)
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(on ? Tokens.text : .clear, lineWidth: 2))
+                                    .overlay(alignment: .bottom) {
+                                        if each == nil {
+                                            Text("Auto").font(.caption2.weight(.semibold)).foregroundStyle(Tokens.muted)
+                                                .padding(.horizontal, 4).background(Tokens.surface, in: Capsule())
+                                                .offset(y: 6)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(each.map { $0.capitalized } ?? "Automatic")
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
                 ForEach(IconBook.groups, id: \.name) { group in
                     Section(group.name) {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import ValidationError
 
 from ..auth.identity import require_authenticated_user
+from ..category_icons import TINTS
 from ..clock import local_now, local_today
 from ..dependencies import (
     Accounts,
@@ -173,6 +174,7 @@ def row_read(row: TransactionRow) -> RowRead:
         related=row.related,
         recurring=row.recurring,
         icon=row.icon,
+        tint=row.tint,
     )
 
 
@@ -228,6 +230,7 @@ def transactions_view(
                 income=u.income,
                 kind=u.kind,
                 icon=u.icon,
+                tint=u.tint,
             )
             for u in found.upcoming
         ],
@@ -432,7 +435,8 @@ def _pick_groups(groups: Iterable[tuple[str, list]]) -> list[PickGroupRead]:
         PickGroupRead(
             title=title,
             options=[
-                PickOptionRead(id=o.id, label=o.label, budget=o.budget, balance=o.balance, icon=o.icon) for o in options
+                PickOptionRead(id=o.id, label=o.label, budget=o.budget, balance=o.balance, icon=o.icon, tint=o.tint)
+                for o in options
             ],
         )
         for title, options in groups
@@ -587,6 +591,7 @@ def account_view(
                 income=u.income,
                 kind=u.kind,
                 icon=u.icon,
+                tint=u.tint,
             )
             for u in page.upcoming
         ],
@@ -608,7 +613,14 @@ def categories_view(categories: Categories, tab: str = "expense"):
     return CategoriesView(
         tab="income" if shown == "income" else "expense",
         rows=[
-            CategoryRowRead(id=c.id, name=c.name, icon=c.icon, details=c.details, built_in=c.system_key is not None)
+            CategoryRowRead(
+                id=c.id,
+                name=c.name,
+                icon=c.icon,
+                tint=c.tint,
+                details=c.details,
+                built_in=c.system_key is not None,
+            )
             for c in categories_page(categories, TABS[shown])
         ],
     )
@@ -643,6 +655,7 @@ def category_view(category_id: UUID, categories: Categories, budget: Budget, mon
         id=category.id,
         name=category.name,
         icon=category.icon,
+        tint=category.tint,
         details=category.details,
         kind=category.kind,
         built_in=category.system_key is not None,
@@ -701,6 +714,8 @@ def category_form_view(categories: Categories, category_id: UUID | None = None, 
         details=current.details if current else None,
         icon=current.icon if current else None,
         icon_fixed=current is not None and current.system_key is not None,
+        tint=current.tint if current else None,
+        tints=list(TINTS),
     )
 
 
@@ -720,6 +735,7 @@ def _budget_row(row: budget_view.Row) -> BudgetRowRead:
         percent=r.percent,
         over=r.over,
         icon=line.icon,
+        tint=line.tint,
     )
 
 
@@ -815,6 +831,7 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
                         recurring_id=r.item.recurring_id,
                         transaction_id=r.item.transaction_id,
                         icon=r.icon,
+                        tint=r.tint,
                     )
                     for r in d.rows
                 ],

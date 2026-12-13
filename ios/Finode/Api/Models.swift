@@ -78,6 +78,8 @@ struct TransactionRow: Decodable, Identifiable {
     let kind: String
     let line: [LinePart]
     let icon: String?
+    /// The colour picked for its category; nil: the icon's own (2026-12-13).
+    let tint: String?
 }
 
 struct TransactionsView: Decodable {
@@ -245,6 +247,8 @@ struct BudgetRowRead: Decodable, Identifiable {
     let categoryId: String
     let name: String
     let icon: String
+    /// The colour picked for its category; nil: the icon's own (2026-12-13).
+    let tint: String?
     let activity: String
     let available: String
     let of: String?
@@ -325,6 +329,8 @@ struct CategoryRowRead: Decodable, Identifiable {
     let id: String
     let name: String
     let icon: String
+    /// The colour picked for its category; nil: the icon's own (2026-12-13).
+    let tint: String?
     let details: String?
     let builtIn: Bool
 }
@@ -344,6 +350,8 @@ struct RegisterRow: Decodable, Identifiable {
     let inflow: Bool
     let outflow: Bool
     let icon: String?
+    /// The colour picked for its category; nil: the icon's own (2026-12-13).
+    let tint: String?
 }
 
 struct CardBill: Decodable {
@@ -401,6 +409,8 @@ struct UpcomingRow: Decodable, Identifiable {
     let amount: String
     let kind: String
     let icon: String
+    /// The colour picked for its category; nil: the icon's own (2026-12-13).
+    let tint: String?
 }
 
 struct AccountView: Decodable {
@@ -646,6 +656,8 @@ struct ComingRow: Decodable {
     let amount: String
     let kind: String
     let icon: String
+    /// The colour picked for its category; nil: the icon's own (2026-12-13).
+    let tint: String?
     let line: [LinePart]
     let transactionId: String?
 }
@@ -747,12 +759,28 @@ struct CategoryFormView: Decodable {
     let details: String?
     let icon: String?
     let iconFixed: Bool
+    /// The colour picked (nil: the icon's own) and the eight the form offers (2026-12-13).
+    let tint: String?
+    let tints: [String]?
 }
 
 struct CategoryUpdate: Encodable {
     var name: String? = nil
     var details: String? = nil
     var icon: String? = nil
+    /// Sent when `sendsTint`, as null too: null goes back to the icon's own colour; left out keeps the colour.
+    var tint: String? = nil
+    var sendsTint = false
+
+    private enum CodingKeys: String, CodingKey { case name, details, icon, tint }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(name, forKey: .name)
+        try c.encodeIfPresent(details, forKey: .details)
+        try c.encodeIfPresent(icon, forKey: .icon)
+        if sendsTint { try c.encode(tint, forKey: .tint) }
+    }
 }
 
 struct CategoryDeleted: Decodable { let outcome: String }
@@ -771,6 +799,7 @@ struct NewCategory: Encodable {
     let name: String
     let kind: String
     let icon: String
+    var tint: String? = nil
     var details: String? = nil
 }
 

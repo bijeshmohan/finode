@@ -46,6 +46,8 @@ class RowRead(BaseModel):
     recurring: bool
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
+    # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
+    tint: str | None = None
 
 
 class DayTotal(BaseModel):
@@ -76,6 +78,8 @@ class UpcomingRead(BaseModel):
     kind: Kind
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
+    # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
+    tint: str | None = None
 
 
 class AppliedFilter(BaseModel):
@@ -202,6 +206,8 @@ class PickOptionRead(BaseModel):
     balance: Decimal | None
     # A category's icon; none for an account.
     icon: str | None = None
+    # The colour the person picked for the category; null: its icon's own (category-icons.json).
+    tint: str | None = None
 
 
 class PickGroupRead(BaseModel):
@@ -334,6 +340,8 @@ class RegisterRowRead(BaseModel):
     balance: Decimal | None
     # The icon the row leads with; none on a category's page (its header shows it once).
     icon: str | None = None
+    # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
+    tint: str | None = None
 
 
 class AccountView(BaseModel):
@@ -382,6 +390,8 @@ class CategoryRowRead(BaseModel):
     id: UUID
     name: str
     icon: str
+    # The colour the person picked for the category; null: its icon's own (category-icons.json).
+    tint: str | None = None
     details: str | None
     built_in: bool
 
@@ -415,6 +425,8 @@ class CategoryView(BaseModel):
     id: UUID
     name: str
     icon: str
+    # The colour the person picked for the category; null: its icon's own (category-icons.json).
+    tint: str | None = None
     details: str | None
     kind: Literal["spending", "earning"]
     built_in: bool
@@ -462,6 +474,9 @@ class CategoryFormView(BaseModel):
     icon: str | None = None
     # The built-in Uncategorised keeps its icon: the form offers no choice.
     icon_fixed: bool = False
+    # The colour picked, or null: its icon's own. The form offers these (category_icons.TINTS), "Icon's colour" first.
+    tint: str | None = None
+    tints: list[str] = []
 
 
 class BudgetRowRead(BaseModel):
@@ -480,6 +495,8 @@ class BudgetRowRead(BaseModel):
     percent: int
     over: bool
     icon: str
+    # The colour the person picked for the category; null: its icon's own (category-icons.json).
+    tint: str | None = None
 
 
 class BudgetSum(BaseModel):
@@ -557,6 +574,8 @@ class ComingRowRead(BaseModel):
     transaction_id: UUID | None
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
+    # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
+    tint: str | None = None
 
 
 class ComingDayRead(BaseModel):

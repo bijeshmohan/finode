@@ -68,6 +68,7 @@ internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBal
         figureColor = if (sign == Sign.IN) t.positive else t.text,
         subFigure = if (showBalance) row.balance?.let { formatMoney(it, books.grouping) } else null,
         onClick = { open("entry/${row.id}") },
+        tint = row.tint,
     )
 }
 
@@ -304,6 +305,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                             figure = signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)),
                             figureColor = if (r.kind == "income") t.positive else t.text,
                             onClick = r.transactionId?.let { tid -> { open("entry/$tid") } },
+                            tint = r.tint,
                         )
                     }
                 }

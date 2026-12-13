@@ -46,3 +46,13 @@ def row_icon(
     if any(line.account_id in contacts for line in lines):
         return PERSON
     return next((types[a] for a in into if a in types), TRANSFER)
+
+
+def row_tint(lines: Sequence[IconLine], roots: Mapping[UUID, str], tints: Mapping[UUID, str]) -> str | None:
+    """The colour a person picked for the one category a row leads with (2026-12-13), or None: the apps then colour the
+    tile as its icon says (category-icons.json's `tints`). `tints` holds only the categories given a colour."""
+    labels = {line.category_id for line in lines if roots.get(line.account_id) in CATEGORY_ROOTS}
+    if len(labels) != 1:
+        return None
+    (only,) = labels
+    return None if only is None else tints.get(only)
