@@ -1,5 +1,5 @@
-/* Home: .glance, .box-top, .glance-figure, .glance-bar, .pace, .calc-panel, ol.steps,
-   .home-empty, .section-head, .tx-more and .tx-end. */
+/* Home: the hero (.glance), the tiles under it (.card: Next 7 days, Where it went, net worth), first steps and the
+   month's entries. */
 .cols {
   display: flex;
   flex-direction: column;
@@ -73,37 +73,6 @@
 }
 .over {
   color: var(--negative);
-}
-.glanceBar {
-  position: relative;
-  margin-top: var(--space-6);
-  height: var(--bar-h);
-  border-radius: calc(var(--bar-h) / 2);
-  background: var(--border);
-}
-.glanceBar i {
-  transition: width var(--motion-roll) var(--ease-out);
-  @starting-style {
-    width: 0;
-  }
-  display: block;
-  max-width: 100%;
-  height: 100%;
-  border-radius: calc(var(--bar-h) / 2);
-  background: var(--accent);
-}
-.pace {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 0;
-  height: 0;
-  margin-top: 3px;
-  border: 4px solid transparent;
-  border-top: 0;
-  border-bottom: 5px solid var(--muted);
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 .glanceCaption {
   margin: var(--space-2-5) 0 0;
@@ -242,4 +211,134 @@
   text-align: center;
   font-size: var(--text-sm);
   color: var(--muted);
+}
+
+/* The daily figure under what is left: "About ₹1,500 a day for 19 days". */
+.answer {
+  margin: var(--space-1-5) 0 0;
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+.answer b,
+.glanceCaption b {
+  font-weight: 650;
+  color: var(--text);
+}
+/* Home's tiles under the hero: the same card as the hero (the owner's choice, 2026-12-13: Home alone has more than
+   one card). Rows run to the card's edges. */
+.card {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) 0 var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.slim {
+  padding: var(--space-1) 0;
+}
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+}
+.cardHead h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--muted);
+}
+.list > * + * {
+  border-top: 1px solid var(--border);
+}
+.watch {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.foot b {
+  font-weight: 650;
+  color: var(--text);
+}
+.foot > :first-child {
+  flex: none;
+}
+.insightIcon {
+  display: inline-grid;
+  color: var(--tint-ink);
+}
+.split {
+  display: flex;
+  gap: 2px;
+  height: var(--bar-h);
+  margin: var(--space-3) var(--space-4) 0;
+  border-radius: calc(var(--bar-h) / 2);
+  overflow: hidden;
+}
+.split i {
+  flex-basis: 0;
+  min-width: 3px;
+  background: var(--tint-ink);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5) var(--space-3-5);
+  margin: var(--space-3) var(--space-4) var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.legend i {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 3px;
+  background: var(--tint-ink);
+}
+.legend span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--positive);
+}
+[data-tint="amber"] {
+  --tint-ink: var(--tint-amber-ink);
+}
+[data-tint="orange"] {
+  --tint-ink: var(--tint-orange-ink);
+}
+[data-tint="rose"] {
+  --tint-ink: var(--tint-rose-ink);
+}
+[data-tint="violet"] {
+  --tint-ink: var(--tint-violet-ink);
+}
+[data-tint="blue"] {
+  --tint-ink: var(--tint-blue-ink);
+}
+[data-tint="cyan"] {
+  --tint-ink: var(--tint-cyan-ink);
+}
+[data-tint="olive"] {
+  --tint-ink: var(--tint-olive-ink);
+}
+[data-tint="slate"] {
+  --tint-ink: var(--tint-slate-ink);
 }

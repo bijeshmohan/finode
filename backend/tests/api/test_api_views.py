@@ -461,3 +461,83 @@ def test_home_shows_another_month_and_never_a_future_one(client, root_accounts, 
     before = home(client, month=f"{last:%Y-%m}")
     assert before["spent"] == "300.00" and before["is_current"] is False
     assert home(client, month="2999-01")["month"] == MONTH, "a month that has not started opens this month"
+
+
+# ---- Home's tiles (2026-12-13) ---------------------------------------------------------------------------------------
+
+
+def test_home_spreads_what_is_left_over_the_days_and_charts_the_pace(client, books):
+    import calendar
+
+    client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "100"})
+    client.put(f"/api/budget/categories/{books['rent']['id']}", json={"amount": "100"})
+    spend(client, books, "95", to="food")
+    spend(client, books, "150", to="rent", payee="Landlord")
+    found = home(client)
+    days = calendar.monthrange(TODAY.year, TODAY.month)[1] - TODAY.day + 1
+    assert found["days_left"] == days
+    # Left: 100 + 100 - 95 - 150 is below zero, so there is no daily figure.
+    assert found["per_day"] is None
+    pace = found["pace"]
+    assert len(pace["this_month"]) == TODAY.day
+    before = TODAY.replace(day=1) - timedelta(days=1)
+    assert len(pace["last_month"]) == before.day and pace["last_month_name"] == calendar.month_name[before.month]
+    assert pace["this_month"][-1] > 0 and pace["budget"] is not None and 0 < pace["budget"] <= 1000
+    # Where it went: the biggest first, the parts adding up to the whole bar.
+    assert [s["name"] for s in found["where"]] == ["Rent", "Food"]
+    assert 999 <= sum(s["part"] for s in found["where"]) <= 1001
+    # Worth a look: overspent first, then nearly out (5 of 100 left).
+    assert [(w["name"], w["left"]) for w in found["watch"]] == [("Rent", "-50.00"), ("Food", "5.00")]
+    assert found["worth"]["total"] == "4755.00"
+
+
+def test_home_says_what_there_is_to_spend_each_day(client, books):
+    client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "1000"})
+    found = home(client)
+    from decimal import ROUND_DOWN, Decimal
+
+    assert found["per_day"] == str((Decimal(1000) / found["days_left"]).quantize(Decimal(1), rounding=ROUND_DOWN))
+    assert found["watch"] == [] and found["where"] == []
+
+
+def test_next_seven_days_lists_what_is_dated_ahead_and_what_the_bank_will_hold(client, books):
+    ahead = spend(client, books, "300", on=TODAY + timedelta(days=2), payee="Gym")
+    spend(client, books, "50", on=TODAY + timedelta(days=9), payee="Later")
+    soon = home(client)["soon"]
+    assert [r["title"] for r in soon["rows"]] == ["Gym"] and ahead["id"]
+    assert soon["rows"][0]["kind"] == "expense" and soon["rows"][0]["bill"] is False
+    assert soon["going_out"] == "300.00" and soon["cash_after"] == "4700.00"
+
+
+def test_a_past_month_has_no_next_days_daily_figure_or_net_worth(client, books):
+    last = (TODAY.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    found = home(client, month=last)
+    assert found["soon"] is None and found["per_day"] is None and found["worth"] is None and found["days_left"] == 0
+
+
+def test_the_insight_names_the_category_that_changed_most_since_last_month():
+    from datetime import date
+    from decimal import Decimal
+    from uuid import uuid4
+
+    from finode.schemas.budget import BudgetLine
+    from finode.services.home import _insight
+
+    fuel, food, tea = uuid4(), uuid4(), uuid4()
+    zero = {"assigned": 0, "activity": 0, "available": 0, "overspent_last_month": 0}
+    lines = [
+        BudgetLine(category_id=fuel, name="Fuel", icon="fuel", **zero),
+        BudgetLine(category_id=food, name="Food", icon="utensils", **zero),
+        BudgetLine(category_id=tea, name="Tea", icon="coffee", **zero),
+    ]
+    daily = {
+        fuel: {date(2026, 11, 5): Decimal(2000), date(2026, 12, 4): Decimal(1100)},  # 900 less
+        food: {date(2026, 11, 20): Decimal(5000), date(2026, 12, 3): Decimal(400)},  # the 20th is after the 13th
+        tea: {date(2026, 11, 2): Decimal(100), date(2026, 12, 2): Decimal(95)},  # too small a change
+    }
+    found = _insight(date(2026, 12, 1), date(2026, 12, 13), daily, lines, set())
+    assert found is not None and found.name == "Fuel" and found.difference == 900 and found.less
+    assert found.last_month_name == "November"
+    # Food is up by 400 from nothing by the 13th; with Fuel already worth a look, Food is said.
+    other = _insight(date(2026, 12, 1), date(2026, 12, 13), daily, lines, {fuel})
+    assert other is not None and other.name == "Food" and not other.less

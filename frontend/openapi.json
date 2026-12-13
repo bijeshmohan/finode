@@ -4478,7 +4478,7 @@
           },
           "shares": {
             "items": {
-              "$ref": "#/components/schemas/ShareRead"
+              "$ref": "#/components/schemas/finode__schemas__shared_expense__ShareRead"
             },
             "title": "Shares",
             "type": "array"
@@ -5070,6 +5070,10 @@
       },
       "HomeView": {
         "properties": {
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
           "glance": {
             "$ref": "#/components/schemas/GlanceRead"
           },
@@ -5081,6 +5085,16 @@
             "title": "Has Recorded",
             "type": "boolean"
           },
+          "insight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsightRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "is_current": {
             "title": "Is Current",
             "type": "boolean"
@@ -5088,6 +5102,31 @@
           "month": {
             "title": "Month",
             "type": "string"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/PaceRead"
+          },
+          "per_day": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "soon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoonRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "spent": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5115,6 +5154,30 @@
           "steps_total": {
             "title": "Steps Total",
             "type": "integer"
+          },
+          "watch": {
+            "items": {
+              "$ref": "#/components/schemas/WatchRead"
+            },
+            "title": "Watch",
+            "type": "array"
+          },
+          "where": {
+            "items": {
+              "$ref": "#/components/schemas/finode__schemas__views__ShareRead"
+            },
+            "title": "Where",
+            "type": "array"
+          },
+          "worth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorthRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5126,7 +5189,15 @@
           "spent",
           "steps",
           "steps_done",
-          "steps_total"
+          "steps_total",
+          "days_left",
+          "per_day",
+          "pace",
+          "soon",
+          "where",
+          "watch",
+          "insight",
+          "worth"
         ],
         "title": "HomeView",
         "type": "object"
@@ -5557,6 +5628,59 @@
           }
         },
         "title": "IncomeShare",
+        "type": "object"
+      },
+      "InsightRead": {
+        "description": "A category that spent `difference` less (`less`) or more than by the same day of `last_month_name`.",
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "difference": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Difference",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "last_month_name": {
+            "title": "Last Month Name",
+            "type": "string"
+          },
+          "less": {
+            "title": "Less",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "icon",
+          "tint",
+          "difference",
+          "less",
+          "last_month_name"
+        ],
+        "title": "InsightRead",
         "type": "object"
       },
       "InviteAnswer": {
@@ -6344,6 +6468,60 @@
           "amount"
         ],
         "title": "OwedRead",
+        "type": "object"
+      },
+      "PaceRead": {
+        "description": "Home's pace chart: what was spent by the end of each day, in thousandths of the chart's height, for the month\n(day 1 to today) and the month before (every day), and the budget's line (null without a budget).",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "last_by_now": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Last By Now",
+            "type": "string"
+          },
+          "last_month": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Last Month",
+            "type": "array"
+          },
+          "last_month_name": {
+            "title": "Last Month Name",
+            "type": "string"
+          },
+          "this_month": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "This Month",
+            "type": "array"
+          },
+          "versus_last": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Versus Last",
+            "type": "string"
+          }
+        },
+        "required": [
+          "this_month",
+          "last_month",
+          "budget",
+          "last_month_name",
+          "last_by_now",
+          "versus_last"
+        ],
+        "title": "PaceRead",
         "type": "object"
       },
       "ParticipantIn": {
@@ -9332,68 +9510,6 @@
         "title": "SharePreviewAsk",
         "type": "object"
       },
-      "ShareRead": {
-        "properties": {
-          "contact_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Id"
-          },
-          "contributed": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Contributed",
-            "type": "string"
-          },
-          "is_self": {
-            "title": "Is Self",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "net": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Net",
-            "type": "string"
-          },
-          "share_amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Share Amount",
-            "type": "string"
-          },
-          "share_value": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Share Value"
-          }
-        },
-        "required": [
-          "is_self",
-          "contact_id",
-          "name",
-          "share_amount",
-          "share_value",
-          "contributed",
-          "net"
-        ],
-        "title": "ShareRead",
-        "type": "object"
-      },
       "SharedExpenseCreate": {
         "properties": {
           "category_id": {
@@ -9528,7 +9644,7 @@
           },
           "shares": {
             "items": {
-              "$ref": "#/components/schemas/ShareRead"
+              "$ref": "#/components/schemas/finode__schemas__shared_expense__ShareRead"
             },
             "title": "Shares",
             "type": "array"
@@ -9941,6 +10057,113 @@
           "signed_in"
         ],
         "title": "SignUpResult",
+        "type": "object"
+      },
+      "SoonRead": {
+        "properties": {
+          "cash_after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cash After",
+            "type": "string"
+          },
+          "going_out": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Going Out",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SoonRowRead"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "going_out",
+          "cash_after"
+        ],
+        "title": "SoonRead",
+        "type": "object"
+      },
+      "SoonRowRead": {
+        "description": "One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill (`bill`).",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "bill": {
+            "title": "Bill",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "income",
+              "transfer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/LinePartRead"
+            },
+            "title": "Line",
+            "type": "array"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "title",
+          "amount",
+          "kind",
+          "icon",
+          "tint",
+          "line",
+          "bill",
+          "account_id"
+        ],
+        "title": "SoonRowRead",
         "type": "object"
       },
       "StepRead": {
@@ -11565,6 +11788,81 @@
         "title": "WaitingSummaryRead",
         "type": "object"
       },
+      "WatchRead": {
+        "description": "A category worth a look: overspent (`left` below zero) or nearly out; `spent` of `of`.",
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "of": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Of",
+            "type": "string"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "icon",
+          "tint",
+          "spent",
+          "of",
+          "left"
+        ],
+        "title": "WatchRead",
+        "type": "object"
+      },
+      "WorthRead": {
+        "properties": {
+          "change": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Change",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "change"
+        ],
+        "title": "WorthRead",
+        "type": "object"
+      },
       "finode__schemas__shared_expense__LineRead": {
         "description": "One line of the ledger entry that confirming will record (or recorded).",
         "properties": {
@@ -11603,6 +11901,68 @@
         "title": "LineRead",
         "type": "object"
       },
+      "finode__schemas__shared_expense__ShareRead": {
+        "properties": {
+          "contact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "contributed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contributed",
+            "type": "string"
+          },
+          "is_self": {
+            "title": "Is Self",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "share_amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Share Amount",
+            "type": "string"
+          },
+          "share_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Value"
+          }
+        },
+        "required": [
+          "is_self",
+          "contact_id",
+          "name",
+          "share_amount",
+          "share_value",
+          "contributed",
+          "net"
+        ],
+        "title": "ShareRead",
+        "type": "object"
+      },
       "finode__schemas__views__LineRead": {
         "description": "One side's line in a transaction's details.",
         "properties": {
@@ -11634,6 +11994,61 @@
           "posted_on"
         ],
         "title": "LineRead",
+        "type": "object"
+      },
+      "finode__schemas__views__ShareRead": {
+        "description": "A part of Where it went: a category, or the rest together as Other (no id).",
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "integer"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "icon",
+          "tint",
+          "amount",
+          "part"
+        ],
+        "title": "ShareRead",
         "type": "object"
       }
     },

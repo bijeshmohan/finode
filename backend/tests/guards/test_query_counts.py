@@ -29,7 +29,9 @@ CEILING = {
     # Transactions reads + the categories (their names for the rows) + the tags of the rows shown (one query, whatever
     # the number of rows).
     "/api/views/transactions": 12,
-    "/api/views/home": 15,  # + the categories (their own table) and what the month spent by category
+    # + the categories (their own table) and what the month spent by category; + Next 7 days (entries dated ahead, the
+    # recurring rules, the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles).
+    "/api/views/home": 19,
     # Accounts: + the day of each account's last entry, + the postings of the cards that have bill days (one query
     # each, whatever the number).
     "/api/views/accounts": 5,

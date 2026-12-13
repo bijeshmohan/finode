@@ -84,7 +84,86 @@ data class HomeView(
     val steps: List<Step>? = null,
     @SerialName("steps_done") val stepsDone: Int = 0,
     @SerialName("steps_total") val stepsTotal: Int = 0,
+    // Home's tiles (2026-12-13: the blend of directions A and B); defaults, so a Home saved for offline use before
+    // them still opens.
+    @SerialName("days_left") val daysLeft: Int = 0,
+    @SerialName("per_day") val perDay: String? = null,
+    val pace: HomePace? = null,
+    val soon: HomeSoon? = null,
+    val where: List<HomeShare> = emptyList(),
+    val watch: List<HomeWatch> = emptyList(),
+    val insight: HomeInsight? = null,
+    val worth: HomeWorth? = null,
 )
+
+/** The pace chart: what was spent by the end of each day, in thousandths of the chart's height (the server scales them). */
+@Serializable
+data class HomePace(
+    @SerialName("this_month") val thisMonth: List<Int>,
+    @SerialName("last_month") val lastMonth: List<Int>,
+    val budget: Int? = null,
+    @SerialName("last_month_name") val lastMonthName: String,
+    @SerialName("last_by_now") val lastByNow: String,
+    @SerialName("versus_last") val versusLast: String,
+)
+
+/** A row of Next 7 days: an entry dated ahead, a rule's next time, or a card's bill. */
+@Serializable
+data class HomeSoonRow(
+    val date: String,
+    val title: String,
+    val amount: String,
+    val kind: String,
+    val icon: String,
+    val tint: String? = null,
+    val line: List<LinePart> = emptyList(),
+    val bill: Boolean = false,
+    @SerialName("account_id") val accountId: String? = null,
+)
+
+@Serializable
+data class HomeSoon(
+    val rows: List<HomeSoonRow>,
+    @SerialName("going_out") val goingOut: String,
+    @SerialName("cash_after") val cashAfter: String,
+)
+
+/** A part of Where it went (Other has no id); [part] is its share in thousandths. */
+@Serializable
+data class HomeShare(
+    @SerialName("category_id") val categoryId: String? = null,
+    val name: String,
+    val icon: String,
+    val tint: String? = null,
+    val amount: String,
+    val part: Int,
+)
+
+/** A category worth a look: overspent ([left] below zero) or nearly out. */
+@Serializable
+data class HomeWatch(
+    @SerialName("category_id") val categoryId: String,
+    val name: String,
+    val icon: String,
+    val tint: String? = null,
+    val spent: String,
+    val of: String,
+    val left: String,
+)
+
+@Serializable
+data class HomeInsight(
+    @SerialName("category_id") val categoryId: String,
+    val name: String,
+    val icon: String,
+    val tint: String? = null,
+    val difference: String,
+    val less: Boolean,
+    @SerialName("last_month_name") val lastMonthName: String,
+)
+
+@Serializable
+data class HomeWorth(val total: String, val change: String)
 
 @Serializable
 data class LinePart(val joint: String = "", val text: String, val icon: String? = null)

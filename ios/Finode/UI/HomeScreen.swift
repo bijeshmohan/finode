@@ -5,7 +5,8 @@ enum SavedGreeting {
     static let key = "homeGreeting"
 }
 
-/// Home: the month's budget at a glance, a new person's first steps, and the month's latest entries.
+/// Home: the month's budget at a glance (what is left, per day, and the pace against last month), Next 7 days, Where it
+/// went, net worth, a new person's first steps, and the month's latest entries (the owner's choice, 2026-12-13).
 struct HomeScreen: View {
     let api: Api
     let books: Books
@@ -74,6 +75,7 @@ struct HomeScreen: View {
                 }
             }
             .pageBlock()
+            HomeTiles(view: view, books: books, open: open)
             WaitingToSync(api: api, books: books)
             if let people { PeopleLink(view: people, books: books).pageBlock() }
             if let steps = view.steps {
@@ -92,9 +94,9 @@ struct HomeScreen: View {
             }
             if !rows.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
-                    SectionHeading(text: "Transactions")
+                    SectionHeading(text: "Recent")
                     Spacer()
-                    Button("View all") { open(.transactions) }.font(.subheadline.weight(.medium))
+                    Button("All transactions") { open(.transactions) }.font(.subheadline.weight(.medium))
                 }
                 .pageBlock()
                 // The first 8, then Show more loads the rest of the month in place.
@@ -134,6 +136,17 @@ private struct GlanceCard<MonthPill: View>: View {
     let books: Books
     @ViewBuilder let pill: () -> MonthPill
 
+    /// " · ₹2,300 less than by 13 Nov" (this month) or " · ₹2,300 more than in November" (a past one).
+    private var versus: String {
+        guard let pace = view.pace, !pace.lastMonthName.isEmpty else { return "" }
+        let way = sign(of: pace.versusLast)
+        if way == .none { return "" }
+        let day = Int(books.today.suffix(2)) ?? 1
+        let when = view.isCurrent ? "by \(day) \(pace.lastMonthName.prefix(3))" : "in \(pace.lastMonthName)"
+        let amount = signedMoney(pace.versusLast, books.grouping, books.currency, .none)
+        return " · \(amount) \(way == .outgoing ? "less" : "more") than \(when)"
+    }
+
     var body: some View {
         let g = view.glance
         let over = g.left.hasPrefix("-")
@@ -145,11 +158,22 @@ private struct GlanceCard<MonthPill: View>: View {
             }
             if g.hasBudget {
                 HeroFigure(text: withCurrency(formatMoney(g.left, books.grouping), books.currency), color: over ? Tokens.negative : Tokens.text)
-                BudgetBar(percent: g.percent, pace: view.isCurrent ? g.pace : nil, over: over)
-                Text("\(view.isCurrent ? "Spent so far" : "Spent") \(formatMoney(g.spent, books.grouping)) of \(formatMoney(g.of, books.grouping))")
+                if let perDay = view.perDay, let days = view.daysLeft, !over {
+                    Text("About \(Text(signedMoney(perDay, books.grouping, books.currency, .none) + " a day").fontWeight(.bold)) for \(days) \(days == 1 ? "day" : "days")")
+                        .font(.callout.weight(.medium)).foregroundStyle(Tokens.text)
+                }
+                if let pace = view.pace {
+                    PaceChart(pace: pace, month: view.month, isCurrent: view.isCurrent, showBudget: true)
+                } else {
+                    BudgetBar(percent: g.percent, pace: view.isCurrent ? g.pace : nil, over: over)
+                }
+                Text("\(view.isCurrent ? "Spent so far" : "Spent") \(formatMoney(g.spent, books.grouping)) of \(formatMoney(g.of, books.grouping))\(versus)")
                     .font(.footnote).foregroundStyle(Tokens.muted)
             } else {
                 HeroFigure(text: withCurrency(formatMoney(view.spent, books.grouping), books.currency))
+                if let pace = view.pace {
+                    PaceChart(pace: pace, month: view.month, isCurrent: view.isCurrent, showBudget: false)
+                }
                 Text("Set up your budget in finode to see what is left to spend").font(.footnote).foregroundStyle(Tokens.muted)
             }
         }

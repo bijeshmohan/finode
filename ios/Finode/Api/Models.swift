@@ -63,6 +63,84 @@ struct HomeView: Decodable {
     let steps: [Step]?
     let stepsDone: Int
     let stepsTotal: Int
+    // Home's tiles (2026-12-13: the blend of directions A and B). Optional, so a Home saved for offline use before
+    // them still opens.
+    let daysLeft: Int?
+    let perDay: String?
+    let pace: HomePace?
+    let soon: HomeSoon?
+    let `where`: [HomeShare]?
+    let watch: [HomeWatch]?
+    let insight: HomeInsight?
+    let worth: HomeWorth?
+}
+
+/// The pace chart: what was spent by the end of each day, in thousandths of the chart's height (the server scales them).
+struct HomePace: Decodable {
+    let thisMonth: [Int]
+    let lastMonth: [Int]
+    let budget: Int?
+    let lastMonthName: String
+    let lastByNow: String
+    let versusLast: String
+}
+
+/// A row of Next 7 days: an entry dated ahead, a rule's next time, or a card's bill.
+struct HomeSoonRow: Decodable, Identifiable {
+    let date: String
+    let title: String
+    let amount: String
+    let kind: String
+    let icon: String
+    let tint: String?
+    let line: [LinePart]
+    let bill: Bool
+    let accountId: String?
+    var id: String { "\(date)-\(title)-\(amount)" }
+}
+
+struct HomeSoon: Decodable {
+    let rows: [HomeSoonRow]
+    let goingOut: String
+    let cashAfter: String
+}
+
+/// A part of Where it went (Other has no id); `part` is its share in thousandths.
+struct HomeShare: Decodable, Identifiable {
+    let categoryId: String?
+    let name: String
+    let icon: String
+    let tint: String?
+    let amount: String
+    let part: Int
+    var id: String { categoryId ?? "other" }
+}
+
+/// A category worth a look: overspent (`left` below zero) or nearly out.
+struct HomeWatch: Decodable, Identifiable {
+    let categoryId: String
+    let name: String
+    let icon: String
+    let tint: String?
+    let spent: String
+    let of: String
+    let left: String
+    var id: String { categoryId }
+}
+
+struct HomeInsight: Decodable {
+    let categoryId: String
+    let name: String
+    let icon: String
+    let tint: String?
+    let difference: String
+    let less: Bool
+    let lastMonthName: String
+}
+
+struct HomeWorth: Decodable {
+    let total: String
+    let change: String
 }
 
 struct LinePart: Decodable {
