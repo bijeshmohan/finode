@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -41,8 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -417,6 +420,7 @@ private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, catego
     var name by rememberSaveable { mutableStateOf(form.name) }
     var details by rememberSaveable { mutableStateOf(form.details ?: "") }
     var icon by rememberSaveable { mutableStateOf(form.icon) }
+    var tint by rememberSaveable { mutableStateOf(form.tint) }
     val saving = rememberSaving()
     FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
@@ -426,18 +430,55 @@ private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, catego
             name.isBlank() -> saving.problem = "Give it a name"
             chosen == null && !form.iconFixed -> saving.problem = "Choose an icon"
             categoryId != null -> saving.run {
-                api.updateCategory(categoryId, CategoryUpdate(name.trim(), details.trim(), chosen.takeIf { !form.iconFixed }))
+                api.updateCategory(
+                    categoryId,
+                    CategoryUpdate(
+                        name.trim(), details.trim(), chosen.takeIf { !form.iconFixed },
+                        tint = tint, sendsTint = !form.iconFixed && tint != form.tint,
+                    ),
+                )
                 onDismiss()
                 done("Category saved")
             }
             else -> saving.run {
-                api.newCategory(NewCategory(name.trim(), if (tab == "income") "earning" else "spending", chosen ?: "", details.trim().ifEmpty { null }))
+                api.newCategory(
+                    NewCategory(
+                        name.trim(), if (tab == "income") "earning" else "spending", chosen ?: "",
+                        tint = tint, details = details.trim().ifEmpty { null },
+                    ),
+                )
                 onDismiss()
                 done("Category added")
             }
         }
     }
     if (form.iconFixed) return
+    // The colour (2026-12-13, the owner's choice): the chosen icon in each tint, after Automatic (the icon's own).
+    Text("Colour", color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        (listOf<String?>(null) + form.tints).forEach { each ->
+            val on = each == tint
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, if (on) t.text else Color.Transparent, CircleShape)
+                    .clickable(onClickLabel = each?.replaceFirstChar { it.uppercase() } ?: "Automatic") { tint = each },
+                contentAlignment = Alignment.Center,
+            ) {
+                IconTile(icon ?: "tag", size = 38.dp, tint = each)
+                if (each == null) {
+                    Text(
+                        "Auto",
+                        color = t.muted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.BottomCenter).clip(CircleShape).background(t.surface).padding(horizontal = 3.dp),
+                    )
+                }
+            }
+        }
+    }
     IconBook.groups.forEach { (group, icons) ->
         Text(group, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
