@@ -47,9 +47,9 @@ def test_the_order_and_the_default(signed_in_page: Page, books):
     page.get_by_role("navigation", name="Tab bar").get_by_role("button", name="New transaction").click()
     sheet = page.get_by_role("dialog", name="What are you adding?")
     assert sheet.get_by_role("button").all_inner_texts()[:3] == [
-        "Income\nAdd money to account",
-        "Transfer\nMove money between accounts",
-        "Expense\nSpend money from account",
+        "Income\nMoney coming in",
+        "Transfer\nMoney between your accounts",
+        "Expense\nMoney going out",
     ]
     sheet.get_by_role("button", name="Transfer", exact=True).click()
     page.wait_for_url(re.compile(r"/transactions/new\?kind=transfer$"))

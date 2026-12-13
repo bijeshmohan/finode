@@ -10,9 +10,9 @@ export type EntryKind = "expense" | "income" | "transfer";
 export const KIND_NAMES: Record<EntryKind, string> = { expense: "Expense", income: "Income", transfer: "Transfer" };
 
 const ROWS: { kind: EntryKind; icon: IconName; line: string }[] = [
-  { kind: "income", icon: "money-in", line: "Add money to account" },
-  { kind: "transfer", icon: "between", line: "Move money between accounts" },
-  { kind: "expense", icon: "money-out", line: "Spend money from account" },
+  { kind: "income", icon: "money-in", line: "Money coming in" },
+  { kind: "transfer", icon: "between", line: "Money between your accounts" },
+  { kind: "expense", icon: "money-out", line: "Money going out" },
 ];
 
 export function KindDot({ kind }: { kind: EntryKind }) {
