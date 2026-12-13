@@ -93,6 +93,27 @@
   --tint-olive-ink: #5b6418;
   --tint-slate: #e9ebe6;
   --tint-slate-ink: #565b64;
+  /* The Add screen's kinds (2026-12-13, the owner's choice: a full page in the kind's bold colour, after Cash App): the
+     page, its ink, its Save button and the dot on the + sheet. Light fills the page with the colour; dark is a deep
+     shade of it, the bright colour kept for Save and the dot. */
+  --expense: #d6342a;
+  --expense-ink: #ffffff;
+  --expense-button: #ffffff;
+  --expense-button-ink: #b3261e;
+  --expense-dot: #d6342a;
+  --expense-dot-ink: #ffffff;
+  --income: #0c8446;
+  --income-ink: #ffffff;
+  --income-button: #ffffff;
+  --income-button-ink: #0a6b39;
+  --income-dot: #0c8446;
+  --income-dot-ink: #ffffff;
+  --transfer: #ffc928;
+  --transfer-ink: #241c00;
+  --transfer-button: #241c00;
+  --transfer-button-ink: #ffc928;
+  --transfer-dot: #ffc928;
+  --transfer-dot-ink: #241c00;
   color-scheme: light;
 }
 
@@ -136,6 +157,24 @@
     --tint-olive-ink: #c7cf7e;
     --tint-slate: #25282d;
     --tint-slate-ink: #9da2a9;
+    --expense: #4a1410;
+    --expense-ink: #ffe4e0;
+    --expense-button: #ff7a6b;
+    --expense-button-ink: #3a0703;
+    --expense-dot: #ff7a6b;
+    --expense-dot-ink: #3a0703;
+    --income: #0b3a23;
+    --income-ink: #daf8e7;
+    --income-button: #47d98f;
+    --income-button-ink: #03230f;
+    --income-dot: #47d98f;
+    --income-dot-ink: #03230f;
+    --transfer: #3a3003;
+    --transfer-ink: #fff1bf;
+    --transfer-button: #ffc928;
+    --transfer-button-ink: #241c00;
+    --transfer-dot: #ffc928;
+    --transfer-dot-ink: #241c00;
     color-scheme: dark;
   }
 }
@@ -178,5 +217,65 @@
   --tint-olive-ink: #c7cf7e;
   --tint-slate: #25282d;
   --tint-slate-ink: #9da2a9;
+  --expense: #4a1410;
+  --expense-ink: #ffe4e0;
+  --expense-button: #ff7a6b;
+  --expense-button-ink: #3a0703;
+  --expense-dot: #ff7a6b;
+  --expense-dot-ink: #3a0703;
+  --income: #0b3a23;
+  --income-ink: #daf8e7;
+  --income-button: #47d98f;
+  --income-button-ink: #03230f;
+  --income-dot: #47d98f;
+  --income-dot-ink: #03230f;
+  --transfer: #3a3003;
+  --transfer-ink: #fff1bf;
+  --transfer-button: #ffc928;
+  --transfer-button-ink: #241c00;
+  --transfer-dot: #ffc928;
+  --transfer-dot-ink: #241c00;
   color-scheme: dark;
+}
+
+/* The Add screen's page in its kind's colour (features/entry/EntryPage.module.css): the app's tokens re-pointed at the
+   kind, so every part inside it is drawn in its colours. Sheets open above it in the usual look. */
+[data-entry-kind="expense"],
+[data-entry-kind="income"],
+[data-entry-kind="transfer"] {
+  --muted: color-mix(in srgb, var(--kind-ink) 78%, transparent);
+  --faint: color-mix(in srgb, var(--kind-ink) 62%, transparent);
+  --surface: color-mix(in srgb, var(--kind-ink) 14%, transparent);
+  --surface-2: color-mix(in srgb, var(--kind-ink) 20%, transparent);
+  --border: color-mix(in srgb, var(--kind-ink) 20%, transparent);
+  --tile-border: transparent;
+  --field-border: color-mix(in srgb, var(--kind-ink) 34%, transparent);
+  --accent: var(--kind-button);
+  --accent-soft: color-mix(in srgb, var(--kind-ink) 14%, transparent);
+  --on-accent: var(--kind-button-ink);
+  --danger: var(--kind-ink);
+  --danger-soft: color-mix(in srgb, var(--kind-ink) 14%, transparent);
+  --positive: var(--kind-ink);
+  --negative: var(--kind-ink);
+  --shadow: none;
+  --bg: var(--kind);
+  --text: var(--kind-ink);
+}
+[data-entry-kind="expense"] {
+  --kind: var(--expense);
+  --kind-ink: var(--expense-ink);
+  --kind-button: var(--expense-button);
+  --kind-button-ink: var(--expense-button-ink);
+}
+[data-entry-kind="income"] {
+  --kind: var(--income);
+  --kind-ink: var(--income-ink);
+  --kind-button: var(--income-button);
+  --kind-button-ink: var(--income-button-ink);
+}
+[data-entry-kind="transfer"] {
+  --kind: var(--transfer);
+  --kind-ink: var(--transfer-ink);
+  --kind-button: var(--transfer-button);
+  --kind-button-ink: var(--transfer-button-ink);
 }

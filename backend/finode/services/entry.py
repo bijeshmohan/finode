@@ -11,13 +11,11 @@ from pydantic import ValidationError
 
 from ..clock import local_today
 from ..models.transaction import PostingSide
-from ..schemas import AccountRead
 from ..schemas.contact import TransferCreate
 from ..schemas.entry import EntryForm, EntryRow, EntrySaved, ExpenseShare
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate, TransactionUpdate
 from .account import AccountService
 from .account_tree import build_tree
-from .account_types import in_budget, outside_type
 from .category import CategoryService
 from .contact import ContactService
 from .entry_share import expense_create, income_create
@@ -117,20 +115,15 @@ def postings_of(
     return out
 
 
-def check_blank(rows: list[EntryRow], accounts: Mapping[UUID, AccountRead], people: set[UUID]) -> None:
-    """A row may go without a category only when the entry stays wholly outside the budget: money that only moves on
-    a Reserve or a Loan (interest added to a loan, interest earned on a fund) touches no budget money, so no category
-    fits it. Anything that touches a Cash or Credit account, or a person, says what it was for."""
+def check_blank(rows: list[EntryRow], people: set[UUID]) -> None:
+    """A row may go without a category (2026-12-13, the owner's choice: recording and saying what it was for are two
+    steps). On an entry that touches the budget its line is saved as Uncategorised and waits on Budgets to be filed
+    (services/categorise.py); on money that stays outside the budget (on a Reserve or a Loan alone: interest added to a
+    loan) it has no category at all. An entry with a person on it (a loan, a gift) still says what it was for."""
     if all(r.choice is not None for r in rows):
         return
-    chosen = [accounts.get(r.choice) for r in rows if r.choice is not None and r.choice not in people]
-    outside = any(a is not None and outside_type(a) for a in chosen)
-    touches = any(r.choice in people for r in rows) or any(a is not None and in_budget(a) for a in chosen)
-    if touches or not outside:
-        raise ValueError(
-            "say what it was for: pick a category. Only money that stays outside the budget, such as interest added "
-            "to a loan, can go without one!"
-        )
+    if any(r.choice in people for r in rows):
+        raise ValueError("say what it was for: pick a category. Money with a person always names one!")
 
 
 class EntryService:
@@ -171,7 +164,7 @@ class EntryService:
         return {PostingSide.DEBIT: roots["Expenses"], PostingSide.CREDIT: roots["Income"]}
 
     def check_blank(self, rows: list[EntryRow]) -> None:
-        check_blank(rows, {a.id: a for a in self.accounts.list()}, self._people())
+        check_blank(rows, self._people())
 
     def postings(self, rows: list[EntryRow]) -> list[PostingCreate]:
         self.check_blank(rows)

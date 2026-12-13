@@ -10,6 +10,7 @@ They need a browser. `uv run pytest` skips them when there is none. To run them:
 """
 
 import os
+import re
 import threading
 import time
 import warnings
@@ -251,3 +252,19 @@ def books(api: Api) -> dict:
         "rent": api.post("/accounts/", name="Rent", parent_id=roots["Expenses"]),
         "roots": roots,
     }
+
+
+def pick_kind(page, name: str) -> None:
+    """The Add screen asks its kind in a sheet (2026-12-13): its kind button opens it, a tap picks one."""
+    from playwright.sync_api import expect
+
+    page.get_by_role("button", name=re.compile(r"^Kind: ")).click()
+    sheet = page.get_by_role("dialog", name="What are you adding?")
+    sheet.get_by_role("button", name=name, exact=True).click()
+    expect(sheet).to_be_hidden()
+
+
+def new_entry(page, kind: str = "Expense") -> None:
+    """The tab bar's +: it asks which kind, then opens that kind's page."""
+    page.get_by_role("navigation", name="Tab bar").get_by_role("button", name="New transaction").click()
+    page.get_by_role("dialog", name="What are you adding?").get_by_role("button", name=kind, exact=True).click()

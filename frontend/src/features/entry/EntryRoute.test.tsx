@@ -17,7 +17,7 @@ describe("the Add and Edit addresses", () => {
     });
     expect(await screen.findByPlaceholderText("Payee or Merchant?")).toHaveValue("Swiggy");
     expect(asked[0]).toBe("?repeat=r1");
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/budget");
+    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/budget");
   });
 
   it("?mode=split&with= asks for a Split with the person", async () => {

@@ -91,6 +91,15 @@ function crossingGroups(side: Side, groups: PickGroup[]): PickGroup[] {
   return groups.filter((g) => g.title === (side === "debit" ? "Expenses" : "Income"));
 }
 
+/** The state with another kind: what the new kind does not offer is unchosen. Tapping the kind it has offers every
+ * account ("other"). */
+export function withKindChosen<S extends LinesState>(now: S, tapped: Kind, groups: PickGroup[]): S {
+  const kind: Kind = tapped === now.kind ? "other" : tapped;
+  const keep = (side: Side): RowState[] =>
+    now[side].map((r) => (keepsChoice(kind, side, r.choice, groups) ? r : { ...r, choice: null, category: null }));
+  return { ...now, kind, credit: keep("credit"), debit: keep("debit") };
+}
+
 /** The rows as the server takes them, or what is missing ("Enter the amount.", "every posting needs an account!",
  * "amount is required!"). */
 export function linesBody(
@@ -112,6 +121,17 @@ export function linesBody(
     for (const [index, r] of state[s].entries()) {
       const typed = amountOf(state[s], index, state.total, places);
       if (r.choice === null && typed === "") continue; // an untouched blank row
+      if (r.choice === null && isCategorySide(state.kind, s)) {
+        // No category yet: this much is saved as Uncategorised and waits on Budgets to be filed (2026-12-13).
+        rows.push({
+          choice: null,
+          side: s,
+          amount: tidyAmount(typed, places).replace(/,/g, ""),
+          category_id: null,
+          posted_on: null,
+        });
+        continue;
+      }
       if (r.choice === null || typed === "") {
         return { problem: r.choice === null ? "every posting needs an account!" : "amount is required!" };
       }
@@ -153,6 +173,10 @@ interface LinesProps<S extends LinesState> {
   hideSides?: boolean;
   /** Drawn between the amount and the sides: the payee, the date, the Split… */
   children?: ReactNode;
+  /** The Expense · Income · Transfer switcher above the amount (the Add screen asks in its own top bar instead). */
+  showKinds?: boolean;
+  /** The screen brings its own keypad for the amount. */
+  keypad?: boolean;
 }
 
 export function Lines<S extends LinesState>({
@@ -165,6 +189,8 @@ export function Lines<S extends LinesState>({
   onKind,
   hideSides = false,
   children,
+  showKinds = true,
+  keypad = false,
 }: LinesProps<S>) {
   const grouping = useGrouping();
   const places = usePlaces();
@@ -182,10 +208,7 @@ export function Lines<S extends LinesState>({
 
   const chooseKind = (tapped: Kind) => {
     update((now) => {
-      const kind: Kind = tapped === now.kind ? "other" : tapped;
-      const keep = (side: Side): RowState[] =>
-        now[side].map((r) => (keepsChoice(kind, side, r.choice, groups) ? r : { ...r, choice: null, category: null }));
-      const after = { ...now, kind, credit: keep("credit"), debit: keep("debit") };
+      const after = withKindChosen(now, tapped, groups);
       return onKind ? onKind(after, now) : after;
     });
   };
@@ -258,7 +281,7 @@ export function Lines<S extends LinesState>({
                       </span>
                     )}
                     <span className={label ? styles.rowLabel : `${styles.rowLabel} ${styles.placeholder}`}>
-                      {label ?? (category ? "Category…" : "Account…")}
+                      {label ?? (category ? "Category · optional" : "Account…")}
                     </span>
                     {when && <span className={styles.rowWhen}>{when}</span>}
                     {amount && <span className={styles.rowAmount}>{amount}</span>}
@@ -312,24 +335,26 @@ export function Lines<S extends LinesState>({
 
   return (
     <>
-      <div
-        className={styles.kinds}
-        role="group"
-        aria-label="What kind of entry (tap the selected one again to offer every account)"
-      >
-        {(["expense", "income", "transfer"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={state.kind === k}
-            onClick={() => {
-              chooseKind(k);
-            }}
-          >
-            {k === "expense" ? "Expense" : k === "income" ? "Income" : "Transfer"}
-          </button>
-        ))}
-      </div>
+      {showKinds && (
+        <div
+          className={styles.kinds}
+          role="group"
+          aria-label="What kind of entry (tap the selected one again to offer every account)"
+        >
+          {(["expense", "income", "transfer"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={state.kind === k}
+              onClick={() => {
+                chooseKind(k);
+              }}
+            >
+              {k === "expense" ? "Expense" : k === "income" ? "Income" : "Transfer"}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className={styles.total}>
         {symbol === "₹" && <span className={styles.symbol}>₹</span>}
@@ -346,6 +371,7 @@ export function Lines<S extends LinesState>({
           }}
           places={places}
           grouping={grouping}
+          keypad={keypad}
         />
         {symbol !== "₹" && <span className={styles.code}>{symbol}</span>}
       </div>

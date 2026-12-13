@@ -18,6 +18,7 @@ from ..dependencies import (
     Accounts,
     Budget,
     Categories,
+    Categorise,
     ComingUp,
     Contacts,
     ContactSummaries,
@@ -55,6 +56,7 @@ from ..schemas.views import (
     CardNoteRead,
     CategoriesView,
     CategoryBudgetRead,
+    CategoryChipRead,
     CategoryFormView,
     CategoryRowRead,
     CategoryView,
@@ -94,11 +96,14 @@ from ..schemas.views import (
     SharePreviewAsk,
     ShowChoice,
     StepRead,
+    ToCategoriseView,
     TodoBill,
     TodoView,
     TransactionDetails,
     TransactionsView,
     UpcomingRead,
+    WaitingEntryRead,
+    WaitingSummaryRead,
 )
 from ..services import budget_view, cards
 from ..services import people_view as people_view_service
@@ -114,6 +119,7 @@ from ..services.accounts_view import (
 )
 from ..services.budget import BudgetError
 from ..services.categories_view import TABS, categories_page, category_form, category_page
+from ..services.categorise import WaitingSummary
 from ..services.coming_up_view import coming_days
 from ..services.entry_form import EditStart, EntryStart, edit_start, new_start
 from ..services.entry_share import expense_create, expense_start, income_create, income_start
@@ -740,7 +746,7 @@ def _budget_row(row: budget_view.Row) -> BudgetRowRead:
 
 
 @router.get("/budget", response_model=BudgetView)
-def budget_page_view(budget: Budget, month: str = ""):
+def budget_page_view(budget: Budget, categorise: Categorise, month: str = ""):
     """The Budgets page for a month (`YYYY-MM`; this month for anything else): Ready to assign and the sum behind it,
     what copying last month would assign, and the categories biggest budget first, each with how its row reads (`of`,
     `state`, `hint`, the bar's `percent`)."""
@@ -762,6 +768,28 @@ def budget_page_view(budget: Budget, month: str = ""):
         has_budget_accounts=bool(data.budget_accounts),
         overspent=page.overspent,
         rows=[_budget_row(r) for r in page.rows],
+        to_categorise=_waiting_summary(categorise.summary()),
+    )
+
+
+def _waiting_summary(found: WaitingSummary) -> WaitingSummaryRead:
+    return WaitingSummaryRead(count=found.count, spent=found.spent, earned=found.earned)
+
+
+@router.get("/to-categorise", response_model=ToCategoriseView)
+def to_categorise_view(accounts: Accounts, categories: Categories, categorise: Categorise):
+    """The Categorise sheet: the entries saved without a category, newest first (up to 50), each with the categories
+    its payee went to before, and every open category, most used first."""
+    found = categorise.waiting(_index(accounts, categories))
+    return ToCategoriseView(
+        summary=_waiting_summary(found.summary),
+        entries=[
+            WaitingEntryRead(row=row_read(w.row), kind=w.kind, amount=w.amount, suggested=w.suggested)
+            for w in found.entries
+        ],
+        categories=[
+            CategoryChipRead(id=c.id, name=c.name, kind=c.kind, icon=c.icon, tint=c.tint) for c in found.categories
+        ],
     )
 
 

@@ -286,16 +286,19 @@ describe("a category's page", () => {
   });
 
   it("the + starts an entry for the category as the server says", async () => {
-    renderApp(`/categories/${ids.food}`, {
+    const { router } = renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
       [path]: [200, category({ new_transaction_url: "/transactions/new?category=x&back=/categories/x" })],
     });
     await screen.findByRole("heading", { level: 1, name: "Food" });
     const tabs = screen.getByRole("navigation", { name: "Tab bar" });
-    expect(within(tabs).getByRole("link", { name: "New transaction" })).toHaveAttribute(
-      "href",
-      "/transactions/new?category=x&back=/categories/x",
-    );
+    await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Expense" }));
+    await waitFor(() => {
+      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
+        "/transactions/new?category=x&back=/categories/x&kind=expense",
+      );
+    });
   });
 
   it("a deleted category can be restored", async () => {

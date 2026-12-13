@@ -1,0 +1,71 @@
+/* The + sheet's three kinds: big rows, each led by the dot of its page's colour. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 4.5rem;
+  padding: var(--space-3) var(--space-3-5);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.row:active {
+  transform: scale(0.98);
+}
+.row[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.row > :last-child {
+  color: var(--muted);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.text b {
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+.text span {
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+}
+.dot[data-kind="expense"] {
+  background: var(--expense-dot);
+  color: var(--expense-dot-ink);
+}
+.dot[data-kind="income"] {
+  background: var(--income-dot);
+  color: var(--income-dot-ink);
+}
+.dot[data-kind="transfer"] {
+  background: var(--transfer-dot);
+  color: var(--transfer-dot-ink);
+}
+.tip {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}

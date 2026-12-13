@@ -5,7 +5,7 @@ import re
 
 from playwright.sync_api import Page, expect
 
-from .conftest import Api
+from .conftest import Api, pick_kind
 
 
 def alice_of(api: Api, name: str = "Alice") -> dict:
@@ -86,7 +86,7 @@ def test_lending_from_the_add_screen_with_a_transfer(signed_in_page: Page, api: 
     who = alice_of(api)
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("300")
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     # Nobody on it yet: the note is hidden, but its live region is already in the page, so a screen reader reads the
     # note out when it appears.
     expect(note(page)).to_be_hidden()
@@ -111,7 +111,7 @@ def test_an_expense_edited_into_a_loan_says_so(signed_in_page: Page, api: Api, b
         ],
     )
     page.goto(f"/transactions/{entry['id']}/edit")
-    page.get_by_role("button", name="Transfer", exact=True).click()
+    pick_kind(page, "Transfer")
     choose(page, "To", "Alice")
     expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
     page.get_by_role("button", name="Save changes").click()

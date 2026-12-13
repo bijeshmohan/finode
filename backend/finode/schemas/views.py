@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from .account import AccountMonth, AccountType, CardBill, CardCycle
+from .category import CategoryKindName
 from .contact_link import LinkStatus, ProposalRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
@@ -508,6 +509,41 @@ class BudgetSum(BaseModel):
     assigned_to_later_months: Decimal
 
 
+class WaitingSummaryRead(BaseModel):
+    """Entries saved without a category (services/categorise.py): how many, and what they spent and earned."""
+
+    count: int
+    spent: Decimal
+    earned: Decimal
+
+
+class WaitingEntryRead(BaseModel):
+    """An entry that waits for a category: its row, the kind of category it takes, what waits, and the categories its
+    payee went to before (most used first)."""
+
+    row: RowRead
+    kind: CategoryKindName
+    amount: Decimal
+    suggested: list[UUID]
+
+
+class CategoryChipRead(BaseModel):
+    id: UUID
+    name: str
+    kind: CategoryKindName
+    icon: str
+    tint: str | None = None
+
+
+class ToCategoriseView(BaseModel):
+    """The Categorise sheet: the entries that wait for a category, newest first, and every open category, most used
+    first."""
+
+    summary: WaitingSummaryRead
+    entries: list[WaitingEntryRead]
+    categories: list[CategoryChipRead]
+
+
 class BudgetView(BaseModel):
     month: str
     is_current: bool
@@ -523,6 +559,8 @@ class BudgetView(BaseModel):
     # More spent than there was to spend in all the categories together.
     overspent: Decimal
     rows: list[BudgetRowRead]
+    # Entries saved without a category, to be filed (the card at the top; none when nothing waits).
+    to_categorise: WaitingSummaryRead
 
 
 class MoveLine(BaseModel):

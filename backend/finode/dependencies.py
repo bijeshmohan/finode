@@ -30,6 +30,7 @@ from .services import (
 )
 from .services.api_token import ApiTokenService
 from .services.backup import BackupService
+from .services.categorise import CategoriseService
 from .services.category import CategoryService
 from .services.contact import ContactService
 from .services.contact_link import LinkService
@@ -291,6 +292,13 @@ def get_entry_service(
     return EntryService(transactions, accounts, categories, contacts, transfers, expenses, incomes)
 
 
+def get_categorise_service(
+    transactions: TransactionService = Depends(get_transaction_service),
+    categories: CategoryService = Depends(get_category_service),
+) -> CategoriseService:
+    return CategoriseService(transactions, categories)
+
+
 def get_proposal_service(
     links: LinkService = Depends(get_link_service),
     expenses: ExpenseSharingService = Depends(get_expense_sharing_service),
@@ -322,3 +330,4 @@ Todo = Annotated[TodoService, Depends(get_todo_service)]
 ApiTokens = Annotated[ApiTokenService, Depends(get_api_token_service)]
 OAuthGrants = Annotated[OAuthGrantService, Depends(get_oauth_grant_service)]
 Entries = Annotated[EntryService, Depends(get_entry_service)]
+Categorise = Annotated[CategoriseService, Depends(get_categorise_service)]

@@ -115,7 +115,15 @@
 }
 
 /* The "+" is docked in the middle of the tab bar, so it never covers what is on the page. */
-.tabbar a.fab {
+.tabbar .fab {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
   width: 3rem;
   height: 3rem;
   margin: calc(-1 * var(--space-4)) auto 0;
@@ -126,10 +134,10 @@
   box-shadow: var(--shadow);
   transition: transform var(--motion-fast) var(--ease-out);
 }
-.tabbar a.fab:active {
+.tabbar .fab:active {
   transform: scale(0.92);
 }
-.tabbar a.fab :global(.icon) {
+.tabbar .fab :global(.icon) {
   width: 24px;
   height: 24px;
 }
@@ -209,6 +217,17 @@
   max-width: 44rem;
   margin: 0 auto;
   padding: var(--space-4) var(--space-5) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-8));
+}
+
+/* The Add and Edit screens draw their own full-screen page: no bars, no frame. */
+.bare {
+  max-width: none;
+  padding: 0;
+}
+.topbar[hidden],
+.tabbar[hidden],
+.sidebar[hidden] {
+  display: none;
 }
 
 .netBanner {
@@ -300,7 +319,9 @@
     border-radius: 999px;
     color: var(--accent);
     background: var(--surface);
+    font: inherit;
     font-weight: 600;
+    cursor: pointer;
   }
   .sidenav {
     display: flex;
@@ -329,6 +350,10 @@
     margin-left: max(calc(var(--sidebar-w) + var(--space-4)), calc(50vw + var(--sidebar-w) / 2 - 22rem));
     margin-right: auto;
     padding: var(--space-4) var(--space-8) var(--space-16);
+  }
+  .main.bare {
+    margin: 0;
+    padding: 0;
   }
   /* A transaction's details open beside the list: the column moves over to make room. */
   :global(body):has(dialog[data-side-panel][open]) .topbar,

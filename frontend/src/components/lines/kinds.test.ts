@@ -87,11 +87,20 @@ describe("money that stays outside the budget", () => {
     expect(linesBody(state("expense", ids.home, ids.emi), groups, 2).rows?.[1]?.choice).toBeNull();
   });
 
-  it("spending from the budget, a transfer or nothing chosen still needs one", () => {
+  it("spending from the budget can leave its category for later: it is sent blank, to wait as Uncategorised", () => {
     expect(noCategory("expense", [ids.bank], groups)).toBe(false);
     expect(noCategory("expense", [ids.home, ids.bank], groups)).toBe(false);
     expect(noCategory("expense", [null], groups)).toBe(false);
     expect(noCategory("transfer", [ids.home], groups)).toBe(false);
-    expect(linesBody(state("expense", ids.bank), groups, 2).problem).toBe("every posting needs an account!");
+    expect(linesBody(state("expense", ids.bank), groups, 2).rows?.[1]).toEqual({
+      choice: null,
+      side: "debit",
+      amount: "750.00",
+      category_id: null,
+      posted_on: null,
+    });
+    expect(linesBody(state("expense", null as unknown as string), groups, 2).problem).toBe(
+      "every posting needs an account!",
+    );
   });
 });

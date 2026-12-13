@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
 import { EntryScreen } from "./EntryScreen";
 import { ids, view } from "./fixtures";
@@ -124,10 +125,10 @@ describe("Split: a bill shared with people", () => {
     await screenWith();
     await userEvent.click(screen.getByRole("radio", { name: "Split" }));
     await addPeople("Ada");
-    await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    await pickKind("Transfer");
     expect(screen.queryByRole("radio", { name: "Split" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^From/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Expense" }));
+    await pickKind("Expense");
     expect(screen.getByRole("radio", { name: "Simple" })).toBeChecked();
     await userEvent.click(screen.getByRole("radio", { name: "Split" }));
     expect(screen.getByRole("button", { name: "Remove Ada" })).toBeInTheDocument();
