@@ -258,7 +258,7 @@ struct CategoriesScreen: View {
                 if v.rows.isEmpty { Text("None yet.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(v.rows) { c in
                     Button { chosen = c } label: {
-                        ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details)
+                        ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
                     }
                     .buttonStyle(.plain)
                     .pageRow()
@@ -324,7 +324,7 @@ private struct CategorySheet: View {
             List {
                 Section {
                     HStack(spacing: 12) {
-                        if !category.icon.isEmpty { IconTile(name: category.icon) }
+                        if !category.icon.isEmpty { IconTile(name: category.icon, tint: category.tint) }
                         VStack(alignment: .leading) {
                             Text(category.name).font(.headline)
                             Text(tab == "income" ? "Earning" : "Spending").font(.subheadline).foregroundStyle(Tokens.muted)
@@ -386,7 +386,7 @@ struct BudgetLine: View {
         let money = { (value: String) in formatMoney(value, books.grouping) }
         VStack(spacing: 6) {
             HStack(spacing: 12) {
-                IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, size: 36)
+                IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, size: 36, tint: row.tint)
                 Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
                 Spacer(minLength: 8)
                 Group {

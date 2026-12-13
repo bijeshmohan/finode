@@ -68,9 +68,11 @@ struct FinIcon: View {
 struct IconTile: View {
     let name: String
     var size: CGFloat = 40
+    /// The colour picked for the category (2026-12-13); nil: the icon's own.
+    var tint: String? = nil
 
     var body: some View {
-        let (ground, ink) = Tokens.tints[IconBook.tint(name)] ?? (Tokens.surface2, Tokens.muted)
+        let (ground, ink) = Tokens.tints[tint ?? IconBook.tint(name)] ?? (Tokens.surface2, Tokens.muted)
         FinIcon(name: name, size: size / 2, color: ink)
             .frame(width: size, height: size)
             .background(ground, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))

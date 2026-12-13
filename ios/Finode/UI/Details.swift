@@ -13,7 +13,8 @@ struct RegisterRowView: View {
                     line: [shortDate(row.date, today: books.today), row.sub].filter { !$0.isEmpty }.joined(separator: " · "),
                     figure: signedMoney(row.amount, books.grouping, books.currency, s),
                     figureColor: s == .incoming ? Tokens.positive : Tokens.text,
-                    subFigure: showBalance ? row.balance.map { formatMoney($0, books.grouping) } : nil)
+                    subFigure: showBalance ? row.balance.map { formatMoney($0, books.grouping) } : nil,
+                    tint: row.tint)
         }
         .pageRow()
     }
@@ -276,7 +277,8 @@ struct TodoScreen: View {
                             ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title,
                                     line: r.line.map { $0.joint + $0.text }.joined(),
                                     figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)),
-                                    figureColor: r.kind == "income" ? Tokens.positive : Tokens.text)
+                                    figureColor: r.kind == "income" ? Tokens.positive : Tokens.text,
+                                    tint: r.tint)
                                 .pageRow()
                         }
                     } header: {

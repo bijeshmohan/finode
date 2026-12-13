@@ -28,6 +28,8 @@ enum Tokens {
 
     /// Category tiles: (tint, ink) by hue, the same eight as the web's tokens.css (2026-12-12). None is the green of
     /// money in or the red of a real negative.
+    /// The eight in the order the category form offers them (the server's category_icons.TINTS).
+    static let tintNames = ["amber", "orange", "rose", "violet", "blue", "cyan", "olive", "slate"]
     static let tints: [String: (Color, Color)] = [
         "amber": (token(0xF7EBD3, 0x3A2E17), token(0x8A5A00, 0xF0C46A)),
         "orange": (token(0xFBE6D9, 0x3C2519), token(0xA84B16, 0xF5A06E)),
@@ -115,10 +117,12 @@ struct ListRow: View {
     var figure: String? = nil
     var figureColor: Color = Tokens.text
     var subFigure: String? = nil
+    /// The colour picked for the category the row leads with; nil: the icon's own.
+    var tint: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
-            if let icon { IconTile(name: icon) }
+            if let icon { IconTile(name: icon, tint: tint) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(Tokens.text).lineLimit(1)
                 if let line, !line.isEmpty { Text(line).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1) }
@@ -146,7 +150,8 @@ struct EntryRowView: View {
             title: row.title,
             line: row.line.map { $0.joint + $0.text }.joined(),
             figure: signedMoney(row.amount, books.grouping, books.currency, sign(ofKind: row.kind)),
-            figureColor: row.kind == "income" ? Tokens.positive : Tokens.text)
+            figureColor: row.kind == "income" ? Tokens.positive : Tokens.text,
+            tint: row.tint)
     }
 }
 
