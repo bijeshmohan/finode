@@ -291,7 +291,7 @@ struct Placeholder: View {
                 }
                 ForEach(0..<rows, id: \.self) { row in
                     HStack(spacing: 14) {
-                        Circle().fill(Tokens.surface2).frame(width: 44, height: 44)
+                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Tokens.surface2).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 7) {
                             bar(width: CGFloat(110 + (row * 37) % 80), height: 13)
                             bar(width: 70, height: 10)
