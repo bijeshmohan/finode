@@ -22,15 +22,17 @@ struct HomeScreen: View {
     /// The last greeting the server gave, kept on the phone so the title says it while Home loads rather than
     /// "Home" for a moment. Cleared on signing out.
     @AppStorage(SavedGreeting.key) private var lastGreeting = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             switch load {
-            case .loading: Placeholder()
-            case .failed(let message): LoadError(message: message) { attempt += 1 }
-            case .loaded(let (view, list)): content(view, list)
+            case .loading: Placeholder().transition(.opacity)
+            case .failed(let message): LoadError(message: message) { attempt += 1 }.transition(.opacity)
+            case .loaded(let (view, list)): content(view, list).transition(.arrive)
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: load.phase)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
         .navigationTitle(title)

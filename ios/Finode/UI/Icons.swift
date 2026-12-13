@@ -62,8 +62,9 @@ struct FinIcon: View {
     }
 }
 
-/// An icon in its tile: a circle in the icon's soft tint, the icon in the tint's deep shade (the owner's choice,
-/// 2026-12-12; the same shape and tints on the web and Android).
+/// An icon in its tile: the iOS rounded square (continuous corners, as Settings draws its icons) in the icon's soft
+/// tint, the icon in the tint's deep shade. The tints are the web's and Android's; the shape is each platform's own
+/// (the owner's choice, 2026-12-13: a rounded square here, a circle on Android).
 struct IconTile: View {
     let name: String
     var size: CGFloat = 40
@@ -72,7 +73,7 @@ struct IconTile: View {
         let (ground, ink) = Tokens.tints[IconBook.tint(name)] ?? (Tokens.surface2, Tokens.muted)
         FinIcon(name: name, size: size / 2, color: ink)
             .frame(width: size, height: size)
-            .background(ground, in: Circle())
+            .background(ground, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
     }
 }
 

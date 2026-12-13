@@ -7,15 +7,17 @@ struct Loaded<T, Content: View>: View {
     @ViewBuilder let content: (T) -> Content
     @State private var state: Load<T> = .loading
     @State private var attempt = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             switch state {
-            case .loading: Placeholder()
-            case .failed(let message): LoadError(message: message) { attempt += 1 }
-            case .loaded(let value): content(value)
+            case .loading: Placeholder().transition(.opacity)
+            case .failed(let message): LoadError(message: message) { attempt += 1 }.transition(.opacity)
+            case .loaded(let value): content(value).transition(.arrive)
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: state.phase)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
         .task(id: "\(key)-\(attempt)") {
@@ -83,13 +85,14 @@ struct BudgetsScreen: View {
                 if v.rows.isEmpty {
                     Text("No budget yet this month.").foregroundStyle(Tokens.muted).pageBlock()
                 }
-                ForEach(v.rows) { row in
+                // The rows sit together on one rounded card (2026-12-13, the iOS grouped idiom of the mock-up), parted
+                // by hairlines that start after the icon.
+                ForEach(Array(v.rows.enumerated()), id: \.element.id) { index, row in
                     NavigationLink(value: Page.category(row.categoryId)) {
-                    BudgetLine(row: row, books: books)
+                        BudgetLine(row: row, books: books)
                     }
-                    .padding(.vertical, 8)
-                    .pageRow()
-                    .listRowSeparator(.hidden)
+                    .padding(.vertical, 10)
+                    .cardRow(first: index == 0, last: index == v.rows.count - 1)
                 }
             }
             .pageList()

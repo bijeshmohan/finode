@@ -14,13 +14,14 @@ private func token(_ light: UInt32, _ dark: UInt32) -> Color {
 }
 
 enum Tokens {
-    static let bg = token(0xF4F5F2, 0x111214)
-    static let surface = token(0xFFFFFF, 0x1C1E22)
-    static let surface2 = token(0xE9EBE6, 0x2A2D32)
+    // Dark is true black behind (2026-12-13, the mock-up's OLED dark), so the cards and the glass lift off it.
+    static let bg = token(0xF4F5F2, 0x000000)
+    static let surface = token(0xFFFFFF, 0x1C1C1E)
+    static let surface2 = token(0xE9EBE6, 0x2C2C2E)
     static let text = token(0x16181D, 0xECEDEA)
     static let muted = token(0x565B64, 0xA4A9B0)
     static let faint = token(0x71767E, 0x8A8F96)
-    static let border = token(0xE3E5E0, 0x2A2D32)
+    static let border = token(0xE3E5E0, 0x2C2C2E)
     static let positive = token(0x1B7A4B, 0x5BC48A)
     static let negative = token(0xB4372B, 0xF08A7E)
     static let danger = token(0xB4372B, 0xF08A7E)
@@ -165,12 +166,12 @@ struct BudgetBar: View {
                     .frame(width: grown || reduceMotion ? geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100 : 0)
                     .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.15), value: percent)
                 if let pace {
-                    Capsule().fill(Tokens.muted).frame(width: 2, height: 12)
+                    Capsule().fill(Tokens.muted).frame(width: 2, height: 14)
                         .offset(x: geo.size.width * CGFloat(min(max(pace, 0), 100)) / 100 - 1)
                 }
             }
         }
-        .frame(height: 6)
+        .frame(height: 8) // thicker (2026-12-13), as the mock-up draws it
         .onAppear {
             guard !grown else { return }
             withAnimation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.15).delay(0.05)) { grown = true }
@@ -192,6 +193,26 @@ extension View {
         self.listRowBackground(Tokens.bg)
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             .listRowSeparatorTint(Tokens.border)
+    }
+
+    /// A row of rows grouped on one rounded card (Budgets): the card's top corners on the first, its bottom ones on the
+    /// last, a hairline between that starts after the icon.
+    func cardRow(first: Bool, last: Bool) -> some View {
+        let r: CGFloat = 22
+        return self
+            .listRowBackground(
+                UnevenRoundedRectangle(topLeadingRadius: first ? r : 0, bottomLeadingRadius: last ? r : 0,
+                                       bottomTrailingRadius: last ? r : 0, topTrailingRadius: first ? r : 0,
+                                       style: .continuous)
+                    .fill(Tokens.surface)
+                    .padding(.horizontal, 16)
+            )
+            .listRowInsets(EdgeInsets(top: 0, leading: 32, bottom: 0, trailing: 32))
+            .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
+            .listRowSeparator(.hidden, edges: .top)
+            .listRowSeparatorTint(Tokens.border)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 48 }
+            .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
     }
 
     /// A hero or heading in a plain list: no separator, no row background.
@@ -270,7 +291,7 @@ struct Placeholder: View {
                 }
                 ForEach(0..<rows, id: \.self) { row in
                     HStack(spacing: 14) {
-                        Circle().fill(Tokens.surface2).frame(width: 44, height: 44)
+                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Tokens.surface2).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 7) {
                             bar(width: CGFloat(110 + (row * 37) % 80), height: 13)
                             bar(width: 70, height: 10)
@@ -306,4 +327,19 @@ enum Load<T> {
     case loading
     case loaded(T)
     case failed(String)
+
+    /// Which of the three it is, so a change between them can be animated (the answer fades in over the placeholder).
+    var phase: Int {
+        switch self {
+        case .loading: 0
+        case .failed: 1
+        case .loaded: 2
+        }
+    }
+}
+
+/// How a screen's answer arrives (2026-12-13): it fades in with a small rise over the placeholder, instead of
+/// appearing at once. Nothing moves with Reduce Motion.
+extension AnyTransition {
+    static var arrive: AnyTransition { .opacity.combined(with: .offset(y: 10)) }
 }
