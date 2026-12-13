@@ -380,7 +380,7 @@ private struct OpeningSheet: View {
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "opening-\(contactId)-\(transactionId ?? "")", load: { try await api.openingForm(contactId, transactionId: transactionId) }) {
+            Loaded(key: "opening-\(contactId)-\(transactionId ?? "")", fresh: true, load: { try await api.openingForm(contactId, transactionId: transactionId) }) {
                 (form: OpeningFormView) in
                 OpeningFields(api: api, books: books, contactId: contactId, transactionId: transactionId, form: form, done: done)
             }
@@ -467,7 +467,7 @@ private struct ForgiveSheet: View {
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "forgive-\(contactId)-\(outside)", load: { try await api.forgiveForm(contactId, outside: outside) }) {
+            Loaded(key: "forgive-\(contactId)-\(outside)", fresh: true, load: { try await api.forgiveForm(contactId, outside: outside) }) {
                 (form: ForgiveFormView) in
                 if let direction = form.direction {
                     ForgiveFields(api: api, books: books, contactId: contactId, form: form, direction: direction, done: done)

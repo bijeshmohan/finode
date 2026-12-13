@@ -30,21 +30,34 @@ struct SignedIn: View {
         .environment(\.reloadProfile, ReloadProfile { attempt += 1 })
         .task(id: attempt) {
             // Read again after a change in Settings without leaving the screen; only the first read shows loading.
-            if case .loaded = load {} else { load = .loading }
+            // The tabs open at once on what the phone kept from the last run, and take the server's answer when it
+            // comes (2026-12-13).
+            if case .loaded = load {} else {
+                load = .loading
+                if let s = await savedCopy({ try await api.session() }), let p = await savedCopy({ try await api.profile() }) {
+                    load = .loaded(signedIn(s, p, saved: true))
+                }
+            }
             do {
                 async let session = api.sessionOrSaved()
                 async let profile = api.profile()
                 let ((s, saved), p) = (try await session, try await profile)
-                let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() } ?? "·"
                 api.outbox.claim(s.email)
-                // Offline, the saved session's day may be days old: the phone's own date stands in until the server answers.
-                let today = saved ? max(s.today, Day(local: Date()).iso) : s.today
-                load = .loaded((Books(today: today, currency: p.defaultCurrency), Who(email: s.email, initial: initial)))
+                load = .loaded(signedIn(s, p, saved: saved))
             } catch {
+                if case .loaded = load { return }
                 load = .failed(error.localizedDescription)
             }
         }
     }
+}
+
+/// Who is signed in and how they write money. A saved session's day may be days old: the phone's own date stands in
+/// until the server answers.
+private func signedIn(_ s: SessionRead, _ p: ProfileRead, saved: Bool) -> (Books, Who) {
+    let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() } ?? "·"
+    let today = saved ? max(s.today, Day(local: Date()).iso) : s.today
+    return (Books(today: today, currency: p.defaultCurrency), Who(email: s.email, initial: initial))
 }
 
 enum AppTab: Hashable { case home, budgets, accounts, categories, add }
@@ -166,7 +179,7 @@ private struct Tabs: View {
         .task(id: "\(online.connected)-\(phase == .active)") {
             guard online.connected, phase == .active else { return }
             await outbox.sync(api: api)
-            await keepForOffline(api)
+            await Prefetch.shared.run(api, everything: true)
         }
         // An entry the server now has: the lists read the books again.
         .onChange(of: outbox.items.count) { before, now in
@@ -175,21 +188,13 @@ private struct Tabs: View {
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
         // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.
         .task(id: "\(changes)-\(phase == .active)") {
+            // The books changed: the main pages' copies on the phone are read again, so a page opened next shows
+            // the change at once (the pages on screen read it themselves).
+            if changes > 0 { await Prefetch.shared.run(api, everything: false) }
             await BillReminders.refresh(api: api, books: books)
             if phase == .active { await WidgetFeed.refresh(api: api, books: books) }
         }
     }
-}
-
-/// Reads the screens a person opens first, so each has a copy on the phone for when there is no network (the Add
-/// screen most of all: its accounts and categories). Failures are left alone: it is only a head start.
-private func keepForOffline(_ api: Api) async {
-    _ = try? await api.entryForm()
-    _ = try? await api.home()
-    _ = try? await api.transactions()
-    _ = try? await api.budget()
-    _ = try? await api.accounts()
-    _ = try? await api.categories(tab: "expense")
 }
 
 /// A tab's navigation stack, with the avatar (to Settings) in the toolbar of its first page.

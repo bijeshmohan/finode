@@ -1,5 +1,7 @@
 package app.finode.ui
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.api.savedCopy
 import app.finode.api.HomeView
 import app.finode.api.Pending
 import app.finode.api.PeopleView
@@ -56,12 +59,28 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
     val scope = rememberCoroutineScope()
     LaunchedEffect(changes, attempt, month) {
         error = null
+        // The phone's copies first, so Home opens at once; the server's answers replace them (2026-12-13).
+        val savedHome = savedCopy { api.home(month) }
+        val savedList = savedCopy { api.transactions(month) }
+        if (savedHome != null && savedList != null) {
+            view = savedHome
+            recent = savedList
+            if (people == null) people = savedCopy { api.people() }
+        }
         try {
-            view = api.home(month)
-            recent = api.transactions(month)
-            people = runCatching { api.people() }.getOrNull()
+            coroutineScope {
+                // Side by side: one wait, not three in a row.
+                val home = async { api.home(month) }
+                val list = async { api.transactions(month) }
+                val others = async { runCatching { api.people() }.getOrNull() }
+                val h = home.await()
+                val l = list.await()
+                view = h
+                recent = l
+                others.await()?.let { people = it }
+            }
         } catch (e: ApiError) {
-            error = e.message
+            if (view == null) error = e.message
         }
     }
     val v = view

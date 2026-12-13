@@ -1,8 +1,12 @@
 import SwiftUI
 
-/// Reads a view (again whenever `key` changes) and shows it; placeholder shapes meanwhile, the error with Try again on failure.
+/// Reads a view (again whenever `key` changes) and shows it. The copy the phone kept of it shows at once, and the
+/// server's answer replaces it when it comes (2026-12-13: pages open instantly); placeholder shapes only when the phone
+/// has no copy yet, the error with Try again only when there is nothing to show. `fresh` waits for the server: for a
+/// form whose fields start from what it reads.
 struct Loaded<T, Content: View>: View {
     let key: String
+    var fresh = false
     let load: () async throws -> T
     @ViewBuilder let content: (T) -> Content
     @State private var state: Load<T> = .loading
@@ -21,13 +25,25 @@ struct Loaded<T, Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
         .task(id: "\(key)-\(attempt)") {
+            state = await openSaved(state, fresh: fresh, load)
             do {
                 state = .loaded(try await load())
             } catch {
+                // What is showing stays (the phone's copy, offline); the error only where there is nothing.
+                if case .loaded = state { return }
                 state = .failed(error.localizedDescription)
             }
         }
     }
+}
+
+/// What a page shows while the server is asked: the phone's copy of the same read when it has one, else what already
+/// shows when it is the same page read again (after a change), else the placeholder.
+@MainActor
+func openSaved<T>(_ current: Load<T>, fresh: Bool, _ load: () async throws -> T) async -> Load<T> {
+    if !fresh, let copy = await savedCopy(load) { return .loaded(copy) }
+    if case .loaded = current { return current }
+    return .loading
 }
 
 // MARK: - Budgets

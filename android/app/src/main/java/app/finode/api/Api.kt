@@ -27,6 +27,23 @@ import okhttp3.Response
 import okhttp3.Route
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+
+/** Pages open on the copy the phone kept of them, then read the server behind it (2026-12-13: the apps should feel
+ * instant). While this is in the coroutine's context, a read answers from the copy kept on the phone without asking
+ * the server, and throws when there is none. */
+object SavedFirst : AbstractCoroutineContextElement(SavedFirst), CoroutineContext.Key<SavedFirst>
+
+/** The copy of a read kept on the phone, or null when there is none: [load] is the same call a page makes. */
+suspend fun <T> savedCopy(load: suspend () -> T): T? =
+    try {
+        withContext(SavedFirst) { load() }
+    } catch (_: ApiError) {
+        null
+    } catch (_: kotlinx.serialization.SerializationException) {
+        null
+    }
 
 /** A refusal in the server's own words ({"detail": ...}), or a plain network failure ([offline]). */
 class ApiError(message: String, val status: Int = 0, val code: String? = null, val offline: Boolean = false) : Exception(message)
@@ -154,6 +171,10 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         withContext(Dispatchers.IO) {
             val address = url(path, query)
             val key = address.toString()
+            if (coroutineContext[SavedFirst] != null) {
+                val saved = cache?.read(key) ?: throw ApiError("Not saved on this phone yet.", offline = true)
+                return@withContext json.decodeFromString(read, saved) to true
+            }
             val response = try {
                 client.newCall(Request.Builder().url(address).get().build()).execute()
             } catch (_: IOException) {
@@ -203,6 +224,7 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     /** Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent). */
     fun signOut() {
         cache?.clear()
+        Prefetch.forget()
         outbox?.clear()
         signOutLocally()
     }

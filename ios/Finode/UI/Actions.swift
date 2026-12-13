@@ -165,7 +165,7 @@ struct MoveSheet: View {
 
     var body: some View {
         ActionSheet {
-            Loaded(key: category.id + category.month, load: { try await api.budgetMove(month: category.month, source: category.id) }) { (m: BudgetMoveView) in
+            Loaded(key: category.id + category.month, fresh: true, load: { try await api.budgetMove(month: category.month, source: category.id) }) { (m: BudgetMoveView) in
                 let others = [PickGroup(title: "Categories", options: m.lines.filter { $0.categoryId != category.id }
                     .map { PickOption(id: $0.categoryId, label: $0.name, balance: $0.available) })]
                 ActionForm(title: "Move money", button: "Move", check: {
@@ -216,7 +216,7 @@ struct AccountSheet: View {
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "account-form-\(accountId ?? "")", load: { try await api.accountForm(accountId: accountId) }) { (form: AccountFormView) in
+            Loaded(key: "account-form-\(accountId ?? "")", fresh: true, load: { try await api.accountForm(accountId: accountId) }) { (form: AccountFormView) in
                 AccountFields(api: api, form: form, accountId: accountId, done: done)
             }
         }
@@ -340,7 +340,7 @@ struct CategoryFormSheet: View {
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "category-form-\(categoryId ?? "")", load: { try await api.categoryForm(categoryId, root: tab) }) { (form: CategoryFormView) in
+            Loaded(key: "category-form-\(categoryId ?? "")", fresh: true, load: { try await api.categoryForm(categoryId, root: tab) }) { (form: CategoryFormView) in
                 CategoryFields(api: api, form: form, tab: tab, categoryId: categoryId, done: done)
             }
         }
@@ -458,7 +458,7 @@ struct AcceptBillSheet: View {
 
     var body: some View {
         ActionSheet {
-            Loaded(key: proposal.id, load: { try await api.proposalForm(proposal.id) }) { (form: ProposalFormView) in
+            Loaded(key: proposal.id, fresh: true, load: { try await api.proposalForm(proposal.id) }) { (form: ProposalFormView) in
                 let p = form.proposal
                 ActionForm(title: p.description, button: "Accept", check: {
                     if category == nil { return "Choose what it was spent on" }

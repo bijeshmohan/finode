@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
+import app.finode.api.savedCopy
 import app.finode.api.EntryForm
 import app.finode.api.EntryFormView
 import app.finode.api.PickGroup
@@ -143,10 +144,14 @@ fun AddScreen(
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         error = null
+        // A new entry opens at once on the phone's copy of its choices (accounts, categories), and takes the server's
+        // when they come; an entry being changed waits for the server, so it is never changed from an old copy
+        // (2026-12-13).
+        if (editId == null && form == null) savedCopy { api.entryForm(editId, ask) }?.let { form = it }
         try {
             form = api.entryForm(editId, ask)
         } catch (e: ApiError) {
-            error = e.message
+            if (form == null) error = e.message
         }
     }
     val f = form
