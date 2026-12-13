@@ -250,7 +250,8 @@ private fun EntryEditor(
 ) {
     val t = LocalTokens.current
     val groups = form.groups
-    var kind by rememberSaveable { mutableStateOf(start?.kind ?: startKind ?: Kind.EXPENSE) }
+    // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
+    var kind by rememberSaveable { mutableStateOf(startKind?.takeIf { editId == null && rule == null } ?: start?.kind ?: Kind.EXPENSE) }
     // The bold page (2026-12-13): its keypad shows while the amount is being typed.
     var typing by rememberSaveable { mutableStateOf(true) }
     var amount by rememberSaveable { mutableStateOf(start?.amount ?: "") }
