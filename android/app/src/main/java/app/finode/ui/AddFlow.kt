@@ -69,9 +69,9 @@ internal val Kind.glyph: String
 
 private val Kind.hint: String
     get() = when (this) {
-        Kind.EXPENSE -> "Shopping, bills, food"
-        Kind.INCOME -> "Salary, a refund, interest"
-        Kind.TRANSFER -> "Moving money, paying a card"
+        Kind.EXPENSE -> "Money going out"
+        Kind.INCOME -> "Money coming in"
+        Kind.TRANSFER -> "Money between your accounts"
     }
 
 /** What the + asks first (2026-12-13, the owner's choice): Income, Transfer or Expense, Expense nearest the thumb. A
@@ -82,14 +82,24 @@ fun KindSheet(onDismiss: () -> Unit, onPick: (Kind) -> Unit) {
     val t = LocalTokens.current
     val dark = isDarkLook()
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = t.surface) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("What are you adding?", color = t.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
-            listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { kind ->
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("What are you adding?", color = t.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 13.dp))
+            // One connected group, as Material 3 Expressive lists are: round outer corners, tight inner ones.
+            val kinds = listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE)
+            kinds.forEachIndexed { index, kind ->
                 val paint = kindPaint(kind, dark)
+                val outer = 24.dp
+                val inner = 6.dp
+                val shape = RoundedCornerShape(
+                    topStart = if (index == 0) outer else inner,
+                    topEnd = if (index == 0) outer else inner,
+                    bottomStart = if (index == kinds.lastIndex) outer else inner,
+                    bottomEnd = if (index == kinds.lastIndex) outer else inner,
+                )
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(shape)
                         .background(t.container)
                         .clickable(onClickLabel = kind.label) { onPick(kind) }
                         .padding(12.dp),
@@ -106,7 +116,7 @@ fun KindSheet(onDismiss: () -> Unit, onPick: (Kind) -> Unit) {
                     FinIcon("chevron-right", size = 20.dp, tint = t.faint)
                 }
             }
-            Text("Hold + to go straight to Expense", color = t.faint, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("Hold + to go straight to Expense", color = t.faint, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp))
         }
     }
 }
