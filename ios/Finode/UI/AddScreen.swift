@@ -164,6 +164,21 @@ private struct EntryStart {
     }
 }
 
+/// The bold page's small sheets.
+private enum Panel: String, Identifiable {
+    case payee, note, tags, date, more
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .payee: "Payee"
+        case .note: "Note"
+        case .tags: "Tags"
+        case .date: "Date"
+        case .more: "More"
+        }
+    }
+}
+
 private enum Picking: String, Identifiable {
     case from, to, category
     var id: String { rawValue }
@@ -264,7 +279,8 @@ private struct EntryEditor: View {
     @State private var making: String?
     // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
     @State private var outside = false
-    // The bold page (2026-12-13): its keypad shows while the amount is being typed.
+    // The bold page (2026-12-13): the small sheet it has open (payee, note, tags, date, More).
+    @State private var panel: Panel?
     @State private var typing = true
     @FocusState private var writing: String?
     @Environment(\.colorScheme) private var scheme
@@ -353,16 +369,19 @@ private struct EntryEditor: View {
         }
     }
 
-    /// The Add page (2026-12-13, the owner's choice): the whole screen in the kind's colour, Close and the kind at the
-    /// top, the amount large, the choices below, and finode's own keypad and Save at the bottom.
+    /// The Add page (2026-12-13, the owner's choice, drawn as mock-up 3): the whole screen in the kind's colour. Close,
+    /// the kind (a menu) and the date on glass at the top; the amount large with the payee under it; the accounts and
+    /// the category as glass tiles (the category dashed and optional); Split, Note and Tags chips; finode's own keypad;
+    /// and "Save expense" at the bottom. What the mock-up leaves out (a split, sharing, repeat, posting day, related,
+    /// inside or outside the budget) lives behind the More chip.
     private func boldPage(_ paint: KindPaint) -> some View {
         VStack(spacing: 0) {
             HStack {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
-                        .background(paint.field, in: Circle())
                 }
                 .buttonStyle(.plain)
+                .glassEffect(.regular.tint(paint.field), in: .circle)
                 .accessibilityLabel("Close")
                 Spacer()
                 Menu {
@@ -375,64 +394,417 @@ private struct EntryEditor: View {
                         Image(systemName: "chevron.down").font(.caption.weight(.bold))
                     }
                     .padding(.horizontal, 16)
-                    .frame(height: 44)
-                    .background(paint.field, in: Capsule())
+                    .frame(height: 40)
                 }
+                .glassEffect(.regular.tint(paint.field), in: .capsule)
                 .accessibilityLabel("Kind: \(kind.label)")
                 Spacer()
-                Color.clear.frame(width: 44, height: 44)
+                Button { panel = .date } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "calendar").font(.footnote.weight(.semibold))
+                        Text(dateLabel).font(.subheadline.weight(.semibold))
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 36)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(paint.field), in: .capsule)
+                .accessibilityLabel("Date: \(dateLabel)")
             }
             .foregroundStyle(paint.ink)
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            Button {
-                writing = nil
-                typing = true
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if books.currency == "INR" { Text("₹").font(.figure(30)).foregroundStyle(paint.muted) }
+
+            Spacer(minLength: 8)
+            VStack(spacing: 6) {
+                HStack(alignment: .top, spacing: 2) {
+                    if books.currency == "INR" {
+                        Text("₹").font(.figure(30, weight: .semibold)).foregroundStyle(paint.ink).padding(.top, 8)
+                    }
                     Text(typedFigure)
-                        .font(.figure(64, weight: .semibold))
-                        .tracking(-1.5)
+                        .font(.figure(76, weight: .bold))
+                        .tracking(-2)
                         .foregroundStyle(amount.isEmpty ? paint.faint : paint.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)
                         .contentTransition(.numericText())
                         .animation(.snappy(duration: 0.25), value: amount)
+                    Capsule().fill(paint.ink.opacity(0.7)).frame(width: 3, height: 66).padding(.top, 10)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
                 .padding(.horizontal, 20)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Amount")
+                .accessibilityValue(amount.isEmpty ? "None" : typedFigure)
+                Button { panel = .payee } label: {
+                    Text(payee.isEmpty ? "Add a payee or note" : payee)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(payee.isEmpty ? paint.muted : paint.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, 20)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(payee.isEmpty ? "Add a payee" : "Payee: \(payee)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Amount")
-            .accessibilityValue(amount.isEmpty ? "None" : typedFigure)
-            fields
-                .scrollContentBackground(.hidden)
-                .environment(\.colorScheme, paint.scheme)
-                .tint(paint.ink)
-                .foregroundStyle(paint.ink)
+            Spacer(minLength: 8)
+
             VStack(spacing: 8) {
+                tiles(paint)
+                chips(paint)
+                Keypad(amount: $amount, paint: paint)
+                    .padding(.horizontal, 12)
                 if let problem {
                     Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(paint.ink).multilineTextAlignment(.center)
                 }
-                if typing { Keypad(amount: $amount, paint: paint) }
                 Button(action: save) {
-                    Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes")
+                    Text(saving ? "Saving…" : editId == nil ? "Save \(kind.rawValue)" : "Save changes")
                         .font(.headline)
                         .foregroundStyle(paint.buttonInk)
-                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .frame(maxWidth: .infinity, minHeight: 56)
                         .background(paint.button, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(saving)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
         .background(paint.page.ignoresSafeArea())
         .animation(.snappy(duration: 0.3), value: kind)
-        .animation(.snappy(duration: 0.25), value: typing)
+        .sheet(item: $panel) { which in
+            panelSheet(which, paint)
+                .presentationBackground(paint.page)
+                .environment(\.colorScheme, paint.scheme)
+                .tint(paint.ink)
+        }
+    }
+
+    /// "Today", or the day.
+    private var dateLabel: String {
+        let day = Day(local: date).iso
+        return day == books.today ? "Today" : shortDate(day, today: books.today)
+    }
+
+    /// The accounts and the category as glass tiles: the category dashed while it is left out (it is optional).
+    @ViewBuilder private func tiles(_ paint: KindPaint) -> some View {
+        let fromTitle = fromSide(kind).title, toTitle = toSide(kind).title
+        switch kind {
+        case .expense:
+            tile(fromTitle, from, paint) { picking = .from }
+            if shown != "one" {
+                more(shown == "lines" ? "Split across categories" : "Shared with people", paint)
+            } else if !bareTo {
+                categoryTile(to, paint) { picking = .to }
+            }
+        case .income:
+            tile(toTitle, to, paint) { picking = .to }
+            if shown != "one" {
+                more("Shared with people", paint)
+            } else if !bareFrom {
+                categoryTile(from, paint) { picking = .from }
+            }
+        case .transfer:
+            VStack(spacing: 8) {
+                tile(fromTitle, from, paint) { picking = .from }
+                tile(toTitle, to, paint) { picking = .to }
+            }
+            .overlay(alignment: .trailing) {
+                Button {
+                    let was = from
+                    from = to
+                    to = was
+                    category = nil
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down").font(.footnote.weight(.bold)).foregroundStyle(paint.ink)
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(paint.field), in: .circle)
+                .padding(.trailing, 44)
+                .accessibilityLabel("Swap")
+            }
+            if let crossing {
+                tile(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)", category, paint,
+                     category: true) { picking = .category }
+            }
+        }
+    }
+
+    /// An account (or a chosen category) on glass: its mark, the side's name small, what was chosen, a chevron.
+    private func tile(_ label: String, _ id: String?, _ paint: KindPaint, category: Bool = false,
+                      action: @escaping () -> Void) -> some View {
+        let option = optionOf(id, groups)
+        return Button(action: action) {
+            HStack(spacing: 12) {
+                mark(option, paint, category: category)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label).font(.caption).foregroundStyle(paint.muted)
+                    Text(option?.label ?? "Choose").font(.body.weight(.semibold))
+                        .foregroundStyle(option == nil ? paint.faint : paint.ink).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    /// The category: optional, so while it is left out the tile is dashed and says "Later is fine".
+    @ViewBuilder private func categoryTile(_ id: String?, _ paint: KindPaint, action: @escaping () -> Void) -> some View {
+        if id == nil {
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(paint.ink)
+                        .frame(width: 32, height: 32)
+                        .background(paint.field, in: Circle())
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text("Category").font(.caption).foregroundStyle(paint.muted)
+                            Text("optional").font(.caption2.weight(.semibold)).foregroundStyle(paint.ink)
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(paint.field, in: Capsule())
+                        }
+                        Text("Later is fine").font(.body.weight(.semibold)).foregroundStyle(paint.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 56)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(paint.ink.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Category, optional")
+        } else {
+            tile("Category", id, paint, category: true, action: action)
+        }
+    }
+
+    /// A split or a shared bill: the tile says so and opens More, where it is set.
+    private func more(_ text: String, _ paint: KindPaint) -> some View {
+        Button { panel = .more } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "square.split.2x1").foregroundStyle(paint.ink).frame(width: 32, height: 32)
+                    .background(paint.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                Text(text).font(.body.weight(.semibold)).foregroundStyle(paint.ink)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 56)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    /// A tile's mark: the category's own tile, or the account type's sign on glass.
+    @ViewBuilder private func mark(_ option: PickOption?, _ paint: KindPaint, category: Bool) -> some View {
+        if let option, let icon = option.icon {
+            IconTile(name: icon, size: 32, tint: option.tint)
+        } else {
+            let group = groupOf(option?.id, groups) ?? ""
+            let symbol = category ? "tag" : group == "Credit" ? "creditcard" : group == "Reserve" ? "chart.line.uptrend.xyaxis"
+                : group == "Loan" ? "building.columns" : group == "People" ? "person" : "banknote"
+            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(paint.ink)
+                .frame(width: 32, height: 32)
+                .background(paint.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+    }
+
+    /// Split, Note and Tags (as the mock-up), and More for the rest.
+    private func chips(_ paint: KindPaint) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if canSplit || canShare {
+                    chip("Split", "person.2", on: shown != "one", paint) {
+                        if shown == "one" { mode = canSplit ? "lines" : "people" }
+                        panel = .more
+                    }
+                }
+                chip("Note", "line.3.horizontal", on: !note.isEmpty, paint) { panel = .note }
+                chip("Tags", "number", on: !tags.isEmpty, paint) { panel = .tags }
+                chip("More", "ellipsis", on: repeatChoice != .never || postsOn != nil || related != nil || outside, paint) {
+                    panel = .more
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+    }
+
+    private func chip(_ label: String, _ symbol: String, on: Bool, _ paint: KindPaint, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.caption.weight(.bold))
+                Text(label).font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(paint.ink)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(on ? paint.ink.opacity(0.28) : .clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(paint.field), in: .capsule)
+    }
+
+    /// The small sheets the page opens: the payee, the note, the tags, the date, and More.
+    @ViewBuilder private func panelSheet(_ which: Panel, _ paint: KindPaint) -> some View {
+        NavigationStack {
+            Group {
+                switch which {
+                case .payee:
+                    Form {
+                        Group {
+                            TextField("Payee", text: $payee, prompt: Text("Payee or merchant").foregroundStyle(paint.faint))
+                                .focused($writing, equals: "payee")
+                            payeeChips
+                        }
+                        .listRowBackground(paint.field)
+                    }
+                case .note:
+                    Form {
+                        TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(paint.faint), axis: .vertical)
+                            .focused($writing, equals: "note")
+                            .listRowBackground(paint.field)
+                    }
+                case .tags:
+                    Form {
+                        TextField("Tags", text: $tags, prompt: Text("Tags, parted by commas").foregroundStyle(paint.faint))
+                            .textInputAutocapitalization(.never)
+                            .focused($writing, equals: "tags")
+                            .listRowBackground(paint.field)
+                    }
+                case .date:
+                    Form {
+                        DatePicker("Date", selection: $date, displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .listRowBackground(paint.field)
+                    }
+                case .more:
+                    moreForm
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .foregroundStyle(paint.ink)
+            .navigationTitle(which.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+            }
+        }
+        .presentationDetents(which == .more || which == .date ? [.large] : [.medium])
+        .onAppear { if which != .more && which != .date { writing = which.rawValue } }
+    }
+
+    /// Names while typing, and people after an "@".
+    @ViewBuilder private var payeeChips: some View {
+        let chipPeople = canName ? suggestions.people : []
+        if !suggestions.names.isEmpty || !chipPeople.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions.names, id: \.self) { name in
+                        Button(name) {
+                            pickedName = name
+                            payee = name
+                            panel = nil
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    ForEach(chipPeople, id: \.id) { p in
+                        Button("@" + p.name) {
+                            pickedName = p.name
+                            payee = p.name
+                            person = p
+                            panel = nil
+                        }
+                        .buttonStyle(.glass)
+                    }
+                }
+            }
+        }
+        if let chosen = person, canName {
+            HStack {
+                Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(muted)
+                Spacer()
+                Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Take the person off")
+            }
+        }
+    }
+
+    /// What the page leaves out: one category, a split or a share; inside or outside the budget; the account's own
+    /// posting day; the related entry; repeat.
+    private var moreForm: some View {
+        Form {
+          Group {
+            Section {
+                if canSplit || canShare {
+                    Picker("How", selection: $mode) {
+                        Text("One").tag("one")
+                        if canSplit { Text("Split").tag("lines") }
+                        if canShare { Text("Share").tag("people") }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if bareTo || bareFrom {
+                    Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(muted)
+                }
+                if personMove {
+                    Picker("Budget", selection: $outside) {
+                        Text("Inside the budget").tag(false)
+                        Text("Outside the budget").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: outside) { _, _ in category = nil }
+                    Text(outside
+                         ? "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                         : "Counts in the budget, like any of your accounts.")
+                        .font(.footnote).foregroundStyle(muted)
+                }
+                if shown != "people" && postingAccount != nil {
+                    if let posts = postsOn {
+                        HStack {
+                            DatePicker("\(optionOf(postingAccount, groups)?.label ?? "The account") posts it on",
+                                       selection: Binding(get: { posts }, set: { postsOn = $0 }), displayedComponents: .date)
+                            Button { postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Same day as the entry")
+                        }
+                    } else {
+                        Button("The account posts it on another day") { postsOn = date }
+                    }
+                }
+            }
+            splitSections
+            Section {
+                if let r = related {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text("Related to").font(.caption).foregroundStyle(muted)
+                            Text("\(r.title) · \(shortDate(r.date, today: books.today))")
+                        }
+                        Spacer()
+                        Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Not related")
+                    }
+                }
+                if editId == nil && shown != "people" {
+                    Picker("Repeat", selection: $repeatChoice) {
+                        ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
+                    }
+                }
+            }
+          }
+          .modifier(RowFill(color: paint?.field))
+        }
     }
 
     /// The amount as typed, grouped, with what was typed after the point kept as it is.

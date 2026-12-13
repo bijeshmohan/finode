@@ -134,6 +134,9 @@ struct PickOption: Decodable, Identifiable, Equatable {
     let id: String
     let label: String
     let balance: String?
+    /// A category's icon and picked colour; none for an account.
+    var icon: String? = nil
+    var tint: String? = nil
 }
 
 struct PickGroup: Decodable, Equatable {
