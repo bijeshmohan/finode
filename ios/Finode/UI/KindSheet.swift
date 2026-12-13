@@ -5,13 +5,30 @@ import SwiftUI
 struct KindSheet: View {
     let onPick: (Kind) -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
+    /// The sheet is as tall as what it holds (measured), so nothing hangs empty below Expense (Bijesh, 2026-12-13).
+    @State private var height: CGFloat = 360
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("What are you adding?")
-                .font(.title3.weight(.bold))
-                .foregroundStyle(Tokens.text)
-                .padding(.bottom, 4)
+        VStack(alignment: .leading, spacing: 8) {
+            // As the mock-up: a short title and the round glass Close, the way iOS 26 sheets head themselves.
+            HStack {
+                Text("Add")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(Tokens.text)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Tokens.text)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .accessibilityLabel("Close")
+            }
+            .padding(.bottom, 6)
             ForEach([Kind.income, .transfer, .expense]) { kind in
                 let paint = kind.paint(dark: scheme == .dark)
                 Button { onPick(kind) } label: {
@@ -23,24 +40,28 @@ struct KindSheet: View {
                             .background(paint.dot, in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text(kind.label).font(.headline).foregroundStyle(Tokens.text)
-                            Text(kind.hint).font(.footnote).foregroundStyle(Tokens.muted)
+                            Text(kind.hint).font(.subheadline).foregroundStyle(Tokens.muted)
                         }
-                        Spacer()
+                        Spacer(minLength: 8)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.faint)
                     }
-                    .padding(12)
-                    .background(Tokens.surface2.opacity(0.6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .contentShape(Rectangle())
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(Tokens.surface2.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(kind.label)
+                .accessibilityHint(kind.hint)
             }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 24)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(330)])
-        .presentationDragIndicator(.visible)
+        .padding(.top, 20)
+        .padding(.bottom, 20)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.height } action: { height = $0 }
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.hidden)
     }
 }
 
