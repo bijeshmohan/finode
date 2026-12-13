@@ -87,11 +87,19 @@ class BudgetService:
     def view(self, month: date | None = None) -> BudgetRead:
         return self._compute(month)[0]
 
+    def view_with_days(self, month: date | None = None) -> tuple[BudgetRead, dict[UUID, dict[date, Decimal]]]:
+        """The month's budget and what each category spent on each day of the month and of the month before (Home's
+        pace chart and its comparison with last month), from the same read of the books."""
+        read, _, daily = self._compute(month)
+        return read, daily
+
     def started(self) -> bool:
         """Whether an amount was ever assigned to a category, in any month."""
         return bool(self.br.list())
 
-    def _compute(self, month: date | None) -> tuple[BudgetRead, dict[UUID, tuple[Decimal, Decimal, Decimal, Decimal]]]:
+    def _compute(
+        self, month: date | None
+    ) -> tuple[BudgetRead, dict[UUID, tuple[Decimal, Decimal, Decimal, Decimal]], dict[UUID, dict[date, Decimal]]]:
         month = month_start(month)
         through = month_end(month)
         today = local_today()
@@ -149,6 +157,8 @@ class BudgetService:
         cash = ZERO
         # What happened to each category in each month: [assigned, spent].
         by_category: dict[UUID, dict[date, list[Decimal]]] = {}
+        # What each category spent on each day of this month and the one before.
+        daily: dict[UUID, dict[date, Decimal]] = {}
         for p in postings:
             if p.account_id in in_budget:
                 cash += p.amount if p.side == PostingSide.DEBIT else -p.amount
@@ -165,6 +175,9 @@ class BudgetService:
                 value = p.amount if p.side == PostingSide.DEBIT else -p.amount
                 figures = by_category.setdefault(target, {}).setdefault(first_of_month(p.date), [ZERO, ZERO])
                 figures[1] += value
+                if p.date >= previous:
+                    days = daily.setdefault(target, {})
+                    days[p.date] = days.get(p.date, ZERO) + value
         for row in allocations:
             if row.category_id in categories:
                 by_category.setdefault(row.category_id, {}).setdefault(row.month, [ZERO, ZERO])[0] += row.amount
@@ -209,7 +222,7 @@ class BudgetService:
             budget_accounts=budget_accounts,
             lines=lines,
         )
-        return read, own
+        return read, own, daily
 
     @staticmethod
     def _roll(

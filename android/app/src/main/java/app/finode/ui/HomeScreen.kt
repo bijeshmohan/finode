@@ -32,10 +32,17 @@ import app.finode.api.HomeView
 import app.finode.api.Pending
 import app.finode.api.PeopleView
 import app.finode.api.TransactionsView
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import app.finode.money.Sign
 import app.finode.money.formatMoney
+import app.finode.money.signOf
+import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 
-/** Home: the month's budget at a glance, a new person's first steps, and the month's latest entries. */
+/** Home: the month's budget at a glance (what is left, per day, and the pace against last month), Next 7 days, Where it
+ * went, net worth, a new person's first steps, and the month's latest entries (the owner's choice, 2026-12-13). */
 @Composable
 fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, onStep: (String) -> Unit = {}) {
     var view by remember { mutableStateOf<HomeView?>(null) }
@@ -85,6 +92,7 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                 }
             }
         }
+        item { Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) { HomeTiles(v, books, open) } }
         waitingToSync(books, waiting) { chosen = it }
         people?.let { p -> item { Box(Modifier.padding(horizontal = 16.dp)) { PeopleLink(p, books) { open("people") } } } }
         v.steps?.let { steps ->
@@ -101,8 +109,8 @@ fun HomeScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
         val rows = recent?.rows.orEmpty()
         if (rows.isNotEmpty()) {
             item {
-                SectionHeading("Transactions", Modifier.padding(horizontal = 16.dp)) {
-                    TextButton(onClick = { open("transactions") }) { Text("View all", fontWeight = FontWeight.SemiBold) }
+                SectionHeading("Recent", Modifier.padding(horizontal = 16.dp)) {
+                    TextButton(onClick = { open("transactions") }) { Text("All transactions", fontWeight = FontWeight.SemiBold) }
                 }
             }
             // The first 8, then Show more loads the rest of the month in place.
@@ -158,9 +166,27 @@ private fun Glance(view: HomeView, books: Books, pill: @Composable () -> Unit) {
                 pill()
             }
             HeroFigure(withCurrency(formatMoney(g.left, books.grouping), books.currency), if (over) t.negative else t.text)
-            BudgetBar(g.percent, if (view.isCurrent) g.pace else null, over)
+            val perDay = view.perDay
+            if (perDay != null && !over) {
+                Text(
+                    buildAnnotatedString {
+                        append("About ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                            append(signedMoney(perDay, books.grouping, books.currency, Sign.NONE) + " a day")
+                        }
+                        append(" for ${view.daysLeft} ${if (view.daysLeft == 1) "day" else "days"}")
+                    },
+                    color = t.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            val pace = view.pace
+            if (pace != null) PaceChart(pace, view.month, view.isCurrent, showBudget = true)
+            else BudgetBar(g.percent, if (view.isCurrent) g.pace else null, over)
             Text(
-                "${if (view.isCurrent) "Spent so far" else "Spent"} ${formatMoney(g.spent, books.grouping)} of ${formatMoney(g.of, books.grouping)}",
+                "${if (view.isCurrent) "Spent so far" else "Spent"} ${formatMoney(g.spent, books.grouping)} of ${formatMoney(g.of, books.grouping)}" +
+                    versus(view, books),
                 color = t.muted,
                 fontSize = 13.sp,
             )
@@ -170,7 +196,20 @@ private fun Glance(view: HomeView, books: Books, pill: @Composable () -> Unit) {
                 pill()
             }
             HeroFigure(withCurrency(formatMoney(view.spent, books.grouping), books.currency))
+            view.pace?.let { PaceChart(it, view.month, view.isCurrent, showBudget = false) }
             Text("Set up your budget in finode to see what is left to spend", color = t.muted, fontSize = 13.sp)
         }
     }
+}
+
+/** " · ₹2,300 less than by 13 Nov" (this month) or " · ₹2,300 more than in November" (a past one); none when equal. */
+private fun versus(view: HomeView, books: Books): String {
+    val pace = view.pace ?: return ""
+    if (pace.lastMonthName.isEmpty()) return ""
+    val way = signOf(pace.versusLast)
+    if (way == Sign.NONE) return ""
+    val day = books.today.takeLast(2).toInt()
+    val whenText = if (view.isCurrent) "by $day ${pace.lastMonthName.take(3)}" else "in ${pace.lastMonthName}"
+    val amount = signedMoney(pace.versusLast, books.grouping, books.currency, Sign.NONE)
+    return " · $amount ${if (way == Sign.OUT) "less" else "more"} than $whenText"
 }

@@ -134,7 +134,7 @@ describe("the style sheets", () => {
     for (const [sheet, selector] of [
       [budget, ".bar"],
       [budget, ".glanceBar"],
-      [home, ".glanceBar"],
+      [home, ".split"],
     ] as const) {
       expect(rule(sheet, selector), selector).toContain("height: var(--bar-h)");
     }

@@ -45,14 +45,14 @@ def test_home_is_centred_beside_the_sidebar_and_its_day_label_lines_up(signed_in
     shop(api, books, "Lunch")
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto("/")
-    expect(page.get_by_role("heading", name="Transactions")).to_be_visible()
+    expect(page.get_by_role("heading", name="Recent")).to_be_visible()
     column = page.evaluate("""() => {
       const main = document.querySelector('main').getBoundingClientRect();
       const side = document.querySelector('aside').getBoundingClientRect();
       return [main.left - side.right, innerWidth - main.right];
     }""")
     assert abs(column[0] - column[1]) <= 2, f"equal space on both sides of the column: {column}"
-    heading = page.get_by_role("heading", name="Transactions").bounding_box()
+    heading = page.get_by_role("heading", name="Recent").bounding_box()
     day = page.get_by_role("heading", level=3).first.bounding_box()
     assert heading and day and abs(heading["x"] - day["x"]) <= 1, "the day label starts where the heading does"
 
