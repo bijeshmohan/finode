@@ -2,7 +2,6 @@ package app.finode.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -30,6 +29,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import app.finode.entry.Kind
 import androidx.compose.ui.unit.dp
 import app.finode.api.Api
 import app.finode.api.ApiError
@@ -110,6 +114,39 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
+    // The + asks which kind first (2026-12-13); the pick opens the Add page, full screen in that kind's colour.
+    var askingKind by remember { mutableStateOf(false) }
+    var addKind by rememberSaveable { mutableStateOf(Kind.EXPENSE) }
+    val startAdd: (Kind) -> Unit = { kind ->
+        askingKind = false
+        addKind = kind
+        stack = ""
+        tab = Tab.ADD
+    }
+    val pageRoute = (page ?: "").substringBefore("/")
+    // Holding + goes straight to Expense: the press that outlasts the wait opens it, and its release is not a tap.
+    val fabPresses = remember { MutableInteractionSource() }
+    var held by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(fabPresses) {
+        var holding: Job? = null
+        fabPresses.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    held = false
+                    holding = launch {
+                        delay(450)
+                        held = true
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        startAdd(Kind.EXPENSE)
+                    }
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> holding?.cancel()
+            }
+        }
+    }
+    // Add and Edit fill the screen: no navigation bar and no + over them.
+    val bare = (page == null && tab == Tab.ADD) || pageRoute == "add" || pageRoute == "edit"
 
     // The home screen widgets follow the books: read again at the start and after every change.
     val context = LocalContext.current
@@ -119,7 +156,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val shortcut by Shortcuts.pending.collectAsState()
     LaunchedEffect(shortcut) {
         when (shortcut) {
-            "add" -> { stack = ""; tab = Tab.ADD }
+            "add" -> startAdd(Kind.EXPENSE) // the long-press shortcut goes straight to Expense, as holding + does
             "budgets" -> { stack = ""; tab = Tab.BUDGETS }
             "transactions" -> { tab = Tab.HOME; stack = "transactions" }
             else -> return@LaunchedEffect
@@ -160,20 +197,18 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         topBar = { if (!online) OfflineBar(waiting.size) },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (page != "settings") {
+            if (page != "settings" && !bare) {
                 MediumFloatingActionButton(
-                    onClick = {
-                        stack = ""
-                        tab = Tab.ADD
-                    },
+                    onClick = { if (held) held = false else askingKind = true },
                     containerColor = t.text,
                     contentColor = t.onInk,
-                    shape = if (tab == Tab.ADD && page == null) CircleShape else RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    interactionSource = fabPresses,
                 ) { FinIcon("plus", size = 28.dp, tint = t.onInk, label = "New transaction") }
             }
         },
         bottomBar = {
-            ShortNavigationBar(containerColor = t.container) {
+            if (!bare) ShortNavigationBar(containerColor = t.container) {
                 Tab.entries.filter { it != Tab.ADD }.forEach { item ->
                     val on = tab == item && page == null
                     ShortNavigationBarItem(
@@ -242,13 +277,13 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                     when (step) {
                         "account" -> tab = Tab.ACCOUNTS
                         "budget" -> tab = Tab.BUDGETS
-                        else -> tab = Tab.ADD
+                        else -> askingKind = true
                     }
                 }
                 Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
-                Tab.ADD -> AddScreen(api, books, modifier) { message ->
+                Tab.ADD -> AddScreen(api, books, modifier, onBack = { tab = Tab.HOME }, startKind = addKind) { message ->
                     changes++
                     tab = Tab.HOME
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -257,6 +292,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             }
         }
     }
+    if (askingKind) KindSheet(onDismiss = { askingKind = false }, onPick = startAdd)
 }
 
 /** Reads the screens a person opens first, so each has a copy on the phone for when there is no network (the Add

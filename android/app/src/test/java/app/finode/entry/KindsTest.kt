@@ -74,6 +74,18 @@ class KindsTest {
     }
 
     @Test
+    fun anExpenseOrAnIncomeCanBeSavedWithoutACategory() {
+        assertEquals(
+            Draft.Ready(listOf(EntryRow("bank", "credit", "30"), EntryRow(null, "debit", "30"))),
+            draft(Kind.EXPENSE, "30", "bank", null, null, groups),
+        )
+        assertEquals(
+            Draft.Ready(listOf(EntryRow(null, "credit", "30"), EntryRow("bank", "debit", "30"))),
+            draft(Kind.INCOME, "30", null, "bank", null, groups),
+        )
+    }
+
+    @Test
     fun whatIsMissingIsNamed() {
         assertEquals(Draft.Missing("Enter an amount"), draft(Kind.EXPENSE, "0.00", "bank", "food", null, groups))
         assertEquals(Draft.Missing("Say what it was for"), draft(Kind.TRANSFER, "5", "bank", "fund", null, groups))

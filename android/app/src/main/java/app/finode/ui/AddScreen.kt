@@ -1,6 +1,12 @@
 package app.finode.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -133,6 +139,8 @@ fun AddScreen(
     ask: Map<String, String> = emptyMap(),
     onBack: (() -> Unit)? = null,
     open: Open = {},
+    /** The kind picked from the + sheet (2026-12-13). */
+    startKind: Kind? = null,
     onSaved: (String) -> Unit,
 ) {
     var form by remember { mutableStateOf<EntryFormView?>(null) }
@@ -158,7 +166,7 @@ fun AddScreen(
     if (editId == null) {
         // A person's page starts a bill shared with them: "mode=split&with=<person>".
         val sharedWith = ask["with"]?.takeIf { ask["mode"] == "split" }
-        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload, sharedWith = sharedWith)
+        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload, sharedWith = sharedWith, startKind = startKind)
         return
     }
     when (val start = editStart(f)) {
@@ -238,10 +246,13 @@ private fun EntryEditor(
     rule: RuleSetup? = null,
     reload: () -> Unit = {},
     sharedWith: String? = null,
+    startKind: Kind? = null,
 ) {
     val t = LocalTokens.current
     val groups = form.groups
-    var kind by rememberSaveable { mutableStateOf(start?.kind ?: Kind.EXPENSE) }
+    var kind by rememberSaveable { mutableStateOf(start?.kind ?: startKind ?: Kind.EXPENSE) }
+    // The bold page (2026-12-13): its keypad shows while the amount is being typed.
+    var typing by rememberSaveable { mutableStateOf(true) }
     var amount by rememberSaveable { mutableStateOf(start?.amount ?: "") }
     var from by rememberSaveable { mutableStateOf(start?.from) }
     var to by rememberSaveable { mutableStateOf(start?.to) }
@@ -342,15 +353,203 @@ private fun EntryEditor(
         }
     }
 
+    fun save() {
+        if (shown == "people") {
+            when (val d = draftShare) {
+                is ShareDraft.Missing -> problem = d.what
+                is ShareDraft.Ready -> {
+                    problem = null
+                    saving = true
+                    scope.launch {
+                        val shared = EntryForm(
+                            kind = kind.key,
+                            date = date,
+                            payee = payee.trim().ifEmpty { null },
+                            comment = note.trim().ifEmpty { null },
+                            tags = tagsOf(tags),
+                            relatedId = related?.id,
+                            total = amount,
+                            share = d.share,
+                        )
+                        try {
+                            api.saveEntry(shared)
+                            onSaved("Saved")
+                        } catch (e: ApiError) {
+                            if (e.offline && keepOffline(api, context, shared, payee, kind, amount)) onSaved(SAVED_OFFLINE)
+                            else {
+                                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                problem = e.message
+                            }
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }
+            }
+            return
+        }
+        val ready = if (shown == "lines") splitDraft(amount, from, lines) else draft(kind, amount, from, to, category, groups, outsidePeople)
+        when (val d = ready) {
+            is Draft.Missing -> problem = d.what
+            is Draft.Ready -> {
+                problem = null
+                saving = true
+                scope.launch {
+                    var built: EntryForm? = null
+                    try {
+                        val entry = EntryForm(
+                            kind = kind.key,
+                            date = date,
+                            payee = payee.trim().ifEmpty { null },
+                            comment = note.trim().ifEmpty { null },
+                            rows = withPostingDay(d.rows, postingAccount, postsOn, date),
+                            tags = tagsOf(tags),
+                            relatedId = related?.id,
+                            payeeContact = if (canName) person?.id else null,
+                            outside = outsidePeople,
+                        )
+                        built = entry
+                        val repeating = repeat.frequency
+                        val times = every.toIntOrNull()
+                        when {
+                            rule != null && (times == null || times !in 1..366) -> {
+                                problem = "Say how often: every 1 to 366"
+                                return@launch
+                            }
+                            rule != null -> {
+                                val ruleForm = RecurringForm(
+                                    payee = payee.trim(),
+                                    comment = note.trim(),
+                                    tags = entry.tags,
+                                    rows = d.rows,
+                                    frequency = frequency,
+                                    every = times ?: 1,
+                                    startDate = date,
+                                    endDate = endDate,
+                                )
+                                if (rule.id != null) api.updateRecurring(rule.id, ruleForm) else api.saveRecurring(ruleForm)
+                            }
+                            editId != null -> api.updateEntry(editId, entry)
+                            repeating != null -> api.saveRecurring(
+                                RecurringForm(
+                                    payee = payee.trim(),
+                                    comment = note.trim(),
+                                    tags = entry.tags,
+                                    rows = d.rows,
+                                    frequency = repeating,
+                                    startDate = date,
+                                ),
+                            )
+                            else -> api.saveEntry(entry)
+                        }
+                        onSaved("Saved")
+                    } catch (e: ApiError) {
+                        // Offline, a new entry waits on the phone and is sent when the network returns; a change,
+                        // a recurring rule or a repeat needs the server there and then.
+                        val waiting = built?.takeIf { e.offline && editId == null && rule == null && repeat.frequency == null }
+                        problem = when {
+                            waiting != null && keepOffline(api, context, waiting, payee, kind, amount) -> {
+                                onSaved(SAVED_OFFLINE)
+                                null
+                            }
+                            e.offline && editId == null && rule == null -> "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
+                            else -> e.message
+                        }
+                        if (problem != null) haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        }
+    }
+
+    fun setKind(k: Kind) {
+        if (k != kind) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        kind = k
+        mode = "one"
+        from = keep(from, fromSide(k))
+        to = keep(to, toSide(k))
+        category = null
+    }
+
+    LaunchedEffect(picking, choosing) { if (picking != null || choosing != null) typing = false }
+
+    // An entry's page takes its kind's colour (2026-12-13); the recurring form keeps the plain look.
+    KindPage(if (rule == null) kind else null) { paint ->
+    val t = LocalTokens.current
+    val focus = LocalFocusManager.current
+    var kindMenu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(t.bg).then(modifier)) {
+    if (paint != null) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onBack?.invoke() }) { FinIcon("close", size = 24.dp, tint = paint.ink, label = "Close") }
+            Spacer(Modifier.weight(1f))
+            Box {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(t.container)
+                        .clickable(onClickLabel = "Change the kind") { kindMenu = true }
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .semantics { contentDescription = "Kind: ${kind.label}" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(kind.label, color = paint.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(6.dp))
+                    FinIcon("caret", size = 18.dp, tint = paint.ink)
+                }
+                DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
+                    listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { k ->
+                        DropdownMenuItem(
+                            text = { Text(k.label) },
+                            leadingIcon = { FinIcon(k.glyph, size = 20.dp) },
+                            onClick = {
+                                kindMenu = false
+                                setKind(k)
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = "Type the amount") {
+                    focus.clearFocus()
+                    typing = true
+                }
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .semantics { contentDescription = "Amount " + typedFigure(amount, books) },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            if (books.currency == "INR") Text("₹", color = t.muted, fontFamily = FigureFont, fontSize = 30.sp, modifier = Modifier.padding(bottom = 10.dp, end = 6.dp))
+            Text(
+                typedFigure(amount, books),
+                color = if (amount.isEmpty()) t.faint else paint.ink,
+                fontFamily = FigureFont,
+                fontSize = 64.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
     Column(
-        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when {
-            rule != null -> PageTitle(if (rule.id == null) "New recurring" else "Edit recurring", onBack = onBack)
-            editId != null -> PageTitle("Edit entry", onBack = onBack)
-            onBack != null -> PageTitle("New entry", onBack = onBack)
-            else -> PageTitleInline("New entry")
+        if (paint == null) {
+            when {
+                rule != null -> PageTitle(if (rule.id == null) "New recurring" else "Edit recurring", onBack = onBack)
+                editId != null -> PageTitle("Edit entry", onBack = onBack)
+                onBack != null -> PageTitle("New entry", onBack = onBack)
+                else -> PageTitleInline("New entry")
+            }
         }
         rule?.view?.let { v ->
             val where = when (v.status) {
@@ -362,15 +561,8 @@ private fun EntryEditor(
             }
             where?.let { Text(listOfNotNull(v.schedule, it).joinToString(" · "), color = if (v.status == "error") t.danger else t.muted, fontSize = 14.sp) }
         }
-        KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key ->
-            val k = Kind.entries.first { it.key == key }
-            if (k != kind) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            kind = k
-            mode = "one"
-            from = keep(from, fromSide(k))
-            to = keep(to, toSide(k))
-            category = null
-        }
+        if (paint == null) {
+        KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key -> setKind(Kind.entries.first { it.key == key }) }
         TextField(
             value = amount,
             onValueChange = { amount = cleanAmount(it, 2) },
@@ -387,16 +579,18 @@ private fun EntryEditor(
             ),
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
+        }
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
-        if (!bareFrom) ChoiceField(fromSpec.title, optionOf(from, groups)?.label) { picking = Picking.FROM }
+        // The category of an expense or an income is optional (2026-12-13): left out, it waits on Budgets.
+        if (!bareFrom) ChoiceField(fromSpec.title, optionOf(from, groups)?.label, empty = if (kind == Kind.INCOME) "Optional" else "Choose") { picking = Picking.FROM }
         if (canSplit || canShare) {
             val modes = listOf("one" to "One") +
                 (if (canSplit) listOf("lines" to "Split") else emptyList()) +
                 (if (canShare) listOf("people" to "Share") else emptyList())
             KindToggle(modes, shown) { mode = it }
         }
-        if (!bareTo && shown != "lines") ChoiceField(toSpec.title, optionOf(to, groups)?.label) { picking = Picking.TO }
+        if (!bareTo && shown != "lines") ChoiceField(toSpec.title, optionOf(to, groups)?.label, empty = if (kind == Kind.EXPENSE) "Optional" else "Choose") { picking = Picking.TO }
         if (shown == "lines") {
             lines.forEachIndexed { i, line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -547,7 +741,7 @@ private fun EntryEditor(
             },
             label = { Text("Payee") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) typing = false },
         )
         val chosenPerson = person
         if (chosenPerson != null && canName) {
@@ -579,14 +773,14 @@ private fun EntryEditor(
             value = note,
             onValueChange = { note = it },
             label = { Text("Note") },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) typing = false },
         )
         FilledField(
             value = tags,
             onValueChange = { tags = it },
             label = { Text("Tags, parted by commas") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) typing = false },
         )
         related?.let { r ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -631,122 +825,29 @@ private fun EntryEditor(
                 }
             }
         }
-        problem?.let { Text(it, color = t.danger) }
-        Button(
-            enabled = !saving,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 96.dp).height(56.dp),
-            onClick = {
-                if (shown == "people") {
-                    when (val d = draftShare) {
-                        is ShareDraft.Missing -> problem = d.what
-                        is ShareDraft.Ready -> {
-                            problem = null
-                            saving = true
-                            scope.launch {
-                                val shared = EntryForm(
-                                    kind = kind.key,
-                                    date = date,
-                                    payee = payee.trim().ifEmpty { null },
-                                    comment = note.trim().ifEmpty { null },
-                                    tags = tagsOf(tags),
-                                    relatedId = related?.id,
-                                    total = amount,
-                                    share = d.share,
-                                )
-                                try {
-                                    api.saveEntry(shared)
-                                    onSaved("Saved")
-                                } catch (e: ApiError) {
-                                    if (e.offline && keepOffline(api, context, shared, payee, kind, amount)) onSaved(SAVED_OFFLINE)
-                                    else {
-                                        haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                                        problem = e.message
-                                    }
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        }
-                    }
-                    return@Button
-                }
-                val ready = if (shown == "lines") splitDraft(amount, from, lines) else draft(kind, amount, from, to, category, groups, outsidePeople)
-                when (val d = ready) {
-                    is Draft.Missing -> problem = d.what
-                    is Draft.Ready -> {
-                        problem = null
-                        saving = true
-                        scope.launch {
-                            var built: EntryForm? = null
-                            try {
-                                val entry = EntryForm(
-                                    kind = kind.key,
-                                    date = date,
-                                    payee = payee.trim().ifEmpty { null },
-                                    comment = note.trim().ifEmpty { null },
-                                    rows = withPostingDay(d.rows, postingAccount, postsOn, date),
-                                    tags = tagsOf(tags),
-                                    relatedId = related?.id,
-                                    payeeContact = if (canName) person?.id else null,
-                                    outside = outsidePeople,
-                                )
-                                built = entry
-                                val repeating = repeat.frequency
-                                val times = every.toIntOrNull()
-                                when {
-                                    rule != null && (times == null || times !in 1..366) -> {
-                                        problem = "Say how often: every 1 to 366"
-                                        return@launch
-                                    }
-                                    rule != null -> {
-                                        val ruleForm = RecurringForm(
-                                            payee = payee.trim(),
-                                            comment = note.trim(),
-                                            tags = entry.tags,
-                                            rows = d.rows,
-                                            frequency = frequency,
-                                            every = times ?: 1,
-                                            startDate = date,
-                                            endDate = endDate,
-                                        )
-                                        if (rule.id != null) api.updateRecurring(rule.id, ruleForm) else api.saveRecurring(ruleForm)
-                                    }
-                                    editId != null -> api.updateEntry(editId, entry)
-                                    repeating != null -> api.saveRecurring(
-                                        RecurringForm(
-                                            payee = payee.trim(),
-                                            comment = note.trim(),
-                                            tags = entry.tags,
-                                            rows = d.rows,
-                                            frequency = repeating,
-                                            startDate = date,
-                                        ),
-                                    )
-                                    else -> api.saveEntry(entry)
-                                }
-                                onSaved("Saved")
-                            } catch (e: ApiError) {
-                                // Offline, a new entry waits on the phone and is sent when the network returns; a change,
-                                // a recurring rule or a repeat needs the server there and then.
-                                val waiting = built?.takeIf { e.offline && editId == null && rule == null && repeat.frequency == null }
-                                problem = when {
-                                    waiting != null && keepOffline(api, context, waiting, payee, kind, amount) -> {
-                                        onSaved(SAVED_OFFLINE)
-                                        null
-                                    }
-                                    e.offline && editId == null && rule == null -> "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
-                                    else -> e.message
-                                }
-                                if (problem != null) haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    }
-                }
-            },
-        ) { Text(if (saving) "Saving…" else if (editId != null) "Save changes" else "Save", fontSize = 16.sp) }
+        if (paint == null) {
+            problem?.let { Text(it, color = t.danger) }
+            Button(
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 96.dp).height(56.dp),
+                onClick = { save() },
+            ) { Text(if (saving) "Saving…" else if (editId != null) "Save changes" else "Save", fontSize = 16.sp) }
+        }
         Spacer(Modifier.height(16.dp))
+    }
+    if (paint != null) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            problem?.let { Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+            if (typing) Keypad(amount, paint.ink) { amount = it }
+            Button(
+                enabled = !saving,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = paint.button, contentColor = paint.buttonInk),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                onClick = { save() },
+            ) { Text(if (saving) "Saving…" else if (editId != null) "Save changes" else "Save", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+    }
     }
 
     picking?.let { which ->
@@ -912,7 +1013,7 @@ private fun PeopleField(options: List<PickOption>, chosen: List<String>, books: 
 
 /** A labelled field that opens a sheet, drawn as a Material filled field. */
 @Composable
-internal fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
+internal fun ChoiceField(label: String, value: String?, empty: String = "Choose", onClick: () -> Unit) {
     val t = LocalTokens.current
     Column(
         Modifier
@@ -924,7 +1025,7 @@ internal fun ChoiceField(label: String, value: String?, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Text(label, color = t.muted, fontSize = 12.sp)
-        Text(value ?: "Choose", color = if (value == null) t.faint else t.text, fontSize = 16.sp)
+        Text(value ?: empty, color = if (value == null) t.faint else t.text, fontSize = 16.sp)
     }
 }
 
