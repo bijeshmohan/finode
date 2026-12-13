@@ -45,6 +45,12 @@ struct HomeScreen: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         .task(id: "\(changes)-\(attempt)-\(month ?? "")") {
+            // The phone's copies first, so Home opens at once; the server's answers replace them (2026-12-13).
+            if let home = await savedCopy({ try await api.home(month: month) }),
+               let list = await savedCopy({ try await api.transactions(month: month) }) {
+                load = .loaded((home, list))
+                if people == nil { people = await savedCopy { try await api.people() } }
+            }
             do {
                 async let home = api.home(month: month)
                 async let list = api.transactions(month: month)
@@ -53,6 +59,7 @@ struct HomeScreen: View {
                 lastGreeting = loaded.0.greeting
                 people = try? await api.people()
             } catch {
+                if case .loaded = load { return }
                 load = .failed(error.localizedDescription)
             }
         }
