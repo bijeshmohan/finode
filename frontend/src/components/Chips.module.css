@@ -1,5 +1,6 @@
 /* .chips.seg and a.chip. */
 .seg {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
@@ -30,8 +31,26 @@
 }
 .chip[aria-checked="true"] {
   color: var(--accent);
+}
+/* The highlight under the chosen chip slides to the next one (2026-12-13). Chips share the width equally, so where it
+   sits is worked out from the count (--n) and the place (--i): 3px of padding, 2px between chips. */
+.chip {
+  position: relative;
+  z-index: 1;
+}
+.thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(3px + var(--i) * ((100% - 6px - (var(--n) - 1) * 2px) / var(--n) + 2px));
+  width: calc((100% - 6px - (var(--n) - 1) * 2px) / var(--n));
+  border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  transition: left var(--motion) var(--ease-out);
+}
+.withIcons .thumb {
+  border-radius: calc(var(--radius) - 3px);
 }
 /* Chips with an icon: the icon over the label, so four still fit across a phone. */
 .withIcons {

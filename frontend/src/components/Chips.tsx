@@ -1,6 +1,6 @@
 // The segmented switcher (.chips.seg): one choice of a few, as a radio group the arrow keys move through. Options with
 // an icon (the account types) show it above the label.
-import { type KeyboardEvent, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, useRef } from "react";
 
 import { CategoryIcon } from "./CategoryIcon";
 import styles from "./Chips.module.css";
@@ -30,7 +30,13 @@ export function Chips<T extends string>({ label, options, value, onChange }: Chi
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={withIcons ? `${styles.seg} ${styles.withIcons}` : styles.seg}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={withIcons ? `${styles.seg} ${styles.withIcons}` : styles.seg}
+      style={{ "--n": options.length, "--i": chosen } as CSSProperties}
+    >
+      {chosen >= 0 && <span className={styles.thumb} aria-hidden="true" />}
       {options.map((option, index) => {
         return (
           <button
