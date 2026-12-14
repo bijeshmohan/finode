@@ -198,6 +198,8 @@ extension View {
         self.listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
+            // No › at the end of a row that opens something (the owner's choice, 2026-12-14).
+            .navigationLinkIndicatorVisibility(.hidden)
     }
 
     /// A row of a plain list: the paper behind it, the page's margins, a hairline under it.

@@ -43,7 +43,6 @@ struct KindSheet: View {
                             Text(kind.hint).font(.subheadline).foregroundStyle(Tokens.muted)
                         }
                         Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.faint)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)

@@ -113,7 +113,6 @@ fun KindSheet(onDismiss: () -> Unit, onPick: (Kind) -> Unit) {
                         Text(kind.label, color = t.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text(kind.hint, color = t.muted, fontSize = 13.sp)
                     }
-                    FinIcon("chevron-right", size = 20.dp, tint = t.faint)
                 }
             }
             Text("Hold + to go straight to Expense", color = t.faint, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp))
@@ -198,7 +197,6 @@ fun CategoriseCard(waiting: WaitingSummary, books: Books, onClick: () -> Unit) {
             )
             Text((money + "not in a category yet").joinToString(" · "), color = t.muted, fontSize = 13.sp)
         }
-        FinIcon("chevron-right", size = 20.dp, tint = t.faint)
     }
 }
 

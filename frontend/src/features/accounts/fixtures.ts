@@ -20,6 +20,7 @@ export function card(over: Partial<AccountCardData> = {}): AccountCardData {
     pinned: false,
     note: null,
     icon: "banknote",
+    in_budget: true,
     ...over,
   };
 }
@@ -37,12 +38,15 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
     ],
     in_accounts: "5000.00",
     owed_on_cards: "300.00",
+    in_budget: "4700.00",
+    outside_budget: "50000.00",
     pinned: [],
     kinds: [
       {
         name: "Cash",
         type: "assets.cash",
         icon: "banknote",
+        in_budget: true,
         total: "5000.00",
         owed: false,
         all_closed: false,
@@ -52,6 +56,7 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
         name: "Credit",
         type: "liabilities.cards",
         icon: "credit-card",
+        in_budget: true,
         total: "300.00",
         owed: true,
         all_closed: false,

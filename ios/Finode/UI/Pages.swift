@@ -192,20 +192,32 @@ struct AccountsScreen: View {
                             .font(.figure(46, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
                             .lineLimit(1).minimumScaleFactor(0.55)
                     }
-                    Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
+                    if let inBudget = v.inBudget, let outside = v.outsideBudget {
+                        // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for Reserve
+                        // and Loan; the type symbols below take the same colours.
+                        VStack(alignment: .leading, spacing: 2) {
+                            KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(inBudget, books.grouping, books.currency, sign(of: inBudget)))
+                            KeyLine(color: BudgetColour.of(false), text: "Savings and loans " + signedMoney(outside, books.grouping, books.currency, sign(of: outside)))
+                        }
+                    } else {
+                        Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
+                    }
                 }
                 .pageBlock()
                 .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
                 if !v.pinned.isEmpty {
                     SectionHeading(text: "Pinned").pageBlock()
                     ForEach(Array(v.pinned.enumerated()), id: \.element.id) { i, card in
-                        accountRow(card).listCardRow(i, of: v.pinned.count)
+                        accountRow(card, symbol: true).cardRow(first: i == 0, last: i == v.pinned.count - 1, textInset: 38)
                     }
                 }
                 ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
-                    let outside = kind.type == "assets.investment" || kind.type == "liabilities.loan"
-                    HStack(alignment: .firstTextBaseline) {
-                        SectionHeading(text: kind.name + (outside ? " · outside the budget" : ""))
+                    // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
+                    // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true)
+                            .font(.title3)
+                        SectionHeading(text: kind.name)
                         Spacer()
                         Text(signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, owed: kind.owed)))
                             .font(.figure(13)).foregroundStyle(Tokens.muted)
@@ -213,7 +225,7 @@ struct AccountsScreen: View {
                     .pageBlock()
                     let cards = kind.cards.filter { showClosed || !$0.closed }
                     ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
-                        accountRow(card).listCardRow(i, of: cards.count)
+                        accountRow(card).listCardRow(i, of: cards.count, tiled: false)
                     }
                 }
                 if v.hasClosed {
@@ -235,10 +247,16 @@ struct AccountsScreen: View {
         .sheet(isPresented: $adding) { NewAccountSheet(api: api, done: changed) }
     }
 
-    private func accountRow(_ card: AccountCard) -> some View {
+    /// An account's row: its name, its quiet line and its balance; on Pinned, where types mix, led by its type's symbol.
+    private func accountRow(_ card: AccountCard, symbol: Bool = false) -> some View {
         NavigationLink(value: Page.account(card.id)) {
-            ListRow(icon: card.icon, title: card.name + (card.closed ? " · closed" : ""), line: note(card),
-                    figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
+            HStack(spacing: 12) {
+                if symbol, let icon = card.icon {
+                    TypeSymbol(icon: icon, inBudget: card.inBudget ?? true).frame(width: 26)
+                }
+                ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: note(card),
+                        figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
+            }
         }
     }
 
@@ -258,6 +276,49 @@ struct AccountsScreen: View {
         case "due": return "Bill due \(on)"
         case "empty": return "No entries yet"
         default: return "No entry since \(on)"
+        }
+    }
+}
+
+/// The budget's colour and the rest's (the owner's choice, 2026-12-14): the blue tile ink for Cash and Credit, the slate
+/// (grey) one for Reserve and Loan.
+enum BudgetColour {
+    static func of(_ inBudget: Bool) -> Color {
+        (Tokens.tints[inBudget ? "blue" : "slate"] ?? (Tokens.text, Tokens.muted)).1
+    }
+}
+
+/// An account type's SF Symbol, bare, in the budget's colour or the rest's. The server names the type by its icon in
+/// the shared set (category-icons.json `types`); here each becomes the system's own symbol.
+struct TypeSymbol: View {
+    let icon: String
+    let inBudget: Bool
+
+    static func name(for icon: String) -> String {
+        switch icon {
+        case "banknote": "banknote"
+        case "credit-card": "creditcard"
+        case "trending-up": "chart.line.uptrend.xyaxis"
+        case "landmark": "building.columns"
+        default: "circle.dashed"
+        }
+    }
+
+    var body: some View {
+        Image(systemName: TypeSymbol.name(for: icon))
+            .foregroundStyle(BudgetColour.of(inBudget))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A line of the key under net worth: a small dot in its colour, then what it stands for and its total.
+private struct KeyLine: View {
+    let color: Color
+    let text: String
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(text).font(.footnote).foregroundStyle(Tokens.muted)
         }
     }
 }

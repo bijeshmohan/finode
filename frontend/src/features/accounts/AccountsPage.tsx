@@ -1,6 +1,7 @@
 // The Accounts page (every amount signed, +₹ held and −₹ owed: the owner's choice, 2026-12-07): net worth as its figure (every account at what was paid, people's included; the "i" shows the
-// sum), then the pinned accounts, then a list per type (Cash, Credit, Reserve, Loan, in the person's order), each
-// under its heading with its total. Closed accounts wait
+// sum) with a key under it (Budget by a blue dot, Savings and loans by a grey one), then the pinned accounts, then a
+// list per type (Cash, Credit, Reserve, Loan, in the person's order), each under its heading, led by the type's icon
+// in blue or grey, with its total (the owner's choice, 2026-12-14). Closed accounts wait
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
 // the form asks for its type (the owner's choice, 2026-11-28: an add line under every list was tapped by accident).
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { Link } from "react-router";
 
 import { useSignedMoney } from "../../app/currency";
 import { CalcButton, CalcPanel } from "../../components/CalcInfo";
+import { CategoryGlyph } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { SignedAmount } from "../../components/SignedAmount";
 import { Icon } from "../../components/Icon";
@@ -16,7 +18,7 @@ import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { signOf } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
-import { AccountRows, owedSign } from "./AccountRows";
+import { AccountRows, budgetTint, owedSign } from "./AccountRows";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import { useAccounts } from "./queries";
@@ -53,11 +55,16 @@ export function AccountsPage() {
             <span className={look.figure} data-testid="net-worth">
               <Figure value={page.net_worth} sign={signOf(page.net_worth)} />
             </span>
-            <span className={look.heroNote}>
+            {/* The key (the owner's choice, 2026-12-14): what the budget's accounts come to, by a blue dot, and what
+                Reserve and Loan come to, by a grey one; the type icons below take the same colours. */}
+            <span className={styles.key} data-testid="accounts-key">
               <span>
-                {money(page.in_accounts, signOf(page.in_accounts))} in your accounts
-                {!sameAmount(page.owed_on_cards, "0") &&
-                  ` · ${money(page.owed_on_cards, owedSign(page.owed_on_cards, true))} on cards`}
+                <i className={styles.inBudget} aria-hidden="true" />
+                Budget {money(page.in_budget, signOf(page.in_budget))}
+              </span>
+              <span>
+                <i className={styles.offBudget} aria-hidden="true" />
+                Savings and loans {money(page.outside_budget, signOf(page.outside_budget))}
               </span>
             </span>
             {explaining && (
@@ -77,7 +84,7 @@ export function AccountsPage() {
               <div className={styles.kindHead}>
                 <h2>Pinned</h2>
               </div>
-              <AccountRows cards={page.pinned} />
+              <AccountRows cards={page.pinned} withIcons />
             </section>
           )}
           {page.kinds
@@ -85,6 +92,9 @@ export function AccountsPage() {
             .map((k) => (
               <section key={k.type} className={styles.kind}>
                 <div className={styles.kindHead}>
+                  <span className={styles.kindIcon}>
+                    <CategoryGlyph name={k.icon} tint={budgetTint(k.in_budget)} />
+                  </span>
                   <h2>{k.name}</h2>
                   <p className={styles.kindTotal}>
                     <span>

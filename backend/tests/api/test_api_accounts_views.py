@@ -295,6 +295,23 @@ def test_the_accounts_page_hero_is_net_worth_with_the_accounts_and_cards_under_i
     assert page["net_worth_lines"] == client.get("/api/reports/net-worth").json()["lines"]
 
 
+def test_the_accounts_page_key_splits_net_worth_into_the_budget_and_savings_and_loans(client, tree):
+    """The key under net worth (2026-12-14): the budget's accounts (Cash less Credit) in blue, Reserve less Loan in
+    grey; together they are net worth when no one owes anyone."""
+    for name, kind, balance in (("PPF", "assets.investment", "2000"), ("Car loan", "liabilities.loan", "1500")):
+        made = client.post("/api/accounts/", json={"name": name, "type": kind, "balance": balance})
+        assert made.status_code == 201, made.text
+    page = client.get("/api/views/accounts").json()
+    assert Decimal(page["in_budget"]) == Decimal("4700")
+    assert Decimal(page["outside_budget"]) == Decimal("500")
+    assert Decimal(page["net_worth"]) == Decimal(page["in_budget"]) + Decimal(page["outside_budget"])
+    kinds = {k["name"]: k for k in page["kinds"]}
+    assert [n for n, k in kinds.items() if k["in_budget"]] == ["Cash", "Credit"], "blue: the budget's two types"
+    assert all(c["in_budget"] == k["in_budget"] for k in page["kinds"] for c in k["cards"]), "as its type says"
+    assert not next(c for c in kinds["Reserve"]["cards"] if c["name"] == "PPF")["in_budget"]
+
+
 def test_an_empty_accounts_page_hero_says_nothing_held_or_owed(client, root_accounts):
     page = client.get("/api/views/accounts").json()
     assert Decimal(page["in_accounts"]) == 0 and Decimal(page["owed_on_cards"]) == 0
+    assert Decimal(page["in_budget"]) == 0 and Decimal(page["outside_budget"]) == 0

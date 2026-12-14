@@ -420,11 +420,15 @@ struct AccountCard: Decodable, Identifiable {
     let closed: Bool
     var pinned: Bool? = nil
     let note: CardNote?
+    /// Cash and Credit are the budget (drawn blue), Reserve and Loan not (grey); nil in a copy saved before 2026-12-14.
+    var inBudget: Bool? = nil
 }
 
 struct KindRow: Decodable, Identifiable {
     let type: String
     let name: String
+    let icon: String
+    var inBudget: Bool? = nil
     let total: String
     let owed: Bool
     let allClosed: Bool
@@ -437,6 +441,9 @@ struct AccountsView: Decodable {
     let netWorthLines: [NetWorthLine]
     let inAccounts: String
     let owedOnCards: String
+    /// The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; nil in an older saved copy.
+    var inBudget: String? = nil
+    var outsideBudget: String? = nil
     let pinned: [AccountCard]
     let kinds: [KindRow]
     let hasClosed: Bool

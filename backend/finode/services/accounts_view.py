@@ -127,6 +127,10 @@ class AccountsPage:
     # the budget's types: Reserve and Loan are listed below it, not in it.
     in_accounts: Decimal
     owed_on_cards: Decimal
+    # The two halves of the figure, under it as a key (2026-12-14): what the budget's accounts come to (Cash less
+    # Credit) and what Reserve and Loan come to (put aside less still to repay). People's accounts are in neither.
+    in_budget: Decimal
+    outside_budget: Decimal
     # The page's figure: every account at what was paid, Reserve, Loan and people's included, and its sum.
     net_worth: NetWorth
 
@@ -139,13 +143,18 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
     leaves = [n for r in shown for n in r.walk() if n.depth > 0 and not n.is_group]
     last, bills = accounts.glance(today)
     rows = kinds(shown, accounts.type_order())
+    in_accounts = sum((k.total for k in rows if not k.owed and k.type in MONEY_KEYS), Decimal("0.00"))
+    owed_on_cards = sum((k.total for k in rows if k.owed and k.type in MONEY_KEYS), Decimal("0.00"))
+    outside = sum((-k.total if k.owed else k.total for k in rows if k.type not in MONEY_KEYS), Decimal("0.00"))
     return AccountsPage(
         kinds=rows,
         pinned=[n for k in rows for n in k.items if n.account.pinned and not n.closed],
         notes=card_notes([n for k in rows for n in k.items], last, bills, today),
         has_closed=any(n.closed for n in leaves),
-        in_accounts=sum((k.total for k in rows if not k.owed and k.type in MONEY_KEYS), Decimal("0.00")),
-        owed_on_cards=sum((k.total for k in rows if k.owed and k.type in MONEY_KEYS), Decimal("0.00")),
+        in_accounts=in_accounts,
+        owed_on_cards=owed_on_cards,
+        in_budget=in_accounts - owed_on_cards,
+        outside_budget=outside,
         net_worth=net_worth(listed),
     )
 

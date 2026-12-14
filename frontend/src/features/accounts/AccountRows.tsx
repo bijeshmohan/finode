@@ -26,14 +26,22 @@ export function owedSign(balance: string, owed: boolean) {
   return sign === "+" ? "−" : "+";
 }
 
-function AccountRow({ card }: { card: AccountCardData }) {
+/** The budget's colour and the rest's (the owner's choice, 2026-12-14): a type's icon is drawn in the blue tile ink when
+ * it is part of the budget (Cash, Credit), in the slate (grey) one when it is not (Reserve, Loan). */
+export function budgetTint(inBudget: boolean): string {
+  return inBudget ? "blue" : "slate";
+}
+
+function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boolean }) {
   const today = useToday();
   const note = card.closed ? null : card.note;
   const due = note !== null && (note.kind === "due" || note.kind === "overdue") && note.soon;
   return (
     <Row
       to={`/accounts/${card.id}`}
-      icon={card.icon ?? undefined}
+      icon={withIcon ? (card.icon ?? undefined) : undefined}
+      tint={budgetTint(card.in_budget)}
+      bare
       title={
         <>
           {card.name}
@@ -51,15 +59,14 @@ function AccountRow({ card }: { card: AccountCardData }) {
   );
 }
 
-/** Each row leads with its type's icon in a tile, as the rows of every other list do (option D of
- * https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe, the owner's choice, 2026-11-30: the accounts take the stage, the
- * type's heading above them is a quiet label). */
-export function AccountRows({ cards }: { cards: AccountCardData[] }) {
+/** Under its type's heading an account is just its name and balance: the type's icon is on the heading, once (the
+ * owner's choice, 2026-12-14). Where types mix (Pinned) each row leads with its type's bare icon, `withIcons`. */
+export function AccountRows({ cards, withIcons = false }: { cards: AccountCardData[]; withIcons?: boolean }) {
   return (
     <ul className={styles.list} data-list-card="">
       {cards.map((c) => (
         <li key={c.id}>
-          <AccountRow card={c} />
+          <AccountRow card={c} withIcon={withIcons} />
         </li>
       ))}
     </ul>

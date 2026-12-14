@@ -26,9 +26,6 @@
 .row[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--text);
 }
-.row > :last-child {
-  color: var(--muted);
-}
 .text {
   display: flex;
   flex: 1;

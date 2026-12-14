@@ -2,7 +2,6 @@
 // finished one is ticked.
 import { Link } from "react-router";
 
-import { Icon } from "../../components/Icon";
 import styles from "./Home.module.css";
 import type { HomeView } from "./queries";
 
@@ -35,7 +34,6 @@ export function GetStarted({ steps }: { steps: NonNullable<HomeView["steps"]> })
                 {step.title}
                 {step.hint && <small className={styles.stepHint}>{step.hint}</small>}
               </span>
-              <Icon name="chevron-right" />
             </Link>
           </li>
         ),

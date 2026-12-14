@@ -48,7 +48,6 @@ export function SettingLink({ id, title, to }: { id: string; title: string; to: 
   const content = (
     <>
       <span className={styles.title}>{title}</span>
-      <Icon name="chevron-right" />
     </>
   );
   return (

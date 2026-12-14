@@ -2861,6 +2861,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** In Budget */
+            in_budget: boolean;
             /** Name */
             name: string;
             note: components["schemas"]["CardNoteRead"] | null;
@@ -3110,12 +3112,16 @@ export interface components {
             has_closed: boolean;
             /** In Accounts */
             in_accounts: string;
+            /** In Budget */
+            in_budget: string;
             /** Kinds */
             kinds: components["schemas"]["KindRow"][];
             /** Net Worth */
             net_worth: string;
             /** Net Worth Lines */
             net_worth_lines: components["schemas"]["NetWorthLine"][];
+            /** Outside Budget */
+            outside_budget: string;
             /** Owed On Cards */
             owed_on_cards: string;
             /** Pinned */
@@ -4967,6 +4973,8 @@ export interface components {
             cards: components["schemas"]["AccountCard"][];
             /** Icon */
             icon: string;
+            /** In Budget */
+            in_budget: boolean;
             /** Name */
             name: string;
             /** Owed */

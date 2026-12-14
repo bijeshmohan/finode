@@ -181,6 +181,8 @@ fun ListRow(
     tint: String? = null,
     bare: Boolean = false,
     inCard: Boolean = bare,
+    /** Drawn before the name in place of a category icon (an account type's own icon on Pinned, 2026-12-14). */
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTokens.current
     Row(
@@ -192,7 +194,9 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) {
+        if (leading != null) {
+            leading()
+        } else if (icon != null) {
             if (bare) IconGlyph(icon, tint) else IconTile(icon, tint = tint)
         }
         Column(Modifier.weight(1f)) {
@@ -289,8 +293,17 @@ fun <T> LazyListScope.byDay(
 
 /** A section's heading inside a page. */
 @Composable
-fun SectionHeading(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+fun SectionHeading(
+    text: String,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
     Row(modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(10.dp))
+        }
         Text(text, color = LocalTokens.current.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing()
     }

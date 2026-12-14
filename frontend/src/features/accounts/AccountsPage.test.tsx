@@ -97,12 +97,22 @@ describe("the Accounts page", () => {
     expect(lists.at(-1)?.compareDocumentPosition(adds[0] as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("leads with net worth, what the accounts hold and what is owed on the cards under it", async () => {
+  it("leads with net worth and a key under it: the budget and savings and loans", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const hero = await screen.findByTestId("accounts-hero");
     expect(hero).toHaveTextContent("Net worth");
     expect(screen.getByTestId("net-worth")).toHaveTextContent(/^\+54,700$/);
-    expect(hero).toHaveTextContent("+5,000 in your accounts · −300 on cards");
+    expect(screen.getByTestId("accounts-key")).toHaveTextContent("Budget +4,700Savings and loans +50,000");
+  });
+
+  it("draws each type's icon once, on its heading, blue for the budget's types; the rows under it have none", async () => {
+    renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
+    const cash = await screen.findByRole("heading", { name: "Cash" });
+    const head = cash.parentElement;
+    if (!head) throw new Error("no heading row");
+    expect(head.querySelector("[data-icon-glyph]")?.className).toMatch(/blueInk/);
+    const list = head.nextElementSibling as HTMLElement;
+    expect(list.querySelector("[data-icon-glyph], [data-icon-tile]")).toBeNull();
   });
 
   it("shows the sum behind net worth, leaving out what is empty", async () => {
@@ -114,10 +124,5 @@ describe("the Accounts page", () => {
     expect(panel).toHaveTextContent("Credit");
     expect(panel).not.toHaveTextContent("Loan");
     expect(panel).not.toHaveTextContent("People owe you");
-  });
-
-  it("says nothing of cards when nothing is owed on them", async () => {
-    renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts({ owed_on_cards: "0.00" })] });
-    expect(await screen.findByTestId("accounts-hero")).not.toHaveTextContent("owed on cards");
   });
 });

@@ -21,7 +21,6 @@ struct CategoriseCard: View {
                     Text(line).font(.footnote).foregroundStyle(Tokens.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.faint)
             }
             .padding(14)
             .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
