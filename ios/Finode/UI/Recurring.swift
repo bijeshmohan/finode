@@ -24,9 +24,11 @@ struct RecurringScreen: View {
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 if !v.live.isEmpty { SectionHeading(text: "Live").pageBlock() }
-                ForEach(v.live) { rule($0).pageRow() }
+                ForEach(Array(v.live.enumerated()), id: \.element.id) { i, r in rule(r).listCardRow(i, of: v.live.count, tiled: false) }
                 if !v.stopped.isEmpty { SectionHeading(text: "Stopped").pageBlock() }
-                ForEach(v.stopped) { rule($0).pageRow() }
+                ForEach(Array(v.stopped.enumerated()), id: \.element.id) { i, r in
+                    rule(r).listCardRow(i, of: v.stopped.count, tiled: false)
+                }
             }
             .pageList()
         }

@@ -26,7 +26,7 @@ type Row = CategoriesView["rows"][number];
 
 function Rows({ view, onOpen }: { view: CategoriesView; onOpen: (row: Row) => void }) {
   return (
-    <div className={styles.tile}>
+    <div className={styles.tile} data-list-card="">
       {view.rows.map((r) => (
         <button
           key={r.id}

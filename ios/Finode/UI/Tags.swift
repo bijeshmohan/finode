@@ -19,7 +19,7 @@ struct TagsScreen: View {
                     Text("No tags yet. Add them on an entry, in the Tags box.").foregroundStyle(Tokens.muted).pageBlock()
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
-                ForEach(tags) { tag in
+                ForEach(Array(tags.enumerated()), id: \.element.id) { i, tag in
                     NavigationLink(value: Page.tag(tag.tag)) {
                         ListRow(icon: nil, title: "#\(tag.tag)",
                                 line: "\(tag.uses) \(tag.uses == 1 ? "entry" : "entries") · last \(shortDate(tag.lastUsed, today: books.today))")
@@ -32,7 +32,7 @@ struct TagsScreen: View {
                         Button("Delete", role: .destructive) { deleting = tag }
                         Button("Rename") { newName = tag.tag; renaming = tag }
                     }
-                    .pageRow()
+                    .listCardRow(i, of: tags.count, tiled: false)
                 }
             }
             .pageList()

@@ -264,7 +264,7 @@ fun CategoriseSheet(api: Api, books: Books, onFiled: () -> Unit, onDismiss: () -
                         val suggested = entry.suggested.mapNotNull { byId[it] }
                         val rest = v.categories.filter { it.kind == entry.kind && it.id !in entry.suggested }
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(t.surface).padding(horizontal = 12.dp)) {
-                            EntryRowView(entry.row, books)
+                            EntryRowView(entry.row, books, bare = false)
                         }
                         suggested.firstOrNull()?.let {
                             Text("${entry.row.title} usually goes to ${it.name}", color = t.muted, fontSize = 13.sp)

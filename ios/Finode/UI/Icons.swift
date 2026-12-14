@@ -79,6 +79,21 @@ struct IconTile: View {
     }
 }
 
+/// A category's icon on its own, in its tint's deep shade, nothing behind it: how an entry leads in a day card (the
+/// owner's choice, 2026-12-13, direction B of project files txn-list/). A fixed 24pt column, so names line up.
+struct IconGlyph: View {
+    let name: String
+    /// The colour picked for the category (2026-12-13); nil: the icon's own.
+    var tint: String? = nil
+
+    var body: some View {
+        let ink = Tokens.tints[tint ?? IconBook.tint(name)]?.1 ?? Tokens.muted
+        FinIcon(name: name, size: 22, color: ink).frame(width: IconGlyph.width)
+    }
+
+    static let width: CGFloat = 24
+}
+
 /// Plain SVG (path, circle, ellipse, rect, line, polyline, polygon) to a SwiftUI path, in a 24×24 box.
 enum SVGMarkup {
     private static let element = try! NSRegularExpression(pattern: "<(path|circle|rect|line|polyline|polygon|ellipse)\\b([^>]*)>")

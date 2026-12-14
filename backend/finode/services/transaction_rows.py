@@ -206,10 +206,12 @@ def _piece(index: AccountIndex, legs: Iterable[Leg], joint: str = "") -> LinePar
 def row_line(
     index: AccountIndex, debits: list[Leg], credits: list[Leg], payee: bool, note: str | None = None
 ) -> tuple[str, list[LinePart]]:
-    """What a row is called without a payee, and its second line (the owner's choice, 2026-11-29, category first since
-    2026-11-30; reference/ui-pages.md, "A row's second line"): the category, then the account the money came from or
-    went into, with its type's icon, then who a bill was shared with; money between accounts or people reads "from to"; an opening balance or adjustment
-    names just the account. Without a payee the title takes where the money went and the line the rest."""
+    """What a row is called without a payee, and its quiet second line, which says only what the row does not already
+    show (the owner's choice, 2026-12-13, day cards; reference/ui-pages.md, "A row's second line"). The icon shows the
+    category and the entry's own screen the account, so neither is repeated: the line names the categories only when
+    there are several ("Household (+1)"), someone who paid for you, who a bill was shared with, then the note. Money
+    between accounts or people reads "from to"; an opening balance or adjustment names just the account. Without a
+    payee the title is where the money went: the category of a spending, the account of an income or a transfer."""
     if index.opening is not None and any(leg.account_id == index.opening for leg in [*debits, *credits]):
         found = _piece(index, (leg for leg in [*debits, *credits] if leg.account_id != index.opening))
         parts = [found] if found else []
@@ -220,12 +222,18 @@ def row_line(
         if spent or earned:
             spending = sum((leg.amount for leg in spent), Decimal(0)) >= sum((leg.amount for leg in earned), Decimal(0))
             side, other = (debits, credits) if spending else (credits, debits)
-            account = _piece(index, (leg for leg in other if not index.is_category(leg)), " · ")
-            category = _piece(index, (leg for leg in side if index.is_category(leg)))
+            account = _piece(index, (leg for leg in other if not index.is_category(leg)))
+            categories = [leg for leg in side if index.is_category(leg)]
+            category = _piece(index, categories)
+            several = category if len({index.label(leg)[0] for leg in categories}) > 1 else None
+            paid_by = _piece(index, (leg for leg in other if leg.account_id in index.people), " · paid by ")
             shared = _piece(index, (leg for leg in side if leg.account_id in index.people), " · with ")
             # Without a payee the title is where the money went: the category of a spending, the account of an income.
-            into, rest = (category, [account, shared]) if spending else (account, [category])
-            pieces = [category, account, shared] if payee else rest
+            into = category if spending else account
+            if payee:
+                pieces = [several, paid_by, shared]
+            else:
+                pieces = [paid_by, shared] if spending else [several]
         else:
             source = _piece(index, credits)
             into = _piece(index, debits, " to ")
@@ -235,7 +243,9 @@ def row_line(
     if note:
         parts.append(LinePart(note, " · "))
     if parts and parts[0].joint:
-        parts[0] = LinePart(parts[0].text, "", parts[0].icon)
+        # The first piece drops the " · " before it but keeps its words: "With Anu", "Paid by Anu".
+        words = parts[0].joint.removeprefix(" · ").removeprefix(" ")
+        parts[0] = LinePart(parts[0].text, words[:1].upper() + words[1:], parts[0].icon)
     return title, parts
 
 
@@ -596,14 +606,14 @@ def is_inflow(root_name: str, change: Decimal) -> bool:
 
 
 def account_register_row(entry: RegisterEntry, root_name: str) -> RegisterRow:
-    """An entry on an account's (or a group's) page. A group's entries name its accounts first, so rows of different
-    accounts are told apart."""
+    """An entry on an account's (or a group's) page. Its quiet line says only what the row does not show (2026-12-13,
+    day cards): a group's entries name its accounts first, so rows of different accounts are told apart; a move to or
+    from another account or a person names it ("To ICICI Card"); then the note. A category is shown by the icon."""
     counter = ", ".join(entry.counter_accounts)
-    parts = [
-        *entry.accounts,
-        *([counter] if entry.payee and counter else []),
-        *([entry.comment] if entry.comment else []),
-    ]
+    inflow = is_inflow(root_name, entry.change)
+    moved = entry.payee and counter and counter != OPENING_BALANCES and not entry.categorised
+    route = [("From " if inflow else "To ") + counter] if moved else []
+    parts = [*entry.accounts, *route, *([entry.comment] if entry.comment else [])]
     return RegisterRow(
         id=entry.transaction_id,
         date=entry.date,
@@ -611,8 +621,8 @@ def account_register_row(entry: RegisterEntry, root_name: str) -> RegisterRow:
         sub=" · ".join(parts),
         related=entry.related,
         amount=abs(entry.change),
-        inflow=is_inflow(root_name, entry.change),
-        outflow=not is_inflow(root_name, entry.change),
+        inflow=inflow,
+        outflow=not inflow,
         balance=entry.balance,
         icon=entry.icon,
         tint=entry.tint,
@@ -623,7 +633,8 @@ def category_register_row(entry: RegisterEntry, earning: bool) -> RegisterRow:
     """An entry on a category's page, signed as the money went: what was earned (or a refund of spending) came in, green
     with "+"; what was spent (or an earning given back) went out, with "−"."""
     counter = ", ".join(entry.counter_accounts)
-    sub = (counter if entry.payee else "") + (" · " if entry.payee and entry.comment else "") + (entry.comment or "")
+    # The page names the category; the account is left to the entry's own screen (2026-12-13): only the note is new.
+    sub = entry.comment or ""
     return RegisterRow(
         id=entry.transaction_id,
         date=entry.date,

@@ -31,19 +31,20 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
           <h3 className={listStyles.dayHead}>
             <span>{friendlyDate(day, today)}</span>
           </h3>
-          <ul className={listStyles.tile}>
+          <ul className={listStyles.tile} data-list-card="">
             {items.map((row) => (
               <li key={row.id}>
                 <Row
                   icon={row.icon ?? undefined}
                   tint={row.tint}
+                  bare
                   title={
                     <span className={row.related ? listStyles.titleWithPill : undefined}>
                       <span className={listStyles.titleText}>{row.title}</span>
                       {row.related && <RelatedPill related={row.related} today={today} onOpen={onOpen} />}
                     </span>
                   }
-                  detail={row.sub}
+                  detail={row.sub || undefined}
                   figure={
                     <span className={styles.amount}>
                       <span>

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// An account's or a category's entry: green with a + when money came in, − when it went out.
+/// An account's or a category's entry: green with a + when money came in, − when it went out. It sits in a day card
+/// (`dayCardRow`, at the call), led by the bare icon (2026-12-13).
 struct RegisterRowView: View {
     let row: RegisterRow
     let books: Books
@@ -14,9 +15,8 @@ struct RegisterRowView: View {
                     figure: signedMoney(row.amount, books.grouping, books.currency, s),
                     figureColor: s == .incoming ? Tokens.positive : Tokens.text,
                     subFigure: showBalance ? row.balance.map { formatMoney($0, books.grouping) } : nil,
-                    tint: row.tint)
+                    tint: row.tint, bare: true)
         }
-        .pageRow()
     }
 }
 
@@ -74,11 +74,13 @@ struct EntryScreen: View {
                     NavigationLink(value: Page.person(p.id)) { Text("Open \(p.name)'s page") }.pageRow()
                 }
                 if let r = d.relatedTo {
-                    Section { relatedRow(r) } header: { SectionHeading(text: "Related to") }
+                    Section { relatedRow(r).dayCardRow(first: true, last: true) } header: { SectionHeading(text: "Related to") }
                 }
                 if let related = d.related, !related.isEmpty {
                     Section {
-                        ForEach(related, id: \.id) { relatedRow($0) }
+                        ForEach(Array(related.enumerated()), id: \.element.id) { i, r in
+                            relatedRow(r).dayCardRow(first: i == 0, last: i == related.count - 1)
+                        }
                     } header: { SectionHeading(text: "Related entries") }
                 }
                 if let note = d.comment, !note.isEmpty {
@@ -143,9 +145,8 @@ struct EntryScreen: View {
     private func relatedRow(_ r: DetailRow) -> some View {
         NavigationLink(value: Page.entry(r.id)) {
             ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title, line: shortDate(r.date, today: books.today),
-                    figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)))
+                    figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)), bare: true)
         }
-        .pageRow()
     }
 
     private func delete() {
@@ -231,7 +232,10 @@ struct CategoryScreen: View {
                 SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
-                        ForEach(day.rows) { RegisterRowView(row: $0, books: books) }
+                        ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
+                            RegisterRowView(row: r, books: books)
+                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
+                        }
                     } header: {
                         DayHeader(date: day.day, books: books)
                     }
@@ -265,27 +269,27 @@ struct TodoScreen: View {
                 if todo.cardBills.isEmpty && todo.failingRules.isEmpty {
                     Text("Nothing needs you.").foregroundStyle(Tokens.muted).pageBlock()
                 }
-                ForEach(todo.cardBills) { b in
+                ForEach(Array(todo.cardBills.enumerated()), id: \.element.id) { i, b in
                     NavigationLink(value: Page.account(b.accountId)) {
                         ListRow(icon: "liabilities.cards", title: "Pay the \(b.name) bill",
                                 line: b.daysToDue < 0 ? "Overdue" : "Due " + shortDate(b.dueDate, today: books.today),
                                 figure: withCurrency(formatMoney(b.bill, books.grouping), books.currency),
                                 figureColor: b.daysToDue < 0 ? Tokens.negative : Tokens.text)
                     }
-                    .pageRow()
+                    .listCardRow(i, of: todo.cardBills.count)
                 }
                 ForEach(todo.failingRules) { r in ListRow(icon: nil, title: r.name, line: r.error).pageRow() }
                 SectionHeading(text: "Coming up this month").pageBlock()
                 if coming.days.isEmpty { Text("Nothing else this month.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(coming.days) { day in
                     Section {
-                        ForEach(Array(day.rows.enumerated()), id: \.offset) { _, r in
+                        ForEach(Array(day.rows.enumerated()), id: \.offset) { i, r in
                             ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title,
                                     line: r.line.map { $0.joint + $0.text }.joined(),
                                     figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)),
                                     figureColor: r.kind == "income" ? Tokens.positive : Tokens.text,
-                                    tint: r.tint)
-                                .pageRow()
+                                    tint: r.tint, bare: true)
+                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
                         }
                     } header: {
                         DayHeader(date: day.date, books: books)

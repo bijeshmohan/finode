@@ -169,6 +169,7 @@ def test_the_recurring_list_is_flat_rows_in_a_tile(signed_in_page: Page, api: Ap
     expect(row).to_contain_text("next 1 Jan 2999")
     api.post(
         "/transactions/",
+        comment="a note: a second line, as the rule's",
         postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
     )
     page.goto("/transactions")

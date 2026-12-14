@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -172,8 +172,8 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                         v.upcomingTotal?.let { Text(money(it), color = t.muted, fontSize = 13.sp) }
                     }
                 }
-                items(v.upcoming, key = { "u-" + it.id }) { u ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
+                itemsIndexed(v.upcoming, key = { _, x -> "u-" + x.id }) { i, u ->
+                    Box(Modifier.listCardPiece(i, v.upcoming.size)) {
                         ListRow(
                             icon = u.icon.ifEmpty { null },
                             title = u.title,
@@ -181,6 +181,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                             figure = signedMoney(u.amount, books.grouping, books.currency, signOfKind(u.kind)),
                             onClick = { open("entry/${u.id}") },
                             tint = u.tint,
+                            bare = true,
                         )
                     }
                 }

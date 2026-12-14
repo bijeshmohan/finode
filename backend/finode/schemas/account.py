@@ -138,6 +138,8 @@ class RegisterEntry(BaseModel):
     icon: str = "arrow-left-right"
     # The colour picked for the category it leads with, if any (services/row_icon.row_tint).
     tint: str | None = None
+    # Whether a line of the entry is spending or earning (its icon then shows the category, so the row's line skips it).
+    categorised: bool = False
 
 
 class CardBill(BaseModel):

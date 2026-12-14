@@ -56,7 +56,7 @@ function AccountRow({ card }: { card: AccountCardData }) {
  * type's heading above them is a quiet label). */
 export function AccountRows({ cards }: { cards: AccountCardData[] }) {
   return (
-    <ul className={styles.list}>
+    <ul className={styles.list} data-list-card="">
       {cards.map((c) => (
         <li key={c.id}>
           <AccountRow card={c} />

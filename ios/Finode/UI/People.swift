@@ -51,14 +51,14 @@ struct PeopleScreen: View {
                     Text(!v.everyone && v.show == "all" ? "No one yet. Add the people you share bills with, lend to or borrow from." : "No one here.")
                         .foregroundStyle(Tokens.muted).pageBlock()
                 }
-                ForEach(v.rows) { p in
+                ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, p in
                     NavigationLink(value: Page.person(p.id)) {
                         ListRow(icon: "user", title: p.name,
                                 line: [owesLine(p.net), p.sub].filter { !$0.isEmpty }.joined(separator: " · "),
                                 figure: unsigned(p.net, books),
                                 figureColor: sign(of: p.net) == .incoming ? Tokens.positive : Tokens.text)
                     }
-                    .pageRow()
+                    .listCardRow(i, of: v.rows.count)
                 }
             }
             .pageList()
@@ -143,30 +143,30 @@ struct PersonScreen: View {
                 }
                 if !v.waiting.isEmpty {
                     SectionHeading(text: "Shared with you").pageBlock()
-                    ForEach(v.waiting) { p in
+                    ForEach(Array(v.waiting.enumerated()), id: \.element.id) { i, p in
                         Button { accepting = p } label: {
                             ListRow(icon: "user", title: p.description, line: "Your share · tap to accept",
                                     figure: withCurrency(formatMoney(p.share, books.grouping), books.currency))
                         }
                         .buttonStyle(.plain)
-                        .pageRow()
+                        .listCardRow(i, of: v.waiting.count)
                     }
                 }
                 if !v.open.isEmpty {
                     SectionHeading(text: "Open").pageBlock()
-                    ForEach(v.open) { o in
+                    ForEach(Array(v.open.enumerated()), id: \.element.id) { i, o in
                         Button { sheet = PersonSheet(id: "entry/\(o.transactionId)") } label: {
                             ListRow(icon: nil, title: o.name, line: openLine(o),
                                     figure: withCurrency(formatMoney(o.outstanding, books.grouping), books.currency),
                                     figureColor: o.receivable ? Tokens.positive : Tokens.text)
                         }
                         .buttonStyle(.plain)
-                        .pageRow()
+                        .listCardRow(i, of: v.open.count, tiled: false)
                     }
                 }
                 SectionHeading(text: "Activity").pageBlock()
                 if v.activity.isEmpty { Text("Nothing yet with \(v.name).").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.activity) { a in
+                ForEach(Array(v.activity.enumerated()), id: \.element.id) { i, a in
                     Button { sheet = PersonSheet(id: "entry/\(a.transactionId)") } label: {
                         ListRow(icon: nil, title: a.title,
                                 line: [shortDate(a.date, today: books.today), a.sub ?? "", a.outside == true ? "outside the budget" : ""]
@@ -175,7 +175,7 @@ struct PersonScreen: View {
                                 figureColor: a.income ? Tokens.positive : Tokens.text)
                     }
                     .buttonStyle(.plain)
-                    .pageRow()
+                    .listCardRow(i, of: v.activity.count, tiled: false)
                 }
                 if v.moreActivity > 0 {
                     Text("\(v.moreActivity) older \(v.moreActivity == 1 ? "entry" : "entries") not shown.")

@@ -28,7 +28,7 @@ export function TagsPage() {
       </div>
       {tags &&
         (tags.length > 0 ? (
-          <div className={styles.tile}>
+          <div className={styles.tile} data-list-card="">
             {tags.map((t) => (
               <button
                 key={t.tag}

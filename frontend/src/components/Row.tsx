@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { CategoryIconTile } from "./CategoryIcon";
+import { CategoryGlyph, CategoryIconTile } from "./CategoryIcon";
 import styles from "./Row.module.css";
 
 export type FigureTone = "in" | "out" | "plain";
@@ -21,13 +21,16 @@ interface RowProps {
   icon?: string | undefined;
   /** The colour picked for the category the row leads with; none: the icon's own. */
   tint?: string | null | undefined;
+  /** The icon bare, without its tile: an entry in a day card (2026-12-13). */
+  bare?: boolean;
 }
 
-export function Row({ title, detail, figure, figureTone = "plain", to, onClick, icon, tint }: RowProps) {
+export function Row({ title, detail, figure, figureTone = "plain", to, onClick, icon, tint, bare = false }: RowProps) {
   const toneClass = figureTone === "plain" ? "" : styles[figureTone];
   const content = (
     <>
-      {icon !== undefined && <CategoryIconTile name={icon} tint={tint} />}
+      {icon !== undefined &&
+        (bare ? <CategoryGlyph name={icon} tint={tint} /> : <CategoryIconTile name={icon} tint={tint} />)}
       <span className={styles.main}>
         <span className={styles.title}>{title}</span>
         {detail !== undefined && <span className={styles.sub}>{detail}</span>}

@@ -2,9 +2,9 @@
 https://claude.ai/artifact/XKCsATyEgYMPap7giequBM, made 44px with a 24px icon by option A of
 https://claude.ai/artifact/TGUcqJ1egHMmvxCEg5yW86): a rounded square on every list that leads with
 a category's icon, Budgets included; each tile centred on its row's text, the tiles of a list in one column, and the
-Categories add line's text in line with the names above it."""
+Categories add line's text in line with the names above it. Entry lists lead with a bare icon in day cards since
+2026-12-13 (tests/e2e/test_day_cards.py)."""
 
-import re
 from datetime import timedelta
 
 import pytest
@@ -44,7 +44,7 @@ def spent(api, books):
     return books
 
 
-@pytest.mark.parametrize("path", ["/", "/transactions", "/categories", "/budget"])
+@pytest.mark.parametrize("path", ["/categories", "/budget"])
 def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)
@@ -62,23 +62,6 @@ def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(sign
         assert len(column) == 1, f"{path}: one column in {name}, {tiles}"
 
 
-def test_every_row_has_two_lines_with_the_accounts_icon_on_the_second(signed_in_page: Page, spent):
-    """A row says no more than two lines (the owner's choice, 2026-11-29), so every tile sits the same way; the account
-    on the second line has its type's icon, small and on the line's text."""
-    page = signed_in_page
-    page.goto("/transactions")
-    swiggy = page.locator("main").get_by_role("button", name=re.compile("^Swiggy"))
-    expect(swiggy).to_contain_text("Groceries · Checking")
-    heights = page.evaluate(
-        """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t => t.nextElementSibling.children.length)"""
-    )
-    assert heights and all(n <= 2 for n in heights), heights
-    icon = swiggy.locator('[data-icon="banknote"]').bounding_box()
-    line = swiggy.get_by_text("Groceries · Checking").bounding_box()
-    assert icon and line and round(icon["width"]) == 14
-    assert line["y"] <= icon["y"] and icon["y"] + icon["height"] <= line["y"] + line["height"] + 1, (icon, line)
-
-
 # Each hairline between two rows led by tiles, and the text of the row under it: where each starts and ends.
 HAIRLINES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t => {
   const row = t.closest('li') || t.parentElement;
@@ -92,7 +75,7 @@ HAIRLINES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map
 
 
 # Budgets has no hairline between its rows: its bars part them (tests/e2e/test_budget.py).
-@pytest.mark.parametrize("path", ["/", "/transactions", "/categories"])
+@pytest.mark.parametrize("path", ["/categories"])
 def test_the_hairline_between_tiled_rows_starts_at_the_text(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)

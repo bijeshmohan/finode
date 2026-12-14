@@ -50,7 +50,7 @@ function Inside({ row }: { row: BudgetRow }) {
 export function BudgetRows({ rows, month }: { rows: BudgetRow[]; month: string }): ReactNode {
   const back = encodeURIComponent(`/budget?month=${month}`);
   return (
-    <div className={styles.list}>
+    <div className={styles.list} data-list-card="">
       {rows.map((r) => (
         <Link
           key={r.category_id}

@@ -8587,6 +8587,11 @@
             "title": "Balance",
             "type": "string"
           },
+          "categorised": {
+            "default": false,
+            "title": "Categorised",
+            "type": "boolean"
+          },
           "change": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Change",

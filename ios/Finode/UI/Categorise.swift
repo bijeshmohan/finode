@@ -81,7 +81,7 @@ struct CategoriseSheet: View {
             let rest = view.categories.filter { $0.kind == kind && !entry.suggested.contains($0.id) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    EntryRowView(row: entry.row, books: books)
+                    EntryRowView(row: entry.row, books: books, bare: false)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
                         .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

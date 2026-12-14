@@ -9,12 +9,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.draw.alpha
+import app.finode.money.withCurrency
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
@@ -155,7 +156,19 @@ fun IconTile(name: String, size: Dp = 40.dp, tint: String? = null) {
     }
 }
 
-/** The shared row: an icon, the name, a quiet second line, the figure at the right; rows parted by a hairline. */
+/** A category's icon on its own, in its tint's deep shade, nothing behind it: how an entry leads in a day card (the
+ * owner's choice, 2026-12-13, direction B of project files txn-list/). A fixed 24dp column, so names line up. */
+@Composable
+fun IconGlyph(name: String, tint: String? = null) {
+    val t = LocalTokens.current
+    IconBook.load(LocalContext.current)
+    val ink = (t.tints[tint ?: IconBook.tint(name)] ?: t.tints.getValue("slate")).second
+    Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { FinIcon(name, size = 22.dp, tint = ink) }
+}
+
+/** The shared row: an icon, the name, a quiet second line, the figure at the right; rows parted by a hairline. In a
+ * day card ([bare]) the icon has no tile; in any card ([inCard]: every list whose rows open something, the owner's
+ * choice, 2026-12-13) the card's pieces part the rows, so there is no hairline. */
 @Composable
 fun ListRow(
     icon: String?,
@@ -166,18 +179,22 @@ fun ListRow(
     subFigure: String? = null,
     onClick: (() -> Unit)? = null,
     tint: String? = null,
+    bare: Boolean = false,
+    inCard: Boolean = bare,
 ) {
     val t = LocalTokens.current
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 64.dp)
-            .padding(vertical = 10.dp),
+            .heightIn(min = if (bare) 56.dp else 64.dp)
+            .padding(vertical = 10.dp, horizontal = if (inCard) 18.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) IconTile(icon, tint = tint)
+        if (icon != null) {
+            if (bare) IconGlyph(icon, tint) else IconTile(icon, tint = tint)
+        }
         Column(Modifier.weight(1f)) {
             Text(title, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!line.isNullOrEmpty()) {
@@ -191,12 +208,13 @@ fun ListRow(
             }
         }
     }
-    HorizontalDivider(color = t.border)
+    if (!inCard) HorizontalDivider(color = t.border)
 }
 
-/** An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. */
+/** An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. In a day card ([bare]) it
+ * leads with the bare icon and says a second line only when the server has one (2026-12-13). */
 @Composable
-fun EntryRowView(row: TransactionRow, books: Books, onClick: (() -> Unit)? = null) {
+fun EntryRowView(row: TransactionRow, books: Books, bare: Boolean = true, onClick: (() -> Unit)? = null) {
     val t = LocalTokens.current
     ListRow(
         icon = row.icon.ifEmpty { null },
@@ -206,38 +224,51 @@ fun EntryRowView(row: TransactionRow, books: Books, onClick: (() -> Unit)? = nul
         figureColor = if (row.kind == "income") t.positive else t.text,
         onClick = onClick,
         tint = row.tint,
+        bare = bare,
     )
 }
 
 fun lineText(line: List<LinePart>): String = line.joinToString("") { it.joint + it.text }
 
 /**
- * A day's heading over its entries, as the web writes it: TODAY, YESTERDAY, MON, 28 SEP (the year only for another
- * year's day), with what the day spent at the right when it had more than one entry. It sits on the page's paper, so it
- * covers the rows when it is pinned as a sticky header (2026-12-13).
+ * A day's heading over its card (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for another
+ * year's day), in sentence case, with what the day spent quiet at the right when it had more than one entry. It sits on
+ * the page's paper, so it covers the rows when it is pinned as a sticky header.
  */
 @Composable
 fun DayHeading(date: String, books: Books, spent: String? = null) {
     val t = LocalTokens.current
     Row(
-        Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp).semantics { heading() },
+        Modifier.fillMaxWidth().background(t.bg).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp).semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            friendlyDate(date, books.today).uppercase(),
-            color = t.muted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
-            modifier = Modifier.weight(1f),
-        )
+        Text(friendlyDate(date, books.today), color = t.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (spent != null) {
-            Text("SPENT ${formatMoney(spent, books.grouping)}", color = t.muted, fontSize = 12.sp, letterSpacing = 0.8.sp)
+            Text("${withCurrency(formatMoney(spent, books.grouping), books.currency)} spent", color = t.muted, fontSize = 13.sp)
         }
     }
 }
 
-/** Rows under a sticky heading per day, in the order they came (newest first), as the web lists them. */
+/** One piece of a list's card, by its place in the list: every list whose rows open something sits in one. */
+@Composable
+fun Modifier.listCardPiece(index: Int, count: Int): Modifier =
+    dayCardPiece(first = index == 0, last = index == count - 1, surface = LocalTokens.current.surface)
+
+/** One piece of a day card, as Material 3 Expressive splits a list (2026-12-13): the rows of a day stand as separate
+ * tonal pieces 3dp apart, the day's first and last with the card's big outer corners. */
+fun Modifier.dayCardPiece(first: Boolean, last: Boolean, surface: Color): Modifier {
+    val big = 24.dp
+    val small = 4.dp
+    val shape = RoundedCornerShape(
+        topStart = if (first) big else small,
+        topEnd = if (first) big else small,
+        bottomStart = if (last) big else small,
+        bottomEnd = if (last) big else small,
+    )
+    return this.padding(start = 16.dp, end = 16.dp, bottom = if (last) 0.dp else 3.dp).clip(shape).background(surface)
+}
+
+/** Rows in a card per day under a sticky heading, in the order they came (newest first), as the web lists them. */
 @OptIn(ExperimentalFoundationApi::class)
 fun <T> LazyListScope.byDay(
     rows: List<T>,
@@ -249,7 +280,10 @@ fun <T> LazyListScope.byDay(
 ) {
     rows.groupBy(date).forEach { (day, dayRows) ->
         stickyHeader(key = "day-$day") { DayHeading(day, books, spent[day]) }
-        items(dayRows, key = key) { Box(Modifier.padding(horizontal = 16.dp)) { row(it) } }
+        itemsIndexed(dayRows, key = key?.let { k -> { _, r -> k(r) } }) { i, r ->
+            val surface = LocalTokens.current.surface
+            Box(Modifier.dayCardPiece(first = i == 0, last = i == dayRows.lastIndex, surface = surface)) { row(r) }
+        }
     }
 }
 

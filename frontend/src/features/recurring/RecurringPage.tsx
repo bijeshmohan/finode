@@ -31,7 +31,7 @@ function Rules({ rows, heading }: { rows: RuleRow[]; heading?: string }) {
           <span>{heading}</span>
         </h3>
       )}
-      <ul className={list.tile}>
+      <ul className={list.tile} data-list-card="">
         {rows.map((r) => {
           const stopped = r.status === "paused" || r.status === "ended";
           return (

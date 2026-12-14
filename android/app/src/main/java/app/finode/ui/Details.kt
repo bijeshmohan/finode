@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -52,7 +53,8 @@ import kotlinx.coroutines.launch
 /** Where a row leads: a page pushed over the tab, by its route ("account/<id>", "entry/<id>"…). */
 typealias Open = (String) -> Unit
 
-/** An account's or a category's entry: in green with a + when money came in, − when it went out. */
+/** An account's or a category's entry: in green with a + when money came in, − when it went out; in a day card, led by
+ * the bare icon (2026-12-13). */
 @Composable
 internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBalance: Boolean) {
     val t = LocalTokens.current
@@ -70,6 +72,7 @@ internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBal
         subFigure = if (showBalance) row.balance?.let { formatMoney(it, books.grouping) } else null,
         onClick = { open("entry/${row.id}") },
         tint = row.tint,
+        bare = true,
     )
 }
 
@@ -138,9 +141,9 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             }
             if (d.related.isNotEmpty()) {
                 item { SectionHeading("Related entries", Modifier.padding(horizontal = 16.dp)) }
-                items(d.related, key = { "r-" + it.id }) { r ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") })
+                itemsIndexed(d.related, key = { _, x -> "r-" + x.id }) { i, r ->
+                    Box(Modifier.listCardPiece(i, d.related.size)) {
+                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") }, bare = true)
                     }
                 }
             }
@@ -279,8 +282,8 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             if (todo.cardBills.isEmpty() && todo.failingRules.isEmpty()) {
                 item { Text("Nothing needs you.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }
-            items(todo.cardBills, key = { "bill-${it.accountId}" }) { b ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
+            itemsIndexed(todo.cardBills, key = { _, x -> "bill-${x.accountId}" }) { i, b ->
+                Box(Modifier.listCardPiece(i, todo.cardBills.size)) {
                     ListRow(
                         icon = "liabilities.cards",
                         title = "Pay the ${b.name} bill",
@@ -288,6 +291,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                         figure = withCurrency(formatMoney(b.bill, books.grouping), books.currency),
                         figureColor = if (b.daysToDue < 0) t.negative else t.text,
                         onClick = { open("account/${b.accountId}") },
+                        inCard = true,
                     )
                 }
             }
@@ -298,8 +302,8 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             if (coming.days.isEmpty()) item { Text("Nothing else this month.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             coming.days.forEach { day ->
                 stickyHeader(key = "day-${day.date}") { DayHeading(day.date, books) }
-                items(day.rows) { r ->
-                    Box(Modifier.padding(horizontal = 16.dp)) {
+                itemsIndexed(day.rows) { i, r ->
+                    Box(Modifier.dayCardPiece(first = i == 0, last = i == day.rows.lastIndex, surface = t.surface)) {
                         ListRow(
                             icon = r.icon.ifEmpty { null },
                             title = r.title,
@@ -308,6 +312,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                             figureColor = if (r.kind == "income") t.positive else t.text,
                             onClick = r.transactionId?.let { tid -> { open("entry/$tid") } },
                             tint = r.tint,
+                            bare = true,
                         )
                     }
                 }

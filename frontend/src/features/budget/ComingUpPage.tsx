@@ -63,14 +63,15 @@ export function ComingUpPage() {
                     <span>{friendlyDate(day.date, today)}</span>
                     {day.total !== null && <span className={list.dayTotal}>{formatMoney(day.total, grouping)}</span>}
                   </h3>
-                  <ul className={list.tile}>
+                  <ul className={list.tile} data-list-card="">
                     {day.rows.map((r, i) => (
                       <li key={`${r.recurring_id ?? r.transaction_id ?? ""}-${String(i)}`}>
                         <Row
                           icon={r.icon}
                           tint={r.tint}
+                          bare
                           title={r.title}
-                          detail={<RowLine line={r.line} />}
+                          detail={r.line.length > 0 ? <RowLine line={r.line} /> : undefined}
                           figure={<SignedAmount value={r.amount} sign={KIND_SIGN[r.kind]} />}
                           figureTone={r.income ? "in" : "plain"}
                           to={

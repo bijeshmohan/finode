@@ -198,7 +198,9 @@ struct AccountsScreen: View {
                 .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
                 if !v.pinned.isEmpty {
                     SectionHeading(text: "Pinned").pageBlock()
-                    ForEach(v.pinned) { card in accountRow(card) }
+                    ForEach(Array(v.pinned.enumerated()), id: \.element.id) { i, card in
+                        accountRow(card).listCardRow(i, of: v.pinned.count)
+                    }
                 }
                 ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
                     let outside = kind.type == "assets.investment" || kind.type == "liabilities.loan"
@@ -209,7 +211,10 @@ struct AccountsScreen: View {
                             .font(.figure(13)).foregroundStyle(Tokens.muted)
                     }
                     .pageBlock()
-                    ForEach(kind.cards.filter { showClosed || !$0.closed }) { card in accountRow(card) }
+                    let cards = kind.cards.filter { showClosed || !$0.closed }
+                    ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
+                        accountRow(card).listCardRow(i, of: cards.count)
+                    }
                 }
                 if v.hasClosed {
                     Button(showClosed ? "Hide closed accounts" : "Load more") { showClosed.toggle() }
@@ -235,7 +240,6 @@ struct AccountsScreen: View {
             ListRow(icon: card.icon, title: card.name + (card.closed ? " · closed" : ""), line: note(card),
                     figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
         }
-        .pageRow()
     }
 
     private func summary(_ v: AccountsView) -> String {
@@ -280,12 +284,12 @@ struct CategoriesScreen: View {
                 .pickerStyle(.segmented)
                 .pageBlock()
                 if v.rows.isEmpty { Text("None yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(v.rows) { c in
+                ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
                     Button { chosen = c } label: {
                         ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
                     }
                     .buttonStyle(.plain)
-                    .pageRow()
+                    .listCardRow(i, of: v.rows.count)
                 }
             }
             .pageList()

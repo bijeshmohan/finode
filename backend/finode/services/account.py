@@ -683,9 +683,17 @@ class AccountService:
                     posted_on=next((p.posted_on for p in own if p.posted_on), None),
                     icon=(mark := icon_of(postings_of.get(transaction.id, [])))[0],
                     tint=mark[1],
+                    categorised=self._categorised(postings_of.get(transaction.id, []), accounts_by_id),
                 )
             )
         return entries
+
+    def _categorised(self, postings: Sequence[Posting], accounts_by_id: dict[UUID, Account]) -> bool:
+        """Whether a line of the entry is spending or earning: its row's icon then shows the category."""
+        return any(
+            self._get_root_name(accounts_by_id[p.account_id], accounts_by_id) in GROUP_POSTING_ROOT_NAMES
+            for p in postings
+        )
 
     def _icon_of(
         self, all_accounts: builtins.list[Account], accounts_by_id: dict[UUID, Account]
@@ -1060,6 +1068,7 @@ class AccountService:
                 else [],
                 icon=(mark := icon_of(postings_of.get(transaction_id, [])))[0],
                 tint=mark[1],
+                categorised=self._categorised(postings_of.get(transaction_id, []), accounts_by_id),
             )
 
         return RegisterPage(
