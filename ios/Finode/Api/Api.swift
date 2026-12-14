@@ -466,6 +466,10 @@ actor Api {
     // MARK: Tags
 
     func tags() async throws -> [TagRead] { try await call(url("/api/tags/")) }
+    /// The tags the Add page's row offers: the payee's usual ones first, then the most recent.
+    func tagSuggestions(payee: String) async throws -> [String] {
+        try await call(url("/api/tags/suggestions", ["payee": payee]))
+    }
 
     /// Renames a tag; naming another of your tags merges the two.
     func renameTag(_ name: String, to: String) async throws {

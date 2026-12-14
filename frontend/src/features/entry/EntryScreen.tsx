@@ -20,7 +20,6 @@ import { safeNext } from "../../lib/safeNext";
 import { personNote, positive } from "../../lib/split";
 import { useDeleteTransaction } from "../transactions/queries";
 import styles from "../../components/lines/Form.module.css";
-import { TagsSheet } from "../../components/lines/NoteAndTags";
 import { PayeeField } from "../../components/lines/PayeeField";
 import type { PickGroup } from "../../components/lines/queries";
 import { Related } from "./RelatedPicker";
@@ -39,6 +38,7 @@ import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
 import bold from "./EntryPage.module.css";
 import { type Key, Keypad, wantsKeypad } from "./Keypad";
+import { TagRow } from "./TagRow";
 import { type EntryBody, type EntryFormView, useSaveEntry } from "./queries";
 
 const ASK = "Delete this transaction? Account balances will change. This cannot be undone.";
@@ -117,7 +117,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const [asking, setAsking] = useState(false);
   const [keypad] = useState(wantsKeypad);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [tagsOpen, setTagsOpen] = useState(false);
   const person =
     state.kind === "transfer" &&
     withPerson(
@@ -300,7 +299,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           }
           below={
             <>
-              {/* Split, Note and Tags (as the mock-up), and the related entry. */}
+              {/* Split and Note, and the related entry; the tags have their row above the keypad. */}
               <div className={bold.chips}>
                 {shareable(state.kind) && (
                   <button
@@ -326,17 +325,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                 >
                   <Icon name="list" />
                   Note
-                </button>
-                <button
-                  type="button"
-                  className={bold.chip}
-                  aria-pressed={state.tags.length > 0}
-                  aria-label={state.tags.length > 0 ? "Change the tags" : "Tags"}
-                  onClick={() => {
-                    setTagsOpen(true);
-                  }}
-                >
-                  {state.tags.length > 0 ? state.tags.map((tag) => `#${tag}`).join(" ") : "# Tags"}
                 </button>
                 <Related
                   value={state.related}
@@ -430,17 +418,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             </>
           }
         />
-        {tagsOpen && (
-          <TagsSheet
-            chosen={state.tags}
-            onChange={(tags) => {
-              change({ tags });
-            }}
-            onClose={() => {
-              setTagsOpen(false);
-            }}
-          />
-        )}
 
         {/* Always in the page, hidden while empty: a live region that appears with its text is not read out. */}
         <p className={styles.personNote} data-testid="person-note" aria-live="polite" hidden={!note}>
@@ -451,6 +428,13 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             {problem ?? messageOf(save.error)}
           </p>
         )}
+        <TagRow
+          tags={state.tags}
+          payee={state.payee}
+          onTags={(tags) => {
+            change({ tags });
+          }}
+        />
         {keypad && <Keypad onKey={press} places={places} />}
         <div className={`${styles.actions} ${bold.actions}`}>
           <button

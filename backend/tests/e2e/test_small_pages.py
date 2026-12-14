@@ -170,7 +170,8 @@ def tagged(api: Api, books: dict, payee: str, tag: str):
 
 
 def tag_row(page: Page, name: str):
-    return page.locator("main").get_by_role("button", name=re.compile(f"^#{name}"))
+    pattern = f"^{name}\\d+$" if name else r"^[a-z][a-z0-9-]*\d+$"
+    return page.locator("main [data-list-card]").get_by_role("button", name=re.compile(pattern))
 
 
 def test_the_tags_page_renames_merges_and_deletes(signed_in_page: Page, api: Api, books):
@@ -180,10 +181,10 @@ def test_the_tags_page_renames_merges_and_deletes(signed_in_page: Page, api: Api
     page.goto("/tags")
     expect(tag_row(page, "")).to_have_count(2)
     tag_row(page, "alpha").click()
-    sheet = page.get_by_role("dialog", name="#alpha")
+    sheet = page.get_by_role("dialog", name="alpha")
     expect(sheet.get_by_role("link", name="View entries")).to_be_visible()
     sheet.get_by_role("button", name="Rename").click()
-    sheet.get_by_label("New name").fill("not valid")
+    sheet.get_by_label("New name").fill("9-lives")
     sheet.get_by_role("button", name="Rename").last.click()
     expect(sheet.get_by_role("alert")).to_contain_text("cannot be a tag")
     sheet.get_by_label("New name").fill("Holiday")
@@ -191,7 +192,7 @@ def test_the_tags_page_renames_merges_and_deletes(signed_in_page: Page, api: Api
     expect(sheet).to_have_count(0)
     expect(tag_row(page, "holiday")).to_be_visible()
     tag_row(page, "holiday").click()
-    sheet = page.get_by_role("dialog", name="#holiday")
+    sheet = page.get_by_role("dialog", name="holiday")
     sheet.get_by_role("button", name="Merge into…").click()
     sheet.get_by_label("Merge into").select_option("beta")
     sheet.get_by_role("button", name="Merge", exact=True).click()

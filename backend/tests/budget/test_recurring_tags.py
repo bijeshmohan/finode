@@ -45,7 +45,7 @@ def test_too_many_tags_or_a_bad_one_are_refused(client, accounts):
         "start_date": "2999-01-01",
     }
     assert client.post("/api/recurring/", json=body | {"tags": [f"t{i}" for i in range(11)]}).status_code == 422
-    assert client.post("/api/recurring/", json=body | {"tags": ["has space"]}).status_code == 422
+    assert client.post("/api/recurring/", json=body | {"tags": ["has.dot"]}).status_code == 422
 
 
 def test_renaming_merging_and_deleting_a_tag_follow_into_the_rules(client, accounts, session):
@@ -81,6 +81,6 @@ def test_the_form_saves_tags_and_the_edit_form_shows_them(client, accounts):
 def test_a_bad_tag_on_the_form_says_why(client, accounts):
     from tests.api.test_api_recurring_form import form, plain
 
-    refused = client.post("/api/recurring/form", json=form(plain(accounts), tags=["not a tag"]))
+    refused = client.post("/api/recurring/form", json=form(plain(accounts), tags=["1-not-a-tag"]))
     assert refused.status_code in (400, 422) and "tag" in refused.text.lower()
     assert client.get("/api/recurring/").json() == [], "nothing is saved"

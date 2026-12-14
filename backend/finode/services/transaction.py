@@ -731,6 +731,14 @@ class TransactionService:
         """The person's tags, the most used first, each with how many entries carry it and its last day."""
         return [TagRead(tag=name, uses=uses, last_used=last) for name, uses, last in self.tr.tag_stats()]
 
+    def tag_suggestions(self, payee: str = "", limit: int = 12) -> builtins.list[str]:
+        """The tags the Add page's row offers: those usually on this payee's entries first, then the most recently used.
+        Two queries, whatever the number of tags."""
+        found = self.tr.payee_tags(payee) if payee.strip() else []
+        recent = sorted(self.tr.tag_stats(), key=lambda t: (t[2], t[1]), reverse=True)
+        found += [name for name, _, _ in recent if name not in found]
+        return found[:limit]
+
     def _check_tags(self, names: builtins.list[str]) -> None:
         """A person may have only so many different tags; the ones an entry names that do not exist yet count."""
         existing = self.tr.existing_tags(names)

@@ -179,6 +179,7 @@ ledger's own, line by line, for scripts and tools.
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/tags/` | Your tags, the most used first, each with how many entries carry it and the day of the latest. |
+| `GET` | `/tags/suggestions` | The tags the Add page's row offers: those usually on `payee`'s entries first, then the most recently used (`limit`, 12 by default). |
 | `PATCH` | `/tags/{name}` | Rename a tag (`{"name": "new"}`); when the new name is another of your tags the two become one. |
 | `DELETE` | `/tags/{name}` | Take a tag off every entry and remove it. The entries stay as they are. |
 

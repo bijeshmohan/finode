@@ -1,4 +1,4 @@
-// The note, with its # button, and the line of chosen tags under it. Tags are their own
+// The note, with its tags button, and the line of chosen tags under it. Tags are their own
 // thing, not words in the note: a # typed in the note stays text. The sheet lists the tags in use, searches them, and
 // offers to create a new one; an entry can have at most 10.
 import { useQuery } from "@tanstack/react-query";
@@ -7,15 +7,8 @@ import { useState } from "react";
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { Sheet } from "../../components/Sheet";
+import { MAX_TAGS, cleanTag, isTag, tagProblem } from "../../lib/tags";
 import styles from "./Form.module.css";
-
-/** As the server keeps it (backend/finode/tags.py): "Goa trip" is the tag goa-trip. The server checks every tag again. */
-const NAME = /^[a-z0-9](?:[a-z0-9_-]{0,28}[a-z0-9])?$/;
-export const MAX_TAGS = 10;
-
-export function cleanTag(text: string): string {
-  return text.trim().replace(/^#+/, "").trim().toLowerCase().replace(/\s+/g, "-");
-}
 
 interface NoteProps {
   note: string;
@@ -61,7 +54,7 @@ export function NoteAndTags({ note, onNote, tags, onTags }: NoteProps) {
           }}
         >
           {tags.map((tag) => (
-            <span key={tag}>#{tag}</span>
+            <span key={tag}>{tag}</span>
           ))}
         </button>
       )}
@@ -98,14 +91,15 @@ export function TagsSheet({
     if (chosen.includes(name)) onChange(chosen.filter((n) => n !== name));
     else if (!full) onChange([...chosen, name]);
   };
-  const creatable = wanted !== "" && NAME.test(wanted) && !names.includes(wanted);
+  const creatable = isTag(search) && !names.includes(wanted);
+  const problem = wanted !== "" && !names.includes(wanted) ? tagProblem(search) : null;
 
   return (
     <Sheet open onClose={onClose} title="Tags">
       <input
         type="search"
         className={styles.search}
-        placeholder="Search or create a #tag"
+        placeholder="Find or create a tag"
         aria-label="Search or create a tag"
         autoComplete="off"
         autoCapitalize="none"
@@ -125,7 +119,7 @@ export function TagsSheet({
                 setSearch("");
               }}
             >
-              ＋ Create “#{wanted}”
+              ＋ Create {wanted}
             </button>
           </li>
         )}
@@ -139,7 +133,7 @@ export function TagsSheet({
                 toggle(name);
               }}
             >
-              <span>#{name}</span>
+              <span>{name}</span>
               <span className={styles.tick} aria-hidden="true">
                 {chosen.includes(name) ? "✓" : ""}
               </span>
@@ -147,7 +141,8 @@ export function TagsSheet({
           </li>
         ))}
       </ul>
-      {full && <p className={styles.muted}>An entry can have at most 10 tags.</p>}
+      {problem && <p className={styles.muted}>{problem}.</p>}
+      {full && <p className={styles.muted}>An entry can have at most {MAX_TAGS} tags.</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={onClose}>
           Done

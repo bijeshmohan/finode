@@ -444,7 +444,7 @@ class BackupService:
             )
         for number, t in enumerate(file.transactions, start=1):
             try:
-                t.tags = clean_names(t.tags)
+                t.tags = clean_names(t.tags, older=True)
             except ValueError as e:
                 errors.append(f"transaction {number}: {e}")
                 break
@@ -908,7 +908,7 @@ class BackupService:
                     category_id=cats.get(r.category) if r.category else None,
                     payee=r.payee,
                     comment=r.comment,
-                    tags=clean_names(r.tags),
+                    tags=clean_names(r.tags, older=True),
                     frequency=r.frequency,
                     every=r.every,
                     start_date=r.start_date,

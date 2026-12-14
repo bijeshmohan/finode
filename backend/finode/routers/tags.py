@@ -1,6 +1,6 @@
-"""JSON API for tags (`/api/tags`): list, rename (or merge) and delete."""
+"""JSON API for tags (`/api/tags`): list, suggest, rename (or merge) and delete."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from ..auth.identity import require_authenticated_user
@@ -28,6 +28,12 @@ def _find(transactions: Transactions, name: str) -> TagRead | None:
 def list_tags(transactions: Transactions):
     """Your tags, the most used first, each with how many entries carry it and the day of the latest."""
     return transactions.tags()
+
+
+@router.get("/suggestions", response_model=list[str])
+def tag_suggestions(transactions: Transactions, payee: str = "", limit: int = Query(default=12, ge=1, le=50)):
+    """The tags the Add page offers in its row: the ones usually on this payee's entries first, then the most recent."""
+    return transactions.tag_suggestions(payee, limit)
 
 
 @router.patch("/{name}", response_model=TagRead)

@@ -1,7 +1,8 @@
 """Tags are labels on an entry, kept in their own tables (`tags`, `transaction_tags`) apart from its note.
 
-A tag is 1 to 30 letters, digits, `-` or `_` (it starts and ends with a letter or digit), is kept lower case and has
-at least one letter, so "1" is not a tag. A `#word` in a note is only text: `tags_in` and `split_note` stay to read the
+A tag is 1 to 30 lower-case letters, digits and hyphens: it starts with a letter, does not end with a hyphen and never
+has two hyphens together (the owner's rules, 2026-12-14). A space typed in one becomes a hyphen. Tags from before that rule (an `_`, a digit
+first) are brought into it by `older_name`, for old files, and by the migration that renamed them. A `#word` in a note is only text: `tags_in` and `split_note` stay to read the
 tags out of the notes of an older backup, and to tell an assistant that the # it wrote in a note is not a tag.
 """
 
@@ -27,28 +28,57 @@ def clean_tag(value: str) -> str:
     return value.strip().lstrip("#").strip().lower()
 
 
-# What a tag is once it is its own thing (not read out of a note): the same letters as before, kept exactly.
+# What a tag is once it is its own thing (not read out of a note).
 MAX_TAGS_PER_ENTRY = 10
-_NAME = re.compile(rf"[A-Za-z0-9](?:[A-Za-z0-9_-]{{0,{MAX_TAG - 2}}}[A-Za-z0-9])?")
+_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 def clean_name(value: str) -> str:
-    """A tag as a person or an assistant gives it, made into its one form: no #, no spaces, lower case. Raises ValueError
-    for something that cannot be a tag (too long, odd characters, no letter)."""
-    name = clean_tag(value)
-    if not _NAME.fullmatch(name) or not any(c.isalpha() for c in name):
+    """A tag as a person or an assistant gives it, made into its one form: no #, lower case, a space made a hyphen.
+    Raises ValueError for something that cannot be a tag (too long, a digit or a hyphen first, a hyphen last, two
+    hyphens together, anything but letters, digits and hyphens)."""
+    name = re.sub(r"\s+", "-", clean_tag(value))
+    if len(name) > MAX_TAG or not _NAME.fullmatch(name):
         raise ValueError(
-            f"'{value.strip()}' cannot be a tag: use 1 to {MAX_TAG} letters, digits, - or _ (at least one letter)!"
+            f"'{value.strip()}' cannot be a tag: a tag starts with a letter, has only letters, digits and single hyphens, "
+            f"does not end with a hyphen and is up to {MAX_TAG} long!"
         )
     return name
 
 
-def clean_names(values: list[str] | None) -> list[str]:
-    """A list of tags made into their one form, each once, in the order given; at most MAX_TAGS_PER_ENTRY."""
+def older_name(value: str) -> str | None:
+    """A tag written before the rules of 2026-12-14 (an old backup, an import) in today's form: `_` and spaces become
+    hyphens, anything else that is not a letter, digit or hyphen goes, and so does whatever comes before the first
+    letter. None when no letter is left."""
+    name = re.sub(r"[\s_]+", "-", clean_tag(value))
+    name = re.sub(r"-+", "-", re.sub(r"[^a-z0-9-]", "", name))
+    name = re.sub(r"^[^a-z]+", "", name)[:MAX_TAG].rstrip("-")
+    return name or None
+
+
+# A name as the rules before 2026-12-14 allowed it: letters, digits, `-` and `_`, a letter or digit at each end.
+_OLD_NAME = re.compile(rf"[a-z0-9](?:[a-z0-9_-]{{0,{MAX_TAG - 2}}}[a-z0-9])?")
+
+
+def _older(value: str) -> str | None:
+    """A tag from a file written before the rules of 2026-12-14: good under today's rules as it is, or good under the
+    old ones and brought into today's (`older_name`); anything else is refused as `clean_name` refuses it."""
+    try:
+        return clean_name(value)
+    except ValueError:
+        old = clean_tag(value)
+        if _OLD_NAME.fullmatch(old) and any(c.isalpha() for c in old):
+            return older_name(old)
+        raise
+
+
+def clean_names(values: list[str] | None, older: bool = False) -> list[str]:
+    """A list of tags made into their one form, each once, in the order given; at most MAX_TAGS_PER_ENTRY. `older`
+    (files written before today's rules) brings a name the old rules allowed into today's instead of refusing it."""
     names: list[str] = []
     for value in values or []:
-        name = clean_name(value)
-        if name not in names:
+        name = _older(value) if older else clean_name(value)
+        if name and name not in names:
             names.append(name)
     if len(names) > MAX_TAGS_PER_ENTRY:
         raise ValueError(f"an entry can have at most {MAX_TAGS_PER_ENTRY} tags!")

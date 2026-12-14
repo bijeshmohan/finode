@@ -16,12 +16,12 @@ struct TagsScreen: View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.tags() }) { (tags: [TagRead]) in
             List {
                 if tags.isEmpty {
-                    Text("No tags yet. Add them on an entry, in the Tags box.").foregroundStyle(Tokens.muted).pageBlock()
+                    Text("No tags yet. Add them on an entry, from the tag row.").foregroundStyle(Tokens.muted).pageBlock()
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 ForEach(Array(tags.enumerated()), id: \.element.id) { i, tag in
                     NavigationLink(value: Page.tag(tag.tag)) {
-                        ListRow(icon: nil, title: "#\(tag.tag)",
+                        ListRow(icon: nil, title: tag.tag,
                                 line: "\(tag.uses) \(tag.uses == 1 ? "entry" : "entries") · last \(shortDate(tag.lastUsed, today: books.today))")
                     }
                     .contextMenu {
@@ -53,7 +53,7 @@ struct TagsScreen: View {
             Button("Delete", role: .destructive) { act { try await api.deleteTag(tag.tag) } }
             Button("Cancel", role: .cancel) {}
         } message: { tag in
-            Text("#\(tag.tag) comes off every entry that carries it. The entries stay as they are.")
+            Text("\(tag.tag) comes off every entry that carries it. The entries stay as they are.")
         }
     }
 

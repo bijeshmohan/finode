@@ -154,7 +154,7 @@ function Content({
             <dd className={styles.tags}>
               {d.tags.map((tag) => (
                 <Link key={tag} to={`/transactions?month=${month}&tag=${encodeURIComponent(tag)}`}>
-                  #{tag}
+                  {tag}
                 </Link>
               ))}
             </dd>

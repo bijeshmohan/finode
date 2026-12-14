@@ -3,7 +3,7 @@ move the #words of older notes and backups into tags."""
 
 import pytest
 
-from finode.tags import clean_name, clean_names, clean_tag, split_note, tags_in
+from finode.tags import clean_name, clean_names, clean_tag, older_name, split_note, tags_in
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
@@ -36,11 +36,26 @@ def test_clean_tag():
 def test_clean_names():
     assert clean_names(["#Goa-Trip", " goa-trip ", "EMI"]) == ["goa-trip", "emi"]
     assert clean_name("#Emi") == "emi"
-    for bad in ("", "#", "1", "a b", "a" * 31, "-x", "x-", "naïve"):
+    assert clean_name("Goa trip") == "goa-trip", "a space becomes a hyphen"
+    assert clean_name("diwali-2025") == "diwali-2025" and clean_name("a") == "a"
+    for bad in ("", "#", "1", "1a", "2025-goa", "a" * 31, "-x", "x-", "goa--trip", "a_b", "naïve", "a.b"):
         with pytest.raises(ValueError):
             clean_name(bad)
     with pytest.raises(ValueError, match="at most 10"):
         clean_names([f"t{n}" for n in range(11)])
+
+
+def test_older_names_are_brought_into_the_rules():
+    assert older_name("office_lunch") == "office-lunch"
+    assert older_name("2025-diwali") == "diwali", "whatever comes before the first letter goes"
+    assert older_name("#Goa Trip") == "goa-trip"
+    assert older_name("goa__trip_") == "goa-trip", "hyphens together become one, none at the end"
+    assert older_name("123") is None
+    assert clean_names(["office_lunch", "Office-Lunch"], older=True) == ["office-lunch"]
+    with pytest.raises(ValueError):
+        clean_names(["office_lunch"])
+    with pytest.raises(ValueError, match="cannot be a tag"):
+        clean_names(["not valid!"], older=True)
 
 
 def test_old_notes_split_into_words_and_tags():
@@ -114,7 +129,7 @@ def test_updating_tags_replaces_keeps_or_clears_them(client, account, expense_ac
 
 def test_bad_tags_are_refused(client, account, expense_account):
     made = make(client, account, expense_account, "Taxi")
-    assert client.patch(f"/api/transactions/{made['id']}", json={"tags": ["not valid"]}).status_code == 422
+    assert client.patch(f"/api/transactions/{made['id']}", json={"tags": ["2025-goa"]}).status_code == 422
     too_many = body(expense_account, account, "5", tags=[f"t{n}" for n in range(11)])
     assert client.post("/api/transactions/", json=too_many).status_code == 422
 
@@ -163,7 +178,7 @@ def test_renaming_merging_and_deleting_tags(client, account, expense_account):
     assert [t["tag"] for t in client.get("/api/tags/").json()] == ["goa-trip", "y"]
     assert client.patch("/api/tags/nothing", json={"name": "z"}).status_code == 404
     assert client.patch("/api/tags/y", json={"name": "y"}).status_code == 400
-    assert client.patch("/api/tags/y", json={"name": "not valid"}).status_code == 400
+    assert client.patch("/api/tags/y", json={"name": "9-lives"}).status_code == 400
     assert client.delete("/api/tags/y").status_code == 204
     assert client.get(f"/api/transactions/{first['id']}").json()["tags"] == ["goa-trip"]
     assert client.delete("/api/tags/y").status_code == 404
@@ -250,3 +265,20 @@ async def test_renaming_merging_and_deleting_tags_need_the_manage_level(session,
             payload(await c.call_tool("merge_tags", {"source": "b", "target": "nope"}))
         gone = payload(await c.call_tool("delete_tag", {"tag": "b"}))
         assert gone["entries_it_was_on"] == 2
+
+
+def test_the_tag_row_suggests_the_payee_s_tags_first_then_the_recent(client, account, expense_account):
+    def entry(payee, tags, on):
+        made = client.post(
+            "/api/transactions/", json=body(expense_account, account, "5", on=on, payee=payee, tags=tags)
+        )
+        assert made.status_code == 201, made.text
+
+    entry("Swiggy", ["office-lunch"], "2026-10-01")
+    entry("swiggy", ["office-lunch", "work"], "2026-10-02")
+    entry("Uber", ["goa-trip"], "2026-10-09")
+    entry("Amazon", ["gifts"], "2026-10-05")
+    found = client.get("/api/tags/suggestions", params={"payee": "SWIGGY"}).json()
+    assert found == ["office-lunch", "work", "goa-trip", "gifts"]
+    assert client.get("/api/tags/suggestions").json() == ["goa-trip", "gifts", "office-lunch", "work"]
+    assert client.get("/api/tags/suggestions", params={"payee": "Swiggy", "limit": 1}).json() == ["office-lunch"]

@@ -345,3 +345,9 @@ def test_an_entry_saved_without_a_category_is_filed_through_the_api(client, book
         client.post(f"/api/transactions/{MISSING}/categorise", json={"category_id": books["food"]["id"]}).status_code
         == 404
     )
+
+
+def test_the_tag_row_s_suggestions(client, books):
+    """The Add page's tag row reads its chips from the API (the payee's usual tags first)."""
+    found = client.get("/api/tags/suggestions", params={"payee": "Nobody"})
+    assert found.status_code == 200 and isinstance(found.json(), list)

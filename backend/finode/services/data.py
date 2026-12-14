@@ -94,7 +94,7 @@ def _take_tags(notes: list[str], line: int, errors: list[str]) -> tuple[list[str
             kept.append(note)
             continue
         try:
-            tags = clean_names([word for word in re.split(r"[,\s]+", found.group(1)) if word])
+            tags = clean_names([word for word in re.split(r"[,\s]+", found.group(1)) if word], older=True)
         except ValueError as e:
             errors.append(f"line {line}: {e}")
     return kept, tags

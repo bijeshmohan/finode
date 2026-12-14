@@ -440,7 +440,7 @@ def applied_filters(filters: ListFilters, index: AccountIndex) -> list[Applied]:
         if not value:
             continue
         if key == "tag":
-            name = f"#{clean_tag(value)}"
+            name = clean_tag(value)
         elif key == "merchant":
             name = value
         else:

@@ -18120,6 +18120,71 @@
         ]
       }
     },
+    "/api/tags/suggestions": {
+      "get": {
+        "description": "The tags the Add page offers in its row: the ones usually on this payee's entries first, then the most recent.",
+        "operationId": "tag_suggestions_api_tags_suggestions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "payee",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Payee",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Tag Suggestions Api Tags Suggestions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tag Suggestions",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
     "/api/tags/{name}": {
       "delete": {
         "description": "Take a tag off every entry and remove it. The entries stay as they are.",

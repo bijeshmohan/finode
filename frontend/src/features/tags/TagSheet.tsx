@@ -41,9 +41,9 @@ export function TagSheet({ tag, others, onClose }: { tag: Tag; others: string[];
     );
   };
   return (
-    <Sheet open onClose={onClose} title={`#${tag.tag}`} showTitle={false}>
+    <Sheet open onClose={onClose} title={tag.tag} showTitle={false}>
       <div className={styles.head}>
-        <h2>#{tag.tag}</h2>
+        <h2>{tag.tag}</h2>
         <p>
           {entries(tag.uses)} · last used {friendlyDate(tag.last_used, today)}
         </p>

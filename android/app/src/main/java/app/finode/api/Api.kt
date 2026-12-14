@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -548,6 +549,10 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     // ---- tags
 
     suspend fun tags(): List<TagRead> = get("/api/tags/", ListSerializer(TagRead.serializer()))
+
+    /** The tags the Add page's row offers: the payee's usual ones first, then the most recent. */
+    suspend fun tagSuggestions(payee: String): List<String> =
+        get("/api/tags/suggestions", ListSerializer(String.serializer()), mapOf("payee" to payee))
 
     /** Renames a tag; naming another of your tags merges the two. */
     suspend fun renameTag(name: String, to: String) {
