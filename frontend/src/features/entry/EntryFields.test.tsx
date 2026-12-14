@@ -7,7 +7,7 @@ import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/re
 import { row } from "../transactions/fixtures";
 import { EntryScreen } from "./EntryScreen";
 import { ids, view } from "./fixtures";
-import { cleanTag } from "../../components/lines/NoteAndTags";
+import { cleanTag } from "../../lib/tags";
 
 const BASE: Answers = {
   ...SIGNED_IN,
@@ -25,6 +25,7 @@ const BASE: Answers = {
           },
         ],
   "/api/tags/": [200, [{ tag: "goa-trip", uses: 2, last_used: "2026-11-01" }]],
+  "/api/tags/suggestions": [200, ["goa-trip", "work"]],
   "/api/views/related-entries": (url) => [
     200,
     [row({ id: "r1", title: "Amazon", amount: "4998.00", date: "2026-11-02" })].filter((r) =>
@@ -111,16 +112,21 @@ describe("a related entry", () => {
 });
 
 describe("the note and its tags", () => {
-  it("tags chosen and made in the sheet are sent; a # in the note stays text", async () => {
+  it("tags picked in the row and made in its search are sent; a # in the note stays text", async () => {
     const { fetch } = await open();
     await userEvent.click(screen.getByRole("button", { name: "Add a note" }));
     await userEvent.type(screen.getByLabelText("Note"), "lunch #work");
-    await userEvent.click(screen.getByRole("button", { name: "Tags" }));
-    await userEvent.click(await screen.findByRole("button", { name: /#goa-trip/ }));
-    await userEvent.type(screen.getByLabelText("Search or create a tag"), "Team Lunch");
-    await userEvent.click(screen.getByRole("button", { name: "＋ Create “#team-lunch”" }));
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "Change the tags" })).toHaveTextContent("#goa-trip #team-lunch");
+    await userEvent.click(await screen.findByRole("button", { name: "goa-trip" }));
+    expect(screen.getByRole("button", { name: "goa-trip" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Find or add a tag" }));
+    await userEvent.type(screen.getByLabelText("Find or create a tag"), "2026 goa");
+    expect(screen.getByText("A tag starts with a letter")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create 2026-goa" })).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText("Find or create a tag"));
+    await userEvent.type(screen.getByLabelText("Find or create a tag"), "Team Lunch");
+    await userEvent.click(screen.getByRole("button", { name: "Create team-lunch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close the search" }));
+    expect(screen.getByRole("button", { name: "team-lunch" })).toHaveAttribute("aria-pressed", "true");
     await saveExpense();
     expect(await sent(fetch)).toMatchObject({ comment: "lunch #work", tags: ["goa-trip", "team-lunch"] });
   });

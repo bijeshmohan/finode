@@ -1,0 +1,96 @@
+/* The Add page's tag row: one line of chips right above the keypad, in the kind page's colours. */
+.row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, var(--text) 86%, transparent);
+}
+.row::-webkit-scrollbar {
+  display: none;
+}
+.row > * {
+  flex: none;
+}
+.search,
+.tag,
+.create,
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.search {
+  width: 2.25rem;
+  padding: 0;
+}
+.tag,
+.create {
+  padding: 0 var(--space-3-5);
+}
+.search :global(.icon),
+.tag :global(.icon),
+.create :global(.icon),
+.close :global(.icon),
+.field > :global(.icon) {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.tag[aria-pressed="true"],
+.create {
+  background: var(--kind-ink, var(--text));
+  color: var(--kind, var(--bg));
+}
+.tag:disabled,
+.create:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.searching {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.problem {
+  margin: 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-height: var(--tap);
+  padding: 0 var(--space-1-5) 0 var(--space-3-5);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: max(16px, var(--text-body));
+}
+.field input:focus {
+  outline: none;
+}
+.close {
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+}

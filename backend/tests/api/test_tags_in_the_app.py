@@ -89,7 +89,7 @@ def test_the_tag_filter_lists_only_those_entries_and_says_what_they_come_to(clie
     found = listed(client, tag="goa-trip")
     assert sorted(titles(found)) == ["Cab", "Taj"], "capitals do not matter and a longer tag is another tag"
     assert (found["summary"]["count"], found["summary"]["total"], found["summary"]["word"]) == (2, "1000.00", "spent")
-    assert [(a["key"], a["name"]) for a in found["applied"]] == [("tag", "#goa-trip")]
+    assert [(a["key"], a["name"]) for a in found["applied"]] == [("tag", "goa-trip")]
     for spelling in ("#GOA-trip", " #goa-TRIP "):
         assert sorted(titles(listed(client, tag=spelling))) == ["Cab", "Taj"], spelling
     assert titles(listed(client, tag="nothing-here")) == []
@@ -138,6 +138,6 @@ def test_saving_an_entry_keeps_its_tags_and_an_edit_changes_or_clears_them(clien
 
 def test_a_bad_tag_says_why_and_nothing_is_saved(client, books):
     before = len(client.get("/api/transactions/").json())
-    refused = client.post("/api/entries", json=entry(books, tags=["not valid"]))
+    refused = client.post("/api/entries", json=entry(books, tags=["2025-trip"]))
     assert refused.status_code in (400, 422) and "tag" in refused.text
     assert len(client.get("/api/transactions/").json()) == before

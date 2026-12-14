@@ -403,6 +403,18 @@ class TransactionRepository:
         ).all()
         return [(name, count, last) for name, count, last in rows]
 
+    def payee_tags(self, payee: str) -> builtins.list[str]:
+        """The tags on the entries of one payee (capitals aside), the most used with it first."""
+        rows = self.db.exec(
+            select(Tag.name)
+            .join(TransactionTag, TransactionTag.tag_id == Tag.id)
+            .join(Transaction, Transaction.id == TransactionTag.transaction_id)
+            .where(Tag.user_id == self.uid, func.lower(Transaction.payee) == payee.strip().lower())
+            .group_by(Tag.name)
+            .order_by(func.count().desc(), func.max(Transaction.date).desc(), Tag.name)
+        ).all()
+        return list(rows)
+
     def tagged(self) -> builtins.list[Transaction]:
         """The entries that carry at least one tag, newest first."""
         statement = (

@@ -31,7 +31,7 @@ struct TransactionsScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
-        .navigationTitle(tag.map { "#\($0)" } ?? "Transactions")
+        .navigationTitle(tag.map { "\($0)" } ?? "Transactions")
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -251,7 +251,7 @@ private struct FilterSheet: View {
         case "account": all = options.accounts.map { ($0.id, $0.name, $0.sub) }
         case "category": all = options.categories.map { ($0.id, $0.name, $0.sub) }
         case "merchant": all = options.merchants.map { ($0, $0, "") }
-        default: all = tags.map { ($0.tag, "#\($0.tag)", "\($0.uses) entries") }
+        default: all = tags.map { ($0.tag, $0.tag, "\($0.uses) entries") }
         }
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
         return q.isEmpty ? all : all.filter { $0.1.lowercased().contains(q) }

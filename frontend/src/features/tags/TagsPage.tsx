@@ -38,14 +38,14 @@ export function TagsPage() {
                   setOpen(t);
                 }}
               >
-                <span className={styles.name}>#{t.tag}</span>
+                <span className={styles.name}>{t.tag}</span>
                 <span className={styles.count}>{t.uses}</span>
               </button>
             ))}
           </div>
         ) : (
           <div className={look.empty}>
-            <p>No tags yet. Add one with the # button when you record or edit an entry.</p>
+            <p>No tags yet. Add one from the tag row when you record or edit an entry.</p>
             <Link className={look.button} to="/transactions/new">
               Record a transaction
             </Link>

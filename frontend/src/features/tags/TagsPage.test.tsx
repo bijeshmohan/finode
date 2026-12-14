@@ -19,8 +19,8 @@ function sent(fetch: ReturnType<typeof renderApp>["fetch"], method: string) {
 }
 
 async function sheetOf(name: string) {
-  await userEvent.click(await screen.findByRole("button", { name: new RegExp(`#${name}`) }));
-  return screen.findByRole("dialog", { name: `#${name}` });
+  await userEvent.click(await screen.findByRole("button", { name: new RegExp(name) }));
+  return screen.findByRole("dialog", { name });
 }
 
 /** The Rename button under the field (the first one opens the field). */
@@ -39,15 +39,15 @@ describe("the Tags page", () => {
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Tags" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Settings" }).map((l) => l.getAttribute("href"))).toContain("/settings");
-    const goa = await screen.findByRole("button", { name: /#goa-trip/ });
-    expect(goa).toHaveTextContent("#goa-trip3");
-    expect(screen.getByRole("button", { name: /#home/ })).toHaveTextContent("1");
+    const goa = await screen.findByRole("button", { name: /goa-trip/ });
+    expect(goa).toHaveTextContent("goa-trip3");
+    expect(screen.getByRole("button", { name: /home/ })).toHaveTextContent("1");
   });
 
   it("with no tags says how to add one", async () => {
     open([]);
     expect(
-      await screen.findByText("No tags yet. Add one with the # button when you record or edit an entry."),
+      await screen.findByText("No tags yet. Add one from the tag row when you record or edit an entry."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a transaction" })).toHaveAttribute("href", "/transactions/new");
   });
@@ -80,7 +80,7 @@ describe("the Tags page", () => {
     await userEvent.type(field, "goa");
     await submitRename(sheet);
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "#goa-trip" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "goa-trip" })).not.toBeInTheDocument();
     });
     const patch = sent(fetch, "PATCH");
     expect(patch && new URL(patch.url).pathname).toBe("/api/tags/goa-trip");
@@ -124,6 +124,6 @@ describe("the Tags page", () => {
     await userEvent.type(field, "goa trip");
     await submitRename(sheet);
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(/cannot be a tag/);
-    expect(screen.getByRole("dialog", { name: "#goa-trip" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "goa-trip" })).toBeInTheDocument();
   });
 });

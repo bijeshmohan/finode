@@ -39,7 +39,7 @@ function useChoices(open: boolean): Record<FilterKey, Choice[]> | null {
     account: options.data.accounts.map((a) => ({ value: a.id, name: a.name, sub: a.sub })),
     category: options.data.categories.map((c) => ({ value: c.id, name: c.name, sub: c.sub })),
     merchant: options.data.merchants.map((m) => ({ value: m, name: m })),
-    tag: (tags.data ?? []).map((t) => ({ value: t.tag, name: `#${t.tag}` })),
+    tag: (tags.data ?? []).map((t) => ({ value: t.tag, name: t.tag })),
   };
 }
 

@@ -808,7 +808,7 @@ private fun EntryEditor(
                 crossingCategory = optionOf(category, groups),
                 canSplit = canSplit || canShare,
                 noteSet = note.isNotEmpty(),
-                tagsSet = tags.isNotEmpty(),
+                tagRow = { TagRow(api, tagsOf(tags), { tags = it.joinToString(", ") }, payee, paint) },
                 moreSet = repeat != Repeat.NEVER || postsOn != null || related != null || outside,
                 problem = problem,
                 saving = saving,

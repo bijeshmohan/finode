@@ -378,7 +378,7 @@ private struct EntryEditor: View {
 
     /// The Add page (2026-12-13, the owner's choice, drawn as mock-up 3): the whole screen in the kind's colour. Close,
     /// the kind (a menu) and the date on glass at the top; the amount large with the payee under it; the accounts and
-    /// the category as glass tiles (the category dashed and optional); Split, Note and Tags chips; finode's own keypad;
+    /// the category as glass tiles (the category dashed and optional); Split and Note chips; the tag row (2026-12-14); finode's own keypad;
     /// and "Save expense" at the bottom. What the mock-up leaves out (a split, sharing, repeat, posting day, related,
     /// inside or outside the budget) lives behind the More chip.
     private func boldPage(_ paint: KindPaint) -> some View {
@@ -460,6 +460,7 @@ private struct EntryEditor: View {
             VStack(spacing: 8) {
                 tiles(paint)
                 chips(paint)
+                TagRow(api: api, tags: tagList, payee: payee, paint: paint)
                 Keypad(amount: $amount, paint: paint)
                     .padding(.horizontal, 12)
                 if let problem {
@@ -628,7 +629,12 @@ private struct EntryEditor: View {
         }
     }
 
-    /// Split, Note and Tags (as the mock-up), and More for the rest.
+    /// The tags as the row picks them; kept as the one text the rest of the form reads.
+    private var tagList: Binding<[String]> {
+        Binding(get: { tagsOf(tags) }, set: { tags = $0.joined(separator: ", ") })
+    }
+
+    /// Split and Note (as the mock-up), and More for the rest; the tags have their row above the keypad.
     private func chips(_ paint: KindPaint) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -639,7 +645,6 @@ private struct EntryEditor: View {
                     }
                 }
                 chip("Note", "line.3.horizontal", on: !note.isEmpty, paint) { panel = .note }
-                chip("Tags", "number", on: !tags.isEmpty, paint) { panel = .tags }
                 chip("More", "ellipsis", on: repeatChoice != .never || postsOn != nil || related != nil || outside, paint) {
                     panel = .more
                 }

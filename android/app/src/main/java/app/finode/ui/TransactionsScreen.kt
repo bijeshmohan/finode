@@ -96,7 +96,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
             val count = found?.count ?: total
             val spent = found?.total?.let { " · " + withCurrency(formatMoney(it, books.grouping), books.currency) + " " + found.word } ?: ""
             PageTitle(
-                if (tag != null) "#$tag" else "Transactions",
+                tag ?: "Transactions",
                 sub = monthName(month) + year + if (rows != null) " · $count ${if (count == 1) "transaction" else "transactions"}$spent" else "",
                 onBack = onBack,
             ) {
@@ -226,7 +226,7 @@ private fun FilterSheet(api: Api, current: ListFilter, onDismiss: () -> Unit, ap
                 "account" -> options.accounts.map { Triple(it.id, it.name, it.sub) }
                 "category" -> options.categories.map { Triple(it.id, it.name, it.sub) }
                 "merchant" -> options.merchants.map { Triple(it, it, "") }
-                else -> tags.map { Triple(it.tag, "#${it.tag}", "${it.uses} entries") }
+                else -> tags.map { Triple(it.tag, it.tag, "${it.uses} entries") }
             }.filter { q.isEmpty() || it.second.lowercase().contains(q) }
             val chosen = when (tab) {
                 "account" -> draft.account

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -305,7 +306,7 @@ private fun Chip(chip: CategoryChip, strong: Boolean, onClick: () -> Unit) {
 
 /** The Add page (2026-12-13, the owner's choice, drawn as mock-up 4): the whole screen in the kind's colour. Close and
  * the kind (a menu) at the top left, the date at the right; the amount large with the payee under it; tonal tiles for
- * the accounts and the category (dashed and optional while left out); Split, Note and Tags chips; a keypad of rounded
+ * the accounts and the category (dashed and optional while left out); Split and Note chips; the tag row; a keypad of rounded
  * tonal keys; and the big pill "Save expense". What the mock-up leaves out lives behind More. */
 @Composable
 internal fun BoldEntryPage(
@@ -327,7 +328,8 @@ internal fun BoldEntryPage(
     crossingCategory: app.finode.api.PickOption?,
     canSplit: Boolean,
     noteSet: Boolean,
-    tagsSet: Boolean,
+    /** The tag row (2026-12-14), right above the keypad. */
+    tagRow: @Composable () -> Unit,
     moreSet: Boolean,
     problem: String?,
     saving: Boolean,
@@ -344,7 +346,7 @@ internal fun BoldEntryPage(
 ) {
     val tile = paint.ink.copy(alpha = 0.14f)
     var kindMenu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(paint.page).then(modifier)) {
+    Column(Modifier.fillMaxSize().background(paint.page).then(modifier).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.IconButton(onClick = onClose) { FinIcon("close", size = 24.dp, tint = paint.ink, label = "Close") }
             Box {
@@ -459,9 +461,9 @@ internal fun BoldEntryPage(
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canSplit) PageChip("Split", "user", splitLabel != null, paint, onSplit)
                 PageChip("Note", "list", noteSet, paint) { onPanel("note") }
-                PageChip("Tags", "tag", tagsSet, paint) { onPanel("tags") }
                 PageChip("More", "more", moreSet, paint) { onPanel("more") }
             }
+            tagRow()
             TonalKeypad(amount, paint, onAmount)
             problem?.let {
                 Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -555,7 +557,7 @@ private fun MoreTile(text: String, paint: KindPaint, fill: androidx.compose.ui.g
     }
 }
 
-/** An outlined chip on the page: Split, Note, Tags, More; filled when it holds something. */
+/** An outlined chip on the page: Split, Note, More; filled when it holds something. */
 @Composable
 private fun PageChip(label: String, icon: String, on: Boolean, paint: KindPaint, onClick: () -> Unit) {
     Row(

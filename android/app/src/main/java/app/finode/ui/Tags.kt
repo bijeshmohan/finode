@@ -29,14 +29,14 @@ fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             item { PageTitle("Tags", onBack = onBack) }
             if (tags.isEmpty()) {
                 item {
-                    Text("No tags yet. Add them on an entry, in the Tags box.", color = t.muted, modifier = Modifier.padding(16.dp))
+                    Text("No tags yet. Add them on an entry, from the tag row.", color = t.muted, modifier = Modifier.padding(16.dp))
                 }
             }
             itemsIndexed(tags, key = { _, x -> x.tag }) { i, tag ->
                 Box(Modifier.listCardPiece(i, tags.size)) {
                     ListRow(
                         icon = null,
-                        title = "#${tag.tag}",
+                        title = tag.tag,
                         line = "${tag.uses} ${if (tag.uses == 1) "entry" else "entries"} · last ${shortDate(tag.lastUsed, books.today)}",
                         onClick = { chosen = tag },
                         inCard = true,
@@ -54,7 +54,7 @@ private fun TagSheet(api: Api, tag: TagRead, onDismiss: () -> Unit, open: Open, 
     val saving = rememberSaving()
     var name by remember { mutableStateOf(tag.tag) }
     var asking by remember { mutableStateOf(false) }
-    ActionSheet("#${tag.tag}", onDismiss) {
+    ActionSheet(tag.tag, onDismiss) {
         Text("${tag.uses} ${if (tag.uses == 1) "entry" else "entries"}", color = t.muted, fontSize = 14.sp)
         ConnectedButtons(
             listOf(

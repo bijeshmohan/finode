@@ -618,7 +618,7 @@ def test_an_older_backup_with_tags_in_its_notes_restores_them_as_tags(client, ri
 
 def test_a_backup_with_a_bad_tag_is_refused(client, rich):
     doc = client.get("/api/backup").json()
-    doc["transactions"][0]["tags"] = ["not valid"]
+    doc["transactions"][0]["tags"] = ["not valid!"]
     try:
         as_user(OTHER)
         refused = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})

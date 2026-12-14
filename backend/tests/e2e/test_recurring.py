@@ -127,14 +127,14 @@ def test_a_rule_gets_tags_from_the_form_like_a_new_transaction(signed_in_page: P
     page.get_by_label("Starts").fill("2999-01-01")
     page.get_by_role("button", name="Tags", exact=True).click()
     page.get_by_label("Search or create a tag").fill("Home Rent")  # a space becomes a hyphen
-    page.get_by_role("button", name="＋ Create “#home-rent”").click()
+    page.get_by_role("button", name="＋ Create home-rent").click()
     page.get_by_role("button", name="Done").click()
-    expect(page.get_by_role("button", name="Change the tags")).to_have_text("#home-rent")
+    expect(page.get_by_role("button", name="Change the tags")).to_have_text("home-rent")
     save(page)
     [rule] = api.get("/recurring/")
     assert rule["tags"] == ["home-rent"]
     page.goto(f"/recurring/{rule['id']}/edit")
-    expect(page.get_by_role("button", name="Change the tags")).to_have_text("#home-rent")
+    expect(page.get_by_role("button", name="Change the tags")).to_have_text("home-rent")
 
 
 def test_the_repeat_row_names_its_unit_and_the_end_date_chip_clears(signed_in_page: Page, books):
