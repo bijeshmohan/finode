@@ -12,7 +12,7 @@ enum TagRules {
         var name = text.trimmingCharacters(in: .whitespaces)
         while name.hasPrefix("#") { name.removeFirst() }
         return name.trimmingCharacters(in: .whitespaces).lowercased()
-            .split(whereSeparator: { $0.isWhitespace }, omittingEmptySubsequences: true)
+            .split(omittingEmptySubsequences: true, whereSeparator: { $0.isWhitespace })
             .joined(separator: "-")
     }
 
