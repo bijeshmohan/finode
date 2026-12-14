@@ -43,11 +43,17 @@ struct FinodeApp: App {
                 }
             }
             .tint(Tokens.text)
-            .preferredColorScheme(appearance.scheme)
+            // The look goes on the window itself, not through preferredColorScheme: SwiftUI does not always let go of
+            // a scheme it was once given, so after Light or Dark, Automatic stayed in that look instead of following
+            // the phone (2026-12-14). The window's own setting returns to the phone's whenever it is set back.
+            .onAppear { appearance.apply() }
+            .onChange(of: appearance) { _, now in now.apply() }
             .onChange(of: phase) { _, now in
                 switch now {
                 case .background: lock.leaving()
-                case .active: lock.returning()
+                case .active:
+                    appearance.apply()
+                    lock.returning()
                 default: break
                 }
             }
