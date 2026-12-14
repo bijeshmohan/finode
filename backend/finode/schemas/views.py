@@ -383,6 +383,8 @@ class AccountCard(BaseModel):
     note: CardNoteRead | None
     # Its type's icon (services/account_types.TYPE_ICONS); null for an account with no type.
     icon: str | None
+    # Inside the budget (Cash, Credit): its type's icon is drawn blue; outside it (Reserve, Loan) grey (2026-12-14).
+    in_budget: bool
 
 
 class KindRow(BaseModel):
@@ -391,6 +393,8 @@ class KindRow(BaseModel):
     name: str
     type: AccountType
     icon: str
+    # Cash and Credit are the budget: their icon is drawn blue; Reserve and Loan grey (2026-12-14).
+    in_budget: bool
     total: Decimal
     # A liability's total reads "owed".
     owed: bool
@@ -406,6 +410,10 @@ class AccountsView(BaseModel):
     net_worth_lines: list[NetWorthLine]
     in_accounts: Decimal
     owed_on_cards: Decimal
+    # The key under net worth (2026-12-14): the budget's accounts (Cash less Credit), drawn blue, and Reserve less Loan,
+    # drawn grey. People's accounts are in neither.
+    in_budget: Decimal
+    outside_budget: Decimal
     pinned: list[AccountCard]
     kinds: list[KindRow]
     # Some accounts are closed: "Load more" shows them.

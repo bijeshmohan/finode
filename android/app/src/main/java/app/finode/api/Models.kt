@@ -432,6 +432,8 @@ data class AccountCard(
     val closed: Boolean = false,
     val pinned: Boolean = false,
     val note: CardNote? = null,
+    /** Cash and Credit are the budget (drawn blue), Reserve and Loan not (grey); null in a copy saved before 2026-12-14. */
+    @SerialName("in_budget") val inBudget: Boolean? = null,
 )
 
 @Serializable
@@ -439,6 +441,7 @@ data class KindRow(
     val type: String,
     val name: String,
     val icon: String = "",
+    @SerialName("in_budget") val inBudget: Boolean? = null,
     val total: String,
     val owed: Boolean = false,
     @SerialName("all_closed") val allClosed: Boolean = false,
@@ -451,6 +454,9 @@ data class AccountsView(
     @SerialName("net_worth_lines") val netWorthLines: List<NetWorthLine> = emptyList(),
     @SerialName("in_accounts") val inAccounts: String,
     @SerialName("owed_on_cards") val owedOnCards: String,
+    /** The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; null in an older saved copy. */
+    @SerialName("in_budget") val inBudget: String? = null,
+    @SerialName("outside_budget") val outsideBudget: String? = null,
     val pinned: List<AccountCard> = emptyList(),
     val kinds: List<KindRow> = emptyList(),
     @SerialName("has_closed") val hasClosed: Boolean = false,

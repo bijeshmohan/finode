@@ -114,7 +114,7 @@ def test_a_page_with_no_hero_has_no_card(signed_in_page: Page, filled, path: str
     assert page.evaluate(CARDS) == [], path
 
 
-def test_the_accounts_hero_is_net_worth_with_what_is_held_and_owed_on_cards_under_it(
+def test_the_accounts_hero_is_net_worth_with_the_budget_and_savings_and_loans_under_it(
     signed_in_page: Page, api: Api, filled
 ):
     page = signed_in_page
@@ -122,8 +122,9 @@ def test_the_accounts_hero_is_net_worth_with_what_is_held_and_owed_on_cards_unde
     page.goto("/accounts")
     hero = page.get_by_test_id("accounts-hero")
     expect(hero).to_contain_text("Net worth")
-    # Checking: 5,000 less the market's 40 and Alice's 500
-    expect(hero).to_contain_text("+₹4,460 in your accounts · −₹300 on cards")
+    # Checking: 5,000 less the market's 40 and Alice's 500, less the 300 owed on Amex
+    expect(page.get_by_test_id("accounts-key")).to_contain_text("Budget +₹4,160")
+    expect(page.get_by_test_id("accounts-key")).to_contain_text("Savings and loans")
     worth = api.get("/reports/net-worth")["net_worth"]
     expect(page.get_by_test_id("net-worth")).to_contain_text(f"{float(worth):,.2f}".removesuffix(".00"))
     page.get_by_role("button", name="How net worth is worked out").click()

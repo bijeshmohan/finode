@@ -70,8 +70,8 @@ def test_a_types_heading_is_a_quiet_label_on_a_hairline_and_the_accounts_take_th
     signed_in_page: Page, api: Api, books
 ):
     """Option D of https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe (the owner's choice, 2026-11-30): the type is a
-    small grey label with a hairline running to its total; each account leads with its tile; the hairline between two
-    accounts starts at the text."""
+    small grey label with a hairline running to its total, led by the type's icon (2026-12-14); the accounts are just
+    names and balances, with no icon of their own."""
     page = signed_in_page
     nested(api, books)
     for width in (390, 1100):
@@ -79,12 +79,7 @@ def test_a_types_heading_is_a_quiet_label_on_a_hairline_and_the_accounts_take_th
         page.goto("/accounts")
         expect(kind(page, "Cash")).to_be_visible()
         heading = page.locator("main h2").first
-        name = (
-            kind(page, "Cash")
-            .get_by_role("link", name=re.compile("HDFC"))
-            .locator("[data-icon-tile] + span span")
-            .first
-        )
+        name = kind(page, "Cash").get_by_role("link", name=re.compile("HDFC")).locator("span span").first
         size = heading.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
         assert size < name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"), "the label is smaller than a name"
         muted = page.evaluate(
@@ -96,12 +91,8 @@ def test_a_types_heading_is_a_quiet_label_on_a_hairline_and_the_accounts_take_th
                  const b = head.getBoundingClientRect(); return { style: s.borderTopStyle, width: parseFloat(s.width), head: b.width }; }"""
         )
         assert line["style"] == "solid" and line["width"] > line["head"] / 4, f"a hairline runs to the total: {line}"
-        tiles = page.locator("main section li [data-icon-tile]")
-        assert tiles.count() >= 3
-        boxes = tiles.evaluate_all(
-            "els => els.map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left)]; })"
-        )
-        assert {(w, h) for w, h, _ in boxes} == {(44, 44)} and len({x for _, _, x in boxes}) == 1, boxes
+        assert page.locator("main section li [data-icon-tile], main section li [data-icon-glyph]").count() == 0
+        assert page.locator("main section > div:has(> h2) [data-icon-glyph]").count() == 4, "each type's own icon"
         gaps = page.locator("main section").evaluate_all(
             "els => els.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom))"
         )

@@ -42,6 +42,10 @@
             "title": "Id",
             "type": "string"
           },
+          "in_budget": {
+            "title": "In Budget",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -73,7 +77,8 @@
           "closed",
           "pinned",
           "note",
-          "icon"
+          "icon",
+          "in_budget"
         ],
         "title": "AccountCard",
         "type": "object"
@@ -894,6 +899,11 @@
             "title": "In Accounts",
             "type": "string"
           },
+          "in_budget": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "In Budget",
+            "type": "string"
+          },
           "kinds": {
             "items": {
               "$ref": "#/components/schemas/KindRow"
@@ -913,6 +923,11 @@
             "title": "Net Worth Lines",
             "type": "array"
           },
+          "outside_budget": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outside Budget",
+            "type": "string"
+          },
           "owed_on_cards": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Owed On Cards",
@@ -931,6 +946,8 @@
           "net_worth_lines",
           "in_accounts",
           "owed_on_cards",
+          "in_budget",
+          "outside_budget",
           "pinned",
           "kinds",
           "has_closed"
@@ -5825,6 +5842,10 @@
             "title": "Icon",
             "type": "string"
           },
+          "in_budget": {
+            "title": "In Budget",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -5853,6 +5874,7 @@
           "name",
           "type",
           "icon",
+          "in_budget",
           "total",
           "owed",
           "all_closed",

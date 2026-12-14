@@ -238,5 +238,7 @@ private struct Stack<Root: View>: View {
                     }
                 }
         }
+        // No › at the end of a row that opens something, anywhere in the app (the owner's choice, 2026-12-14).
+        .navigationLinkIndicatorVisibility(.hidden)
     }
 }

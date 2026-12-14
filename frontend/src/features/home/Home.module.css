@@ -122,11 +122,6 @@
   font-weight: 500;
   color: var(--text);
 }
-.stepLink > :global(.icon):last-child {
-  margin-left: auto;
-  color: var(--faint);
-  flex: none;
-}
 .stepMark {
   display: inline-grid;
   place-items: center;

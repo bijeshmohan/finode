@@ -9,6 +9,13 @@ import app.finode.remind.BillReminders
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import app.finode.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -287,23 +294,35 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                             Text(sign.text + symbol, color = t.muted, fontFamily = FigureFont, fontSize = 28.sp, fontWeight = FontWeight.Medium)
                             Text(formatMoney(v.netWorth, books.grouping).removePrefix("−"), color = t.text, fontFamily = FigureFont, fontSize = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp, maxLines = 1)
                         }
-                        val held = signedMoney(v.inAccounts, books.grouping, books.currency, signOf(v.inAccounts)) + " in your accounts"
-                        val cards = if (signOf(v.owedOnCards) == Sign.NONE) "" else
-                            " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, owedSign(v.owedOnCards, true)) + " on cards"
-                        Text(held + cards, color = t.muted, fontSize = 13.sp)
+                        val inBudget = v.inBudget
+                        val outside = v.outsideBudget
+                        if (inBudget != null && outside != null) {
+                            // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for
+                            // Reserve and Loan; the type icons below take the same colours.
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                KeyLine(budgetColour(true), "Budget " + signedMoney(inBudget, books.grouping, books.currency, signOf(inBudget)))
+                                KeyLine(budgetColour(false), "Savings and loans " + signedMoney(outside, books.grouping, books.currency, signOf(outside)))
+                            }
+                        } else {
+                            val held = signedMoney(v.inAccounts, books.grouping, books.currency, signOf(v.inAccounts)) + " in your accounts"
+                            val cards = if (signOf(v.owedOnCards) == Sign.NONE) "" else
+                                " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, owedSign(v.owedOnCards, true)) + " on cards"
+                            Text(held + cards, color = t.muted, fontSize = 13.sp)
+                        }
                     }
                 }
             }
             if (v.pinned.isNotEmpty()) {
                 item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
                 itemsIndexed(v.pinned, key = { _, x -> "p-" + x.id }) { i, card ->
-                    Box(Modifier.listCardPiece(i, v.pinned.size)) { AccountRow(card, books) { open("account/${card.id}") } }
+                    Box(Modifier.listCardPiece(i, v.pinned.size)) { AccountRow(card, books, withIcon = true) { open("account/${card.id}") } }
                 }
             }
             v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->
                 item(key = "k-${kind.type}") {
-                    val outside = kind.type == "assets.investment" || kind.type == "liabilities.loan"
-                    SectionHeading(kind.name + if (outside) " · outside the budget" else "", Modifier.padding(horizontal = 16.dp)) {
+                    // The type's Material Symbol leads its heading, once, blue for the budget's types and grey for the
+                    // rest (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
+                    SectionHeading(kind.name, Modifier.padding(horizontal = 16.dp), leading = { TypeIcon(kind.icon, kind.inBudget ?: true) }) {
                         Text(
                             signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, kind.owed)),
                             color = t.muted,
@@ -350,7 +369,7 @@ private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) 
 }
 
 @Composable
-private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
+private fun AccountRow(card: AccountCard, books: Books, withIcon: Boolean = false, onClick: () -> Unit) {
     val note = card.note?.let {
         when (it.kind) {
             "overdue" -> "Bill overdue"
@@ -359,14 +378,51 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
             else -> "No entry since " + (it.on?.let { on -> shortDate(on, books.today) } ?: "")
         }
     }
+    val icon = card.icon
     ListRow(
-        icon = card.icon,
+        icon = null,
+        leading = if (withIcon && icon != null) ({ TypeIcon(icon, card.inBudget ?: true) }) else null,
         title = card.name + if (card.closed) " · closed" else "",
         line = note,
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
         onClick = onClick,
         inCard = true,
     )
+}
+
+/** The budget's colour and the rest's (the owner's choice, 2026-12-14): the blue tile ink for Cash and Credit, the slate
+ * (grey) one for Reserve and Loan. */
+@Composable
+fun budgetColour(inBudget: Boolean): Color {
+    val t = LocalTokens.current
+    return t.tints[if (inBudget) "blue" else "slate"]?.second ?: t.muted
+}
+
+/** An account type's Material Symbol (res/drawable/ic_type_*), bare, in the budget's colour or the rest's. The server
+ * names the type by its icon in the shared set (category-icons.json `types`); here each becomes the platform's own. */
+@Composable
+fun TypeIcon(icon: String, inBudget: Boolean, size: Dp = 22.dp) {
+    val drawable = when (icon) {
+        "banknote" -> R.drawable.ic_type_cash
+        "credit-card" -> R.drawable.ic_type_credit
+        "trending-up" -> R.drawable.ic_type_reserve
+        "landmark" -> R.drawable.ic_type_loan
+        else -> null
+    }
+    if (drawable == null) {
+        FinIcon(icon, size = size, tint = budgetColour(inBudget))
+    } else {
+        Icon(painterResource(drawable), contentDescription = null, tint = budgetColour(inBudget), modifier = Modifier.size(size))
+    }
+}
+
+/** A line of the key under net worth: a small dot in its colour, then what it stands for and its total. */
+@Composable
+private fun KeyLine(colour: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(colour))
+        Text(text, color = LocalTokens.current.muted, fontSize = 13.sp)
+    }
 }
 
 // ---------------------------------------------------------------- Categories

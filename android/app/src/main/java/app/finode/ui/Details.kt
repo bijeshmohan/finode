@@ -346,6 +346,5 @@ fun PeopleLink(v: PeopleView, books: Books, onClick: () -> Unit) {
             Text("People", color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(line, color = t.muted, fontSize = 13.sp, maxLines = 1)
         }
-        FinIcon("chevron-right", size = 18.dp, tint = t.faint)
     }
 }

@@ -115,7 +115,15 @@ from ..schemas.views import (
 from ..services import budget_view, cards
 from ..services import people_view as people_view_service
 from ..services.account_tree import Node, build_tree
-from ..services.account_types import MONEY_KEYS, TYPE_ICONS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_icon
+from ..services.account_types import (
+    BUDGET_KEYS,
+    MONEY_KEYS,
+    TYPE_ICONS,
+    TYPE_KEYS,
+    TYPE_NAMES,
+    TYPE_ROOTS,
+    type_icon,
+)
 from ..services.accounts_view import (
     AccountForm,
     CardNote,
@@ -545,6 +553,7 @@ def _card(node: Node, notes: dict[UUID, CardNote]) -> AccountCard:
         pinned=account.pinned,
         note=_note(notes.get(account.id)),
         icon=type_icon(account),
+        in_budget=account.type in BUDGET_KEYS,
     )
 
 
@@ -564,12 +573,15 @@ def accounts_view(accounts: Accounts):
         net_worth_lines=[NetWorthLine(**vars(line)) for line in page.net_worth.lines],
         in_accounts=page.in_accounts,
         owed_on_cards=page.owed_on_cards,
+        in_budget=page.in_budget,
+        outside_budget=page.outside_budget,
         pinned=[_card(n, page.notes) for n in page.pinned],
         kinds=[
             KindRow(
                 name=k.name,
                 type=cast(AccountType, k.type),
                 icon=TYPE_ICONS[k.type],
+                in_budget=k.type in BUDGET_KEYS,
                 total=k.total,
                 owed=k.owed,
                 all_closed=k.all_closed,

@@ -53,7 +53,6 @@ export function TagSheet({ tag, others, onClose }: { tag: Tag; others: string[];
         to={`/transactions?month=${tag.last_used.slice(0, 7)}&tag=${encodeURIComponent(tag.tag)}`}
       >
         <span>View entries</span>
-        <Icon name="chevron-right" />
       </Link>
       <button
         type="button"

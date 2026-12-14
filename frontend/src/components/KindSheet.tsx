@@ -53,7 +53,6 @@ export function KindSheet({ open, onClose, onPick, current }: KindSheetProps) {
               <b>{KIND_NAMES[row.kind]}</b>
               <span>{current === row.kind ? "Tap again to offer every account" : row.line}</span>
             </span>
-            <Icon name="chevron-right" />
           </button>
         ))}
       </div>
