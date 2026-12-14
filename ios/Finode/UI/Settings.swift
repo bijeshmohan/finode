@@ -12,7 +12,15 @@ enum Appearance: String, CaseIterable, Identifiable {
     case auto, light, dark
     var id: String { rawValue }
     var label: String { self == .auto ? "Automatic" : rawValue.capitalized }
-    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
+    var style: UIUserInterfaceStyle { self == .light ? .light : self == .dark ? .dark : .unspecified }
+
+    /// Sets the look on every window of the app; `.unspecified` follows the phone's light or dark.
+    @MainActor
+    func apply() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
+        }
+    }
 }
 
 /// A file ready for the share sheet.
