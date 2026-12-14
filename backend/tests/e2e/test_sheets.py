@@ -20,11 +20,11 @@ def tagged(api: Api, books: dict, tag: str):
 
 
 def tag_row(page: Page, name: str):
-    return page.locator("main").get_by_role("button", name=re.compile(f"^#{name}"))
+    return page.locator("main [data-list-card]").get_by_role("button", name=re.compile(f"^{name}"))
 
 
 def sheet(page: Page, name: str):
-    return page.get_by_role("dialog", name=f"#{name}")
+    return page.get_by_role("dialog", name=name)
 
 
 def open_rename(page: Page, name: str):

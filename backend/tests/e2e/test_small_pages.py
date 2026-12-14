@@ -170,7 +170,7 @@ def tagged(api: Api, books: dict, payee: str, tag: str):
 
 
 def tag_row(page: Page, name: str):
-    pattern = f"^{name}\\d+$" if name else r"^[a-z][a-z0-9-]*\d+$"
+    pattern = f"^{name}\\s*\\d+$" if name else r"^[a-z][a-z0-9-]*\s*\d+$"
     return page.locator("main [data-list-card]").get_by_role("button", name=re.compile(pattern))
 
 
@@ -199,7 +199,7 @@ def test_the_tags_page_renames_merges_and_deletes(signed_in_page: Page, api: Api
     expect(tag_row(page, "")).to_have_count(1)
     page.once("dialog", lambda dialog: dialog.accept())  # the confirmation
     tag_row(page, "beta").click()
-    page.get_by_role("dialog", name="#beta").get_by_role("button", name="Delete tag").click()
+    page.get_by_role("dialog", name="beta").get_by_role("button", name="Delete tag").click()
     expect(page.get_by_text("No tags yet")).to_be_visible()
     assert api.get("/tags/") == []
 
@@ -210,7 +210,7 @@ def test_view_entries_opens_the_list_filtered_by_the_tag(signed_in_page: Page, a
     tagged(api, books, "Corner shop", "home")
     page.goto("/tags")
     tag_row(page, "goa").click()
-    page.get_by_role("dialog", name="#goa").get_by_role("link", name="View entries").click()
+    page.get_by_role("dialog", name="goa").get_by_role("link", name="View entries").click()
     page.wait_for_url(re.compile(r"/transactions\?month=\d{4}-\d{2}&tag=goa"))
     expect(page.locator("main")).to_contain_text("Beach shack")
     expect(page.locator("main")).not_to_contain_text("Corner shop")
