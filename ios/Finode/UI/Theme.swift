@@ -202,8 +202,6 @@ extension View {
             // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
             // clear of the full bar, with a little air above it.
             .contentMargins(.bottom, 32, for: .scrollContent)
-            // The tab bar opens as soon as the page moves up, not only at the top (2026-12-15).
-            .tabBarFollowsScroll()
             // No › at the end of a row that opens something (the owner's choice, 2026-12-14).
             .navigationLinkIndicatorVisibility(.hidden)
     }
