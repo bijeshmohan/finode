@@ -35,7 +35,7 @@ describe("the Accounts page", () => {
     expect(within(banks).queryByRole("link", { name: /^Add/ })).not.toBeInTheDocument();
     const cards = sectionOf(screen.getByRole("heading", { name: "Credit" }));
     expect(within(cards).getAllByText("−300")).toHaveLength(2); // what is owed carries a minus
-    expect(within(cards).getByText("Bill due 20 Nov")).toBeInTheDocument();
+    expect(within(cards).queryByText(/Bill/)).not.toBeInTheDocument(); // the bill is on the card's own page
   });
 
   it("lists every account as a row: its name, then its balance", async () => {

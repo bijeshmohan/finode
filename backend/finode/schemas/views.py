@@ -361,17 +361,9 @@ class SharePreview(BaseModel):
     income: IncomePreview | None = None
 
 
-class CardNoteRead(BaseModel):
-    """The quiet line under a card's balance (services/accounts_view.CardNote): a bill ("overdue", or "due" on `on`,
-    `soon` when it is near), no entries yet ("empty"), or none since `on` ("stale")."""
-
-    kind: Literal["overdue", "due", "empty", "stale"]
-    on: Date | None
-    soon: bool
-
-
 class AccountCard(BaseModel):
-    """One account as a card on the Accounts page or a group's page."""
+    """One account as a card on the Accounts page or a group's page: its name and balance, nothing said under them
+    (the owner's choice, 2026-12-15: no bill, "No entries yet" or "No entry since" line)."""
 
     id: UUID
     name: str
@@ -380,7 +372,6 @@ class AccountCard(BaseModel):
     owed: bool
     closed: bool
     pinned: bool
-    note: CardNoteRead | None
     # Its type's icon (services/account_types.TYPE_ICONS); null for an account with no type.
     icon: str | None
     # Inside the budget (Cash, Credit): its type's icon is drawn blue; outside it (Reserve, Loan) grey (2026-12-14).

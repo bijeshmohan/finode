@@ -420,9 +420,6 @@ data class BudgetSum(
 data class BudgetCopy(val month: String)
 
 @Serializable
-data class CardNote(val kind: String, val on: String? = null, val soon: Boolean = false)
-
-@Serializable
 data class AccountCard(
     val id: String,
     val name: String,
@@ -431,7 +428,6 @@ data class AccountCard(
     val owed: Boolean = false,
     val closed: Boolean = false,
     val pinned: Boolean = false,
-    val note: CardNote? = null,
     /** Cash and Credit are the budget (drawn blue), Reserve and Loan not (grey); null in a copy saved before 2026-12-14. */
     @SerialName("in_budget") val inBudget: Boolean? = null,
 )

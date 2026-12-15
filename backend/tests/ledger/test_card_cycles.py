@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from finode.clock import local_today
 from finode.services import cards
 from finode.services.accounts_view import account_page
 from tests.books import leg, post_account
@@ -148,14 +149,18 @@ def test_an_account_without_bill_days_has_no_cycles(client, session, root_accoun
     assert page.cycle is None and payees(page) == ["Shop"]
 
 
-def test_the_route_takes_a_cycle_and_opens_on_this_one_by_default(client, card, account, expense_account, monkeypatch):
-    # A day that is not a statement day: on the 15th that day's statement has closed and nothing dated up to today is
-    # in the open cycle, so the clock is held still (it failed on 2026-12-15).
-    today = TODAY
-    monkeypatch.setattr("finode.routers.views.local_today", lambda: today)
-    this_end = cards.cycle_end(15, today)
-    last_end = cards.cycle_end(15, cards.cycle_start(15, this_end) - timedelta(days=1))
-    entry(client, expense_account, card, "250", cards.cycle_start(15, last_end).isoformat(), "Older")
+def test_the_route_takes_a_cycle_and_opens_on_this_one_by_default(client, root_accounts, account, expense_account):
+    today = local_today()
+    # On its statement day a card's page already opens on the next cycle (that day's statement is closed), while an
+    # entry made that day still falls in the closed one: keep today off the statement day so the test means the same
+    # every day of the month.
+    day = 15 if today.day != 15 else 20
+    card = post_account(
+        client, {"name": "Regalia", "parent_id": root_accounts["Liabilities"], "statement_day": day, "due_day": 5}
+    ).json()
+    this_end = cards.cycle_end(day, today)
+    last_end = cards.cycle_end(day, cards.cycle_start(day, this_end) - timedelta(days=1))
+    entry(client, expense_account, card, "250", cards.cycle_start(day, last_end).isoformat(), "Older")
     entry(client, expense_account, card, "75", today.isoformat(), "Today")
     view = client.get(f"/api/views/accounts/{card['id']}").json()
     assert view["cycle"]["end"] == this_end.isoformat() and view["cycle"]["current"] is True
