@@ -256,6 +256,13 @@ private struct EntryEditor: View {
     @State private var tags = ""
     @State private var repeatChoice = RepeatChoice.never
     @State private var picking: Picking?
+    // Several accounts on one side (2026-12-15): chosen with Select in the picker, on a new entry only. Empty: one
+    // account, the plain tile. `typingRow`: the share the keypad types into (none: the amount).
+    @State private var several: [AccountShare] = []
+    @State private var severalSide: Picking?
+    @State private var typingRow: Int?
+    @State private var adding = false
+    @State private var tuningRow: RowRef?
     @State private var saving = false
     @State private var problem: String?
     // One category, a split across several ("lines"), or a bill shared equally with people ("people").
@@ -325,12 +332,25 @@ private struct EntryEditor: View {
     private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups, outsidePeople: outsidePeople) }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
     private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
+    /// The Add page asks for no category (2026-12-15, the owner's choice): a new entry is filed later from Budgets.
+    /// Editing an entry, or a repeating rule, still shows it.
+    private var asksCategory: Bool { editId != nil || rule != nil }
+    /// Select (several accounts) is offered on a new entry with one account per side.
+    private var canSelect: Bool { editId == nil && rule == nil && shown == "one" }
+    private func accountSide(_ which: Picking) -> Bool {
+        switch kind {
+        case .expense: which == .from
+        case .income: which == .to
+        case .transfer: which != .category
+        }
+    }
 
     var body: some View {
         page
         .sensoryFeedback(.selection, trigger: kind)
         .onChange(of: kind) { _, k in
             mode = "one"
+            several = []; severalSide = nil; typingRow = nil
             from = keep(from, fromSide(k))
             to = keep(to, toSide(k))
             category = nil
@@ -344,7 +364,13 @@ private struct EntryEditor: View {
             PickerSheet(groups: shown(which), books: books, makes: makes(which), onNew: { what in
                 picking = nil
                 making = what
-            }) { id in
+            }, onMany: canSelect && accountSide(which) && !adding ? { ids in chooseSeveral(ids, which) } : nil) { id in
+                if adding {
+                    if !several.contains(where: { $0.account == id }) { several.append(AccountShare(account: id)) }
+                    adding = false
+                    picking = nil
+                    return
+                }
                 switch which {
                 case .from: from = id; category = nil
                 case .to: to = id; category = nil
@@ -352,6 +378,9 @@ private struct EntryEditor: View {
                 }
                 picking = nil
             }
+        }
+        .sheet(item: $tuningRow) { row in
+            rowSheet(row.id)
         }
         .sheet(item: Binding(get: { making.map { Making(id: $0) } }, set: { making = $0?.id })) { what in
             if what.id == "account" {
@@ -442,6 +471,9 @@ private struct EntryEditor: View {
                     Capsule().fill(paint.ink.opacity(0.7)).frame(width: 3, height: 66).padding(.top, 10)
                 }
                 .padding(.horizontal, 20)
+                // With several accounts, a tap on the amount gives the keypad back to it.
+                .contentShape(Rectangle())
+                .onTapGesture { typingRow = nil }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Amount")
                 .accessibilityValue(amount.isEmpty ? "None" : typedFigure)
@@ -461,7 +493,7 @@ private struct EntryEditor: View {
                 tiles(paint)
                 chips(paint)
                 TagRow(api: api, tags: tagList, payee: payee, paint: paint)
-                Keypad(amount: $amount, paint: paint)
+                Keypad(amount: keypadTarget, paint: paint)
                     .padding(.horizontal, 12)
                 if let problem {
                     Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(paint.ink).multilineTextAlignment(.center)
@@ -500,23 +532,23 @@ private struct EntryEditor: View {
         let fromTitle = fromSide(kind).title, toTitle = toSide(kind).title
         switch kind {
         case .expense:
-            tile(fromTitle, from, paint) { picking = .from }
+            accountTile(fromTitle, .from, from, paint)
             if shown != "one" {
                 more(shown == "lines" ? "Split across categories" : "Shared with people", paint)
-            } else if !bareTo {
+            } else if !bareTo && asksCategory {
                 categoryTile(to, paint) { picking = .to }
             }
         case .income:
-            tile(toTitle, to, paint) { picking = .to }
+            accountTile(toTitle, .to, to, paint)
             if shown != "one" {
                 more("Shared with people", paint)
-            } else if !bareFrom {
+            } else if !bareFrom && asksCategory {
                 categoryTile(from, paint) { picking = .from }
             }
         case .transfer:
             VStack(spacing: 8) {
-                tile(fromTitle, from, paint) { picking = .from }
-                tile(toTitle, to, paint) { picking = .to }
+                accountTile(fromTitle, .from, from, paint)
+                accountTile(toTitle, .to, to, paint)
             }
             .overlay(alignment: .trailing) {
                 Button {
@@ -533,10 +565,152 @@ private struct EntryEditor: View {
                 .padding(.trailing, 44)
                 .accessibilityLabel("Swap")
             }
-            if let crossing {
+            if let crossing, asksCategory || outsidePeople {
                 tile(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)", category, paint,
                      category: true) { picking = .category }
             }
+        }
+    }
+
+    /// A side's account: the plain tile, or, with several, a small card of them.
+    @ViewBuilder private func accountTile(_ title: String, _ which: Picking, _ id: String?, _ paint: KindPaint) -> some View {
+        if severalSide == which && several.count > 1 {
+            severalCard(title, paint)
+        } else {
+            tile(title, id, paint) { picking = which }
+        }
+    }
+
+    /// Several accounts on one side (mock-up several-accounts/ios.png): a row each with its share; the keypad types
+    /// into the underlined one, the last takes the rest. A row opens its own sheet: the day it posts, or Remove.
+    private func severalCard(_ title: String, _ paint: KindPaint) -> some View {
+        let amounts = shareAmounts(amount, several)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("\(title) · \(several.count) accounts").font(.caption).foregroundStyle(paint.muted)
+                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+            ForEach(Array(several.enumerated()), id: \.element.id) { index, share in
+                let last = index == several.count - 1
+                HStack(spacing: 12) {
+                    Button { tuningRow = RowRef(id: index) } label: {
+                        HStack(spacing: 12) {
+                            mark(optionOf(share.account, groups), paint, category: false)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(optionOf(share.account, groups)?.label ?? "Account").font(.body.weight(.semibold))
+                                    .foregroundStyle(paint.ink).lineLimit(1)
+                                if let day = share.postsOn {
+                                    Text("Posts \(shortDate(day, today: books.today))").font(.caption).foregroundStyle(paint.muted)
+                                }
+                            }
+                            Spacer(minLength: 4)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(optionOf(share.account, groups)?.label ?? "Account"): posting day or remove")
+                    if last {
+                        Text("the rest ·").font(.subheadline).foregroundStyle(paint.muted)
+                        Text(formatMoney(amounts[index], books.grouping)).font(.figure(17, weight: .bold)).foregroundStyle(paint.ink)
+                    } else {
+                        Button { typingRow = index } label: {
+                            Text(share.amount.isEmpty ? "Amount" : formatMoney(share.amount, books.grouping))
+                                .font(.figure(17, weight: .bold))
+                                .foregroundStyle(share.amount.isEmpty ? paint.faint : paint.ink)
+                                .padding(.vertical, 4)
+                                .overlay(alignment: .bottom) {
+                                    if typingRow == index { Capsule().fill(paint.ink).frame(height: 2.5) }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Amount for \(optionOf(share.account, groups)?.label ?? "this account")")
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 50)
+                if !last { Divider().overlay(paint.ink.opacity(0.18)).padding(.leading, 58) }
+            }
+            Button {
+                adding = true
+                picking = severalSide
+            } label: {
+                Label("Another account", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(paint.muted)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 10)
+        }
+        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    /// What the keypad types into: a share of several accounts, or the amount.
+    private var keypadTarget: Binding<String> {
+        guard let row = typingRow, several.indices.contains(row), row < several.count - 1 else { return $amount }
+        return Binding(get: { several.indices.contains(row) ? several[row].amount : "" },
+                       set: { if several.indices.contains(row) { several[row].amount = $0 } })
+    }
+
+    /// The accounts ticked in the picker become the side's rows; the keypad moves to the first one's share.
+    private func chooseSeveral(_ ids: [String], _ which: Picking) {
+        picking = nil
+        if ids.contains(where: { groupOf($0, groups) == "People" }) {
+            problem = "A person goes alone on their side."
+            return
+        }
+        several = ids.map { AccountShare(account: $0) }
+        severalSide = which
+        typingRow = 0
+        postsOn = nil
+        if which == .from { from = ids.first } else { to = ids.first }
+    }
+
+    /// A row of several accounts: the day it posts, and Remove (one left folds back into the plain tile).
+    @ViewBuilder private func rowSheet(_ index: Int) -> some View {
+        if several.indices.contains(index) {
+            let share = several[index]
+            NavigationStack {
+                Form {
+                    if let day = share.postsOn, let local = Day(day)?.localDate {
+                        HStack {
+                            DatePicker("Posts on", selection: Binding(get: { local }, set: { new in
+                                if several.indices.contains(index) {
+                                    let iso = Day(local: new).iso
+                                    several[index].postsOn = iso == Day(local: date).iso ? nil : iso
+                                }
+                            }), in: date..., displayedComponents: .date)
+                            Button { several[index].postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Same day as the entry")
+                        }
+                    } else {
+                        Button("Posts on another day") { several[index].postsOn = Day(local: date).iso }
+                    }
+                    Button("Remove", role: .destructive) {
+                        tuningRow = nil
+                        removeShare(index)
+                    }
+                }
+                .navigationTitle(optionOf(share.account, groups)?.label ?? "Account")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { tuningRow = nil } }
+                }
+            }
+            .presentationDetents([.medium])
+        }
+    }
+
+    private func removeShare(_ index: Int) {
+        guard several.indices.contains(index) else { return }
+        several.remove(at: index)
+        typingRow = nil
+        if several.count <= 1 {
+            let left = several.first
+            if severalSide == .from { from = left?.account } else { to = left?.account }
+            postsOn = left?.postsOn.flatMap { Day($0)?.localDate }
+            several = []
+            severalSide = nil
+        } else if severalSide == .from {
+            from = several.first?.account
+        } else {
+            to = several.first?.account
         }
     }
 
@@ -1270,8 +1444,19 @@ private struct EntryEditor: View {
 
     private func save() {
         if shown == "people" { return saveShared() }
-        let ready = shown == "lines" ? splitDraft(amount, from: from, lines)
-            : draft(kind, amount: amount, from: from, to: to, category: category, groups, outsidePeople: outsidePeople)
+        let names: (String) -> String = { optionOf($0, groups)?.label ?? "each account" }
+        let ready: Draft
+        if several.count > 1, let side = severalSide {
+            // The other side: the other account of a transfer, else the category (none on the Add page: it waits).
+            let other = side == .from ? to : from
+            let otherSide = kind == .transfer ? other : (asksCategory ? other : nil)
+            ready = severalDraft(amount, side: side == .from ? "credit" : "debit", several, other: otherSide, names: names)
+        } else if shown == "lines" {
+            ready = splitDraft(amount, from: from, lines)
+        } else {
+            ready = draft(kind, amount: amount, from: from, to: to, category: asksCategory ? category : nil, groups,
+                          outsidePeople: outsidePeople, askCrossing: asksCategory)
+        }
         switch ready {
         case .missing(let what):
             problem = what
@@ -1307,13 +1492,13 @@ private struct EntryEditor: View {
                         _ = try await api.save(form)
                     }
                     amount = ""; payee = ""; note = ""; tags = ""; repeatChoice = .never; category = nil; lines = [SplitLine(), SplitLine()]
-                    postsOn = nil; related = nil; person = nil
+                    postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil
                     Haptics.saved()
                     onSaved()
                 } catch {
                     if repeating == nil && keepOffline(form, error) {
                         amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
-                        postsOn = nil; related = nil; person = nil
+                        postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil
                         Haptics.saved()
                         onSaved()
                     } else if (error as? ApiError)?.offline == true && repeating != nil && editId == nil && rule == nil {
@@ -1329,14 +1514,19 @@ private struct EntryEditor: View {
     }
 }
 
-/// The groups of a side, in a sheet: accounts by type with their balances, or categories.
+/// The groups of a side, in a sheet: accounts by type with their balances, or categories. Where a side may hold
+/// several accounts, Select (top right, where Photos and Mail put it) ticks more than one (2026-12-15).
 struct PickerSheet: View {
     let groups: [PickGroup]
     let books: Books
     /// What can be made from here: "account", "expense" or "income" (a category), each handed to `onNew`.
     var makes: [String] = []
     var onNew: (String) -> Void = { _ in }
+    /// Offer Select: the accounts ticked, in the list's order (two or more; one is an ordinary pick).
+    var onMany: (([String]) -> Void)? = nil
     let onPick: (String) -> Void
+    /// While choosing several: what is ticked so far.
+    @State var ticked: [String]? = nil
 
     var body: some View {
         NavigationStack {
@@ -1347,8 +1537,15 @@ struct PickerSheet: View {
                 ForEach(groups, id: \.title) { group in
                     Section(group.title) {
                         ForEach(group.options) { option in
-                            Button { onPick(option.id) } label: {
-                                HStack {
+                            Button { tap(option.id) } label: {
+                                HStack(spacing: 12) {
+                                    if let ticked {
+                                        let on = ticked.contains(option.id)
+                                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                            .font(.title3)
+                                            .foregroundStyle(on ? Color.accentColor : Tokens.faint)
+                                            .contentTransition(.symbolEffect(.replace))
+                                    }
                                     Text(option.label).foregroundStyle(Tokens.text)
                                     Spacer()
                                     if let balance = option.balance {
@@ -1356,12 +1553,13 @@ struct PickerSheet: View {
                                     }
                                 }
                             }
+                            .accessibilityAddTraits(ticked?.contains(option.id) == true ? .isSelected : [])
                         }
                     }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if !makes.isEmpty {
+                if !makes.isEmpty && ticked == nil {
                     HStack {
                         ForEach(makes, id: \.self) { what in
                             Button(what == "account" ? "New account" : "New category", systemImage: "plus") { onNew(what) }
@@ -1371,10 +1569,34 @@ struct PickerSheet: View {
                     .padding()
                 }
             }
-            .navigationTitle("Choose")
+            .navigationTitle(ticked.map { "\($0.count) selected" } ?? "Choose")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if onMany != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if let ticked {
+                            Button("Done") { done(ticked) }
+                                .buttonStyle(.glassProminent)
+                                .disabled(ticked.isEmpty)
+                        } else {
+                            Button("Select") { withAnimation(.snappy) { ticked = [] } }
+                        }
+                    }
+                }
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func tap(_ id: String) {
+        guard var now = ticked else { return onPick(id) }
+        if let at = now.firstIndex(of: id) { now.remove(at: at) } else { now.append(id) }
+        withAnimation(.snappy(duration: 0.2)) { ticked = now }
+    }
+
+    private func done(_ chosen: [String]) {
+        let order = groups.flatMap { $0.options.map(\.id) }.filter { chosen.contains($0) }
+        if order.count == 1, let one = order.first { onPick(one) } else if order.count > 1 { onMany?(order) }
     }
 }
 
@@ -1423,6 +1645,9 @@ private struct PeopleRow: View {
 
 /// A new account or category being made from a picker.
 private struct Making: Identifiable { let id: String }
+
+/// A row of several accounts, opened in its own sheet.
+private struct RowRef: Identifiable { let id: Int }
 
 /// The rows' fill on the bold page; the plain form keeps the system's own.
 private struct RowFill: ViewModifier {
