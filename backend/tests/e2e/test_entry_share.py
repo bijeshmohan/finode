@@ -42,12 +42,11 @@ def test_more_rows_is_still_simple_split_is_for_people(signed_in_page: Page, boo
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("1000")
     choose(page, "Paid from", "Checking")
-    choose(page, "Spent on", "Groceries")
-    tune(page, "Spent on", amount="600")
+    tune(page, "Paid from", amount="600")
     expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "false")
     split(page)
     page.get_by_role("button", name="Split").click()
-    expect(page.get_by_role("button", name=re.compile("^Spent on"))).to_have_count(2)
+    expect(page.get_by_role("button", name=re.compile("^Paid from"))).to_have_count(2)
 
 
 def test_a_bill_shared_shows_its_result_as_you_type(signed_in_page: Page, books, api: Api):
@@ -83,10 +82,9 @@ def test_switching_to_split_carries_over_what_the_rows_say(signed_in_page: Page,
     page.get_by_label("Amount", exact=True).fill("1500")
     page.get_by_placeholder("Add a payee").fill("Dinner")
     choose(page, "Paid from", "Checking")
-    choose(page, "Spent on", "Groceries")
     split(page)
-    expect(page.get_by_role("button", name=re.compile("^Category:"))).to_have_text("Groceries")
     expect(page.get_by_role("button", name=re.compile("^You paid from:"))).to_have_text("Checking")
+    field(page, "Category", "Groceries")
     add_people(page, "Alice", "Bob")
     expect(preview(page)).to_contain_text("500")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()

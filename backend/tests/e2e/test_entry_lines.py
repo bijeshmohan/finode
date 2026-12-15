@@ -46,27 +46,26 @@ def test_typing_less_adds_a_row_with_the_remainder_and_removing_it_brings_it_bac
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("1000")
     choose(page, "Paid from", "Checking")
-    choose(page, "Spent on", "Groceries")
-    tune(page, "Spent on", amount="600")
-    expect(rows(page, "Spent on")).to_have_count(2)
-    expect(rows(page, "Spent on").nth(0)).to_contain_text("600")
-    expect(rows(page, "Spent on").nth(1)).to_contain_text("400 left")
-    tune(page, "Spent on", amount="1000")
-    expect(rows(page, "Spent on")).to_have_count(1)
+    tune(page, "Paid from", amount="600")
+    expect(rows(page, "Paid from")).to_have_count(2)
+    expect(rows(page, "Paid from").nth(0)).to_contain_text("600")
+    expect(rows(page, "Paid from").nth(1)).to_contain_text("400 left")
+    tune(page, "Paid from", amount="1000")
+    expect(rows(page, "Paid from")).to_have_count(1)
 
 
-def test_a_row_is_removed_from_its_own_sheet_and_one_category_is_the_whole_amount_again(signed_in_page: Page, books):
+def test_a_row_is_removed_from_its_own_sheet_and_one_account_is_the_whole_amount_again(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("1000")
     choose(page, "Paid from", "Checking")
-    choose(page, "Spent on", "Groceries")
-    tune(page, "Spent on", amount="600")
-    pick(page, "Spent on", 1, "Rent")
-    section(page, "Spent on").get_by_role("button", name="Amount and date").nth(0).click()
+    tune(page, "Paid from", amount="600")
+    pick(page, "Paid from", 1, "Cash")
+    section(page, "Paid from").get_by_role("button", name="Amount and date").nth(0).click()
     page.locator("dialog[open]").get_by_role("button", name="Remove").click()
-    expect(rows(page, "Spent on")).to_have_count(1)
-    expect(rows(page, "Spent on").first).to_have_text(re.compile(r"Rent$"))
+    expect(rows(page, "Paid from")).to_have_count(1)
+    expect(rows(page, "Paid from").first).to_contain_text("Cash")
+    expect(rows(page, "Paid from").first).not_to_contain_text("Checking")
 
 
 def test_the_settings_sheet_has_two_cells_a_done_button_and_a_red_remove_below_it(signed_in_page: Page, books):
@@ -127,7 +126,6 @@ def test_a_later_date_is_stored_and_shown_on_the_row(signed_in_page: Page, books
     tune(page, "Paid from", day=later)
     expect(rows(page, "Paid from").first).to_contain_text("Posts")
     expect(rows(page, "Paid from").first).not_to_contain_text("180")
-    choose(page, "Spent on", "Groceries")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = api.get("/transactions/")[:1]
@@ -147,7 +145,6 @@ def test_a_split_across_two_cards_has_a_date_for_each(signed_in_page: Page, book
     expect(rows(page, "Paid from").nth(1)).to_contain_text("450 left")
     pick(page, "Paid from", 1, "NEUCARD")
     expect(rows(page, "Paid from").nth(1)).to_contain_text("450")
-    choose(page, "Spent on", "Groceries")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = api.get("/transactions/")[:1]
