@@ -309,8 +309,9 @@ private struct EntryEditor: View {
 
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
     private var peopleGroup: PickGroup? { editId == nil && rule == nil ? groups.first { $0.title == "People" } : nil }
-    private var canSplit: Bool { kind == .expense && !bareTo }
-    private var canShare: Bool { peopleGroup != nil && (canSplit || (kind == .income && !bareFrom)) }
+    // Splitting across categories is part of saying what it was for, so only where a category is asked (editing).
+    private var canSplit: Bool { kind == .expense && !bareTo && asksCategory }
+    private var canShare: Bool { peopleGroup != nil && ((kind == .expense && !bareTo) || (kind == .income && !bareFrom)) }
     private var shown: String {
         if mode == "lines" && canSplit { return "lines" }
         if mode == "people" && canShare { return "people" }
