@@ -59,7 +59,6 @@ import app.finode.api.savedCopy
 import app.finode.api.CategoriesView
 import app.finode.money.Sign
 import app.finode.money.formatMoney
-import app.finode.money.shortDate
 import app.finode.money.signOf
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
@@ -370,19 +369,12 @@ private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) 
 
 @Composable
 private fun AccountRow(card: AccountCard, books: Books, withIcon: Boolean = false, onClick: () -> Unit) {
-    val note = card.note?.let {
-        when (it.kind) {
-            "overdue" -> "Bill overdue"
-            "due" -> "Bill due " + (it.on?.let { on -> shortDate(on, books.today) } ?: "")
-            else -> null // only a card's bill is said under a balance (the owner's choice, 2026-12-15)
-        }
-    }
     val icon = card.icon
     ListRow(
         icon = null,
         leading = if (withIcon && icon != null) ({ TypeIcon(icon, card.inBudget ?: true) }) else null,
         title = card.name + if (card.closed) " · closed" else "",
-        line = note,
+        line = null, // name and balance only: a card's bill is on its own page (the owner's choice, 2026-12-15)
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
         onClick = onClick,
         inCard = true,

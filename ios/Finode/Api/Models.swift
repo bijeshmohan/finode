@@ -405,12 +405,6 @@ struct BudgetSum: Decodable {
 
 struct BudgetCopy: Encodable { let month: String }
 
-struct CardNote: Decodable {
-    let kind: String
-    let on: String?
-    let soon: Bool
-}
-
 struct AccountCard: Decodable, Identifiable {
     let id: String
     let name: String
@@ -419,7 +413,6 @@ struct AccountCard: Decodable, Identifiable {
     let owed: Bool
     let closed: Bool
     var pinned: Bool? = nil
-    let note: CardNote?
     /// Cash and Credit are the budget (drawn blue), Reserve and Loan not (grey); nil in a copy saved before 2026-12-14.
     var inBudget: Bool? = nil
 }

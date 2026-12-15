@@ -254,7 +254,7 @@ struct AccountsScreen: View {
                 if symbol, let icon = card.icon {
                     TypeSymbol(icon: icon, inBudget: card.inBudget ?? true).frame(width: 26)
                 }
-                ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: note(card),
+                ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: nil,
                         figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
             }
         }
@@ -266,16 +266,6 @@ struct AccountsScreen: View {
             s += " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, owedSign(v.owedOnCards, owed: true)) + " on cards"
         }
         return s
-    }
-
-    private func note(_ card: AccountCard) -> String? {
-        guard let n = card.note else { return nil }
-        let on = n.on.map { shortDate($0, today: books.today) } ?? ""
-        switch n.kind {
-        case "overdue": return "Bill overdue"
-        case "due": return "Bill due \(on)"
-        default: return nil  // only a card's bill is said under a balance (the owner's choice, 2026-12-15)
-        }
     }
 }
 

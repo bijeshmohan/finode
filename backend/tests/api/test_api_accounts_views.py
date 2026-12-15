@@ -89,19 +89,18 @@ def test_the_accounts_page_view(client, session, tree):
     assert seen["kinds"][1]["owed"] is True
     assert "has_budget_accounts" not in seen
     cards = cards_of(seen)
-    assert cards["Old Savings"]["note"] is None, "no line for an account with no entries: the page stays clean"
-    assert cards["Groceries"]["note"] is None, "nor for one untouched for a while"
-    assert cards["HDFC"]["note"] is None and cards["Rent"]["note"] is None
+    assert all("note" not in card for card in cards.values()), "nothing said under an account: the page stays clean"
     assert "on_budget" not in cards["HDFC"], "every account is in the budget: no dot to draw"
     assert seen["has_closed"] is False
     assert "account_count" not in seen, "the page shows no count: its lists show how many"
 
 
-def test_a_cards_bill_is_its_note(client, tree):
+def test_a_card_with_a_bill_to_pay_says_nothing_about_it_on_the_list(client, tree):
+    """The bill stays on the card's own page and the to-do bell; the Accounts list shows the name and balance only
+    (the owner's choice, 2026-12-15)."""
     visa = post_account(client, {"name": "Visa", "parent_id": tree["cards"], "statement_day": 1, "due_day": 20}).json()
     transfer(client, visa["id"], tree["hdfc"], "700", local_today() - timedelta(days=60))
-    note = cards_of(view(client))["Visa"]["note"]
-    assert note["kind"] in ("due", "overdue") and note["soon"] in (True, False)
+    assert "note" not in cards_of(view(client))["Visa"]
 
 
 def test_pinned_never_holds_a_closed_account(client, tree):
@@ -259,25 +258,6 @@ def test_upcoming_on_a_card_follows_the_same_rule(client, root_accounts):
 
 
 # Ported from test_web_accounts_page.py (the old Accounts page), step 10.
-
-
-def test_an_account_says_nothing_about_when_it_was_last_used(client, tree):
-    assert cards_of(view(client))["Old Savings"]["note"] is None, "no entries yet: nothing said"
-    long_ago = local_today() - timedelta(days=90)
-    assert transfer(client, tree["hdfc"], tree["old"], "10", long_ago).status_code == 201
-    assert cards_of(view(client))["Old Savings"]["note"] is None, "untouched for months: nothing said either"
-
-
-def test_a_card_with_nothing_to_pay_says_no_bill(client, tree):
-    # Never today's statement day (a spend on it would close into the bill), whatever day the test runs.
-    statement = local_today().day % 28 + 1
-    made = post_account(
-        client,
-        {"name": "Visa", "parent_id": tree["cards"], "statement_day": statement, "due_day": (statement + 17) % 28 + 1},
-    ).json()
-    assert transfer(client, made["id"], tree["hdfc"], "10", local_today()).status_code == 201
-    note = cards_of(view(client))["Visa"]["note"]
-    assert note is None or note["kind"] not in ("due", "overdue")
 
 
 def test_the_accounts_page_hero_is_net_worth_with_the_accounts_and_cards_under_it(client, tree):

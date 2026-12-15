@@ -32,9 +32,9 @@ CEILING = {
     # + the categories (their own table) and what the month spent by category; + Next 7 days (entries dated ahead, the
     # recurring rules, the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles).
     "/api/views/home": 19,
-    # Accounts: + the postings of the cards that have bill days (one query, whatever the number). The day of each
-    # account's last entry went with "No entry since…" (2026-12-15).
-    "/api/views/accounts": 4,
+    # Accounts: nothing is said under an account since 2026-12-15, so neither the day of each account's last entry nor
+    # the cards' bills are read.
+    "/api/views/accounts": 3,
     "/api/views/budget": 6,  # + the categories
     "/api/views/categories": 4,
 }

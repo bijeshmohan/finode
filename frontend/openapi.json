@@ -15,7 +15,7 @@
         "type": "object"
       },
       "AccountCard": {
-        "description": "One account as a card on the Accounts page or a group's page.",
+        "description": "One account as a card on the Accounts page or a group's page: its name and balance, nothing said under them\n(the owner's choice, 2026-12-15: no bill, \"No entries yet\" or \"No entry since\" line).",
         "properties": {
           "balance": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -50,16 +50,6 @@
             "title": "Name",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CardNoteRead"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "owed": {
             "title": "Owed",
             "type": "boolean"
@@ -76,7 +66,6 @@
           "owed",
           "closed",
           "pinned",
-          "note",
           "icon",
           "in_budget"
         ],
@@ -2330,42 +2319,6 @@
           "cycles"
         ],
         "title": "CardCycle",
-        "type": "object"
-      },
-      "CardNoteRead": {
-        "description": "The quiet line under a card's balance (services/accounts_view.CardNote): a bill (\"overdue\", or \"due\" on `on`,\n`soon` when it is near). Nothing else is said under an account.",
-        "properties": {
-          "kind": {
-            "enum": [
-              "overdue",
-              "due"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "On"
-          },
-          "soon": {
-            "title": "Soon",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kind",
-          "on",
-          "soon"
-        ],
-        "title": "CardNoteRead",
         "type": "object"
       },
       "CategoriesView": {
@@ -19332,7 +19285,7 @@
     },
     "/api/views/accounts": {
       "get": {
-        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its\none quiet line (only a card's bill). Closed accounts are listed too, marked, for \"Load\nmore\".",
+        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then the pinned accounts and a row of cards per type in the person's order, each card with its balance.\nClosed accounts are listed too, marked, for \"Load more\".",
         "operationId": "accounts_view_api_views_accounts_get",
         "responses": {
           "200": {

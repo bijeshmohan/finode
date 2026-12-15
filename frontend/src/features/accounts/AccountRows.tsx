@@ -1,20 +1,12 @@
-// Accounts as a list: one row each (the shared Row: the name, one quiet line when there is something to say, the
-// balance at the right) in one tile, ending in a line to add another. Which quiet line is the server's (only a card's
-// bill: the page stays clean, the owner's choice, 2026-12-15); only its wording is here. Nothing scrolls sideways.
+// Accounts as a list: one row each (the shared Row: the name and the balance at the right, nothing under them: the
+// owner's choice, 2026-12-15; a card's bill is on its own page) in one tile. Nothing scrolls sideways.
 
-import { useToday } from "../../app/session";
 import { Row } from "../../components/Row";
 import { SignedAmount } from "../../components/SignedAmount";
-import { shortDate } from "../../lib/dates";
 import { signOf } from "../../lib/money";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import type { AccountCardData } from "./queries";
-
-function noteText(note: NonNullable<AccountCardData["note"]>, today: string): string {
-  if (note.kind === "overdue") return "Bill overdue";
-  return `Bill due ${note.on ? shortDate(note.on, today) : ""}`;
-}
 
 /** A balance signed as it stands for the person: what an account holds is "+", what a card or a loan owes is "−" (and
  * either the other way when it has gone past zero). */
@@ -31,9 +23,6 @@ export function budgetTint(inBudget: boolean): string {
 }
 
 function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boolean }) {
-  const today = useToday();
-  const note = card.closed ? null : card.note;
-  const due = note?.soon ?? false;
   return (
     <Row
       to={`/accounts/${card.id}`}
@@ -51,7 +40,6 @@ function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boole
           )}
         </>
       }
-      detail={note ? <span className={due ? styles.due : undefined}>{noteText(note, today)}</span> : undefined}
       figure={<SignedAmount value={card.balance} sign={owedSign(card.balance, card.owed)} />}
     />
   );
