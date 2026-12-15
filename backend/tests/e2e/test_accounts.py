@@ -66,31 +66,32 @@ def test_nothing_scrolls_sideways_however_many_accounts_a_kind_holds(signed_in_p
         assert rows.evaluate_all("els => els.every(e => e.getBoundingClientRect().right <= innerWidth)")
 
 
-def test_a_types_heading_is_a_quiet_label_on_a_hairline_and_the_accounts_take_the_stage(
-    signed_in_page: Page, api: Api, books
-):
-    """Option D of https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe (the owner's choice, 2026-11-30): the type is a
-    small grey label with a hairline running to its total, led by the type's icon (2026-12-14); the accounts are just
-    names and balances, with no icon of their own."""
+def test_a_types_heading_reads_as_on_the_phones_and_the_accounts_take_the_stage(signed_in_page: Page, api: Api, books):
+    """A type's heading as on the phones (the owner's choice, 2026-12-15, replacing option D's small grey label on a
+    hairline): the type's icon at full size, its name as a heading in the text colour, at least as large as an
+    account's name, and no line; the accounts are just names and balances, with no icon of their own."""
     page = signed_in_page
     nested(api, books)
     for width in (390, 1100):
         page.set_viewport_size({"width": width, "height": 900})
         page.goto("/accounts")
         expect(kind(page, "Cash")).to_be_visible()
-        heading = page.locator("main h2").first
+        heading = kind(page, "Cash").get_by_role("heading", level=2)
         name = kind(page, "Cash").get_by_role("link", name=re.compile("HDFC")).locator("span span").first
         size = heading.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
-        assert size < name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"), "the label is smaller than a name"
-        muted = page.evaluate(
-            "() => { const p = document.createElement('p'); p.style.color = 'var(--muted)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }"
+        assert size > name.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"), (
+            "the heading is larger than a name"
         )
-        assert heading.evaluate("e => getComputedStyle(e).color") == muted, "the label is grey"
+        text = page.evaluate(
+            "() => { const p = document.createElement('p'); p.style.color = 'var(--text)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }"
+        )
+        assert heading.evaluate("e => getComputedStyle(e).color") == text, "the heading is in the text colour"
         line = heading.evaluate(
-            """h => { const head = h.closest('section').firstElementChild; const s = getComputedStyle(head, '::after');
-                 const b = head.getBoundingClientRect(); return { style: s.borderTopStyle, width: parseFloat(s.width), head: b.width }; }"""
+            "h => getComputedStyle(h.closest('section').firstElementChild, '::after').borderTopStyle"
         )
-        assert line["style"] == "solid" and line["width"] > line["head"] / 4, f"a hairline runs to the total: {line}"
+        assert line in ("none", ""), "no line runs to the total"
+        icon = kind(page, "Cash").locator("[data-icon-glyph] svg").first.bounding_box()
+        assert icon and icon["width"] >= 23, f"the type's icon at full size: {icon}"
         assert page.locator("main section li [data-icon-tile], main section li [data-icon-glyph]").count() == 0
         assert page.locator("main section > div:has(> h2) [data-icon-glyph]").count() == 4, "each type's own icon"
         gaps = page.locator("main section").evaluate_all(

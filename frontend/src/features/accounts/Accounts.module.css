@@ -1,7 +1,8 @@
 /* The Accounts page's lists under their type headings and an account's own page (the pin button, a card's bill); the
    parts every page shares are in components/Page.module.css. */
-/* A type's section (option D of https://claude.ai/artifact/7ptcgQ5kZL7HoRoajMvqwe, the owner's choice, 2026-11-30): the
-   accounts take the stage; the type is a small grey label with a hairline running to its total, quiet above them. */
+/* A type's section. Its heading reads as on the phones (the owner's choice, 2026-12-15, replacing option D's small grey
+   label with a hairline running to its total): the type's icon, bare and full size, then its name as a heading in the
+   text colour, its total small and grey at the right; no line. */
 .kind {
   margin-top: var(--space-8);
 }
@@ -12,26 +13,24 @@
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
-  padding: 0 0 var(--space-1);
-}
-.kindHead::after {
-  content: "";
-  order: 2;
-  flex: 1;
-  border-top: 1px solid var(--border);
+  padding: 0 0 var(--space-2-5);
 }
 .kindHead h2 {
-  order: 1;
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-lg);
+  font-weight: 600;
   line-height: 1.3;
-  color: var(--muted);
+  color: var(--text);
 }
 /* The type's icon, bare, before its name: blue for the budget's types, grey for the rest (2026-12-14). */
 .kindIcon {
   display: flex;
-  order: 0;
+}
+.kindIcon svg {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 /* The key under net worth: a blue dot for the budget, a grey one for Reserve and Loan. */
 .key {
@@ -59,11 +58,10 @@
 .offBudget {
   background: var(--tint-slate-ink);
 }
-/* A type's total, at the end of its hairline; "owed" beside it for what you owe. */
+/* A type's total, at the right of its heading; "owed" beside it for what you owe. */
 .kindTotal {
   display: flex;
   flex: none;
-  order: 3;
   align-items: baseline;
   gap: var(--space-1);
   margin: 0;
@@ -86,6 +84,10 @@
   background: var(--surface);
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
+}
+/* A type with no accounts is its heading alone: no empty card, no stray line under it. */
+.list:empty {
+  display: none;
 }
 /* Between two accounts the hairline starts at the text, clear of the tiles' column (as on every list with tiles). */
 .list > li + li {
