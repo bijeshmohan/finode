@@ -2333,14 +2333,12 @@
         "type": "object"
       },
       "CardNoteRead": {
-        "description": "The quiet line under a card's balance (services/accounts_view.CardNote): a bill (\"overdue\", or \"due\" on `on`,\n`soon` when it is near), no entries yet (\"empty\"), or none since `on` (\"stale\").",
+        "description": "The quiet line under a card's balance (services/accounts_view.CardNote): a bill (\"overdue\", or \"due\" on `on`,\n`soon` when it is near). Nothing else is said under an account.",
         "properties": {
           "kind": {
             "enum": [
               "overdue",
-              "due",
-              "empty",
-              "stale"
+              "due"
             ],
             "title": "Kind",
             "type": "string"
@@ -19334,7 +19332,7 @@
     },
     "/api/views/accounts": {
       "get": {
-        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its\none quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for \"Load\nmore\".",
+        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its\none quiet line (only a card's bill). Closed accounts are listed too, marked, for \"Load\nmore\".",
         "operationId": "accounts_view_api_views_accounts_get",
         "responses": {
           "200": {

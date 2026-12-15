@@ -363,9 +363,9 @@ class SharePreview(BaseModel):
 
 class CardNoteRead(BaseModel):
     """The quiet line under a card's balance (services/accounts_view.CardNote): a bill ("overdue", or "due" on `on`,
-    `soon` when it is near), no entries yet ("empty"), or none since `on` ("stale")."""
+    `soon` when it is near). Nothing else is said under an account."""
 
-    kind: Literal["overdue", "due", "empty", "stale"]
+    kind: Literal["overdue", "due"]
     on: Date | None
     soon: bool
 

@@ -374,8 +374,7 @@ private fun AccountRow(card: AccountCard, books: Books, withIcon: Boolean = fals
         when (it.kind) {
             "overdue" -> "Bill overdue"
             "due" -> "Bill due " + (it.on?.let { on -> shortDate(on, books.today) } ?: "")
-            "empty" -> "No entries yet"
-            else -> "No entry since " + (it.on?.let { on -> shortDate(on, books.today) } ?: "")
+            else -> null // only a card's bill is said under a balance (the owner's choice, 2026-12-15)
         }
     }
     val icon = card.icon

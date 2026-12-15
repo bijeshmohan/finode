@@ -20,7 +20,6 @@ from .net_worth import NetWorth, net_worth
 from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
 # An account whose newest entry is older than this says so on its card; a newer one has nothing to add.
-STALE_DAYS = 30
 
 
 @dataclass
@@ -45,11 +44,11 @@ class Kind:
 
 @dataclass
 class CardNote:
-    """The one quiet line under a card's balance, when there is something to say: a card's bill ("Bill overdue",
-    "Bill due 5 Dec", `soon` when within cards.DUE_SOON_DAYS), an account with no entries, or one untouched for a
-    month ("No entry since 2 Oct")."""
+    """The one quiet line under a card's balance, only for a card's bill ("Bill overdue", "Bill due 5 Dec", `soon`
+    when within cards.DUE_SOON_DAYS). No line for an account with no entries or none for a while: the page stays
+    clean (the owner's choice, 2026-12-15)."""
 
-    kind: Literal["overdue", "due", "empty", "stale"]
+    kind: Literal["overdue", "due"]
     on: date | None = None
     soon: bool = False
 
@@ -90,17 +89,14 @@ def mark_closed(roots: list[Node]) -> None:
             node.closed = node.account.closed_on is not None
 
 
-def card_notes(
-    nodes: list[Node], last: dict[UUID, date], bills: dict[UUID, CardBill], today: date
-) -> dict[UUID, CardNote]:
-    """Each open card's quiet line, when it has one."""
-    stale_before = today - timedelta(days=STALE_DAYS)
+def card_notes(nodes: list[Node], bills: dict[UUID, CardBill]) -> dict[UUID, CardNote]:
+    """Each open card's quiet line, when it has a bill to pay."""
     notes: dict[UUID, CardNote] = {}
     for node in nodes:
         account_id = node.account.id
         if node.account.closed_on is not None:
             continue
-        bill, seen = bills.get(account_id), last.get(account_id)
+        bill = bills.get(account_id)
         if bill and bill.bill > 0:
             overdue = bill.days_to_due < 0
             notes[account_id] = CardNote(
@@ -108,10 +104,6 @@ def card_notes(
                 None if overdue else bill.due_date,
                 bill.days_to_due <= cards.DUE_SOON_DAYS,
             )
-        elif not seen:
-            notes[account_id] = CardNote("empty")
-        elif seen < stale_before:
-            notes[account_id] = CardNote("stale", seen)
     return notes
 
 
@@ -141,7 +133,7 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
     mark_closed(roots)
     shown = [r for r in roots if r.account.name in ("Assets", "Liabilities")]
     leaves = [n for r in shown for n in r.walk() if n.depth > 0 and not n.is_group]
-    last, bills = accounts.glance(today)
+    bills = accounts.glance(today)
     rows = kinds(shown, accounts.type_order())
     in_accounts = sum((k.total for k in rows if not k.owed and k.type in MONEY_KEYS), Decimal("0.00"))
     owed_on_cards = sum((k.total for k in rows if k.owed and k.type in MONEY_KEYS), Decimal("0.00"))
@@ -149,7 +141,7 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
     return AccountsPage(
         kinds=rows,
         pinned=[n for k in rows for n in k.items if n.account.pinned and not n.closed],
-        notes=card_notes([n for k in rows for n in k.items], last, bills, today),
+        notes=card_notes([n for k in rows for n in k.items], bills),
         has_closed=any(n.closed for n in leaves),
         in_accounts=in_accounts,
         owed_on_cards=owed_on_cards,
@@ -282,7 +274,7 @@ def account_page(
     ]
     signs = {e.change > 0 for e in page.upcoming}
     shown_cards = [c for c in node.children if not c.account.closed_on] if node.is_group else []
-    notes = card_notes(shown_cards, *accounts.glance(today), today) if shown_cards else {}
+    notes = card_notes(shown_cards, accounts.glance(today)) if shown_cards else {}
     return AccountPage(
         node=node,
         root=root,

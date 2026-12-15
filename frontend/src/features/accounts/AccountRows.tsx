@@ -1,6 +1,6 @@
 // Accounts as a list: one row each (the shared Row: the name, one quiet line when there is something to say, the
-// balance at the right) in one tile, ending in a line to add another. Which quiet line is the server's (a bill, no
-// entries yet, none for a month); only its wording is here. Nothing scrolls sideways.
+// balance at the right) in one tile, ending in a line to add another. Which quiet line is the server's (only a card's
+// bill: the page stays clean, the owner's choice, 2026-12-15); only its wording is here. Nothing scrolls sideways.
 
 import { useToday } from "../../app/session";
 import { Row } from "../../components/Row";
@@ -13,9 +13,7 @@ import type { AccountCardData } from "./queries";
 
 function noteText(note: NonNullable<AccountCardData["note"]>, today: string): string {
   if (note.kind === "overdue") return "Bill overdue";
-  if (note.kind === "due") return `Bill due ${note.on ? shortDate(note.on, today) : ""}`;
-  if (note.kind === "empty") return "No entries yet";
-  return `No entry since ${note.on ? shortDate(note.on, today) : ""}`;
+  return `Bill due ${note.on ? shortDate(note.on, today) : ""}`;
 }
 
 /** A balance signed as it stands for the person: what an account holds is "+", what a card or a loan owes is "−" (and
@@ -35,7 +33,7 @@ export function budgetTint(inBudget: boolean): string {
 function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boolean }) {
   const today = useToday();
   const note = card.closed ? null : card.note;
-  const due = note !== null && (note.kind === "due" || note.kind === "overdue") && note.soon;
+  const due = note?.soon ?? false;
   return (
     <Row
       to={`/accounts/${card.id}`}

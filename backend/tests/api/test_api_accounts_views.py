@@ -9,7 +9,6 @@ import pytest
 
 from finode.clock import local_today
 from finode.models.account import Account
-from finode.services.accounts_view import STALE_DAYS
 from tests.books import leg, post_account
 from tests.guards.test_isolation import B_USER, signed_in_as
 
@@ -90,8 +89,8 @@ def test_the_accounts_page_view(client, session, tree):
     assert seen["kinds"][1]["owed"] is True
     assert "has_budget_accounts" not in seen
     cards = cards_of(seen)
-    assert cards["Old Savings"]["note"] == {"kind": "empty", "on": None, "soon": False}
-    assert cards["Groceries"]["note"]["kind"] == "stale"
+    assert cards["Old Savings"]["note"] is None, "no line for an account with no entries: the page stays clean"
+    assert cards["Groceries"]["note"] is None, "nor for one untouched for a while"
     assert cards["HDFC"]["note"] is None and cards["Rent"]["note"] is None
     assert "on_budget" not in cards["HDFC"], "every account is in the budget: no dot to draw"
     assert seen["has_closed"] is False
@@ -262,15 +261,11 @@ def test_upcoming_on_a_card_follows_the_same_rule(client, root_accounts):
 # Ported from test_web_accounts_page.py (the old Accounts page), step 10.
 
 
-def test_a_cards_quiet_line_follows_its_newest_entry_and_ignores_one_dated_ahead(client, tree):
-    assert transfer(client, tree["hdfc"], tree["old"], "10", local_today() + timedelta(days=9)).status_code == 201
-    assert cards_of(view(client))["Old Savings"]["note"]["kind"] == "empty", "an entry dated ahead is not the last"
-    stale = local_today() - timedelta(days=STALE_DAYS + 1)
-    assert transfer(client, tree["hdfc"], tree["old"], "10", stale).status_code == 201
-    assert cards_of(view(client))["Old Savings"]["note"] == {"kind": "stale", "on": stale.isoformat(), "soon": False}
-    recent = local_today() - timedelta(days=STALE_DAYS - 1)
-    assert transfer(client, tree["hdfc"], tree["old"], "10", recent).status_code == 201
-    assert cards_of(view(client))["Old Savings"]["note"] is None, "the newest entry counts"
+def test_an_account_says_nothing_about_when_it_was_last_used(client, tree):
+    assert cards_of(view(client))["Old Savings"]["note"] is None, "no entries yet: nothing said"
+    long_ago = local_today() - timedelta(days=90)
+    assert transfer(client, tree["hdfc"], tree["old"], "10", long_ago).status_code == 201
+    assert cards_of(view(client))["Old Savings"]["note"] is None, "untouched for months: nothing said either"
 
 
 def test_a_card_with_nothing_to_pay_says_no_bill(client, tree):

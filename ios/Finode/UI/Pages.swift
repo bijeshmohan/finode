@@ -274,8 +274,7 @@ struct AccountsScreen: View {
         switch n.kind {
         case "overdue": return "Bill overdue"
         case "due": return "Bill due \(on)"
-        case "empty": return "No entries yet"
-        default: return "No entry since \(on)"
+        default: return nil  // only a card's bill is said under a balance (the owner's choice, 2026-12-15)
         }
     }
 }

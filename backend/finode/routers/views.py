@@ -565,7 +565,7 @@ def register_read(row: RegisterRow) -> RegisterRowRead:
 def accounts_view(accounts: Accounts):
     """The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
     it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its
-    one quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for "Load
+    one quiet line (only a card's bill). Closed accounts are listed too, marked, for "Load
     more"."""
     page = accounts_page(accounts, local_today())
     return AccountsView(

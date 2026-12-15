@@ -2325,7 +2325,7 @@ export interface paths {
          * Accounts View
          * @description The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
          *     it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its
-         *     one quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for "Load
+         *     one quiet line (only a card's bill). Closed accounts are listed too, marked, for "Load
          *     more".
          */
         get: operations["accounts_view_api_views_accounts_get"];
@@ -3701,14 +3701,14 @@ export interface components {
         /**
          * CardNoteRead
          * @description The quiet line under a card's balance (services/accounts_view.CardNote): a bill ("overdue", or "due" on `on`,
-         *     `soon` when it is near), no entries yet ("empty"), or none since `on` ("stale").
+         *     `soon` when it is near). Nothing else is said under an account.
          */
         CardNoteRead: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "overdue" | "due" | "empty" | "stale";
+            kind: "overdue" | "due";
             /** On */
             on: string | null;
             /** Soon */
