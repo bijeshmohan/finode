@@ -2324,9 +2324,8 @@ export interface paths {
         /**
          * Accounts View
          * @description The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
-         *     it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its
-         *     one quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for "Load
-         *     more".
+         *     it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance.
+         *     Closed accounts are listed too, marked, for "Load more".
          */
         get: operations["accounts_view_api_views_accounts_get"];
         put?: never;
@@ -2867,7 +2866,8 @@ export interface components {
         };
         /**
          * AccountCard
-         * @description One account as a card on the Accounts page or a group's page.
+         * @description One account as a card on the Accounts page or a group's page: its name and balance, nothing said under them
+         *     (the owner's choice, 2026-12-15: no bill, "No entries yet" or "No entry since" line).
          */
         AccountCard: {
             /** Balance */
@@ -2885,7 +2885,6 @@ export interface components {
             in_budget: boolean;
             /** Name */
             name: string;
-            note: components["schemas"]["CardNoteRead"] | null;
             /** Owed */
             owed: boolean;
             /** Pinned */
@@ -3697,22 +3696,6 @@ export interface components {
             start: string;
             /** Statement Balance */
             statement_balance: string | null;
-        };
-        /**
-         * CardNoteRead
-         * @description The quiet line under a card's balance (services/accounts_view.CardNote): a bill ("overdue", or "due" on `on`,
-         *     `soon` when it is near), no entries yet ("empty"), or none since `on` ("stale").
-         */
-        CardNoteRead: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "overdue" | "due" | "empty" | "stale";
-            /** On */
-            on: string | null;
-            /** Soon */
-            soon: boolean;
         };
         /** CategoriesView */
         CategoriesView: {

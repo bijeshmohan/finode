@@ -813,23 +813,6 @@ class TransactionRepository:
         )
         return self.db.exec(statement).all()
 
-    def last_entry_dates(self, account_ids: builtins.list[UUID], date_to: date) -> dict[UUID, date]:
-        """The day of each account's newest entry up to `date_to`, in one query (an account with none is left out)."""
-        if not account_ids:
-            return {}
-        statement = (
-            select(Posting.account_id, func.max(Transaction.date))
-            .join(Transaction, Transaction.id == Posting.transaction_id)
-            .where(
-                col(Posting.account_id).in_(account_ids),
-                Posting.user_id == self.uid,
-                Transaction.user_id == self.uid,
-                Transaction.date <= date_to,
-            )
-            .group_by(Posting.account_id)
-        )
-        return dict(self.db.exec(statement).all())
-
     def postings_for_accounts(
         self,
         account_ids: builtins.list[UUID],

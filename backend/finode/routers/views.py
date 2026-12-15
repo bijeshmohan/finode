@@ -53,7 +53,6 @@ from ..schemas.views import (
     BudgetRowRead,
     BudgetSum,
     BudgetView,
-    CardNoteRead,
     CategoriesView,
     CategoryBudgetRead,
     CategoryChipRead,
@@ -126,7 +125,6 @@ from ..services.account_types import (
 )
 from ..services.accounts_view import (
     AccountForm,
-    CardNote,
     account_page,
     accounts_page,
     edit_account_form,
@@ -538,11 +536,7 @@ def related_entries(
 # ---- Accounts ---------------------------------------------------------------------------------------------------------
 
 
-def _note(note: CardNote | None) -> CardNoteRead | None:
-    return CardNoteRead(kind=note.kind, on=note.on, soon=note.soon) if note else None
-
-
-def _card(node: Node, notes: dict[UUID, CardNote]) -> AccountCard:
+def _card(node: Node) -> AccountCard:
     account = node.account
     return AccountCard(
         id=account.id,
@@ -551,7 +545,6 @@ def _card(node: Node, notes: dict[UUID, CardNote]) -> AccountCard:
         owed=TYPE_ROOTS.get(account.type or "") == "Liabilities",
         closed=account.closed_on is not None,
         pinned=account.pinned,
-        note=_note(notes.get(account.id)),
         icon=type_icon(account),
         in_budget=account.type in BUDGET_KEYS,
     )
@@ -564,9 +557,8 @@ def register_read(row: RegisterRow) -> RegisterRowRead:
 @router.get("/accounts", response_model=AccountsView)
 def accounts_view(accounts: Accounts):
     """The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
-    it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance and its
-    one quiet line (a bill, no entries yet, none for a month). Closed accounts are listed too, marked, for "Load
-    more"."""
+    it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance.
+    Closed accounts are listed too, marked, for "Load more"."""
     page = accounts_page(accounts, local_today())
     return AccountsView(
         net_worth=page.net_worth.total,
@@ -575,7 +567,7 @@ def accounts_view(accounts: Accounts):
         owed_on_cards=page.owed_on_cards,
         in_budget=page.in_budget,
         outside_budget=page.outside_budget,
-        pinned=[_card(n, page.notes) for n in page.pinned],
+        pinned=[_card(n) for n in page.pinned],
         kinds=[
             KindRow(
                 name=k.name,
@@ -585,7 +577,7 @@ def accounts_view(accounts: Accounts):
                 total=k.total,
                 owed=k.owed,
                 all_closed=k.all_closed,
-                cards=[_card(n, page.notes) for n in k.items],
+                cards=[_card(n) for n in k.items],
             )
             for k in page.kinds
         ],
@@ -630,7 +622,7 @@ def account_view(
         can_set_days=page.can_set_days,
         is_group=node.is_group,
         has_children=bool(node.children),
-        cards=[_card(n, page.notes) for n in page.cards],
+        cards=[_card(n) for n in page.cards],
         can_pin=page.can_pin,
         pinned=account.pinned,
         can_edit=node.kind == "user",

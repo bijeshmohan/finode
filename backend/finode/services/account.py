@@ -962,13 +962,6 @@ class AccountService:
             facts[fact.account_id].append(fact)
         return {a.id: self._bill_of(a, facts[a.id], day) for a in with_days}
 
-    def glance(self, today: date | None = None) -> tuple[dict[UUID, date], dict[UUID, CardBill]]:
-        """What the Accounts page's cards say under a balance, for every account in two queries: the day of each account's
-        newest entry, and the bill of each open account that has its statement and due days."""
-        day = today or local_today()
-        accounts = self._ensure_roots()
-        return self.tr.last_entry_dates([a.id for a in accounts], day), self._bills(accounts, day)
-
     def bills_due(self, today: date | None = None) -> builtins.list[tuple[str, CardBill]]:
         """The open liability accounts with something left to pay that is due within `cards.DUE_SOON_DAYS` days or
         already overdue, as (name, bill), the most overdue first. One query however many cards, none while no account
