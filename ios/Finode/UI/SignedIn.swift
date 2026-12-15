@@ -11,27 +11,42 @@ struct ReloadProfile { let run: () -> Void }
 
 extension EnvironmentValues {
     @Entry var reloadProfile = ReloadProfile {}
-    @Entry var tabBarScroll = TabBarScroll { _ in }
+    @Entry var tabBarHold: TabBarHold? = nil
 }
 
-/// Which way a page is being scrolled, told to the tabs (`tabBarFollowsScroll`): up holds the tab bar open.
-struct TabBarScroll { let moved: (_ up: Bool) -> Void }
+/// Whether the tab bar is held open because a page is being scrolled up (`tabBarFollowsScroll`). One object for the
+/// whole app, so pages tell it without redrawing anything: only the tabs read `held`, so only they follow a change.
+@Observable final class TabBarHold {
+    private(set) var held = false
+
+    func set(_ up: Bool) {
+        guard held != up else { return }
+        withAnimation(.smooth(duration: 0.3)) { held = up }
+    }
+}
 
 /// The tab bar grows back as soon as a page is scrolled up, not only once it reaches the top (the owner's ask,
 /// 2026-12-15). The system's `.onScrollDown` shrinks the bar on the way down but brings it back only at the top, and
 /// iOS offers no way to change that for a tab bar (`toolbarMinimizationRestoration` is for navigation bars only). So a
 /// page tells the tabs which way it moves, and while it moves up the tabs set the bar to `.never`, which opens it.
 ///
-/// Smoothly (2026-12-15, the owner found the first try jumpy): only the person's own scrolling counts (a finger on
-/// the page or the glide after it), never the page settling by itself, as it does when the bar's size changes the
-/// page's insets; a direction counts only after a short run that way, so a finger's tremble never flips the bar back
-/// and forth; and the tabs animate the change.
+/// Smoothly (2026-12-15, the owner found the first tries jumpy, with frames lost): only the person's own scrolling
+/// counts (a finger on the page or the glide after it), never the page settling by itself, as it does when the bar's
+/// size changes the page's insets; a direction counts only after a short run that way, so a finger's tremble never
+/// flips the bar back and forth. What it keeps while a page scrolls lives in a plain object, never in view state, so
+/// following the scroll never redraws the page: the second try kept it in `@State` and redrew the whole list on every
+/// frame of a scroll, which is what lost the frames.
 private struct FollowsScroll: ViewModifier {
-    @Environment(\.tabBarScroll) private var tabBarScroll
-    /// Whether the person is moving the page: dragging it, or its glide after a flick.
-    @State private var driven = false
-    /// How far the page has moved in one direction without turning back (up is negative).
-    @State private var run: CGFloat = 0
+    @Environment(\.tabBarHold) private var hold
+    @State private var track = Track()
+
+    /// What is kept while the page scrolls; changing it redraws nothing.
+    private final class Track {
+        /// Whether the person is moving the page: dragging it, or its glide after a flick.
+        var driven = false
+        /// How far the page has moved in one direction without turning back (up is negative).
+        var run: CGFloat = 0
+    }
 
     /// How far a page must move one way before the bar follows: past a tremble, well short of a deliberate scroll.
     private static let enough: CGFloat = 24
@@ -46,8 +61,8 @@ private struct FollowsScroll: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollPhaseChange { _, phase in
-                driven = phase == .interacting || phase == .decelerating
-                if !driven { run = 0 }
+                track.driven = phase == .interacting || phase == .decelerating
+                if !track.driven { track.run = 0 }
             }
             .onScrollGeometryChange(for: Spot.self) { geometry in
                 let y = geometry.contentOffset.y + geometry.contentInsets.top
@@ -55,12 +70,12 @@ private struct FollowsScroll: ViewModifier {
                     - geometry.containerSize.height
                 return Spot(y: y, inside: y >= 0 && y <= max(end, 0))
             } action: { before, now in
-                guard driven, before.inside, now.inside else { return }
+                guard let hold, track.driven, before.inside, now.inside else { return }
                 let moved = now.y - before.y
                 guard moved != 0 else { return }
                 // A turn starts a new run.
-                run = (run < 0) == (moved < 0) ? run + moved : moved
-                if abs(run) >= Self.enough { tabBarScroll.moved(run < 0) }
+                track.run = (track.run < 0) == (moved < 0) ? track.run + moved : moved
+                if abs(track.run) >= Self.enough { hold.set(track.run < 0) }
             }
     }
 }
@@ -145,7 +160,7 @@ private struct Tabs: View {
     @State private var picked: Kind?
     @State private var adding: Kind?
     /// Set while a page scrolls up: the tab bar stays open (`FollowsScroll`).
-    @State private var barHeld = false
+    @State private var barHold = TabBarHold()
     @EnvironmentObject private var outbox: Outbox
     @Environment(\.scenePhase) private var phase
 
@@ -213,13 +228,10 @@ private struct Tabs: View {
                 adding = nil
             }
         }
-        .tabBarMinimizeBehavior(barHeld ? .never : .onScrollDown)
-        .environment(\.tabBarScroll, TabBarScroll { up in
-            guard barHeld != up else { return }
-            withAnimation(.smooth(duration: 0.35)) { barHeld = up }
-        })
+        .tabBarMinimizeBehavior(barHold.held ? .never : .onScrollDown)
+        .environment(\.tabBarHold, barHold)
         // A new tab starts as the system has it: shrinking on the way down.
-        .onChange(of: tab) { _, _ in barHeld = false }
+        .onChange(of: tab) { _, _ in barHold.set(false) }
         // A long press on the icon: the place it names (QuickActions).
         .task(id: quick.pending) {
             guard let action = quick.pending else { return }
