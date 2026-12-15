@@ -273,8 +273,8 @@ async def test_a_reserve_is_outside_the_budget_and_money_into_it_needs_a_categor
         assert epf["path"] == "Assets:Reserve:EPF", "the type's old name still works"
         loan = (await call(c, "create_account", name="Home loan", kind="Loan"))["created"]
         assert loan["path"] == "Liabilities:Loan:Home loan"
-        with pytest.raises(ToolFailed, match="crosses the budget's edge"):
-            await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund")
+        waits = await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund")
+        assert any(p.get("category") == "Uncategorised" for p in waits["recorded"]["postings"]), waits
         await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund", category="SIP")
         await call(
             c, "record_transaction", amount="40", from_account="Axis fund", to_account="HDFC", category="Redeemed"

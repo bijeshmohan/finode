@@ -83,38 +83,57 @@ class TransactionRepository:
         return made
 
     def _line_categories(self, entries: Sequence[Sequence[PostingCreate]]) -> builtins.list[builtins.list[UUID | None]]:
-        """The category of each line of each entry: the one given, else (on Expenses or Income) Uncategorised. Nothing
-        else is filled in for the person: a payment into a loan or fund keeps the label it was given, or none. An entry
+        """The category of each line of each entry: the one given, else (on Expenses or Income) Uncategorised. An entry
         that stays outside the budget (on a Reserve or a Loan, touching no Cash or Credit: interest added to a loan) has
-        no category at all, so its line on Expenses or Income stays without one."""
+        no category at all, so its line on Expenses or Income stays without one. Money that crosses the budget's edge
+        with no line on Expenses or Income (a SIP from the bank into a fund, an EMI) waits on its Reserve or Loan line:
+        Uncategorised spending going in, earning coming out (2026-12-15, the owner's choice: recording and categorising
+        are two steps, and the Add screen asks for no category). In an expense or income that also touches a Reserve or
+        a Loan (a salary paid partly into EPF) only the Expenses or Income line carries one."""
         # Imported here: the services package imports the repositories.
         from ..services.account_types import in_budget, outside_type
 
         every = {a.id: a for a in AccountRepository(self.db, self.uid).list()}
-
-        def outside(postings: Sequence[PostingCreate]) -> bool:
-            found = [every[p.target] for p in postings if p.account_id in every]
-            return any(outside_type(a) for a in found) and not any(in_budget(a) for a in found)
-
         fallback: dict[UUID, UUID | None] = {}  # by account: the Uncategorised of its root, or none off Expenses/Income
+        waiting: dict[str, UUID] = {}  # by kind: the Uncategorised a crossing waits on
+
+        def root_kind(account_id: UUID) -> str | None:
+            root = every.get(account_id)
+            while root is not None and root.parent_id is not None and root.parent_id in every:
+                root = every[root.parent_id]
+            return ROOT_KINDS.get(root.name) if root is not None and root.parent_id is None else None
 
         def uncategorised(account_id: UUID) -> UUID | None:
             if account_id not in fallback:
-                root = every.get(account_id)
-                while root is not None and root.parent_id is not None and root.parent_id in every:
-                    root = every[root.parent_id]
-                kind = ROOT_KINDS.get(root.name) if root is not None and root.parent_id is None else None
+                kind = root_kind(account_id)
                 fallback[account_id] = (
                     CategoryRepository(self.db, self.uid).ensure_uncategorised(kind).id if kind else None
                 )
             return fallback[account_id]
 
-        return [
-            [p.category_id for p in postings]
-            if outside(postings)
-            else [p.category_id if p.category_id is not None else uncategorised(p.account_id) for p in postings]
-            for postings in entries
-        ]
+        def crossing(side: PostingSide) -> UUID:
+            kind = "spending" if side == PostingSide.DEBIT else "earning"
+            if kind not in waiting:
+                waiting[kind] = CategoryRepository(self.db, self.uid).ensure_uncategorised(kind).id
+            return waiting[kind]
+
+        def lines(postings: Sequence[PostingCreate]) -> builtins.list[UUID | None]:
+            found = [every[p.account_id] for p in postings if p.account_id in every]
+            touches = any(in_budget(a) for a in found)
+            if not touches and any(outside_type(a) for a in found):
+                return [p.category_id for p in postings]
+            books = any(p.account_id is not None and root_kind(p.account_id) for p in postings)
+            out: builtins.list[UUID | None] = []
+            for p in postings:
+                if p.category_id is not None:
+                    out.append(p.category_id)
+                elif touches and not books and p.account_id in every and outside_type(every[p.account_id]):
+                    out.append(crossing(p.side))
+                else:
+                    out.append(uncategorised(p.target) if p.account_id is not None else None)
+            return out
+
+        return [lines(postings) for postings in entries]
 
     def read(self, transaction_id: UUID) -> Transaction | None:
         statement = select(Transaction).where(

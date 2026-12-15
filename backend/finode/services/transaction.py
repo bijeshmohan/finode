@@ -184,28 +184,31 @@ class TransactionService:
                 )
 
     @staticmethod
-    def _check_crossing(postings: Sequence[PostingCreate], accounts_by_id: dict[UUID, Account]) -> None:
-        """Money that crosses the budget's edge says what it was for: in an entry that touches a Cash or Credit account,
-        every line on a Reserve or a Loan carries a category (SIP, EMI; Redeemed, Borrowed). An entry wholly
-        inside the budget needs none, and one that stays outside it (on a Reserve or a Loan, touching no Cash or
-        Credit: interest added to a loan, a move from a fund to a loan) takes none: it is no budget money."""
-        if not any(in_budget(accounts_by_id[p.target]) for p in postings):
-            if any(outside_type(accounts_by_id[p.target]) for p in postings) and any(
-                p.category_id is not None for p in postings
-            ):
-                raise InvalidPostingError(
-                    "money that stays outside the budget (on a Reserve or a Loan, such as interest added to a loan) "
-                    "takes no category: leave it out!"
-                )
-            return
-        for posting in postings:
-            account = accounts_by_id[posting.target]
-            if outside_type(account) and posting.category_id is None:
-                way = "into" if posting.side == PostingSide.DEBIT else "out of"
-                raise InvalidPostingError(
-                    f"money {way} '{account.name}' crosses the budget's edge: give that line a category "
-                    f"({'what it was for, such as SIP or EMI' if way == 'into' else 'where it came from, such as Redeemed or Borrowed'})!"
-                )
+    def _check_crossing(
+        postings: Sequence[PostingCreate], accounts_by_id: dict[UUID, Account], ask: bool = False
+    ) -> None:
+        """Money that stays outside the budget (on a Reserve or a Loan, touching no Cash or Credit: interest added to a
+        loan, a move from a fund to a loan) takes no category: it is no budget money. Money that crosses the edge may
+        come without one (2026-12-15: categorising is a later step): its Reserve or Loan line then waits as
+        Uncategorised (`TransactionRepository._line_categories`). `ask`: what a person's page records (a loan kept
+        outside the budget) still names its category, since a person's entries never wait to be categorised."""
+        if ask and any(in_budget(accounts_by_id[p.target]) for p in postings):
+            for posting in postings:
+                account = accounts_by_id[posting.target]
+                if outside_type(account) and posting.category_id is None:
+                    way = "into" if posting.side == PostingSide.DEBIT else "out of"
+                    raise InvalidPostingError(
+                        f"money {way} '{account.name}' crosses the budget's edge: give that line a category!"
+                    )
+        if (
+            not any(in_budget(accounts_by_id[p.target]) for p in postings)
+            and any(outside_type(accounts_by_id[p.target]) for p in postings)
+            and any(p.category_id is not None for p in postings)
+        ):
+            raise InvalidPostingError(
+                "money that stays outside the budget (on a Reserve or a Loan, such as interest added to a loan) "
+                "takes no category: leave it out!"
+            )
 
     def _resolve(
         self,
@@ -263,7 +266,7 @@ class TransactionService:
                 )
 
         self._check_categories(postings, accounts_by_id, keep_categories)
-        self._check_crossing(postings, accounts_by_id)
+        self._check_crossing(postings, accounts_by_id, ask=self.contacts)
 
         # Expenses and Income take many lines (one per category), so on them it is the same category on both sides that
         # moves money from itself to itself; any other account may not be on both sides at all.

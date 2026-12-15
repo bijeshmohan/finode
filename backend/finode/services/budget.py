@@ -13,12 +13,50 @@ from ..repositories import BudgetRepository, CategoryRepository, TransactionRepo
 from ..schemas.budget import BudgetCard, BudgetLine, BudgetRead
 from .account import AccountService
 from .account_types import in_budget as budgeted
+from .account_types import outside_type
 from .transaction import decimal_places
 
 ZERO = Decimal("0.00")
 
 
 class BudgetError(ValueError): ...
+
+
+def mixed_shares(
+    postings: list, by_id: dict[UUID, Account], in_budget: set[UUID], books: set[UUID], places: int
+) -> tuple[dict[int, Decimal], set[int]]:
+    """An expense or an income that also touches a Reserve or a Loan (a salary paid partly into EPF, a bill paid partly
+    from a fixed deposit) counts in the budget only for the part that entered or left Cash and Credit (2026-12-15, the
+    owner's choice): its Expenses and Income lines are scaled to that part, and its Reserve or Loan lines count for
+    nothing. Returns, by position in `postings`, the scaled value (debit positive) of each such Expenses or Income line,
+    and the positions of the outside lines to leave out."""
+    entries: dict[UUID, list[int]] = {}
+    for index, p in enumerate(postings):
+        entries.setdefault(p.transaction_id, []).append(index)
+    scaled: dict[int, Decimal] = {}
+    ignored: set[int] = set()
+    unit = Decimal(1).scaleb(-places)
+    for positions in entries.values():
+        lines = [i for i in positions if postings[i].account_id in books]
+        outside = [i for i in positions if (a := by_id.get(postings[i].account_id)) is not None and outside_type(a)]
+        if not lines or not outside or not any(postings[i].account_id in in_budget for i in positions):
+            continue
+        ignored.update(outside)
+
+        def signed(i: int) -> Decimal:
+            return postings[i].amount if postings[i].side == PostingSide.DEBIT else -postings[i].amount
+
+        net = sum((signed(i) for i in positions if postings[i].account_id in in_budget), ZERO)
+        total = sum((signed(i) for i in lines), ZERO)
+        if total == 0:
+            continue
+        share = min(Decimal(1), max(ZERO, -net / total))
+        left = (total * share).quantize(unit)
+        for n, i in enumerate(lines):
+            value = left if n == len(lines) - 1 else (signed(i) * share).quantize(unit)
+            scaled[i] = value
+            left -= value
+    return scaled, ignored
 
 
 def first_of_month(day: date) -> date:
@@ -159,7 +197,9 @@ class BudgetService:
         by_category: dict[UUID, dict[date, list[Decimal]]] = {}
         # What each category spent on each day of this month and the one before.
         daily: dict[UUID, dict[date, Decimal]] = {}
-        for p in postings:
+        books = {a.id for a in accounts if a.parent_id is None and a.name in ("Expenses", "Income")}
+        scaled, ignored = mixed_shares(postings, by_id, in_budget, books, currency.decimals)
+        for index, p in enumerate(postings):
             if p.account_id in in_budget:
                 cash += p.amount if p.side == PostingSide.DEBIT else -p.amount
                 if p.account_id in liabilities:
@@ -169,10 +209,10 @@ class BudgetService:
                         book_[2 if p.side == PostingSide.DEBIT else 1] += p.amount
             # Spending is what a line says it was for, when its own account is not part of the budget.
             target = p.category_id if p.category_id in categories and p.account_id not in in_budget else None
-            if target is not None and p.transaction_id in touching:
+            if target is not None and p.transaction_id in touching and index not in ignored:
                 if first_of_month(p.date) < start:
                     continue
-                value = p.amount if p.side == PostingSide.DEBIT else -p.amount
+                value = scaled.get(index, p.amount if p.side == PostingSide.DEBIT else -p.amount)
                 figures = by_category.setdefault(target, {}).setdefault(first_of_month(p.date), [ZERO, ZERO])
                 figures[1] += value
                 if p.date >= previous:

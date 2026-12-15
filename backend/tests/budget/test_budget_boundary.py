@@ -43,12 +43,19 @@ def test_investment_and_loan_sit_under_their_own_parents(client, books):
     assert _budget(client)["budget_accounts"] == ["Assets:Cash:HDFC"], "only Cash and Credit are in the budget"
 
 
-def test_money_into_an_investment_needs_a_category(client, books):
+def _waiting(client):
+    return client.get("/api/views/to-categorise").json()["entries"]
+
+
+def test_money_into_an_investment_without_a_category_waits_to_be_categorised(client, books):
     bare = _entry(client, leg(books["fund"], "debit", "100"), leg(books["bank"], "credit", "100"))
-    assert bare.status_code == 400 and "crosses the budget's edge" in bare.text and "Index fund" in bare.text
-    sip = {"category_id": books["sip"]["id"]}
-    made = _entry(client, leg(books["fund"], "debit", "100", **sip), leg(books["bank"], "credit", "100"))
-    assert made.status_code == 201, made.text
+    assert bare.status_code == 201, bare.text
+    waiting = _waiting(client)
+    assert len(waiting) == 1 and waiting[0]["kind"] == "spending", waiting
+    filed = client.post(f"/api/transactions/{bare.json()['id']}/categorise", json={"category_id": books["sip"]["id"]})
+    assert filed.status_code == 200, filed.text
+    line = next(l for l in _budget(client)["lines"] if l["name"] == "SIP")
+    assert line["activity"] == "100.00" and _waiting(client) == []
 
 
 def test_a_sip_is_spending_in_its_category(client, books):
@@ -59,16 +66,65 @@ def test_a_sip_is_spending_in_its_category(client, books):
     assert line["activity"] == "100.00" and data["cash"] == "900.00"
 
 
-def test_money_out_of_an_investment_or_a_loan_takes_an_earning_category(client, books):
+def test_money_out_of_an_investment_or_a_loan_waits_for_an_earning_category(client, books):
     bare = _entry(client, leg(books["bank"], "debit", "50"), leg(books["fund"], "credit", "50"))
-    assert bare.status_code == 400 and "Redeemed" in bare.text
+    assert bare.status_code == 201, bare.text
+    assert [w["kind"] for w in _waiting(client)] == ["earning"]
     redeemed = {"category_id": books["redeemed"]["id"]}
     sold = _entry(client, leg(books["bank"], "debit", "50"), leg(books["fund"], "credit", "50", **redeemed))
     assert sold.status_code == 201, sold.text
     borrowed = {"category_id": books["borrowed"]["id"]}
     lent = _entry(client, leg(books["bank"], "debit", "500"), leg(books["home"], "credit", "500", **borrowed))
     assert lent.status_code == 201, lent.text
-    assert _budget(client)["ready_to_assign"] == "1550.00", "what came back is money to assign"
+    assert _budget(client)["ready_to_assign"] == "1600.00", "what came back is money to assign"
+
+
+def test_a_salary_paid_partly_into_a_reserve_counts_only_what_reached_the_budget(client, books):
+    salary = category(client, "Salary", kind="earning")
+    made = _entry(
+        client,
+        leg(salary, "credit", "100"),
+        leg(books["bank"], "debit", "88"),
+        leg(books["fund"], "debit", "12"),
+    )
+    assert made.status_code == 201, made.text
+    data = _budget(client)
+    assert data["ready_to_assign"] == "1088.00" and data["cash"] == "1088.00", data
+    assert all(l["activity"] == "0.00" for l in data["lines"]), "nothing is spent: the EPF share is only tracked"
+    assert _waiting(client) == [], "one category on the Income line is all it needs"
+
+
+def test_a_bill_paid_partly_from_a_reserve_spends_only_what_left_the_budget(client, books):
+    health = category(client, "Health")
+    made = _entry(
+        client,
+        leg(health, "debit", "100"),
+        leg(books["bank"], "credit", "20"),
+        leg(books["fund"], "credit", "80"),
+    )
+    assert made.status_code == 201, made.text
+    data = _budget(client)
+    line = next(l for l in data["lines"] if l["name"] == "Health")
+    assert line["activity"] == "20.00" and data["cash"] == "980.00", data
+    assert data["ready_to_assign"] == "1000.00", "the 20 shows as overspent in Health, taken from what was there"
+    report = client.get("/api/transactions/" + made.json()["id"]).json()
+    assert sum(float(p["amount"]) for p in report["postings"] if p["category_id"] == health["id"]) == 100, (
+        "the entry itself still says the bill was 100"
+    )
+
+
+def test_a_bill_split_across_categories_and_a_reserve_shares_the_budget_part(client, books):
+    health, food = category(client, "Health"), category(client, "Food")
+    made = _entry(
+        client,
+        leg(health, "debit", "60"),
+        leg(food, "debit", "40"),
+        leg(books["bank"], "credit", "25"),
+        leg(books["fund"], "credit", "75"),
+    )
+    assert made.status_code == 201, made.text
+    lines = {l["name"]: l["activity"] for l in _budget(client)["lines"]}
+    assert lines["Health"] == "15.00" and lines["Food"] == "10.00", lines
 
 
 def test_an_earning_category_cannot_go_on_money_into_an_investment(client, books):
