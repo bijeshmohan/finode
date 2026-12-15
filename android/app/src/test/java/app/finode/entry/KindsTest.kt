@@ -89,5 +89,10 @@ class KindsTest {
     fun whatIsMissingIsNamed() {
         assertEquals(Draft.Missing("Enter an amount"), draft(Kind.EXPENSE, "0.00", "bank", "food", null, groups))
         assertEquals(Draft.Missing("Say what it was for"), draft(Kind.TRANSFER, "5", "bank", "fund", null, groups))
+        // The Add page asks no category (2026-12-15): the fund's line waits on Budgets instead.
+        assertEquals(
+            Draft.Ready(listOf(EntryRow("bank", "credit", "5"), EntryRow("fund", "debit", "5"))),
+            draft(Kind.TRANSFER, "5", "bank", "fund", null, groups, askCrossing = false),
+        )
     }
 }

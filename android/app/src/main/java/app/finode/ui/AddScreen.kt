@@ -108,6 +108,11 @@ import app.finode.entry.EARNING
 import app.finode.entry.OUTSIDE_GROUPS
 import app.finode.entry.SPENDING
 import app.finode.entry.withPostingDay
+import app.finode.entry.AccountShare
+import app.finode.entry.severalDraft
+import app.finode.entry.shareAmounts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 
 private enum class Picking { FROM, TO, CATEGORY }
 
@@ -302,9 +307,19 @@ private fun EntryEditor(
     var previewNote by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    // Several accounts on one side (2026-12-15): chosen with Select in the picker; the keypad types into one share
+    // ([typingRow]); a row's sheet ([tuningRow]) sets its posting day or removes it; [adding] picks one more.
+    val several = remember { mutableStateListOf<AccountShare>() }
+    var severalSide by remember { mutableStateOf<Picking?>(null) }
+    var typingRow by remember { mutableStateOf<Int?>(null) }
+    var tuningRow by remember { mutableStateOf<Int?>(null) }
+    var adding by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // Recording asks no category (2026-12-15, the owner's choice): it is given later, on Budgets. Editing an entry
+    // and a recurring rule still name one.
+    val asksCategory = editId != null || rule != null
 
     // A choice stays only while the kind still offers it.
     fun keep(choice: String?, spec: SideSpec) =
@@ -317,8 +332,9 @@ private fun EntryEditor(
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
     val peopleGroup = if (editId == null && rule == null) groups.firstOrNull { it.title == "People" } else null
-    val canSplit = kind == Kind.EXPENSE && !bareTo
-    val canShare = peopleGroup != null && (canSplit || (kind == Kind.INCOME && !bareFrom))
+    val manyAccounts = several.size > 1 && severalSide != null
+    val canSplit = kind == Kind.EXPENSE && !bareTo && asksCategory
+    val canShare = peopleGroup != null && !manyAccounts && ((kind == Kind.EXPENSE && !bareTo) || (kind == Kind.INCOME && !bareFrom))
     val shown = when {
         mode == "lines" && canSplit -> "lines"
         mode == "people" && canShare -> "people"
@@ -327,6 +343,55 @@ private fun EntryEditor(
     val draftShare = shareDraft(kind, amount, from, to, people, method, values.toMap(), mine, paid.toMap(), if (othersPaid) selfPaid else "")
     val canName = rule == null && shown == "one" && kind != Kind.TRANSFER
     val postingAccount = if (kind == Kind.INCOME) to else from
+    val canSelect = editId == null && rule == null && shown == "one"
+
+    // The account sides (not the category) take several accounts.
+    fun accountSide(which: Picking) = when (kind) {
+        Kind.EXPENSE -> which == Picking.FROM
+        Kind.INCOME -> which == Picking.TO
+        Kind.TRANSFER -> which != Picking.CATEGORY
+    }
+
+    fun clearSeveral() {
+        several.clear()
+        severalSide = null
+        typingRow = null
+        tuningRow = null
+        adding = false
+    }
+
+    // The accounts ticked in the picker become the side's rows; the keypad moves to the first one's share.
+    fun chooseSeveral(ids: List<String>, which: Picking) {
+        picking = null
+        if (ids.any { app.finode.entry.groupOf(it, groups) == "People" }) {
+            problem = "A person goes alone on their side."
+            return
+        }
+        several.clear()
+        several.addAll(ids.map { AccountShare(it) })
+        severalSide = which
+        typingRow = 0
+        postsOn = null
+        if (which == Picking.FROM) from = ids.first() else to = ids.first()
+    }
+
+    // A row taken away; one left folds back into the plain tile, keeping its posting day.
+    fun removeShare(index: Int) {
+        if (index !in several.indices) return
+        several.removeAt(index)
+        typingRow = null
+        tuningRow = null
+        if (several.size <= 1) {
+            val left = several.firstOrNull()
+            if (severalSide == Picking.FROM) from = left?.account else to = left?.account
+            postsOn = left?.postsOn
+            clearSeveral()
+        } else if (severalSide == Picking.FROM) {
+            from = several.first().account
+        } else {
+            to = several.first().account
+        }
+    }
 
     // The chips under the payee: names while typing, people after an "@" (an edit offers people only).
     LaunchedEffect(payee, person, picked) {
@@ -390,7 +455,31 @@ private fun EntryEditor(
             }
             return
         }
-        val ready = if (shown == "lines") splitDraft(amount, from, lines) else draft(kind, amount, from, to, category, groups, outsidePeople)
+        val side = severalSide
+        val ready = when {
+            manyAccounts && side != null -> {
+                // The other side: the other account of a transfer, else the category (none on the Add page: it waits).
+                val other = if (side == Picking.FROM) to else from
+                severalDraft(
+                    amount,
+                    if (side == Picking.FROM) "credit" else "debit",
+                    several.toList(),
+                    if (kind == Kind.TRANSFER || asksCategory) other else null,
+                ) { optionOf(it, groups)?.label ?: "an account" }
+            }
+            shown == "lines" -> splitDraft(amount, from, lines)
+            // On the Add page the category side is not drawn, so nothing it may still hold is sent.
+            else -> draft(
+                kind,
+                amount,
+                if (kind == Kind.INCOME && !asksCategory) null else from,
+                if (kind == Kind.EXPENSE && !asksCategory) null else to,
+                if (asksCategory || outsidePeople) category else null,
+                groups,
+                outsidePeople,
+                askCrossing = asksCategory,
+            )
+        }
         when (val d = ready) {
             is Draft.Missing -> problem = d.what
             is Draft.Ready -> {
@@ -470,12 +559,38 @@ private fun EntryEditor(
         if (k != kind) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         kind = k
         mode = "one"
+        clearSeveral()
         from = keep(from, fromSide(k))
         to = keep(to, toSide(k))
         category = null
     }
 
     LaunchedEffect(picking, choosing) { if (picking != null || choosing != null) typing = false }
+
+    // The card that stands in for a side holding several accounts.
+    fun severalCard(title: String, paint: KindPaint): @Composable () -> Unit = {
+        val amounts = shareAmounts(amount, several.toList())
+        SeveralCard(
+            title = title,
+            rows = several.mapIndexed { index, share ->
+                SeveralRow(
+                    option = optionOf(share.account, groups),
+                    amount = amounts[index],
+                    rest = index == several.lastIndex,
+                    active = typingRow == index,
+                    posts = share.postsOn?.let { dateChip(it, books.today) },
+                )
+            },
+            paint = paint,
+            books = books,
+            onShare = { typingRow = it },
+            onRow = { tuningRow = it },
+            onAnother = {
+                adding = true
+                picking = severalSide
+            },
+        )
+    }
 
     // The whole form, as a column: the page itself for the recurring form, and the More sheet on the bold page.
     val formFields: @Composable (KindPaint?) -> Unit = { paint ->
@@ -520,14 +635,17 @@ private fun EntryEditor(
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
         // The category of an expense or an income is optional (2026-12-13): left out, it waits on Budgets.
-        if (!bareFrom) ChoiceField(fromSpec.title, optionOf(from, groups)?.label, empty = if (kind == Kind.INCOME) "Optional" else "Choose") { picking = Picking.FROM }
+        // On the Add page the category is not asked (2026-12-15); several accounts on a side are set on the page.
+        val fromHere = !bareFrom && !(kind == Kind.INCOME && !asksCategory) && !(manyAccounts && severalSide == Picking.FROM)
+        val toHere = !bareTo && shown != "lines" && !(kind == Kind.EXPENSE && !asksCategory) && !(manyAccounts && severalSide == Picking.TO)
+        if (fromHere) ChoiceField(fromSpec.title, optionOf(from, groups)?.label, empty = if (kind == Kind.INCOME) "Optional" else "Choose") { picking = Picking.FROM }
         if (canSplit || canShare) {
             val modes = listOf("one" to "One") +
                 (if (canSplit) listOf("lines" to "Split") else emptyList()) +
                 (if (canShare) listOf("people" to "Share") else emptyList())
             KindToggle(modes, shown) { mode = it }
         }
-        if (!bareTo && shown != "lines") ChoiceField(toSpec.title, optionOf(to, groups)?.label, empty = if (kind == Kind.EXPENSE) "Optional" else "Choose") { picking = Picking.TO }
+        if (toHere) ChoiceField(toSpec.title, optionOf(to, groups)?.label, empty = if (kind == Kind.EXPENSE) "Optional" else "Choose") { picking = Picking.TO }
         if (shown == "lines") {
             lines.forEachIndexed { i, line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -632,7 +750,7 @@ private fun EntryEditor(
                 )
             }
         }
-        if (bareTo || bareFrom) {
+        if ((bareTo || bareFrom) && asksCategory) {
             Text("Stays outside the budget, so it takes no category.", color = t.muted, fontSize = 13.sp)
         }
         if (personMove) {
@@ -650,14 +768,14 @@ private fun EntryEditor(
                 fontSize = 13.sp,
             )
         }
-        if (crossing != null) {
+        if (crossing != null && (asksCategory || outsidePeople)) {
             ChoiceField(
                 if (crossing == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)",
                 optionOf(category, groups)?.label,
             ) { picking = Picking.CATEGORY }
         }
         ChoiceField(if (rule != null) "Starts" else "Date", dateChip(date, books.today)) { choosing = "date" }
-        if (rule == null && shown != "people" && postingAccount != null) {
+        if (rule == null && shown != "people" && postingAccount != null && !manyAccounts) {
             val posts = postsOn
             if (posts == null || posts == date) {
                 TextButton(onClick = { choosing = "posts" }) { Text("The account posts it on another day") }
@@ -794,7 +912,7 @@ private fun EntryEditor(
                 fromGroup = app.finode.entry.groupOf(from, groups),
                 toGroup = app.finode.entry.groupOf(to, groups),
                 categorySide = when {
-                    shown != "one" -> null
+                    shown != "one" || !asksCategory -> null
                     kind == Kind.EXPENSE && !bareTo -> "to"
                     kind == Kind.INCOME && !bareFrom -> "from"
                     else -> null
@@ -804,7 +922,7 @@ private fun EntryEditor(
                     "people" -> "Shared with people"
                     else -> null
                 },
-                crossing = crossing?.let { if (it == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)" },
+                crossing = crossing?.takeIf { asksCategory || outsidePeople }?.let { if (it == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)" },
                 crossingCategory = optionOf(category, groups),
                 canSplit = canSplit || canShare,
                 noteSet = note.isNotEmpty(),
@@ -836,6 +954,14 @@ private fun EntryEditor(
                 },
                 onPanel = { panel = it },
                 onSave = { save() },
+                fromCard = if (manyAccounts && severalSide == Picking.FROM) severalCard(fromSide(kind).title, paint) else null,
+                toCard = if (manyAccounts && severalSide == Picking.TO) severalCard(toSide(kind).title, paint) else null,
+                keypadAmount = typingRow?.takeIf { manyAccounts && it < several.lastIndex }?.let { several[it].amount } ?: amount,
+                onKeypad = { typed ->
+                    val row = typingRow?.takeIf { manyAccounts && it < several.lastIndex }
+                    if (row != null) several[row] = several[row].copy(amount = typed) else amount = typed
+                },
+                onAmountTap = { typingRow = null },
             )
             when (panel) {
                 "payee", "note", "tags" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
@@ -892,27 +1018,94 @@ private fun EntryEditor(
             Picking.TO -> offered(toSide(kind), groups)
             Picking.CATEGORY -> groups.filter { it.title == crossing }
         }
-        ModalBottomSheet(onDismissRequest = { picking = null }) {
+        // Select (2026-12-15, the owner's choice, as on iOS): ticks several accounts for one side. A casual user never
+        // meets it; touching and holding an account starts it too.
+        val selectable = canSelect && accountSide(which) && !adding && (severalSide == null || severalSide == which)
+        var ticked by remember(which) { mutableStateOf<List<String>?>(null) }
+        fun pick(id: String) {
+            if (adding) {
+                if (several.none { it.account == id }) several.add(AccountShare(id))
+                adding = false
+                picking = null
+                return
+            }
+            when (which) {
+                Picking.FROM -> from = id
+                Picking.TO -> to = id
+                Picking.CATEGORY -> category = id
+            }
+            if (which != Picking.CATEGORY) category = null
+            picking = null
+        }
+        fun done() {
+            val order = shown.flatMap { g -> g.options.map { it.id } }.filter { it in ticked.orEmpty() }.distinct()
+            when {
+                order.size == 1 -> pick(order.first())
+                order.size > 1 -> chooseSeveral(order, which)
+                else -> ticked = null
+            }
+        }
+        ModalBottomSheet(onDismissRequest = {
+            picking = null
+            adding = false
+        }) {
             LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                if (selectable) {
+                    item(key = "select") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val chosen = ticked
+                            Text(
+                                if (chosen == null) {
+                                    if (which == Picking.FROM) fromSide(kind).title else toSide(kind).title
+                                } else {
+                                    "${chosen.size} selected"
+                                },
+                                color = t.text,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (chosen == null) {
+                                TextButton(onClick = { ticked = emptyList() }) { Text("Select") }
+                            } else {
+                                Button(onClick = { done() }) { Text("Done") }
+                            }
+                        }
+                    }
+                }
                 shown.forEach { group ->
                     item(key = "g-${group.title}") {
                         Text(group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     }
                     items(group.options, key = { "${group.title}-${it.id}" }) { option ->
+                        val chosen = ticked
+                        val on = chosen != null && option.id in chosen
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    when (which) {
-                                        Picking.FROM -> from = option.id
-                                        Picking.TO -> to = option.id
-                                        Picking.CATEGORY -> category = option.id
-                                    }
-                                    if (which != Picking.CATEGORY) category = null
-                                    picking = null
-                                }
-                                .padding(vertical = 14.dp),
+                                .pickRow(
+                                    onClick = {
+                                        if (chosen != null) {
+                                            ticked = if (on) chosen - option.id else chosen + option.id
+                                        } else {
+                                            pick(option.id)
+                                        }
+                                    },
+                                    onLongClick = if (selectable && chosen == null) {
+                                        {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            ticked = listOf(option.id)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
+                                .padding(vertical = if (chosen != null) 2.dp else 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            if (chosen != null) {
+                                Checkbox(checked = on, onCheckedChange = { ticked = if (on) chosen - option.id else chosen + option.id })
+                            }
                             Text(option.label, color = t.text, modifier = Modifier.weight(1f))
                             option.balance?.let {
                                 Text(formatMoney(it, books.grouping), color = t.muted, fontFamily = FigureFont, fontSize = 14.sp)
@@ -926,19 +1119,21 @@ private fun EntryEditor(
                     Picking.TO -> toSide(kind).groups
                     Picking.CATEGORY -> listOfNotNull(crossing)
                 }
-                item(key = "new") {
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (titles.any { it in BUDGET_GROUPS || it in OUTSIDE_GROUPS }) {
-                            TextButton(onClick = {
-                                picking = null
-                                making = "account"
-                            }) { Text("+ New account") }
-                        }
-                        if (SPENDING in titles || EARNING in titles) {
-                            TextButton(onClick = {
-                                picking = null
-                                making = if (SPENDING in titles) "expense" else "income"
-                            }) { Text("+ New category") }
+                if (ticked == null) {
+                    item(key = "new") {
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (titles.any { it in BUDGET_GROUPS || it in OUTSIDE_GROUPS }) {
+                                TextButton(onClick = {
+                                    picking = null
+                                    making = "account"
+                                }) { Text("+ New account") }
+                            }
+                            if (SPENDING in titles || EARNING in titles) {
+                                TextButton(onClick = {
+                                    picking = null
+                                    making = if (SPENDING in titles) "expense" else "income"
+                                }) { Text("+ New category") }
+                            }
                         }
                     }
                 }
@@ -946,9 +1141,33 @@ private fun EntryEditor(
         }
     }
 
+    // A row of several accounts: the day it posts, and Remove (one left folds back into the plain tile).
+    tuningRow?.takeIf { it in several.indices }?.let { index ->
+        val share = several[index]
+        ModalBottomSheet(onDismissRequest = { tuningRow = null }) {
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(optionOf(share.account, groups)?.label ?: "Account", color = t.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                val day = share.postsOn
+                if (day == null) {
+                    TextButton(onClick = { choosing = "row" }) { Text("Posts on another day") }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { ChoiceField("Posts on", dateChip(day, books.today)) { choosing = "row" } }
+                        IconButton(onClick = { several[index] = share.copy(postsOn = null) }) {
+                            FinIcon("close", size = 20.dp, tint = t.muted, label = "Same day as the entry")
+                        }
+                    }
+                }
+                TextButton(onClick = { removeShare(index) }) { Text("Remove", color = t.danger) }
+                Button(onClick = { tuningRow = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
+            }
+        }
+    }
+
     choosing?.let { which ->
         val initial = when (which) {
             "posts" -> postsOn ?: date
+            "row" -> tuningRow?.let { several.getOrNull(it)?.postsOn } ?: date
             "end" -> endDate ?: date
             else -> date
         }
@@ -961,6 +1180,7 @@ private fun EntryEditor(
                         val day = LocalDate.ofEpochDay(it / DAY_MS).toString()
                         when (which) {
                             "posts" -> postsOn = day
+                            "row" -> tuningRow?.takeIf { it in several.indices }?.let { several[it] = several[it].copy(postsOn = if (day == date) null else day) }
                             "end" -> endDate = day
                             else -> date = day
                         }
@@ -987,6 +1207,11 @@ private fun EntryEditor(
 }
 
 private const val DAY_MS = 86_400_000L
+
+/** A picker row: a tap, and a touch and hold when it starts Select. */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.pickRow(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+    combinedClickable(onClick = onClick, onLongClick = onLongClick)
 
 /** One person's share (or part) as typed: their name, and the figure at the right. */
 @Composable

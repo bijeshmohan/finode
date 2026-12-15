@@ -90,6 +90,9 @@ fun draft(
     category: String?,
     groups: List<PickGroup>,
     outsidePeople: Boolean = false,
+    // The Add page asks no category (2026-12-15): money over the budget's edge then waits on Budgets; a person's loan
+    // kept outside the budget still names one.
+    askCrossing: Boolean = true,
 ): Draft {
     if (amount.isEmpty() || amount.all { it == '0' || it == '.' }) return Draft.Missing("Enter an amount")
     return when (kind) {
@@ -108,7 +111,7 @@ fun draft(
             if (from == null || to == null) return Draft.Missing("Choose both accounts")
             if (from == to) return Draft.Missing("Choose two different accounts")
             val crossing = crossingCategoryGroup(kind, from, to, groups, outsidePeople)
-            if (crossing != null && category == null) return Draft.Missing("Say what it was for")
+            if (crossing != null && category == null && (askCrossing || outsidePeople)) return Draft.Missing("Say what it was for")
             val outsideFrom = crossing == EARNING
             Draft.Ready(
                 listOf(
