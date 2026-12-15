@@ -11,63 +11,6 @@ struct ReloadProfile { let run: () -> Void }
 
 extension EnvironmentValues {
     @Entry var reloadProfile = ReloadProfile {}
-    @Entry var tabBarScroll = TabBarScroll { _ in }
-}
-
-/// Which way a page is being scrolled, told to the tabs (`tabBarFollowsScroll`): up holds the tab bar open.
-struct TabBarScroll { let moved: (_ up: Bool) -> Void }
-
-/// The tab bar grows back as soon as a page is scrolled up, not only once it reaches the top (the owner's ask,
-/// 2026-12-15). The system's `.onScrollDown` shrinks the bar on the way down but brings it back only at the top, and
-/// iOS offers no way to change that for a tab bar (`toolbarMinimizationRestoration` is for navigation bars only). So a
-/// page tells the tabs which way it moves, and while it moves up the tabs set the bar to `.never`, which opens it.
-///
-/// Smoothly (2026-12-15, the owner found the first try jumpy): only the person's own scrolling counts (a finger on
-/// the page or the glide after it), never the page settling by itself, as it does when the bar's size changes the
-/// page's insets; a direction counts only after a short run that way, so a finger's tremble never flips the bar back
-/// and forth; and the tabs animate the change.
-private struct FollowsScroll: ViewModifier {
-    @Environment(\.tabBarScroll) private var tabBarScroll
-    /// Whether the person is moving the page: dragging it, or its glide after a flick.
-    @State private var driven = false
-    /// How far the page has moved in one direction without turning back (up is negative).
-    @State private var run: CGFloat = 0
-
-    /// How far a page must move one way before the bar follows: past a tremble, well short of a deliberate scroll.
-    private static let enough: CGFloat = 24
-
-    /// Where the page is, and whether that is inside its content: a bounce past either end moves the offset back
-    /// on its own, which is no scroll of the person's.
-    private struct Spot: Equatable {
-        let y: CGFloat
-        let inside: Bool
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollPhaseChange { _, phase in
-                driven = phase == .interacting || phase == .decelerating
-                if !driven { run = 0 }
-            }
-            .onScrollGeometryChange(for: Spot.self) { geometry in
-                let y = geometry.contentOffset.y + geometry.contentInsets.top
-                let end = geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
-                    - geometry.containerSize.height
-                return Spot(y: y, inside: y >= 0 && y <= max(end, 0))
-            } action: { before, now in
-                guard driven, before.inside, now.inside else { return }
-                let moved = now.y - before.y
-                guard moved != 0 else { return }
-                // A turn starts a new run.
-                run = (run < 0) == (moved < 0) ? run + moved : moved
-                if abs(run) >= Self.enough { tabBarScroll.moved(run < 0) }
-            }
-    }
-}
-
-extension View {
-    /// Opens the tab bar as soon as this scrolling page moves up (`FollowsScroll`).
-    func tabBarFollowsScroll() -> some View { modifier(FollowsScroll()) }
 }
 
 /// Once signed in: who it is and how they write money, then the tabs.
@@ -144,8 +87,6 @@ private struct Tabs: View {
     @State private var askingKind = false
     @State private var picked: Kind?
     @State private var adding: Kind?
-    /// Set while a page scrolls up: the tab bar stays open (`FollowsScroll`).
-    @State private var barHeld = false
     @EnvironmentObject private var outbox: Outbox
     @Environment(\.scenePhase) private var phase
 
@@ -213,13 +154,7 @@ private struct Tabs: View {
                 adding = nil
             }
         }
-        .tabBarMinimizeBehavior(barHeld ? .never : .onScrollDown)
-        .environment(\.tabBarScroll, TabBarScroll { up in
-            guard barHeld != up else { return }
-            withAnimation(.smooth(duration: 0.35)) { barHeld = up }
-        })
-        // A new tab starts as the system has it: shrinking on the way down.
-        .onChange(of: tab) { _, _ in barHeld = false }
+        .tabBarMinimizeBehavior(.onScrollDown)
         // A long press on the icon: the place it names (QuickActions).
         .task(id: quick.pending) {
             guard let action = quick.pending else { return }

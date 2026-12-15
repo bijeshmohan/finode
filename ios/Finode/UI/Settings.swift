@@ -142,7 +142,6 @@ struct SettingsScreen: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .tabBarFollowsScroll()
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
