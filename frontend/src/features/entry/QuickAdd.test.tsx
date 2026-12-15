@@ -17,7 +17,7 @@ const PARENTS: Partial<EntryFormView> = {
 };
 
 async function screenWith(form: EntryFormView, answers: Answers) {
-  const rendered = renderInApp(<EntryScreen form={form} />, {
+  const rendered = renderInApp(<EntryScreen form={form} categories />, {
     ...SIGNED_IN,
     "/api/entries": [201, { transaction_id: "t1", recorded: "transaction" }],
     ...answers,

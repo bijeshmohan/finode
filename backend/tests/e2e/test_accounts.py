@@ -206,11 +206,10 @@ def test_saving_an_entry_started_from_an_accounts_page_comes_back_to_it(signed_i
     new_entry(page)
     page.wait_for_url(re.compile(r"/transactions/new"))
     page.get_by_label("Amount", exact=True).fill("75")
-    page.get_by_role("button", name=re.compile("^Spent on")).click()
-    page.get_by_role("dialog", name="Spent on").get_by_role("button", name=re.compile("Groceries")).first.click()
+    page.get_by_placeholder("Add a payee").fill("Corner deli")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(rf"/accounts/{account}$"))
-    expect(page.get_by_role("button", name=re.compile("Groceries")).first).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("^Corner deli")).first).to_be_visible()
 
 
 def test_editing_an_entry_from_an_accounts_page_comes_back_to_it(signed_in_page: Page, api: Api, books):

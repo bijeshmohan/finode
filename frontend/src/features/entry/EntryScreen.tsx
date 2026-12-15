@@ -89,6 +89,9 @@ interface ScreenProps {
   back?: string | null;
   /** The kind chosen on the + sheet, when it differs from where the form starts. */
   startKind?: EntryKind | null;
+  /** Whether the category side is drawn: only when editing an entry (2026-12-15, the owner's choice: a new entry is
+   * recorded without one and filed later from Budgets). */
+  categories?: boolean;
 }
 
 /** The page's colour: the kind's, or the plain page for "other" (an expense turned round, every account offered). */
@@ -100,7 +103,7 @@ function firstChoice(rows: RowState[]): string | null {
   return rows.find((r) => r.choice !== null)?.choice ?? null;
 }
 
-export function EntryScreen({ form, transactionId, back = null, startKind = null }: ScreenProps) {
+export function EntryScreen({ form, transactionId, back = null, startKind = null, categories }: ScreenProps) {
   const grouping = useGrouping();
   const places = usePlaces();
   const navigate = useNavigate();
@@ -278,6 +281,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           autoFocus={!editing && onComputer()}
           onKind={kindChanged}
           hideSides={split}
+          // Recording and categorising are two steps (2026-12-15, the owner's choice): a new entry asks for no category;
+          // editing one still shows it, which is where a category is changed.
+          noCategories={!(categories ?? editing)}
           showKinds={false}
           keypad={keypad}
           afterTotal={

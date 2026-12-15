@@ -74,6 +74,10 @@ final class KindsTests: XCTestCase {
                        .missing("Enter an amount"))
         XCTAssertEqual(draft(.transfer, amount: "5", from: "bank", to: "fund", category: nil, groups),
                        .missing("Say what it was for"))
+        // The Add page asks no category (2026-12-15): the fund's line waits on Budgets instead.
+        XCTAssertEqual(draft(.transfer, amount: "5", from: "bank", to: "fund", category: nil, groups, askCrossing: false),
+                       .ready([EntryRow(choice: "bank", side: "credit", amount: "5"),
+                               EntryRow(choice: "fund", side: "debit", amount: "5")]))
     }
 
     func testTheRowsAreSentInTheServersWords() throws {

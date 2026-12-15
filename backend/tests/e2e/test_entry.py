@@ -30,9 +30,12 @@ def offered(page: Page, title: str) -> list[str]:
 def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    assert (offered(page, "Paid from"), offered(page, "Spent on")) == (["Cash", "Credit"], ["Expenses"])
+    # Recording asks no category (2026-12-15): only the account side is on the page.
+    assert offered(page, "Paid from") == ["Cash", "Credit"]
+    expect(side(page, "Spent on")).to_have_count(0)
     pick_kind(page, "Income")
-    assert (offered(page, "Earned from"), offered(page, "Paid into")) == (["Income"], ["Cash", "Credit"])
+    assert offered(page, "Paid into") == ["Cash", "Credit"]
+    expect(side(page, "Earned from")).to_have_count(0)
     pick_kind(page, "Transfer")
     assert offered(page, "From") == ["Cash", "Credit"]
     pick_kind(page, "Transfer")  # tapping the selected kind again selects nothing
@@ -65,8 +68,8 @@ def test_a_choice_survives_a_kind_that_still_offers_it(signed_in_page: Page, boo
     choose(page, "Paid from", "Checking")
     pick_kind(page, "Transfer")
     expect(side(page, "From")).to_contain_text("Checking")
-    pick_kind(page, "Income")
-    expect(side(page, "Earned from")).not_to_contain_text("Checking"), "an asset is not an income source"
+    pick_kind(page, "Expense")
+    expect(side(page, "Paid from")).to_contain_text("Checking")
 
 
 def test_saving_an_expense(signed_in_page: Page, books, api: Api):
@@ -74,7 +77,6 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("250")
     choose(page, "Paid from", "Checking")
-    choose(page, "Spent on", "Groceries")
     page.get_by_placeholder("Add a payee").fill("DMart")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
@@ -83,25 +85,24 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
     assert {(p["side"], p["amount"]) for p in entry["postings"]} == {("debit", "250.00"), ("credit", "250.00")}
 
 
-def test_a_sip_into_an_investment_says_what_it_was_for(signed_in_page: Page, books, api: Api):
-    """Money from the budget into a Reserve crosses the budget's edge: the Reserve's row asks what it was for,
-    and the category goes on that line (2026-12-05)."""
+def test_a_sip_into_an_investment_waits_to_be_categorised(signed_in_page: Page, books, api: Api):
+    """Money from the budget into a Reserve crosses the budget's edge. Recording asks nothing about it (2026-12-15):
+    the Reserve's line is saved as Uncategorised and waits on Budgets."""
     page = signed_in_page
     fund = api.post("/accounts/", name="Index fund", type="assets.investment")
-    sip = api.post("/categories/", name="SIP", kind="spending", icon="trending-up")
     page.goto("/transactions/new")
     pick_kind(page, "Transfer")
     page.get_by_label("Amount", exact=True).fill("500")
     choose(page, "From", "Checking")
     choose(page, "To", "Index fund")
-    side(page, "What for").click()
-    page.get_by_role("dialog", name="Category").get_by_role("button", name=re.compile("SIP")).first.click()
+    expect(side(page, "What for")).to_have_count(0)
     page.get_by_placeholder("Add a payee").fill("Monthly SIP")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = [t for t in api.get("/transactions/") if t["payee"] == "Monthly SIP"]
     into = next(p for p in entry["postings"] if p["account_id"] == fund["id"])
-    assert into["category_id"] == sip["id"]
+    waiting = next(c for c in api.get("/categories/") if c["id"] == into["category_id"])
+    assert waiting["name"] == "Uncategorised"
 
 
 def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed_in_page: Page, books):
@@ -295,7 +296,6 @@ def test_choosing_tags_and_making_a_new_one(signed_in_page: Page, books, api: Ap
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("12")
     choose(page, "Paid from", "Checking")
-    choose(page, "Spent on", "Groceries")
     page.get_by_role("button", name="Add a note").click()
     page.get_by_label("Note", exact=True).fill("lunch #work")
     page.get_by_role("button", name="Find or add a tag").click()
@@ -366,9 +366,19 @@ def test_a_new_account_can_be_made_from_the_sheet(signed_in_page: Page, books, a
     assert any(a["name"] == "Kotak" for a in api.get("/accounts/"))
 
 
+def _an_expense(api: Api, books) -> str:
+    """An entry to edit: editing still names the category (2026-12-15), recording does not."""
+    entry = api.post(
+        "/transactions/",
+        payee="Edit me",
+        postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
+    )
+    return f"/transactions/{entry['id']}/edit"
+
+
 def test_adding_a_category_from_the_picker(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    page.goto("/transactions/new")
+    page.goto(_an_expense(api, books))
     side(page, "Spent on").click()
     page.get_by_role("dialog", name="Spent on").get_by_role("button", name="＋ New category").click()
     sheet = page.get_by_role("dialog", name="New category")
@@ -410,11 +420,18 @@ GLYPH = """(e) => { const b = getComputedStyle(e, '::before');
 def test_the_rows_read_a_plus_until_chosen_then_a_glyph_or_the_categorys_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    for title in ("Paid from", "Spent on"):
-        empty = side(page, title).evaluate(GLYPH)
-        assert (empty["content"], empty["dashed"]) == ('"+"', "dashed"), (title, empty)
-        assert side(page, title).locator("svg").count() == 0, "no chevron"
+    empty = side(page, "Paid from").evaluate(GLYPH)
+    assert (empty["content"], empty["dashed"]) == ('"+"', "dashed"), empty
+    assert side(page, "Paid from").locator("svg").count() == 0, "no chevron"
     choose(page, "Paid from", "Checking")
+    expect(side(page, "Paid from")).to_have_css("font-weight", "600")
+    account = side(page, "Paid from").evaluate(GLYPH)
+    assert "M3 10l9-6" in account["mask"], "a bank for an account"
+
+
+def test_an_edited_entrys_category_shows_its_own_icon(signed_in_page: Page, books, api: Api):
+    page = signed_in_page
+    page.goto(_an_expense(api, books))
     choose(page, "Spent on", "Groceries")
     account, category = side(page, "Paid from").evaluate(GLYPH), side(page, "Spent on").evaluate(GLYPH)
     assert "M3 10l9-6" in account["mask"], "a bank for an account"

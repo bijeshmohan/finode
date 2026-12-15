@@ -15,7 +15,7 @@ const PEOPLE = [
 const SAVED: Answers = { "/api/entries": [201, { transaction_id: "t1", recorded: "expense-shared" }] };
 
 async function screenWith(form: EntryFormView = view({ people: PEOPLE }), answers: Answers = SAVED) {
-  const rendered = renderInApp(<EntryScreen form={form} />, { ...SIGNED_IN, ...answers });
+  const rendered = renderInApp(<EntryScreen form={form} categories />, { ...SIGNED_IN, ...answers });
   await screen.findByLabelText("Amount");
   return rendered;
 }

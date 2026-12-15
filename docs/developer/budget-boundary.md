@@ -27,7 +27,7 @@ The owner's aim: finode covers a person's finances broadly (budgeting, saving, n
 Every entry is one of three kinds, judged by the accounts it touches:
 
 - **Within the budget** (Cash ↔ Credit, Cash ↔ a contact): a transfer, **no category**. Paying the card bill is one.
-- **Crossing the boundary**: money leaving the budget (to Expenses, a Reserve, a Loan) or entering it (from Income, a Reserve, a Loan). **It must carry a budget category** on the outside line: what it was spent on (Groceries, EMI, SIP) or where it came from (Salary, Borrowed, Redeemed). A refund takes the category it gives money back to.
+- **Crossing the boundary**: money leaving the budget (to Expenses, a Reserve, a Loan) or entering it (from Income, a Reserve, a Loan). **It must carry a budget category** on the outside line: what it was spent on (Groceries, EMI, SIP) or where it came from (Salary, Borrowed, Redeemed). A refund takes the category it gives money back to. *Since 2026-12-15 (the owner's rule) the category may come later: left out, the line waits as Uncategorised on Budgets. An entry that crosses partly (a salary paid into the bank and EPF at once) carries one category on its Income or Expenses line, and the budget counts only the part that entered or left Cash and Credit (`reference/budget.md`).*
 - **Outside the budget** (Reserve ↔ Loan, Loan → Expenses for interest, Income → Reserve for EPF): recorded, never counted by the budget. Budget income is take-home pay.
 
 Income and Expenses stay the roots they are today, labelled by categories.

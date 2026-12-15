@@ -82,8 +82,10 @@ enum Draft: Equatable {
     case missing(String)
 }
 
+/// `askCrossing`: whether a transfer over the budget's edge must say what it was for. The Add page asks no category
+/// (2026-12-15): the outside line then waits on Budgets; a person's loan kept outside the budget still names one.
 func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: String?, _ groups: [PickGroup],
-           outsidePeople: Bool = false) -> Draft {
+           outsidePeople: Bool = false, askCrossing: Bool = true) -> Draft {
     if amount.isEmpty || amount.allSatisfy({ $0 == "0" || $0 == "." }) { return .missing("Enter an amount") }
     switch kind {
     case .expense:
@@ -101,7 +103,7 @@ func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: S
         guard let from, let to else { return .missing("Choose both accounts") }
         if from == to { return .missing("Choose two different accounts") }
         let crossing = crossingCategoryGroup(kind, from: from, to: to, groups, outsidePeople: outsidePeople)
-        if crossing != nil && category == nil { return .missing("Say what it was for") }
+        if crossing != nil && category == nil && (askCrossing || outsidePeople) { return .missing("Say what it was for") }
         return .ready([
             EntryRow(choice: from, side: "credit", amount: amount, categoryId: crossing == earningGroup ? category : nil),
             EntryRow(choice: to, side: "debit", amount: amount, categoryId: crossing == spendingGroup ? category : nil),

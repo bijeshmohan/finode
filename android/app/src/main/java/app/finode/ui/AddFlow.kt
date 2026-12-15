@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -343,6 +344,14 @@ internal fun BoldEntryPage(
     onSplit: () -> Unit,
     onPanel: (String) -> Unit,
     onSave: () -> Unit,
+    /** Several accounts on one side (2026-12-15): their card stands in for that side's tile. */
+    fromCard: (@Composable () -> Unit)? = null,
+    toCard: (@Composable () -> Unit)? = null,
+    /** What the keypad types into: the amount, or the share of one of several accounts. */
+    keypadAmount: String = amount,
+    onKeypad: (String) -> Unit = onAmount,
+    /** The amount tapped: the keypad goes back to it. */
+    onAmountTap: () -> Unit = {},
 ) {
     val tile = paint.ink.copy(alpha = 0.14f)
     var kindMenu by remember { mutableStateOf(false) }
@@ -392,7 +401,10 @@ internal fun BoldEntryPage(
         Spacer(Modifier.weight(1f))
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
-                Modifier.semantics { contentDescription = "Amount " + typedFigure(amount, books) },
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = "Type the amount", onClick = onAmountTap)
+                    .semantics { contentDescription = "Amount " + typedFigure(amount, books) },
                 verticalAlignment = Alignment.Top,
             ) {
                 if (books.currency == "INR") {
@@ -424,20 +436,23 @@ internal fun BoldEntryPage(
             val toTitle = app.finode.entry.toSide(kind).title
             when (kind) {
                 Kind.EXPENSE -> {
-                    EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
+                    if (fromCard != null) fromCard() else EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
                     when {
                         splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
                         categorySide == "to" -> CategoryTile(to, paint, tile) { onPick("to") }
                     }
                 }
                 Kind.INCOME -> {
-                    EntryTile(toTitle, to, toGroup, paint, tile) { onPick("to") }
+                    if (toCard != null) toCard() else EntryTile(toTitle, to, toGroup, paint, tile) { onPick("to") }
                     when {
                         splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
                         categorySide == "from" -> CategoryTile(from, paint, tile) { onPick("from") }
                     }
                 }
-                Kind.TRANSFER -> {
+                Kind.TRANSFER -> if (fromCard != null || toCard != null) {
+                    if (fromCard != null) fromCard() else EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
+                    if (toCard != null) toCard() else EntryTile(toTitle, to, toGroup, paint, tile) { onPick("to") }
+                } else {
                     Box {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
@@ -464,7 +479,7 @@ internal fun BoldEntryPage(
                 PageChip("More", "more", moreSet, paint) { onPanel("more") }
             }
             tagRow()
-            TonalKeypad(amount, paint, onAmount)
+            TonalKeypad(keypadAmount, paint, onKeypad)
             problem?.let {
                 Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
@@ -474,6 +489,90 @@ internal fun BoldEntryPage(
                 modifier = Modifier.fillMaxWidth().height(60.dp),
                 onClick = onSave,
             ) { Text(if (saving) "Saving…" else saveLabel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+/** One account of a side with several, as its card shows it. */
+internal data class SeveralRow(
+    val option: app.finode.api.PickOption?,
+    val amount: String,
+    val rest: Boolean,
+    val active: Boolean,
+    val posts: String?,
+)
+
+/** Several accounts on one side (2026-12-15, mock-up several-accounts/android.png): one tonal card, a row per account
+ * with its share. The keypad types into the underlined share; the last account takes the rest. A row's name opens its
+ * own sheet (the day it posts, Remove); "Another account" adds one more. */
+@Composable
+internal fun SeveralCard(
+    title: String,
+    rows: List<SeveralRow>,
+    paint: KindPaint,
+    books: Books,
+    onShare: (Int) -> Unit,
+    onRow: (Int) -> Unit,
+    onAnother: () -> Unit,
+) {
+    val ink = paint.ink
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = 0.14f)).padding(vertical = 6.dp)) {
+        Text("$title · ${rows.size} accounts", color = ink.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+        rows.forEachIndexed { index, row ->
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(onClickLabel = "Posting day or remove") { onRow(index) }
+                        .padding(start = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val icon = row.option?.icon
+                    if (icon != null) {
+                        IconTile(icon, 28.dp, tint = row.option?.tint)
+                    } else {
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                            FinIcon("accounts", size = 16.dp, tint = ink)
+                        }
+                    }
+                    Column {
+                        Text(row.option?.label ?: "Account", color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        row.posts?.let { Text("Posts $it", color = ink.copy(alpha = 0.75f), fontSize = 12.sp) }
+                    }
+                }
+                if (row.rest) {
+                    Text("the rest · ", color = ink.copy(alpha = 0.75f), fontSize = 14.sp)
+                    Text(formatMoney(row.amount, books.grouping), color = ink, fontFamily = FigureFont, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = "Type the amount for ${row.option?.label ?: "this account"}") { onShare(index) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.End,
+                    ) {
+                        Text(
+                            if (row.amount.isEmpty()) "Amount" else formatMoney(row.amount, books.grouping),
+                            color = if (row.amount.isEmpty()) ink.copy(alpha = 0.6f) else ink,
+                            fontFamily = FigureFont,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Box(Modifier.width(48.dp).height(2.5.dp).clip(RoundedCornerShape(2.dp)).background(if (row.active) ink else androidx.compose.ui.graphics.Color.Transparent))
+                    }
+                }
+            }
+            if (index < rows.lastIndex) Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(1.dp).background(ink.copy(alpha = 0.18f)))
+        }
+        Row(
+            Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onAnother).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FinIcon("plus", size = 16.dp, tint = ink.copy(alpha = 0.8f))
+            Spacer(Modifier.width(6.dp))
+            Text("Another account", color = ink.copy(alpha = 0.8f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
