@@ -1454,7 +1454,10 @@ private struct EntryEditor: View {
         } else if shown == "lines" {
             ready = splitDraft(amount, from: from, lines)
         } else {
-            ready = draft(kind, amount: amount, from: from, to: to, category: asksCategory ? category : nil, groups,
+            // On the Add page the category side is not drawn, so nothing it may still hold is sent.
+            let f = kind == .income && !asksCategory ? nil : from
+            let t = kind == .expense && !asksCategory ? nil : to
+            ready = draft(kind, amount: amount, from: f, to: t, category: asksCategory || outsidePeople ? category : nil, groups,
                           outsidePeople: outsidePeople, askCrossing: asksCategory)
         }
         switch ready {
