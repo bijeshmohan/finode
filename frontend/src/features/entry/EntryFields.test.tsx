@@ -35,7 +35,7 @@ const BASE: Answers = {
 };
 
 async function open(answers: Answers = {}) {
-  const rendered = renderInApp(<EntryScreen form={view()} />, { ...BASE, ...answers });
+  const rendered = renderInApp(<EntryScreen form={view()} categories />, { ...BASE, ...answers });
   await screen.findByLabelText("Amount");
   return rendered;
 }

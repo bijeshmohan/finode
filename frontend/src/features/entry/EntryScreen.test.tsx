@@ -11,7 +11,7 @@ import type { EntryFormView } from "./queries";
 const SAVED: Answers = { "/api/entries": [201, { transaction_id: "t1", recorded: "transaction" }] };
 
 async function screenWith(form: EntryFormView = view(), answers: Answers = SAVED, transactionId?: string) {
-  const rendered = renderInApp(<EntryScreen form={form} {...(transactionId ? { transactionId } : {})} />, {
+  const rendered = renderInApp(<EntryScreen form={form} categories {...(transactionId ? { transactionId } : {})} />, {
     ...SIGNED_IN,
     ...answers,
   });
@@ -346,5 +346,57 @@ describe("the bold Add page (2026-12-13)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("recording without categories (2026-12-15)", () => {
+  async function plainScreen(form: EntryFormView = view()) {
+    const rendered = renderInApp(<EntryScreen form={form} />, { ...SIGNED_IN, ...SAVED, ...INR });
+    await screen.findByLabelText("Amount");
+    return rendered;
+  }
+
+  it("a new expense asks for no category and is saved to be filed later", async () => {
+    const { fetch } = await plainScreen();
+    expect(screen.queryByRole("button", { name: /^Spent on/ })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Amount"), "30");
+    await choose("Paid from", "Bank");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect((await bodySent(fetch)).rows).toEqual([
+      { choice: ids.bank, side: "credit", amount: "30.00", category_id: null, posted_on: null },
+      { choice: null, side: "debit", amount: "30.00", category_id: null, posted_on: null },
+    ]);
+  });
+
+  it("money into a Reserve asks nothing of it either", async () => {
+    await plainScreen(view({ kind: "transfer" }));
+    await userEvent.type(screen.getByLabelText("Amount"), "500");
+    await choose("From", "Bank");
+    await choose("To", "Index fund");
+    expect(screen.queryByText("What for")).not.toBeInTheDocument();
+  });
+
+  it("Select in the picker puts several accounts on one side, each with its own amount and day", async () => {
+    const { fetch } = await plainScreen(view({ kind: "income" }));
+    await userEvent.type(screen.getByLabelText("Amount"), "1000");
+    await userEvent.click(screen.getByRole("button", { name: /^Paid into/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+    await userEvent.click(screen.getByRole("button", { name: /Bank/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Index fund/ }));
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    // The first account's amount is asked at once; the other takes the rest.
+    const sheet = await screen.findByRole("dialog");
+    const field = within(sheet).getByLabelText("Amount");
+    await userEvent.clear(field);
+    await userEvent.type(field, "880");
+    fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-14" } });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect((await bodySent(fetch)).rows).toEqual([
+      { choice: null, side: "credit", amount: "1000.00", category_id: null, posted_on: null },
+      { choice: ids.bank, side: "debit", amount: "880.00", category_id: null, posted_on: "2026-11-14" },
+      { choice: ids.fund, side: "debit", amount: "120.00", category_id: null, posted_on: null },
+    ]);
   });
 });

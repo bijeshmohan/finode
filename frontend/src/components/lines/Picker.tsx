@@ -25,6 +25,8 @@ interface PickerProps {
   suffix?: string;
   /** Offer to make a new one ("＋ New account"): what is made, and what to do when it is pressed. */
   onNew?: { noun: "account" | "category"; open: () => void };
+  /** Offer "Select" to choose several accounts for one side (2026-12-15): their ids, in the order of the list. */
+  onMany?: (ids: string[]) => void;
 }
 
 export function Picker({
@@ -38,9 +40,13 @@ export function Picker({
   clearable,
   suffix,
   onNew,
+  onMany,
 }: PickerProps) {
   const grouping = useGrouping();
   const [search, setSearch] = useState("");
+  // Choosing several (only after "Select"): the ids ticked so far.
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const order = groups.flatMap((g) => g.options.map((o) => o.id));
   const wanted = search.trim().toLowerCase();
   const shown = wanted
     ? groups
@@ -53,8 +59,42 @@ export function Picker({
     onClose();
   };
 
+  const tick = (id: string) => {
+    setTicked((now) => {
+      const was = now ?? [];
+      return was.includes(id) ? was.filter((t) => t !== id) : [...was, id];
+    });
+  };
+  const done = () => {
+    const chosen = order.filter((id) => ticked?.includes(id));
+    setSearch("");
+    setTicked(null);
+    if (chosen.length === 1) onChange(chosen[0] ?? null);
+    else if (chosen.length > 1) onMany?.(chosen);
+    onClose();
+  };
+
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet open={open} onClose={onClose} title={ticked ? `${String(ticked.length)} selected` : title}>
+      {onMany && (
+        <div className={styles.selectBar}>
+          {ticked ? (
+            <button type="button" className={styles.selectDone} disabled={ticked.length === 0} onClick={done}>
+              Done
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.select}
+              onClick={() => {
+                setTicked(value !== null && value !== otherSide ? [value] : []);
+              }}
+            >
+              Select
+            </button>
+          )}
+        </div>
+      )}
       <input
         type="search"
         className={styles.search}
@@ -87,16 +127,18 @@ export function Picker({
                 key={option.id}
                 type="button"
                 className={styles.option}
-                aria-pressed={option.id === value}
+                aria-pressed={ticked ? ticked.includes(option.id) : option.id === value}
                 disabled={option.id === otherSide}
                 // A tap keeps the search field's focus, so the sheet (and the keyboard) do not jump.
                 onMouseDown={(event) => {
                   event.preventDefault();
                 }}
                 onClick={() => {
-                  choose(option.id);
+                  if (ticked) tick(option.id);
+                  else choose(option.id);
                 }}
               >
+                {ticked && <span className={styles.tick} aria-hidden="true" />}
                 {option.icon && (
                   <span className={styles.icon}>
                     <CategoryIcon name={option.icon} />
@@ -116,7 +158,7 @@ export function Picker({
             ))}
           </section>
         ))}
-        {onNew && (
+        {onNew && !ticked && (
           <button
             type="button"
             className={styles.option}

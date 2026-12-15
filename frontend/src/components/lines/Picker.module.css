@@ -71,3 +71,56 @@
   font-family: var(--font-figure);
   font-variant-numeric: tabular-nums;
 }
+
+/* "Select" (2026-12-15): several accounts for one side. A quiet text button, Done once choosing. */
+.selectBar {
+  display: flex;
+  justify-content: flex-end;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-2);
+}
+.select,
+.selectDone {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.select {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.selectDone {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.selectDone:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tick {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.option[aria-pressed="true"] .tick {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.option[aria-pressed="true"] .tick::after {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-accent);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+  content: "";
+}

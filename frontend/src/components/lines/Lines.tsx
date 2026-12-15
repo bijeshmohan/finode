@@ -35,7 +35,7 @@ import { Picker } from "./Picker";
 import { QuickAdd, type QuickKind } from "./QuickAdd";
 import type { AccountTypeOption, PickGroup } from "./queries";
 import { RowSettings } from "./RowSettings";
-import { amountOf, removeRow, type RowState, settle } from "./rows";
+import { amountOf, blankRow, removeRow, type RowState, settle } from "./rows";
 
 export type EntryRow = components["schemas"]["EntryRow"];
 
@@ -181,6 +181,9 @@ interface LinesProps<S extends LinesState> {
   afterTotal?: ReactNode;
   /** Drawn after the sides (the Add page's chips and what they open). */
   below?: ReactNode;
+  /** Record without categories (the Add page, 2026-12-15): no category side, nothing asked of a Reserve or Loan line;
+   * an expense or income is saved as Uncategorised and filed later from Budgets. */
+  noCategories?: boolean;
 }
 
 export function Lines<S extends LinesState>({
@@ -197,6 +200,7 @@ export function Lines<S extends LinesState>({
   keypad = false,
   afterTotal,
   below,
+  noCategories = false,
 }: LinesProps<S>) {
   const grouping = useGrouping();
   const places = usePlaces();
@@ -229,7 +233,9 @@ export function Lines<S extends LinesState>({
     }));
   };
 
+  // A person's loan kept outside the budget still says what it was for: a person's entries never wait.
   const shownCategory = (side: Side, row: RowState): boolean =>
+    (!noCategories || (state.outside ?? false)) &&
     rowCategoryShown(row.choice, firstChoice(state[other(side)]), groups, state.outside ?? false);
   const amountAt = (side: Side, index: number) => amountOf(state[side], index, state.total, places);
 
@@ -256,6 +262,7 @@ export function Lines<S extends LinesState>({
   const hidden = hiddenSide(state, groups);
   const side = (s: Side) => {
     if (s === hidden) return null; // money that stays outside the budget takes no category
+    if (noCategories && isCategorySide(state.kind, s)) return null; // filed later, from Budgets
     const title = KINDS[state.kind][s].title;
     const category = isCategorySide(state.kind, s);
     const said = status(s);
@@ -438,6 +445,23 @@ export function Lines<S extends LinesState>({
                       open: () => {
                         setMaking({ ...picking, kind: quickKind(state.kind, picking.side) });
                       },
+                    },
+                  })}
+              {...(picking.category || isCategorySide(state.kind, picking.side)
+                ? {}
+                : {
+                    onMany: (chosen: string[]) => {
+                      const { side: s } = picking;
+                      // Several accounts on one side: a row each, the first opened at once to say its amount; the
+                      // last row takes what is left.
+                      update((now) => ({
+                        ...now,
+                        [s]: chosen.map((id) => {
+                          const had = now[s].find((r) => r.choice === id);
+                          return had ? { ...had, amount: "", touched: false } : { ...blankRow(), choice: id };
+                        }),
+                      }));
+                      setTuning({ side: s, index: 0 });
                     },
                   })}
               onChange={(id) => {
