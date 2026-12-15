@@ -198,6 +198,10 @@ extension View {
         self.listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
+            // Room under the last card (2026-12-15): the tab bar shrinks while a page scrolls down and grows back when
+            // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
+            // clear of the full bar, with a little air above it.
+            .contentMargins(.bottom, 32, for: .scrollContent)
             // No › at the end of a row that opens something (the owner's choice, 2026-12-14).
             .navigationLinkIndicatorVisibility(.hidden)
     }
