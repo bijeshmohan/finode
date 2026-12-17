@@ -14,7 +14,7 @@ from ..config import settings
 from ..limits import ensure_room
 from ..models.category import BudgetCategory
 from ..models.transaction import PostingSide
-from ..repositories import BudgetRepository, CategoryRepository
+from ..repositories import BudgetRepository, CategoryRepository, EnvelopeRepository
 from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.account import RegisterEntry
@@ -160,6 +160,7 @@ class CategoryService:
         if not self._unused(category):
             return CategoryDeleteResult(outcome="closed", category=self.close(category_id))
         BudgetRepository(self.db, self.uid).delete_for_category(category_id)  # only a plan: it goes with the category
+        EnvelopeRepository(self.db, self.uid).delete_for_category(category_id)  # its fills go back to Unallocated
         self.cr.delete(category)
         self.db.commit()
         return CategoryDeleteResult(outcome="deleted", category=before)
@@ -194,6 +195,7 @@ class CategoryService:
         try:
             self.tr.relabel_category(source, target, self.origin)
             budget.merge_category(source, target)
+            EnvelopeRepository(self.db, self.uid).merge_category(source, target)
             RecurringRepository.repoint_category(self.db, self.uid, source, target)
             SharedExpenseRepository(self.db, self.uid).repoint_category(source, target)
             self.cr.delete(origin)

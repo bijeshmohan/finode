@@ -131,6 +131,8 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
         "list_recurring": [{}],
         "check_books": [{}],
         "get_budget": [{}, {"month": THIS_MONTH.strftime("%Y-%m")}, {"month": LAST_MONTH.strftime("%Y-%m")}],
+        "get_envelopes": [{}, {"as_of": THIS_MONTH.isoformat()}],
+        "get_envelope": [{"envelope": "Groceries"}, {"envelope": "Groceries", "limit": 1}],
     }
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="read")) as c:
         read_only = {t.name for t in (await c.list_tools()).tools if t.annotations and t.annotations.read_only_hint}

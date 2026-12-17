@@ -24,6 +24,7 @@ from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
 from ..schemas.budget import BudgetRead
 from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
+from ..schemas.envelope import EnvelopeMoveCreate, EnvelopeRead
 from ..schemas.recurring import RecurringCreate
 from ..schemas.transaction import (
     MAX_BATCH,
@@ -115,6 +116,9 @@ finode is the user's personal double-entry ledger.
   expense category's assigned, spent and available amounts; assign_to_category plans a month's money and
   move_budget_money shifts it between categories. These only change the plan, never the ledger, and the
   user chooses which accounts are part of the budget. Never assign more than is ready to assign unless asked.
+- Envelopes are the classic way of the same budget (being introduced): each spending category is an envelope with a
+  balance that carries forward. get_envelopes shows each one and Unallocated, get_envelope its register,
+  fill_envelope puts money in from Unallocated and move_envelope_money moves it between envelopes or back.
 - check_books confirms that debits equal credits in every transaction and overall; use it when the
   user doubts their numbers.
 - Changes you make are marked in finode as made by this assistant. Confirm with the user before
@@ -1501,6 +1505,129 @@ def move_budget_money(
         return _budget(s.budget.move(_month(month), source.id, target.id, amount))
 
 
+def _day(value: str | None) -> date | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        raise ToolError(f"'{value}' is not a day: use YYYY-MM-DD!") from None
+
+
+def _envelope_row(e: EnvelopeRead) -> dict[str, Any]:
+    return {
+        "envelope_id": str(e.category_id),
+        "envelope": e.name,
+        "balance": text(e.balance),
+        **({"short": True} if e.short else {}),
+        **({"last_fill": text(e.last_fill)} if e.last_fill is not None else {}),
+        **({"closed": True} if e.closed else {}),
+    }
+
+
+@_tool_errors
+def get_envelopes(
+    as_of: Annotated[str | None, Field(description="YYYY-MM-DD; today by default")] = None,
+) -> dict[str, Any]:
+    """The envelopes: what is in each one now (balances carry forward for ever; a short one is below zero until money
+    is moved in) and Unallocated, the money in the budget's accounts not in any envelope yet. Envelopes are the
+    spending categories: spending in one comes out of its envelope."""
+    with services() as s:
+        data = s.envelopes.view(_day(as_of))
+        return {
+            "as_of": data.as_of.isoformat(),
+            "currency": data.currency,
+            "unallocated": text(data.unallocated),
+            "in_envelopes": text(data.in_envelopes),
+            "money_in_budget_accounts": text(data.cash),
+            **({"short_total": text(data.short_total)} if data.short_total else {}),
+            "envelopes": [_envelope_row(e) for e in data.envelopes],
+        }
+
+
+@_tool_errors
+def get_envelope(
+    envelope: Annotated[str, Field(description="An envelope (spending category), e.g. Groceries")],
+    limit: Annotated[int, Field(ge=1, le=200, description="How many register lines, newest first")] = 30,
+) -> dict[str, Any]:
+    """One envelope and its register, newest first: fills, moves in and out, and each spend, with what was in the
+    envelope after each line."""
+    with services() as s:
+        found = _spending(s, envelope)
+        data = s.envelopes.detail(found.id)
+        return {
+            **_envelope_row(data.envelope),
+            "currency": data.currency,
+            "lines": [
+                {
+                    "date": line.date.isoformat(),
+                    "kind": line.kind,
+                    "amount": text(line.amount),
+                    "balance_after": text(line.balance),
+                    **({"move_id": str(line.move_id)} if line.move_id else {}),
+                    **({"other_envelope": line.other_name} if line.other_name else {}),
+                    **({"transaction_id": str(line.transaction_id)} if line.transaction_id else {}),
+                    **({"payee": line.payee} if line.payee else {}),
+                    **({"note": line.note} if line.note else {}),
+                }
+                for line in data.lines[:limit]
+            ],
+        }
+
+
+@_tool_errors
+def fill_envelope(
+    envelope: Annotated[str, Field(description="The envelope to put money in, e.g. Groceries")],
+    amount: Annotated[Decimal, Field(gt=0, description="How much to move from Unallocated into it")],
+    date: OptionalDate = None,
+    note: Annotated[str | None, Field(description="An optional note")] = None,
+) -> dict[str, Any]:
+    """Put money from Unallocated into an envelope. Nothing is recorded in the books: this only says what the money is
+    for. Check get_envelopes first so you don't put in more than is unallocated, unless asked."""
+    with services() as s:
+        target = _spending(s, envelope)
+        s.envelopes.move(EnvelopeMoveCreate(date=date, to_category_id=target.id, amount=amount, note=note))
+        return _envelope_row(next(e for e in s.envelopes.view().envelopes if e.category_id == target.id)) | {
+            "unallocated": text(s.envelopes.view().unallocated)
+        }
+
+
+@_tool_errors
+def move_envelope_money(
+    amount: Annotated[Decimal, Field(gt=0, description="How much to move")],
+    from_envelope: Annotated[
+        str | None, Field(description="The envelope to take it from; leave out to take it from Unallocated")
+    ] = None,
+    to_envelope: Annotated[
+        str | None, Field(description="The envelope to put it in; leave out to give it back to Unallocated")
+    ] = None,
+    allow_short: Annotated[
+        bool, Field(description="Take out more than the envelope holds (it goes short); only when the user says so")
+    ] = False,
+    date: OptionalDate = None,
+) -> dict[str, Any]:
+    """Move money between two envelopes, or between an envelope and Unallocated (cover a short envelope, take back
+    what is not needed). Nothing is recorded in the books."""
+    with services() as s:
+        source = _spending(s, from_envelope) if from_envelope else None
+        target = _spending(s, to_envelope) if to_envelope else None
+        s.envelopes.move(
+            EnvelopeMoveCreate(
+                date=date,
+                from_category_id=source.id if source else None,
+                to_category_id=target.id if target else None,
+                amount=amount,
+                allow_short=allow_short,
+            )
+        )
+        data = s.envelopes.view()
+        ids = {i.id for i in (source, target) if i is not None}
+        return {
+            "unallocated": text(data.unallocated),
+            "envelopes": [_envelope_row(e) for e in data.envelopes if e.category_id in ids],
+        }
+
+
 @_tool_errors
 def get_status() -> dict[str, Any]:
     """What this connection is and may do: its access level, the user's currency and today's date, how much
@@ -1759,6 +1886,8 @@ READ_TOOLS = [
     list_recurring,
     check_books,
     get_budget,
+    get_envelopes,
+    get_envelope,
 ]
 WRITE_TOOLS = [
     (record_transaction, WRITE),
@@ -1775,6 +1904,8 @@ WRITE_TOOLS = [
     (assign_to_category, IDEMPOTENT_WRITE),
     (move_budget_money, WRITE),
     (copy_budget_from_previous_month, IDEMPOTENT_WRITE),
+    (fill_envelope, WRITE),
+    (move_envelope_money, WRITE),
 ]
 
 

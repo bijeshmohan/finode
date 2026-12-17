@@ -95,6 +95,8 @@ LISTS = {
     ("GET", "/api/shared-expenses/"),
     ("GET", "/api/backup"),
     ("GET", "/api/budget/"),
+    ("GET", "/api/envelopes/"),
+    ("GET", "/api/envelopes/moves"),
     ("GET", "/api/todo/"),
     ("GET", "/api/export"),
     ("GET", "/api/profile/"),
@@ -137,6 +139,8 @@ REFERENCES = {
     ("POST", "/api/views/entry-share-preview"),
     ("POST", "/api/budget/copy"),
     ("POST", "/api/budget/move"),
+    ("POST", "/api/envelopes/fill"),
+    ("POST", "/api/envelopes/moves"),
     # an invite's token is the one way across: holding it lets anyone see and answer that invite, nothing else
     ("POST", "/api/invites/open"),
     ("POST", "/api/invites/accept"),
@@ -244,6 +248,9 @@ def world(client: TestClient, session, rich) -> World:
     w.expense_ids = [e["id"] for e in doc["shared_expenses"]]
     w.obligation_ids = [o["id"] for o in doc["obligations"]]
     w.token_id, w.grant_id = str(w.token.id), str(w.grant.id)
+    w.move_id = client.post(
+        "/api/envelopes/moves", json={"to_category_id": w.categories["Groceries"], "amount": "5"}
+    ).json()["id"]
     made = [client.post(f"/api/contacts/{c}/invite") for c in w.contact_ids]
     w.invite_token = next(m.json()["token"] for m in made if m.status_code == 201)
     w.markers = A_WORDS + [
@@ -257,6 +264,7 @@ def world(client: TestClient, session, rich) -> World:
             *w.obligation_ids,
             w.token_id,
             w.grant_id,
+            w.move_id,
         )
     ]
     # B has a small ledger of their own (and none of A's names).
@@ -313,6 +321,7 @@ def candidates(world: World, name: str) -> list[str]:
         "recurring_id": world.recurring_ids,
         "token_id": [world.token_id],
         "grant_id": [world.grant_id],
+        "move_id": [world.move_id],
         "name": world.tags,
     }[name]
 
@@ -333,6 +342,7 @@ def body_for(world: World, method: str, path: str) -> dict:
             }
         },
         ("PUT", "/api/budget/categories/{category_id}"): {"json": {"amount": "5"}},
+        ("PATCH", "/api/envelopes/moves/{move_id}"): {"json": {"amount": "1"}},
         ("PUT", "/api/recurring/{recurring_id}"): {
             "json": {"from_account_id": mine, "to_account_id": bills, "amount": "1", "start_date": "2999-01-01"}
         },
@@ -413,7 +423,8 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
         assert client.get("/api/profile/").json()["first_name"] in (None, "")
         assert {l["name"] for l in client.get("/api/budget/").json()["lines"]} <= {"Bills"}
         backup = client.get("/api/backup").json()
-        assert backup["recurring"] == [] and backup["allocations"] == []
+        assert backup["recurring"] == [] and backup["allocations"] == [] and backup["envelope_moves"] == []
+        assert {e["name"] for e in client.get("/api/envelopes/").json()["envelopes"]} <= {"Bills"}
         assert "Power" in json.dumps(backup) and not leaked(world, json.dumps(backup))
     assert seen == len(LISTS)
 
@@ -731,6 +742,16 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             },
         )
         refused("move view for A's category", "GET", "/api/views/budget-move", params={"source": a["Groceries"]})
+        refused(
+            "fill A's envelope", "POST", "/api/envelopes/moves", json={"to_category_id": a["Groceries"], "amount": "1"}
+        )
+        refused(
+            "move from A's envelope",
+            "POST",
+            "/api/envelopes/moves",
+            json={"from_category_id": a["Groceries"], "to_category_id": bills, "amount": "1", "allow_short": True},
+        )
+        refused("fill A's envelopes", "POST", "/api/envelopes/fill", json={"fills": {a["Groceries"]: "1"}})
     assert len(refusals) >= 18
     assert books_of(client, TEST_USER_ID) == before_a, "A's books were changed"
     assert books_of(client, B_USER) == before_b, "a refused request still changed B's books"
