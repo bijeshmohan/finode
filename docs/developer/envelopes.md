@@ -1,0 +1,70 @@
+# Classic envelopes (agreed 2026-12-17, being built)
+
+The owner anchored the budget on classic envelope budgeting (2026-12-16) and approved the look on 2026-12-17
+(mock-ups: project files `envelopes/`). This page is the model the build follows; [reference/budget.md](reference/budget.md)
+describes what is built today and is updated step by step.
+
+## What an envelope is
+
+- **An envelope is an account outside the ledger.** It holds part of the money that really sits in the budget's
+  accounts (Cash, Credit and a person's Inside accounts). It has a **balance**, a page with a **register** (every line
+  with the balance after it) and dated **fills and moves**. The books never post to it: nothing in `postings` changes.
+- **Every spending category is an envelope**, one to one. A category still says what a spend was for; spending in it
+  comes out of its envelope. Earning categories are not envelopes: income raises the money in the budget's accounts and
+  so lands in **Unallocated**.
+- **Unallocated** = the budget accounts' balance (as `cash` today: Cash minus what is owed on Credit, people's Inside
+  accounts included) minus the sum of every envelope's balance. It is the money not in any envelope yet. It can go
+  below zero (more put into envelopes than there is); the page then says "Over-allocated by X".
+
+## What moves money
+
+| Line in an envelope's register | Stored as | Effect |
+|---|---|---|
+| Fill | an envelope move from Unallocated, dated | envelope up, Unallocated down |
+| Move to / from another envelope | an envelope move between two envelopes, dated | one down, the other up |
+| Take back | an envelope move to Unallocated, dated | envelope down, Unallocated up |
+| Spend (or a refund) | nothing new: the entry's line in that category, as `activity` is counted today (`mixed_shares` included) | envelope down (up) |
+
+- New table `envelope_moves`: `id`, `user_id`, `date` (a `Day`), `from_category_id` (null = Unallocated),
+  `to_category_id` (null = Unallocated), `amount` (> 0), `note`. Never both null, never the same.
+- **A balance carries forward for ever.** There is no monthly reset. An envelope that is spent below zero **stays
+  negative until covered** (a move into it); it does not take from Unallocated on the 1st. Card spending is treated the
+  same as cash (the owner's simpler choice; YNAB's card rule is not copied).
+- A fill or move dated ahead counts from its date, like an entry dated ahead (Coming up lists both).
+- **Uncategorised spending** is in no envelope: it lowers Unallocated until it is filed from the "to categorise" card,
+  when it moves to its envelope.
+- Moving out more than an envelope holds is allowed only when the person confirms (it makes the envelope short).
+
+## Screens (all three apps)
+
+- **Envelopes** (replaces Budgets; the tab is "Envelopes"): Unallocated as the hero with **Fill envelopes**; then
+  **Short** (envelopes below zero, each with **Cover**), then every other envelope: icon, name, last fill or spend,
+  a bar of what is left of the last fill, the balance. No month pill: it is now.
+- **One envelope**: icon and name, "In this envelope" balance, this month's fills, spending and moves in one line,
+  **Fill** and **Move**, then the register by day with the balance after each line. Closing a category closes its
+  envelope; what is left goes back to Unallocated (a move dated that day).
+- **Fill envelopes**: a sheet listing the envelopes with an amount each, "Same as last fill" per envelope and for all;
+  one save writes one move per envelope. **Cover** opens the move sheet from Unallocated with the shortfall typed in.
+
+## Moving from today's budget
+
+- One migration turns every `budget_allocations` row into a fill dated the 1st of its month, then drops the table.
+  Budgeting still starts with the first fill: spending before it is not in any envelope.
+- Balances change once: today an overspent category is reset on the 1st and the gap taken from Ready to assign; under
+  envelopes it stays in the envelope. On the owner's books (2026-12-16) Beauty, Gifts, Subscriptions and Supplies carry
+  −1,687.98 together and Unallocated is that much higher.
+- Gone: months on the budget (`assigned`, `available` per month, `assigned_to_later_months`, `overspent_last_month`,
+  "Copy last month's amounts"), `budget_allocations`. Kept: Coming up, the to-do bell, the "to categorise" card,
+  `mixed_shares`, Reserve and Loan outside.
+- API: `/api/envelopes` (list with Unallocated), `/api/envelopes/{category_id}` (balance and register),
+  `/api/envelopes/moves` (create, edit, delete a fill or move), views `/api/views/envelopes`,
+  `/api/views/envelope/{category_id}`. Assistants: `get_envelopes`, `get_envelope`, `fill_envelope`,
+  `move_envelope_money` replace `get_budget`, `assign_to_category`, `move_budget_money`,
+  `copy_budget_from_previous_month`. Backup gets `envelope_moves` (an older file's plan rows become fills).
+
+## Build order
+
+1. This page and AGENTS.md (docs only).
+2. Server: `envelope_moves`, migration, `EnvelopeService` (balances, register, Unallocated), API, assistants, backup,
+   isolation, query-count ceilings, tests.
+3. Web, iOS and Android screens as in the mock-ups.

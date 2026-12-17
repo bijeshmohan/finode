@@ -17,6 +17,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 | Contacts, shared expenses, settlements | `docs/developer/reference/people.md` |
 | Features removed on purpose | `docs/developer/reference/removed.md` |
 | The agreed next model (account types as parents, Reserve and Loan outside the budget, contacts inside it, net worth, linked contacts) | `docs/developer/budget-boundary.md` |
+| Classic envelopes: envelopes as accounts outside the ledger, fills and moves, Unallocated (agreed 2026-12-17, being built) | `docs/developer/envelopes.md` |
 | JSON API routes | `docs/developer/api.md` |
 | Architecture with diagrams, user guide | `docs/index.md` |
 
