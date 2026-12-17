@@ -22,6 +22,7 @@ from ..dependencies import (
     ComingUp,
     Contacts,
     ContactSummaries,
+    Envelopes,
     Links,
     Obligations,
     Profiles,
@@ -39,6 +40,7 @@ from ..repositories.transaction import SYSTEM_PAYEES
 from ..schemas.account import AccountType
 from ..schemas.budget import BudgetLine
 from ..schemas.entry import EntryForm, ExpenseShare
+from ..schemas.envelope import EnvelopeRead
 from ..schemas.report import NetWorthLine
 from ..schemas.views import (
     AccountCard,
@@ -64,6 +66,9 @@ from ..schemas.views import (
     ComingUpView,
     DayTotal,
     EntryFormView,
+    EnvelopeRowRead,
+    EnvelopesView,
+    EnvelopeView,
     FilterChoice,
     FilterOptions,
     FilterSummary,
@@ -136,6 +141,7 @@ from ..services.categorise import WaitingSummary
 from ..services.coming_up_view import coming_days
 from ..services.entry_form import EditStart, EntryStart, edit_start, new_start
 from ..services.entry_share import expense_create, expense_start, income_create, income_start
+from ..services.envelope import ZERO, EnvelopeError
 from ..services.home import greeting, home_view
 from ..services.pickers import (
     category_groups,
@@ -1173,4 +1179,62 @@ def opening_form_view(
         description=found.description or "",
         paid=mine.settled_amount if mine.settled_amount > 0 else None,
         outside=mine.outside,
+    )
+
+
+def _envelope_row(e: EnvelopeRead) -> EnvelopeRowRead:
+    percent = None
+    if e.last_fill:
+        percent = 0 if e.balance <= 0 else min(100, int(round(e.balance / e.last_fill * 100, 0)))
+    return EnvelopeRowRead(
+        category_id=e.category_id,
+        name=e.name,
+        icon=e.icon,
+        tint=e.tint,
+        balance=e.balance,
+        short=e.short,
+        last_kind=e.last.kind if e.last else None,
+        last_amount=e.last.amount if e.last else None,
+        last_date=e.last.date if e.last else None,
+        percent=percent,
+    )
+
+
+@router.get("/envelopes", response_model=EnvelopesView)
+def envelopes_view(envelopes: Envelopes, categorise: Categorise):
+    """The Envelopes page: Unallocated, the short envelopes (most short first) and the others, biggest first."""
+    data = envelopes.view()
+    rows = [_envelope_row(e) for e in data.envelopes]
+    return EnvelopesView(
+        unallocated=data.unallocated,
+        cash=data.cash,
+        in_envelopes=data.in_envelopes,
+        short_total=data.short_total,
+        show_intro=data.started is None,
+        has_budget_accounts=envelopes.has_budget_accounts(),
+        short=[r for r in rows if r.short],
+        rows=[r for r in rows if not r.short],
+        to_categorise=_waiting_summary(categorise.summary()),
+    )
+
+
+@router.get("/envelope/{category_id}", response_model=EnvelopeView)
+def envelope_view(category_id: UUID, envelopes: Envelopes):
+    """One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and
+    the other envelopes for the Move sheet."""
+    try:
+        detail = envelopes.detail(category_id)
+    except EnvelopeError as e:
+        raise HTTPException(status_code=404 if "not found" in str(e) else 400, detail=str(e)) from None
+    month = local_today().replace(day=1)
+    this_month = [line for line in detail.lines if line.date >= month]
+    others = [_envelope_row(e) for e in envelopes.view().envelopes if e.category_id != category_id and not e.closed]
+    return EnvelopeView(
+        envelope=_envelope_row(detail.envelope),
+        filled_this_month=sum((ln.amount for ln in this_month if ln.kind in ("fill", "move_in")), ZERO),
+        spent_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("spend", "refund")), ZERO),
+        moved_out_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("move_out", "take_back")), ZERO),
+        closed=detail.envelope.closed,
+        lines=detail.lines,
+        others=others,
     )

@@ -12,6 +12,7 @@ from .category import CategoryKindName
 from .contact_link import LinkStatus, ProposalRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
+from .envelope import EnvelopeLine
 from .report import NetWorthLine
 from .shared_expense import ExpensePreview
 from .shared_income import IncomePreview
@@ -911,3 +912,49 @@ class OpeningFormView(BaseModel):
     paid: Decimal | None
     # Owed outside the budget rather than inside it (chosen when it is made; it stays so).
     outside: bool = False
+
+
+class EnvelopeRowRead(BaseModel):
+    """One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second
+    line, and how far its bar runs (what is left of the last fill)."""
+
+    category_id: UUID
+    name: str
+    icon: str
+    tint: str | None = None
+    balance: Decimal
+    short: bool
+    # "fill" or "spend", its amount and day; none when nothing happened in it yet.
+    last_kind: str | None = None
+    last_amount: Decimal | None = None
+    last_date: Date | None = None
+    # What is left of the last fill, 0 to 100 (none: never filled).
+    percent: int | None = None
+
+
+class EnvelopesView(BaseModel):
+    """The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others."""
+
+    unallocated: Decimal
+    cash: Decimal
+    in_envelopes: Decimal
+    short_total: Decimal
+    # Nothing was ever put in an envelope: a short welcome.
+    show_intro: bool
+    has_budget_accounts: bool
+    short: list[EnvelopeRowRead]
+    rows: list[EnvelopeRowRead]
+    to_categorise: WaitingSummaryRead
+
+
+class EnvelopeView(BaseModel):
+    """One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first)."""
+
+    envelope: EnvelopeRowRead
+    filled_this_month: Decimal
+    spent_this_month: Decimal
+    moved_out_this_month: Decimal
+    closed: bool
+    lines: list[EnvelopeLine]
+    # Every other open envelope, for the Move sheet (with what is in each).
+    others: list[EnvelopeRowRead]

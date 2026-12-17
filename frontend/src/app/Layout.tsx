@@ -30,7 +30,7 @@ interface Page {
 }
 
 const HOME: Page = { to: "/", label: "Home", icon: "home" };
-const BUDGETS: Page = { to: "/budget", label: "Budgets", icon: "budget" };
+const BUDGETS: Page = { to: "/envelopes", label: "Envelopes", icon: "budget" };
 const ACCOUNTS: Page = { to: "/accounts", label: "Accounts", icon: "accounts" };
 const CATEGORIES: Page = { to: "/categories", label: "Categories", icon: "tag" };
 const TRANSACTIONS: Page = { to: "/transactions", label: "Transactions", icon: "list" };

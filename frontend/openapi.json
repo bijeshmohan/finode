@@ -4863,6 +4863,151 @@
         "title": "EnvelopeRead",
         "type": "object"
       },
+      "EnvelopeRowRead": {
+        "description": "One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second\nline, and how far its bar runs (what is left of the last fill).",
+        "properties": {
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "last_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Amount"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "last_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "short": {
+            "title": "Short",
+            "type": "boolean"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "icon",
+          "balance",
+          "short"
+        ],
+        "title": "EnvelopeRowRead",
+        "type": "object"
+      },
+      "EnvelopeView": {
+        "description": "One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first).",
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "envelope": {
+            "$ref": "#/components/schemas/EnvelopeRowRead"
+          },
+          "filled_this_month": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Filled This Month",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "moved_out_this_month": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Moved Out This Month",
+            "type": "string"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeRowRead"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "spent_this_month": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent This Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope",
+          "filled_this_month",
+          "spent_this_month",
+          "moved_out_this_month",
+          "closed",
+          "lines",
+          "others"
+        ],
+        "title": "EnvelopeView",
+        "type": "object"
+      },
       "EnvelopesRead": {
         "properties": {
           "as_of": {
@@ -4924,6 +5069,69 @@
           "envelopes"
         ],
         "title": "EnvelopesRead",
+        "type": "object"
+      },
+      "EnvelopesView": {
+        "description": "The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others.",
+        "properties": {
+          "cash": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cash",
+            "type": "string"
+          },
+          "has_budget_accounts": {
+            "title": "Has Budget Accounts",
+            "type": "boolean"
+          },
+          "in_envelopes": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "In Envelopes",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeRowRead"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "short": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeRowRead"
+            },
+            "title": "Short",
+            "type": "array"
+          },
+          "short_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Short Total",
+            "type": "string"
+          },
+          "show_intro": {
+            "title": "Show Intro",
+            "type": "boolean"
+          },
+          "to_categorise": {
+            "$ref": "#/components/schemas/WaitingSummaryRead"
+          },
+          "unallocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unallocated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unallocated",
+          "cash",
+          "in_envelopes",
+          "short_total",
+          "show_intro",
+          "has_budget_accounts",
+          "short",
+          "rows",
+          "to_categorise"
+        ],
+        "title": "EnvelopesView",
         "type": "object"
       },
       "ExpensePreview": {
@@ -20859,6 +21067,82 @@
           }
         ],
         "summary": "Entry Share Preview",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/envelope/{category_id}": {
+      "get": {
+        "description": "One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and\nthe other envelopes for the Move sheet.",
+        "operationId": "envelope_view_api_views_envelope__category_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Envelope View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/envelopes": {
+      "get": {
+        "description": "The Envelopes page: Unallocated, the short envelopes (most short first) and the others, biggest first.",
+        "operationId": "envelopes_view_api_views_envelopes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Envelopes View",
         "tags": [
           "views"
         ]

@@ -19,6 +19,7 @@ PAGES = [
     "/api/views/home",
     "/api/views/accounts",
     "/api/views/budget",
+    "/api/views/envelopes",
     "/api/views/categories",
 ]
 # What each page asks today, with one to spare. The session remembers repeated reads (repositories/cache.py), which
@@ -36,6 +37,7 @@ CEILING = {
     # the cards' bills are read.
     "/api/views/accounts": 3,
     "/api/views/budget": 6,  # + the categories
+    "/api/views/envelopes": 7,  # + the fills and moves and what waits for a category
     "/api/views/categories": 4,
 }
 

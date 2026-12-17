@@ -9,7 +9,7 @@ describe("the layout", () => {
   it("has a tab bar with the four pages and the plus button", async () => {
     renderApp("/");
     const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
-    for (const name of ["Home", "Budgets", "Accounts", "Categories"]) {
+    for (const name of ["Home", "Envelopes", "Accounts", "Categories"]) {
       expect(within(tabs).getByRole("link", { name })).toBeInTheDocument();
     }
     // The + asks which kind first (2026-12-13), then opens that kind's page.
@@ -22,7 +22,7 @@ describe("the layout", () => {
   it("has a sidebar with every page for wide screens", async () => {
     renderApp("/");
     const side = await screen.findByRole("navigation", { name: "Sidebar" });
-    for (const name of ["Home", "Budgets", "Accounts", "Categories", "Transactions", "People", "Settings"]) {
+    for (const name of ["Home", "Envelopes", "Accounts", "Categories", "Transactions", "People", "Settings"]) {
       expect(within(side).getByRole("link", { name })).toBeInTheDocument();
     }
   });

@@ -83,6 +83,7 @@ LISTS = {
     ("GET", "/api/views/category-form"),
     ("GET", "/api/views/budget"),
     ("GET", "/api/views/budget-move"),
+    ("GET", "/api/views/envelopes"),
     ("GET", "/api/views/todo"),
     ("GET", "/api/views/to-categorise"),
     ("GET", "/api/views/coming-up"),

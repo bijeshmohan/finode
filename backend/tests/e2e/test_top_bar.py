@@ -30,6 +30,7 @@ def test_a_main_pages_title_fits_in_the_bar(signed_in_page: Page, api: Api, book
     bar = page.get_by_role("banner", name="Top bar")
     for path, title in (
         ("/", re.compile(r"^Good (morning|afternoon|evening), Bijesh$")),
+        ("/envelopes", "Envelopes"),
         ("/budget", "Budgets"),
         ("/accounts", "Accounts"),
         ("/categories", "Categories"),

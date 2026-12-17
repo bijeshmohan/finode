@@ -1,0 +1,35 @@
+"""Classic envelopes in a browser (docs/developer/envelopes.md): filling envelopes, a short envelope covered from
+Unallocated, and an envelope's own page with its register."""
+
+import re
+
+from playwright.sync_api import Page, expect
+
+from ..books import leg
+from .conftest import Api
+
+
+def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    page.goto("/envelopes")
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹5,000")
+    page.get_by_role("button", name="Fill envelopes").click()
+    sheet = page.get_by_role("dialog", name="Fill envelopes")
+    sheet.get_by_label("Fill Groceries").fill("1200")
+    sheet.get_by_role("button", name="Fill envelopes").click()
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹3,800")
+
+    api.post("/transactions/", postings=[leg(books["rent"], "debit", "300"), leg(books["checking"], "credit", "300")])
+    page.reload()
+    expect(page.get_by_text("Short · ₹300 to cover")).to_be_visible()
+    page.get_by_role("button", name="Cover Rent").click()
+    cover = page.get_by_role("dialog", name="Cover Rent")
+    cover.get_by_role("button", name="Move money").click()
+    expect(page.get_by_text("Short · ₹300 to cover")).to_have_count(0)
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹3,500")
+
+    page.locator("main").get_by_role("link", name=re.compile("^Groceries")).click()
+    page.wait_for_url(re.compile(r"/envelopes/[0-9a-f-]{36}$"))
+    expect(page.get_by_test_id("envelope-figure")).to_have_text("₹1,200")
+    expect(page.get_by_text("Filled from Unallocated")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"

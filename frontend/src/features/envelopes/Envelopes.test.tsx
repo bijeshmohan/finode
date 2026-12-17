@@ -1,0 +1,112 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { type Answers, renderApp, SIGNED_IN, figureText } from "../../test/render";
+
+const INR: Answers = { "/api/profile/": [200, { default_currency: "INR" }] };
+const FOOD = "11111111-1111-4111-8111-111111111111";
+const TOYS = "22222222-2222-4222-8222-222222222222";
+
+const row = (over: Record<string, unknown>) => ({
+  category_id: FOOD,
+  name: "Food",
+  icon: "utensils",
+  tint: null,
+  balance: "2758.40",
+  short: false,
+  last_kind: "spend",
+  last_amount: "412.00",
+  last_date: "2026-11-02",
+  percent: 55,
+  ...over,
+});
+
+const VIEW = {
+  unallocated: "106007.81",
+  cash: "134912.33",
+  in_envelopes: "28904.52",
+  short_total: "2403.00",
+  show_intro: false,
+  has_budget_accounts: true,
+  short: [row({ category_id: TOYS, name: "Toys", icon: "puzzle", balance: "-2403.00", short: true, percent: null })],
+  rows: [row({})],
+  to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
+};
+
+async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string) {
+  await waitFor(() => {
+    expect(fetch.mock.calls.some(([r]) => new URL(r.url).pathname === path && r.method === "POST")).toBe(true);
+  });
+  const call = fetch.mock.calls.find(([r]) => new URL(r.url).pathname === path && r.method === "POST");
+  if (!call) throw new Error("nothing sent");
+  return (await call[0].clone().json()) as Record<string, unknown>;
+}
+
+describe("the Envelopes page", () => {
+  it("shows Unallocated, the short envelopes and the rest", async () => {
+    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, VIEW] });
+    expect(await screen.findByText(figureText("₹1,06,007.81"))).toBeInTheDocument();
+    expect(screen.getByText("Short · ₹2,403 to cover")).toBeInTheDocument();
+    expect(screen.getByText("−₹2,403")).toBeInTheDocument();
+    expect(screen.getByText("Spent ₹412 · 2 Nov")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Food/ })).toHaveAttribute("href", `/envelopes/${FOOD}`);
+  });
+
+  it("covers a short envelope from Unallocated", async () => {
+    const { fetch } = renderApp("/envelopes", {
+      ...SIGNED_IN,
+      ...INR,
+      "/api/views/envelopes": [200, VIEW],
+      "/api/envelopes/moves": [
+        201,
+        { id: "m", date: "2026-11-02", from_category_id: null, to_category_id: TOYS, amount: "2403.00" },
+      ],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Cover Toys" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Move money" }));
+    expect(await sent(fetch, "/api/envelopes/moves")).toEqual({
+      from_category_id: null,
+      to_category_id: TOYS,
+      amount: "2403.00",
+      allow_short: false,
+    });
+  });
+});
+
+describe("one envelope's page", () => {
+  it("shows its balance and register with what was left after each line", async () => {
+    renderApp(`/envelopes/${FOOD}`, {
+      ...SIGNED_IN,
+      ...INR,
+      [`/api/views/envelope/${FOOD}`]: [
+        200,
+        {
+          envelope: row({}),
+          filled_this_month: "5000.00",
+          spent_this_month: "1741.60",
+          moved_out_this_month: "500.00",
+          closed: false,
+          others: [],
+          lines: [
+            {
+              date: "2026-11-02",
+              kind: "spend",
+              amount: "-412.00",
+              balance: "2758.40",
+              payee: "Swiggy",
+              transaction_id: "t1",
+            },
+            { date: "2026-11-01", kind: "fill", amount: "5000.00", balance: "5000.00", move_id: "m1" },
+          ],
+        },
+      ],
+    });
+    expect(await screen.findByText(figureText("₹2,758.40"))).toBeInTheDocument();
+    expect(screen.getByText("Filled ₹5,000 this month · spent ₹1,741.60 · moved out ₹500")).toBeInTheDocument();
+    expect(screen.getByText("Swiggy")).toBeInTheDocument();
+    expect(screen.getByText("₹2,758.40 left")).toBeInTheDocument();
+    expect(screen.getByText("Filled from Unallocated")).toBeInTheDocument();
+  });
+});
