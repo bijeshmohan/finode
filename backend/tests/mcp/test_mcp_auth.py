@@ -79,6 +79,8 @@ async def test_a_read_only_token_can_see_but_not_use_write_tools(session, root_a
             "assign_to_category",
             "move_budget_money",
             "copy_budget_from_previous_month",
+            "fill_envelope",
+            "move_envelope_money",
         }
         assert writers <= names, "listed so the assistant can explain, but they only refuse"
         calls = {
@@ -95,6 +97,8 @@ async def test_a_read_only_token_can_see_but_not_use_write_tools(session, root_a
             "assign_to_category": {"category": "Food", "amount": "1"},
             "move_budget_money": {"from_category": "Food", "to_category": "Rent", "amount": "1"},
             "copy_budget_from_previous_month": {},
+            "fill_envelope": {"envelope": "Food", "amount": "1"},
+            "move_envelope_money": {"from_envelope": "Food", "amount": "1"},
         }
         assert set(calls) == writers
         for tool, arguments in calls.items():

@@ -679,3 +679,27 @@ async def test_search_counts_totals_and_pages(session, books, secret):
         assert (await call(c, "search_transactions", kind="income"))["count"] == 1
         bank = await call(c, "search_transactions", account="HDFC")
         assert bank["account_net_change"] == "10753.00"  # with the opening balance
+
+
+@pytest.mark.anyio
+async def test_assistants_can_fill_and_move_envelopes(session, root_accounts, client):
+    post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
+    post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]})
+    post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
+    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
+        start = payload(await c.call_tool("get_envelopes", {}))
+        assert start["unallocated"] == "1000.00" and {e["envelope"] for e in start["envelopes"]} == {"Food", "Rent"}
+        filled = payload(await c.call_tool("fill_envelope", {"envelope": "Food", "amount": "300"}))
+        assert filled["balance"] == "300.00" and filled["unallocated"] == "700.00"
+        moved = payload(
+            await c.call_tool("move_envelope_money", {"from_envelope": "Food", "to_envelope": "Rent", "amount": "120"})
+        )
+        assert {e["envelope"]: e["balance"] for e in moved["envelopes"]} == {"Food": "180.00", "Rent": "120.00"}
+        with pytest.raises(ToolFailed, match="holds only 180.00"):
+            payload(await c.call_tool("move_envelope_money", {"from_envelope": "Food", "amount": "500"}))
+        short = payload(
+            await c.call_tool("move_envelope_money", {"from_envelope": "Food", "amount": "500", "allow_short": True})
+        )
+        assert short["unallocated"] == "1200.00" and short["envelopes"][0]["short"]
+        register = payload(await c.call_tool("get_envelope", {"envelope": "Food"}))
+        assert [l["kind"] for l in register["lines"]] == ["take_back", "move_out", "fill"]

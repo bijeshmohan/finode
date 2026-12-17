@@ -158,6 +158,16 @@ class BackupAllocation(BaseModel):
     amount: Decimal
 
 
+class BackupEnvelopeMove(BaseModel):
+    """A fill or move of envelopes (since 2026-12-17): an empty side is Unallocated."""
+
+    date: Day
+    from_category_id: UUID | None = None
+    to_category_id: UUID | None = None
+    amount: Decimal
+    note: str | None = None
+
+
 class BackupContact(BaseModel):
     id: UUID
     name: str
@@ -245,6 +255,7 @@ class BackupFile(BaseModel):
     transactions: list[BackupTransaction] = []
     recurring: list[BackupRecurring] = []
     allocations: list[BackupAllocation] = []
+    envelope_moves: list[BackupEnvelopeMove] = []
 
 
 class RestoreSummary(BaseModel):
@@ -258,6 +269,7 @@ class RestoreSummary(BaseModel):
     transactions: int = 0
     recurring: int = 0
     allocations: int = 0
+    envelope_moves: int = 0
     tags: int = 0
     date_from: Date | None = None
     date_to: Date | None = None

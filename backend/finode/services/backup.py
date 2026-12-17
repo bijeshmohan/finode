@@ -29,11 +29,13 @@ from ..models.contact import (
     ExpenseShare,
     SharedExpense,
 )
+from ..models.envelope import EnvelopeMove
 from ..models.recurring import RecurringTransaction
 from ..models.transaction import PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
 from ..repositories.budget import BudgetRepository
 from ..repositories.contact import ContactRepository
+from ..repositories.envelope import EnvelopeRepository
 from ..repositories.obligation import ObligationRepository
 from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
@@ -48,6 +50,7 @@ from ..schemas.backup import (
     BackupCategory,
     BackupContact,
     BackupContribution,
+    BackupEnvelopeMove,
     BackupFile,
     BackupObligation,
     BackupPartyTransaction,
@@ -92,6 +95,7 @@ class BackupService:
         self.rr = rr
         self.br = br
         self.cr = CategoryRepository(tr.db, tr.uid)
+        self.er = EnvelopeRepository(tr.db, tr.uid)
         self.contacts = ContactRepository(tr.db, tr.uid)
         self.obligations = ObligationRepository(tr.db, tr.uid)
         self.expenses = SharedExpenseRepository(tr.db, tr.uid)
@@ -225,6 +229,16 @@ class BackupService:
                 BackupAllocation(month=row.month, category_id=row.category_id, amount=row.amount)
                 for row in self.br.list()
             ],
+            envelope_moves=[
+                BackupEnvelopeMove(
+                    date=m.date,
+                    from_category_id=m.from_category_id,
+                    to_category_id=m.to_category_id,
+                    amount=m.amount,
+                    note=m.note,
+                )
+                for m in self.er.list()
+            ],
         )
         return file.model_dump(mode="json")
 
@@ -322,6 +336,7 @@ class BackupService:
             and not self.tr.account_ids_with_postings()
             and not self.rr.list()
             and not self.br.list()
+            and not self.er.list()
         )
 
     def restore(self, raw: dict, dry_run: bool = False) -> RestoreSummary:
@@ -369,6 +384,7 @@ class BackupService:
         summary.transactions = len(file.transactions)
         summary.recurring = len(file.recurring)
         summary.allocations = len(self._spending_plan(file))
+        summary.envelope_moves = len(file.envelope_moves)
         summary.tags = len({n for t in file.transactions for n in t.tags})
         if file.transactions:
             summary.date_from = min(t.date for t in file.transactions)
@@ -541,6 +557,15 @@ class BackupService:
                 errors.append(
                     f"a recurring transaction ({r.payee or r.id}) has neither from, to and amount nor postings."
                 )
+        spending = {c.id for c in file.categories if c.kind == "spending" and not c.system_key}
+        for move in file.envelope_moves:
+            sides = [i for i in (move.from_category_id, move.to_category_id) if i is not None]
+            if not sides or move.from_category_id == move.to_category_id or move.amount <= 0:
+                errors.append("an envelope move has no envelope, the same one on both sides or no amount.")
+                break
+            if any(i not in spending for i in sides):
+                errors.append("an envelope move refers to an envelope that is not in the file.")
+                break
         for row in file.allocations:
             # (plan rows of a fund or an income account, from when the Plan had Build and Earn, are read and dropped)
             if row.category_id not in category_ids and row.category_id not in accounts:
@@ -979,6 +1004,17 @@ class BackupService:
             # (a later row for the same month and category wins, as when they were assigned one after the other)
             plan = {(row.month, cats[row.category_id]): row.amount for row in self._spending_plan(file)}
             self.br.add_many((month, category_id, amount) for (month, category_id), amount in plan.items())
+            for move in file.envelope_moves:
+                self.er.add(
+                    EnvelopeMove(
+                        user_id=self.er.uid,
+                        date=move.date,
+                        from_category_id=cats[move.from_category_id] if move.from_category_id else None,
+                        to_category_id=cats[move.to_category_id] if move.to_category_id else None,
+                        amount=move.amount,
+                        note=move.note,
+                    )
+                )
             self._apply_party(file, contact_ids, made, ids, cats)
             # A file made before the four types: its investments and loans, own groups and accounts outside the budget
             # become today's books by the same conversion a person's books went through (deciding what it cannot ask).

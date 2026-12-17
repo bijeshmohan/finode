@@ -209,6 +209,20 @@ ledger's own, line by line, for scripts and tools.
 | `POST` | `/budget/move` | Move assigned money from one category to another (at most what is available); Ready to assign does not change. |
 | `POST` | `/budget/copy` | Assign a month what each category got the month before, where nothing is assigned yet (nothing is overwritten). |
 
+## Envelopes
+
+Classic envelopes ([envelopes.md](envelopes.md)): each spending category is an envelope, an account outside the ledger whose balance carries forward; Unallocated is what the budget's accounts hold beyond what is in the envelopes. Until the apps move to envelopes, each month's assigned amount on `/budget/` also counts as a fill on the 1st of its month.
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/envelopes/` | Every envelope with its `balance` (short ones first, `short` when below zero), its last fill and last fill or spend, and `unallocated`, `in_envelopes`, `cash`, `short_total`; counted to today or to `as_of`. |
+| `GET` | `/envelopes/{category_id}` | One envelope and its register, newest first: fills, moves, take-backs, spends and refunds, each with `balance` after it. |
+| `GET` | `/envelopes/moves` | Every fill and move, oldest first. |
+| `POST` | `/envelopes/moves` | Fill an envelope (no `from_category_id`: from Unallocated), move between two, or take back to Unallocated (no `to_category_id`), on `date` (today by default). Taking more than an envelope holds is refused unless `allow_short`. |
+| `POST` | `/envelopes/fill` | Fill several envelopes from Unallocated at once (`fills`: envelope id to amount); one fill each. |
+| `PATCH` | `/envelopes/moves/{move_id}` | Change a fill's or move's `date`, `amount` or `note`. |
+| `DELETE` | `/envelopes/moves/{move_id}` | Delete a fill or move for good: the money goes back where it came from. |
+
 ## Reports
 
 | Method | Path | What it does |

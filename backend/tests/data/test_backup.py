@@ -177,6 +177,20 @@ def rich(client, root_accounts):
     assert shared_income.status_code == 201, shared_income.text
     client.put(f"/api/budget/categories/{groceries['id']}", json={"month": "2026-09-01", "amount": "3000"})
     client.put(f"/api/budget/categories/{emi['id']}", json={"month": "2026-09-01", "amount": "15000"})
+    client.post(
+        "/api/envelopes/moves",
+        json={
+            "date": "2026-09-02",
+            "from_category_id": emi["id"],
+            "to_category_id": groceries["id"],
+            "amount": "500",
+            "allow_short": True,
+        },
+    )
+    client.post(
+        "/api/envelopes/moves",
+        json={"date": "2026-09-03", "to_category_id": groceries["id"], "amount": "250", "note": "payday"},
+    )
     return {"bank": bank, "groceries": groceries}
 
 
@@ -258,6 +272,10 @@ def canonical(doc: dict) -> dict:
             for r in doc["recurring"]
         ),
         "allocations": sorted((a["month"], paths[a["category_id"]], a["amount"]) for a in doc["allocations"]),
+        "envelope_moves": sorted(
+            (m["date"], paths.get(m["from_category_id"]), paths.get(m["to_category_id"]), m["amount"], m["note"])
+            for m in doc["envelope_moves"]
+        ),
         "obligations": sorted(
             (o["amount"], o["source_type"], o["direction"], entries[o["transaction"]]) for o in doc["obligations"]
         ),
@@ -313,7 +331,7 @@ def test_the_backup_has_everything(client, rich):
     assert not any("on_budget" in a or "new_accounts_in_budget" in a for a in doc["accounts"]), "no budget flag"
     assert len(doc["recurring"]) == 2 and any(r["postings"] for r in doc["recurring"])
     assert any(t["recurring_id"] for t in doc["transactions"]), "recorded occurrences keep their rule"
-    assert len(doc["allocations"]) == 2
+    assert len(doc["allocations"]) == 2 and len(doc["envelope_moves"]) == 2
     assert set(doc) == {
         "format",
         "version",
@@ -329,6 +347,7 @@ def test_the_backup_has_everything(client, rich):
         "transactions",
         "recurring",
         "allocations",
+        "envelope_moves",
     }, "no tokens or connected apps"
     assert not any("commodity" in a for a in doc["accounts"]) and not any(
         "value" in p for t in doc["transactions"] for p in t["postings"]

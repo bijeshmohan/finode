@@ -67,7 +67,12 @@ describes what is built today and is updated step by step.
 
 ## Build order
 
-1. This page and AGENTS.md (docs only).
-2. Server: `envelope_moves`, migration, `EnvelopeService` (balances, register, Unallocated), API, assistants, backup,
-   isolation, query-count ceilings, tests.
-3. Web, iOS and Android screens as in the mock-ups.
+1. This page and AGENTS.md (docs only). Done (PR 128).
+2. **Built (2026-12-17):** `envelope_moves` (migration `f7a9c1e3b5d8`), `EnvelopeService` (`services/envelope.py`),
+   `/api/envelopes`, the assistant tools `get_envelopes`, `get_envelope`, `fill_envelope`, `move_envelope_money`
+   (the old budget tools stay until step 3), backup (`envelope_moves`), category merge and delete. Until the apps move,
+   each `budget_allocations` row counts as a fill (negative: a take-back) on the 1st of its month, so the Budgets page
+   and the envelopes agree on what was put in; step 3 turns those rows into stored fills and drops the table.
+   Still to do on the server with step 3: the views, the migration of the plan, removing `/api/budget` months.
+3. Web, iOS and Android screens as in the mock-ups, with the views (`/api/views/envelopes`, `/api/views/envelope/…`),
+   the migration of the plan into fills and the removal of the monthly budget (`/api/budget` months, its tools).

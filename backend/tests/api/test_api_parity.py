@@ -254,6 +254,22 @@ def test_move_and_copy_budget_money(client, books):
     assert float(line(client.get("/api/budget/", params={"month": next_month}).json(), "Food")["assigned"]) == 70
 
 
+def test_fill_move_and_read_envelopes(client, books):
+    food, rent = books["food"]["id"], books["rent"]["id"]
+    filled = client.post("/api/envelopes/fill", json={"fills": {food: "100", rent: "50"}})
+    assert filled.status_code == 201, filled.text
+    moved = client.post("/api/envelopes/moves", json={"from_category_id": food, "to_category_id": rent, "amount": "30"})
+    assert moved.status_code == 201, moved.text
+    data = client.get("/api/envelopes/").json()
+    balances = {e["name"]: e["balance"] for e in data["envelopes"]}
+    assert balances["Food"] == "70.00" and balances["Rent"] == "80.00"
+    register = client.get(f"/api/envelopes/{food}").json()["lines"]
+    assert [l["kind"] for l in register] == ["move_out", "fill"]
+    assert len(client.get("/api/envelopes/moves").json()) == 3
+    assert client.patch(f"/api/envelopes/moves/{moved.json()['id']}", json={"amount": "10"}).status_code == 200
+    assert client.delete(f"/api/envelopes/moves/{moved.json()['id']}").status_code == 204
+
+
 def test_net_worth(client, books):
     found = client.get("/api/reports/net-worth").json()
     assert found["net_worth"] == "5000.00" and found["lines"][0]["name"] == "Cash"

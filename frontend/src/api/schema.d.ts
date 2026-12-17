@@ -1276,6 +1276,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/envelopes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Envelopes
+         * @description Every envelope with what is in it (short ones first), and Unallocated: counted to today, or to `as_of`.
+         */
+        get: operations["list_envelopes_api_envelopes__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/envelopes/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill Many
+         * @description Fill several envelopes from Unallocated at once: one fill per envelope with an amount.
+         */
+        post: operations["fill_many_api_envelopes_fill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/envelopes/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Moves
+         * @description Every fill and move, oldest first.
+         */
+        get: operations["list_moves_api_envelopes_moves_get"];
+        put?: never;
+        /**
+         * Create Move
+         * @description Fill an envelope (no `from_category_id`: from Unallocated), move money between two, or take it back to
+         *     Unallocated (no `to_category_id`). Taking out more than an envelope holds needs `allow_short`.
+         */
+        post: operations["create_move_api_envelopes_moves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/envelopes/moves/{move_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Move
+         * @description Delete a fill or move for good: the money goes back where it came from.
+         */
+        delete: operations["delete_move_api_envelopes_moves__move_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Move
+         * @description Change a fill's or move's day, amount or note.
+         */
+        patch: operations["update_move_api_envelopes_moves__move_id__patch"];
+        trace?: never;
+    };
+    "/api/envelopes/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Envelope
+         * @description One envelope and its register, newest first, with what was in it after each line.
+         */
+        get: operations["get_envelope_api_envelopes__category_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/erase": {
         parameters: {
             query?: never;
@@ -4439,6 +4548,183 @@ export interface components {
              */
             transaction_id: string;
         };
+        /** EnvelopeDetailRead */
+        EnvelopeDetailRead: {
+            /** Currency */
+            currency: string;
+            envelope: components["schemas"]["EnvelopeRead"];
+            /** Lines */
+            lines: components["schemas"]["EnvelopeLine"][];
+        };
+        /**
+         * EnvelopeFillMany
+         * @description Fill several envelopes at once from Unallocated (the Fill envelopes sheet): one move per envelope.
+         */
+        EnvelopeFillMany: {
+            /** Date */
+            date?: string | null;
+            /** Fills */
+            fills: {
+                [key: string]: number | string;
+            };
+        };
+        /**
+         * EnvelopeLast
+         * @description The last thing that happened in an envelope, for its row: a fill or a spend, and when.
+         */
+        EnvelopeLast: {
+            /** Amount */
+            amount: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fill" | "spend";
+        };
+        /**
+         * EnvelopeLine
+         * @description A line of an envelope's register, with what was in the envelope after it.
+         */
+        EnvelopeLine: {
+            /** Amount */
+            amount: string;
+            /** Balance */
+            balance: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fill" | "take_back" | "move_in" | "move_out" | "spend" | "refund";
+            /** Move Id */
+            move_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Other Category Id */
+            other_category_id?: string | null;
+            /** Other Name */
+            other_name?: string | null;
+            /** Payee */
+            payee?: string | null;
+            /** Transaction Id */
+            transaction_id?: string | null;
+        };
+        /**
+         * EnvelopeMoveCreate
+         * @description Put money in an envelope (from empty: Unallocated), move it between two, or take it back (to empty).
+         */
+        EnvelopeMoveCreate: {
+            /**
+             * Allow Short
+             * @default false
+             */
+            allow_short: boolean;
+            /** Amount */
+            amount: number | string;
+            /** Date */
+            date?: string | null;
+            /** From Category Id */
+            from_category_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /** To Category Id */
+            to_category_id?: string | null;
+        };
+        /** EnvelopeMoveRead */
+        EnvelopeMoveRead: {
+            /** Amount */
+            amount: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** From Category Id */
+            from_category_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note?: string | null;
+            /** To Category Id */
+            to_category_id: string | null;
+        };
+        /** EnvelopeMoveUpdate */
+        EnvelopeMoveUpdate: {
+            /**
+             * Allow Short
+             * @default false
+             */
+            allow_short: boolean;
+            /** Amount */
+            amount?: number | string | null;
+            /** Date */
+            date?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * EnvelopeRead
+         * @description An envelope: a spending category seen as an account outside the ledger.
+         */
+        EnvelopeRead: {
+            /** Balance */
+            balance: string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Closed
+             * @default false
+             */
+            closed: boolean;
+            /** Icon */
+            icon: string;
+            last?: components["schemas"]["EnvelopeLast"] | null;
+            /** Last Fill */
+            last_fill?: string | null;
+            /** Name */
+            name: string;
+            /** Short */
+            short: boolean;
+            /** Tint */
+            tint?: string | null;
+        };
+        /** EnvelopesRead */
+        EnvelopesRead: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Cash */
+            cash: string;
+            /** Currency */
+            currency: string;
+            /** Envelopes */
+            envelopes: components["schemas"]["EnvelopeRead"][];
+            /** In Envelopes */
+            in_envelopes: string;
+            /** Short Total */
+            short_total: string;
+            /** Started */
+            started?: string | null;
+            /** Unallocated */
+            unallocated: string;
+        };
         /** ExpensePreview */
         ExpensePreview: {
             /** Category Id */
@@ -6156,6 +6442,11 @@ export interface components {
             date_from?: string | null;
             /** Date To */
             date_to?: string | null;
+            /**
+             * Envelope Moves
+             * @default 0
+             */
+            envelope_moves: number;
             /** Errors */
             errors?: string[];
             /**
@@ -9559,6 +9850,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntrySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_envelopes_api_envelopes__get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fill_many_api_envelopes_fill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeFillMany"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMoveRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_moves_api_envelopes_moves_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMoveRead"][];
+                };
+            };
+        };
+    };
+    create_move_api_envelopes_moves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeMoveCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMoveRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_move_api_envelopes_moves__move_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_move_api_envelopes_moves__move_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeMoveUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMoveRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_envelope_api_envelopes__category_id__get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDetailRead"];
                 };
             };
             /** @description Validation Error */

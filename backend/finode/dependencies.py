@@ -10,6 +10,7 @@ from .config import settings
 from .repositories import (
     AccountRepository,
     BudgetRepository,
+    EnvelopeRepository,
     ProfileRepository,
     RecurringRepository,
     TransactionRepository,
@@ -37,6 +38,7 @@ from .services.contact_link import LinkService
 from .services.contact_proposal import ProposalService
 from .services.contact_summary import ContactSummaryService
 from .services.entry import EntryService
+from .services.envelope import EnvelopeService
 from .services.erase import EraseService
 from .services.expense_sharing import ExpenseSharingService
 from .services.income_sharing import IncomeSharingService
@@ -251,6 +253,15 @@ def get_budget_service(
     return BudgetService(accounts, tr, BudgetRepository(db, user.id))
 
 
+def get_envelope_service(
+    accounts: AccountService = Depends(get_account_service),
+    tr: TransactionRepository = Depends(get_transaction_repository),
+    db: Session = Depends(get_db_session),
+    user: CurrentUser = Depends(require_authenticated_user),
+) -> EnvelopeService:
+    return EnvelopeService(accounts, tr, BudgetRepository(db, user.id), EnvelopeRepository(db, user.id))
+
+
 def get_coming_up_service(
     accounts: AccountService = Depends(get_account_service),
     transactions: TransactionService = Depends(get_transaction_service),
@@ -325,6 +336,7 @@ Profiles = Annotated[ProfileService, Depends(get_profile_service)]
 Recurring = Annotated[RecurringService, Depends(get_recurring_service)]
 Reports = Annotated[ReportService, Depends(get_report_service)]
 Budget = Annotated[BudgetService, Depends(get_budget_service)]
+Envelopes = Annotated[EnvelopeService, Depends(get_envelope_service)]
 ComingUp = Annotated[ComingUpService, Depends(get_coming_up_service)]
 Todo = Annotated[TodoService, Depends(get_todo_service)]
 ApiTokens = Annotated[ApiTokenService, Depends(get_api_token_service)]
