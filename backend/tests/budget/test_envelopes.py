@@ -217,3 +217,24 @@ def test_backup_round_trip_keeps_the_moves(client, books):
             "note": "payday",
         }
     ]
+
+
+def test_the_envelopes_page_and_an_envelopes_page(client, books):
+    view = client.get("/api/views/envelopes").json()
+    assert view["show_intro"] and view["has_budget_accounts"] and view["unallocated"] == "1000.00"
+    fill(client, books["food"], "300")
+    move(client, books["bank"], books["food"], "120")
+    move(client, books["bank"], books["rent"], "40")
+    view = client.get("/api/views/envelopes").json()
+    assert not view["show_intro"]
+    assert [r["name"] for r in view["short"]] == ["Rent"] and view["short"][0]["percent"] is None
+    food = view["rows"][0]
+    assert (food["name"], food["balance"], food["percent"], food["last_kind"]) == ("Food", "180.00", 60, "spend")
+    page = client.get(f"/api/views/envelope/{books['food']['id']}").json()
+    assert (page["filled_this_month"], page["spent_this_month"], page["moved_out_this_month"]) == (
+        "300.00",
+        "120.00",
+        "0.00",
+    )
+    assert [o["name"] for o in page["others"]] == ["Rent"] and len(page["lines"]) == 2
+    assert client.get(f"/api/views/envelope/{books['salary']['id']}").status_code == 400

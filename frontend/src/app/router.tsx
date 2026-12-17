@@ -10,6 +10,8 @@ import { AccountForm } from "../features/accounts/AccountForm";
 import { AccountPage } from "../features/accounts/AccountPage";
 import { AccountsPage } from "../features/accounts/AccountsPage";
 import { BudgetPage } from "../features/budget/BudgetPage";
+import { EnvelopePage } from "../features/envelopes/EnvelopePage";
+import { EnvelopesPage } from "../features/envelopes/EnvelopesPage";
 import { ComingUpPage } from "../features/budget/ComingUpPage";
 import { MovePage } from "../features/budget/MovePage";
 import { CategoriesPage } from "../features/categories/CategoriesPage";
@@ -92,6 +94,9 @@ export const routes: RouteObject[] = [
               { path: "/accounts", element: <AccountsPage />, handle: { title: "Accounts" } },
               { path: "/accounts/new", element: <AccountForm />, handle: { title: "Add account" } },
               { path: "/accounts/:accountId/edit", element: <AccountForm />, handle: { title: "Edit account" } },
+              { path: "/envelopes", element: <EnvelopesPage />, handle: { title: "Envelopes" } },
+              { path: "/envelopes/:categoryId", element: <EnvelopePage />, handle: { title: "Envelope" } },
+              // The monthly Budgets page, until the monthly budget is retired (step 4 of docs/developer/envelopes.md).
               { path: "/budget", element: <BudgetPage />, handle: { title: "Budgets" } },
               { path: "/budget/move", element: <MovePage />, handle: { title: "Move money" } },
               { path: "/budget/coming-up", element: <ComingUpPage />, handle: { title: "Coming up" } },

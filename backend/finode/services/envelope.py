@@ -255,6 +255,9 @@ class EnvelopeService:
             lines=[line for _, _, line in reversed(events)],
         )
 
+    def has_budget_accounts(self) -> bool:
+        return any(budgeted(a) for a in self.accounts.ar.list())
+
     def started(self) -> bool:
         return bool(self.er.list()) or bool(self.br.list())
 

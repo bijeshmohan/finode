@@ -2642,6 +2642,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/views/envelope/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Envelope View
+         * @description One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and
+         *     the other envelopes for the Move sheet.
+         */
+        get: operations["envelope_view_api_views_envelope__category_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/envelopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Envelopes View
+         * @description The Envelopes page: Unallocated, the short envelopes (most short first) and the others, biggest first.
+         */
+        get: operations["envelopes_view_api_views_envelopes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/views/home": {
         parameters: {
             query?: never;
@@ -4703,6 +4744,55 @@ export interface components {
             /** Tint */
             tint?: string | null;
         };
+        /**
+         * EnvelopeRowRead
+         * @description One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second
+         *     line, and how far its bar runs (what is left of the last fill).
+         */
+        EnvelopeRowRead: {
+            /** Balance */
+            balance: string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Icon */
+            icon: string;
+            /** Last Amount */
+            last_amount?: string | null;
+            /** Last Date */
+            last_date?: string | null;
+            /** Last Kind */
+            last_kind?: string | null;
+            /** Name */
+            name: string;
+            /** Percent */
+            percent?: number | null;
+            /** Short */
+            short: boolean;
+            /** Tint */
+            tint?: string | null;
+        };
+        /**
+         * EnvelopeView
+         * @description One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first).
+         */
+        EnvelopeView: {
+            /** Closed */
+            closed: boolean;
+            envelope: components["schemas"]["EnvelopeRowRead"];
+            /** Filled This Month */
+            filled_this_month: string;
+            /** Lines */
+            lines: components["schemas"]["EnvelopeLine"][];
+            /** Moved Out This Month */
+            moved_out_this_month: string;
+            /** Others */
+            others: components["schemas"]["EnvelopeRowRead"][];
+            /** Spent This Month */
+            spent_this_month: string;
+        };
         /** EnvelopesRead */
         EnvelopesRead: {
             /**
@@ -4722,6 +4812,29 @@ export interface components {
             short_total: string;
             /** Started */
             started?: string | null;
+            /** Unallocated */
+            unallocated: string;
+        };
+        /**
+         * EnvelopesView
+         * @description The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others.
+         */
+        EnvelopesView: {
+            /** Cash */
+            cash: string;
+            /** Has Budget Accounts */
+            has_budget_accounts: boolean;
+            /** In Envelopes */
+            in_envelopes: string;
+            /** Rows */
+            rows: components["schemas"]["EnvelopeRowRead"][];
+            /** Short */
+            short: components["schemas"]["EnvelopeRowRead"][];
+            /** Short Total */
+            short_total: string;
+            /** Show Intro */
+            show_intro: boolean;
+            to_categorise: components["schemas"]["WaitingSummaryRead"];
             /** Unallocated */
             unallocated: string;
         };
@@ -12370,6 +12483,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    envelope_view_api_views_envelope__category_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    envelopes_view_api_views_envelopes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopesView"];
                 };
             };
         };
