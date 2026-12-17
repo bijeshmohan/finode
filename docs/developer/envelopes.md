@@ -9,9 +9,12 @@ describes what is built today and is updated step by step.
 - **An envelope is an account outside the ledger.** It holds part of the money that really sits in the budget's
   accounts (Cash, Credit and a person's Inside accounts). It has a **balance**, a page with a **register** (every line
   with the balance after it) and dated **fills and moves**. The books never post to it: nothing in `postings` changes.
-- **Every spending category is an envelope**, one to one. A category still says what a spend was for; spending in it
-  comes out of its envelope. Earning categories are not envelopes: income raises the money in the budget's accounts and
-  so lands in **Unallocated**.
+- **Envelopes replace spending categories** (the owner's choice, 2026-12-17): you spend from an envelope. Every app,
+  form, list, assistant tool and message says "envelope" where it said a spending category; the Add screen's later
+  filing, the "to categorise" card and Edit pick an envelope. The Categories screen keeps only **income labels**
+  (earning categories), which are not envelopes: income raises the money in the budget's accounts and so lands in
+  **Unallocated**. Under the hood an envelope is still a `budget_categories` row of kind spending (its id, icon,
+  colour and every posting's `category_id` stay), so no entry is rewritten; only the words and screens change.
 - **Unallocated** = the budget accounts' balance (as `cash` today: Cash minus what is owed on Credit, people's Inside
   accounts included) minus the sum of every envelope's balance. It is the money not in any envelope yet. It can go
   below zero (more put into envelopes than there is); the page then says "Over-allocated by X".
@@ -31,7 +34,7 @@ describes what is built today and is updated step by step.
   negative until covered** (a move into it); it does not take from Unallocated on the 1st. Card spending is treated the
   same as cash (the owner's simpler choice; YNAB's card rule is not copied).
 - A fill or move dated ahead counts from its date, like an entry dated ahead (Coming up lists both).
-- **Uncategorised spending** is in no envelope: it lowers Unallocated until it is filed from the "to categorise" card,
+- **Spending not yet put in an envelope** (Uncategorised) is in none: it lowers Unallocated until it is filed from the "to categorise" card,
   when it moves to its envelope.
 - Moving out more than an envelope holds is allowed only when the person confirms (it makes the envelope short).
 
