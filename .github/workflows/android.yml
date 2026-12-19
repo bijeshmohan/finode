@@ -27,7 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       # The runner has the Android SDK; AGP fetches any missing platform itself.
       - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
         env:
