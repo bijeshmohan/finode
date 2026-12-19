@@ -1,5 +1,7 @@
 # Classic envelopes (agreed 2026-12-17, being built)
 
+> **Next (agreed 2026-12-19):** envelopes become their own table, apart from categories, and each entry that leaves the budget is split across envelopes by amount; categories become accounts. See [categories-and-envelopes.md](categories-and-envelopes.md). What follows is how envelopes work until then.
+
 The owner anchored the budget on classic envelope budgeting (2026-12-16) and approved the look on 2026-12-17
 (mock-ups: project files `envelopes/`). This page is the model the build follows; [reference/budget.md](reference/budget.md)
 describes what is built today and is updated step by step.
