@@ -259,6 +259,22 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         post("/api/budget/copy", BudgetCopy("$month-01"), BudgetCopy.serializer(), JsonElement.serializer())
     }
 
+    /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
+    suspend fun envelopes(): EnvelopesView = get("/api/views/envelopes", EnvelopesView.serializer())
+
+    suspend fun envelope(categoryId: String): EnvelopeView = get("/api/views/envelope/$categoryId", EnvelopeView.serializer())
+
+    /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
+     * unless [EnvelopeMoveBody.allowShort]. */
+    suspend fun moveEnvelopeMoney(body: EnvelopeMoveBody) {
+        post("/api/envelopes/moves", body, EnvelopeMoveBody.serializer(), JsonElement.serializer())
+    }
+
+    /** Fills several envelopes at once from Unallocated. */
+    suspend fun fillEnvelopes(fills: Map<String, String>) {
+        post("/api/envelopes/fill", EnvelopeFillBody(fills), EnvelopeFillBody.serializer(), JsonElement.serializer())
+    }
+
     suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
 
     /** The entries saved without a category, for the Categorise sheet (2026-12-13). */

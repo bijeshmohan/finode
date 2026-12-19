@@ -67,7 +67,8 @@ stays at `/budget` (no tab) until the monthly budget is retired.
 
 On iOS (`UI/Envelopes.swift`) the same pages in the Envelopes tab, with the bell (Coming up) in the bar; Fill, Move
 and Cover are form sheets (From and To pickers, an amount), the register sits in day cards. The old Budgets screen has
-no way in there any more.
+no way in there any more. Android (`ui/Envelopes.kt`) draws the same, the envelopes as M3 Expressive split lists, the
+sheets as bottom sheets.
 
 ## Budgets (`/budget`, `features/budget`)
 

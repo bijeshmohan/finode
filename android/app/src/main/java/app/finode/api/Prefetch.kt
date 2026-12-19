@@ -30,12 +30,13 @@ object Prefetch {
         val form = async { quietly { api.entryForm() } }
         val home = async { quietly { api.home() } }
         val list = async { quietly { api.transactions() } }
-        val budget = async { quietly { api.budget() } }
+        val budget = async { quietly { api.envelopes() } }
         val accounts = async { quietly { api.accounts() } }
         val spending = async { quietly { api.categories("expense") } }
         val earning = async { quietly { api.categories("income") } }
         val people = async { quietly { api.people() } }
-        listOf(form, home, budget).forEach { it.await() }
+        listOf(form, home).forEach { it.await() }
+        val envelopeIds = budget.await()?.let { it.short + it.rows }.orEmpty().map { it.categoryId }
         val recent = list.await()
         val accountIds = accounts.await()?.kinds.orEmpty().flatMap { kind -> kind.cards.map { it.id } }
         val categoryIds = (spending.await()?.rows.orEmpty() + earning.await()?.rows.orEmpty()).map { it.id }
@@ -50,6 +51,7 @@ object Prefetch {
             accountIds.forEach { id -> reads += { quietly { api.account(id) } } }
             categoryIds.forEach { id -> reads += { quietly { api.category(id) } } }
             personIds.forEach { id -> reads += { quietly { api.person(id) } } }
+            envelopeIds.forEach { id -> reads += { quietly { api.envelope(id) } } }
             reads += { quietly { api.todo() } }
             reads += { quietly { api.comingUp() } }
             reads += { quietly { api.recurring() } }
