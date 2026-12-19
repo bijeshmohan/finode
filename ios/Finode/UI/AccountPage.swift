@@ -182,7 +182,7 @@ struct AccountScreen: View {
 
     private func payButton(_ amount: String) -> some View {
         Button("Pay bill") { paying = amount }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.inkProminent)
     }
 
     private func line(_ label: String, _ value: String, color: Color = Tokens.text) -> some View {

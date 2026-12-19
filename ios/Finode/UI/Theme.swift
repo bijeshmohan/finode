@@ -468,3 +468,20 @@ extension Kind {
         }
     }
 }
+
+/// The app's prominent button: Liquid Glass's prominent style in the app's ink (near-black in light, near-white in
+/// dark), with its label in the paper's colour. The system style picks the label's colour itself, and in dark mode it
+/// settled on white a moment after the page showed, white on the near-white ink (2026-12-19: Fill envelopes and Cover
+/// went blank). The label's colour set here, on the label itself, is the one it keeps.
+struct InkProminentButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label.foregroundStyle(Tokens.bg)
+        }
+        .buttonStyle(.glassProminent)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
+    static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
+}

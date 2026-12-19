@@ -131,11 +131,11 @@ struct PersonScreen: View {
                         Button("Lend") { sheet = PersonSheet(id: "add/lend") }
                         Button("Borrow") { sheet = PersonSheet(id: "add/borrow") }
                         if owesInside {
-                            Button("Settle") { settling = true }.buttonStyle(.glassProminent)
+                            Button("Settle") { settling = true }.buttonStyle(.inkProminent)
                         }
                         if owesOutside {
                             Button(owesInside ? "Settle outside" : "Settle") { sheet = PersonSheet(id: "add/settle-outside") }
-                                .buttonStyle(.glassProminent)
+                                .buttonStyle(.inkProminent)
                         }
                     }
                     .buttonStyle(.glass)

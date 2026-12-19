@@ -1162,7 +1162,7 @@ private struct EntryEditor: View {
                 Button(action: save) {
                     Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.inkProminent)
                 .controlSize(.large)
                 .disabled(saving)
                 .listRowBackground(Color.clear)
@@ -1583,7 +1583,7 @@ struct PickerSheet: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         if let ticked {
                             Button("Done") { done(ticked) }
-                                .buttonStyle(.glassProminent)
+                                .buttonStyle(.inkProminent)
                                 .disabled(ticked.isEmpty)
                         } else {
                             Button("Select") { withAnimation(.snappy) { ticked = [] } }
@@ -1640,7 +1640,7 @@ private struct PeopleRow: View {
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button { open = false } label: { Image(systemName: "checkmark") }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.inkProminent)
                             .accessibilityLabel("Done")
                     }
                 }

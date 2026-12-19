@@ -122,7 +122,7 @@ struct EnvelopesScreen: View {
                         Button { filling = true } label: {
                             Label("Fill envelopes", systemImage: "envelope").font(.headline).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.inkProminent)
                         .controlSize(.large)
                         .padding(.top, 6)
                     } else {
@@ -151,7 +151,7 @@ struct EnvelopesScreen: View {
                                 moving = Moving(title: "Cover \(row.name)", from: unallocated, to: row.categoryId,
                                                 amount: startAmount(row.balance))
                             }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.inkProminent)
                             .accessibilityLabel("Cover \(row.name)")
                         }
                         .listCardRow(index, of: v.short.count)
@@ -233,7 +233,7 @@ struct EnvelopeScreen: View {
                             Button {
                                 moving = Moving(title: "Fill \(me.name)", from: unallocated, to: me.categoryId)
                             } label: { Label("Fill", systemImage: "plus").frame(maxWidth: .infinity) }
-                                .buttonStyle(.glassProminent)
+                                .buttonStyle(.inkProminent)
                             Button {
                                 moving = Moving(title: "Move from \(me.name)", from: me.categoryId, to: v.others.first?.categoryId)
                             } label: { Label("Move", systemImage: "arrow.right").frame(maxWidth: .infinity) }

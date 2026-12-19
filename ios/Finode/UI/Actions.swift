@@ -24,7 +24,7 @@ struct ActionForm<Content: View>: View {
             Button(action: submit) {
                 Text(busy ? "Saving…" : button).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.inkProminent)
             .controlSize(.large)
             .disabled(busy)
             .listRowBackground(Color.clear)

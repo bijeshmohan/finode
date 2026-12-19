@@ -90,7 +90,7 @@ struct LockScreen: View {
                     Button { Task { await lock.unlock() } } label: {
                         Text("Unlock").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.inkProminent)
                     .controlSize(.large)
                 }
                 .padding(24)
