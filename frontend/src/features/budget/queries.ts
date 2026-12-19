@@ -9,16 +9,6 @@ import { VIEWS } from "../../api/views";
 
 export type ComingUpView = components["schemas"]["ComingUpView"];
 
-/** What is coming up this month (the line in the sum behind Ready to assign). */
-export function useComingUp(enabled: boolean) {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...VIEWS, "coming-up"],
-    queryFn: () => data(api.GET("/api/budget/coming-up")),
-    enabled,
-  });
-}
-
 /** The Coming up list: what is coming up this month, by day. */
 export function useComingDays() {
   const api = useApi();

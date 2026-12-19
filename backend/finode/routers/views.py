@@ -680,7 +680,6 @@ def _category_budget(line: BudgetLine) -> CategoryBudgetRead:
         assigned=line.assigned,
         activity=line.activity,
         available=line.available,
-        overspent_last_month=line.overspent_last_month,
         of=r.of,
         percent=r.percent,
         over=r.over,

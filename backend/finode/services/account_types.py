@@ -90,11 +90,6 @@ def in_budget(account: _Typed) -> bool:
     return account.type in BUDGET_KEYS
 
 
-def contact_type(account: _Typed) -> bool:
-    """A person's account (Assets › Contacts › Ravi › Inside, Liabilities › Contacts › Ravi › Outside…)."""
-    return account.type in PERSON_KEYS
-
-
 def outside_type(account: _Typed) -> bool:
     """A Reserve, a Loan or a person's account outside the budget: money crossing to or from it carries a category."""
     return (account.type in TYPE_KEYS and account.type not in BUDGET_KEYS) or account.type in OUTSIDE_CONTACT_KEYS

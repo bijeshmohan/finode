@@ -1391,15 +1391,6 @@ def monthly_review(month: Annotated[str | None, Field(description="YYYY-MM; this
     )
 
 
-def _month(value: str | None) -> date | None:
-    if not value:
-        return None
-    try:
-        return date.fromisoformat(value + "-01") if len(value.strip()) == 7 else date.fromisoformat(value.strip())
-    except ValueError:
-        raise ToolError(f"'{value}' is not a month: use YYYY-MM!") from None
-
-
 def _spending(s: Services, text: str) -> CategoryRead:
     """The open spending category a budget tool names (its path, with or without the journal's Expenses: in front)."""
     _kind, name = Places._category_text(text)

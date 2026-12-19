@@ -1,7 +1,7 @@
 """Every category has an icon from finode's fixed set (finode/category_icons.py): a new one must name it, the built-in
 Uncategorised keeps its own, and merging keeps the icon of the category that stays."""
 
-from tests.svc import services
+from tests.svc import services, uncategorised
 
 
 def made(client, name, icon="tag", kind="spending"):
@@ -44,9 +44,9 @@ def test_update_icon(client):
 def test_uncategorised_keeps_its_icon(client, session):
     s = services(session)
     s.accounts.ensure_roots()
-    uncategorised = s.categories.uncategorised("spending")
-    assert uncategorised.icon == "circle-dashed"
-    response = client.patch(f"/api/categories/{uncategorised.id}", json={"icon": "gift"})
+    built_in = uncategorised(session, "spending")
+    assert built_in.icon == "circle-dashed"
+    response = client.patch(f"/api/categories/{built_in.id}", json={"icon": "gift"})
     assert response.status_code == 400
     assert response.json()["detail"] == "the built-in Uncategorised keeps its icon"
 

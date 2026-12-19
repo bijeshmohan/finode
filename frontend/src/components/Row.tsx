@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { CategoryGlyph, CategoryIconTile } from "./CategoryIcon";
 import styles from "./Row.module.css";
 
-export type FigureTone = "in" | "out" | "plain";
+type FigureTone = "in" | "out" | "plain";
 
 interface RowProps {
   title: ReactNode;

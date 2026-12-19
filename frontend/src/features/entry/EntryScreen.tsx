@@ -55,7 +55,7 @@ export interface EntryState extends LinesState {
   incomeShare: IncomeShareState;
 }
 
-export function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount>[1]): EntryState {
+function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount>[1]): EntryState {
   return {
     kind: form.kind,
     total: form.total ? groupAmount(form.total, grouping) : "",

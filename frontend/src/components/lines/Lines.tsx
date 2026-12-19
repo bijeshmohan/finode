@@ -155,7 +155,7 @@ export function linesBody(
 
 /** The category side when the entry takes no category (an expense paid from a Loan or a Reserve, income paid into
  * one), which is then not shown; else null. */
-export function hiddenSide(state: LinesState, groups: PickGroup[]): Side | null {
+function hiddenSide(state: LinesState, groups: PickGroup[]): Side | null {
   const [accountSide, categorySide] =
     state.kind === "income" ? (["debit", "credit"] as const) : (["credit", "debit"] as const);
   const choices = state[accountSide].map((r) => r.choice);

@@ -12,7 +12,7 @@ import { Icon } from "./Icon";
 import styles from "./MonthPill.module.css";
 import { Sheet } from "./Sheet";
 
-export type CycleChoice = components["schemas"]["CycleChoice"];
+type CycleChoice = components["schemas"]["CycleChoice"];
 
 /** "2 Nov – 1 Dec", and for the current cycle "16 Nov – Today" rather than a day still to come. */
 export function cycleLabel(cycle: { start: string; end: string; current: boolean }, today: string): string {

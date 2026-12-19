@@ -89,28 +89,6 @@
 .item .secondary {
   margin-top: var(--space-1);
 }
-.payments {
-  width: 100%;
-  margin: var(--space-1-5) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.payments li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  padding: var(--space-1-5) 0;
-}
-.payments li + li {
-  border-top: 1px solid var(--border);
-}
-.payments select {
-  min-height: var(--tap);
-  font-size: var(--text-body);
-}
-.muted {
-  color: var(--muted);
-}
 .secondary {
   display: inline-flex;
   align-items: center;

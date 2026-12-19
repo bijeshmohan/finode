@@ -497,7 +497,6 @@ class CategoryBudgetRead(BaseModel):
     assigned: Decimal
     activity: Decimal
     available: Decimal
-    overspent_last_month: Decimal
     of: Decimal | None
     percent: int
     over: bool
@@ -611,12 +610,6 @@ class TodoBill(BaseModel):
     due_date: Date
     # Negative once overdue.
     days_to_due: int
-
-
-class CategoryChoice(BaseModel):
-    id: UUID
-    # "Food › Dining"
-    path: str
 
 
 class TodoView(BaseModel):

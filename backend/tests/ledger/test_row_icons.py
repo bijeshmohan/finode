@@ -9,7 +9,7 @@ import pytest
 from finode.clock import local_today
 from finode.services.row_icon import row_icon, row_tint
 from tests.books import leg
-from tests.svc import services
+from tests.svc import uncategorised
 
 
 @dataclass
@@ -230,7 +230,7 @@ def test_a_category_takes_a_colour_and_gives_it_back(client, books):
 
 
 def test_the_built_in_uncategorised_keeps_its_colour(client, books, session):
-    built_in = {"id": str(services(session).categories.uncategorised("spending").id)}
+    built_in = {"id": str(uncategorised(session, "spending").id)}
     refused = client.patch(f"/api/categories/{built_in['id']}", json={"tint": "rose"})
     assert refused.status_code in (400, 409, 422) and "keeps its colour" in refused.text
 

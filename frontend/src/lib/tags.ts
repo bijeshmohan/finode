@@ -1,7 +1,7 @@
 // A tag's name as the server keeps it (backend/finode/tags.py, the owner's rules of 2026-12-14): 1 to 30 lower-case
 // letters, digits and hyphens, starting with a letter, never ending with a hyphen or holding two together. A space
 // typed in one becomes a hyphen. The server checks every tag again.
-export const MAX_TAG = 30;
+const MAX_TAG = 30;
 export const MAX_TAGS = 10;
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 

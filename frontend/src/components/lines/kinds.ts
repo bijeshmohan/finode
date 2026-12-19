@@ -11,7 +11,7 @@ export type Side = "credit" | "debit";
 // and income paid into one (interest earned on a fund): that money stays outside the budget, so it takes no category
 // (noCategory).
 export const ACCOUNT_GROUPS = ["Cash", "Credit"];
-export const OUTSIDE_GROUPS = ["Reserve", "Loan"];
+const OUTSIDE_GROUPS = ["Reserve", "Loan"];
 const ACCOUNTS = ACCOUNT_GROUPS;
 const CATEGORIES = ["Expenses", "Income"];
 

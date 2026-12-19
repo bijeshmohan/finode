@@ -150,18 +150,6 @@ class AccountService:
         parent = next((a for a in all_accounts if a.id == account.parent_id), None)
         return parent is not None and parent.name == "Equity" and parent.parent_id is None
 
-    def untyped(self, all_accounts: Sequence[Account]) -> builtins.list[Account]:
-        """Accounts under Assets or Liabilities with no type that are not a type's parent or one of a person's two
-        accounts: what has to be given a type by hand (finode never picks one)."""
-        roots = {a.id for a in all_accounts if a.parent_id is None and a.name in UNTYPED_ROOTS}
-        parents = {a.id for a in all_accounts if a.system_key is not None}
-        people = self.ar.contact_account_ids()
-        return [
-            a
-            for a in all_accounts
-            if a.parent_id in roots | parents and type_key(a) is None and a.id not in people and a.id not in parents
-        ]
-
     def _refuse_contact(self, account: Account, what: str) -> None:
         """A person's accounts (Assets:Contacts:X and what it holds, the same under Liabilities) belong to a contact: they
         follow the contact, never the accounts screens."""

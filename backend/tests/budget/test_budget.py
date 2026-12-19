@@ -165,8 +165,7 @@ def test_a_short_envelope_stays_short_the_next_month(client, setup):
     move(client, setup["bank"], setup["rent"], "40", on=LAST_MONTH.replace(day=10).isoformat())
     this = budget(client, THIS_MONTH)
     rent = line(this, "Rent")
-    assert rent["available"] == "-30.00" and rent["overspent_last_month"] == "0.00", "no reset on the 1st"
-    assert this["overspent_last_month"] == "0.00"
+    assert rent["available"] == "-30.00", "no reset on the 1st"
     assert this["ready_to_assign"] == "990.00", "the 30 is still owed by Rent, not taken from what is unallocated"
 
 
@@ -246,7 +245,7 @@ def test_history_before_the_first_fill_is_in_no_envelope(client, setup):
     move(client, setup["bank"], setup["food"], "40", on=LAST_MONTH.replace(day=10).isoformat())
     assign(client, setup["rent"], "10", THIS_MONTH)
     data = budget(client, THIS_MONTH)
-    assert line(data, "Food")["available"] == "0.00" and data["overspent_last_month"] == "0.00"
+    assert line(data, "Food")["available"] == "0.00"
     assert data["ready_to_assign"] == "950.00", "cash 960, 10 in Rent: the past spending is in no envelope"
 
 

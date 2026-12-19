@@ -35,9 +35,6 @@ class BudgetLine(BaseModel):
     assigned: Decimal = Money
     activity: Decimal = Money
     available: Decimal = Money
-    # What the category was overspent by at the end of the previous month. It started this month at zero,
-    # and that amount was taken out of what is ready to assign.
-    overspent_last_month: Decimal = Money
 
 
 class BudgetRead(BaseModel):
@@ -52,12 +49,8 @@ class BudgetRead(BaseModel):
     assigned: Decimal = Money
     activity: Decimal = Money
     available: Decimal = Money
-    # Overspending in the previous month (all categories): already taken out of ready_to_assign.
-    overspent_last_month: Decimal = Money
     # Money already assigned to months after this one: it is out of ready_to_assign now.
     assigned_to_later_months: Decimal = Money
-    # What copying last month's assignments would assign here (categories with nothing assigned this month yet).
-    copyable: Decimal = Money
     # Money in the budget's asset accounts and what is reserved for the cards' bills (sums of the cards' `owed`).
     # ready_to_assign = money_in_accounts - reserved_for_cards - available - assigned_to_later_months.
     money_in_accounts: Decimal = Money

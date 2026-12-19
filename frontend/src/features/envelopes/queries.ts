@@ -56,13 +56,3 @@ export function useFillMany() {
     onSuccess: refresh,
   });
 }
-
-export function useDeleteMove() {
-  const api = useApi();
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: (moveId: string) =>
-      data(api.DELETE("/api/envelopes/moves/{move_id}", { params: { path: { move_id: moveId } } })),
-    onSuccess: refresh,
-  });
-}

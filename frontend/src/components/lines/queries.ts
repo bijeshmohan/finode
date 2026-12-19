@@ -8,7 +8,6 @@ import type { components } from "../../api/schema";
 import { VIEWS } from "../../api/views";
 
 export type PickGroup = components["schemas"]["PickGroupRead"];
-export type PickOption = components["schemas"]["PickOptionRead"];
 export type FormRow = components["schemas"]["FormRow"];
 export type AccountTypeOption = components["schemas"]["AccountTypeOption"];
 

@@ -121,11 +121,6 @@ class BudgetService:
             current = by_id.get(current.parent_id)
         return list(reversed(names))
 
-    def spending_categories(self, include_closed: bool = False) -> list[BudgetCategory]:
-        """The categories a payment can be given, A to Z."""
-        found = [c for c in self._categories().values() if include_closed or c.closed_on is None]
-        return sorted(found, key=lambda c: c.name.casefold())
-
     def view(self, month: date | None = None) -> BudgetRead:
         return self._compute(month)[0]
 
@@ -141,7 +136,7 @@ class BudgetService:
 
     def _compute(
         self, month: date | None
-    ) -> tuple[BudgetRead, dict[UUID, tuple[Decimal, Decimal, Decimal, Decimal]], dict[UUID, dict[date, Decimal]]]:
+    ) -> tuple[BudgetRead, dict[UUID, tuple[Decimal, Decimal, Decimal]], dict[UUID, dict[date, Decimal]]]:
         month = month_start(month)
         through = month_end(month)
         today = local_today()
@@ -179,7 +174,6 @@ class BudgetService:
         # Budgeting starts with the first fill: earlier spending is still shown, but comes out of no envelope.
         start = min((day for day, _, _ in flows), default=None)
         previous = first_of_month(month - timedelta(days=1))
-        copyable = ZERO
 
         # The cards: Credit accounts (what you owe a person is in the budget too, but is not a card to pay).
         liabilities = {account_id for account_id in in_budget if by_id[account_id].type == "liabilities.cards"}
@@ -216,14 +210,13 @@ class BudgetService:
             if day <= through:
                 by_category.setdefault(category_id, {}).setdefault(first_of_month(day), [ZERO, ZERO, ZERO])[0] += amount
 
-        own: dict[UUID, tuple[Decimal, Decimal, Decimal, Decimal]] = {
+        own: dict[UUID, tuple[Decimal, Decimal, Decimal]] = {
             category_id: self._carry(by_category.get(category_id, {}), month, category_id in envelopes)
             for category_id in categories
         }
         total_assigned = sum((v[0] for v in own.values()), ZERO)
         total_activity = sum((v[1] for v in own.values()), ZERO)
         total_available = sum((v[2] for v in own.values()), ZERO)
-        total_overspent = sum((v[3] for v in own.values()), ZERO)
         cards = sorted(
             (
                 BudgetCard(
@@ -245,12 +238,10 @@ class BudgetService:
             currency=currency.code,
             ready_to_assign=cash - total_available - later,
             assigned_to_later_months=later,
-            copyable=copyable,
             cash=cash,
             assigned=total_assigned,
             activity=total_activity,
             available=total_available,
-            overspent_last_month=total_overspent,
             money_in_accounts=cash + reserved,
             reserved_for_cards=reserved,
             cards=cards,
@@ -260,20 +251,17 @@ class BudgetService:
         return read, own, daily
 
     @staticmethod
-    def _carry(
-        months: dict[date, list[Decimal]], month: date, envelope: bool
-    ) -> tuple[Decimal, Decimal, Decimal, Decimal]:
-        """A category's figures for `month`: (put in, spent, available at the month's end, 0).
+    def _carry(months: dict[date, list[Decimal]], month: date, envelope: bool) -> tuple[Decimal, Decimal, Decimal]:
+        """A category's figures for `month`: (put in, spent, available at the month's end).
 
         What is in an envelope carries on: everything put in up to the month less everything spent, below zero when
-        short (no reset on the 1st). Uncategorised is no envelope: nothing is available in it. The last figure was what
-        the old monthly budget took out of Ready to assign for last month's overspending; envelopes never do."""
+        short (no reset on the 1st). Uncategorised is no envelope: nothing is available in it."""
         assigned, spent, _ = months.get(month, (ZERO, ZERO, ZERO))
         if not envelope:
-            return assigned, spent, ZERO, ZERO
+            return assigned, spent, ZERO
         # Spending before the first fill left the accounts before budgeting began: it is in no envelope.
         left = sum((put - out for when, (put, _, out) in months.items() if when <= month), ZERO)
-        return assigned, spent, left, ZERO
+        return assigned, spent, left
 
     def _path_with_root(self, account: Account, by_id: dict[UUID, Account]) -> list[str]:
         names = self._path(account, by_id)
@@ -283,16 +271,16 @@ class BudgetService:
         return [root.name, *names]
 
     def _lines(
-        self, categories: dict[UUID, BudgetCategory], own: dict[UUID, tuple[Decimal, Decimal, Decimal, Decimal]]
+        self, categories: dict[UUID, BudgetCategory], own: dict[UUID, tuple[Decimal, Decimal, Decimal]]
     ) -> list[BudgetLine]:
         """One line per category, A to Z; a closed one only while something is left in it for the month."""
-        zero = (ZERO, ZERO, ZERO, ZERO)
+        zero = (ZERO, ZERO, ZERO)
         lines: list[BudgetLine] = []
         for category in sorted(categories.values(), key=lambda c: c.name.lower()):
             figures = own.get(category.id, zero)
             if category.closed_on is not None and not any(figures):
                 continue
-            a, s, v, o = figures
+            a, s, v = figures
             lines.append(
                 BudgetLine(
                     category_id=category.id,
@@ -302,7 +290,6 @@ class BudgetService:
                     assigned=a,
                     activity=s,
                     available=v,
-                    overspent_last_month=o,
                 )
             )
         return lines

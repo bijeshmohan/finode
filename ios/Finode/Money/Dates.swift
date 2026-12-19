@@ -75,9 +75,3 @@ func monthName(_ month: String) -> String {
     return monthNames[m - 1]
 }
 
-/// "2026-12" moved by `by` months.
-func shiftMonth(_ month: String, by: Int) -> String {
-    guard let d = Day(month + "-01") else { return month }
-    let moved = Day(utc.date(byAdding: .month, value: by, to: d.date)!)
-    return String(moved.iso.prefix(7))
-}

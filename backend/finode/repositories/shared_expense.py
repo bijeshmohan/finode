@@ -34,17 +34,6 @@ class SharedExpenseRepository:
             )
         ).first()
 
-    def by_transactions(self, transaction_ids: builtins.list[UUID]) -> dict[UUID, SharedExpense]:
-        """The expenses behind several ledger entries in one query, by the entry."""
-        if not transaction_ids:
-            return {}
-        rows = self.db.exec(
-            select(SharedExpense).where(
-                SharedExpense.user_id == self.uid, col(SharedExpense.transaction_id).in_(transaction_ids)
-            )
-        )
-        return {row.transaction_id: row for row in rows if row.transaction_id is not None}
-
     def shares(self, expense_id: UUID) -> builtins.list[ExpenseShare]:
         return list(
             self.db.exec(

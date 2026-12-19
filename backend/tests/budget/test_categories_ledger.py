@@ -15,7 +15,7 @@ from finode.schemas.category import CategoryCreate, CategoryUpdate
 from tests.books import leg, post_account
 from tests.budget.test_budget import account, assign
 from tests.conftest import TEST_USER_ID
-from tests.svc import services
+from tests.svc import services, uncategorised
 
 
 def entry(client, lines, **extra):
@@ -239,14 +239,14 @@ def test_the_category_service_makes_changes_closes_and_removes_categories(sessio
 
 def test_uncategorised_is_made_once_per_kind_and_comes_back_if_closed(session, root_accounts):
     svc = services(session)
-    spending = svc.categories.uncategorised("spending")
+    spending = uncategorised(session, "spending")
     assert spending.system_key == "uncategorised.spending" and spending.kind == "spending"
-    assert svc.categories.uncategorised("spending").id == spending.id
-    assert svc.categories.uncategorised("earning").kind == "earning"
+    assert uncategorised(session, "spending").id == spending.id
+    assert uncategorised(session, "earning").kind == "earning"
     svc.categories.close(spending.id)
-    assert svc.categories.uncategorised("spending").closed_on is None
+    assert uncategorised(session, "spending").closed_on is None
     svc.categories.update(spending.id, CategoryUpdate(name="Misc"))
-    assert svc.categories.uncategorised("spending").id == spending.id, "found by its key, not its name"
+    assert uncategorised(session, "spending").id == spending.id, "found by its key, not its name"
 
 
 def test_a_categories_list_is_sorted_by_kind_and_name(session, root_accounts):

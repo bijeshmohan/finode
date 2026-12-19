@@ -1673,11 +1673,6 @@
             "title": "Name",
             "type": "string"
           },
-          "overspent_last_month": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Overspent Last Month",
-            "type": "string"
-          },
           "tint": {
             "anyOf": [
               {
@@ -1696,8 +1691,7 @@
           "icon",
           "assigned",
           "activity",
-          "available",
-          "overspent_last_month"
+          "available"
         ],
         "title": "BudgetLine",
         "type": "object"
@@ -1744,11 +1738,6 @@
             "title": "Cash",
             "type": "string"
           },
-          "copyable": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Copyable",
-            "type": "string"
-          },
           "currency": {
             "title": "Currency",
             "type": "string"
@@ -1770,11 +1759,6 @@
             "title": "Month",
             "type": "string"
           },
-          "overspent_last_month": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Overspent Last Month",
-            "type": "string"
-          },
           "ready_to_assign": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Ready To Assign",
@@ -1794,9 +1778,7 @@
           "assigned",
           "activity",
           "available",
-          "overspent_last_month",
           "assigned_to_later_months",
-          "copyable",
           "money_in_accounts",
           "reserved_for_cards",
           "budget_accounts",
@@ -2073,11 +2055,6 @@
             "title": "Over",
             "type": "boolean"
           },
-          "overspent_last_month": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Overspent Last Month",
-            "type": "string"
-          },
           "percent": {
             "title": "Percent",
             "type": "integer"
@@ -2087,7 +2064,6 @@
           "assigned",
           "activity",
           "available",
-          "overspent_last_month",
           "of",
           "percent",
           "over"

@@ -204,10 +204,6 @@ class ContactService:
             if other.id != exclude and other.name.casefold() == wanted:
                 raise ValueError(f"you already have a contact called '{other.name}'!")
 
-    def _root(self, name: str) -> UUID:
-        roots = self.accounts.ensure_roots()
-        return next(a.id for a in roots if a.parent_id is None and a.name == name)
-
     def create(self, data: ContactCreate) -> ContactRead:
         ensure_room(len(self.cr.list()), settings.max_contacts, "contacts")
         self._check_name_free(data.name)

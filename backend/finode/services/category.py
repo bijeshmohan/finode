@@ -244,9 +244,3 @@ class CategoryService:
                 )
             )
         return entries
-
-    def uncategorised(self, kind: str) -> CategoryRead:
-        """The built-in Uncategorised of a kind, made the first time it is needed."""
-        made = self.cr.ensure_uncategorised(kind)
-        self.db.commit()
-        return self._read(made.id)

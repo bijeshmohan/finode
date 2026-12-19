@@ -55,12 +55,12 @@ function Initial() {
 }
 
 /** The Add and Edit screens fill the screen in their kind's colour, with no bars (2026-12-13, the owner's choice). */
-export function isEntryPage(pathname: string): boolean {
+function isEntryPage(pathname: string): boolean {
   return /^\/transactions\/(new|[^/]+\/edit)\/?$/.test(pathname);
 }
 
 /** Where the + leads for a kind: its usual address with ?kind= added. */
-export function withKind(url: string, kind: EntryKind): string {
+function withKind(url: string, kind: EntryKind): string {
   return `${url}${url.includes("?") ? "&" : "?"}kind=${kind}`;
 }
 

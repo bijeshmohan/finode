@@ -3503,8 +3503,6 @@ export interface components {
             icon: string;
             /** Name */
             name: string;
-            /** Overspent Last Month */
-            overspent_last_month: string;
             /** Tint */
             tint?: string | null;
         };
@@ -3527,8 +3525,6 @@ export interface components {
             cards: components["schemas"]["BudgetCard"][];
             /** Cash */
             cash: string;
-            /** Copyable */
-            copyable: string;
             /** Currency */
             currency: string;
             /** Lines */
@@ -3540,8 +3536,6 @@ export interface components {
              * Format: date
              */
             month: string;
-            /** Overspent Last Month */
-            overspent_last_month: string;
             /** Ready To Assign */
             ready_to_assign: string;
             /** Reserved For Cards */
@@ -3669,8 +3663,6 @@ export interface components {
             of: string | null;
             /** Over */
             over: boolean;
-            /** Overspent Last Month */
-            overspent_last_month: string;
             /** Percent */
             percent: number;
         };
