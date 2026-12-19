@@ -24,6 +24,10 @@ nothing links them.
 
 ## Categories
 
+- **Naming (the owner's rule, 2026-12-19): Income categories and Expense categories**, never "earning" and
+  "spending" categories, in every app, message, API field, assistant tool, doc and in the code. The kind is the
+  root the category sits under (`Income` or `Expenses`), so the `kind` column with `spending`/`earning` goes; where an
+  API or file still names the kind it says `income` or `expense`.
 - **A category is an account**, one level under the `Expenses` or `Income` root: `Expenses:Groceries`,
   `Income:Salary`. Nothing deeper (no subcategories: groups of categories stay removed), and a category holds no
   accounts. A name is unique under its root, capitals aside, like every account.
