@@ -45,6 +45,69 @@ def uncategorised(session, kind, user=TEST_USER_ID):
     return made
 
 
+def signed_in(client):
+    """The session and the user a test client's requests run as (conftest's overrides, or a test's `as_user`)."""
+    from finode.auth.identity import require_authenticated_user
+    from finode.dependencies import get_db_session
+
+    overrides = client.app.dependency_overrides
+    return overrides[get_db_session](), overrides[require_authenticated_user]().id
+
+
+def report(client, name, params=None):
+    """A report (services/report.py) as JSON, for whoever the client is signed in as: `trial-balance`, `net-worth`,
+    `summary` or `breakdown`, with the parameters the assistants' tools take (dates as text). The reports have no route
+    of their own since 2026-12-19: the assistants and Home read them."""
+    from datetime import date
+
+    session, user = signed_in(client)
+    reports = services(session, user).reports
+    p = {
+        k: date.fromisoformat(v) if k in ("as_of", "date_from", "date_to") and v else v
+        for k, v in (params or {}).items()
+    }
+    if name == "trial-balance":
+        return plain(reports.trial_balance(p.get("as_of")))
+    if name == "net-worth":
+        return plain(reports.net_worth(p.get("as_of")))
+    if name == "summary":
+        return plain(reports.summary(p.get("date_from"), p.get("date_to")))
+    if name == "breakdown":
+        root = "Income" if p.get("kind") == "income" else "Expenses"
+        return plain(reports.breakdown(root, p.get("date_from"), p.get("date_to")))
+    raise ValueError(f"no report called {name}")
+
+
+def month(client, when=None):
+    """A month read through the envelopes (services/budget.py) as JSON, for whoever the client is signed in as: what
+    Home and a category's page read. `when` is any day of the month (text or a date); this month by default."""
+    from datetime import date
+
+    session, user = signed_in(client)
+    day = date.fromisoformat(when) if isinstance(when, str) else when
+    return plain(services(session, user).budget.view(day))
+
+
+def envelopes(client, as_of=None):
+    """Every envelope and Unallocated (services/envelope.py) as JSON, counted to today or to `as_of` (text or a date),
+    for whoever the client is signed in as. The screens read the same through /api/views/envelopes."""
+    from datetime import date
+
+    session, user = signed_in(client)
+    day = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
+    return plain(services(session, user).envelopes.view(day))
+
+
+def unallocated(client):
+    """What is in the budget's accounts and in no envelope, as text ("1000.00")."""
+    return envelopes(client)["unallocated"]
+
+
+def balanced(client):
+    """Whether the books of whoever the client is signed in as balance."""
+    return report(client, "trial-balance")["balanced"]
+
+
 def plain(model):
     """A response model as the JSON a client would have read (Decimals as strings, dates as text)."""
     if isinstance(model, list):

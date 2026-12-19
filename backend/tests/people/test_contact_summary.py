@@ -6,6 +6,8 @@ from decimal import Decimal
 import pytest
 
 from tests.books import category, post_account
+from tests.people.sharing import sharing
+from tests.svc import balanced
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -38,10 +40,8 @@ def test_the_summary_and_the_activity(client, bank):
         f"/api/contacts/{alice['id']}/settlements",
         json={"direction": "received", "amount": "500", "account_id": bank["id"], "date": "2026-10-04"},
     )
-    client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "900",
             "date": "2026-10-05",
@@ -121,10 +121,8 @@ def test_the_balances_always_agree_with_the_obligations(client, bank):
                 },
             )
         else:
-            client.post(
-                "/api/shared-expenses/",
-                params={"confirm": True},
-                json={
+            sharing(client).record(
+                {
                     "description": f"Meal {step}",
                     "total_amount": amount,
                     "category_id": dining["id"],
@@ -133,7 +131,7 @@ def test_the_balances_always_agree_with_the_obligations(client, bank):
                     "payments": [{"account_id": bank["id"], "amount": amount}],
                 },
             )
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
     for who in people:
         fresh = client.get(f"/api/contacts/{who['id']}").json()
         rows = client.get(f"/api/contacts/{who['id']}/obligations").json()

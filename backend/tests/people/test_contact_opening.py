@@ -6,8 +6,14 @@ import pytest
 
 from tests.books import post_account
 from tests.conftest import TEST_USER_ID
+from tests.svc import balanced, month, unallocated
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
+
+
+def now(client):
+    """This month's lines and Unallocated."""
+    return {**month(client), "unallocated": unallocated(client)}
 
 
 @pytest.fixture
@@ -31,7 +37,7 @@ def balance(client, account_id):
 
 
 def test_they_owe_you_from_before(client, bank, alice):
-    before = client.get("/api/budget/").json()
+    before = now(client)
     made = opening(client, alice, date="2026-01-01", description="Old loan")
     assert made.status_code == 201, made.text
     body = made.json()
@@ -43,9 +49,9 @@ def test_they_owe_you_from_before(client, bank, alice):
     )
     assert body["account_id"] is None
     assert balance(client, alice["receivable_account_id"]) == 4000 and balance(client, bank["id"]) == 10000
-    after = client.get("/api/budget/").json()
-    assert float(after["ready_to_assign"]) == float(before["ready_to_assign"]) + 4000, (
-        "what Alice owes is inside the budget: it is money to assign, as a bank's opening balance is"
+    after = now(client)
+    assert float(after["unallocated"]) == float(before["unallocated"]) + 4000, (
+        "what Alice owes is inside the budget: it is unallocated money, as a bank's opening balance is"
     )
     assert after["lines"] == before["lines"], "no category moves"
     owed = client.get(f"/api/contacts/{alice['id']}/obligations").json()
@@ -54,7 +60,7 @@ def test_they_owe_you_from_before(client, bank, alice):
     ]
     entry = client.get(f"/api/transactions/{body['id']}").json()
     assert entry["payee"] == "Opening balance"
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_you_owe_them_from_before(client, alice):
@@ -145,7 +151,7 @@ def test_a_backup_brings_it_back(client, alice):
 
 def test_an_opening_balance_can_be_changed(client, bank, alice):
     made = opening(client, alice, date="2026-01-01", description="Old loan").json()
-    before = client.get("/api/budget/").json()
+    before = now(client)
     changed = client.patch(
         f"/api/transfers/{made['id']}", json={"amount": "4500", "date": "2025-12-01", "description": "Loan from Dec"}
     )
@@ -160,9 +166,9 @@ def test_an_opening_balance_can_be_changed(client, bank, alice):
     assert balance(client, alice["receivable_account_id"]) == 4500 and balance(client, bank["id"]) == 10000
     owed = client.get(f"/api/contacts/{alice['id']}/obligations").json()
     assert len(owed) == 1 and float(owed[0]["original_amount"]) == 4500 and owed[0]["description"] == "Loan from Dec"
-    after = client.get("/api/budget/").json()
-    assert float(after["ready_to_assign"]) == float(before["ready_to_assign"]) + 500, "the budget moved by the change"
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    after = now(client)
+    assert float(after["unallocated"]) == float(before["unallocated"]) + 500, "the budget moved by the change"
+    assert balanced(client)
     assert client.patch(f"/api/transfers/{made['id']}", json={"description": None}).json()["description"] is None
 
 

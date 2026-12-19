@@ -12,6 +12,7 @@ import pytest
 from tests.books import category, fill, leg, post_account
 from tests.conftest import TEST_USER_ID
 from tests.mcputil import make_token, mcp_client, payload, running_app
+from tests.people.sharing import sharing
 
 pytestmark = pytest.mark.anyio
 
@@ -67,10 +68,8 @@ def ledger(client, root_accounts):
         json={"direction": "sent", "purpose": "loan", "amount": "5000", "account_id": bank["id"]},
     )
     assert loaned.status_code == 201, loaned.text
-    shared = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    shared = sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "900",
             "category_id": dining["id"],
@@ -79,9 +78,8 @@ def ledger(client, root_accounts):
         },
     )
     assert shared.status_code == 201, shared.text
-    rented = client.post(
-        "/api/shared-incomes/",
-        json={
+    rented = sharing(client).record_income(
+        {
             "description": "Rent, Flat 4B",
             "total_amount": "1000",
             "category_id": rent["id"],

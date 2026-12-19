@@ -7,7 +7,7 @@ import pytest
 from finode import currencies
 from finode.models.utils import normalize_amount
 from tests.books import fill, leg, post_account
-from tests.svc import plain, services
+from tests.svc import envelopes, plain, report, services
 
 
 @pytest.mark.parametrize(
@@ -52,7 +52,7 @@ def test_the_currency_can_be_changed_and_only_relabels(client, account, session)
     changed = client.patch("/api/profile/", json={"default_currency": "usd"})
     assert changed.status_code == 200 and changed.json()["default_currency"] == "USD"
     assert services(session).reports.summary().currency == "USD"
-    assert client.get("/api/budget/").json()["currency"] == "USD"
+    assert envelopes(client)["currency"] == "USD"
     assert client.get(f"/api/accounts/{account['id']}").json()["balance"] == "1500.50", "nothing is converted"
 
 
@@ -147,7 +147,7 @@ def test_the_api_has_no_commodities_values_or_currencies_per_record(client, acco
     assert client.get(f"/api/accounts/{account['id']}/holding").status_code in (404, 405)
     summary = plain(services(session).reports.summary())
     assert "unpriced" not in summary
-    trial = client.get("/api/reports/trial-balance").json()
+    trial = report(client, "trial-balance")
     assert "totals" not in trial and trial["currency"] == "INR"
 
 

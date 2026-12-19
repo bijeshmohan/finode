@@ -200,7 +200,7 @@ def account_page(
     if by_month:
         span = _month_span(month, today)
     page = accounts.register_page(account_id, today, offset, span=span, by_posting=not by_month) or RegisterPage(
-        [], [], 0, 0, False, False
+        [], [], 0, 0, False
     )
     shown_month = None
     if by_month and span is not None:

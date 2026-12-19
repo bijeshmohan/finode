@@ -21,10 +21,8 @@ class SharedExpenseRepository:
             statement = statement.with_for_update()
         return self.db.exec(statement).first()
 
-    def list(self, status: str | None = None) -> builtins.list[SharedExpense]:
+    def list(self) -> builtins.list[SharedExpense]:
         statement = select(SharedExpense).where(SharedExpense.user_id == self.uid)
-        if status is not None:
-            statement = statement.where(SharedExpense.status == status)
         return list(self.db.exec(statement.order_by(col(SharedExpense.date).desc(), col(SharedExpense.created).desc())))
 
     def by_transaction(self, transaction_id: UUID) -> SharedExpense | None:

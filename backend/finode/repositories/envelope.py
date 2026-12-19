@@ -23,11 +23,6 @@ class EnvelopeRepository:
         )
         return list(remembered(self.db, ("envelope_moves", self.uid), lambda: self.db.exec(statement).all()))
 
-    def read(self, move_id: UUID) -> EnvelopeMove | None:
-        return self.db.exec(
-            select(EnvelopeMove).where(EnvelopeMove.user_id == self.uid, EnvelopeMove.id == move_id)
-        ).first()
-
     def add(self, move: EnvelopeMove) -> EnvelopeMove:
         move.user_id = self.uid
         self.db.add(move)
@@ -39,10 +34,6 @@ class EnvelopeRepository:
         for move in moves:
             move.user_id = self.uid
             self.db.add(move)
-        self.db.flush()
-
-    def delete(self, move: EnvelopeMove) -> None:
-        self.db.delete(move)
         self.db.flush()
 
     def touching(self, category_id: UUID) -> builtins.list[EnvelopeMove]:

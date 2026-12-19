@@ -40,7 +40,7 @@ People sign in with email and password against Supabase Auth, so set
 
 ## The app
 
-Home (what is left to spend this month and the month's entries), Budgets,
+Home (what is left in your envelopes and the month's entries), Envelopes,
 Accounts and Categories are the four tabs, with the "+" for a new entry docked
 in the middle on phones; from 60rem a sidebar replaces the tab bar. Settings
 holds Your data (export, backup, import, restore, erase), Recurring, People,
@@ -260,8 +260,7 @@ uv run alembic upgrade head
 
 ## Other API endpoints
 
-- `GET /api/budget/?month=YYYY-MM` — ready to assign and each expense category's assigned, spent and available; `PUT /api/budget/categories/{aid}` sets a category's amount for a month
-- `POST /api/budget/move`, `POST /api/budget/copy`, `PUT /api/budget/groups/{aid}`, `POST /api/budget/accounts/{aid}/include`, and goals under `/api/budget/goals` (create, change, delete, set aside, use)
-- `GET /api/reports/trial-balance` — every account's debits and credits up to `as_of` (default today) and a list of problems; `balanced` is false when a transaction does not balance
+- `POST /api/envelopes/moves` — fill an envelope from Unallocated, move money between two, or take it back; `POST /api/envelopes/fill` fills several at once
+- `GET /api/views/…` — what each screen of the app reads (Home, Envelopes, one envelope, Accounts, Categories…)
 
-Reopening accounts, an account's register, restoring deleted accounts and entries, history, related entries, pausing and resuming recurring rules, moving and copying budget money, goals and the reports are in the API too. The full list of routes, and what is left out on purpose, is in [docs/developer/api.md](docs/developer/api.md).
+Reopening accounts, an account's register, related entries, pausing and resuming recurring rules and people are in the API too. The full list of routes, and what is left out on purpose, is in [docs/developer/api.md](docs/developer/api.md).

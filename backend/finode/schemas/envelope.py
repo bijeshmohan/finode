@@ -93,13 +93,6 @@ class EnvelopeMoveCreate(BaseModel):
     allow_short: bool = False
 
 
-class EnvelopeMoveUpdate(BaseModel):
-    date: Day | None = None
-    amount: Decimal | None = Field(default=None, gt=0, decimal_places=8, max_digits=24)
-    note: str | None = Field(default=None, max_length=200)
-    allow_short: bool = False
-
-
 class EnvelopeMoveRead(BaseModel):
     id: UUID
     date: Date

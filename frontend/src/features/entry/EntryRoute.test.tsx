@@ -8,7 +8,7 @@ import { ids, view } from "./fixtures";
 describe("the Add and Edit addresses", () => {
   it("passes how the entry starts to the form's view", async () => {
     const asked: string[] = [];
-    renderApp(`/transactions/new?repeat=r1&back=%2Fbudget`, {
+    renderApp(`/transactions/new?repeat=r1&back=%2Fenvelopes`, {
       ...SIGNED_IN,
       "/api/views/entry-form": (url) => {
         asked.push(url.search);
@@ -17,7 +17,7 @@ describe("the Add and Edit addresses", () => {
     });
     expect(await screen.findByPlaceholderText("Add a payee")).toHaveValue("Swiggy");
     expect(asked[0]).toBe("?repeat=r1");
-    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/budget");
+    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/envelopes");
   });
 
   it("?mode=split&with= asks for a Split with the person", async () => {

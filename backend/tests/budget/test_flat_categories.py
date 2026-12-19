@@ -2,6 +2,7 @@
 
 from tests.books import leg
 from tests.budget.test_budget import assign, budget
+from tests.svc import unallocated
 
 
 def made(client, name, kind="spending", **extra):
@@ -71,4 +72,4 @@ def test_figures_are_the_categories_own(client):
     data = budget(client)
     by_name = {line["name"]: line for line in data["lines"]}
     assert by_name["Groceries"]["available"] == "180.00" and by_name["Dairy"]["available"] == "60.00"
-    assert data["ready_to_assign"] == "600.00", "1000 - 160 spent - 240 left in the two"
+    assert unallocated(client) == "600.00", "1000 - 160 spent - 240 left in the two"

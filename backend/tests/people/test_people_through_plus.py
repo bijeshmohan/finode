@@ -5,7 +5,9 @@ the person as its payee."""
 import pytest
 
 from tests.books import category, post_account
+from tests.people.sharing import sharing
 from tests.people.test_people_entries import save
+from tests.svc import balanced, report
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -101,7 +103,7 @@ def test_money_from_someone_who_owes_you_pays_that_back_first(client, bank):
     more = move(client, alice, bank, to_them=False, amount="2500")
     assert more.status_code == 201
     assert owed(client, alice) == (0, 500), "the extra 500 is borrowed: you owe Alice"
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
     assert (
         float(next(a for a in client.get("/api/accounts/").json() if a["name"] == "HDFC")["balance"])
         == 10000 - 3000 + 3500
@@ -114,7 +116,7 @@ def test_money_to_someone_you_owe_pays_that_back_first(client, bank):
     assert move(client, alice, bank, to_them=True, amount="1500").status_code == 201
     assert owed(client, alice) == (500, 0), "1,000 paid back and 500 lent"
     assert activity(client, alice, "settlement") == 1
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_with_nothing_owed_money_to_or_from_a_person_is_a_loan_or_a_borrowing(client, bank):
@@ -134,10 +136,8 @@ def shared_dinner(client, bank, alice, total="900", paid_by_alice="900"):
     dining = next((c for c in client.get("/api/categories/").json() if c["name"] == "Dining"), None) or category(
         client, "Dining"
     )
-    return client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    return sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": total,
             "date": "2026-10-05",
@@ -155,7 +155,7 @@ def test_a_bill_a_friend_paid_is_evened_out_against_what_they_owe_you(client, ba
     assert made.status_code == 201, made.text
     assert owed(client, alice) == (550, 0), "you owed Alice 450 for the dinner: it came off the 1,000"
     assert activity(client, alice, "netoff") == 1
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
     seen = client.get(f"/api/views/people/{alice['id']}").json()
     assert seen["net"] == "550.00" and "Evened out" in [r["title"] for r in seen["activity"]]
     assert "each way" not in client.get("/api/views/people").json()["label"]
@@ -166,13 +166,13 @@ def test_undoing_one_side_takes_the_evening_out_with_it(client, bank):
     loan = lend(client, alice, bank, "1000")
     bill = shared_dinner(client, bank, alice).json()
     assert owed(client, alice) == (550, 0)
-    cancelled = client.post(f"/api/shared-expenses/{bill['id']}/cancel")
+    cancelled = sharing(client).cancel(bill["id"])
     assert cancelled.status_code == 204, cancelled.text
     assert owed(client, alice) == (1000, 0) and activity(client, alice, "netoff") == 0
     shared_dinner(client, bank, alice)
     assert client.delete(f"/api/transfers/{loan['id']}").status_code == 204, "the loan was evened out: still undone"
     assert owed(client, alice) == (0, 450) and activity(client, alice, "netoff") == 0
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_the_evening_out_has_no_reverse_of_its_own(client, bank):
@@ -213,7 +213,7 @@ def test_choosing_a_person_as_the_payee_makes_an_ordinary_gift_in_their_activity
     assert saved.status_code == 201, saved.text
     assert activity(client, alice, "gift") == 1 and owed(client, alice) == (0, 0)
     entry = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Alice")
-    assert client.get("/api/reports/breakdown").json()["lines"][0]["account"] == "Treats", "it is spending"
+    assert report(client, "breakdown")["lines"][0]["account"] == "Treats", "it is spending"
     # edited as any entry; taking the person off leaves an ordinary expense
     free = save(client, expense_form(bank, treats, payee="Alice", date="2026-11-11"), entry["id"])
     assert free.status_code == 200, free.text

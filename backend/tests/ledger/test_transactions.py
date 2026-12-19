@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from tests.books import leg, post_account
+from tests.svc import report
 
 
 def test_create_transaction(
@@ -26,7 +27,7 @@ def test_create_transaction(
 
     account_response = client.get(f"/api/accounts/{account['id']}")
     assert account_response.json()["balance"] == "-25.00"
-    spent = client.get("/api/reports/breakdown", params={"kind": "expenses"}).json()
+    spent = report(client, "breakdown", {"kind": "expenses"})
     assert spent["total"] == "25.00" and spent["lines"][0]["account"] == "groceries"
 
 
@@ -253,7 +254,7 @@ def test_create_transaction_to_expense_group(client: TestClient, account: dict, 
     post_account(client, {"name": "child", "parent_id": expense_account["id"]})
     response = client.post("/api/transactions/", json=_two_postings(expense_account, account))
     assert response.status_code == 201
-    spent = client.get("/api/reports/breakdown", params={"kind": "expenses"}).json()
+    spent = report(client, "breakdown", {"kind": "expenses"})
     assert spent["total"] == "10.00"
 
 

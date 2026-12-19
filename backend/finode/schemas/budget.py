@@ -1,6 +1,5 @@
-"""What the API takes and returns for the budget: a month's lines and cards, and assigning, moving and copying."""
+"""A month read through the envelopes (services/budget.py), for Home and a category's page."""
 
-from datetime import date as Date
 from decimal import Decimal
 from uuid import UUID
 
@@ -9,19 +8,6 @@ from pydantic import BaseModel, Field
 # Figures the budget computes. No digit limits: a sum of valid amounts may be longer than one amount can be, and a
 # limit here would turn a long total into an error on every page.
 Money = Field()
-
-
-class BudgetCard(BaseModel):
-    """A credit card (or other liability that is part of the budget): what is set aside to pay it."""
-
-    account_id: UUID
-    path: str
-    # What is owed on it at the end of the month; that much of the budget's money is reserved for the bill and
-    # is already out of ready_to_assign. Zero for a card in credit.
-    owed: Decimal = Money
-    # Added to the card this month (purchases) and paid off it this month.
-    charged: Decimal = Money
-    paid: Decimal = Money
 
 
 class BudgetLine(BaseModel):
@@ -38,24 +24,9 @@ class BudgetLine(BaseModel):
 
 
 class BudgetRead(BaseModel):
-    # First day of the month the figures are for; they count everything up to its last day.
-    month: Date
-    # The user's currency.
-    currency: str
-    # Money in the budget's accounts that is not assigned to a category yet. Negative when more is assigned than there is.
-    ready_to_assign: Decimal = Money
-    # Money in the budget's accounts (credit cards counted as negative).
-    cash: Decimal = Money
+    """The month's envelopes all together (Home's Left to spend) and one line per category."""
+
     assigned: Decimal = Money
     activity: Decimal = Money
     available: Decimal = Money
-    # Money already assigned to months after this one: it is out of ready_to_assign now.
-    assigned_to_later_months: Decimal = Money
-    # Money in the budget's asset accounts and what is reserved for the cards' bills (sums of the cards' `owed`).
-    # ready_to_assign = money_in_accounts - reserved_for_cards - available - assigned_to_later_months.
-    money_in_accounts: Decimal = Money
-    reserved_for_cards: Decimal = Money
-    cards: list[BudgetCard] = []
-    # The accounts whose money is budgeted: every account of the account types.
-    budget_accounts: list[str]
     lines: list[BudgetLine]

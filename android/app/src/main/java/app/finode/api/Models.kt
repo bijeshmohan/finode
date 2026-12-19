@@ -686,7 +686,7 @@ data class OpeningBalance(
     val amount: String,
     val date: String,
     val description: String = "",
-    // Owed outside the budget: it does not count in Ready to assign.
+    // Owed outside the budget: it does not count in Unallocated.
     val outside: Boolean = false,
 )
 

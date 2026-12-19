@@ -183,7 +183,6 @@ class EntryService:
         if isinstance(form.share, ExpenseShare):
             bill = self.expenses.create(
                 expense_create(form, form.share, people),
-                confirm=True,
                 key=key,
                 comment=comment,
                 tags=form.tags,

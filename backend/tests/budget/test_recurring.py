@@ -12,6 +12,7 @@ from finode.recurring_runner import run_once
 from finode.services.schedule import describe, first_after, first_on_or_after, occurrence
 from tests.books import post_account
 from tests.conftest import TEST_USER_ID
+from tests.svc import balanced
 
 # ---- the arithmetic of dates -----------------------------------------------------------------------
 
@@ -401,7 +402,7 @@ def test_a_split_rule_records_every_row(client, split_accounts, session):
         ("debit", "1000.00"),
         ("debit", "200.00"),
     ]
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
     assert client.get(f"/api/recurring/{created['id']}").json()["postings"][2]["side"] == "credit"
 
 

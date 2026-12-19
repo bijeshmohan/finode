@@ -5,6 +5,7 @@ It crosses the budget's edge, so the budget sees it through the category; it can
 import pytest
 
 from tests.books import category, fill, post_account
+from tests.svc import balanced, month, unallocated
 
 
 @pytest.fixture
@@ -38,8 +39,8 @@ def balance(client, account_id):
 
 
 def budget(client):
-    found = client.get("/api/budget/").json()
-    return float(found["ready_to_assign"]), {l["name"]: float(l["activity"]) for l in found["lines"]}
+    found = month(client)
+    return float(unallocated(client)), {l["name"]: float(l["activity"]) for l in found["lines"]}
 
 
 def test_forgiving_what_they_owe_is_spending(client, bank, alice):
@@ -60,12 +61,12 @@ def test_forgiving_what_they_owe_is_spending(client, bank, alice):
     assert balance(client, alice["receivable_account_id"]) == 100 and balance(client, bank["id"]) == 9500
     after, lines = budget(client)
     assert lines["Gifts given"] == 400, "spent under its category"
-    assert after == ready, "what Alice owed was already in the budget: it is spent, not assigned again"
+    assert after == ready, "what Alice owed was already in the budget: it is spent, not unallocated again"
     owed = client.get(f"/api/contacts/{alice['id']}/obligations", params={"include_settled": True}).json()
     assert sorted(float(o["outstanding_amount"]) for o in owed) == [0, 100], "the oldest is cleared first"
     entry = client.get(f"/api/views/people/{alice['id']}/entries/{body['transaction_id']}").json()
     assert entry["title"] == "Forgiven" and entry["can_reverse"]
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_being_let_off_is_earning(client, bank, alice):
@@ -77,7 +78,7 @@ def test_being_let_off_is_earning(client, bank, alice):
     assert made.json()["direction"] == "received"
     assert balance(client, alice["payable_account_id"]) == 0 and balance(client, bank["id"]) == 10500
     after, _ = budget(client)
-    assert after == ready + 500, "what you no longer owe is money to assign"
+    assert after == ready + 500, "what you no longer owe is unallocated money"
     entry = client.get(f"/api/views/people/{alice['id']}/entries/{made.json()['transaction_id']}").json()
     assert entry["title"] == "Let off"
 

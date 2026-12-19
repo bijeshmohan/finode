@@ -11,6 +11,7 @@ from finode.clock import local_today
 from finode.models.account import Account
 from tests.books import leg, post_account
 from tests.guards.test_isolation import B_USER, signed_in_as
+from tests.svc import report
 
 
 @pytest.fixture
@@ -267,7 +268,7 @@ def test_the_accounts_page_hero_is_net_worth_with_the_accounts_and_cards_under_i
     assert Decimal(page["in_accounts"]) == Decimal("5000")
     assert Decimal(page["owed_on_cards"]) == Decimal("300")
     assert Decimal(page["net_worth"]) == Decimal("4700")
-    assert page["net_worth_lines"] == client.get("/api/reports/net-worth").json()["lines"]
+    assert page["net_worth_lines"] == report(client, "net-worth")["lines"]
 
 
 def test_the_accounts_page_key_splits_net_worth_into_the_budget_and_savings_and_loans(client, tree):

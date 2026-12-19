@@ -30,7 +30,7 @@ def card_with_bill(client, root_accounts, expense_account, due_in, amount="1250"
 
 
 def bills(client):
-    return client.get("/api/todo/").json()
+    return client.get("/api/views/todo").json()
 
 
 def test_a_bill_due_in_a_few_days_is_a_to_do(client, root_accounts, expense_account):

@@ -64,9 +64,6 @@ DEBIT_ROOT_NAMES = frozenset({"Assets", "Expenses"})
 # Assets and liabilities are real holdings and stay leaf-only.
 GROUP_POSTING_ROOT_NAMES = frozenset({"Income", "Expenses"})
 
-# The roots a person's accounts sit under: each of a type (under that type's parent), or a person's (under Contacts).
-UNTYPED_ROOTS = ("Assets", "Liabilities")
-
 
 @dataclass
 class RegisterPage:
@@ -77,7 +74,6 @@ class RegisterPage:
     total: int  # how many entries up to today there are in all
     next_offset: int
     has_more: bool
-    has_any: bool  # whether the account has any entry at all
     # With a span: the balance before it, and what came in and went out within it (up to today).
     opening: Decimal = Decimal("0.00")
     money_in: Decimal = Decimal("0.00")
@@ -724,7 +720,7 @@ class AccountService:
         target's, and `source` is deleted. All or nothing. The source must be a plain account
         (no sub-accounts) under the same top-level account as the target, which must be open and able to take
         postings. Refused when an entry or rule has both accounts on opposite sides (it would pay an account from
-        itself) or when only one of them is part of the budget (that would change Ready to assign)."""
+        itself) or when only one of them is part of the budget (that would change Unallocated)."""
         all_accounts = self._ensure_roots()
         by_id = {a.id: a for a in all_accounts}
         source, target = by_id.get(source_id), by_id.get(target_id)
@@ -1058,7 +1054,6 @@ class AccountService:
             total=len(history),
             next_offset=offset + len(chunk),
             has_more=offset + len(chunk) < len(history),
-            has_any=bool(changes),
             opening=opening,
             money_in=money_in,
             money_out=money_out,

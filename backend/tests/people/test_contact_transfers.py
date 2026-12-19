@@ -3,6 +3,7 @@
 import pytest
 
 from tests.books import category, post_account
+from tests.svc import balanced, month, report, unallocated
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -40,7 +41,7 @@ def test_lending_debits_due_from_and_leaves_a_receivable(client, bank, alice):
     assert len(owed) == 1 and owed[0]["direction"] == "receivable" and owed[0]["source_type"] == "loan"
     assert float(owed[0]["outstanding_amount"]) == 5000 and owed[0]["status"] == "open"
     assert owed[0]["description"] == "Personal loan to Alice"
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_borrowing_credits_due_to_and_leaves_a_payable(client, bank, alice):
@@ -69,7 +70,7 @@ def test_a_gift_is_spending_or_income_and_owes_nothing(client, bank, alice):
     assert balance(client, bank["id"]) == 9000
     assert balance(client, alice["receivable_account_id"]) == 0
     assert client.get(f"/api/contacts/{alice['id']}/obligations").json() == []
-    month = client.get("/api/reports/breakdown").json()
+    month = report(client, "breakdown")
     assert {l["account"]: float(l["amount"]) for l in month["lines"]}["Treats"] == 1000
     salary = category(client, "Presents", kind="earning")
     got = send(client, alice, bank, direction="received", purpose="gift", amount="200", category_id=salary["id"])
@@ -78,7 +79,7 @@ def test_a_gift_is_spending_or_income_and_owes_nothing(client, bank, alice):
 
 def test_a_gift_without_a_category_is_uncategorised(client, bank, alice):
     assert send(client, alice, bank, purpose="gift", amount="50").status_code == 201
-    names = [l["account"] for l in client.get("/api/reports/breakdown").json()["lines"]]
+    names = [l["account"] for l in report(client, "breakdown")["lines"]]
     assert names == ["Uncategorised"]
 
 
@@ -107,12 +108,12 @@ def test_an_archived_or_unknown_contact_takes_no_transfer(client, bank, alice):
 
 
 def test_lending_is_a_transfer_inside_the_budget(client, bank, alice):
-    before = float(client.get("/api/budget/").json()["ready_to_assign"])
+    before = float(unallocated(client))
     send(client, alice, bank)
-    after = client.get("/api/budget/").json()
-    assert float(after["ready_to_assign"]) == before, "the money moved from the bank to Alice, both inside the budget"
+    after = month(client)
+    assert float(unallocated(client)) == before, "the money moved from the bank to Alice, both inside the budget"
     assert all(float(l["activity"]) == 0 for l in after["lines"]), "lending is not spending"
-    assert client.get("/api/todo/").json()["count"] == 0
+    assert client.get("/api/views/todo").json()["count"] == 0
 
 
 def test_a_contacts_accounts_cannot_be_used_on_the_ordinary_screens(client, bank, alice):
@@ -160,7 +161,7 @@ def test_reversing_a_transfer_takes_everything_back(client, bank, alice):
     assert client.get(f"/api/transfers/{loan['id']}").status_code == 404
     assert client.delete(f"/api/transfers/{loan['id']}").status_code == 404
     assert client.get(f"/api/transactions/{loan['id']}").status_code == 404
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_a_retry_with_the_same_key_returns_the_first_result(client, bank, alice):

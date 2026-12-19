@@ -29,7 +29,7 @@ def test_the_todo_view_counts_and_lists_what_needs_you(client, root_accounts, ex
     assert [(b["account_id"], b["name"], b["bill"], b["days_to_due"]) for b in seen["card_bills"]] == [
         (visa["id"], "Visa", "1250.00", 2)
     ]
-    assert seen["count"] == client.get("/api/todo/").json()["count"] == 1
+    assert seen["count"] == client.get("/api/views/todo").json()["count"] == 1
     assert set(seen) == {"count", "card_bills", "failing_rules"}, "no payments waiting for a category any more"
 
 

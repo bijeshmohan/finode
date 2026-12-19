@@ -151,5 +151,5 @@ def test_accounts_of_different_types_do_not_merge(s):
 def test_a_wallet_counts_as_cash_and_a_card_as_owed(s):
     _make(s, "Paytm", "assets.cash", balance=Decimal("500"))
     _make(s, "Amex", "liabilities.cards", balance=Decimal("200"))
-    assert s.budget.view().cash == Decimal("300.00")
+    assert s.envelopes.view().cash == Decimal("300.00")
     assert s.reports.summary().cash_on_hand == Decimal("300.00")

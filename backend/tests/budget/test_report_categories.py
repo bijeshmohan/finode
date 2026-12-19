@@ -5,6 +5,7 @@ import pytest
 
 from tests.books import leg
 from tests.budget.test_budget import account
+from tests.svc import report
 
 
 def paid(client, bank, to, amount):
@@ -25,9 +26,7 @@ def books(client, root_accounts):
 
 
 def breakdown(client, **params):
-    response = client.get("/api/reports/breakdown", params=params)
-    assert response.status_code == 200, response.text
-    return response.json()
+    return report(client, "breakdown", params)
 
 
 def test_the_breakdown_is_by_category(client, books):
@@ -55,7 +54,7 @@ def test_income_is_by_category_too(client, books):
 def test_the_summary_has_the_books_expenses_and_the_budgets_spending(client, books):
     paid(client, books["bank"], books["emi"], "1000")
     paid(client, books["bank"], books["food"], "200")
-    summary = client.get("/api/reports/summary").json()
+    summary = report(client, "summary")
     assert (summary["expenses"], summary["spent"], summary["net_income"]) == ("1200.00", "1200.00", "-1200.00")
 
 

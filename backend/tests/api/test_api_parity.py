@@ -6,6 +6,7 @@ import pytest
 
 from tests.books import fill, into, leg, post_account
 from tests.people.test_proposals import pair  # noqa: F401  (two linked people, for the shared bills)
+from tests.svc import balanced, report
 
 TODAY = date.today()
 THIS_MONTH = TODAY.replace(day=1).isoformat()
@@ -138,10 +139,6 @@ def test_pause_and_resume_a_recurring_rule(client, books):
 # ---- budget ---------------------------------------------------------------------------------------------------------
 
 
-def budget(client):
-    return client.get("/api/budget/").json()
-
-
 def line(data, name):
     return next(l for l in data["lines"] if l["name"] == name)
 
@@ -173,7 +170,7 @@ def test_a_person_with_an_opening_balance_and_reversing_an_entry_of_theirs(clien
     done = client.post(f"/api/contacts/{who}/entries/{opening['transaction_id']}/reverse")
     assert done.status_code == 204 and client.get(f"/api/contacts/{who}").json()["payable"] == "0.00"
     assert client.post(f"/api/contacts/{who}/entries/{MISSING}/reverse").status_code == 404
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_forgiving_a_debt_and_reversing_it(client, books):
@@ -190,7 +187,7 @@ def test_forgiving_a_debt_and_reversing_it(client, books):
     assert client.get(f"/api/contacts/{who}/activity", params={"purpose": "forgiven"}).json()["total"] == 1
     undone = client.post(f"/api/contacts/{who}/entries/{done.json()['transaction_id']}/reverse")
     assert undone.status_code == 204 and client.get(f"/api/contacts/{who}").json()["receivable"] == "40.00"
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_linking_a_contact_who_uses_finode(client):
@@ -235,12 +232,13 @@ def test_sending_accepting_and_declining_a_shared_bill(client, pair):
         assert client.get("/api/proposals").json() == []
 
 
-def test_the_month_view_reads_the_envelopes(client, books):
+def test_a_categorys_page_reads_its_envelope(client, books):
     fill(client, books["food"]["id"], "100")
-    month = client.get("/api/budget/").json()
-    assert float(line(month, "Food")["assigned"]) == 100 and float(line(month, "Food")["available"]) == 100
-    for method, path in (("post", "/api/budget/move"), ("post", "/api/budget/copy")):
-        assert getattr(client, method)(path, json={}).status_code in (404, 405), path
+    page = client.get(f"/api/views/categories/{books['food']['id']}").json()
+    assert float(page["budget"]["assigned"]) == 100 and float(page["budget"]["available"]) == 100
+    assert client.get("/api/budget/").status_code == 404
+    for path in ("/api/budget/move", "/api/budget/copy"):
+        assert client.post(path, json={}).status_code in (404, 405), path
 
 
 def test_fill_move_and_read_envelopes(client, books):
@@ -249,18 +247,15 @@ def test_fill_move_and_read_envelopes(client, books):
     assert filled.status_code == 201, filled.text
     moved = client.post("/api/envelopes/moves", json={"from_category_id": food, "to_category_id": rent, "amount": "30"})
     assert moved.status_code == 201, moved.text
-    data = client.get("/api/envelopes/").json()
-    balances = {e["name"]: e["balance"] for e in data["envelopes"]}
+    data = client.get("/api/views/envelopes").json()
+    balances = {e["name"]: e["balance"] for e in data["short"] + data["rows"]}
     assert balances["Food"] == "70.00" and balances["Rent"] == "80.00"
-    register = client.get(f"/api/envelopes/{food}").json()["lines"]
+    register = client.get(f"/api/views/envelope/{food}").json()["lines"]
     assert [l["kind"] for l in register] == ["move_out", "fill"]
-    assert len(client.get("/api/envelopes/moves").json()) == 3
-    assert client.patch(f"/api/envelopes/moves/{moved.json()['id']}", json={"amount": "10"}).status_code == 200
-    assert client.delete(f"/api/envelopes/moves/{moved.json()['id']}").status_code == 204
 
 
 def test_net_worth(client, books):
-    found = client.get("/api/reports/net-worth").json()
+    found = report(client, "net-worth")
     assert found["net_worth"] == "5000.00" and found["lines"][0]["name"] == "Cash"
     assert client.get("/api/views/accounts").json()["net_worth"] == "5000.00"
 
@@ -268,16 +263,12 @@ def test_net_worth(client, books):
 def test_summary_and_breakdown(client, books):
     entry(client, books, "30")
     entry(client, books, "70", to="rent")
-    summary = client.get("/api/reports/summary").json()
+    summary = report(client, "summary")
     assert float(summary["expenses"]) == 100 and float(summary["cash_on_hand"]) == 4900
-    breakdown = client.get("/api/reports/breakdown").json()
+    breakdown = report(client, "breakdown")
     assert breakdown["root"] == "Expenses" and float(breakdown["total"]) == 100
     assert float(breakdown["lines"][0]["amount"]) == 70, "largest first"
-    assert client.get("/api/reports/breakdown", params={"kind": "income"}).json()["root"] == "Income"
-    assert (
-        client.get("/api/reports/summary", params={"date_from": "2026-02-01", "date_to": "2026-01-01"}).status_code
-        == 400
-    )
+    assert report(client, "breakdown", {"kind": "income"})["root"] == "Income"
 
 
 def test_the_currency_list(client):

@@ -8,6 +8,7 @@ from finode.repositories import AccountRepository, ProfileRepository, Transactio
 from finode.services import AccountService, DataService, TransactionService
 from finode.services.data import ImportRejected
 from tests.books import leg, post_account
+from tests.svc import report
 
 JOURNAL = """\
 account Assets:Bank Account:HDFC
@@ -52,12 +53,9 @@ def test_import_creates_accounts_and_transactions(client: TestClient):
     balances = _balances(client)
     assert balances["HDFC"] == "13749.50"
     assert "Food" not in balances and "Salary" not in balances, "Expenses and Income paths become categories"
-    spent = {
-        line["account"]: line["amount"] for line in client.get("/api/reports/breakdown", params=PERIOD).json()["lines"]
-    }
+    spent = {line["account"]: line["amount"] for line in report(client, "breakdown", PERIOD)["lines"]}
     earned = {
-        line["account"]: line["amount"]
-        for line in client.get("/api/reports/breakdown", params={**PERIOD, "kind": "income"}).json()["lines"]
+        line["account"]: line["amount"] for line in report(client, "breakdown", {**PERIOD, "kind": "income"})["lines"]
     }
     assert spent == {"Food": "1250.50"} and earned == {"Salary": "5000.00"}
     accounts = {a["name"]: a for a in client.get("/api/accounts/").json()}

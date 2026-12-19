@@ -6,7 +6,7 @@ from finode.auth.identity import CurrentUser, require_authenticated_user
 from finode.main import app
 from tests.books import leg, post_account
 from tests.conftest import TEST_USER_ID
-from tests.svc import services
+from tests.svc import balanced, services
 
 OTHER = UUID("00000000-0000-4000-8000-0000000000bb")
 
@@ -97,7 +97,7 @@ def test_deleting_the_original_clears_the_link(client, account, expense_account)
 def test_the_ledger_still_balances_with_links(client, account, expense_account):
     a = make(client, expense_account, account, "10", "A")
     make(client, account, expense_account, "10", "A back", related_id=a["id"])
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_the_backup_and_the_service_see_the_links(session, client, account, expense_account):

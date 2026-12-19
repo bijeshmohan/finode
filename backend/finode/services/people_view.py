@@ -217,7 +217,7 @@ def entry_notes(item: ActivityRead, name: str) -> list[str]:
             else f"{name} let you off what you owed: it counts as earning in its category."
         )
     if item.outside:
-        notes.append("Outside the budget: it does not count in Ready to assign.")
+        notes.append("Outside the budget: it does not count in Unallocated.")
     if item.purpose == "netoff":
         notes.append(
             "What each owed the other was cleared against each other. It goes by itself if one of them is undone."

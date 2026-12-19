@@ -1,4 +1,4 @@
-"""JSON API for one settlement (`/api/settlements`): read it or undo it. Recording one is under `/api/contacts`."""
+"""JSON API for one settlement (`/api/settlements`): undo it. Recording one is under `/api/contacts`."""
 
 from uuid import UUID
 
@@ -6,18 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Settlements
-from ..schemas.contact import SettlementRead
 from ..services.contact_errors import ConflictError
 
 router = APIRouter(prefix="/settlements", tags=["contacts"], dependencies=[Depends(require_authenticated_user)])
-
-
-@router.get("/{transaction_id}", response_model=SettlementRead)
-def get_settlement(transaction_id: UUID, settlements: Settlements):
-    try:
-        return settlements.read(transaction_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="settlement not found!") from None
 
 
 @router.delete("/{transaction_id}", status_code=204)

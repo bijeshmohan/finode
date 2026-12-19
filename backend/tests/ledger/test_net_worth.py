@@ -3,6 +3,7 @@ parents finode makes, so every account counts once: Cash, Reserve and what peopl
 what you owe people."""
 
 from tests.books import category, leg
+from tests.svc import report
 
 
 def account(client, name, type_, balance="0"):
@@ -28,7 +29,7 @@ def test_every_account_counts_at_what_was_paid(client):
     )
     assert lent.status_code == 201, lent.text
 
-    found = client.get("/api/reports/net-worth").json()
+    found = report(client, "net-worth")
     lines = {line["key"]: (line["name"], float(line["amount"]), line["owed"]) for line in found["lines"]}
     assert lines == {
         "assets.cash": ("Cash", 8500, False),
@@ -48,14 +49,13 @@ def test_every_account_counts_at_what_was_paid(client):
 
 
 def test_on_a_day_and_when_empty(client):
-    empty = client.get("/api/reports/net-worth").json()
+    empty = report(client, "net-worth")
     assert float(empty["net_worth"]) == 0 and len(empty["lines"]) == 6 and empty["currency"]
     bank = account(client, "HDFC", "assets.cash")
     income = category(client, "Salary", kind="earning")
     body = {"date": "2026-01-10", "postings": [leg(bank, "debit", "700"), leg(income, "credit", "700")]}
     assert client.post("/api/transactions/", json=body).status_code == 201
-    before = client.get("/api/reports/net-worth", params={"as_of": "2026-01-09"}).json()
-    after = client.get("/api/reports/net-worth", params={"as_of": "2026-01-10"}).json()
+    before = report(client, "net-worth", {"as_of": "2026-01-09"})
+    after = report(client, "net-worth", {"as_of": "2026-01-10"})
     assert (before["as_of"], float(before["net_worth"])) == ("2026-01-09", 0)
     assert float(after["net_worth"]) == 700
-    assert client.get("/api/reports/net-worth", params={"as_of": "nope"}).status_code == 422

@@ -10,14 +10,6 @@ from ..books import leg
 from .conftest import Api
 
 
-def test_old_budgets_addresses_open_the_envelopes(signed_in_page: Page, books):
-    page = signed_in_page
-    for old in ("/budget", "/budget?month=2026-11", "/budget/move"):
-        page.goto(old)
-        page.wait_for_url(re.compile(r"/envelopes(\?.*)?$"))
-        expect(page.get_by_test_id("unallocated-figure")).to_be_visible()
-
-
 def test_a_categorys_page_reads_its_envelope_and_fits_a_phone(signed_in_page: Page, api: Api, books):
     """What is left, the bar, what was spent of what there was, and the way to the envelope's own page."""
     page = signed_in_page

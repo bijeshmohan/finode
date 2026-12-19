@@ -4,6 +4,7 @@ Liabilities."""
 import pytest
 
 from tests.books import post_account
+from tests.svc import balanced
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -159,4 +160,4 @@ def test_a_person_can_have_only_so_many_contacts(client, monkeypatch):
 def test_the_trial_balance_stays_balanced_with_contacts(client, bank):
     alice = make(client)
     lend(client, alice, bank)
-    assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+    assert balanced(client) is True

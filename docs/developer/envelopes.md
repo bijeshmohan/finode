@@ -59,9 +59,10 @@ describes what is built today and is updated step by step.
 - Gone: months on the budget (`assigned`, `available` per month, `assigned_to_later_months`, `overspent_last_month`,
   "Copy last month's amounts"), `budget_allocations`. Kept: Coming up, the to-do bell, the "to categorise" card,
   `mixed_shares`, Reserve and Loan outside.
-- API: `/api/envelopes` (list with Unallocated), `/api/envelopes/{category_id}` (balance and register),
-  `/api/envelopes/moves` (create, edit, delete a fill or move), views `/api/views/envelopes`,
-  `/api/views/envelope/{category_id}`. Assistants: `get_envelopes`, `get_envelope`, `fill_envelope`,
+- API: `POST /api/envelopes/moves` (a fill, move or take-back) and `POST /api/envelopes/fill` (several fills), views
+  `/api/views/envelopes` (list with Unallocated) and `/api/views/envelope/{category_id}` (balance and register). The
+  reads `GET /api/envelopes/` and `/api/envelopes/{category_id}`, and editing or deleting a fill, were built in step 2
+  and removed in the 2026-12-19 code audit: no app used them. Assistants: `get_envelopes`, `get_envelope`, `fill_envelope`,
   `move_envelope_money` replace `get_budget`, `assign_to_category`, `move_budget_money`,
   `copy_budget_from_previous_month`. Backup gets `envelope_moves` (an older file's plan rows become fills).
 
@@ -84,9 +85,10 @@ describes what is built today and is updated step by step.
    `/api/budget/copy`, the views `/api/views/budget` and `/api/views/budget-move`, the assistants' `get_budget`,
    `assign_to_category`, `move_budget_money` and `copy_budget_from_previous_month`, and the old Budgets screens,
    Assign and Move sheets on all three apps (`/budget` and `/budget/move` open Envelopes on the web). A category's
-   page keeps its card for the month and leads to its envelope ("Fill or move money"). `GET /api/budget/` stays as a
+   page keeps its card for the month and leads to its envelope ("Fill or move money"). `BudgetService` stays as a
    read-only month seen through the envelopes (`BudgetService`: what was put into each that month, spent from it and
-   what is in it at the month's end); Home, the widget and a category's page read it. Home's "left to spend" is
+   what is in it at the month's end); Home, the widget and a category's page read it (its own `GET /api/budget/`, which
+   no app read, went in the code audit the same day). Home's "left to spend" is
    **Left in envelopes** (the owner's choice, 2026-12-19): the sum of the envelopes above zero, short ones not counted
    (they show under Watch), with the same bar, pace and per-day figure. Spending still shows before the first fill,
    but comes out of no envelope. A backup's `allocations` is written empty; an older file's are restored as fills.

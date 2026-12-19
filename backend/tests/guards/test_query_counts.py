@@ -52,6 +52,8 @@ WAITING_CEILING = {"envelopes": 9, "to-categorise": 11}
 
 from tests.books import category, fill, post_account  # noqa: E402
 from tests.conftest import TEST_USER_ID  # noqa: E402
+from tests.people.sharing import sharing  # noqa: E402
+from tests.svc import balanced, month  # noqa: E402
 
 
 @pytest.fixture
@@ -179,10 +181,8 @@ def test_one_persons_pages_do_not_ask_more_as_their_history_grows(client, root_a
                     f"/api/contacts/{alice}/transfers",
                     json={"direction": "sent", "purpose": "loan", "amount": "100", "account_id": bank["id"]},
                 ),
-                client.post(
-                    "/api/shared-expenses/",
-                    params={"confirm": True},
-                    json={
+                sharing(client).record(
+                    {
                         "description": "Dinner",
                         "total_amount": "90",
                         "category_id": dining["id"],
@@ -204,7 +204,6 @@ def test_one_persons_pages_do_not_ask_more_as_their_history_grows(client, root_a
         f"/api/contacts/{alice}/obligations",
         f"/api/contacts/{alice}/transfers",
         f"/api/contacts/{alice}/settlements",
-        "/api/shared-expenses/",
     ]
     history(2)
     small = {p: count_queries(lambda p=p: client.get(p)) for p in pages}
@@ -228,10 +227,8 @@ def test_paying_back_several_bills_at_once_does_not_read_once_per_bill(client, r
     def pay_back(person: str, bills: int) -> int:
         who = client.post("/api/contacts/", json={"name": person}).json()["id"]
         for _ in range(bills):
-            made = client.post(
-                "/api/shared-expenses/",
-                params={"confirm": True},
-                json={
+            made = sharing(client).record(
+                {
                     "description": "Dinner",
                     "total_amount": "60",
                     "category_id": dining["id"],
@@ -252,7 +249,7 @@ def test_paying_back_several_bills_at_once_does_not_read_once_per_bill(client, r
 
     few, many = pay_back("Alice", 2), pay_back("Bob", 10)
     assert many <= few + 1, f"a payment reads more as it clears more bills: {few} -> {many}"
-    line = next(l for l in client.get("/api/budget/").json()["lines"] if l["name"] == "Dining")
+    line = next(l for l in month(client)["lines"] if l["name"] == "Dining")
     assert float(line["activity"]) == 360, "every share paid back reached the budget"
 
 
@@ -369,10 +366,10 @@ def test_the_to_do_does_not_read_once_per_card(client, root_accounts, session):
         assert made.status_code == 201, made.text
 
     card("Visa")
-    few = _selects(session, client, "GET", "/api/todo/")
+    few = _selects(session, client, "GET", "/api/views/todo")
     for name in ("Amex", "Rupay", "Diners", "Master"):
         card(name)
-    many = _selects(session, client, "GET", "/api/todo/")
+    many = _selects(session, client, "GET", "/api/views/todo")
     assert many <= few, f"the to-do reads more as there are more cards: {few} -> {many}"
 
 
@@ -474,7 +471,7 @@ def test_a_batch_does_not_ask_once_per_entry(client, root_accounts, session):
         ("sending again", batch("c", 2), batch("d", 12)),
     ):
         assert many <= few, f"{what} a batch asks more as it holds more entries: {few} -> {many}"
-    assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+    assert balanced(client) is True
 
 
 def _as(user_id: UUID | None) -> None:
@@ -512,7 +509,7 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
             counts.append(
                 _statements(session, lambda journal=journal: client.post("/api/import", files={"file": ("a", journal)}))
             )
-            assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+            assert balanced(client) is True
             categories = client.get("/api/categories/").json()
             food = next(c for c in categories if c["name"] == "Food")
             for month in ("2026-08-01", "2026-09-01", "2026-10-01")[: 1 if entries == 3 else 3]:
@@ -534,7 +531,7 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
                     lambda sent=sent: client.post("/api/restore", files={"file": ("b.json", sent, "application/json")}),
                 )
             )
-            assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+            assert balanced(client) is True
             restored = client.get("/api/backup").json()
             assert len(restored["transactions"]) == len(backup["transactions"])
             assert len(restored["allocations"]) == len(backup["allocations"])
@@ -564,7 +561,7 @@ def test_a_backup_does_not_read_once_per_shared_bill(client, root_accounts, sess
             "participants": [{"is_self": True}, {"contact_id": friend["id"]}],
             "payments": [{"account_id": bank["id"], "amount": "300.00"}],
         }
-        assert client.post("/api/shared-expenses/", params={"confirm": True}, json=body).status_code == 201
+        assert sharing(client).record(body).status_code == 201
 
     share("Dinner")
     few = _selects(session, client, "GET", "/api/backup")
@@ -637,10 +634,11 @@ def test_a_categorys_page_and_its_view_do_not_grow_either(client, root_accounts,
 
 def test_a_past_month_of_the_budgets_pages_asks_no_more_than_this_month(client, root_accounts, count_queries):
     grow(client, root_accounts, accounts=6, transactions=6)
-    pages = ["/api/budget/"]
+    category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "spending")
+    pages = [f"/api/views/categories/{category}"]
     for page in pages:
         now = count_queries(lambda p=page: client.get(p))
-        past = count_queries(lambda p=page: client.get(p, params={"month": "2026-01-01"}))
+        past = count_queries(lambda p=page: client.get(p, params={"month": "2026-01"}))
         assert past <= now, f"{page}: {past} queries for a past month, {now} for this one"
 
 
@@ -651,7 +649,8 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
     computed = []
     real = BudgetService._compute
     monkeypatch.setattr(BudgetService, "_compute", lambda self, *a, **k: computed.append(1) or real(self, *a, **k))
-    for page in ["/api/budget/", "/api/views/home"]:
+    category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "spending")
+    for page in [f"/api/views/categories/{category}", "/api/views/home"]:
         computed.clear()
         assert client.get(page).status_code == 200
         assert len(computed) == 1, f"{page} worked out the budget {len(computed)} times"
