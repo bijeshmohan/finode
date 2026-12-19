@@ -41,7 +41,7 @@ export function CategoriseCard({ waiting }: { waiting: WaitingSummary }) {
             <b>
               {waiting.count} {waiting.count === 1 ? "entry" : "entries"} to categorise
             </b>
-            <span>{formatMoney(money, grouping)} · not in a category yet</span>
+            <span>{formatMoney(money, grouping)} · not filed yet</span>
           </span>
           <Icon name="chevron-right" />
         </button>
@@ -78,7 +78,7 @@ function CategoriseSheet({ onClose }: { onClose: () => void }) {
         onSuccess: (after) => {
           setDone((now) => [...now, current.row.id]);
           if (after.count === 0) {
-            toast("Everything has a category");
+            toast("Everything is filed");
             close();
           }
         },
@@ -187,7 +187,7 @@ function Entry({
           <div className={styles.chips}>{suggested.map((c) => chip(c, true))}</div>
         </>
       )}
-      <div className={styles.chips} role="group" aria-label="Categories">
+      <div className={styles.chips} role="group" aria-label={entry.kind === "spending" ? "Envelopes" : "Categories"}>
         {rest.map((c) => chip(c, false))}
       </div>
     </>

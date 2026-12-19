@@ -197,7 +197,7 @@ fun CategoriseCard(waiting: WaitingSummary, books: Books, onClick: () -> Unit) {
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text((money + "not in a category yet").joinToString(" · "), color = t.muted, fontSize = 13.sp)
+            Text((money + "not filed yet").joinToString(" · "), color = t.muted, fontSize = 13.sp)
         }
     }
 }
@@ -254,7 +254,7 @@ fun CategoriseSheet(api: Api, books: Books, onFiled: () -> Unit, onDismiss: () -
                     val left = v.entries.filter { it.row.id !in skipped }
                     val entry = left.firstOrNull()
                     if (entry == null) {
-                        Text("Everything has a category", color = t.text, fontSize = 17.sp, modifier = Modifier.padding(vertical = 24.dp))
+                        Text("Everything is filed", color = t.text, fontSize = 17.sp, modifier = Modifier.padding(vertical = 24.dp))
                         LaunchedEffect(Unit) {
                             delay(900)
                             onDismiss()
@@ -439,14 +439,14 @@ internal fun BoldEntryPage(
                     if (fromCard != null) fromCard() else EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
                     when {
                         splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
-                        categorySide == "to" -> CategoryTile(to, paint, tile) { onPick("to") }
+                        categorySide == "to" -> CategoryTile(to, paint, tile, "Envelope") { onPick("to") }
                     }
                 }
                 Kind.INCOME -> {
                     if (toCard != null) toCard() else EntryTile(toTitle, to, toGroup, paint, tile) { onPick("to") }
                     when {
                         splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
-                        categorySide == "from" -> CategoryTile(from, paint, tile) { onPick("from") }
+                        categorySide == "from" -> CategoryTile(from, paint, tile, "Category") { onPick("from") }
                     }
                 }
                 Kind.TRANSFER -> if (fromCard != null || toCard != null) {
@@ -601,11 +601,12 @@ private fun EntryTile(label: String, option: app.finode.api.PickOption?, group: 
     }
 }
 
-/** The category: optional, so while it is left out the tile is dashed and says "Later is fine". */
+/** The category: optional, so while it is left out the tile is dashed and says "Later is fine". Spending names it
+ * an envelope (envelopes are the spending categories, 2026-12-17); income keeps "Category". */
 @Composable
-private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, word: String, onClick: () -> Unit) {
     if (option != null) {
-        EntryTile("Category", option, null, paint, fill, onClick)
+        EntryTile(word, option, null, paint, fill, onClick)
         return
     }
     val ink = paint.ink
@@ -624,7 +625,7 @@ private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, f
                     ),
                 )
             }
-            .clickable(onClickLabel = "Category, optional", onClick = onClick)
+            .clickable(onClickLabel = "$word, optional", onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -634,7 +635,7 @@ private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, f
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Category", color = ink.copy(alpha = 0.8f), fontSize = 12.sp)
+                Text(word, color = ink.copy(alpha = 0.8f), fontSize = 12.sp)
                 Spacer(Modifier.width(6.dp))
                 Text("optional", color = ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(ink.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 1.dp))
             }

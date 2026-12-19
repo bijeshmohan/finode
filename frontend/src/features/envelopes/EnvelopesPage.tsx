@@ -154,13 +154,18 @@ function Page({ view }: { view: EnvelopesView }) {
         <>
           <h2 className={styles.section}>In envelopes · {money(view.in_envelopes)}</h2>
           <EnvelopeRows rows={view.rows} />
+          {/* One add line after the list, as on Accounts and Categories (the owner's choice, 2026-12-01). */}
+          <Link className={look.addRow} to={`/categories/new?root=expense&back=${encodeURIComponent("/envelopes")}`}>
+            <Icon name="plus" />
+            Add envelope
+          </Link>
         </>
       ) : (
         view.short.length === 0 &&
         view.has_budget_accounts && (
           <div className={look.empty}>
             <p>There are no envelopes yet.</p>
-            <Link className={look.button} to="/categories/new?root=expense">
+            <Link className={look.button} to={`/categories/new?root=expense&back=${encodeURIComponent("/envelopes")}`}>
               <Icon name="plus" />
               Add an envelope
             </Link>

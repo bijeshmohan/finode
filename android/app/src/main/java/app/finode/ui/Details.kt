@@ -204,7 +204,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         val t = LocalTokens.current
         val thisMonth = books.today.substring(0, 7)
         PageList(modifier) {
-            item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning" else "Spending") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
+            item { PageTitle(v.name, sub = (if (v.kind == "income") "Income" else "Envelope") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
             if (v.closedOn != null) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {
@@ -213,9 +213,9 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         TextButton(onClick = {
                             saving.run {
                                 api.reopenCategory(v.id)
-                                done("Category restored")
+                                done(if (v.kind == "income") "Category restored" else "Envelope restored")
                             }
-                        }) { Text("Restore category") }
+                        }) { Text(if (v.kind == "income") "Restore category" else "Restore envelope") }
                     }
                 }
             }

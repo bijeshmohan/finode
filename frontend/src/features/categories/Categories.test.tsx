@@ -17,7 +17,7 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string, 
 }
 
 describe("the Categories page", () => {
-  it("lists the categories with their note and no figures; the + by the title adds one", async () => {
+  it("lists the income categories with their note and no figures; the line after the list adds one", async () => {
     renderApp("/categories", { ...SIGNED_IN, ...INR, "/api/views/categories": [200, categories()] });
     const rent = await screen.findByRole("button", { name: /Rent/ });
     expect(rent).toHaveTextContent("Flat in Indiranagar, paid on the 5th");
@@ -26,8 +26,11 @@ describe("the Categories page", () => {
     expect(screen.queryByRole("button", { name: /November|month/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add category" })).toHaveAttribute(
       "href",
-      "/categories/new?root=expense&back=%2Fcategories",
+      "/categories/new?root=income&back=%2Fcategories",
     );
+    // Spending categories are envelopes (2026-12-19): no switcher, and a way to them.
+    expect(screen.queryByRole("radio", { name: "Spending" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "envelopes" })).toHaveAttribute("href", "/envelopes");
   });
 
   it("leads each category with its icon", async () => {
@@ -41,7 +44,7 @@ describe("the Categories page", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
     const sheet = await screen.findByRole("dialog", { name: "Rent" });
     expect(within(sheet).getByRole("heading", { name: "Rent" })).toBeInTheDocument();
-    expect(sheet).toHaveTextContent("Spending");
+    expect(sheet).toHaveTextContent("Earning");
     expect(sheet).toHaveTextContent("Flat in Indiranagar, paid on the 5th");
     expect(within(sheet).getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
@@ -107,28 +110,17 @@ describe("the Categories page", () => {
     expect(heading.closest("header")?.querySelector("[data-icon-tile] svg[data-icon]")).not.toBeNull();
   });
 
-  it("the tab lives in the address, and Edit comes back to it", async () => {
+  it("asks only for the income categories", async () => {
     const asked: string[] = [];
-    const { router } = renderApp("/categories?tab=income", {
+    renderApp("/categories?tab=expense", {
       ...SIGNED_IN,
       "/api/views/categories": (url) => {
         asked.push(url.search);
         return [200, categories({ tab: "income" })];
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Rent" });
-    expect(sheet).toHaveTextContent("Earning");
-    expect(within(sheet).getByRole("link", { name: "Edit" })).toHaveAttribute(
-      "href",
-      `/categories/${ids.rent}/edit?back=%2Fcategories%3Ftab%3Dincome`,
-    );
+    await screen.findByRole("button", { name: /Rent/ });
     expect(asked[0]).toBe("?tab=income");
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("radio", { name: "Spending" }));
-    await waitFor(() => {
-      expect(router.state.location.search).toBe("?tab=expense");
-    });
   });
 });
 
@@ -152,9 +144,10 @@ describe("a category's page", () => {
       [path]: [200, category({ month: "2026-12", is_current: false })],
     });
     await screen.findByRole("heading", { level: 1, name: "Food" });
-    expect(
-      within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Envelopes" }),
-    ).toHaveAttribute("href", `/envelopes/${ids.food}`);
+    expect(within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Food" })).toHaveAttribute(
+      "href",
+      `/envelopes/${ids.food}`,
+    );
   });
 
   it("an earning category shows what came in and nothing to assign", async () => {
@@ -166,7 +159,7 @@ describe("a category's page", () => {
     expect(await screen.findByText("Earned in November")).toBeInTheDocument();
     expect(
       within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Categories" }),
-    ).toHaveAttribute("href", "/categories?tab=income");
+    ).toHaveAttribute("href", "/categories");
     expect(screen.queryByLabelText(/Assigned/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Fill or move money" })).not.toBeInTheDocument();
   });
@@ -179,7 +172,7 @@ describe("a category's page", () => {
     expect(await screen.findByText("Nothing in October.")).toBeInTheDocument();
   });
 
-  it("delete asks first and goes back to the Categories page", async () => {
+  it("delete asks first and goes back to the Envelopes page", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const { router } = renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
@@ -188,12 +181,12 @@ describe("a category's page", () => {
       "/api/views/categories": [200, categories()],
     });
     await userEvent.click(await screen.findByLabelText("More actions"));
-    await userEvent.click(screen.getByRole("button", { name: "Delete category" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete envelope" }));
     expect(confirm).toHaveBeenCalledWith(
       "Delete Food? If there are entries, they stay in your history and reports, but it leaves your lists and pickers.",
     );
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/categories");
+      expect(router.state.location.pathname).toBe("/envelopes");
     });
   });
 
@@ -214,9 +207,9 @@ describe("a category's page", () => {
       "/api/views/categories": [200, categories()],
     });
     await userEvent.click(await screen.findByLabelText("More actions"));
-    await userEvent.click(screen.getByRole("button", { name: "Delete category" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete envelope" }));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/categories");
+      expect(router.state.location.pathname).toBe("/envelopes");
     });
     expect(asked).toBe(1);
   });
@@ -245,11 +238,11 @@ describe("a category's page", () => {
     });
     expect(await screen.findByText(/Closed on 02 Nov 2026/)).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("More actions"));
-    await userEvent.click(screen.getByRole("button", { name: "Restore category" }));
+    await userEvent.click(screen.getByRole("button", { name: "Restore envelope" }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain(`/api/categories/${ids.food}/reopen`);
     });
-    expect(await screen.findByText("Category restored")).toBeInTheDocument();
+    expect(await screen.findByText("Envelope restored")).toBeInTheDocument();
   });
 });
 
@@ -298,7 +291,7 @@ describe("the category form", () => {
     expect(await sent(fetch, `/api/categories/${ids.food}`, "PATCH")).toEqual({ tint: null });
   });
 
-  it("adds a category; there is no group to choose", async () => {
+  it("adds an envelope; there is no group to choose", async () => {
     const { fetch, router } = renderApp("/categories/new", {
       ...SIGNED_IN,
       "/api/views/category-form": [200, categoryForm()],
@@ -306,14 +299,14 @@ describe("the category form", () => {
     });
     await userEvent.type(await screen.findByLabelText("Name"), "Groceries");
     expect(screen.queryByRole("button", { name: /^Under/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Add category" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add envelope" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose an icon");
     expect(calledPaths(fetch)).not.toContain("/api/categories/");
     await userEvent.click(screen.getByRole("button", { name: /Choose an icon/ }));
     await userEvent.click(
       within(await screen.findByRole("dialog", { name: "Icon" })).getByRole("button", { name: "shopping cart" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Add category" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add envelope" }));
     expect(await sent(fetch, "/api/categories/", "POST")).toEqual({
       name: "Groceries",
       kind: "spending",
@@ -322,7 +315,7 @@ describe("the category form", () => {
       details: null,
     });
     await waitFor(() => {
-      expect(router.state.location.pathname + router.state.location.search).toBe("/categories?tab=expense");
+      expect(router.state.location.pathname + router.state.location.search).toBe("/envelopes");
     });
   });
 

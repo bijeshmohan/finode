@@ -264,10 +264,10 @@ private fun KeyLine(colour: Color, text: String) {
 
 // ---------------------------------------------------------------- Categories
 
-/** Categories: spending and earning, each a plain list by name. */
+/** Categories: what money comes in as. Spending goes in envelopes, added and edited from the Envelopes tab. */
 @Composable
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
-    var tab by rememberSaveable { mutableStateOf("expense") }
+    val tab = "income"
     var adding by rememberSaveable { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
     if (adding) NewCategorySheet(api, tab, { adding = false }, done)
@@ -277,15 +277,16 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             ActionButton("plus", "New category") { adding = true }
             avatar()
         })
-        KindToggle(
-            listOf("expense" to "Spending", "income" to "Earning"),
-            tab,
-            Modifier.padding(horizontal = 16.dp),
-        ) { tab = it }
         Loaded(tab, changes, load = { api.categories(tab) }) { v: CategoriesView ->
             val t = LocalTokens.current
             PageList(Modifier) {
-                if (v.rows.isEmpty()) item { Text("None yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+                item {
+                    Text(
+                        "What money comes in as. Spending goes in your envelopes.",
+                        color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+                if (v.rows.isEmpty()) item { Text("No income categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
                 itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
                     Box(Modifier.listCardPiece(i, v.rows.size)) {
                         ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
@@ -311,7 +312,7 @@ private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: 
     ActionSheet(c.name, onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (c.icon.isNotEmpty()) IconTile(c.icon, tint = c.tint)
-            Text(if (tab == "income") "Earning" else "Spending", color = t.muted, fontSize = 14.sp)
+            Text(if (tab == "income") "Income" else "Envelope", color = t.muted, fontSize = 14.sp)
         }
         c.details?.let { Text(it, color = t.text, fontSize = 15.sp) }
         ConnectedButtons(

@@ -24,10 +24,13 @@ interface PickerProps {
   /** A word after each option's figure ("120 left", on Move money). */
   suffix?: string;
   /** Offer to make a new one ("＋ New account"): what is made, and what to do when it is pressed. */
-  onNew?: { noun: "account" | "category"; open: () => void };
+  onNew?: { noun: "account" | "category" | "envelope"; open: () => void };
   /** Offer "Select" to choose several accounts for one side (2026-12-15): their ids, in the order of the list. */
   onMany?: (ids: string[]) => void;
 }
+
+/** A group's heading as shown: the server's Expenses group holds the envelopes (2026-12-19; the title stays the key). */
+const heading = (title: string) => (title === "Expenses" ? "Envelopes" : title);
 
 export function Picker({
   open,
@@ -121,7 +124,7 @@ export function Picker({
         )}
         {shown.map((group) => (
           <section key={group.title}>
-            {!wanted && <h3 className={styles.groupTitle}>{group.title}</h3>}
+            {!wanted && <h3 className={styles.groupTitle}>{heading(group.title)}</h3>}
             {group.options.map((option) => (
               <button
                 key={option.id}
@@ -146,7 +149,7 @@ export function Picker({
                 )}
                 <span className={styles.name}>
                   {option.label}
-                  {wanted && <small className={styles.under}>{group.title}</small>}
+                  {wanted && <small className={styles.under}>{heading(group.title)}</small>}
                 </span>
                 {option.balance !== null && (
                   <span className={styles.balance}>

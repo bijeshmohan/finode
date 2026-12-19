@@ -13,14 +13,14 @@ def test_new_category_icon_shows_on_budgets_and_transactions(signed_in_page: Pag
     page = signed_in_page
     page.goto("/categories/new")
     page.get_by_label("Name").fill("Pantry")
-    page.get_by_role("button", name="Add category").click()
+    page.get_by_role("button", name="Add envelope").click()
     expect(page.get_by_role("alert")).to_have_text("Choose an icon")
     page.get_by_role("button", name=re.compile("Choose an icon")).click()
     page.get_by_role("dialog", name="Icon").get_by_role("button", name="shopping cart").click()
     expect(page.get_by_role("button", name=re.compile("shopping cart.*Change"))).to_be_visible()
     expect(page.get_by_role("dialog", name="Icon")).to_be_hidden()
-    page.get_by_role("button", name="Add category").click()
-    page.wait_for_url(re.compile(r"/categories\?tab=expense$"))
+    page.get_by_role("button", name="Add envelope").click()
+    page.wait_for_url(re.compile(r"/envelopes$"))
 
     pantry = next(c for c in api.get("/categories/") if c["name"] == "Pantry")
     assert pantry["icon"] == "shopping-cart"

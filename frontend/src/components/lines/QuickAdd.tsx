@@ -27,7 +27,8 @@ export function QuickAdd({ making, accountTypes, onMade, onClose }: QuickAddProp
   const addAccount = useAddAccount();
   const addCategory = useAddCategory();
   const account = making.what === "account";
-  const title = account ? "New account" : "New category";
+  const noun = account ? "account" : making.kind === "spending" ? "envelope" : "category";
+  const title = `New ${noun}`;
   const [name, setName] = useState("");
   // Every type, starting on the one the side was opened for (its first heading: "Cash" for Paid from).
   const offered = accountTypes;
@@ -133,7 +134,7 @@ export function QuickAdd({ making, accountTypes, onMade, onClose }: QuickAddProp
         )}
         <div className={styles.actions}>
           <button type="submit" className={styles.primary} disabled={pending} aria-busy={pending}>
-            {account ? "Add account" : "Add category"}
+            {`Add ${noun}`}
           </button>
           <button type="button" className={styles.secondary} onClick={onClose}>
             Cancel

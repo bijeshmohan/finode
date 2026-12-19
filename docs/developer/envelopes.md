@@ -90,3 +90,12 @@ describes what is built today and is updated step by step.
    **Left in envelopes** (the owner's choice, 2026-12-19): the sum of the envelopes above zero, short ones not counted
    (they show under Watch), with the same bar, pace and per-day figure. Spending still shows before the first fill,
    but comes out of no envelope. A backup's `allocations` is written empty; an older file's are restored as fills.
+5. **Built (2026-12-19): the words and the Categories screen.** Every app says "envelope" for a spending category:
+   the form ("Add envelope", "Edit envelope", "Envelope added"), the pickers (the "Expenses" group shows as
+   **Envelopes**; "＋ New envelope"), the Add page's tile and split lines, the category page's kind line ("Envelope"),
+   Restore and Delete, the "to categorise" sheet ("not filed yet", "Everything is filed") and the server's messages.
+   The Categories screen lists only **income categories**, with a line pointing to Envelopes; an envelope is added
+   from the Envelopes page (web: "Add envelope" after the list; phones: + in the bar) and edited or deleted from its
+   own page's "…" menu (Edit envelope, Spending by month, Delete envelope on the phones; the web's form holds Delete).
+   The server's picker group keys stay `Expenses`/`Income`, since clients key on them. The phones' Transactions
+   filter keeps a short "Category" segment; the web's reads "Envelope or category".

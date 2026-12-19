@@ -376,17 +376,17 @@ def _an_expense(api: Api, books) -> str:
     return f"/transactions/{entry['id']}/edit"
 
 
-def test_adding_a_category_from_the_picker(signed_in_page: Page, books, api: Api):
+def test_adding_an_envelope_from_the_picker(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     page.goto(_an_expense(api, books))
     side(page, "Spent on").click()
-    page.get_by_role("dialog", name="Spent on").get_by_role("button", name="＋ New category").click()
-    sheet = page.get_by_role("dialog", name="New category")
+    page.get_by_role("dialog", name="Spent on").get_by_role("button", name="＋ New envelope").click()
+    sheet = page.get_by_role("dialog", name="New envelope")
     sheet.get_by_label("Name").fill("Coffee")
     sheet.get_by_role("button", name=re.compile("Choose an icon")).click()
     page.get_by_role("dialog", name="Icon").get_by_role("button", name="coffee").click()
     expect(sheet).to_be_visible()  # choosing an icon closes only the icon sheet
-    sheet.get_by_role("button", name="Add category").click()
+    sheet.get_by_role("button", name="Add envelope").click()
     expect(sheet).to_have_count(0)
     expect(side(page, "Spent on")).to_contain_text("Coffee")
     assert any(c["name"] == "Coffee" and c["icon"] == "coffee" for c in api.get("/categories/"))
@@ -454,7 +454,7 @@ def test_an_expense_saved_without_a_category_is_filed_from_envelopes(signed_in_p
     page.get_by_role("button", name=re.compile("1 entry to categorise")).click()
     sheet = page.get_by_role("dialog", name="Categorise")
     sheet.get_by_role("button", name="Groceries", exact=True).click()
-    expect(page.get_by_text("Everything has a category")).to_be_visible()
+    expect(page.get_by_text("Everything is filed")).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("to categorise"))).to_have_count(0)
     [entry] = [t for t in api.get("/transactions/") if t["payee"] == "Corner shop"]
     assert books["food"]["id"] in {p["category_id"] for p in entry["postings"]}

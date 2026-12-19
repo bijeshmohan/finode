@@ -12,7 +12,8 @@ import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { Skeleton } from "../../components/Skeleton";
-import { InBar } from "../../components/TopBar";
+import { Menu } from "../../components/Menu";
+import { InBar, InBarActions } from "../../components/TopBar";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { Money } from "./EnvelopesPage";
@@ -142,6 +143,24 @@ function Body({ view }: { view: EnvelopeView }) {
   );
 }
 
+/** The envelope's menu: edit it (name, icon, colour, note; deleting is on that form) and its entries month by month. */
+function EnvelopeMenu({ categoryId }: { categoryId: string }) {
+  const [open, setOpen] = useState(false);
+  const back = encodeURIComponent(`/envelopes/${categoryId}`);
+  return (
+    <Menu open={open} onToggle={setOpen}>
+      <Link to={`/categories/${categoryId}/edit?back=${back}`}>
+        <Icon name="edit" />
+        Edit envelope
+      </Link>
+      <Link to={`/categories/${categoryId}?back=${back}`}>
+        <Icon name="calendar" />
+        Spending by month
+      </Link>
+    </Menu>
+  );
+}
+
 export function EnvelopePage() {
   const { categoryId = "" } = useParams();
   const query = useEnvelope(categoryId);
@@ -153,6 +172,11 @@ export function EnvelopePage() {
           Envelopes
         </Link>
       </InBar>
+      {query.data && (
+        <InBarActions>
+          <EnvelopeMenu categoryId={categoryId} />
+        </InBarActions>
+      )}
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
       {!query.data && !query.isError && <Skeleton />}
       {query.data && <Body view={query.data} />}

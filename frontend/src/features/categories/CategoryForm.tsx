@@ -1,5 +1,7 @@
-// Adding or editing a category: its name, its icon, its colour and a note. An edit sends only what changed. Opened with `back` (the
-// Categories page's sheet and +, a category's page) it goes back there; otherwise to Categories.
+// Adding or editing an envelope (a spending category) or an income category: its name, its icon, its colour and a
+// note. An edit sends only what changed. Opened with `back` (Envelopes, an envelope's page, the Categories page's sheet
+// and +, a category's page) it goes back there; otherwise to Envelopes or Categories. Since 2026-12-19 a spending
+// category is called an envelope everywhere (docs/developer/envelopes.md); under the hood it is the same row.
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -14,6 +16,7 @@ import look from "../../components/Page.module.css";
 import form from "../../components/Forms.module.css";
 import { useAddCategory } from "../../components/lines/queries";
 import { safeNext } from "../../lib/safeNext";
+import { useTabTitle } from "../../app/title";
 import { type CategoryFormView, type CategoryUpdate, useCategoryChange, useCategoryForm } from "./queries";
 
 function FormBody({
@@ -36,9 +39,18 @@ function FormBody({
   const [icon, setIcon] = useState<string | null>(view.icon ?? null);
   const [tint, setTint] = useState<string | null>(view.tint ?? null);
   const [problem, setProblem] = useState<string | null>(null);
-  const tab = view.kind === "earning" ? "income" : "expense";
-  const back = from ? safeNext(from) : `/categories?tab=${tab}`;
-  const backName = back.startsWith("/categories?") || back === "/categories" ? "Categories" : view.name;
+  const earning = view.kind === "earning";
+  const noun = earning ? "category" : "envelope";
+  const Noun = earning ? "Category" : "Envelope";
+  const home = earning ? "/categories" : "/envelopes";
+  const back = from ? safeNext(from) : home;
+  useTabTitle(editing ? `Edit ${noun}` : `Add ${noun}`);
+  const backName =
+    back.startsWith("/categories?") || back === "/categories"
+      ? "Categories"
+      : back === "/envelopes"
+        ? "Envelopes"
+        : view.name;
 
   const submit = () => {
     setProblem(null);
@@ -55,7 +67,7 @@ function FormBody({
         { name: name.trim(), kind: view.kind, icon, tint, details },
         {
           onSuccess: () => {
-            toast("Category added");
+            toast(`${Noun} added`);
             void navigate(back, { replace: true });
           },
           onError: failed,
@@ -76,7 +88,7 @@ function FormBody({
       { action: "update", id: categoryId, body: changes },
       {
         onSuccess: () => {
-          toast("Category updated");
+          toast(`${Noun} updated`);
           void navigate(back);
         },
         onError: failed,
@@ -92,7 +104,7 @@ function FormBody({
           {backName}
         </Link>
       </InBar>
-      <h1 className={form.title}>{editing ? "Edit category" : "Add category"}</h1>
+      <h1 className={form.title}>{editing ? `Edit ${noun}` : `Add ${noun}`}</h1>
       <form
         className={form.form}
         noValidate
@@ -150,7 +162,7 @@ function FormBody({
             disabled={add.isPending || change.isPending}
             aria-busy={add.isPending || change.isPending}
           >
-            {editing ? "Save changes" : "Add category"}
+            {editing ? "Save changes" : `Add ${noun}`}
           </button>
         </div>
       </form>
@@ -166,24 +178,24 @@ function FormBody({
             className={form.dangerButton}
             disabled={remove.isPending}
             onClick={() => {
-              if (!window.confirm(`Delete category '${view.name}'?`)) return;
+              if (!window.confirm(`Delete ${noun} '${view.name}'?`)) return;
               remove.mutate(
                 { action: "delete", id: categoryId },
                 {
                   onSuccess: () => {
-                    toast("Category deleted");
-                    void navigate(`/categories?tab=${tab}`, { replace: true });
+                    toast(`${Noun} deleted`);
+                    void navigate(home, { replace: true });
                   },
                 },
               );
             }}
           >
             <Icon name="trash" />
-            Delete category
+            Delete {noun}
           </button>
           <p className={form.dangerHint}>
-            A category that was never used is removed for good. One with entries stays in your history and reports, but
-            leaves your lists and pickers.
+            {earning ? "A category" : "An envelope"} that was never used is removed for good. One with entries stays in
+            your history and reports, but leaves your lists and pickers.
           </p>
         </section>
       )}
@@ -200,6 +212,6 @@ export function CategoryForm() {
   if (!categoryId && root) query.root = root;
   const view = useCategoryForm(query);
   if (view.isError) return <LoadError error={view.error} onRetry={() => void view.refetch()} />;
-  if (!view.data) return <h1 className="sr-only">{categoryId ? "Edit category" : "Add category"}</h1>;
+  if (!view.data) return <h1 className="sr-only">{categoryId ? "Edit" : "Add"}</h1>;
   return <FormBody key={JSON.stringify(query)} view={view.data} categoryId={categoryId} from={params.get("back")} />;
 }

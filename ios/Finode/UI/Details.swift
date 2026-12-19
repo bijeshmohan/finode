@@ -184,7 +184,7 @@ struct CategoryScreen: View {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
                             .font(.subheadline).foregroundStyle(Tokens.muted)
                         if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                        Button("Restore category") {
+                        Button(v.kind == "income" ? "Restore category" : "Restore envelope") {
                             Task {
                                 do {
                                     try await api.reopenCategory(v.id)
@@ -238,7 +238,7 @@ struct CategoryScreen: View {
             }
             .pageList()
             .navigationTitle(v.name)
-            .navigationSubtitle((v.kind == "income" ? "Earning" : "Spending") + (v.closedOn != nil ? " · closed" : ""))
+            .navigationSubtitle((v.kind == "income" ? "Income" : "Envelope") + (v.closedOn != nil ? " · closed" : ""))
         }
         .navigationBarTitleDisplayMode(.large)
     }
