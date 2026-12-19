@@ -4,7 +4,7 @@
 # the app calls /api on its own origin. Both images are pinned by digest as well as tag. nginx runs as its own
 # unprivileged user on port 8080 (nginxinc/nginx-unprivileged), and compose.yaml runs it read-only.
 
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
