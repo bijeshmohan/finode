@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.books import category, fill, leg, post_account
+from tests.books import category, fill, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
 from tests.mcputil import make_token, mcp_client, payload, running_app
 from tests.people.sharing import sharing
@@ -49,7 +49,15 @@ def ledger(client, root_accounts):
     alice = client.post("/api/contacts/", json={"name": "Alice"}).json()
     earlier = (TODAY - timedelta(days=3)).isoformat()
     entry(client, leg(bank, "debit", "50000"), leg(salary, "credit", "50000"), date=earlier, payee="Acme", tags=["pay"])
-    entry(client, leg(groceries, "debit", "1200"), leg(card, "credit", "1200"), date=earlier, payee="BigBasket")
+    shop, out = new_envelope(client, "Groceries"), new_envelope(client, "Eating out")
+    entry(
+        client,
+        leg(groceries, "debit", "1200"),
+        leg(card, "credit", "1200"),
+        date=earlier,
+        payee="BigBasket",
+        envelopes=split((shop, "1000")),
+    )
     entry(
         client,
         leg(groceries, "debit", "300"),
@@ -57,11 +65,12 @@ def ledger(client, root_accounts):
         leg(bank, "credit", "500"),
         date=earlier,
         payee="Market",
+        envelopes=split((shop, "300"), (out, "200")),
     )
     entry(client, leg(card, "debit", "700"), leg(bank, "credit", "700"), date=earlier, payee="Visa payment")
     entry(client, leg(loan, "debit", "2000"), leg(bank, "credit", "2000"), date=earlier, payee="EMI")
     for month in (LAST_MONTH, THIS_MONTH):
-        for item, amount in ((groceries, "3000"), (dining, "1500")):
+        for item, amount in ((shop, "3000"), (out, "1500")):
             assert fill(client, item["id"], amount, month).status_code == 201
     loaned = client.post(
         f"/api/contacts/{alice['id']}/transfers",

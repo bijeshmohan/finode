@@ -1,6 +1,7 @@
 # Categories as accounts, envelopes apart (agreed 2026-12-19, being built)
 
-**Status: agreed with the owner, nothing built yet.** This page is the target. Until a step below is marked done, the
+**Status: agreed with the owner; step 2 (envelopes apart, server and the web's envelope pages) built 2026-12-19.**
+This page is the target. Until a step below is marked done, the
 code, [envelopes.md](envelopes.md) and the reference pages describe how finode works today, and their rules still hold.
 Each step updates its reference pages, `AGENTS.md` and [removed.md](reference/removed.md) when it lands.
 
@@ -127,7 +128,17 @@ back.
 1. This page and `AGENTS.md` (docs only).
 2. Server, part one: `envelopes` and envelope spends, migration steps 1, 2 and 4's envelope part; the budget reads
    envelope spends; API and assistants for envelope splits; backup. Categories still work as today meanwhile, but
-   no longer drive the budget.
+   no longer drive the budget. **Built (2026-12-19):** tables `envelopes` and `envelope_spends` (signed: positive
+   spent from the envelope, negative given back), `envelope_moves` naming envelopes (migration `b9d1f3a5c7e0`: each
+   spending category but Uncategorised became an envelope with its id, and each entry's spends are what its category
+   lines counted from the first fill on, mixed entries by `budget.mixed_shares`, so no balance moved);
+   `services/envelope_split.py` (the checks), `envelopes` on `POST`/`PATCH /api/transactions/` and the assistants'
+   entry tools, `/api/envelopes/` (add, edit, close, reopen, delete), `/api/envelopes/entries/{transaction_id}` (read
+   or set a split later), `/api/views/to-file`, MCP `create_envelope` and `set_envelope_split`; backup version 9
+   (`envelopes`, each entry's split; an older file's split is worked out from its category lines). Home's Where it
+   went ends with "In no envelope". The web's envelope pages use the new routes (Add envelope, Edit envelope).
+   **Not yet:** `/api/entries` and the Add page take no split, so an entry made in the apps waits to be filed; the
+   phones still read `category_id` on the envelope views and Home (step 5). Do not deploy this step alone.
 3. Server, part two: categories as accounts (migration step 3 and the drops), the services, pickers, reports,
    assistants, import and export; the "to sort" card's view.
 4. Mock-ups of the entry page's Categories and Envelopes parts and the "to sort" card (web, iOS, Android).

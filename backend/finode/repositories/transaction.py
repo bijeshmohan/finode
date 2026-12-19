@@ -15,6 +15,7 @@ from sqlmodel import Session, col, func, select
 from ..models.account import Account
 from ..models.category import BudgetCategory
 from ..models.contact import ContactRequest, PartyTransaction
+from ..models.envelope import EnvelopeSpend
 from ..models.recurring import RecurringTransaction
 from ..models.tag import Tag, TransactionTag
 from ..models.transaction import Posting, PostingSide, Transaction
@@ -65,7 +66,7 @@ class TransactionRepository:
         categories = self._line_categories([entry.data.postings for entry in entries])
         made: builtins.list[Transaction] = []
         for entry in entries:
-            fields = entry.data.model_dump(exclude={"postings", "tags"})
+            fields = entry.data.model_dump(exclude={"postings", "tags", "envelopes"})
             transaction = Transaction(
                 **fields, user_id=self.uid, created_via=entry.created_via, updated_via=entry.updated_via
             )
@@ -868,7 +869,7 @@ class TransactionRepository:
         if not transaction:
             return None
 
-        fields = data.model_dump(exclude_unset=True, exclude={"postings", "tags"})
+        fields = data.model_dump(exclude_unset=True, exclude={"postings", "tags", "envelopes"})
         for key, value in fields.items():
             setattr(transaction, key, value)
         if origin is not None:
@@ -941,6 +942,12 @@ class TransactionRepository:
         ).all():
             self.db.delete(request)
         LinkRepository(self.db, self.uid).withdraw(transaction_id)  # a bill sent from it to a linked person
+        for spend in self.db.exec(  # its envelope split: the money goes back to the envelopes
+            select(EnvelopeSpend).where(
+                EnvelopeSpend.user_id == self.uid, EnvelopeSpend.transaction_id == transaction_id
+            )
+        ).all():
+            self.db.delete(spend)
         self.set_tags(transaction_id, [])
         self.db.delete(transaction)
         self.db.flush()

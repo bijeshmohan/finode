@@ -592,9 +592,11 @@ async def test_search_counts_totals_and_pages(session, books, secret):
 @pytest.mark.anyio
 async def test_assistants_can_fill_and_move_envelopes(session, root_accounts, client):
     post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
-    post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]})
-    post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
+    groceries = post_account(client, {"name": "Groceries", "parent_id": root_accounts["Expenses"]}).json()
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
+        for name, icon in (("Food", "utensils"), ("Rent", "house")):
+            made = payload(await c.call_tool("create_envelope", {"name": name, "icon": icon}))
+            assert made["envelope"] == name
         start = payload(await c.call_tool("get_envelopes", {}))
         assert start["unallocated"] == "1000.00" and {e["envelope"] for e in start["envelopes"]} == {"Food", "Rent"}
         filled = payload(await c.call_tool("fill_envelope", {"envelope": "Food", "amount": "300"}))
@@ -611,3 +613,25 @@ async def test_assistants_can_fill_and_move_envelopes(session, root_accounts, cl
         assert short["unallocated"] == "1200.00" and short["envelopes"][0]["short"]
         register = payload(await c.call_tool("get_envelope", {"envelope": "Food"}))
         assert [l["kind"] for l in register["lines"]] == ["take_back", "move_out", "fill"]
+        # Spending is split across envelopes by amount, apart from its category, now or later.
+        paid = payload(
+            await c.call_tool(
+                "record_transaction",
+                {
+                    "amount": "50",
+                    "from_account": "Bank",
+                    "to_account": groceries["id"],
+                    "envelopes": [{"envelope": "Rent", "amount": "20"}],
+                },
+            )
+        )
+        split = payload(
+            await c.call_tool(
+                "set_envelope_split",
+                {
+                    "transaction_id": paid["recorded"]["id"],
+                    "envelopes": [{"envelope": "Rent", "amount": "20"}, {"envelope": "Food", "amount": "30"}],
+                },
+            )
+        )
+        assert (split["crossed"], split["in_envelopes"], "not_in_envelopes" in split) == ("50.00", "50.00", False)

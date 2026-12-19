@@ -67,10 +67,22 @@ def tool_leg(place, side, amount, **extra):
     return {key: place["id"], "side": side, "amount": amount, **extra}
 
 
-def fill(client, category_id, amount, month=None):
+def new_envelope(client, name, icon="tag"):
+    """Add an envelope (apart from categories since 2026-12-19); what the fixtures return, marked as an envelope."""
+    response = client.post("/api/envelopes/", json={"name": name, "icon": icon})
+    assert response.status_code == 201, response.text
+    return {**response.json(), "envelope": True}
+
+
+def split(*parts):
+    """An entry's envelope split for the API: (envelope, amount) pairs."""
+    return [{"envelope_id": envelope["id"], "amount": str(amount)} for envelope, amount in parts]
+
+
+def fill(client, envelope_id, amount, month=None):
     """Put money in an envelope from Unallocated (on `month`, a day or "YYYY-MM-DD"; today when left out): what the
     monthly plan's "assign" was before classic envelopes (2026-12-19)."""
-    body = {"to_category_id": str(category_id), "amount": str(amount)}
+    body = {"to_envelope_id": str(envelope_id), "amount": str(amount)}
     if month:
         body["date"] = month.isoformat() if hasattr(month, "isoformat") else str(month)
     return client.post("/api/envelopes/moves", json=body)

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.books import fill, leg
+from tests.books import fill, leg, new_envelope
 from tests.budget.test_budget import account
 from tests.guards.test_isolation import B_USER, signed_in_as
 from tests.svc import uncategorised
@@ -76,38 +76,26 @@ def test_the_earning_tab(client, books):
     assert seen["tab"] == "income" and [r["name"] for r in seen["rows"]] == ["Salary"]
 
 
-def test_a_spending_categorys_page_carries_its_budget_for_the_month(client, books):
+def test_a_categorys_page_carries_no_envelope_since_they_are_apart(client, books):
+    """Envelopes are apart from categories (2026-12-19): filling one says nothing on a category's page."""
     groceries = books["groceries"]["id"]
-    assert fill(client, groceries, "1000", THIS_MONTH).is_success
+    treats = new_envelope(client, "Groceries")
+    assert fill(client, treats["id"], "1000", THIS_MONTH).is_success
     entry(client, books["groceries"], books["bank"], "300", THIS_MONTH)
     page = view(client, f"/api/views/categories/{groceries}")
-    assert page["total"] == "300.00"
-    assert page["budget"] == {
-        "assigned": "1000.00",
-        "activity": "300.00",
-        "available": "700.00",
-        "of": "1000.00",
-        "percent": 30,
-        "over": False,
-    }
-
-
-def test_a_categorys_page_over_its_budget_and_with_none(client, books):
-    dining = books["dining"]["id"]
-    assert fill(client, books["groceries"]["id"], "10", THIS_MONTH).is_success  # envelopes in use: Dining's is empty
-    entry(client, books["dining"], books["bank"], "120", THIS_MONTH)
-    budget = view(client, f"/api/views/categories/{dining}")["budget"]
-    assert (budget["assigned"], budget["available"], budget["of"], budget["over"]) == ("0.00", "-120.00", "0.00", True)
-    assert view(client, f"/api/views/categories/{books['travel']['id']}")["budget"]["of"] is None
+    assert (page["total"], page["budget"]) == ("300.00", None)
 
 
 def test_a_spending_categorys_page_can_be_a_later_month_an_earning_ones_cannot(client, books):
     later = (THIS_MONTH + timedelta(days=40)).replace(day=1)
     rent = books["rent"]["id"]
-    assert fill(client, rent, "500", later.isoformat()).is_success
     page = view(client, f"/api/views/categories/{rent}", month=later.strftime("%Y-%m"))
-    assert (page["month"], page["is_current"], page["entries"]) == (later.strftime("%Y-%m"), False, [])
-    assert page["budget"]["assigned"] == "500.00"
+    assert (page["month"], page["is_current"], page["entries"], page["budget"]) == (
+        later.strftime("%Y-%m"),
+        False,
+        [],
+        None,
+    )
     salary = view(client, f"/api/views/categories/{books['salary']['id']}", month=later.strftime("%Y-%m"))
     assert salary["month"] == THIS_MONTH.strftime("%Y-%m") and salary["budget"] is None
 

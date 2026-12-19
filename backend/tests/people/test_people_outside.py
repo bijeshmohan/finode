@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from tests.books import category, fill
+from tests.books import category, fill, new_envelope
 from tests.data.test_backup import OTHER, TEST_USER_ID, as_user
 from tests.svc import balanced, month, report, unallocated
 
@@ -53,7 +53,8 @@ def person(client, contact):
 
 def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leaves_the_budget(client, books):
     uncle, bank = books["uncle"], books["bank"]
-    assert fill(client, books["lent"]["id"], "10").status_code == 201  # envelopes in use: Lent goes short, not RTA
+    lending = new_envelope(client, "Lending")
+    assert fill(client, lending["id"], "10").status_code == 201
     before = ready(client)
     refused = transfer(client, uncle, bank, outside=True)
     assert refused.status_code == 400 and "crosses the budget's edge" in refused.json()["detail"]
@@ -63,9 +64,15 @@ def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leav
     found = person(client, uncle)
     assert float(found["receivable_outside"]) == 50000 and float(found["receivable"]) == 0
     assert float(found["net"]) == 50000
-    assert ready(client) == before
+    assert ready(client) == before - 50000, "the money left the budget and waits to be filed"
+    filed = client.put(
+        f"/api/envelopes/entries/{made.json()['id']}",
+        json={"parts": [{"envelope_id": lending["id"], "amount": "50000"}]},
+    )
+    assert filed.status_code == 200, filed.text
+    assert ready(client) == before, "filed in Lending, which goes short instead"
     lines = {line["name"]: float(line["activity"]) for line in month(client)["lines"]}
-    assert lines["Lent"] == 50000, "the money left the budget, counted as spending under Lent"
+    assert lines["Lending"] == 50000
     assert balanced(client)
 
 

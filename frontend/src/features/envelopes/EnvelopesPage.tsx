@@ -54,11 +54,11 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
   return (
     <div className={styles.list} data-list-card="">
       {rows.map((row) => (
-        <div key={row.category_id} className={styles.row}>
+        <div key={row.envelope_id} className={styles.row}>
           <Link
             className={styles.row}
             style={{ flex: 1, padding: 0, minWidth: 0 }}
-            to={`/envelopes/${row.category_id}`}
+            to={`/envelopes/${row.envelope_id}`}
           >
             <CategoryIconTile name={row.icon} tint={row.tint} />
             <span className={styles.main}>
@@ -82,7 +82,7 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
 function potsOf(view: Pick<EnvelopesView, "unallocated" | "short" | "rows">): Pot[] {
   return [
     { id: null, name: "Unallocated", balance: view.unallocated },
-    ...[...view.short, ...view.rows].map((r) => ({ id: r.category_id, name: r.name, balance: r.balance })),
+    ...[...view.short, ...view.rows].map((r) => ({ id: r.envelope_id, name: r.name, balance: r.balance })),
   ];
 }
 
@@ -155,7 +155,7 @@ function Page({ view }: { view: EnvelopesView }) {
           <h2 className={styles.section}>In envelopes · {money(view.in_envelopes)}</h2>
           <EnvelopeRows rows={view.rows} />
           {/* One add line after the list, as on Accounts and Categories (the owner's choice, 2026-12-01). */}
-          <Link className={look.addRow} to={`/categories/new?root=expense&back=${encodeURIComponent("/envelopes")}`}>
+          <Link className={look.addRow} to="/envelopes/new">
             <Icon name="plus" />
             Add envelope
           </Link>
@@ -165,7 +165,7 @@ function Page({ view }: { view: EnvelopesView }) {
         view.has_budget_accounts && (
           <div className={look.empty}>
             <p>There are no envelopes yet.</p>
-            <Link className={look.button} to={`/categories/new?root=expense&back=${encodeURIComponent("/envelopes")}`}>
+            <Link className={look.button} to="/envelopes/new">
               <Icon name="plus" />
               Add an envelope
             </Link>
@@ -188,7 +188,7 @@ function Page({ view }: { view: EnvelopesView }) {
         title={covering ? `Cover ${covering.name}` : ""}
         pots={potsOf(view)}
         from={null}
-        to={covering?.category_id ?? null}
+        to={covering?.envelope_id ?? null}
         amount={covering ? formatMoney(covering.balance.replace(/^-/, ""), grouping) : ""}
       />
     </>

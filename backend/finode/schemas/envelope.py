@@ -1,12 +1,14 @@
-"""What the API takes and returns for envelopes: balances, Unallocated, an envelope's register, fills and moves."""
+"""What the API takes and returns for envelopes: the envelopes themselves, balances, Unallocated, an envelope's
+register, fills and moves, and how an entry is split across envelopes."""
 
 from datetime import date as Date
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from ..category_icons import check_icon, check_tint
 from .day import Day
 
 # Figures worked out by the server: no digit limit (a sum may be longer than one amount can be).
@@ -23,9 +25,9 @@ class EnvelopeLast(BaseModel):
 
 
 class EnvelopeRead(BaseModel):
-    """An envelope: a spending category seen as an account outside the ledger."""
+    """An envelope: an account outside the ledger, apart from categories."""
 
-    category_id: UUID
+    envelope_id: UUID
     name: str
     icon: str
     tint: str | None = None
@@ -54,6 +56,10 @@ class EnvelopesRead(BaseModel):
     # The first day anything was put in an envelope; spending before it is in none. Empty: never.
     started: Date | None = None
     envelopes: list[EnvelopeRead]
+    # Entries since budgeting started whose money left the budget and is not (all) split across envelopes yet, and
+    # how much of it waits.
+    to_file: int = 0
+    to_file_total: Decimal = Money
 
 
 class EnvelopeLine(BaseModel):
@@ -66,7 +72,7 @@ class EnvelopeLine(BaseModel):
     balance: Decimal = Money
     # A fill or a move: its id (to edit or delete it) and the other envelope (empty: Unallocated).
     move_id: UUID | None = None
-    other_category_id: UUID | None = None
+    other_envelope_id: UUID | None = None
     other_name: str | None = None
     note: str | None = None
     # A spend or a refund: the entry, and its payee.
@@ -85,8 +91,8 @@ class EnvelopeMoveCreate(BaseModel):
     """Put money in an envelope (from empty: Unallocated), move it between two, or take it back (to empty)."""
 
     date: Day | None = None
-    from_category_id: UUID | None = None
-    to_category_id: UUID | None = None
+    from_envelope_id: UUID | None = None
+    to_envelope_id: UUID | None = None
     amount: Decimal = Amount
     note: str | None = Field(default=None, max_length=200)
     # Taking out more than an envelope holds makes it short: only when the person says so.
@@ -96,8 +102,8 @@ class EnvelopeMoveCreate(BaseModel):
 class EnvelopeMoveRead(BaseModel):
     id: UUID
     date: Date
-    from_category_id: UUID | None
-    to_category_id: UUID | None
+    from_envelope_id: UUID | None
+    to_envelope_id: UUID | None
     amount: Decimal = Money
     note: str | None = None
 
@@ -107,3 +113,106 @@ class EnvelopeFillMany(BaseModel):
 
     date: Day | None = None
     fills: dict[UUID, Decimal]
+
+
+class EnvelopeCreate(BaseModel):
+    name: str = Field(max_length=40)
+    # One of finode's icons (finode/category_icons.py), as a category's: a new envelope always names one.
+    icon: str
+    # A colour from finode's tints (category_icons.TINTS); left out, the envelope takes its icon's colour.
+    tint: str | None = None
+    details: str | None = Field(default=None, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        from .account import clean_name  # here: schemas/account.py imports this module through schemas/transaction.py
+
+        return clean_name(value)
+
+    @field_validator("icon")
+    @classmethod
+    def _known_icon(cls, value: str) -> str:
+        return check_icon(value)
+
+    @field_validator("tint")
+    @classmethod
+    def _known_tint(cls, value: str | None) -> str | None:
+        return None if value is None else check_tint(value)
+
+
+class EnvelopeUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=40)
+    icon: str | None = None
+    # Send null for the colour its icon takes; leave it out to keep it.
+    tint: str | None = None
+    details: str | None = Field(default=None, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str | None) -> str | None:
+        from .account import clean_name  # here: schemas/account.py imports this module through schemas/transaction.py
+
+        return None if value is None else clean_name(value)
+
+    @field_validator("icon")
+    @classmethod
+    def _known_icon(cls, value: str | None) -> str | None:
+        return None if value is None else check_icon(value)
+
+    @field_validator("tint")
+    @classmethod
+    def _known_tint(cls, value: str | None) -> str | None:
+        return None if value is None else check_tint(value)
+
+
+class EnvelopeInfo(BaseModel):
+    """An envelope's own fields (its form), without its balance."""
+
+    id: UUID
+    name: str
+    icon: str
+    tint: str | None = None
+    details: str | None = None
+    closed: bool = False
+
+
+class EnvelopeDeleteResult(BaseModel):
+    # deleted: it was never used; closed: it has history, so it was closed instead.
+    outcome: Literal["deleted", "closed"]
+    envelope: EnvelopeInfo
+
+
+class EnvelopePart(BaseModel):
+    """Part of an entry's money that crossed the budget's edge, from (or back into) one envelope."""
+
+    envelope_id: UUID
+    amount: Decimal = Amount
+
+
+class EnvelopePartRead(BaseModel):
+    envelope_id: UUID
+    name: str
+    icon: str
+    tint: str | None = None
+    amount: Decimal = Money
+
+
+class EnvelopeSplitWrite(BaseModel):
+    """An entry's whole envelope split ([] takes it off)."""
+
+    parts: list[EnvelopePart]
+
+
+class EnvelopeSplitRead(BaseModel):
+    """How an entry's money that crossed the budget's edge is split across envelopes."""
+
+    transaction_id: UUID
+    # out: money left the budget (spent from envelopes); in: it came in (Unallocated unless envelopes are named);
+    # none: nothing crossed, so no envelope takes part.
+    direction: Literal["out", "in", "none"]
+    # What crossed the edge (a positive figure), what the parts hold, and what is left in no envelope.
+    flow: Decimal = Money
+    split: Decimal = Money
+    left: Decimal = Money
+    parts: list[EnvelopePartRead]

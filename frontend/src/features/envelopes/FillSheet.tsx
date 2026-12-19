@@ -68,7 +68,7 @@ function Body({ onClose, envelopes, unallocated }: Omit<FillSheetProps, "open">)
           type="button"
           className={styles.same}
           onClick={() => {
-            setAmounts(Object.fromEntries(withLast.map((e) => [e.category_id, lastFill(e) ?? ""])));
+            setAmounts(Object.fromEntries(withLast.map((e) => [e.envelope_id, lastFill(e) ?? ""])));
           }}
         >
           Same as last fill for all
@@ -78,7 +78,7 @@ function Body({ onClose, envelopes, unallocated }: Omit<FillSheetProps, "open">)
         {envelopes.map((e) => {
           const last = lastFill(e);
           return (
-            <div key={e.category_id} className={styles.fillRow}>
+            <div key={e.envelope_id} className={styles.fillRow}>
               <span className={styles.main}>
                 <span className={styles.name}>{e.name}</span>
                 {last ? (
@@ -86,7 +86,7 @@ function Body({ onClose, envelopes, unallocated }: Omit<FillSheetProps, "open">)
                     type="button"
                     className={styles.same}
                     onClick={() => {
-                      setAmounts((now) => ({ ...now, [e.category_id]: last }));
+                      setAmounts((now) => ({ ...now, [e.envelope_id]: last }));
                     }}
                   >
                     Same as last fill · {money(last)}
@@ -98,11 +98,11 @@ function Body({ onClose, envelopes, unallocated }: Omit<FillSheetProps, "open">)
                 )}
               </span>
               <AmountField
-                id={`fill-${e.category_id}`}
+                id={`fill-${e.envelope_id}`}
                 label={`Fill ${e.name}`}
-                value={amounts[e.category_id] ?? ""}
+                value={amounts[e.envelope_id] ?? ""}
                 onChange={(text) => {
-                  setAmounts((now) => ({ ...now, [e.category_id]: text }));
+                  setAmounts((now) => ({ ...now, [e.envelope_id]: text }));
                 }}
                 places={places}
                 grouping={grouping}

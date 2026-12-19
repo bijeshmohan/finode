@@ -4,7 +4,7 @@ It crosses the budget's edge, so the budget sees it through the category; it can
 
 import pytest
 
-from tests.books import category, fill, post_account
+from tests.books import category, fill, new_envelope, post_account
 from tests.svc import balanced, month, unallocated
 
 
@@ -45,7 +45,8 @@ def budget(client):
 
 def test_forgiving_what_they_owe_is_spending(client, bank, alice):
     gifts = category(client, "Gifts given")
-    assert fill(client, gifts["id"], "10").status_code == 201  # envelopes in use
+    presents = new_envelope(client, "Presents")
+    assert fill(client, presents["id"], "10").status_code == 201  # envelopes in use
     send(client, alice, bank, amount="300")
     send(client, alice, bank, amount="200")
     ready, _ = budget(client)
@@ -59,8 +60,15 @@ def test_forgiving_what_they_owe_is_spending(client, bank, alice):
         "Birthday",
     )
     assert balance(client, alice["receivable_account_id"]) == 100 and balance(client, bank["id"]) == 9500
+    waiting = client.get("/api/views/to-file").json()
+    assert waiting["count"] == 1 and float(waiting["total"]) == 400, "it left the budget: it waits to be filed"
+    filed = client.put(
+        f"/api/envelopes/entries/{body['transaction_id']}",
+        json={"parts": [{"envelope_id": presents["id"], "amount": "400"}]},
+    )
+    assert filed.status_code == 200, filed.text
     after, lines = budget(client)
-    assert lines["Gifts given"] == 400, "spent under its category"
+    assert lines["Presents"] == 400, "spent from the envelope it was filed in"
     assert after == ready, "what Alice owed was already in the budget: it is spent, not unallocated again"
     owed = client.get(f"/api/contacts/{alice['id']}/obligations", params={"include_settled": True}).json()
     assert sorted(float(o["outstanding_amount"]) for o in owed) == [0, 100], "the oldest is cleared first"
