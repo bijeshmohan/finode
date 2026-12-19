@@ -136,7 +136,7 @@ def test_reversing_an_entry_asks_first(signed_in_page: Page, api: Api, books):
     expect(sheet).to_have_count(0)
     expect(page.get_by_text("All settled up")).to_be_visible()
     expect(page.get_by_text("Reversed. It is as if it never happened.")).to_be_visible()
-    assert api.get("/reports/trial-balance")["balanced"]
+    assert api.get(f"/accounts/{books['checking']['id']}")["balance"] == "5000.00", "the money lent came back"
 
 
 def test_a_reverse_refused_stays_in_the_sheet(signed_in_page: Page, api: Api, books):

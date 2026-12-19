@@ -125,7 +125,7 @@ def test_the_accounts_hero_is_net_worth_with_the_budget_and_savings_and_loans_un
     # Checking: 5,000 less the market's 40 and Alice's 500, less the 300 owed on Amex
     expect(page.get_by_test_id("accounts-key")).to_contain_text("Budget +₹4,160")
     expect(page.get_by_test_id("accounts-key")).to_contain_text("Savings and loans")
-    worth = api.get("/reports/net-worth")["net_worth"]
+    worth = api.get("/views/accounts")["net_worth"]
     expect(page.get_by_test_id("net-worth")).to_contain_text(f"{float(worth):,.2f}".removesuffix(".00"))
     page.get_by_role("button", name="How net worth is worked out").click()
     expect(page.get_by_role("region", name="How this is worked out")).to_contain_text("People owe you")
