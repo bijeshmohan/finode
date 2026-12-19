@@ -5,6 +5,7 @@ go."""
 from tests.api.test_api_entries import entry, made
 from tests.books import category
 from tests.guards.test_isolation import B_USER, signed_in_as
+from tests.people.sharing import sharing
 from tests.svc import services
 
 
@@ -176,5 +177,5 @@ def test_a_split_records_the_bill_as_typed(client, root_accounts):
     saved = client.post("/api/entries", json=shared_bill(bank, food, ada, split_method="equal"))
     assert saved.status_code == 201, saved.text
     assert owed(client, ada) == ("450.00", "0.00"), "450 from each"
-    bills = client.get("/api/shared-expenses/").json()
-    assert [(b["description"], b["total_amount"], b["split_method"]) for b in bills] == [("Dinner", "900.00", "equal")]
+    found = sharing(client).all()
+    assert [(b["description"], b["total_amount"], b["split_method"]) for b in found] == [("Dinner", "900.00", "equal")]

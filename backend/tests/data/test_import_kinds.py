@@ -7,6 +7,7 @@ rules of services/flatten.py."""
 import pytest
 
 from tests.books import leg
+from tests.svc import report
 
 
 def _import(client, text, **params):
@@ -122,7 +123,7 @@ def test_an_account_named_after_its_kind_survives_an_export_and_an_import(client
         assert {a["name"]: (a["type"], a["balance"]) for a in accounts if a["type"]} == {
             "Cash": ("assets.cash", "60.00")
         }
-        lines = {line["account"] for line in client.get("/api/reports/trial-balance").json()["lines"]}
+        lines = {line["account"] for line in report(client, "trial-balance")["lines"]}
         assert "Assets" not in lines and "Assets:Cash" not in lines and "Assets:Cash:Cash" in lines
     finally:
         as_user(TEST_USER_ID)

@@ -440,7 +440,7 @@ private struct OpeningFields: View {
                     Text("\(formatMoney(paid, books.grouping)) of it is paid back already, so it can't go below that.")
                 } else {
                     Text("What was owed with \(form.personName) before finode. None of your accounts move; "
-                         + (outside ? "outside the budget it does not count in Ready to assign (a large loan)." : "it counts in Ready to assign."))
+                         + (outside ? "outside the budget it does not count in Unallocated (a large loan)." : "it counts in Unallocated."))
                 }
             }
         }

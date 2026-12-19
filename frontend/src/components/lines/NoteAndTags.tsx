@@ -71,7 +71,7 @@ export function NoteAndTags({ note, onNote, tags, onTags }: NoteProps) {
   );
 }
 
-export function TagsSheet({
+function TagsSheet({
   chosen,
   onChange,
   onClose,

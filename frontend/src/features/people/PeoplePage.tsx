@@ -21,7 +21,7 @@ const SHOWS: readonly Show[] = ["all", "owed", "owe", "archived"];
 const isShow = (value: string | null): value is Show => value !== null && (SHOWS as readonly string[]).includes(value);
 
 /** What a person's net reads at the right: owed to you in green, what you owe in red, nothing as a dash. */
-export function Owed({ net }: { net: string }) {
+function Owed({ net }: { net: string }) {
   const grouping = useGrouping();
   if (sameAmount(net, "0")) return <span className={rows.dash}>–</span>;
   if (positive(net)) return <span className={rows.income}>{formatMoney(net, grouping)}</span>;

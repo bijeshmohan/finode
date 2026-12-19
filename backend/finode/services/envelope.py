@@ -7,7 +7,6 @@ The monthly plan of before (`budget_allocations`) was turned into fills on the 1
 `a8c0e2f4b6d9` (2026-12-19), so this is the only place money is put in.
 """
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -25,7 +24,6 @@ from ..schemas.envelope import (
     EnvelopeLine,
     EnvelopeMoveCreate,
     EnvelopeMoveRead,
-    EnvelopeMoveUpdate,
     EnvelopeRead,
     EnvelopesRead,
 )
@@ -327,32 +325,3 @@ class EnvelopeService:
         ]
         self.er.db.commit()
         return [self._move_read(m) for m in made]
-
-    def _own(self, move_id: UUID) -> EnvelopeMove:
-        move = self.er.read(move_id)
-        if move is None:
-            raise EnvelopeError("move not found!")
-        return move
-
-    def update_move(self, move_id: UUID, data: EnvelopeMoveUpdate) -> EnvelopeMoveRead:
-        move = self._own(move_id)
-        if data.amount is not None:
-            self._check_amount(data.amount)
-            more = data.amount - move.amount
-            if more > 0:
-                self._check_room(move.from_category_id, more, data.date or move.date, data.allow_short)
-            move.amount = data.amount
-        if data.date is not None:
-            move.date = data.date
-        if "note" in data.model_fields_set:
-            move.note = data.note
-        self.er.db.add(move)
-        self.er.db.commit()
-        return self._move_read(move)
-
-    def delete_move(self, move_id: UUID) -> None:
-        self.er.delete(self._own(move_id))
-        self.er.db.commit()
-
-    def moves(self) -> Iterable[EnvelopeMoveRead]:
-        return [self._move_read(m) for m in self.er.list()]

@@ -4,7 +4,7 @@ The decisions that look odd until you know the reason. Each entry says what was 
 
 ## Balances and the budget are derived, never stored
 
-**Decision.** No balance, no "available", no "Ready to assign" is a column. They are computed from postings and the plan.
+**Decision.** No balance, no envelope balance, no "Unallocated" is a column. They are computed from postings and the fills and moves (the monthly plan and its "Ready to assign" until 2026-12-19).
 **Why.** Editing, deleting or restoring a transaction can never leave a stored number stale or wrong. There is one source of truth, and `trial_balance` can re-check it.
 **Cost.** Pages must compute from many postings. This is why queries are bulk (one query for all postings, not one per account) and why `backend/tests/guards/test_query_counts.py` exists.
 
@@ -53,6 +53,8 @@ The decisions that look odd until you know the reason. Each entry says what was 
 **Cost.** Cached lists are shared objects (copy before sorting), and the test suite has to forget between requests to imitate one session per request.
 
 ## An overspent category starts the next month at zero
+
+**Superseded (2026-12-17, classic envelopes, [envelopes.md](envelopes.md)):** an overspent envelope now stays short, carrying its negative, until money is moved in; there is no monthly reset. Kept as history.
 
 **Decision.** The deficit is taken out of Ready to assign from then on (the YNAB way), instead of the category carrying a negative.
 **Why.** The money was spent from real cash, so the shortfall must come out of what is unassigned. A negative carry would hide it.

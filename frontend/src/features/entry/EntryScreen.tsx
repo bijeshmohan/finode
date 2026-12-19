@@ -55,7 +55,7 @@ export interface EntryState extends LinesState {
   incomeShare: IncomeShareState;
 }
 
-export function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount>[1]): EntryState {
+function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount>[1]): EntryState {
   return {
     kind: form.kind,
     total: form.total ? groupAmount(form.total, grouping) : "",
@@ -380,8 +380,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                   </div>
                   {outside && (
                     <p className={styles.personNote} data-testid="outside-note">
-                      A large loan kept out of the budget: it does not count in Ready to assign. Money from or into a
-                      Cash or Credit account says what it was for.
+                      A large loan kept out of the budget: it does not count in Unallocated. Money from or into a Cash
+                      or Credit account says what it was for.
                     </p>
                   )}
                 </>

@@ -7,7 +7,9 @@ from sqlmodel import select
 from finode.config import settings
 from finode.models.contact_link import ContactProposal
 from tests.books import category, post_account
+from tests.people.sharing import sharing
 from tests.people.test_links import BEA, CAL, signed_in_as
+from tests.svc import balanced, month, report
 
 
 def made(response, status=201):
@@ -43,7 +45,7 @@ def bill(client, pair, total="1200.00", bea_paid=None, people=None):
     }
     if bea_paid:
         body["contributions"] = [{"contact_id": pair["bea"]["id"], "amount": bea_paid}]
-    return made(client.post("/api/shared-expenses/", params={"confirm": True}, json=body))
+    return made(sharing(client).record(body))
 
 
 def send(client, pair, entry):
@@ -66,7 +68,7 @@ def test_a_bill_sent_and_accepted_lands_in_the_receivers_own_books(client, pair)
     assert sheet(client, pair["bea"], entry)["send"] == "sent"
     assert send(client, pair, entry).status_code == 409, "once per bill"
     with signed_in_as(BEA):
-        before = client.get("/api/reports/trial-balance").json()
+        before = report(client, "trial-balance")
         assert before["balanced"]
         assert client.get("/api/views/people").json()["waiting"] == 1
         page = client.get(f"/api/views/people/{pair['ann']['id']}").json()
@@ -87,10 +89,10 @@ def test_a_bill_sent_and_accepted_lands_in_the_receivers_own_books(client, pair)
         )
         assert done["transaction_id"]
         assert owed(client, pair["ann"]) == (0, 600), "Bea owes Ann her share"
-        spent = client.get("/api/budget/").json()["lines"]
+        spent = month(client)["lines"]
         assert next(float(l["activity"]) for l in spent if l["name"] == "Food") == 600
         assert float(client.get(f"/api/accounts/{pair['their_bank']['id']}").json()["balance"]) == 3000
-        assert client.get("/api/reports/trial-balance").json()["balanced"]
+        assert balanced(client)
         assert client.get("/api/proposals").json() == []
         again = client.post(
             "/api/proposals/accept", json={"proposal_id": waiting["id"], "category_id": pair["food"]["id"]}
@@ -113,7 +115,7 @@ def test_what_the_receiver_paid_comes_from_their_account(client, pair):
         made(client.post("/api/proposals/accept", json={**body, "account_id": pair["their_bank"]["id"]}), 200)
         assert float(client.get(f"/api/accounts/{pair['their_bank']['id']}").json()["balance"]) == 2200
         assert owed(client, pair["ann"]) == (300, 0)
-        assert client.get("/api/reports/trial-balance").json()["balanced"]
+        assert balanced(client)
 
 
 def test_only_the_person_it_was_sent_to_can_answer_it(client, pair):

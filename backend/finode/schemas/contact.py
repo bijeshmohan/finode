@@ -132,14 +132,14 @@ class TransferCreate(BaseModel):
 
 class OpeningBalanceCreate(BaseModel):
     """What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
-    own accounts move; the person's accounts are inside the budget, so it counts in Ready to assign."""
+    own accounts move; the person's accounts are inside the budget, so it counts in Unallocated."""
 
     direction: ObligationDirection
     amount: Decimal = Field(decimal_places=8, max_digits=24)
     # Since when (it is the day the amount is dated, nothing else).
     date: Day = Field(default_factory=local_today)
     description: str | None = Field(default=None, max_length=200)
-    # Owed outside the budget (a large loan): it does not count in Ready to assign.
+    # Owed outside the budget (a large loan): it does not count in Unallocated.
     outside: bool = False
 
     @field_validator("amount")

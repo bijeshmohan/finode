@@ -99,16 +99,6 @@ enum Haptics {
     static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
-/// The month (or other) pill at a hero's top right.
-struct Pill: View {
-    let text: String
-    var body: some View {
-        Text(text).font(.footnote.weight(.medium)).foregroundStyle(Tokens.text)
-            .padding(.horizontal, 12).padding(.vertical, 5)
-            .glassEffect(.regular, in: .capsule)
-    }
-}
-
 /// The shared row: an icon in its tile, the name, a quiet second line, the figure at the right.
 struct ListRow: View {
     let icon: String?

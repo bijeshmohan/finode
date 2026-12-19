@@ -27,12 +27,6 @@ const FULL = [
 const YEARS_BACK = 5;
 
 /** `YYYY-MM` moved by `step` months. */
-export function shiftMonth(month: string, step: number): string {
-  const [year = 0, number = 1] = month.split("-").map(Number);
-  const index = year * 12 + (number - 1) + step;
-  return `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
-}
-
 /** "December", with the year only when it is not this year's: "March 2025" (the owner's choice, 2026-12-12; the
  * same on iOS and Android). */
 export function monthLabel(month: string, thisMonth: string): string {

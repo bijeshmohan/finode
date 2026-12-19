@@ -81,19 +81,6 @@ class SharedExpenseCreate(_ExpenseFields):
     pass
 
 
-class SharedExpenseUpdate(BaseModel):
-    """Change a draft: only what is sent changes (a list is replaced as a whole)."""
-
-    description: str | None = Field(default=None, max_length=40)
-    total_amount: Decimal | None = Field(default=None, decimal_places=8, max_digits=24)
-    date: Day | None = None
-    category_id: UUID | None = None
-    split_method: SplitMethod | None = None
-    participants: list[ParticipantIn] | None = Field(default=None, min_length=2)
-    contributions: list[ContributionIn] | None = None
-    payments: list[PaymentIn] | None = None
-
-
 class ShareRead(BaseModel):
     is_self: bool
     contact_id: UUID | None

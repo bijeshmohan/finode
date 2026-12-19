@@ -187,7 +187,7 @@ class ProposalService:
         )
         try:
             self.lr.decide(row, "accepted")
-            made = self.expenses.create(bill, confirm=True)  # commits the answer with the entry
+            made = self.expenses.create(bill)  # commits the answer with the entry
         except Exception:
             self.db.rollback()
             raise

@@ -2,12 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
+import { renderApp, SIGNED_IN } from "../../test/render";
 import { row } from "../transactions/fixtures";
-
-const NONE_COMING = {
-  "/api/budget/coming-up": [200, { through: "2026-11-30", count: 0, total: null, items: [] }],
-} as Answers;
 
 /** The Envelopes page, where the card waits (it was on the monthly Budgets page until 2026-12-19). */
 function envelopes(waiting = { count: 0, spent: "0.00", earned: "0.00" }) {
@@ -45,7 +41,7 @@ function sheet(ids: string[]) {
 
 describe("entries saved without a category", () => {
   it("show no card while nothing waits", async () => {
-    renderApp("/envelopes", { ...SIGNED_IN, ...NONE_COMING, "/api/views/envelopes": [200, envelopes()] });
+    renderApp("/envelopes", { ...SIGNED_IN, "/api/views/envelopes": [200, envelopes()] });
     await screen.findByText("Unallocated");
     expect(screen.queryByText(/to categorise/)).toBeNull();
   });
@@ -54,7 +50,6 @@ describe("entries saved without a category", () => {
     const view = envelopes({ count: 2, spent: "972.00", earned: "0.00" });
     const { fetch } = renderApp("/envelopes", {
       ...SIGNED_IN,
-      ...NONE_COMING,
       "/api/views/envelopes": [200, view],
       "/api/views/to-categorise": [200, sheet(["t1", "t2"])],
       "/api/transactions/t1/categorise": [200, { count: 1, spent: "486.00", earned: "0.00" }],

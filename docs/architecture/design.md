@@ -33,7 +33,7 @@ Every list page opens the same way:
 
 1. **Title row** (`components/Page.module.css`): the title, and the month pill at the right where the page has a month. It is the same height on every page, so titles line up.
 2. **Switcher** (full width, `Chips`): none on Categories since 2026-12-19 (income only). Accounts, Envelopes, Transactions and Settings have none.
-3. **Head**: a small label above one large figure, and one quiet line under it. Budgets: Ready to assign. Categories: Spent so far / Earned. Accounts has no figure (2026-11-22: no net worth), only the title and its quiet count of accounts.
+3. **Head**: a small label above one large figure, and one quiet line under it. Envelopes: Unallocated. Categories: Spent so far / Earned. Accounts has no figure (2026-11-22: no net worth), only the title and its quiet count of accounts.
 4. **The list**, in tiles.
 5. **A dashed "+ Add …" row** at the end where something can be added.
 
@@ -51,7 +51,7 @@ Home is the exception by design: one number ("Left to spend"), a thin bar and th
 | **Empty state** (`EmptyState`) | A sentence and one pill button, without a box. |
 | **Form** | Boxed fields in one card and **one full-width primary button, no Cancel** (the back link is the cancel; sheets keep theirs). |
 | **Progress bar** | 3 px (`--bar-h`), full width of its row. Bars of the current month carry a small triangle under them showing how far through the month today is (`pace`): a fill ahead of it is spending faster than the month passes. Over the plan is red. |
-| **The "i"** (`CalcInfo`) | A faint round `i` beside Left to spend and Ready to assign opens, in place, the sum behind the figure with the person's own numbers. |
+| **The "i"** (`CalcInfo`) | A faint round `i` beside Left in envelopes and Unallocated opens, in place, the sum behind the figure with the person's own numbers. |
 
 ## The Add screen
 

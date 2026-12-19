@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from finode.models.transaction import Posting, PostingSide
 from tests.books import into, leg
+from tests.svc import report
 
 
 def post(client, source, target, amount, on=None, **extra):
@@ -28,9 +29,7 @@ def post(client, source, target, amount, on=None, **extra):
 
 
 def trial(client, **params):
-    response = client.get("/api/reports/trial-balance", params=params)
-    assert response.status_code == 200
-    return response.json()
+    return report(client, "trial-balance", params)
 
 
 # ---- trial balance -------------------------------------------------------------------------------

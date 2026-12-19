@@ -10,6 +10,8 @@ from finode.main import app
 from finode.schemas.backup import BackupFile
 from tests.books import fill, into, leg, post_account
 from tests.conftest import TEST_USER_ID
+from tests.people.sharing import sharing
+from tests.svc import balanced
 
 MISSING_ID = "00000000-0000-4000-8000-0000000000ff"
 OTHER = UUID("00000000-0000-4000-8000-0000000000bb")
@@ -121,10 +123,8 @@ def rich(client, root_accounts):
         json={"direction": "received", "amount": "100", "account_id": bank["id"], "date": "2026-09-08"},
     )
     assert paid.status_code == 201, paid.text
-    dinner = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    dinner = sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "900",
             "date": "2026-09-08",
@@ -135,10 +135,8 @@ def rich(client, root_accounts):
     )
     assert dinner.status_code == 400, "Bob is archived"
     assert client.post(f"/api/contacts/{bob['id']}/restore").status_code == 200
-    dinner = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    dinner = sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "900",
             "date": "2026-09-08",
@@ -148,9 +146,8 @@ def rich(client, root_accounts):
         },
     )
     assert dinner.status_code == 201, dinner.text
-    draft = client.post(
-        "/api/shared-expenses/",
-        json={
+    trip = sharing(client).record(
+        {
             "description": "Trip",
             "total_amount": "100",
             "split_method": "percentage",
@@ -161,11 +158,10 @@ def rich(client, root_accounts):
             "payments": [{"account_id": bank["id"], "amount": "100"}],
         },
     )
-    assert draft.status_code == 201, draft.text
+    assert trip.status_code == 201, trip.text
     rent = client.post("/api/categories/", json={"name": "Rent", "kind": "earning", "icon": "tag"}).json()
-    shared_income = client.post(
-        "/api/shared-incomes/",
-        json={
+    shared_income = sharing(client).record_income(
+        {
             "description": "Rent, Flat 4B",
             "total_amount": "1000",
             "date": "2026-09-09",
@@ -367,7 +363,7 @@ def test_restoring_rebuilds_the_same_books_for_someone_else(client, rich):
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
         assert done.status_code == 200, done.text
         again = client.get("/api/backup").json()
-        assert client.get("/api/reports/trial-balance").json()["balanced"]
+        assert balanced(client)
     finally:
         as_user(TEST_USER_ID)
     assert canonical(again) == canonical(doc)
@@ -667,8 +663,8 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
         restored = {c["name"]: c for c in client.get("/api/contacts/", params={"include_archived": True}).json()}
         assert not restored["Bob"]["archived"] and not restored["Alice"]["archived"]
         due = client.get(f"/api/accounts/{restored['Alice']['receivable_account_id']}").json()
-        assert due["name"] == "Inside" and float(due["balance"]) == 100, (
-            "the debt came back with its account (what was evened out stays so)"
+        assert due["name"] == "Inside" and float(due["balance"]) == 140, (
+            "the debt came back with its account (what was evened out stays so, and her 40 of the trip)"
         )
         assert client.patch(f"/api/accounts/{due['id']}", json={"name": "x"}).status_code == 400, "still the contact's"
     finally:

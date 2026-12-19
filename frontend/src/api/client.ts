@@ -4,7 +4,7 @@ import createClient, { type Client, type Middleware } from "openapi-fetch";
 
 import type { paths } from "./schema";
 
-export const API_HEADER = { "X-Finode": "1" } as const;
+const API_HEADER = { "X-Finode": "1" } as const;
 
 export type ApiClient = Client<paths>;
 

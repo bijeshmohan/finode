@@ -7,6 +7,7 @@ import pytest
 
 from finode.clock import local_today
 from tests.budget.test_budget import account, assign, move
+from tests.svc import envelopes
 
 TODAY = local_today()
 THIS_MONTH = TODAY.replace(day=1)
@@ -20,12 +21,6 @@ def books(client, root_accounts):
     food = account(client, root_accounts, "Food", "Expenses")
     rent = account(client, root_accounts, "Rent", "Expenses")
     return {"bank": bank, "salary": salary, "food": food, "rent": rent}
-
-
-def envelopes(client, as_of=None):
-    response = client.get("/api/envelopes/", params={"as_of": as_of.isoformat()} if as_of else {})
-    assert response.status_code == 200, response.text
-    return response.json()
 
 
 def envelope(data, name):
@@ -118,7 +113,7 @@ def test_refusals(client, books):
     )
     missing = "00000000-0000-4000-8000-000000000001"
     assert post(to_category_id=missing).status_code == 404
-    assert client.get(f"/api/envelopes/{missing}").status_code == 404
+    assert client.get(f"/api/views/envelope/{missing}").status_code == 404
 
 
 def test_the_register_shows_the_balance_after_each_line(client, books):
@@ -128,21 +123,11 @@ def test_the_register_shows_the_balance_after_each_line(client, books):
         "/api/envelopes/moves",
         json={"from_category_id": books["food"]["id"], "to_category_id": books["rent"]["id"], "amount": "30"},
     )
-    detail = client.get(f"/api/envelopes/{books['food']['id']}").json()
+    detail = client.get(f"/api/views/envelope/{books['food']['id']}").json()
     assert detail["envelope"]["balance"] == "150.00"
     lines = [(l["kind"], l["amount"], l["balance"]) for l in detail["lines"]]
     assert lines == [("move_out", "-30.00", "150.00"), ("spend", "-120.00", "180.00"), ("fill", "300.00", "300.00")]
     assert detail["lines"][0]["other_name"] == "Rent" and detail["lines"][1]["transaction_id"]
-
-
-def test_a_fill_can_be_changed_or_deleted(client, books):
-    made = fill(client, books["food"], "300")
-    changed = client.patch(f"/api/envelopes/moves/{made['id']}", json={"amount": "200", "note": "less"})
-    assert changed.status_code == 200 and changed.json()["note"] == "less"
-    assert envelope(envelopes(client), "Food")["balance"] == "200.00"
-    assert client.delete(f"/api/envelopes/moves/{made['id']}").status_code == 204
-    assert envelope(envelopes(client), "Food")["balance"] == "0.00"
-    assert client.delete(f"/api/envelopes/moves/{made['id']}").status_code == 404
 
 
 def test_filling_several_at_once(client, books):

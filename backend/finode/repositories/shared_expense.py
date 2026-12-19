@@ -21,10 +21,8 @@ class SharedExpenseRepository:
             statement = statement.with_for_update()
         return self.db.exec(statement).first()
 
-    def list(self, status: str | None = None) -> builtins.list[SharedExpense]:
+    def list(self) -> builtins.list[SharedExpense]:
         statement = select(SharedExpense).where(SharedExpense.user_id == self.uid)
-        if status is not None:
-            statement = statement.where(SharedExpense.status == status)
         return list(self.db.exec(statement.order_by(col(SharedExpense.date).desc(), col(SharedExpense.created).desc())))
 
     def by_transaction(self, transaction_id: UUID) -> SharedExpense | None:
@@ -33,17 +31,6 @@ class SharedExpenseRepository:
                 SharedExpense.user_id == self.uid, SharedExpense.transaction_id == transaction_id
             )
         ).first()
-
-    def by_transactions(self, transaction_ids: builtins.list[UUID]) -> dict[UUID, SharedExpense]:
-        """The expenses behind several ledger entries in one query, by the entry."""
-        if not transaction_ids:
-            return {}
-        rows = self.db.exec(
-            select(SharedExpense).where(
-                SharedExpense.user_id == self.uid, col(SharedExpense.transaction_id).in_(transaction_ids)
-            )
-        )
-        return {row.transaction_id: row for row in rows if row.transaction_id is not None}
 
     def shares(self, expense_id: UUID) -> builtins.list[ExpenseShare]:
         return list(

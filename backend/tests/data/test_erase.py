@@ -26,6 +26,7 @@ from tests.books import post_account
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import rich  # noqa: F401
 from tests.guards.test_isolation import B_USER, books_of, signed_in_as
+from tests.svc import balanced
 
 
 def rows(session, model, user=TEST_USER_ID):
@@ -98,7 +99,7 @@ def test_after_erasing_a_backup_restores_everything(client, session, both):
     assert len(again["transactions"]) == len(backup["transactions"]) and len(again["accounts"]) == len(
         backup["accounts"]
     )
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
     assert {c["name"] for c in client.get("/api/contacts/", params={"include_archived": True}).json()} == {
         "Alice",
         "Bob",

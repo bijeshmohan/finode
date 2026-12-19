@@ -8,6 +8,7 @@ from tests.books import fill, into, post_account
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
+from tests.svc import balanced, month, report, unallocated
 
 
 def account(client, name, parent, **extra):
@@ -63,7 +64,7 @@ def test_everything_moves_and_the_category_goes(client, books):
     ).json()
     for category, amount in ((books["swiggy"], "100"), (books["zomato"], "50")):
         fill(client, category["id"], amount, "2026-10-01")
-    ready_before = client.get("/api/budget/", params={"month": "2026-10-01"}).json()["ready_to_assign"]
+    ready_before = unallocated(client)
 
     done = merge_category(client, books["swiggy"], books["zomato"])
     assert done.status_code == 200, done.text
@@ -76,15 +77,15 @@ def test_everything_moves_and_the_category_goes(client, books):
     moved = client.get(f"/api/transactions/{one['id']}").json()
     assert books["zomato"]["id"] in {p["category_id"] for p in moved["postings"]}
     assert client.get(f"/api/recurring/{rule['id']}").json()["category_id"] == books["zomato"]["id"]
-    assert client.get("/api/budget/", params={"month": "2026-10-01"}).json()["ready_to_assign"] == ready_before
-    assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+    assert unallocated(client) == ready_before
+    assert balanced(client) is True
 
 
 def test_the_plan_of_both_is_added(client, books):
     for category, amount in ((books["swiggy"], "100"), (books["zomato"], "50")):
         fill(client, category["id"], amount, "2026-10-01")
     merge_category(client, books["swiggy"], books["zomato"])
-    lines = client.get("/api/budget/", params={"month": "2026-10-01"}).json()["lines"]
+    lines = month(client, "2026-10-01")["lines"]
     zomato = next(line for line in lines if line["name"] == "Zomato")
     assert zomato["assigned"] == "150.00"
 
@@ -136,9 +137,9 @@ def test_a_failure_part_way_leaves_everything_as_it_was(client, books, monkeypat
         merge_category(client, books["swiggy"], books["zomato"])
     monkeypatch.undo()
     assert client.get(f"/api/categories/{books['swiggy']['id']}").status_code == 200
-    spent = {line["account"]: line["amount"] for line in client.get("/api/reports/breakdown").json()["lines"]}
+    spent = {line["account"]: line["amount"] for line in report(client, "breakdown")["lines"]}
     assert spent == {"Swiggy": "30.00"}
-    assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+    assert balanced(client) is True
 
 
 # ---- accounts ----------------------------------------------------------------------------------
@@ -153,7 +154,7 @@ def test_accounts_merge_with_their_entries(client, books, root_accounts):
     assert "plan_months_moved" not in done.json()  # the plan belongs to categories: an account has none to move
     assert client.get(f"/api/accounts/{other['id']}").status_code == 404
     assert balance(client, books["bank"]) == "1170.00"
-    assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+    assert balanced(client) is True
 
 
 def test_unsafe_account_merges_are_refused(client, books):

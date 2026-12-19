@@ -64,6 +64,6 @@ On the same page every connection has **Allow changes** / **Make read only** / *
 
 ## Tips
 
-- Start with a **read only** connection and ask questions ("what did I spend on food last month?", "how much is Ready to assign?").
+- Start with a **read only** connection and ask questions ("what did I spend on food last month?", "how much is left in my envelopes?").
 - Before letting an assistant record anything, ask it to tell you what it is going to record. Deleting a transaction is for good (finode keeps no history), so assistants are told to ask you first.
 - Your data is only reachable with a valid token or approved connection, and a token works **only** on the assistant endpoint, never on the website or the JSON API.

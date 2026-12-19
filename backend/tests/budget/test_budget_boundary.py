@@ -5,6 +5,7 @@ An entry wholly inside or wholly outside needs none, and the budget never counts
 import pytest
 
 from tests.books import category, fill, leg
+from tests.svc import envelopes, month
 
 
 def _account(client, name, key, **extra):
@@ -18,9 +19,9 @@ def _entry(client, *legs):
 
 
 def _budget(client):
-    response = client.get("/api/budget/")
-    assert response.status_code == 200, response.text
-    return response.json()
+    """This month's lines, with Unallocated and the budget's money from the envelopes."""
+    both = envelopes(client)
+    return {**month(client), "unallocated": both["unallocated"], "cash": both["cash"]}
 
 
 @pytest.fixture
@@ -40,7 +41,8 @@ def test_investment_and_loan_sit_under_their_own_parents(client, books):
     every = {a["id"]: a for a in client.get("/api/accounts/").json()}
     assert every[books["fund"]["parent_id"]]["name"] == "Reserve"
     assert every[books["home"]["parent_id"]]["name"] == "Loan"
-    assert _budget(client)["budget_accounts"] == ["Assets:Cash:HDFC"], "only Cash and Credit are in the budget"
+    assert _entry(client, leg(books["fund"], "debit", "300"), leg(books["home"], "credit", "300")).status_code == 201
+    assert _budget(client)["cash"] == "1000.00", "only Cash and Credit are in the budget's money"
 
 
 def _waiting(client):
@@ -76,7 +78,7 @@ def test_money_out_of_an_investment_or_a_loan_waits_for_an_earning_category(clie
     borrowed = {"category_id": books["borrowed"]["id"]}
     lent = _entry(client, leg(books["bank"], "debit", "500"), leg(books["home"], "credit", "500", **borrowed))
     assert lent.status_code == 201, lent.text
-    assert _budget(client)["ready_to_assign"] == "1600.00", "what came back is money to assign"
+    assert _budget(client)["unallocated"] == "1600.00", "what came back is unallocated money"
 
 
 def test_a_salary_paid_partly_into_a_reserve_counts_only_what_reached_the_budget(client, books):
@@ -89,7 +91,7 @@ def test_a_salary_paid_partly_into_a_reserve_counts_only_what_reached_the_budget
     )
     assert made.status_code == 201, made.text
     data = _budget(client)
-    assert data["ready_to_assign"] == "1088.00" and data["cash"] == "1088.00", data
+    assert data["unallocated"] == "1088.00" and data["cash"] == "1088.00", data
     assert all(l["activity"] == "0.00" for l in data["lines"]), "nothing is spent: the EPF share is only tracked"
     assert _waiting(client) == [], "one category on the Income line is all it needs"
 
@@ -108,7 +110,7 @@ def test_a_bill_paid_partly_from_a_reserve_spends_only_what_left_the_budget(clie
     line = next(l for l in data["lines"] if l["name"] == "Health")
     assert line["activity"] == "20.00" and data["cash"] == "980.00", data
     assert line["available"] == "-10.00", "Health had 10 in it and spent 20: it is 10 short"
-    assert data["ready_to_assign"] == "990.00", "the short 10 waits to be covered; the 10 that was in it is spent"
+    assert data["unallocated"] == "990.00", "the short 10 waits to be covered; the 10 that was in it is spent"
     report = client.get("/api/transactions/" + made.json()["id"]).json()
     assert sum(float(p["amount"]) for p in report["postings"] if p["category_id"] == health["id"]) == 100, (
         "the entry itself still says the bill was 100"
@@ -140,7 +142,7 @@ def test_an_entry_wholly_outside_the_budget_needs_no_category_and_is_not_counted
     response = _entry(client, leg(books["home"], "debit", "200"), leg(books["fund"], "credit", "200"))
     assert response.status_code == 201, response.text
     after = _budget(client)
-    assert after["ready_to_assign"] == before["ready_to_assign"] and after["cash"] == before["cash"]
+    assert after["unallocated"] == before["unallocated"] and after["cash"] == before["cash"]
 
 
 def test_statement_days_belong_to_a_credit_account(client):
@@ -173,7 +175,7 @@ def test_interest_added_to_a_loan_has_no_category(client, books, root_accounts):
     ), "money that stays outside the budget has no category, not even Uncategorised"
     assert client.get(f"/api/accounts/{books['home']['id']}").json()["balance"] == "750.00"
     after = _budget(client)
-    assert after["ready_to_assign"] == before["ready_to_assign"] and after["activity"] == before["activity"]
+    assert after["unallocated"] == before["unallocated"] and after["activity"] == before["activity"]
 
 
 def test_money_that_stays_outside_the_budget_takes_no_category(client, books, root_accounts):

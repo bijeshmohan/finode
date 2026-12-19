@@ -527,7 +527,7 @@ def test_the_insight_names_the_category_that_changed_most_since_last_month():
     from finode.services.home import _insight
 
     fuel, food, tea = uuid4(), uuid4(), uuid4()
-    zero = {"assigned": 0, "activity": 0, "available": 0, "overspent_last_month": 0}
+    zero = {"assigned": 0, "activity": 0, "available": 0}
     lines = [
         BudgetLine(category_id=fuel, name="Fuel", icon="fuel", **zero),
         BudgetLine(category_id=food, name="Food", icon="utensils", **zero),

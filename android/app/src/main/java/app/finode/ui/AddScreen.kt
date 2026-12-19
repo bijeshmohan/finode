@@ -760,7 +760,7 @@ private fun EntryEditor(
             }
             Text(
                 if (outside) {
-                    "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                    "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit says what it was for."
                 } else {
                     "Counts in the budget, like any of your accounts."
                 },

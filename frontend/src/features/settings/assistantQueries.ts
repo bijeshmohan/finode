@@ -7,7 +7,6 @@ import { useApi } from "../../api/context";
 import type { components } from "../../api/schema";
 import { VIEWS } from "../../api/views";
 
-export type Assistants = components["schemas"]["AssistantsRead"];
 export type Token = components["schemas"]["ApiTokenRead"];
 export type App = components["schemas"]["ConnectedAppRead"];
 export type Scope = "read" | "write" | "manage";

@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from sqlmodel import select
 
-from finode.models import Account, Posting
+from finode.models import Posting
 from finode.schemas.account import AccountCreate, AccountUpdate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
@@ -148,16 +148,8 @@ def test_accounts_of_different_types_do_not_merge(s):
     assert s.accounts.merge(sbi.id, hdfc.id, dry_run=True) is not None
 
 
-def test_untyped_lists_what_needs_a_type(s):
-    ContactService(s.accounts).create(ContactCreate(name="Asha"))
-    loose = Account(name="Loose", parent_id=_roots(s)["Assets"], user_id=s.accounts.ar.uid)
-    s.accounts.ar.db.add(loose)
-    s.accounts.ar.db.commit()
-    assert [a.name for a in s.accounts.untyped(s.accounts.ar.list())] == ["Loose"]
-
-
 def test_a_wallet_counts_as_cash_and_a_card_as_owed(s):
     _make(s, "Paytm", "assets.cash", balance=Decimal("500"))
     _make(s, "Amex", "liabilities.cards", balance=Decimal("200"))
-    assert s.budget.view().cash == Decimal("300.00")
+    assert s.envelopes.view().cash == Decimal("300.00")
     assert s.reports.summary().cash_on_hand == Decimal("300.00")

@@ -367,7 +367,7 @@ struct CategoryChip: Decodable, Identifiable {
 
 struct CategoriseBody: Encodable { let categoryId: String }
 
-/// What Ready to assign is made of (the "i").
+/// An account on the Accounts page.
 struct AccountCard: Decodable, Identifiable {
     let id: String
     let name: String
@@ -656,7 +656,7 @@ struct OpeningBalance: Encodable {
     let amount: String
     let date: String
     var description: String = ""
-    /// Owed outside the budget: it does not count in Ready to assign.
+    /// Owed outside the budget: it does not count in Unallocated.
     var outside: Bool = false
 }
 

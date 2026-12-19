@@ -3,6 +3,7 @@
 import pytest
 
 from tests.books import category, leg, post_account
+from tests.svc import balanced, month
 
 
 def post(client, debit, credit, amount, **extra):
@@ -31,11 +32,9 @@ def test_sums_longer_than_one_amount_can_be_still_show_up(client, root_accounts,
         "/api/views/envelopes",
         f"/api/views/accounts/{account['id']}",
         "/api/accounts/",
-        "/api/reports/trial-balance",
-        "/api/budget/",
     ):
         assert client.get(page).status_code == 200, page
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
     assert client.get(f"/api/accounts/{root_accounts['Expenses']}").json()["balance"] == "15000000000000000.00"
 
 
@@ -56,7 +55,6 @@ def test_the_first_and_last_day_work_everywhere(client, account, expense_account
         f"/api/views/transactions?month={day[:7]}",
         "/api/views/accounts",
         "/api/views/envelopes",
-        f"/api/budget/?month={day[:7]}-01",
         f"/api/views/categories?month={day[:7]}",
     ):
         assert client.get(page).status_code == 200, page
@@ -69,10 +67,13 @@ def test_odd_months_in_the_address_never_break_a_page(client, expense_account, m
         assert client.get(f"{page}?month={month}").status_code == 200, (page, month)
 
 
-def test_the_api_refuses_a_month_it_cannot_work_with(client):
-    assert client.get("/api/budget/?month=9999-12-01").status_code == 400
-    assert client.get("/api/budget/?month=0001-01-01").status_code == 400
-    assert client.get("/api/budget/?month=2026-10-01").status_code == 200
+def test_the_budget_refuses_a_month_it_cannot_work_with(client):
+    from finode.services.budget import BudgetError
+
+    for when in ("9999-12-01", "0001-01-01"):
+        with pytest.raises(BudgetError):
+            month(client, when)
+    assert month(client, "2026-10-01")["lines"] == []
 
 
 def test_a_nul_character_is_dropped_instead_of_failing(client, account, expense_account, root_accounts):

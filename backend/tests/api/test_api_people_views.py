@@ -4,7 +4,9 @@ balance all or nothing, and an entry reversed the way its kind is reversed."""
 
 from tests.books import category
 from tests.guards.test_isolation import B_USER, signed_in_as
+from tests.people.sharing import sharing
 from tests.people.test_people_entries import bank, income_form, person, save  # noqa: F401  # bank is a fixture
+from tests.svc import balanced
 
 LOAN = {"direction": "sent", "purpose": "loan", "account_id": None}
 
@@ -40,10 +42,6 @@ def settle(client, who, bank, direction="received", amount="20"):
     )
     assert response.status_code == 201, response.text
     return response.json()
-
-
-def balanced(client) -> bool:
-    return client.get("/api/reports/trial-balance").json()["balanced"]
 
 
 def test_the_list_and_its_switcher(client, bank):
@@ -115,10 +113,8 @@ def test_the_activity_reads_as_the_page(client, bank):
     settle(client, alice, bank, amount="100")
     rent = category(client, "Rent", kind="earning")
     assert save(client, income_form(bank, rent, [alice])).status_code == 201
-    client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "100",
             "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
@@ -173,18 +169,20 @@ def test_reversing_each_kind(client, bank):
     done = client.post(f"/api/contacts/{alice['id']}/entries/{loan['id']}/reverse")
     assert done.status_code == 204, done.text
     assert client.get(f"/api/contacts/{alice['id']}").json()["net"] == "0.00" and balanced(client)
-    expense = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
-            "description": "Dinner",
-            "total_amount": "100",
-            "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
-            "payments": [{"account_id": bank["id"], "amount": "100"}],
-        },
-    ).json()
+    expense = (
+        sharing(client)
+        .record(
+            {
+                "description": "Dinner",
+                "total_amount": "100",
+                "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
+                "payments": [{"account_id": bank["id"], "amount": "100"}],
+            },
+        )
+        .json()
+    )
     assert client.post(f"/api/contacts/{alice['id']}/entries/{expense['transaction_id']}/reverse").status_code == 204
-    assert client.get(f"/api/shared-expenses/{expense['id']}").status_code == 404
+    assert sharing(client).of_entry(expense["transaction_id"]) is None
     rent = category(client, "Rent", kind="earning")
     assert save(client, income_form(bank, rent, [alice])).status_code == 201
     income = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Rent, Flat 4B")

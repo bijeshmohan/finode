@@ -7,6 +7,7 @@ from tests.books import tool_leg
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
+from tests.svc import balanced
 
 
 def entry(debit, credit, amount="10", **extra):
@@ -104,7 +105,7 @@ def test_a_failure_while_saving_leaves_nothing_behind(client, account, expense_a
         client.post("/api/transactions/batch", json={"transactions": sent})
     monkeypatch.setattr(TransactionRepository, "create_many", real)
     assert count(client) == 0
-    assert client.get("/api/reports/trial-balance").json()["balanced"] is True
+    assert balanced(client) is True
 
 
 @pytest.mark.anyio

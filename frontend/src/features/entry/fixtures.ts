@@ -2,7 +2,7 @@
 import { groups, ids } from "../../components/lines/fixtures";
 import type { EntryFormView } from "./queries";
 
-export { groups, ids };
+export { ids };
 
 export function view(overrides: Partial<EntryFormView> = {}): EntryFormView {
   return {

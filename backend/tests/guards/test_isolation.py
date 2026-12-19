@@ -28,7 +28,7 @@ from tests.books import leg, post_account
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import line, rich  # noqa: F401  (a ledger that uses every feature)
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
-from tests.svc import plain, services
+from tests.svc import envelopes, month, plain, report, services
 
 B_USER = UUID("00000000-0000-4000-8000-0000000000b2")
 MISSING = "00000000-0000-4000-8000-0000000000aa"
@@ -91,28 +91,18 @@ LISTS = {
     ("GET", "/api/accounts/"),
     ("GET", "/api/categories/"),
     ("GET", "/api/contacts/"),
-    ("GET", "/api/shared-expenses/"),
     ("GET", "/api/backup"),
-    ("GET", "/api/budget/"),
-    ("GET", "/api/envelopes/"),
-    ("GET", "/api/envelopes/moves"),
-    ("GET", "/api/todo/"),
     ("GET", "/api/export"),
     ("GET", "/api/profile/"),
     ("GET", "/api/recurring/"),
-    ("GET", "/api/reports/trial-balance"),
     ("GET", "/api/transactions/"),
     ("GET", "/api/transactions/payee-defaults"),
     ("GET", "/api/transactions/payee-suggestions"),
     ("GET", "/api/accounts/closed"),
     ("GET", "/api/profile/currencies"),
-    ("GET", "/api/reports/breakdown"),
-    ("GET", "/api/reports/summary"),
-    ("GET", "/api/reports/net-worth"),
     ("GET", "/api/transactions/payees"),
     ("GET", "/api/tags/"),
     ("GET", "/api/tags/suggestions"),
-    ("GET", "/api/budget/coming-up"),
     ("GET", "/api/proposals"),
 }
 
@@ -121,10 +111,6 @@ REFERENCES = {
     ("POST", "/api/accounts/"),
     ("POST", "/api/categories/"),
     ("POST", "/api/contacts/"),
-    ("POST", "/api/shared-expenses/"),
-    ("POST", "/api/shared-expenses/preview"),
-    ("POST", "/api/shared-incomes/"),
-    ("POST", "/api/shared-incomes/preview"),
     ("POST", "/api/import"),
     ("PATCH", "/api/profile/"),
     ("POST", "/api/recurring/"),
@@ -313,12 +299,10 @@ def candidates(world: World, name: str) -> list[str]:
         "account_id": [*world.accounts.values(), *world.roots],
         "category_id": list(world.categories.values()),
         "contact_id": world.contact_ids,
-        "expense_id": world.expense_ids,
         "transaction_id": world.transaction_ids,
         "recurring_id": world.recurring_ids,
         "token_id": [world.token_id],
         "grant_id": [world.grant_id],
-        "move_id": [world.move_id],
         "name": world.tags,
     }[name]
 
@@ -338,7 +322,6 @@ def body_for(world: World, method: str, path: str) -> dict:
                 ],
             }
         },
-        ("PATCH", "/api/envelopes/moves/{move_id}"): {"json": {"amount": "1"}},
         ("PUT", "/api/recurring/{recurring_id}"): {
             "json": {"from_account_id": mine, "to_account_id": bills, "amount": "1", "start_date": "2999-01-01"}
         },
@@ -347,7 +330,6 @@ def body_for(world: World, method: str, path: str) -> dict:
         ("PATCH", "/api/categories/{category_id}"): {"json": {"name": "hacked"}},
         ("POST", "/api/transactions/{transaction_id}/categorise"): {"json": {"category_id": bills}},
         ("PATCH", "/api/contacts/{contact_id}"): {"json": {"name": "hacked"}},
-        ("PATCH", "/api/shared-expenses/{expense_id}"): {"json": {"description": "hacked"}},
         ("POST", "/api/assistants/tokens/{token_id}/access"): {"json": {"scope": "read"}},
         ("POST", "/api/assistants/apps/{grant_id}/access"): {"json": {"scope": "read"}},
     }
@@ -391,7 +373,7 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
         # The numbers are B's too: the same endpoints, read as data.
         theirs = services(session, B_USER)
         assert plain(theirs.reports.summary())["cash_on_hand"] == "660.00"
-        trial = client.get("/api/reports/trial-balance").json()
+        trial = report(client, "trial-balance")
         assert trial["balanced"] and {a["account"] for a in trial["lines"]} <= {
             "Assets:Cash:Mine",
             "Expenses:Bills",
@@ -417,10 +399,10 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
         assert same_name.status_code == 201, "names are unique per person, not across people"
         assert same_name.json()["id"] not in world.contact_ids
         assert client.get("/api/profile/").json()["first_name"] in (None, "")
-        assert {l["name"] for l in client.get("/api/budget/").json()["lines"]} <= {"Bills"}
+        assert {l["name"] for l in month(client)["lines"]} <= {"Bills"}
         backup = client.get("/api/backup").json()
         assert backup["recurring"] == [] and backup["allocations"] == [] and backup["envelope_moves"] == []
-        assert {e["name"] for e in client.get("/api/envelopes/").json()["envelopes"]} <= {"Bills"}
+        assert {e["name"] for e in envelopes(client)["envelopes"]} <= {"Bills"}
         assert "Power" in json.dumps(backup) and not leaked(world, json.dumps(backup))
     assert seen == len(LISTS)
 
@@ -463,14 +445,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             f"/api/contacts/{world.contact_ids[0]}/transfers",
             json={"direction": "sent", "purpose": "loan", "amount": "5", "account_id": mine},
         )
-        expense = {
-            "description": "Trip",
-            "total_amount": "10",
-            "participants": [{"is_self": True}, {"contact_id": world.contact_ids[0]}],
-            "payments": [{"account_id": mine, "amount": "10"}],
-        }
-        refused("a shared expense with A's contact", "POST", "/api/shared-expenses/", json=expense)
-        refused("a preview with A's contact", "POST", "/api/shared-expenses/preview", json=expense)
         split = {"kind": "expense", "account_id": mine, "people": [{"contact_id": world.b_contact["id"]}]}
         for label, share in (
             ("A's contact", {**split, "people": [{"contact_id": world.contact_ids[0]}]}),
@@ -484,26 +458,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
                     url,
                     json={"kind": "expense", "total": "10", "share": share},
                 )
-        refused(
-            "a shared expense paid from A's account",
-            "POST",
-            "/api/shared-expenses/",
-            json={
-                **expense,
-                "participants": [{"is_self": True}, {"contact_id": world.b_contact["id"]}],
-                "payments": [{"account_id": a["HDFC"], "amount": "10"}],
-            },
-        )
-        refused(
-            "a shared expense under A's category",
-            "POST",
-            "/api/shared-expenses/",
-            json={
-                **expense,
-                "participants": [{"is_self": True}, {"contact_id": world.b_contact["id"]}],
-                "category_id": a["Groceries"],
-            },
-        )
         refused(
             "a settlement from A's account",
             "POST",

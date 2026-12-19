@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import OTHER, as_user, rich  # noqa: F401  # rich is a fixture
+from tests.svc import balanced, unallocated
 
 
 def _old_shape(doc: dict, wallets_key: str | None = "assets.cash") -> dict:
@@ -58,7 +59,7 @@ def test_a_file_from_before_the_four_types_restores_into_them(client, rich):
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(old), "application/json")})
         assert done.status_code == 200, done.text
-        assert client.get("/api/reports/trial-balance").json()["balanced"]
+        assert balanced(client)
         accounts = client.get("/api/accounts/").json()
         names = {a["name"] for a in accounts}
         assert not names & {"Investments", "Axis Bluechip", "Wallets"}
@@ -173,7 +174,7 @@ def test_a_version_6_file_restores_flat(client, rich):
     budget_types = ("assets.cash", "liabilities.cards")
     types = {a["name"]: a["type"] for a in doc["accounts"] if a.get("type") in budget_types}
     closed = {a["name"] for a in doc["accounts"] if a["closed_on"]}
-    ready = client.get("/api/budget/").json()["ready_to_assign"]
+    ready = unallocated(client)
     try:
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(_version_6(doc)), "application/json")})
@@ -200,8 +201,8 @@ def test_a_version_6_file_restores_flat(client, rich):
         }, "only finode's own parents"
         names = {c["name"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
         assert {"Groceries", "Dairy", "Stay"} <= names and "Travel" not in names
-        assert client.get("/api/budget/").json()["ready_to_assign"] == ready
-        assert client.get("/api/reports/trial-balance").json()["balanced"]
+        assert unallocated(client) == ready
+        assert balanced(client)
     finally:
         as_user(TEST_USER_ID)
 

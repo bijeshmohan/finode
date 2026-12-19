@@ -25,7 +25,7 @@ from finode.schemas.category import CategoryCreate
 from finode.schemas.envelope import EnvelopeMoveCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate, TransactionUpdate
 from tests.conftest import TEST_USER_ID
-from tests.svc import services
+from tests.svc import balanced, services
 
 NORMAL_DEBIT = {"Assets", "Expenses"}
 OTHER = UUID("00000000-0000-4000-8000-0000000000cc")
@@ -198,7 +198,7 @@ def test_a_random_ledger_survives_a_backup_and_restore(session, client):
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
         assert done.status_code == 200, done.text
         after = sorted(a["balance"] for a in client.get("/api/accounts/").json() if a["parent_id"] is None)
-        assert client.get("/api/reports/trial-balance").json()["balanced"]
+        assert balanced(client)
         assert before == after
     finally:
         app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
@@ -222,28 +222,23 @@ def months_from_now(count: int) -> date:
 
 
 def budget_checks(session, s, label: str) -> None:
-    from finode.models.envelope import EnvelopeMove
     from finode.services.budget import month_end
 
-    rows = list(session.exec(select(EnvelopeMove).where(EnvelopeMove.user_id == TEST_USER_ID)).all())
     for offset in (-2, -1, 0, 1, 2):
         month = months_from_now(offset)
-        view = s.budget.view(month)
-        assert view.ready_to_assign == (
-            view.money_in_accounts - view.reserved_for_cards - view.available - view.assigned_to_later_months
-        ), (label, month, "Ready to assign must be what is in the accounts minus what is in the envelopes")
         through = min(month_end(month), local_today()) if offset == 0 else month_end(month)
-        put = [
-            (r.amount if r.to_category_id else 0) - (r.amount if r.from_category_id else 0)
-            for r in rows
-            if r.date > through
-        ]
-        assert view.assigned_to_later_months == sum(put, Decimal(0)), (label, month)
-    now = s.budget.view(months_from_now(0))
-    assert now.ready_to_assign + now.assigned_to_later_months == s.envelopes.view().unallocated, (
-        label,
-        "this month's Ready to assign is the envelopes' Unallocated, less what is put in later",
-    )
+        both = s.envelopes.view(through)
+        assert both.in_envelopes == sum((e.balance for e in both.envelopes), Decimal(0)), (label, month)
+        assert both.unallocated == both.cash - both.in_envelopes, (
+            label,
+            month,
+            "Unallocated must be what is in the accounts minus what is in the envelopes",
+        )
+        assert s.budget.view(month).available == both.in_envelopes, (
+            label,
+            month,
+            "the month's figures are the envelopes'",
+        )
 
 
 def run_budget(session, seed: int, steps: int) -> int:
@@ -274,15 +269,15 @@ def run_budget(session, seed: int, steps: int) -> int:
                     assert held >= amount, (label, "taking money back never leaves an envelope short unless asked")
             elif op == "move":
                 a, b = rng.sample(cats, 2)
-                before = s.budget.view(month).ready_to_assign
+                before = s.envelopes.view(max(month, local_today())).unallocated
                 s.envelopes.move(
                     EnvelopeMoveCreate(
                         date=month, from_category_id=a.id, to_category_id=b.id, amount=money(rng) / 10, allow_short=True
                     )
                 )
-                assert s.budget.view(month).ready_to_assign == before, (
+                assert s.envelopes.view(max(month, local_today())).unallocated == before, (
                     label,
-                    "moving money never changes Ready to assign",
+                    "moving money never changes Unallocated",
                 )
             elif op in ("spend", "card"):
                 source = bank if op == "spend" else card

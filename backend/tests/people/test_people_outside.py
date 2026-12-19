@@ -1,5 +1,5 @@
 """Money with a person kept outside the budget (2026-12-08): each person has an Outside account under Assets and under
-Liabilities next to the Inside ones. A large loan to or from them stays out of Ready to assign; money that crosses the
+Liabilities next to the Inside ones. A large loan to or from them stays out of Unallocated; money that crosses the
 budget's edge (from or into a Cash or Credit account) carries a category, as with a Reserve or a Loan; evening out never
 crosses the edge."""
 
@@ -9,6 +9,7 @@ import pytest
 
 from tests.books import category, fill
 from tests.data.test_backup import OTHER, TEST_USER_ID, as_user
+from tests.svc import balanced, month, report, unallocated
 
 
 def _account(client, name, key, balance="0"):
@@ -39,7 +40,7 @@ def transfer(client, contact, account, direction="sent", amount="50000", **extra
 
 
 def ready(client):
-    return float(client.get("/api/budget/").json()["ready_to_assign"])
+    return float(unallocated(client))
 
 
 def balance(client, account_id):
@@ -48,10 +49,6 @@ def balance(client, account_id):
 
 def person(client, contact):
     return client.get(f"/api/contacts/{contact['id']}").json()
-
-
-def balanced(client):
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
 
 
 def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leaves_the_budget(client, books):
@@ -67,9 +64,9 @@ def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leav
     assert float(found["receivable_outside"]) == 50000 and float(found["receivable"]) == 0
     assert float(found["net"]) == 50000
     assert ready(client) == before
-    lines = {line["name"]: float(line["activity"]) for line in client.get("/api/budget/").json()["lines"]}
+    lines = {line["name"]: float(line["activity"]) for line in month(client)["lines"]}
     assert lines["Lent"] == 50000, "the money left the budget, counted as spending under Lent"
-    balanced(client)
+    assert balanced(client)
 
 
 def test_a_loan_from_a_reserve_stays_outside_and_takes_no_category(client, books):
@@ -80,7 +77,7 @@ def test_a_loan_from_a_reserve_stays_outside_and_takes_no_category(client, books
     assert transfer(client, uncle, fund, outside=True).status_code == 201
     assert ready(client) == before, "nothing crossed the budget's edge"
     assert float(person(client, uncle)["receivable_outside"]) == 50000
-    balanced(client)
+    assert balanced(client)
 
 
 def test_inside_a_loan_takes_no_category_and_a_gift_is_never_outside(client, books):
@@ -101,7 +98,7 @@ def test_borrowing_outside_the_budget_brings_money_in_under_a_category(client, b
     assert made.status_code == 201, made.text
     assert float(person(client, uncle)["payable_outside"]) == 200000
     assert ready(client) == before + 200000
-    balanced(client)
+    assert balanced(client)
 
 
 def test_settling_outside_pays_back_only_what_is_owed_outside(client, books):
@@ -134,7 +131,7 @@ def test_settling_outside_pays_back_only_what_is_owed_outside(client, books):
         },
     )
     assert inside.status_code == 400, "settling inside the budget takes no category"
-    balanced(client)
+    assert balanced(client)
 
 
 def test_evening_out_never_crosses_the_budget_edge(client, books):
@@ -148,7 +145,7 @@ def test_evening_out_never_crosses_the_budget_edge(client, books):
     transfer(client, uncle, bank, amount="200")
     found = person(client, uncle)
     assert float(found["payable"]) == 300 and float(found["receivable"]) == 0
-    balanced(client)
+    assert balanced(client)
 
 
 def test_an_opening_balance_outside_does_not_reach_the_budget(client, books):
@@ -160,10 +157,10 @@ def test_an_opening_balance_outside_does_not_reach_the_budget(client, books):
     )
     assert made.status_code == 201, made.text
     assert float(person(client, uncle)["receivable_outside"]) == 300000
-    assert ready(client) == before, "owed outside the budget: Ready to assign does not move"
-    net = client.get("/api/reports/net-worth").json()
+    assert ready(client) == before, "owed outside the budget: Unallocated does not move"
+    net = report(client, "net-worth")
     assert any(float(line["amount"]) >= 300000 for line in net["lines"]), "net worth counts it"
-    balanced(client)
+    assert balanced(client)
 
 
 def test_forgiving_outside_takes_no_category(client, books):
@@ -182,7 +179,7 @@ def test_forgiving_outside_takes_no_category(client, books):
     assert done.status_code == 201, done.text
     assert float(person(client, uncle)["receivable_outside"]) == 9000
     assert ready(client) == before
-    balanced(client)
+    assert balanced(client)
 
 
 def test_archiving_waits_for_what_is_owed_outside(client, books):
@@ -212,7 +209,7 @@ def test_lending_outside_from_the_add_screen(client, books):
     assert form["to_rows"][0]["choice"] == uncle["id"] and form["to_rows"][0]["category_id"] == books["lent"]["id"]
     settle = client.get("/api/views/entry-form", params={"move": "settle", "with": uncle["id"], "outside": True}).json()
     assert settle["outside"] is True and float(settle["total"]) == 75000
-    balanced(client)
+    assert balanced(client)
 
 
 def test_a_backup_keeps_what_is_owed_outside(client, books):
@@ -228,6 +225,6 @@ def test_a_backup_keeps_what_is_owed_outside(client, books):
         assert float(found["receivable_outside"]) == 50000 and float(found["receivable"]) == 0
         owed = client.get(f"/api/contacts/{found['id']}/obligations").json()
         assert [o["outside"] for o in owed] == [True]
-        balanced(client)
+        assert balanced(client)
     finally:
         as_user(TEST_USER_ID)

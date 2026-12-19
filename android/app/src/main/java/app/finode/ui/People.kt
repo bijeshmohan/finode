@@ -423,7 +423,7 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
     val paid = form.paid?.takeIf { !isZero(it) }
     Text(
         "What was owed with ${form.personName} before finode. None of your accounts move; " +
-            if (outside) "outside the budget it does not count in Ready to assign (a large loan)." else "it counts in Ready to assign.",
+            if (outside) "outside the budget it does not count in Unallocated (a large loan)." else "it counts in Unallocated.",
         color = t.muted,
         fontSize = 14.sp,
     )

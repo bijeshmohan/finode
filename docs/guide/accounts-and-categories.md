@@ -61,11 +61,11 @@ An account that holds a balance cannot be closed. A closed account keeps its his
 
 ## Categories page
 
-**Categories** lists your categories by name: pick **Spending** or **Earning**. Each row shows the category's icon, its name and, under it, its note (add one on the category's form). There are no amounts here: what you spent and what is left are on **Budgets**. **+ Add category**, after the list, adds one. Tap a row to open its card: its icon, name, kind and note, with **Edit** (change the name, icon or note) and **Delete** (it asks first; the built-in Uncategorised cannot be deleted). A spending category's own page, with its budget and the month's transactions, opens from its row on **Budgets**.
+**Categories** lists your income labels (Salary, Interest, Redeemed) by name. What you spend from are your **envelopes**, added and edited on the Envelopes page ([Budgeting](budgeting.md)). Each row shows the category's icon, its name and, under it, its note (add one on the category's form). **+ Add category**, after the list, adds one. Tap a row to open its card: its icon, name and note, with **Edit** (change the name, icon or note) and **Delete** (it asks first; the built-in Uncategorised cannot be deleted).
 
 <img src="img/categories.png" alt="The Categories page: Spending and Earning, the categories by name with their notes" width="300">
 
-To add one, tap the round **+**, give it a name and choose its **icon** (tap *Choose an icon* and pick one from the groups: food and home, getting around, health and family, fun and shopping, money; about a hundred in all); every category has one, and it shows beside the category on Budgets, Categories, the Add screen and your transactions. Categories you had before icons came show a plain tag until you open one, tap **Edit** and choose. Categories are one flat list: a category holds no other categories.
+To add one, tap the round **+**, give it a name and choose its **icon** (tap *Choose an icon* and pick one from the groups: food and home, getting around, health and family, fun and shopping, money; about a hundred in all); every category has one, and it shows beside the category on Envelopes, Categories, the Add screen and your transactions. Categories you had before icons came show a plain tag until you open one, tap **Edit** and choose. Categories are one flat list: a category holds no other categories.
 
 **Deleting a category:** tap its row, then **Delete**. If it has never been used it is removed. If it has history it is *closed* instead: it leaves your lists and pickers but stays in your history and reports. Open it from one of its old entries and **Restore category**, under the **…** menu on its page, brings it back.
 

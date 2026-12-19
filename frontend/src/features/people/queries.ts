@@ -188,9 +188,7 @@ export function useForgive(contactId: string) {
   });
 }
 
-export type LinkStatus = components["schemas"]["LinkStatus"];
 export type InviteView = components["schemas"]["InviteView"];
-export type InviteAnswer = components["schemas"]["InviteAnswer"];
 
 /** A new one-time invite to link a person with themselves on finode (it replaces their open one). */
 export function useMakeInvite(contactId: string) {

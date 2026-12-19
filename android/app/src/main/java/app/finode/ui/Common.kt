@@ -130,19 +130,6 @@ fun HeroFigure(text: String, color: Color = LocalTokens.current.text) {
     }
 }
 
-/** The month (or other) pill at the top right of a hero. */
-@Composable
-fun Pill(text: String) {
-    val t = LocalTokens.current
-    Text(
-        text,
-        color = t.text,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(t.surface).padding(horizontal = 14.dp, vertical = 6.dp),
-    )
-}
-
 /** An icon in its tile: a circle (Android's own shape for a list's leading icon; the iPhone draws its rounded square,
  * 2026-12-13) filled with a soft tint and the icon in the tint's deep shade. The tint is the one picked for the
  * category ([tint]), else the icon's own (the same tints as the web and iOS). */

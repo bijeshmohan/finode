@@ -10,6 +10,7 @@ from finode.main import app
 from tests.books import leg
 from tests.budget.test_budget import account, budget, line
 from tests.conftest import TEST_USER_ID
+from tests.svc import month
 
 
 def paid(client, bank, to, amount, category=None):
@@ -152,7 +153,7 @@ def test_a_backup_carries_the_category_of_each_line_and_rule_and_restoring_gives
         got = {names[p["category"]] for t in again["transactions"] for p in t["postings"] if p["category"]}
         assert got == {"SIP", "Food", "EMI"}
         assert names[again["recurring"][0]["category"]] == "EMI"
-        sip_activity = line(client.get("/api/budget/").json(), "SIP")["activity"]
+        sip_activity = line(month(client), "SIP")["activity"]
         assert sip_activity == "300.00", "the budget counts the restored label"
     finally:
         as_user(TEST_USER_ID)
@@ -189,8 +190,8 @@ def test_an_older_backup_with_categories_as_accounts_still_restores(client, book
     try:
         as_user(OTHER)
         assert restore(client, doc).status_code == 200
-        assert line(client.get("/api/budget/").json(), "EMI")["activity"] == "700.00"
-        assert line(client.get("/api/budget/").json(), "Food")["activity"] == "40.00"
+        assert line(month(client), "EMI")["activity"] == "700.00"
+        assert line(month(client), "Food")["activity"] == "40.00"
     finally:
         as_user(TEST_USER_ID)
 

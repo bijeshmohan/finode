@@ -98,8 +98,8 @@ function FormBody({
         <p className={styles.lead}>
           What {name} already owed before you started with finode. None of your accounts move;{" "}
           {outside
-            ? "outside the budget it does not count in Ready to assign (a large loan)."
-            : "it counts in Ready to assign."}
+            ? "outside the budget it does not count in Unallocated (a large loan)."
+            : "it counts in Unallocated."}
         </p>
       )}
       <form

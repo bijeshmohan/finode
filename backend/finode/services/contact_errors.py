@@ -63,10 +63,6 @@ class ConflictError(ValueError):
     """The request clashes with what was already done (HTTP 409)."""
 
 
-class SharedExpenseAlreadyConfirmedError(ConflictError):
-    """A confirmed shared expense is not edited or confirmed again; cancel it to start over."""
-
-
 class DuplicateRequestError(ConflictError):
     """An idempotency key was already used for a different request."""
 

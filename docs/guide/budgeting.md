@@ -1,66 +1,52 @@
-# Budgeting and Budgets
+# Budgeting with envelopes
 
-The tab is called **Budgets**. It lists the categories you spend from.
+The tab is called **Envelopes**. Each envelope holds money for one kind of spending: Groceries, Rent, Fuel.
 
-finode uses **envelope budgeting**: you give every rupee in your budget accounts a job (a category), and you spend from the category. When a category is empty you either move money in from another one or you overspend, and the app shows it.
-
-Budgets are **monthly**.
+finode uses **classic envelope budgeting**: you put the money in your budget accounts into envelopes, and you spend from them. An envelope works like a small account of its own: its balance carries on from month to month, and nothing resets on the 1st.
 
 ## The words
 
 | Word | Meaning |
 |---|---|
-| **Budget accounts** | Every account you add: your bank accounts, cash, credit cards and prepaid wallets. There is nothing to switch on. |
-| **Assigned** | How much you gave a category this month. |
-| **Spent** (activity) | What you spent in the category this month, from budget accounts. |
-| **Left** (available) | What you can still spend: last month's leftover (if any) + assigned − spent. |
-| **Ready to assign** | Money in budget accounts that has no job yet. |
+| **Budget accounts** | Your Cash accounts (bank accounts, cash, wallets) and credit cards. Reserve and Loan accounts are outside the budget. |
+| **Envelope** | Money set aside for one kind of spending. Spending from it lowers its balance. |
+| **Fill** | Putting money into an envelope from Unallocated. |
+| **Move** | Moving money from one envelope to another. |
+| **Unallocated** | Money in your budget accounts that is in no envelope yet. |
+| **Short** | An envelope you spent more from than it held. It stays short until you move money in. |
 
-The page opens with one figure: **Ready to assign** (tap the **i** beside it for the sum). Your aim is to bring it to zero: *every ₹ has a job*. *Left to spend* and its bar are on Home, not here.
-
-Tap the **i** beside the figure (on the Budgets page, and on Home's *Left to spend*) to see how it is worked out with your own numbers: for example, money in your accounts, minus what is set aside for card bills, minus what is left in your categories, minus what you assigned to later months.
-
-<img src="img/budget.png" alt="The Budgets page: Ready to assign, and the categories ranked with what is left in each" width="300">
+The page opens with **Unallocated** and a **Fill envelopes** button. Your aim is to bring Unallocated to zero: every ₹ in an envelope.
 
 ## A worked example
 
-You have ₹50,000 in your bank account, and no budget yet.
+You have ₹50,000 in your bank account, and no envelopes filled yet.
 
-1. Ready to assign: **₹50,000**.
-2. You assign Rent ₹20,000, Groceries ₹8,000 and Transport ₹2,000. Ready to assign: **₹20,000**.
-3. You spend ₹3,000 on groceries. Groceries shows **₹5,000 left**; Ready to assign is unchanged.
-4. Next month, the unspent ₹5,000 stays in Groceries (it carries over), and you assign fresh money on top.
-
-## The warnings
-
-- **Amber "Over-assigned by X"** (under the figure): you assigned more than you have. Ready to assign shows ₹0.00. Lower an assignment.
-- **Red "Overspent by X"**: you spent more than there was to spend across *all* categories together. A single overspent category is not a warning; its own row turns red.
-- **Overspending carries a cost**: an overspent category starts next month at zero and the deficit is taken out of Ready to assign from then on. Cover it by moving money from another category.
+1. Unallocated: **₹50,000**.
+2. You fill Rent ₹20,000, Groceries ₹8,000 and Transport ₹2,000. Unallocated: **₹20,000**.
+3. You spend ₹3,000 on groceries. Groceries holds **₹5,000**; Unallocated is unchanged.
+4. Next month, the ₹5,000 is still in Groceries, and your salary lands in Unallocated, ready to fill envelopes again.
 
 ## Using the page
 
-- Tap the month at the top (**October**, with the year when it is not this year) to look at any other month and year, including future ones.
-- The list is ranked, **biggest budget first**. Each row shows what you have spent of what there was to spend ("1,761.00 / 6,000.00") and a bar under it; a category you have spent more on than it had turns red.
-- Every category is one row. Tapping it opens the **category's page** for that month: what is **left**, the bar and what you spent of what there was, **Assigned in** the month (type the amount and **Save**), **Move money** to another category (it brings you back to the page), and the month's transactions. **‹ Budgets** at the top takes you back.
-- Budgets looks at the **whole month**, so an entry dated later this month already counts as spent in its category, while Home's Transactions list, account balances count up to today.
-- **Move money** never changes Ready to assign; it limits you to what the source category has left. Typing a smaller (even negative) amount in a category's *Assigned in* field takes money back to Ready to assign, but never more than the category has left.
-- **Ready to assign is as of today.** Payments dated later this month, and the ones a recurring rule will record, are not in the figures until their day. Open the ⓘ beside Ready to assign: the last line says how many are coming up by the end of the month and what they come to, and opens **Coming up**, one list of entries you dated ahead and what your recurring transactions will record (tap one to open its recurring transaction). An account's own page says what its balance will be after the entries dated ahead.
-- What needs a decision is under the **bell** at the top of every page (a number beside it when something is waiting): recurring transactions that could not be recorded, and credit card bills due within 5 days or overdue. Each item has its fix on the spot. On a month with nothing assigned yet (the link goes as soon as anything is assigned), a quiet **Copy last month's amounts** link sits under the figure.
-- **Copy last month's amounts** assigns each category what it got last month, but only where nothing is assigned yet.
+- **Short** envelopes are listed first, each with **Cover**, which moves the shortfall in from Unallocated.
+- Every other envelope shows what it holds, its last fill or spend, and a bar for what is left of its last fill.
+- Tap an envelope to open its page: its balance, **Fill** and **Move**, and its register, every fill, move and spend with the balance after each, newest first. The **…** menu has Edit, Spending by month and Delete.
+- **Add envelope** is at the bottom of the Envelopes page.
+- Spending you recorded without an envelope waits in **N entries to categorise** at the top of the page. Until you file it, it comes out of Unallocated.
+- **Moving money** never changes Unallocated. Taking more out of an envelope than it holds asks first.
+- Envelopes are counted **as of today**: payments dated later, and the ones a recurring rule will record, are not in them until their day. **Coming up** lists them.
+- What needs a decision is under the **bell** at the top of every page: recurring transactions that could not be recorded, and credit card bills due within 5 days or overdue.
 
-### Credit cards, loans and EMIs
+### Credit cards, loans and investments
 
-- Purchases on a **credit card** count in their category the day you swipe. Paying the card is a transfer and is not "spending" again.
-- A **loan** is not an account. An EMI is an expense: record it from the bank account it leaves, in a category such as *EMI*. A loan paid into your bank is income under *Borrowed*; one the lender pays to the seller (a home or car loan) needs nothing recorded.
+- Purchases on a **credit card** come out of their envelope the day you swipe. Paying the card is a transfer and is not spending again.
+- An **EMI** or a **SIP** is money leaving the budget for a Loan or Reserve account: it comes out of an envelope such as *EMI* or *Investing*. Money coming back from one (a loan paid into your bank, a fund redeemed) lands in Unallocated under an income category such as *Borrowed* or *Redeemed*.
+- Money that moves only between Reserve and Loan accounts (interest added to a loan) is not the budget's business.
 
-## Home vs Budgets
+## Home and Envelopes
 
-Home shows one number, *Left to spend in <month>*, with a thin bar: the total left across your categories. A month picker sits at the top right (any past month; never a future one); a small notch under the bar marks how far through the month today is. Before you have assigned anything it shows what you have spent this month and a link to set up the budget. Under it Home shows, once you have recorded something: a line when a category is overspent, and last your latest transactions. The Plan page is for *deciding*, Home is for *glancing*.
+Home shows one number, **Left in envelopes**, with a thin bar: what the envelopes above zero hold together. Short envelopes are not counted in it; they show under **Watch**. Envelopes is for *deciding*, Home is for *glancing*.
 
 ## If numbers disagree
 
-**Budgets**, the **Categories** page and the overview count an EMI or a SIP the same way: as spending in its category. The Budget leaves out on purpose what no budget account paid (money moving only between you and a person, say).
-
-## Paying into a fund or a loan
-
-Money you put into a mutual fund each month, or an EMI you pay on a loan, is money out like any other spending. Make a category such as *Investing* or *EMI*, plan it, and record each payment as an expense in it from the account it leaves. Ready to assign falls when you plan it and the category shows what you have paid. When a fund pays you back, record it as income under *Redeemed*.
+**Envelopes**, a category's page and the overview count an EMI or a SIP the same way: as spending from its envelope. The budget leaves out on purpose what no budget account paid (money moving only between you and a person, say). Spending from before your first fill is shown, but it comes out of no envelope.

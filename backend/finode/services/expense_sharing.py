@@ -1,6 +1,6 @@
 """Expenses shared with contacts.
 
-An expense is planned as a draft (who shares it, how, and who paid what) and confirmed into one ordinary ledger entry:
+An expense (who shares it, how, and who paid what) is saved and recorded as one ordinary ledger entry:
 
 - your own share is spent (a debit to Expenses under the expense's category), so only that counts against your budget;
 - what you paid leaves the accounts you name (credits);
@@ -8,8 +8,9 @@ An expense is planned as a draft (who shares it, how, and who paid what) and con
   for the difference), one who paid more is owed (credit Liabilities:Contacts:X:Inside). A contact's payment never touches your accounts.
 
 Every difference becomes an obligation of that one contact; nobody owes a third contact. The entry balances because the
-shares and the payments both add up to the total, which confirming insists on (a bill that is not fully paid for stays
-a draft)."""
+shares and the payments both add up to the total, which recording insists on. Drafts (saved, not yet recorded) were
+only reachable through the old `/api/shared-expenses` routes, removed 2026-12-19; an older one may still be in the
+books, and `cancel` removes it."""
 
 import builtins
 from dataclasses import dataclass
@@ -26,10 +27,8 @@ from ..schemas.shared_expense import (
     ExpensePreview,
     LineRead,
     OwedRead,
-    ParticipantIn,
     SharedExpenseCreate,
     SharedExpenseRead,
-    SharedExpenseUpdate,
     ShareRead,
 )
 from ..schemas.transaction import PostingCreate, TransactionCreate, TransactionUpdate
@@ -39,7 +38,6 @@ from .contact_errors import (
     InvalidExpenseAllocationError,
     InvalidExpenseContributionError,
     ReversalBlockedError,
-    SharedExpenseAlreadyConfirmedError,
     SharedExpenseNotFoundError,
 )
 from .netting import NettingService
@@ -95,8 +93,8 @@ class ExpenseSharingService:
         return next(p for p in plan.people if p.contact_id is None)
 
     def _plan(self, data: SharedExpenseCreate) -> _Plan:
-        """Check a request and work the shares out. Raises what is wrong; funding is not checked here (a draft may be
-        part-paid)."""
+        """Check a request and work the shares out. Raises what is wrong; funding is not checked here (recording
+        checks it)."""
         places = self.transactions.currency().decimals
         if decimal_places(data.total_amount) > places:
             raise InvalidExpenseAllocationError(f"amounts can have at most {places} decimal places!")
@@ -236,7 +234,7 @@ class ExpenseSharingService:
         """What the expense would do, saving nothing."""
         return self._describe(self._plan(data))
 
-    # ---- storing a draft ---------------------------------------------------------------------------
+    # ---- storing the plan ---------------------------------------------------------------------------
 
     def _store(self, expense: SharedExpense, plan: _Plan) -> None:
         self.er.clear_children(expense.id)
@@ -271,30 +269,6 @@ class ExpenseSharingService:
                 )
             )
         self.db.flush()
-
-    def _data_of(self, expense: SharedExpense) -> SharedExpenseCreate:
-        """The request that would make this expense again (from its stored shares and payments)."""
-        shares = self.er.shares(expense.id)
-        paid = self.er.contributions(expense.id)
-        return SharedExpenseCreate(
-            description=expense.description,
-            total_amount=expense.total_amount,
-            date=expense.date,
-            category_id=expense.category_id,
-            split_method=expense.split_method,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
-            participants=[
-                ParticipantIn(
-                    is_self=s.is_self,
-                    contact_id=s.contact_id,
-                    value=s.share_value if expense.split_method != "equal" else None,
-                )
-                for s in shares
-            ],
-            contributions=[{"contact_id": c.contact_id, "amount": c.amount} for c in paid if not c.is_self],  # pyrefly: ignore[bad-argument-type]
-            payments=[{"account_id": c.account_id, "amount": c.amount} for c in paid if c.is_self],  # pyrefly: ignore[bad-argument-type]
-        )
-
-    # ---- reading -----------------------------------------------------------------------------------
 
     def _get(self, expense_id: UUID, lock: bool = False) -> SharedExpense:
         expense = self.er.read(expense_id, lock=lock)
@@ -350,34 +324,24 @@ class ExpenseSharingService:
             payments,  # pyrefly: ignore[bad-argument-type]  # own payments always name an account
         )
 
-    def read(self, expense_id: UUID) -> SharedExpenseRead:
-        return self._read(self._get(expense_id))
-
     def of_entry(self, transaction_id: UUID) -> SharedExpenseRead | None:
         """The shared expense a ledger entry was made by, if one was."""
         found = self.er.by_transaction(transaction_id)
         return self._read(found) if found is not None else None
-
-    def list(self, status: str | None = None) -> builtins.list[SharedExpenseRead]:
-        expenses = self.er.list(status)
-        ids = [e.id for e in expenses]
-        shares, paid = self.er.shares_for(ids), self.er.contributions_for(ids)
-        return [self._read(e, shares[e.id], paid[e.id]) for e in expenses]
 
     # ---- writing -----------------------------------------------------------------------------------
 
     def create(
         self,
         data: SharedExpenseCreate,
-        confirm: bool = False,
         key: str | None = None,
         comment: str | None = None,
         tags: builtins.list[str] | None = None,
         related_id: UUID | None = None,
     ) -> SharedExpenseRead:
-        """Save a draft; with `confirm` also record it, all in one commit. `comment`, `tags` and `related_id` belong to
-        the entry (only when confirming now: a draft keeps none)."""
-        if confirm and key and (found := self.ob.request(key)) is not None:
+        """Save a shared expense and record it: the ledger entry, what each contact owes or is owed, and their activity,
+        all in one commit. `comment`, `tags` and `related_id` belong to the entry."""
+        if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, data)
         plan = self._plan(data)
         try:
@@ -392,8 +356,7 @@ class ExpenseSharingService:
                 )
             )
             self._store(expense, plan)
-            if confirm:
-                self._confirm(expense, key, comment, tags=tags, related_id=related_id)
+            self._confirm(expense, key, comment, tags=tags, related_id=related_id)
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -408,26 +371,6 @@ class ExpenseSharingService:
         if (read.description, read.total_amount, read.date) != (data.description, data.total_amount, data.date):
             raise DuplicateRequestError("this idempotency key was already used for a different request!")
         return read
-
-    def update(self, expense_id: UUID, data: SharedExpenseUpdate) -> SharedExpenseRead:
-        expense = self._get(expense_id, lock=True)
-        if expense.status == "confirmed":
-            raise SharedExpenseAlreadyConfirmedError(
-                "a confirmed shared expense can't be edited: cancel it and enter it again!"
-            )
-        current = self._data_of(expense).model_dump()
-        current.update(data.model_dump(exclude_unset=True))
-        plan = self._plan(SharedExpenseCreate.model_validate(current))
-        try:
-            expense.description, expense.date, expense.total_amount = plan.description, plan.date, plan.total  # pyrefly: ignore[bad-assignment]
-            expense.category_id, expense.split_method = plan.category_id, plan.method
-            self.db.add(expense)
-            self._store(expense, plan)
-            self.db.commit()
-        except Exception:
-            self.db.rollback()
-            raise
-        return self._read(expense)
 
     def _confirm(
         self,
@@ -545,24 +488,6 @@ class ExpenseSharingService:
             )
             self._store(expense, plan)
             self._confirm(expense, None, comment, onto=transaction_id, tags=tags, related_id=related_id)
-            self.db.commit()
-        except Exception:
-            self.db.rollback()
-            raise
-        return self._read(expense)
-
-    def confirm(self, expense_id: UUID, key: str | None = None) -> SharedExpenseRead:
-        """Record a draft: the ledger entry, what each contact owes or is owed, and their activity."""
-        if key and (found := self.ob.request(key)) is not None:
-            replayed = self.er.by_transaction(found.transaction_id)
-            if replayed is not None and replayed.id == expense_id:
-                return self._read(replayed)
-            raise DuplicateRequestError("this idempotency key was already used for a different request!")
-        expense = self._get(expense_id, lock=True)
-        if expense.status == "confirmed":
-            raise SharedExpenseAlreadyConfirmedError("this shared expense is already confirmed!")
-        try:
-            self._confirm(expense, key)
             self.db.commit()
         except Exception:
             self.db.rollback()

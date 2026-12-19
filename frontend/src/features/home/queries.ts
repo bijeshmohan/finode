@@ -10,7 +10,7 @@ import { VIEWS } from "../../api/views";
 export type HomeView = components["schemas"]["HomeView"];
 
 /** Home starts with this many entries, and each "Show more" brings this many more (a day is never cut). */
-export const HOME_FIRST = 8;
+const HOME_FIRST = 8;
 export const HOME_MORE = 10;
 
 export function useHome(month: string | undefined) {

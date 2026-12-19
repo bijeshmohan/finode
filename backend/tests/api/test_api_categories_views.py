@@ -8,7 +8,7 @@ import pytest
 from tests.books import fill, leg
 from tests.budget.test_budget import account
 from tests.guards.test_isolation import B_USER, signed_in_as
-from tests.svc import services
+from tests.svc import uncategorised
 
 THIS_MONTH = date.today().replace(day=1)
 LAST_MONTH = (THIS_MONTH - timedelta(days=1)).replace(day=1)
@@ -66,8 +66,8 @@ def test_categories_are_listed_by_name_with_their_note_and_no_figures(client, bo
 
 
 def test_the_built_in_uncategorised_says_so(client, books, session):
-    uncategorised = services(session).categories.uncategorised("spending")
-    [row] = [r for r in view(client)["rows"] if r["id"] == str(uncategorised.id)]
+    built_in = uncategorised(session, "spending")
+    [row] = [r for r in view(client)["rows"] if r["id"] == str(built_in.id)]
     assert row["built_in"] is True, "it cannot be deleted: the sheet offers no Delete"
 
 
@@ -86,7 +86,6 @@ def test_a_spending_categorys_page_carries_its_budget_for_the_month(client, book
         "assigned": "1000.00",
         "activity": "300.00",
         "available": "700.00",
-        "overspent_last_month": "0.00",
         "of": "1000.00",
         "percent": 30,
         "over": False,
@@ -160,8 +159,8 @@ def test_the_category_form_starts_on_the_icon(client, books, session):
     assert form(client)["icon"] is None, "a new category has no icon until one is chosen"
     food = form(client, category_id=books["food"]["id"])
     assert food["icon"] == "tag" and food["icon_fixed"] is False
-    uncategorised = services(session).categories.uncategorised("spending")
-    fixed = form(client, category_id=str(uncategorised.id))
+    built_in = uncategorised(session, "spending")
+    fixed = form(client, category_id=str(built_in.id))
     assert fixed["icon"] == "circle-dashed" and fixed["icon_fixed"] is True
 
 

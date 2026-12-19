@@ -23,7 +23,7 @@ import { MoveSheet, type Pot } from "./MoveSheet";
 import { type EnvelopeRow, type EnvelopesView, useEnvelopes } from "./queries";
 
 /** "Filled ₹5,000 · 1 Dec" / "Spent ₹412 · today": an envelope's last fill or spend. */
-export function useLastLine(): (row: EnvelopeRow) => string {
+function useLastLine(): (row: EnvelopeRow) => string {
   const grouping = useGrouping();
   const code = useCurrency();
   const today = useToday();
@@ -79,7 +79,7 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
   );
 }
 
-export function potsOf(view: Pick<EnvelopesView, "unallocated" | "short" | "rows">): Pot[] {
+function potsOf(view: Pick<EnvelopesView, "unallocated" | "short" | "rows">): Pot[] {
   return [
     { id: null, name: "Unallocated", balance: view.unallocated },
     ...[...view.short, ...view.rows].map((r) => ({ id: r.category_id, name: r.name, balance: r.balance })),

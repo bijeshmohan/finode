@@ -69,57 +69,6 @@
   background: var(--accent);
   border-color: var(--accent);
 }
-.inside {
-  font-size: var(--text-body);
-  font-weight: 400;
-  color: var(--text);
-}
-.form label.check {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: var(--tap);
-  padding: var(--space-0-5) 0;
-  color: var(--text);
-  font-size: var(--text-body);
-  font-weight: 400;
-  cursor: pointer;
-}
-.check > span {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-.check input[type="checkbox"] {
-  flex: none;
-  width: 2.75rem;
-  height: 1.6rem;
-  margin: 0;
-  border: 0;
-  border-radius: 999px;
-  appearance: none;
-  background: var(--field-border) radial-gradient(circle closest-side, var(--surface) 96%, transparent) no-repeat 0.2rem
-    center / 1.2rem 1.2rem;
-  transition:
-    background-color 0.15s ease,
-    background-position 0.15s ease;
-}
-.check input[type="checkbox"]:checked {
-  background-color: var(--accent);
-  background-image: radial-gradient(circle closest-side, var(--on-accent) 96%, transparent);
-  background-position: calc(100% - 0.2rem) center;
-}
-.check input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .check input[type="checkbox"] {
-    transition: none;
-  }
-}
 .billDays {
   display: grid;
   grid-template-columns: 1fr 1fr;

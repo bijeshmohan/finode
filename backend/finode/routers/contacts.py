@@ -221,7 +221,7 @@ def record_opening_balance(
 ):
     """What the contact already owed you (`receivable`) or you owed them (`payable`) before you started with finode. It
     is recorded against the Opening Balances account, so none of your bank accounts move; the person's accounts are
-    inside the budget, so it changes Ready to assign as any opening balance does. It can be settled like any other
+    inside the budget, so it changes Unallocated as any opening balance does. It can be settled like any other
     amount. Undo it with `DELETE /transfers/{transaction_id}`."""
     try:
         return transfers.opening_balance(contact_id, data, idempotency_key)

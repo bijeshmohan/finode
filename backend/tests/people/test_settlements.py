@@ -3,6 +3,8 @@
 import pytest
 
 from tests.books import category, fill, post_account
+from tests.people.sharing import sharing
+from tests.svc import balanced, month, unallocated
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -61,8 +63,7 @@ def test_a_full_repayment_clears_the_debt(client, bank, alice):
     assert balance(client, bank["id"]) == 10000 and balance(client, alice["receivable_account_id"]) == 0
     assert owed(client, alice) == [("loan", 0.0, "settled")]
     assert owed(client, alice, open_only=True) == []
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
-    assert client.get(f"/api/settlements/{body['id']}").json()["id"] == body["id"]
+    assert balanced(client)
     assert [s["id"] for s in client.get(f"/api/contacts/{alice['id']}/settlements").json()] == [body["id"]]
 
 
@@ -224,9 +225,9 @@ def test_reversing_a_settlement_makes_it_owed_again(client, bank, alice, three):
     assert client.delete(f"/api/settlements/{made['id']}").status_code == 204
     assert [o[1] for o in owed(client, alice)] == [500.0, 1000.0, 2000.0]
     assert balance(client, bank["id"]) == 6500
-    assert client.get(f"/api/settlements/{made['id']}").status_code == 404
+    assert client.get(f"/api/contacts/{alice['id']}/settlements").json() == []
     assert client.delete(f"/api/settlements/{made['id']}").status_code == 404
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_a_loan_cannot_be_reversed_while_something_is_settled_against_it(client, bank, alice):
@@ -283,16 +284,14 @@ def test_unknown_archived_and_foreign_things(client, bank, alice, root_accounts)
     client.post(f"/api/contacts/{bob['id']}/archive")
     gone = settle(client, bob, bank, "5", excess_as="gift")
     assert gone.status_code == 400 and "archived" in gone.json()["detail"]
-    assert client.get(f"/api/settlements/{MISSING}").status_code == 404
+    assert client.delete(f"/api/settlements/{MISSING}").status_code == 404
 
 
 def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(client, bank, alice):
     food = category(client, "Dining")
     fill(client, food["id"], "1000")
-    made = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    made = sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "600",
             "category_id": food["id"],
@@ -301,12 +300,12 @@ def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(cl
         },
     )
     assert made.status_code == 201, made.text
-    line = lambda: next(l for l in client.get("/api/budget/").json()["lines"] if l["name"] == "Dining")
+    line = lambda: next(l for l in month(client)["lines"] if l["name"] == "Dining")
     assert float(line()["activity"]) == 300, "what you owe Alice is inside the budget: your share counts on the day"
-    ready = float(client.get("/api/budget/").json()["ready_to_assign"])
+    ready = float(unallocated(client))
     paid = settle(client, alice, bank, "300", direction="sent")
     assert float(line()["activity"]) == 300, "paying back is a transfer: nothing counted twice"
-    assert float(client.get("/api/budget/").json()["ready_to_assign"]) == ready
+    assert float(unallocated(client)) == ready
     assert balance(client, bank["id"]) == 9700
     entry = client.get(f"/api/transactions/{paid.json()['id']}").json()
     assert all(p["category_id"] is None for p in entry["postings"]), "no category on settling up"
@@ -314,10 +313,8 @@ def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(cl
 
 def test_paying_back_a_share_the_budget_already_saw_is_not_counted_twice(client, bank, alice):
     food = category(client, "Dining")
-    made = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
+    made = sharing(client).record(
+        {
             "description": "Dinner",
             "total_amount": "600",
             "category_id": food["id"],
@@ -328,9 +325,7 @@ def test_paying_back_a_share_the_budget_already_saw_is_not_counted_twice(client,
     )
     assert made.status_code == 201, made.text
     assert balance(client, alice["receivable_account_id"]) == 100, "you paid 400 for a 300 share"
-    activity = lambda: float(
-        next(l for l in client.get("/api/budget/").json()["lines"] if l["name"] == "Dining")["activity"]
-    )
+    activity = lambda: float(next(l for l in month(client)["lines"] if l["name"] == "Dining")["activity"])
     assert activity() == 300
     settle(client, alice, bank, "100")
     assert activity() == 300

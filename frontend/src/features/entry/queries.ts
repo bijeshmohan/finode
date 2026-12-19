@@ -36,7 +36,6 @@ export function useSaveEntry(transactionId: string | undefined) {
 }
 
 export type SharePreviewAsk = components["schemas"]["SharePreviewAsk"];
-export type SharePreview = components["schemas"]["SharePreview"];
 
 /** What the Split would do, as typed so far: asked 400 ms after the last change, and not at all without an amount. */
 export function useSharePreview(ask: SharePreviewAsk | null) {

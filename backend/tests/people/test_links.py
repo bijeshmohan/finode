@@ -14,6 +14,7 @@ from finode.config import settings
 from finode.main import app
 from finode.models.contact_link import ContactInvite, ContactLink
 from tests.conftest import TEST_USER_ID
+from tests.svc import report
 
 BEA = UUID("00000000-0000-4000-8000-0000000000be")
 CAL = UUID("00000000-0000-4000-8000-0000000000ca")
@@ -65,7 +66,7 @@ def state(client, contact):
 
 
 def books(client):
-    return client.get("/api/reports/trial-balance").json()
+    return report(client, "trial-balance")
 
 
 def test_an_invite_accepted_links_the_two_contacts(client, ann, bea):

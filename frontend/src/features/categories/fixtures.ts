@@ -38,7 +38,6 @@ export function category(over: Partial<CategoryView> = {}): CategoryView {
       assigned: "500.00",
       activity: "350.00",
       available: "150.00",
-      overspent_last_month: "0.00",
       of: "500.00",
       percent: 70,
       over: false,

@@ -534,48 +534,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/budget/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Budget
-         * @description A month (this month by default) seen through the envelopes: what was put into each that month, spent from it
-         *     and is in it at the month's end, and what is in no envelope (Ready to assign). Nothing resets on the 1st.
-         */
-        get: operations["get_budget_api_budget__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/budget/coming-up": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Coming Up
-         * @description What is coming up after today, to the end of this month (or to `through`, at most a year ahead): entries dated
-         *     ahead and what recurring rules will record, those that touch an account of the budget, soonest first.
-         */
-        get: operations["coming_up_api_budget_coming_up_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/categories/": {
         parameters: {
             query?: never;
@@ -947,7 +905,7 @@ export interface paths {
          * Record Opening Balance
          * @description What the contact already owed you (`receivable`) or you owed them (`payable`) before you started with finode. It
          *     is recorded against the Opening Balances account, so none of your bank accounts move; the person's accounts are
-         *     inside the budget, so it changes Ready to assign as any opening balance does. It can be settled like any other
+         *     inside the budget, so it changes Unallocated as any opening balance does. It can be settled like any other
          *     amount. Undo it with `DELETE /transfers/{transaction_id}`.
          */
         post: operations["record_opening_balance_api_contacts__contact_id__opening_balance_post"];
@@ -1217,26 +1175,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/envelopes/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Envelopes
-         * @description Every envelope with what is in it (short ones first), and Unallocated: counted to today, or to `as_of`.
-         */
-        get: operations["list_envelopes_api_envelopes__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/envelopes/fill": {
         parameters: {
             query?: never;
@@ -1264,11 +1202,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Moves
-         * @description Every fill and move, oldest first.
-         */
-        get: operations["list_moves_api_envelopes_moves_get"];
+        get?: never;
         put?: never;
         /**
          * Create Move
@@ -1276,50 +1210,6 @@ export interface paths {
          *     Unallocated (no `to_category_id`). Taking out more than an envelope holds needs `allow_short`.
          */
         post: operations["create_move_api_envelopes_moves_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/envelopes/moves/{move_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Move
-         * @description Delete a fill or move for good: the money goes back where it came from.
-         */
-        delete: operations["delete_move_api_envelopes_moves__move_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Move
-         * @description Change a fill's or move's day, amount or note.
-         */
-        patch: operations["update_move_api_envelopes_moves__move_id__patch"];
-        trace?: never;
-    };
-    "/api/envelopes/{category_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Envelope
-         * @description One envelope and its register, newest first, with what was in it after each line.
-         */
-        get: operations["get_envelope_api_envelopes__category_id__get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1721,89 +1611,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/reports/breakdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Breakdown
-         * @description Where the money went (or came from) in a period by category: what it was for, as the Budget counts it (paying
-         *     into a loan is spending in its category).
-         */
-        get: operations["get_breakdown_api_reports_breakdown_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/reports/net-worth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Net Worth
-         * @description Net worth on a day (today by default): everything owned less everything owed, inside the budget or not, at what
-         *     was paid (no market value). `lines` is the sum behind it: Cash, Reserve and what people owe you, then Credit,
-         *     Loan and what you owe people (`owed`, taken off).
-         */
-        get: operations["get_net_worth_api_reports_net_worth_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/reports/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Summary
-         * @description Cash on hand now, plus income and expenses for a period (the current month so far by default).
-         */
-        get: operations["get_summary_api_reports_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/reports/trial-balance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Trial Balance
-         * @description Every account's debits and credits, plus a check that the books are sound.
-         */
-        get: operations["get_trial_balance_api_reports_trial_balance_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/restore": {
         parameters: {
             query?: never;
@@ -1831,8 +1638,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Settlement */
-        get: operations["get_settlement_api_settlements__transaction_id__get"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -1841,203 +1647,6 @@ export interface paths {
          *     settled in turn.
          */
         delete: operations["reverse_settlement_api_settlements__transaction_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-expenses/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Shared Expenses
-         * @description Your shared expenses, newest first.
-         */
-        get: operations["list_shared_expenses_api_shared_expenses__get"];
-        put?: never;
-        /**
-         * Create Shared Expense
-         * @description Save an expense split with contacts as a draft, or with `confirm=true` record it at once. The shares are worked
-         *     out by `split_method` (`equal`, `exact` amounts, `percentage`, `shares` weights); `payments` are what you paid from
-         *     your accounts and `contributions` what contacts paid. Only a bill fully paid for can be confirmed.
-         */
-        post: operations["create_shared_expense_api_shared_expenses__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-expenses/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview Shared Expense
-         * @description What an expense would do (each person's share, who owes whom, the ledger lines, and how much of the bill is
-         *     still unpaid for) with nothing saved. The same checks as saving, except that a bill not yet fully paid for is fine.
-         */
-        post: operations["preview_shared_expense_api_shared_expenses_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-expenses/{expense_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Shared Expense */
-        get: operations["get_shared_expense_api_shared_expenses__expense_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Shared Expense
-         * @description Change a draft (only what is sent changes; a list is replaced whole). A confirmed expense is cancelled and
-         *     entered again instead (409).
-         */
-        patch: operations["update_shared_expense_api_shared_expenses__expense_id__patch"];
-        trace?: never;
-    };
-    "/api/shared-expenses/{expense_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel Shared Expense
-         * @description Remove a draft, or reverse a confirmed expense for good: its entry and what it left owed go too. Refused (409)
-         *     once anything was settled against it.
-         */
-        post: operations["cancel_shared_expense_api_shared_expenses__expense_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-expenses/{expense_id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm Shared Expense
-         * @description Record the expense: one ledger entry (your share spent, your payments out) and what each contact owes or is owed.
-         *     Confirming twice is a 409; send an `Idempotency-Key` so a retry returns the first result.
-         */
-        post: operations["confirm_shared_expense_api_shared_expenses__expense_id__confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-incomes/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Shared Income
-         * @description Record money that came in, part of it not yours. `theirs` are the parts that belong to contacts (you owe them),
-         *     `received_by` money a contact received for you (they owe you), `deposits` what landed in your accounts. Your own part
-         *     is the total less `theirs`; deposits and `received_by` must add up to the total.
-         */
-        post: operations["create_shared_income_api_shared_incomes__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-incomes/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview Shared Income
-         * @description What income shared with people would do (your own part, what you hold for others, who received it for you) with
-         *     nothing saved. The same checks as saving.
-         */
-        post: operations["preview_shared_income_api_shared_incomes_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-incomes/{transaction_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Shared Income */
-        get: operations["get_shared_income_api_shared_incomes__transaction_id__get"];
-        /**
-         * Replace Shared Income
-         * @description Record it again with new parts: the entry keeps its id. Refused (409) once anything was paid back against it. An
-         *     ordinary income entry can be turned into shared income the same way.
-         */
-        put: operations["replace_shared_income_api_shared_incomes__transaction_id__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared-incomes/{transaction_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel Shared Income
-         * @description Reverse shared income for good: its entry and what it left owed go too. Refused (409) once anything was settled
-         *     against it.
-         */
-        post: operations["cancel_shared_income_api_shared_incomes__transaction_id__cancel_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2105,26 +1714,6 @@ export interface paths {
          * @description Rename a tag; when the new name is another of your tags the two become one (a merge).
          */
         patch: operations["rename_tag_api_tags__name__patch"];
-        trace?: never;
-    };
-    "/api/todo/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Todo
-         * @description What needs a decision now: payments no category took, accounts left out of the budget, failing recurring rules.
-         */
-        get: operations["get_todo_api_todo__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/transactions/": {
@@ -3439,114 +3028,6 @@ export interface components {
             /** File */
             file?: string | null;
         };
-        /** BreakdownLine */
-        BreakdownLine: {
-            /** Account */
-            account: string;
-            /** Amount */
-            amount: string;
-        };
-        /** BreakdownRead */
-        BreakdownRead: {
-            /** Currency */
-            currency: string;
-            /** Lines */
-            lines: components["schemas"]["BreakdownLine"][];
-            /**
-             * Period End
-             * Format: date
-             */
-            period_end: string;
-            /**
-             * Period Start
-             * Format: date
-             */
-            period_start: string;
-            /** Root */
-            root: string;
-            /** Total */
-            total: string;
-        };
-        /**
-         * BudgetCard
-         * @description A credit card (or other liability that is part of the budget): what is set aside to pay it.
-         */
-        BudgetCard: {
-            /**
-             * Account Id
-             * Format: uuid
-             */
-            account_id: string;
-            /** Charged */
-            charged: string;
-            /** Owed */
-            owed: string;
-            /** Paid */
-            paid: string;
-            /** Path */
-            path: string;
-        };
-        /** BudgetLine */
-        BudgetLine: {
-            /** Activity */
-            activity: string;
-            /** Assigned */
-            assigned: string;
-            /** Available */
-            available: string;
-            /**
-             * Category Id
-             * Format: uuid
-             */
-            category_id: string;
-            /** Icon */
-            icon: string;
-            /** Name */
-            name: string;
-            /** Overspent Last Month */
-            overspent_last_month: string;
-            /** Tint */
-            tint?: string | null;
-        };
-        /** BudgetRead */
-        BudgetRead: {
-            /** Activity */
-            activity: string;
-            /** Assigned */
-            assigned: string;
-            /** Assigned To Later Months */
-            assigned_to_later_months: string;
-            /** Available */
-            available: string;
-            /** Budget Accounts */
-            budget_accounts: string[];
-            /**
-             * Cards
-             * @default []
-             */
-            cards: components["schemas"]["BudgetCard"][];
-            /** Cash */
-            cash: string;
-            /** Copyable */
-            copyable: string;
-            /** Currency */
-            currency: string;
-            /** Lines */
-            lines: components["schemas"]["BudgetLine"][];
-            /** Money In Accounts */
-            money_in_accounts: string;
-            /**
-             * Month
-             * Format: date
-             */
-            month: string;
-            /** Overspent Last Month */
-            overspent_last_month: string;
-            /** Ready To Assign */
-            ready_to_assign: string;
-            /** Reserved For Cards */
-            reserved_for_cards: string;
-        };
         /**
          * CardBill
          * @description A card's (or loan's) bill, worked out from its postings and its statement and due days. Nothing is stored.
@@ -3669,8 +3150,6 @@ export interface components {
             of: string | null;
             /** Over */
             over: boolean;
-            /** Overspent Last Month */
-            overspent_last_month: string;
             /** Percent */
             percent: number;
         };
@@ -3925,64 +3404,6 @@ export interface components {
             /** Transaction Id */
             transaction_id: string | null;
         };
-        /** ComingUpItem */
-        ComingUpItem: {
-            /** Amount */
-            amount: string;
-            /** Credits */
-            credits: components["schemas"]["ComingUpLine"][];
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Debits */
-            debits: components["schemas"]["ComingUpLine"][];
-            /**
-             * Income
-             * @default false
-             */
-            income: boolean;
-            /** Payee */
-            payee?: string | null;
-            /** Recurring Id */
-            recurring_id?: string | null;
-            /** Transaction Id */
-            transaction_id?: string | null;
-        };
-        /**
-         * ComingUpLine
-         * @description One side of an entry or occurrence: an account, and the category when the account is Expenses or Income.
-         */
-        ComingUpLine: {
-            /**
-             * Account Id
-             * Format: uuid
-             */
-            account_id: string;
-            /** Amount */
-            amount: string;
-            /** Category Id */
-            category_id?: string | null;
-        };
-        /**
-         * ComingUpRead
-         * @description Everything after today, up to `through`, that touches an account of the budget. `total` is what the entries
-         *     come to, left out when money coming in and going out are mixed.
-         */
-        ComingUpRead: {
-            /** Count */
-            count: number;
-            /** Items */
-            items: components["schemas"]["ComingUpItem"][];
-            /**
-             * Through
-             * Format: date
-             */
-            through: string;
-            /** Total */
-            total?: string | null;
-        };
         /** ComingUpView */
         ComingUpView: {
             /** Count */
@@ -4181,19 +3602,6 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
-        /**
-         * ContributionIn
-         * @description What a contact paid towards the bill (your own payments go in `payments`).
-         */
-        ContributionIn: {
-            /** Amount */
-            amount: number | string;
-            /**
-             * Contact Id
-             * Format: uuid
-             */
-            contact_id: string;
-        };
         /** ContributionRead */
         ContributionRead: {
             /** Account Id */
@@ -4374,14 +3782,6 @@ export interface components {
              */
             transaction_id: string;
         };
-        /** EnvelopeDetailRead */
-        EnvelopeDetailRead: {
-            /** Currency */
-            currency: string;
-            envelope: components["schemas"]["EnvelopeRead"];
-            /** Lines */
-            lines: components["schemas"]["EnvelopeLine"][];
-        };
         /**
          * EnvelopeFillMany
          * @description Fill several envelopes at once from Unallocated (the Fill envelopes sheet): one move per envelope.
@@ -4393,24 +3793,6 @@ export interface components {
             fills: {
                 [key: string]: number | string;
             };
-        };
-        /**
-         * EnvelopeLast
-         * @description The last thing that happened in an envelope, for its row: a fill or a spend, and when.
-         */
-        EnvelopeLast: {
-            /** Amount */
-            amount: string;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "fill" | "spend";
         };
         /**
          * EnvelopeLine
@@ -4486,49 +3868,6 @@ export interface components {
             /** To Category Id */
             to_category_id: string | null;
         };
-        /** EnvelopeMoveUpdate */
-        EnvelopeMoveUpdate: {
-            /**
-             * Allow Short
-             * @default false
-             */
-            allow_short: boolean;
-            /** Amount */
-            amount?: number | string | null;
-            /** Date */
-            date?: string | null;
-            /** Note */
-            note?: string | null;
-        };
-        /**
-         * EnvelopeRead
-         * @description An envelope: a spending category seen as an account outside the ledger.
-         */
-        EnvelopeRead: {
-            /** Balance */
-            balance: string;
-            /**
-             * Category Id
-             * Format: uuid
-             */
-            category_id: string;
-            /**
-             * Closed
-             * @default false
-             */
-            closed: boolean;
-            /** Icon */
-            icon: string;
-            last?: components["schemas"]["EnvelopeLast"] | null;
-            /** Last Fill */
-            last_fill?: string | null;
-            /** Name */
-            name: string;
-            /** Short */
-            short: boolean;
-            /** Tint */
-            tint?: string | null;
-        };
         /**
          * EnvelopeRowRead
          * @description One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second
@@ -4577,28 +3916,6 @@ export interface components {
             others: components["schemas"]["EnvelopeRowRead"][];
             /** Spent This Month */
             spent_this_month: string;
-        };
-        /** EnvelopesRead */
-        EnvelopesRead: {
-            /**
-             * As Of
-             * Format: date
-             */
-            as_of: string;
-            /** Cash */
-            cash: string;
-            /** Currency */
-            currency: string;
-            /** Envelopes */
-            envelopes: components["schemas"]["EnvelopeRead"][];
-            /** In Envelopes */
-            in_envelopes: string;
-            /** Short Total */
-            short_total: string;
-            /** Started */
-            started?: string | null;
-            /** Unallocated */
-            unallocated: string;
         };
         /**
          * EnvelopesView
@@ -4936,20 +4253,7 @@ export interface components {
          * IncomeDepositIn
          * @description What landed in one of your accounts.
          */
-        "IncomeDepositIn-Input": {
-            /**
-             * Account Id
-             * Format: uuid
-             */
-            account_id: string;
-            /** Amount */
-            amount: number | string;
-        };
-        /**
-         * IncomeDepositIn
-         * @description What landed in one of your accounts.
-         */
-        "IncomeDepositIn-Output": {
+        IncomeDepositIn: {
             /**
              * Account Id
              * Format: uuid
@@ -4988,19 +4292,6 @@ export interface components {
             /** Theirs */
             theirs?: string | null;
         };
-        /**
-         * IncomePartIn
-         * @description An amount that belongs to a contact (or, in `received_by`, that a contact received for you).
-         */
-        IncomePartIn: {
-            /** Amount */
-            amount: number | string;
-            /**
-             * Contact Id
-             * Format: uuid
-             */
-            contact_id: string;
-        };
         /** IncomePartRead */
         IncomePartRead: {
             /** Amount */
@@ -5023,7 +4314,7 @@ export interface components {
              */
             date: string;
             /** Deposits */
-            deposits: components["schemas"]["IncomeDepositIn-Output"][];
+            deposits: components["schemas"]["IncomeDepositIn"][];
             /** Description */
             description: string;
             /** Received By */
@@ -5236,27 +4527,6 @@ export interface components {
             /** Owed */
             owed: boolean;
         };
-        /**
-         * NetWorthRead
-         * @description Everything owned less everything owed, inside the budget or not, at what was paid (no market value).
-         */
-        NetWorthRead: {
-            /**
-             * As Of
-             * Format: date
-             */
-            as_of: string;
-            /** Assets */
-            assets: string;
-            /** Currency */
-            currency: string;
-            /** Liabilities */
-            liabilities: string;
-            /** Lines */
-            lines: components["schemas"]["NetWorthLine"][];
-            /** Net Worth */
-            net_worth: string;
-        };
         /** ObligationRead */
         ObligationRead: {
             /**
@@ -5341,7 +4611,7 @@ export interface components {
         /**
          * OpeningBalanceCreate
          * @description What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
-         *     own accounts move; the person's accounts are inside the budget, so it counts in Ready to assign.
+         *     own accounts move; the person's accounts are inside the budget, so it counts in Unallocated.
          */
         OpeningBalanceCreate: {
             /** Amount */
@@ -5444,22 +4714,6 @@ export interface components {
             versus_last: string;
         };
         /**
-         * ParticipantIn
-         * @description Who shares the expense: you (`is_self`) or a contact. `value` is what the split method needs: nothing for an
-         *     equal split, the weight for `shares`, the percentage for `percentage` or the amount for `exact`.
-         */
-        ParticipantIn: {
-            /** Contact Id */
-            contact_id?: string | null;
-            /**
-             * Is Self
-             * @default false
-             */
-            is_self: boolean;
-            /** Value */
-            value?: number | string | null;
-        };
-        /**
          * PayeeDefaultRead
          * @description How a payee is usually booked: the accounts of the newest simple entry, and the other routes seen.
          */
@@ -5503,19 +4757,6 @@ export interface components {
             names?: string[];
             /** People */
             people?: components["schemas"]["PersonChip"][];
-        };
-        /**
-         * PaymentIn
-         * @description What you paid, from which of your accounts.
-         */
-        PaymentIn: {
-            /**
-             * Account Id
-             * Format: uuid
-             */
-            account_id: string;
-            /** Amount */
-            amount: number | string;
         };
         /** PeopleView */
         PeopleView: {
@@ -6584,152 +5825,6 @@ export interface components {
             /** Total */
             total: number | string;
         };
-        /** SharedExpenseCreate */
-        SharedExpenseCreate: {
-            /** Category Id */
-            category_id?: string | null;
-            /** Contributions */
-            contributions?: components["schemas"]["ContributionIn"][];
-            /**
-             * Date
-             * Format: date
-             */
-            date?: string;
-            /** Description */
-            description: string;
-            /** Participants */
-            participants: components["schemas"]["ParticipantIn"][];
-            /** Payments */
-            payments?: components["schemas"]["PaymentIn"][];
-            /**
-             * Split Method
-             * @default equal
-             * @enum {string}
-             */
-            split_method: "equal" | "exact" | "percentage" | "shares";
-            /** Total Amount */
-            total_amount: number | string;
-        };
-        /** SharedExpenseRead */
-        SharedExpenseRead: {
-            /** Category Id */
-            category_id: string | null;
-            /** Contributions */
-            contributions: components["schemas"]["ContributionRead"][];
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Description */
-            description: string;
-            /** Funded */
-            funded: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Lines */
-            lines: components["schemas"]["finode__schemas__shared_expense__LineRead"][];
-            /** Owed */
-            owed: components["schemas"]["OwedRead"][];
-            /** Shares */
-            shares: components["schemas"]["finode__schemas__shared_expense__ShareRead"][];
-            /**
-             * Split Method
-             * @enum {string}
-             */
-            split_method: "equal" | "exact" | "percentage" | "shares";
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "draft" | "confirmed";
-            /** Total Amount */
-            total_amount: string;
-            /** Transaction Id */
-            transaction_id: string | null;
-            /** Unfunded */
-            unfunded: string;
-            /** User Paid */
-            user_paid: string;
-            /** User Share */
-            user_share: string;
-        };
-        /**
-         * SharedExpenseUpdate
-         * @description Change a draft: only what is sent changes (a list is replaced as a whole).
-         */
-        SharedExpenseUpdate: {
-            /** Category Id */
-            category_id?: string | null;
-            /** Contributions */
-            contributions?: components["schemas"]["ContributionIn"][] | null;
-            /** Date */
-            date?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Participants */
-            participants?: components["schemas"]["ParticipantIn"][] | null;
-            /** Payments */
-            payments?: components["schemas"]["PaymentIn"][] | null;
-            /** Split Method */
-            split_method?: ("equal" | "exact" | "percentage" | "shares") | null;
-            /** Total Amount */
-            total_amount?: number | string | null;
-        };
-        /**
-         * SharedIncomeCreate
-         * @description Money that came in, part of it not yours. Your income is the total less `theirs`; `deposits` and `received_by`
-         *     must add up to the total (where the money landed: your accounts, or a contact who received it for you).
-         */
-        SharedIncomeCreate: {
-            /** Category Id */
-            category_id?: string | null;
-            /**
-             * Date
-             * Format: date
-             */
-            date?: string;
-            /** Deposits */
-            deposits?: components["schemas"]["IncomeDepositIn-Input"][];
-            /** Description */
-            description: string;
-            /** Received By */
-            received_by?: components["schemas"]["IncomePartIn"][];
-            /** Theirs */
-            theirs?: components["schemas"]["IncomePartIn"][];
-            /** Total Amount */
-            total_amount: number | string;
-        };
-        /** SharedIncomeRead */
-        SharedIncomeRead: {
-            /** Category Id */
-            category_id: string | null;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Deposits */
-            deposits: components["schemas"]["IncomeDepositIn-Output"][];
-            /** Description */
-            description: string;
-            /** Received By */
-            received_by: components["schemas"]["IncomePartRead"][];
-            /** Theirs */
-            theirs: components["schemas"]["IncomePartRead"][];
-            /** Total Amount */
-            total_amount: string;
-            /**
-             * Transaction Id
-             * Format: uuid
-             */
-            transaction_id: string;
-            /** Your Income */
-            your_income: string;
-        };
         /** ShowChoice */
         ShowChoice: {
             /** Key */
@@ -6833,31 +5928,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** SummaryRead */
-        SummaryRead: {
-            /** Cash On Hand */
-            cash_on_hand: string;
-            /** Currency */
-            currency: string;
-            /** Expenses */
-            expenses: string;
-            /** Income */
-            income: string;
-            /** Net Income */
-            net_income: string;
-            /**
-             * Period End
-             * Format: date
-             */
-            period_end: string;
-            /**
-             * Period Start
-             * Format: date
-             */
-            period_start: string;
-            /** Spent */
-            spent: string;
-        };
         /**
          * TagRead
          * @description A tag: how many entries carry it and the day of the latest.
@@ -6908,49 +5978,6 @@ export interface components {
             due_date: string;
             /** Name */
             name: string;
-        };
-        /**
-         * TodoCard
-         * @description A card's (or loan's) bill that is due within a few days or overdue, and still not paid.
-         */
-        TodoCard: {
-            /**
-             * Account Id
-             * Format: uuid
-             */
-            account_id: string;
-            /** Bill */
-            bill: string;
-            /** Days To Due */
-            days_to_due: number;
-            /**
-             * Due Date
-             * Format: date
-             */
-            due_date: string;
-            /** Path */
-            path: string;
-        };
-        /**
-         * TodoRead
-         * @description What needs a decision now. Nothing is stored: each item is a fact about the books and goes when it is fixed.
-         */
-        TodoRead: {
-            /**
-             * Card Bills
-             * @default []
-             */
-            card_bills: components["schemas"]["TodoCard"][];
-            /**
-             * Count
-             * @default 0
-             */
-            count: number;
-            /**
-             * Failing Rules
-             * @default []
-             */
-            failing_rules: components["schemas"]["TodoRule"][];
         };
         /**
          * TodoRule
@@ -7287,35 +6314,6 @@ export interface components {
             outside: boolean;
             /** Purpose */
             purpose: ("loan" | "borrowing" | "advance" | "gift") | "opening";
-        };
-        /** TrialBalanceLine */
-        TrialBalanceLine: {
-            /** Account */
-            account: string;
-            /** Credit */
-            credit: string;
-            /** Debit */
-            debit: string;
-        };
-        /** TrialBalanceRead */
-        TrialBalanceRead: {
-            /**
-             * As Of
-             * Format: date
-             */
-            as_of: string;
-            /** Balanced */
-            balanced: boolean;
-            /** Credit */
-            credit: string;
-            /** Currency */
-            currency: string;
-            /** Debit */
-            debit: string;
-            /** Lines */
-            lines: components["schemas"]["TrialBalanceLine"][];
-            /** Problems */
-            problems: string[];
         };
         /** Unlink */
         Unlink: {
@@ -8368,68 +7366,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_budget_api_budget__get: {
-        parameters: {
-            query?: {
-                month?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    coming_up_api_budget_coming_up_get: {
-        parameters: {
-            query?: {
-                through?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComingUpRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9648,37 +8584,6 @@ export interface operations {
             };
         };
     };
-    list_envelopes_api_envelopes__get: {
-        parameters: {
-            query?: {
-                as_of?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopesRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     fill_many_api_envelopes_fill_post: {
         parameters: {
             query?: never;
@@ -9712,26 +8617,6 @@ export interface operations {
             };
         };
     };
-    list_moves_api_envelopes_moves_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeMoveRead"][];
-                };
-            };
-        };
-    };
     create_move_api_envelopes_moves_post: {
         parameters: {
             query?: never;
@@ -9752,103 +8637,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeMoveRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_move_api_envelopes_moves__move_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                move_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_move_api_envelopes_moves__move_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                move_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnvelopeMoveUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeMoveRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_envelope_api_envelopes__category_id__get: {
-        parameters: {
-            query?: {
-                as_of?: string | null;
-            };
-            header?: never;
-            path: {
-                category_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeDetailRead"];
                 };
             };
             /** @description Validation Error */
@@ -10599,133 +9387,6 @@ export interface operations {
             };
         };
     };
-    get_breakdown_api_reports_breakdown_get: {
-        parameters: {
-            query?: {
-                kind?: "expenses" | "income";
-                date_from?: string | null;
-                date_to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_net_worth_api_reports_net_worth_get: {
-        parameters: {
-            query?: {
-                as_of?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NetWorthRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_summary_api_reports_summary_get: {
-        parameters: {
-            query?: {
-                date_from?: string | null;
-                date_to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SummaryRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_trial_balance_api_reports_trial_balance_get: {
-        parameters: {
-            query?: {
-                as_of?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrialBalanceRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     restore_api_restore_post: {
         parameters: {
             query?: {
@@ -10761,433 +9422,7 @@ export interface operations {
             };
         };
     };
-    get_settlement_api_settlements__transaction_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transaction_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettlementRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     reverse_settlement_api_settlements__transaction_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transaction_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_shared_expenses_api_shared_expenses__get: {
-        parameters: {
-            query?: {
-                status?: ("draft" | "confirmed") | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedExpenseRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_shared_expense_api_shared_expenses__post: {
-        parameters: {
-            query?: {
-                confirm?: boolean;
-            };
-            header?: {
-                /** @description Send the same key again after a timeout and the first result comes back instead of a second entry. */
-                "idempotency-key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedExpenseCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedExpenseRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_shared_expense_api_shared_expenses_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedExpenseCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpensePreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_shared_expense_api_shared_expenses__expense_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                expense_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedExpenseRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_shared_expense_api_shared_expenses__expense_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                expense_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedExpenseUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedExpenseRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cancel_shared_expense_api_shared_expenses__expense_id__cancel_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                expense_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirm_shared_expense_api_shared_expenses__expense_id__confirm_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Send the same key again after a timeout and the first result comes back instead of a second entry. */
-                "idempotency-key"?: string | null;
-            };
-            path: {
-                expense_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedExpenseRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_shared_income_api_shared_incomes__post: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Send the same key again after a timeout and the first result comes back instead of a second entry. */
-                "idempotency-key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedIncomeCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedIncomeRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_shared_income_api_shared_incomes_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedIncomeCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IncomePreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_shared_income_api_shared_incomes__transaction_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transaction_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedIncomeRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    replace_shared_income_api_shared_incomes__transaction_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                transaction_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedIncomeCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedIncomeRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cancel_shared_income_api_shared_incomes__transaction_id__cancel_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -11328,26 +9563,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_todo_api_todo__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TodoRead"];
                 };
             };
         };

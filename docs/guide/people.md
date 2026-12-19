@@ -15,7 +15,7 @@ The big figure is what is owed: *Alice owes you ₹1,500.00*, or *You owe Alice*
 
 ## Money that was already owed
 
-If someone owed you (or you owed them) before you started with finode, fill in **Already owes you, or is owed?** on **Add person**, or choose **Add an opening balance** in the **…** menu of someone already added. Say who owes whom, how much, and since when. It is added to your opening balances: none of your own accounts change, but what she owes you counts in Ready to assign (and what you owe her takes from it), as any opening balance does. It can be paid back with **Settle** like anything else. To change it later, open it under **Activity** and tap **Edit**: you can change the amount, the day, the note and who owes whom. Once part of it has been paid back, the amount can't go below what was paid and who owes whom stays as it is.
+If someone owed you (or you owed them) before you started with finode, fill in **Already owes you, or is owed?** on **Add person**, or choose **Add an opening balance** in the **…** menu of someone already added. Say who owes whom, how much, and since when. It is added to your opening balances: none of your own accounts change, but what she owes you counts in Unallocated (and what you owe her takes from it), as any opening balance does. It can be paid back with **Settle** like anything else. To change it later, open it under **Activity** and tap **Edit**: you can change the amount, the day, the note and who owes whom. Once part of it has been paid back, the amount can't go below what was paid and who owes whom stays as it is.
 
 ## Lend, borrow and settle
 
@@ -23,7 +23,7 @@ All of it is a **Transfer** in **+** with a person on one side and one of your a
 
 - Money to someone you owe pays back what you owe them first. Money from someone who owes you does the same. Only what is left over is new: a loan (to them) or a borrowing (from them).
 - With nothing owed that way, all of it is a loan or a borrowing.
-- A loan or borrowing is **not** spending or income: the money moves between your account and the person's, both in the budget, so Ready to assign stays the same.
+- A loan or borrowing is **not** spending or income: the money moves between your account and the person's, both in the budget, so Unallocated stays the same.
 
 **Settle** fills in what is owed and puts the person on the side that clears it. You can change the amount: paying less leaves the rest owed, paying more makes the extra a new borrowing or loan.
 

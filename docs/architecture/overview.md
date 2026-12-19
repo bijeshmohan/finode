@@ -95,7 +95,7 @@ See [Data and operations](data-and-ops.md) for deployment details and [MCP and a
 
 - **Isolation.** Every table carries a `user_id` column and every query filters on it. `backend/tests/guards/test_isolation.py` is the guard: it classifies every route and tries to reach person A's data as person B.
 - **One currency per person.** Stored amounts are plain numbers; the currency (`profiles.currency`) only decides how they are labelled and how many decimals are allowed.
-- **Derived, not stored.** Balances, the budget's available amounts and Ready to assign are computed from postings and the plan on demand, so editing the ledger cannot leave them stale.
+- **Derived, not stored.** Balances, envelope balances and Unallocated are computed from postings and the fills and moves on demand, so editing the ledger cannot leave them stale.
 - **Today.** Code asks `clock.local_today()`, never `date.today()`, so "today" follows `FINODE_TIMEZONE`.
 - **Queries per screen.** Each query is a ~15 ms round trip to the hosted database, so a view must not query once per row, and what several services ask for repeatedly (accounts, postings, the profile, the budget plan) is loaded once per request by the session's read memory (`repositories/cache.py`; it forgets on every write). `backend/tests/guards/test_query_counts.py` fails when the statement count grows with the data or a view exceeds its ceiling.
 - **Compression.** The API's JSON is gzip-compressed (`GZipMiddleware`); the app's files are compressed by nginx.

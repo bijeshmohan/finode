@@ -122,41 +122,6 @@ fun KindSheet(onDismiss: () -> Unit, onPick: (Kind) -> Unit) {
     }
 }
 
-/** finode's own keypad for the amount on the Add page (2026-12-13), drawn in the page's ink; two decimal places. */
-@Composable
-fun Keypad(amount: String, ink: androidx.compose.ui.graphics.Color, onChange: (String) -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫"))
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        rows.forEach { keys ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                keys.forEach { key ->
-                    val label = when (key) {
-                        "⌫" -> "Delete a digit"
-                        "." -> "Decimal point"
-                        else -> key
-                    }
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onChange(press(amount, key))
-                            }
-                            .semantics { contentDescription = label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (key == "⌫") FinIcon("backspace", size = 26.dp, tint = ink)
-                        else Text(key, color = ink, fontSize = 28.sp, fontWeight = FontWeight.Medium, fontFamily = FigureFont)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** The amount after a key: digits and one point, at most two places. */
 internal fun press(amount: String, key: String): String {
     if (key == "⌫") return amount.dropLast(1)

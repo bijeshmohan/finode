@@ -956,7 +956,7 @@ private struct EntryEditor: View {
                     .pickerStyle(.segmented)
                     .onChange(of: outside) { _, _ in category = nil }
                     Text(outside
-                         ? "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                         ? "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit says what it was for."
                          : "Counts in the budget, like any of your accounts.")
                         .font(.footnote).foregroundStyle(muted)
                 }
@@ -1053,7 +1053,7 @@ private struct EntryEditor: View {
                     .pickerStyle(.segmented)
                     .onChange(of: outside) { _, _ in category = nil }
                     Text(outside
-                         ? "A large loan kept apart: it does not count in Ready to assign. Money from or into Cash or Credit says what it was for."
+                         ? "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit says what it was for."
                          : "Counts in the budget, like any of your accounts.")
                         .font(.footnote).foregroundStyle(muted)
                 }

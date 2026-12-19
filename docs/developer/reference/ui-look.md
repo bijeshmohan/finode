@@ -23,7 +23,7 @@ For INR the whole part of an amount is grouped the Indian way (`12,34,567`), eve
 
 ## The rupee sign and what was added automatically
 
-For INR the unit is the rupee sign, **in front**; in a large figure (`components/Figure`: Home, Budgets' Ready to assign, an account's balance) it is smaller (0.62 of the digits), muted and raised. Other currencies keep their code after the amount. Lists and the Accounts page carry the unit too, signed (below). The sign comes from our own font (Inter carries U+20B9). What an assistant or a recurring rule added is **violet** (`--auto`) in the details sheet ("Added by Claude", "Recurring"); list rows do not say it (they have two lines, below).
+For INR the unit is the rupee sign, **in front**; in a large figure (`components/Figure`: Home, Envelopes' Unallocated, an account's balance) it is smaller (0.62 of the digits), muted and raised. Other currencies keep their code after the amount. Lists and the Accounts page carry the unit too, signed (below). The sign comes from our own font (Inter carries U+20B9). What an assistant or a recurring rule added is **violet** (`--auto`) in the details sheet ("Added by Claude", "Recurring"); list rows do not say it (they have two lines, below).
 
 ## Signs and the pace notch
 
@@ -33,7 +33,7 @@ Every progress bar is **3 px thick**, from the one token `--bar-h`: change it th
 
 ## The caret beside Home's, Budgets' and Accounts' figure
 
-A small caret (`components/CalcInfo`; a round, faint "i" until 2026-12-12, iOS `chevron.down`, Android `CaretButton`) that turns over when open, beside **Left to spend** (Home) and **Ready to assign** (Budgets) opens, under the figure, the sum behind it with the person's own numbers. Home: carried in + assigned this month − spent = left. Budgets: money in the accounts − set aside for card bills − left in the categories − assigned to later months = ready to assign (the panel shows the true figure; the headline stays at zero). Every line shows even at zero so the column adds up; a negative line flips its sign. If the budget's arithmetic changes, change these lines and their tests.
+A small caret (`components/CalcInfo`; a round, faint "i" until 2026-12-12, iOS `chevron.down`, Android `CaretButton`) that turns over when open, beside **Left to spend** (Home) and **Unallocated** (Envelopes) opens, under the figure, the sum behind it with the person's own numbers. Home: carried in + assigned this month − spent = left. Budgets: money in the accounts − set aside for card bills − left in the categories − assigned to later months = ready to assign (the panel shows the true figure; the headline stays at zero). Every line shows even at zero so the column adds up; a negative line flips its sign. If the budget's arithmetic changes, change these lines and their tests.
 
 ## Offline and failed saves
 

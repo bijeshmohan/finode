@@ -4,6 +4,7 @@
 import pytest
 
 from tests.books import category
+from tests.svc import balanced
 
 
 def _account(client, name, key, **extra):
@@ -24,7 +25,7 @@ def _save(client, kind, payee, *rows):
 
 
 def _balanced(client):
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 @pytest.fixture

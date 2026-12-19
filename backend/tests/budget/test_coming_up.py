@@ -4,8 +4,10 @@ from datetime import date
 
 import pytest
 
+from finode.services.budget import BudgetError
 from tests.books import leg
 from tests.budget.test_recurring import accounts, rule  # noqa: F401  (fixtures and helpers)
+from tests.svc import envelopes, month, plain, services, signed_in
 
 FAKE_TODAY = date(2999, 11, 2)
 
@@ -25,10 +27,17 @@ def entry(client, accounts, on, payee="Shop", amount="100", **extra):
     return response.json()
 
 
-def coming(client, **params):
-    response = client.get("/api/budget/coming-up", params=params)
-    assert response.status_code == 200, response.text
-    return response.json()
+def coming_up(client):
+    """What is coming up (services/coming_up.py), as the Coming up screen and the to-do bell read it."""
+    from finode.services.coming_up import ComingUpService
+
+    session, user = signed_in(client)
+    s = services(session, user)
+    return ComingUpService(s.accounts, s.transactions, s.recurring)
+
+
+def coming(client, through=None):
+    return plain(coming_up(client).view(date.fromisoformat(through) if through else None))
 
 
 @pytest.fixture
@@ -124,8 +133,9 @@ def test_money_in_is_marked_and_a_mixed_list_has_no_total(client, accounts, root
 
 def test_looking_more_than_a_year_ahead_is_refused(client, accounts, monkeypatch):
     monkeypatch.setattr("finode.services.coming_up.local_today", lambda: date(2998, 1, 1))
-    assert client.get("/api/budget/coming-up", params={"through": "2998-12-31"}).status_code == 200
-    assert client.get("/api/budget/coming-up", params={"through": "2999-01-05"}).status_code == 400
+    assert coming(client, through="2998-12-31")["through"] == "2998-12-31"
+    with pytest.raises(BudgetError):
+        coming(client, through="2999-01-05")
 
 
 def test_nothing_coming_up_is_an_empty_list(client, accounts, fake_today):
@@ -136,11 +146,9 @@ def test_the_budget_is_as_of_today_and_a_later_month_counts_what_is_dated_in_the
     client, accounts, root_accounts, fake_today
 ):
     entry(client, accounts, "2999-11-10", amount="100")
-    now = client.get("/api/budget/").json()
-    assert now["month"] == "2999-11-01"
-    assert now["money_in_accounts"] == "10000.00" and now["activity"] == "0.00", "nothing dated ahead is in yet"
-    later = client.get("/api/budget/", params={"month": "2999-12-01"}).json()
-    assert later["money_in_accounts"] == "9900.00", "by December it has happened"
+    assert month(client)["activity"] == "0.00", "nothing dated ahead is in this month's spending yet"
+    assert envelopes(client, as_of=fake_today)["cash"] == "10000.00", "nor in the budget's money"
+    assert envelopes(client, as_of="2999-12-31")["cash"] == "9900.00", "by December it has happened"
 
 
 def test_the_list_counts_them_and_says_what_they_come_to(client, accounts, fake_today):

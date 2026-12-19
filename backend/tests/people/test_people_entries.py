@@ -6,6 +6,8 @@ import pytest
 
 from finode.clock import local_today
 from tests.books import category, post_account
+from tests.people.sharing import sharing
+from tests.svc import balanced, report
 
 OK = (200, 201)
 # What the Add screen saves is dated today: this month (which the breakdown reports by default) and never ahead.
@@ -159,12 +161,12 @@ def income_form(bank, rent, who, **extra):
 
 
 def spent(client, name="Dining"):
-    lines = client.get("/api/reports/breakdown").json()["lines"]
+    lines = report(client, "breakdown")["lines"]
     return next((float(x["amount"]) for x in lines if x["account"] == name), 0.0)
 
 
 def earned(client, name="Rent"):
-    lines = client.get("/api/reports/breakdown", params={"kind": "income"}).json()["lines"]
+    lines = report(client, "breakdown", {"kind": "income"})["lines"]
     return next((float(x["amount"]) for x in lines if x["account"] == name), 0.0)
 
 
@@ -230,18 +232,20 @@ def test_the_activity_and_undoing_an_entry(client, bank):
     assert reverse(client, alice, loan["id"]).status_code == 204
     assert float(contact(client, alice)["net"]) == 0
     view(client, f"people/{alice['id']}/entries/{loan['id']}", status=404)
-    expense = client.post(
-        "/api/shared-expenses/",
-        params={"confirm": True},
-        json={
-            "description": "Dinner",
-            "total_amount": "100",
-            "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
-            "payments": [{"account_id": bank["id"], "amount": "100"}],
-        },
-    ).json()
+    expense = (
+        sharing(client)
+        .record(
+            {
+                "description": "Dinner",
+                "total_amount": "100",
+                "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
+                "payments": [{"account_id": bank["id"], "amount": "100"}],
+            },
+        )
+        .json()
+    )
     assert reverse(client, alice, expense["transaction_id"]).status_code == 204
-    assert client.get(f"/api/shared-expenses/{expense['id']}").status_code == 404
+    assert sharing(client).of_entry(expense["transaction_id"]) is None
     lent = lend(client, alice, bank, "50")
     paid = client.post(
         f"/api/contacts/{alice['id']}/settlements",
@@ -399,7 +403,7 @@ def test_an_existing_entry_becomes_a_loan_in_place(client, bank):
     assert {p["account_id"] for p in same["postings"]} == {bank["id"], alice["receivable_account_id"]}
     owed = client.get(f"/api/contacts/{alice['id']}/obligations").json()
     assert [(o["source_type"], float(o["outstanding_amount"])) for o in owed] == [("loan", 300.0)]
-    assert balance(client) == 9700 and client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balance(client) == 9700 and balanced(client)
     form = view(client, "entry-form", transaction_id=entry["id"])
     assert alice["id"] in [r["choice"] for r in form["from_rows"] + form["to_rows"]], "the edit form shows the person"
 
@@ -487,7 +491,7 @@ def test_a_bill_shared_equally(client, bank):
     assert balance(client) == 8500 and spent(client) == 500, "only your share is spending"
     made = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Dinner")
     assert made["comment"] == "Friday" and made["tags"] == ["trip"]
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_the_other_ways_to_split(client, bank):
@@ -534,7 +538,7 @@ def test_the_rules_of_a_bill_with_people(client, bank):
     assert no_account.status_code == 400 and "account" in no_account.text
     short = save(client, people_form(bank, dining, [alice], paid_self="400"))
     assert short.status_code == 400 and "not the total" in short.text
-    assert client.get("/api/shared-expenses/").json() == []
+    assert sharing(client).all() == []
     assert save(client, people_form(bank, dining, [alice])).status_code in OK
 
 
@@ -560,13 +564,11 @@ def test_an_existing_entry_becomes_a_shared_bill_in_place(client, bank):
         "Restaurant",
     )
     assert float(contact(client, alice)["receivable"]) == 1000 and float(contact(client, bob)["receivable"]) == 1000
-    bills = client.get("/api/shared-expenses/").json()
-    assert len(bills) == 1 and bills[0]["transaction_id"] == entry["id"] and float(bills[0]["user_share"]) == 1000
-    lines = client.get("/api/reports/breakdown", params={"date_from": "2026-10-01", "date_to": "2026-10-31"}).json()[
-        "lines"
-    ]
+    found = sharing(client).all()
+    assert len(found) == 1 and found[0]["transaction_id"] == entry["id"] and float(found[0]["user_share"]) == 1000
+    lines = report(client, "breakdown", {"date_from": "2026-10-01", "date_to": "2026-10-31"})["lines"]
     assert float(lines[0]["amount"]) == 1000, "only your share is spending now"
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_the_edit_screen_of_a_shared_bill_opens_on_its_split_as_entered(client, bank):
@@ -603,10 +605,10 @@ def test_a_shared_bill_can_be_reshared_and_made_ordinary_again(client, bank):
     )
     assert reshared.status_code in OK
     assert float(contact(client, bob)["net"]) == 0 and float(contact(client, alice)["receivable"]) == 1500
-    assert len(client.get("/api/shared-expenses/").json()) == 1, "re-recorded, not duplicated"
+    assert len(sharing(client).all()) == 1, "re-recorded, not duplicated"
     ordinary = save(client, plain(bank, misc, amount="3000", payee="Restaurant") | {"date": "2026-10-09"}, entry["id"])
     assert ordinary.status_code in OK, ordinary.text
-    assert client.get("/api/shared-expenses/").json() == [] and float(contact(client, alice)["net"]) == 0
+    assert sharing(client).all() == [] and float(contact(client, alice)["net"]) == 0
     assert client.get(f"/api/contacts/{alice['id']}/obligations").json() == []
     assert client.delete(f"/api/transactions/{entry['id']}").status_code == 204, "an ordinary entry again"
 
@@ -620,9 +622,9 @@ def test_a_loan_and_a_shared_bill_can_turn_into_each_other(client, bank):
     assert client.get(f"/api/contacts/{alice['id']}/transfers").json() == [], "no longer a loan"
     assert float(contact(client, alice)["receivable"]) == 150
     assert save(client, {**rows(bank, bob), "kind": "transfer"}, entry["id"]).status_code in OK
-    assert client.get("/api/shared-expenses/").json() == []
+    assert sharing(client).all() == []
     assert float(contact(client, alice)["net"]) == 0 and float(contact(client, bob)["receivable"]) == 300
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_nothing_changes_once_a_share_was_paid_back_or_when_the_edit_fails(client, bank):
@@ -633,7 +635,7 @@ def test_nothing_changes_once_a_share_was_paid_back_or_when_the_edit_fails(clien
     )
     assert broken.status_code == 400
     assert float(contact(client, bob)["receivable"]) == 1000, "a failed edit leaves the bill as it was"
-    assert len(client.get("/api/shared-expenses/").json()) == 1
+    assert len(sharing(client).all()) == 1
     client.post(
         f"/api/contacts/{alice['id']}/settlements",
         json={"direction": "received", "amount": "200", "account_id": bank["id"]},
@@ -666,7 +668,7 @@ def test_income_with_part_of_it_theirs(client, bank):
     assert balance(client) == 20000
     made = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Rent, Flat 4B")
     assert made["comment"] == "Q4" and made["tags"] == ["rent"]
-    assert client.get("/api/reports/trial-balance").json()["balanced"]
+    assert balanced(client)
 
 
 def test_someone_received_it_for_you(client, bank):
@@ -750,7 +752,7 @@ def test_shared_income_shows_on_the_persons_page_and_can_be_reversed_there(clien
     sheet = view(client, f"people/{alice['id']}/entries/{made['id']}")
     assert any("hold it for them" in n for n in sheet["notes"])
     assert reverse(client, alice, made["id"]).status_code == 204
-    assert client.get(f"/api/shared-incomes/{made['id']}").status_code == 404 and earned(client) == 0
+    assert sharing(client).income(made["id"]).status_code == 404 and earned(client) == 0
 
 
 def test_a_transfer_with_a_person_is_a_loan_whatever_the_split_says(client, bank):
