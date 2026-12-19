@@ -50,7 +50,7 @@ struct SignInScreen: View {
                 Button(action: submit) {
                     Text(buttonTitle).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.inkProminent)
                 .controlSize(.large)
                 .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
                 if options.signupEnabled || signingUp {
