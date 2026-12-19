@@ -4,33 +4,38 @@ A month read through the envelopes, categories, Coming up and the to-do bell. Da
 
 ## A month read through the envelopes (2026-12-19)
 
-Classic envelopes ([envelopes.md](../envelopes.md), the owner's choice 2026-12-17) are the budget: each spending
-category is an envelope, an account outside the ledger, filled and moved between on dated days (`envelope_moves`,
-`services/envelope.py`), with Unallocated the money in the budget's accounts that is in no envelope. Balances carry on
-for ever: nothing resets on the 1st, and a short envelope stays short until money is moved in.
+Classic envelopes ([envelopes.md](../envelopes.md), the owner's choice 2026-12-17) are the budget: an envelope is its
+own record outside the ledger (`envelopes`, apart from categories since 2026-12-19, [categories-and-envelopes.md](../categories-and-envelopes.md)),
+filled and moved between on dated days (`envelope_moves`, `services/envelope.py`), with Unallocated the money in the
+budget's accounts that is in no envelope. Balances carry on for ever: nothing resets on the 1st, and a short envelope
+stays short until money is moved in.
+
+**An entry's split** (`envelope_spends`, `services/envelope_split.py`): an entry's budget flow is what its budget
+accounts (every Cash and Credit account and every person's Inside account, `account_types.in_budget`) gained or lost
+together. Money that left the budget is split across envelopes by amount, when it is recorded or later, together at
+most what left; money that came in (a refund) may name the envelopes it gives back to. A split is never derived from
+the categories: a category says what the money was for, an envelope where it came from. Editing an entry keeps its
+split while it fits, drops it when the entry no longer crosses the budget's edge or crosses it the other way, and
+refuses an edit that leaves the split too big. What left the budget and is in no envelope lowers Unallocated and waits
+on `/views/to-file` (counted from the first fill).
 
 `services/budget.py` (`BudgetService`) reads one month of them, for Home (Left in envelopes, the bar, the pace and
-per-day figures, Watch) and a category's page (its card for the month), and changes nothing:
+per-day figures, Watch, Where it went) and changes nothing:
 
 - *assigned*: what was put into an envelope that month (fills and moves in, less moves out and take-backs);
-- *activity*: what was posted to its category in entries that touch a budget account (every Cash and Credit account
-  and every person's Inside account, `account_types.in_budget`), from the first fill on; for the current month only up
-  to today (what is dated later is not there until its day). **An entry with Expenses/Income lines and Reserve or Loan
-  lines too** (2026-12-15, the owner's choice: only what touches Cash and Credit counts) counts its Expenses/Income
-  lines only by the share that entered or left the budget (`mixed_shares`): a 1,00,000 salary paid 88,000 into HDFC
-  and 12,000 into EPF earns 88,000; a 1,00,000 bill paid 20,000 from HDFC and 80,000 from a deposit spends 20,000. An
-  entry with no budget account (Reserve to Loan, interest on a loan) is not the budget's business;
-- *available*: what is in the envelope at the month's end, everything put in up to then less everything spent.
-
-Uncategorised spending is in no envelope: it has activity and nothing available, and it lowers Unallocated until it is
-filed ("N entries to categorise" on Envelopes). Spending before the first fill is shown but in no envelope.
+- *activity*: what its split took from it in entries dated that month, less what refunds gave back; for the current
+  month only up to today (what is dated later is not there until its day);
+- *available*: what is in the envelope at the month's end, everything put in up to then less everything spent;
+- *unfiled*: what left the budget that month in no envelope; it counts in the month's activity, in no line, and
+  shows last in Home's Where it went as "In no envelope".
 
 **Reserve and Loan** are outside the budget (step 3 of [the budget boundary](../budget-boundary.md)): an EMI, a SIP or
-a deposit into one is spending under the category on its Reserve or Loan line, and money coming out of one into Cash or
-Credit carries an earning category (Borrowed, Redeemed) and raises Unallocated. A person's Inside accounts are inside
+a deposit into one leaves the budget (labelled by the category on its Reserve or Loan line, and split across envelopes
+like any other money that leaves), and money coming out of one into Cash or Credit carries an earning category
+(Borrowed, Redeemed) and raises Unallocated. A person's Inside accounts are inside
 the budget like Credit (step 4): a bill a friend paid counts on its own day, lending and settling up are transfers,
 what people owe you counts in Unallocated (what you owe them takes from it), and forgiving a debt is spending or
-earning under a category.
+earning under a category (the spending waits to be filed in an envelope).
 
 **Gone (2026-12-19):** the monthly plan (`budget_allocations`, migrated into fills on the 1st by `a8c0e2f4b6d9`), the
 Budgets page, assigning a month, Move money, Copy last month's amounts, Ready to assign and its reset of overspending,

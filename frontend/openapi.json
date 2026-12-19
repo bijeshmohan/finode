@@ -3627,6 +3627,69 @@
         "title": "EntrySaved",
         "type": "object"
       },
+      "EnvelopeCreate": {
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "title": "Name",
+            "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "name",
+          "icon"
+        ],
+        "title": "EnvelopeCreate",
+        "type": "object"
+      },
+      "EnvelopeDeleteResult": {
+        "properties": {
+          "envelope": {
+            "$ref": "#/components/schemas/EnvelopeInfo"
+          },
+          "outcome": {
+            "enum": [
+              "deleted",
+              "closed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "envelope"
+        ],
+        "title": "EnvelopeDeleteResult",
+        "type": "object"
+      },
       "EnvelopeFillMany": {
         "description": "Fill several envelopes at once from Unallocated (the Fill envelopes sheet): one move per envelope.",
         "properties": {
@@ -3665,6 +3728,58 @@
           "fills"
         ],
         "title": "EnvelopeFillMany",
+        "type": "object"
+      },
+      "EnvelopeInfo": {
+        "description": "An envelope's own fields (its form), without its balance.",
+        "properties": {
+          "closed": {
+            "default": false,
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "icon"
+        ],
+        "title": "EnvelopeInfo",
         "type": "object"
       },
       "EnvelopeLine": {
@@ -3720,7 +3835,7 @@
             ],
             "title": "Note"
           },
-          "other_category_id": {
+          "other_envelope_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -3730,7 +3845,7 @@
                 "type": "null"
               }
             ],
-            "title": "Other Category Id"
+            "title": "Other Envelope Id"
           },
           "other_name": {
             "anyOf": [
@@ -3809,7 +3924,7 @@
             ],
             "title": "Date"
           },
-          "from_category_id": {
+          "from_envelope_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -3819,7 +3934,7 @@
                 "type": "null"
               }
             ],
-            "title": "From Category Id"
+            "title": "From Envelope Id"
           },
           "note": {
             "anyOf": [
@@ -3833,7 +3948,7 @@
             ],
             "title": "Note"
           },
-          "to_category_id": {
+          "to_envelope_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -3843,7 +3958,7 @@
                 "type": "null"
               }
             ],
-            "title": "To Category Id"
+            "title": "To Envelope Id"
           }
         },
         "required": [
@@ -3864,7 +3979,7 @@
             "title": "Date",
             "type": "string"
           },
-          "from_category_id": {
+          "from_envelope_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -3874,7 +3989,7 @@
                 "type": "null"
               }
             ],
-            "title": "From Category Id"
+            "title": "From Envelope Id"
           },
           "id": {
             "format": "uuid",
@@ -3892,7 +4007,7 @@
             ],
             "title": "Note"
           },
-          "to_category_id": {
+          "to_envelope_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -3902,17 +4017,87 @@
                 "type": "null"
               }
             ],
-            "title": "To Category Id"
+            "title": "To Envelope Id"
           }
         },
         "required": [
           "id",
           "date",
-          "from_category_id",
-          "to_category_id",
+          "from_envelope_id",
+          "to_envelope_id",
           "amount"
         ],
         "title": "EnvelopeMoveRead",
+        "type": "object"
+      },
+      "EnvelopePart": {
+        "description": "Part of an entry's money that crossed the budget's edge, from (or back into) one envelope.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "envelope_id": {
+            "format": "uuid",
+            "title": "Envelope Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "amount"
+        ],
+        "title": "EnvelopePart",
+        "type": "object"
+      },
+      "EnvelopePartRead": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "envelope_id": {
+            "format": "uuid",
+            "title": "Envelope Id",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "name",
+          "icon",
+          "amount"
+        ],
+        "title": "EnvelopePartRead",
         "type": "object"
       },
       "EnvelopeRowRead": {
@@ -3923,9 +4108,9 @@
             "title": "Balance",
             "type": "string"
           },
-          "category_id": {
+          "envelope_id": {
             "format": "uuid",
-            "title": "Category Id",
+            "title": "Envelope Id",
             "type": "string"
           },
           "icon": {
@@ -3999,13 +4184,133 @@
           }
         },
         "required": [
-          "category_id",
+          "envelope_id",
           "name",
           "icon",
           "balance",
           "short"
         ],
         "title": "EnvelopeRowRead",
+        "type": "object"
+      },
+      "EnvelopeSplitRead": {
+        "description": "How an entry's money that crossed the budget's edge is split across envelopes.",
+        "properties": {
+          "direction": {
+            "enum": [
+              "out",
+              "in",
+              "none"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "flow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Flow",
+            "type": "string"
+          },
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopePartRead"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "split": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Split",
+            "type": "string"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "direction",
+          "flow",
+          "split",
+          "left",
+          "parts"
+        ],
+        "title": "EnvelopeSplitRead",
+        "type": "object"
+      },
+      "EnvelopeSplitWrite": {
+        "description": "An entry's whole envelope split ([] takes it off).",
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopePart"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "EnvelopeSplitWrite",
+        "type": "object"
+      },
+      "EnvelopeUpdate": {
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "title": "EnvelopeUpdate",
         "type": "object"
       },
       "EnvelopeView": {
@@ -4102,6 +4407,17 @@
           },
           "to_categorise": {
             "$ref": "#/components/schemas/WaitingSummaryRead"
+          },
+          "to_file": {
+            "default": 0,
+            "title": "To File",
+            "type": "integer"
+          },
+          "to_file_total": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "To File Total",
+            "type": "string"
           },
           "unallocated": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5271,16 +5587,16 @@
         "type": "object"
       },
       "InsightRead": {
-        "description": "A category that spent `difference` less (`less`) or more than by the same day of `last_month_name`.",
+        "description": "An envelope that spent `difference` less (`less`) or more than by the same day of `last_month_name`.",
         "properties": {
-          "category_id": {
-            "format": "uuid",
-            "title": "Category Id",
-            "type": "string"
-          },
           "difference": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Difference",
+            "type": "string"
+          },
+          "envelope_id": {
+            "format": "uuid",
+            "title": "Envelope Id",
             "type": "string"
           },
           "icon": {
@@ -5312,7 +5628,7 @@
           }
         },
         "required": [
-          "category_id",
+          "envelope_id",
           "name",
           "icon",
           "tint",
@@ -8387,6 +8703,11 @@
             "title": "Envelope Moves",
             "type": "integer"
           },
+          "envelopes": {
+            "default": 0,
+            "title": "Envelopes",
+            "type": "integer"
+          },
           "errors": {
             "items": {
               "type": "string"
@@ -9322,6 +9643,61 @@
         "title": "ToCategoriseView",
         "type": "object"
       },
+      "ToFileEntryRead": {
+        "description": "An entry whose money left the budget and is not all in envelopes: its row and what waits.",
+        "properties": {
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "row": {
+            "$ref": "#/components/schemas/RowRead"
+          }
+        },
+        "required": [
+          "row",
+          "left"
+        ],
+        "title": "ToFileEntryRead",
+        "type": "object"
+      },
+      "ToFileView": {
+        "description": "The entries that wait to be split across envelopes, newest first, and every open envelope.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ToFileEntryRead"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "envelopes": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeRowRead"
+            },
+            "title": "Envelopes",
+            "type": "array"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "entries",
+          "envelopes"
+        ],
+        "title": "ToFileView",
+        "type": "object"
+      },
       "TodoBill": {
         "properties": {
           "account_id": {
@@ -9533,6 +9909,13 @@
             "format": "date",
             "title": "Date",
             "type": "string"
+          },
+          "envelopes": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopePart"
+            },
+            "title": "Envelopes",
+            "type": "array"
           },
           "external_id": {
             "anyOf": [
@@ -10084,6 +10467,20 @@
               }
             ],
             "title": "Date"
+          },
+          "envelopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EnvelopePart"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envelopes"
           },
           "external_id": {
             "anyOf": [
@@ -10640,11 +11037,11 @@
         "type": "object"
       },
       "WatchRead": {
-        "description": "A category worth a look: overspent (`left` below zero) or nearly out; `spent` of `of`.",
+        "description": "An envelope worth a look: short (`left` below zero) or nearly out; `spent` of `of`.",
         "properties": {
-          "category_id": {
+          "envelope_id": {
             "format": "uuid",
-            "title": "Category Id",
+            "title": "Envelope Id",
             "type": "string"
           },
           "icon": {
@@ -10683,7 +11080,7 @@
           }
         },
         "required": [
-          "category_id",
+          "envelope_id",
           "name",
           "icon",
           "tint",
@@ -10848,14 +11245,14 @@
         "type": "object"
       },
       "finode__schemas__views__ShareRead": {
-        "description": "A part of Where it went: a category, or the rest together as Other (no id).",
+        "description": "A part of Where it went: an envelope, or the rest together as Other (no id).",
         "properties": {
           "amount": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount",
             "type": "string"
           },
-          "category_id": {
+          "envelope_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -10865,7 +11262,7 @@
                 "type": "null"
               }
             ],
-            "title": "Category Id"
+            "title": "Envelope Id"
           },
           "icon": {
             "title": "Icon",
@@ -10892,7 +11289,7 @@
           }
         },
         "required": [
-          "category_id",
+          "envelope_id",
           "name",
           "icon",
           "tint",
@@ -14459,6 +14856,159 @@
         ]
       }
     },
+    "/api/envelopes/": {
+      "post": {
+        "description": "Add an envelope: a name and an icon (and a colour). It starts empty.",
+        "operationId": "create_envelope_api_envelopes__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvelopeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
+    "/api/envelopes/entries/{transaction_id}": {
+      "get": {
+        "description": "How an entry's money that crossed the budget's edge is split across envelopes, and what is in none.",
+        "operationId": "entry_split_api_envelopes_entries__transaction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeSplitRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Entry Split",
+        "tags": [
+          "envelopes"
+        ]
+      },
+      "put": {
+        "description": "Split an entry's money that left the budget across envelopes (or name the envelopes money that came in goes\nback to): its whole split, each part with an amount, together at most what crossed. `[]` takes it off.",
+        "operationId": "set_entry_split_api_envelopes_entries__transaction_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvelopeSplitWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeSplitRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Entry Split",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
     "/api/envelopes/fill": {
       "post": {
         "description": "Fill several envelopes from Unallocated at once: one fill per envelope with an amount.",
@@ -14512,7 +15062,7 @@
     },
     "/api/envelopes/moves": {
       "post": {
-        "description": "Fill an envelope (no `from_category_id`: from Unallocated), move money between two, or take it back to\nUnallocated (no `to_category_id`). Taking out more than an envelope holds needs `allow_short`.",
+        "description": "Fill an envelope (no `from_envelope_id`: from Unallocated), move money between two, or take it back to\nUnallocated (no `to_envelope_id`). Taking out more than an envelope holds needs `allow_short`.",
         "operationId": "create_move_api_envelopes_moves_post",
         "requestBody": {
           "content": {
@@ -14552,6 +15102,255 @@
           }
         ],
         "summary": "Create Move",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
+    "/api/envelopes/{envelope_id}": {
+      "delete": {
+        "description": "Remove an envelope nothing ever went into or out of; one with history is closed instead (`outcome`).",
+        "operationId": "delete_envelope_api_envelopes__envelope_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeDeleteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      },
+      "get": {
+        "operationId": "get_envelope_api_envelopes__envelope_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      },
+      "patch": {
+        "description": "Rename an envelope, or change its note, icon or colour (`tint`: null for its icon's own).",
+        "operationId": "update_envelope_api_envelopes__envelope_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvelopeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
+    "/api/envelopes/{envelope_id}/close": {
+      "post": {
+        "description": "No longer offered; what is in it goes back to Unallocated.",
+        "operationId": "close_envelope_api_envelopes__envelope_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
+    "/api/envelopes/{envelope_id}/reopen": {
+      "post": {
+        "operationId": "reopen_envelope_api_envelopes__envelope_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reopen Envelope",
         "tags": [
           "envelopes"
         ]
@@ -17563,18 +18362,18 @@
         ]
       }
     },
-    "/api/views/envelope/{category_id}": {
+    "/api/views/envelope/{envelope_id}": {
       "get": {
         "description": "One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and\nthe other envelopes for the Move sheet.",
-        "operationId": "envelope_view_api_views_envelope__category_id__get",
+        "operationId": "envelope_view_api_views_envelope__envelope_id__get",
         "parameters": [
           {
             "in": "path",
-            "name": "category_id",
+            "name": "envelope_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Category Id",
+              "title": "Envelope Id",
               "type": "string"
             }
           }
@@ -18194,6 +18993,33 @@
           }
         ],
         "summary": "To Categorise View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/to-file": {
+      "get": {
+        "description": "The entries whose money left the budget and is not all in envelopes yet, newest first (up to 50), each with what\nwaits, and every open envelope with what is in it.",
+        "operationId": "to_file_view_api_views_to_file_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToFileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "To File View",
         "tags": [
           "views"
         ]

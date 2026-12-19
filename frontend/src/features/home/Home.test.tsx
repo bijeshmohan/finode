@@ -168,12 +168,12 @@ describe("Home", () => {
         cash_after: "55131",
       },
       where: [
-        { category_id: "c-food", name: "Food", icon: "utensils", tint: null, amount: "400", part: 667 },
-        { category_id: null, name: "Other", icon: "circle-ellipsis", tint: "slate", amount: "200", part: 333 },
+        { envelope_id: "c-food", name: "Food", icon: "utensils", tint: null, amount: "400", part: 667 },
+        { envelope_id: null, name: "Other", icon: "circle-ellipsis", tint: "slate", amount: "200", part: 333 },
       ],
       watch: [
         {
-          category_id: "c-shop",
+          envelope_id: "c-shop",
           name: "Shopping",
           icon: "shopping-bag",
           tint: null,
@@ -183,7 +183,7 @@ describe("Home", () => {
         },
       ],
       insight: {
-        category_id: "c-fuel",
+        envelope_id: "c-fuel",
         name: "Fuel",
         icon: "fuel",
         tint: null,

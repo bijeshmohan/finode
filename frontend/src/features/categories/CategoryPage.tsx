@@ -55,12 +55,6 @@ function CategoryMenu({
         <Icon name="edit" />
         Edit
       </Link>
-      {!earning && (
-        <Link to={`/envelopes/${view.id}`}>
-          <Icon name="budget" />
-          Open the envelope
-        </Link>
-      )}
       {view.closed_on ? (
         <>
           <MenuNote>
@@ -145,7 +139,7 @@ export function CategoryPage() {
       </>
     );
   const earning = view.kind === "earning";
-  const leave = back ? safeNext(back) : earning ? "/categories" : `/envelopes/${view.id}`;
+  const leave = back ? safeNext(back) : "/categories";
   const leaveName = leave.startsWith("/envelopes/")
     ? view.name
     : leave.startsWith("/envelopes")

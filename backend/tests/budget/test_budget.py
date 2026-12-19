@@ -1,12 +1,13 @@
 """A month seen through the envelopes (services/budget.py): what was put in and spent, what carries on, and what is left
-in no envelope (Unallocated, services/envelope.py). Money goes in by envelope fills (/api/envelopes/moves); nothing
-resets on the 1st (classic envelopes, 2026-12-17)."""
+in no envelope (Unallocated, services/envelope.py). Money goes in by envelope fills (/api/envelopes/moves) and leaves by
+an entry's envelope split; nothing resets on the 1st (classic envelopes, 2026-12-17; envelopes apart from categories,
+2026-12-19)."""
 
 from datetime import date, timedelta
 
 import pytest
 
-from tests.books import leg, post_account
+from tests.books import leg, new_envelope, post_account
 from tests.svc import envelopes, month, report, unallocated
 
 THIS_MONTH = date.today().replace(day=1)
@@ -19,15 +20,27 @@ def account(client, root, name, parent, **extra):
     return response.json()
 
 
+def _roots(client):
+    return {a["name"]: a["id"] for a in client.get("/api/accounts/").json() if a["parent_id"] is None}
+
+
 def move(client, source, target, amount, on=None, category=None):
-    """Money goes from the source to the target; `category` labels the target's line (a payment into a loan: EMI)."""
+    """Money goes from the source to the target; `category` labels the target's line (a payment into a loan: EMI). An
+    envelope as the target is spending (on Expenses) paid from it; as the source, a refund given back to it."""
     label = {"category_id": category["id"]} if category else {}
+    envelope = target if target.get("envelope") else source if source.get("envelope") else None
+    if envelope is not None:
+        expenses = {"id": _roots(client)["Expenses"]}
+        target = expenses if target is envelope else target
+        source = expenses if source is envelope else source
     body = {
         "postings": [
             leg(target, "debit", amount, **label),
             leg(source, "credit", amount),
         ]
     }
+    if envelope is not None:
+        body["envelopes"] = [{"envelope_id": envelope["id"], "amount": amount}]
     if on:
         body["date"] = on
     response = client.post("/api/transactions/", json=body)
@@ -40,7 +53,7 @@ def budget(client, when=None):
 
 def assign(client, category, amount, month=None):
     """Fill an envelope from Unallocated (on the month's first day, or today), and read the month back."""
-    body = {"to_category_id": category["id"], "amount": amount}
+    body = {"to_envelope_id": category["id"], "amount": amount}
     if month:
         body["date"] = month.isoformat()
     response = client.post("/api/envelopes/moves", json=body)
@@ -50,7 +63,7 @@ def assign(client, category, amount, month=None):
 
 def take(client, source, target, amount, month=None, allow_short=False):
     """Move money between two envelopes (or back to Unallocated: `target` None)."""
-    body = {"from_category_id": source["id"], "to_category_id": target["id"] if target else None, "amount": amount}
+    body = {"from_envelope_id": source["id"], "to_envelope_id": target["id"] if target else None, "amount": amount}
     if month:
         body["date"] = month.isoformat()
     if allow_short:
@@ -66,8 +79,8 @@ def line(data, name):
 def setup(client, root_accounts):
     bank = account(client, root_accounts, "Bank", "Assets", balance="1000")
     salary = account(client, root_accounts, "Salary", "Income")
-    food = account(client, root_accounts, "Food", "Expenses")
-    rent = account(client, root_accounts, "Rent", "Expenses")
+    food = new_envelope(client, "Food")
+    rent = new_envelope(client, "Rent")
     return {"bank": bank, "salary": salary, "food": food, "rent": rent, "roots": root_accounts}
 
 
@@ -197,11 +210,15 @@ def test_moving_more_than_an_envelope_holds_asks_first(client, setup):
 # ---- guards ----------------------------------------------------------------------------------------------
 
 
-def test_deleting_a_category_removes_its_fills(client, setup):
+def test_closing_an_envelope_gives_back_what_is_in_it(client, setup):
     assign(client, setup["rent"], "100")
-    assert client.post(f"/api/categories/{setup['rent']['id']}/delete").status_code == 200
+    deleted = client.delete(f"/api/envelopes/{setup['rent']['id']}")
+    assert deleted.status_code == 200 and deleted.json()["outcome"] == "closed", "it has history: closed, not deleted"
     data = budget(client)
-    assert unallocated(client) == "1000.00" and {l["name"] for l in data["lines"]} == {"Food"}
+    assert unallocated(client) == "1000.00" and "Rent" not in {l["name"] for l in data["lines"]}, "closed and empty"
+    fresh = new_envelope(client, "Fun")
+    gone = client.delete(f"/api/envelopes/{fresh['id']}")
+    assert gone.json()["outcome"] == "deleted"
 
 
 def test_the_budget_does_not_touch_the_ledger(client, setup):
@@ -227,9 +244,12 @@ def test_the_monthly_plan_routes_are_gone(client, setup):
 # ---- before budgeting started, and later months ---------------------------------------------------------
 
 
-def test_history_before_the_first_fill_is_in_no_envelope(client, setup):
-    move(client, setup["bank"], setup["food"], "40", on=LAST_MONTH.replace(day=10).isoformat())
+def test_history_before_the_first_fill_is_in_no_envelope_and_waits_for_nothing(client, setup):
+    move(client, setup["bank"], {"id": setup["roots"]["Expenses"]}, "40", on=LAST_MONTH.replace(day=10).isoformat())
     assign(client, setup["rent"], "10", THIS_MONTH)
     data = budget(client, THIS_MONTH)
     assert line(data, "Food")["available"] == "0.00"
     assert unallocated(client) == "950.00", "cash 960, 10 in Rent: the past spending is in no envelope"
+    assert envelopes(client)["to_file"] == 0, "spending before budgeting started is not asked to be filed"
+    move(client, setup["bank"], {"id": setup["roots"]["Expenses"]}, "5")
+    assert envelopes(client)["to_file"] == 1 and budget(client)["unfiled"] == "5.00"

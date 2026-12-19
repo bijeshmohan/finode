@@ -28,11 +28,12 @@ from .transaction_rows import HOME_FIRST, AccountIndex, LinePart, RowKind, Trans
 RECENT_LIMIT = 8
 StepKey = Literal["account", "spend", "budget"]
 ZERO = Decimal(0)
+MONEY_ZERO = Decimal("0.00")  # a sum of money that may be empty, written as the budget writes its figures
 SOON_DAYS = 7  # Next 7 days: what leaves (or reaches) the accounts from tomorrow to a week from today
 WHERE_PARTS = 5  # Where it went: the biggest categories, the rest as "Other"
 WATCH_MOST = 3  # Worth a look: at most this many categories, the most overspent first
-NEARLY_OUT = Decimal("0.1")  # a category is nearly out with a tenth or less of what it had left
-INSIGHT_SHARE = Decimal("0.2")  # a category's change from last month is worth saying at a fifth of its size
+NEARLY_OUT = Decimal("0.1")  # an envelope is nearly out with a tenth or less of what it had left
+INSIGHT_SHARE = Decimal("0.2")  # an envelope's change from last month is worth saying at a fifth of its size
 CHART_SCALE = 1000  # the pace chart's points: thousandths of the chart's height
 
 
@@ -94,9 +95,9 @@ class Soon:
 
 @dataclass
 class Share:
-    """One part of Where it went: a category (or the rest, as Other, with no id)."""
+    """One part of Where it went: an envelope (or the rest, as Other, with no id)."""
 
-    category_id: UUID | None
+    envelope_id: UUID | None
     name: str
     icon: str
     tint: str | None
@@ -106,9 +107,9 @@ class Share:
 
 @dataclass
 class Watch:
-    """A category worth a look: overspent (`left` below zero) or nearly out."""
+    """An envelope worth a look: short (`left` below zero) or nearly out."""
 
-    category_id: UUID
+    envelope_id: UUID
     name: str
     icon: str
     tint: str | None
@@ -119,9 +120,9 @@ class Watch:
 
 @dataclass
 class Insight:
-    """One comparison with last month: what a category spent by today against what it had by the same day then."""
+    """One comparison with last month: what an envelope spent by today against what it had by the same day then."""
 
-    category_id: UUID
+    envelope_id: UUID
     name: str
     icon: str
     tint: str | None
@@ -212,7 +213,7 @@ def home_view(
     plan, daily = budget.view_with_days(when)
     # Left in envelopes (the owner's choice, 2026-12-19): what is in them at the month's end, a short envelope counting
     # nothing (it shows under Watch instead), out of that and what was spent this month.
-    left = sum((max(line.available, ZERO) for line in plan.lines), ZERO)
+    left = sum((line.available for line in plan.lines if line.available > 0), MONEY_ZERO)
     to_spend = plan.activity + left
     glance = Glance(
         has_budget=budget.started(),
@@ -229,13 +230,13 @@ def home_view(
     home.pace = _pace(
         when, month_end, today if is_current else month_end, daily, to_spend if glance.has_budget else None
     )
-    home.where = _where(plan.lines)
+    home.where = _where(plan.lines, plan.unfiled)
     home.watch = _watch(plan.lines) if glance.has_budget else []
     if is_current:
         home.days_left = month_end.day - today.day + 1
         if glance.has_budget and left > 0:
             home.per_day = (left / home.days_left).quantize(Decimal(1), rounding=ROUND_DOWN)
-        home.insight = _insight(when, today, daily, plan.lines, {w.category_id for w in home.watch})
+        home.insight = _insight(when, today, daily, plan.lines, {w.envelope_id for w in home.watch})
         if coming is not None:
             home.soon = _soon(today, coming, accounts, categories, all_accounts)
         if has_account:
@@ -289,13 +290,16 @@ def _pace(
     )
 
 
-def _where(lines: list[BudgetLine]) -> list[Share]:
-    """The month's spending by category, biggest first; past the first few, the rest together as Other."""
+def _where(lines: list[BudgetLine], unfiled: Decimal = ZERO) -> list[Share]:
+    """The month's spending by envelope, biggest first; past the first few, the rest together as Other, and last what
+    left the budget in no envelope yet (it waits to be filed)."""
     spent = sorted((line for line in lines if line.activity > 0), key=lambda line: (-line.activity, line.name.lower()))
-    shares = [Share(line.category_id, line.name, line.icon, line.tint, line.activity) for line in spent[:WHERE_PARTS]]
+    shares = [Share(line.envelope_id, line.name, line.icon, line.tint, line.activity) for line in spent[:WHERE_PARTS]]
     rest = sum((line.activity for line in spent[WHERE_PARTS:]), ZERO)
     if rest > 0:
         shares.append(Share(None, "Other", "circle-ellipsis", "slate", rest))
+    if unfiled > 0:
+        shares.append(Share(None, "In no envelope", "circle-dashed", "slate", unfiled))
     whole = sum((share.amount for share in shares), ZERO)
     for share in shares:
         share.part = int((share.amount / whole * CHART_SCALE).to_integral_value())
@@ -308,7 +312,7 @@ def _watch(lines: list[BudgetLine]) -> list[Watch]:
 
     def watch(line: BudgetLine) -> Watch:
         return Watch(
-            line.category_id,
+            line.envelope_id,
             line.name,
             line.icon,
             line.tint,
@@ -334,15 +338,15 @@ def _watch(lines: list[BudgetLine]) -> list[Watch]:
 def _insight(
     when: date, today: date, daily: dict[UUID, dict[date, Decimal]], lines: list[BudgetLine], skip: set[UUID]
 ) -> Insight | None:
-    """The category whose spending so far differs most from what it had spent by the same day last month, when the
-    difference is at least a fifth of the larger of the two (a category already worth a look is left out)."""
+    """The envelope whose spending so far differs most from what it had spent by the same day last month, when the
+    difference is at least a fifth of the larger of the two (an envelope already worth a look is left out)."""
     before = (when - timedelta(days=1)).replace(day=1)
     same_day = before.replace(day=min(today.day, calendar.monthrange(before.year, before.month)[1]))
     best: tuple[Decimal, BudgetLine, Decimal] | None = None
     for line in lines:
-        if line.category_id in skip:
+        if line.envelope_id in skip:
             continue
-        days = daily.get(line.category_id, {})
+        days = daily.get(line.envelope_id, {})
         now = sum((a for d, a in days.items() if when <= d <= today), ZERO)
         then = sum((a for d, a in days.items() if before <= d <= same_day), ZERO)
         difference = now - then
@@ -354,7 +358,7 @@ def _insight(
         return None
     difference, line, _ = best
     return Insight(
-        line.category_id, line.name, line.icon, line.tint, abs(difference), difference < 0, _month_name(before)
+        line.envelope_id, line.name, line.icon, line.tint, abs(difference), difference < 0, _month_name(before)
     )
 
 

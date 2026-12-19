@@ -38,13 +38,25 @@ def spent(api, books):
             payee=payee,
             date=(today - timedelta(days=days)).isoformat(),
             postings=[leg(books[category], "debit", amount), leg(books["checking"], "credit", amount)],
+            envelopes=[
+                {
+                    "envelope_id": books[f"{'groceries' if category == 'food' else category}_envelope"]["id"],
+                    "amount": amount,
+                }
+            ],
         )
     api.post("/categories/", name="Freelance", kind="earning", icon="laptop")  # Categories lists income only
     api.post(
-        "/envelopes/moves", to_category_id=books["food"]["id"], amount="6000", date=today.replace(day=1).isoformat()
+        "/envelopes/moves",
+        to_envelope_id=books["groceries_envelope"]["id"],
+        amount="6000",
+        date=today.replace(day=1).isoformat(),
     )
     api.post(
-        "/envelopes/moves", to_category_id=books["rent"]["id"], amount="2500", date=today.replace(day=1).isoformat()
+        "/envelopes/moves",
+        to_envelope_id=books["rent_envelope"]["id"],
+        amount="2500",
+        date=today.replace(day=1).isoformat(),
     )
     return books
 

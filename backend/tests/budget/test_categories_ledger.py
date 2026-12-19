@@ -12,8 +12,8 @@ from finode.models.category import BudgetCategory
 from finode.models.envelope import EnvelopeMove
 from finode.models.transaction import Posting
 from finode.schemas.category import CategoryCreate, CategoryUpdate
-from tests.books import leg, post_account
-from tests.budget.test_budget import account, assign
+from tests.books import fill, leg, new_envelope, post_account
+from tests.budget.test_budget import account
 from tests.conftest import TEST_USER_ID
 from tests.svc import services, uncategorised
 
@@ -192,26 +192,20 @@ def test_a_category_that_labels_entries_cannot_be_deleted_only_closed(client, se
     assert svc.categories.read(unused.id) is None
 
 
-def test_merging_two_expense_categories_moves_lines_labels_and_plan(client, session, books):
+def test_merging_two_expense_categories_moves_lines_and_labels_and_leaves_envelopes_be(client, session, books):
     entry(client, [(books["emi"]["id"], "debit", "10", None), (books["bank"]["id"], "credit", "10", None)])
     spent = entry(client, [(books["emi"]["id"], "debit", "7", None), (books["bank"]["id"], "credit", "7", None)])
-    assign(client, books["emi"], "500")
-    assign(client, books["food"], "300")
+    envelope = new_envelope(client, "EMI")
+    fill(client, envelope["id"], "500")
     result = services(session).categories.merge(UUID(books["emi"]["id"]), UUID(books["food"]["id"]))
-    assert result.merged
+    assert result.merged and result.plan_months_moved == 0
     session.expire_all()
     assert "EMI" not in categories(session)
     food = UUID(books["food"]["id"])
     assert {p.category_id for p in session.exec(select(Posting)).all()} <= {food, None}
     assert lines(session, spent.json()["id"])[(roots(client)["Expenses"], "debit")] == food
-    rows = session.exec(select(EnvelopeMove)).all()
-    assert sorted((r.to_category_id, r.amount) for r in rows) == [(food, Decimal("300")), (food, Decimal("500"))]
-
-
-def test_a_fill_is_kept_against_the_category(client, session, books):
-    assign(client, books["food"], "300")
     row = session.exec(select(EnvelopeMove)).one()
-    assert row.to_category_id == UUID(books["food"]["id"]) and row.from_category_id is None
+    assert (row.to_envelope_id, row.amount) == (UUID(envelope["id"]), Decimal("500")), "envelopes are apart"
 
 
 # ---- the category service ----------------------------------------------------------------------

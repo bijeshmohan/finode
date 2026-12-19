@@ -12,6 +12,7 @@ from ..clock import local_today
 from ..models.transaction import PostingSide
 from ..tags import clean_names
 from .day import Day
+from .envelope import EnvelopePart
 
 
 class _PostingFields(BaseModel):
@@ -144,6 +145,9 @@ class TransactionCreate(TransactionBase, ReferenceFields):
     related_id: UUID | None = None
     # Labels on the entry ("goa-trip"): each in its one form (no #, lower case), once, at most 10.
     tags: list[str] = Field(default_factory=list)
+    # How the money it moves across the budget's edge is split across envelopes (services/envelope_split.py); none:
+    # it waits to be filed.
+    envelopes: list[EnvelopePart] = Field(default_factory=list)
 
     @field_validator("tags")
     @classmethod
@@ -227,6 +231,9 @@ class TransactionUpdate(ReferenceFields):
     related_id: UUID | None = None
     # The entry's tags, all of them (replacing the old ones; [] takes them all off); leave it out to keep them.
     tags: list[str] | None = None
+    # The entry's whole envelope split ([] takes it off); leave it out to keep it (it goes by itself when no money
+    # crosses the budget's edge any more, and a split bigger than what crosses is refused).
+    envelopes: list[EnvelopePart] | None = None
 
     @field_validator("payee")
     @classmethod

@@ -1,6 +1,6 @@
 """Categories are one flat list: no groups, no group budgets, no group screens. Names are unique per kind."""
 
-from tests.books import leg
+from tests.books import leg, new_envelope, split
 from tests.budget.test_budget import assign, budget
 from tests.svc import unallocated
 
@@ -17,8 +17,11 @@ def bank(client, balance="1000"):
     return response.json()
 
 
-def spend(client, account, category, amount):
-    body = {"postings": [leg(category, "debit", amount), leg(account, "credit", amount)]}
+def spend(client, account, category, amount, envelope=None):
+    body = {
+        "postings": [leg(category, "debit", amount), leg(account, "credit", amount)],
+        "envelopes": split((envelope, amount)) if envelope else [],
+    }
     assert client.post("/api/transactions/", json=body).status_code == 201
 
 
@@ -39,7 +42,7 @@ def test_names_are_unique_per_kind(client):
 def test_budget_is_one_ranked_list(client):
     bank(client)
     for name, amount in (("Small", "100"), ("Big", "300"), ("Middle", "200")):
-        assign(client, made(client, name), amount)
+        assign(client, new_envelope(client, name), amount)
     lines = budget(client)["lines"]
     assert [line["name"] for line in lines if line["name"] in ("Big", "Middle", "Small")] == ["Big", "Middle", "Small"]
     assert all("group" not in line and "depth" not in line for line in lines)
@@ -62,13 +65,14 @@ def test_close_and_reopen_touch_one_category(client):
     assert b["id"] in {c["id"] for c in client.get("/api/categories/").json()}
 
 
-def test_figures_are_the_categories_own(client):
+def test_figures_are_each_envelopes_own(client):
     hdfc = bank(client)
-    groceries, dairy = made(client, "Groceries"), made(client, "Dairy")
+    groceries, dairy = new_envelope(client, "Groceries"), new_envelope(client, "Dairy")
+    food = made(client, "Food")
     assign(client, groceries, "300")
     assign(client, dairy, "100")
-    spend(client, hdfc, groceries, "120")
-    spend(client, hdfc, dairy, "40")
+    spend(client, hdfc, food, "120", groceries)
+    spend(client, hdfc, food, "40", dairy)
     data = budget(client)
     by_name = {line["name"]: line for line in data["lines"]}
     assert by_name["Groceries"]["available"] == "180.00" and by_name["Dairy"]["available"] == "60.00"

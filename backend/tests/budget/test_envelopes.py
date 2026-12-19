@@ -1,11 +1,13 @@
 """Classic envelopes (docs/developer/envelopes.md): balances that carry forward, Unallocated, fills and moves, the
-register, short envelopes that stay short until covered."""
+register, short envelopes that stay short until covered. Envelopes are apart from categories (2026-12-19): spending
+leaves one by an entry's envelope split."""
 
 from datetime import timedelta
 
 import pytest
 
 from finode.clock import local_today
+from tests.books import new_envelope
 from tests.budget.test_budget import account, assign, move
 from tests.svc import envelopes
 
@@ -18,8 +20,8 @@ LAST_MONTH = (THIS_MONTH - timedelta(days=1)).replace(day=1)
 def books(client, root_accounts):
     bank = account(client, root_accounts, "Bank", "Assets", balance="1000")
     salary = account(client, root_accounts, "Salary", "Income")
-    food = account(client, root_accounts, "Food", "Expenses")
-    rent = account(client, root_accounts, "Rent", "Expenses")
+    food = new_envelope(client, "Food")
+    rent = new_envelope(client, "Rent")
     return {"bank": bank, "salary": salary, "food": food, "rent": rent}
 
 
@@ -28,7 +30,7 @@ def envelope(data, name):
 
 
 def fill(client, category, amount, on=None, **extra):
-    body = {"to_category_id": category["id"], "amount": amount, **extra}
+    body = {"to_envelope_id": category["id"], "amount": amount, **extra}
     if on:
         body["date"] = on.isoformat()
     response = client.post("/api/envelopes/moves", json=body)
@@ -74,10 +76,10 @@ def test_moving_between_envelopes_and_taking_back(client, books):
     fill(client, books["food"], "300")
     moved = client.post(
         "/api/envelopes/moves",
-        json={"from_category_id": books["food"]["id"], "to_category_id": books["rent"]["id"], "amount": "100"},
+        json={"from_envelope_id": books["food"]["id"], "to_envelope_id": books["rent"]["id"], "amount": "100"},
     )
     assert moved.status_code == 201, moved.text
-    back = client.post("/api/envelopes/moves", json={"from_category_id": books["food"]["id"], "amount": "50"})
+    back = client.post("/api/envelopes/moves", json={"from_envelope_id": books["food"]["id"], "amount": "50"})
     assert back.status_code == 201, back.text
     data = envelopes(client)
     assert envelope(data, "Food")["balance"] == "150.00" and envelope(data, "Rent")["balance"] == "100.00"
@@ -86,11 +88,11 @@ def test_moving_between_envelopes_and_taking_back(client, books):
 
 def test_taking_out_more_than_is_in_it_needs_a_yes(client, books):
     fill(client, books["food"], "100")
-    refused = client.post("/api/envelopes/moves", json={"from_category_id": books["food"]["id"], "amount": "150"})
+    refused = client.post("/api/envelopes/moves", json={"from_envelope_id": books["food"]["id"], "amount": "150"})
     assert refused.status_code == 400 and "holds only 100" in refused.json()["detail"]
     fill_back = client.post(
         "/api/envelopes/moves",
-        json={"from_category_id": books["food"]["id"], "amount": "150", "allow_short": True},
+        json={"from_envelope_id": books["food"]["id"], "amount": "150", "allow_short": True},
     )
     assert fill_back.status_code == 201
     assert envelope(envelopes(client), "Food")["balance"] == "-50.00"
@@ -101,18 +103,18 @@ def test_refusals(client, books):
         return client.post("/api/envelopes/moves", json={"amount": "1", **body})
 
     assert post().status_code == 400, "no envelope at all"
-    assert post(from_category_id=books["food"]["id"], to_category_id=books["food"]["id"]).status_code == 400
-    assert post(to_category_id=books["salary"]["id"]).status_code == 400, "income is not an envelope"
+    assert post(from_envelope_id=books["food"]["id"], to_envelope_id=books["food"]["id"]).status_code == 400
+    assert post(to_envelope_id=books["salary"]["id"]).status_code == 404, "an account is not an envelope"
     assert (
-        client.post("/api/envelopes/moves", json={"to_category_id": books["food"]["id"], "amount": "0"}).status_code
+        client.post("/api/envelopes/moves", json={"to_envelope_id": books["food"]["id"], "amount": "0"}).status_code
         == 422
     )
     assert (
-        client.post("/api/envelopes/moves", json={"to_category_id": books["food"]["id"], "amount": "1.234"}).status_code
+        client.post("/api/envelopes/moves", json={"to_envelope_id": books["food"]["id"], "amount": "1.234"}).status_code
         == 400
     )
     missing = "00000000-0000-4000-8000-000000000001"
-    assert post(to_category_id=missing).status_code == 404
+    assert post(to_envelope_id=missing).status_code == 404
     assert client.get(f"/api/views/envelope/{missing}").status_code == 404
 
 
@@ -121,7 +123,7 @@ def test_the_register_shows_the_balance_after_each_line(client, books):
     move(client, books["bank"], books["food"], "120", on=LAST_MONTH.isoformat())
     client.post(
         "/api/envelopes/moves",
-        json={"from_category_id": books["food"]["id"], "to_category_id": books["rent"]["id"], "amount": "30"},
+        json={"from_envelope_id": books["food"]["id"], "to_envelope_id": books["rent"]["id"], "amount": "30"},
     )
     detail = client.get(f"/api/views/envelope/{books['food']['id']}").json()
     assert detail["envelope"]["balance"] == "150.00"
@@ -153,13 +155,13 @@ def test_the_monthly_plan_counts_as_fills_until_the_apps_move(client, books):
     assert envelope(data, "Food")["balance"] == "-50.00"
 
 
-def test_spending_before_the_first_fill_is_in_no_envelope(client, books):
+def test_a_split_before_the_first_fill_still_comes_out_of_its_envelope(client, books):
     move(client, books["bank"], books["food"], "100", on=LAST_MONTH.isoformat())
     fill(client, books["food"], "50")
-    assert envelope(envelopes(client), "Food")["balance"] == "50.00"
+    assert envelope(envelopes(client), "Food")["balance"] == "-50.00", "the person said Food paid"
 
 
-def test_uncategorised_spending_lowers_unallocated(client, books, root_accounts):
+def test_spending_in_no_envelope_lowers_unallocated_and_waits(client, books, root_accounts):
     fill(client, books["food"], "100")
     expenses = root_accounts["Expenses"]
     response = client.post(
@@ -174,20 +176,10 @@ def test_uncategorised_spending_lowers_unallocated(client, books, root_accounts)
     assert response.status_code == 201, response.text
     data = envelopes(client)
     assert "Uncategorised" not in {e["name"] for e in data["envelopes"]}
-    assert data["unallocated"] == "860.00"
-
-
-def test_merging_categories_moves_their_fills(client, books):
-    fill(client, books["food"], "100")
-    fill(client, books["rent"], "40")
-    client.post(
-        "/api/envelopes/moves",
-        json={"from_category_id": books["food"]["id"], "to_category_id": books["rent"]["id"], "amount": "10"},
-    )
-    response = client.post(f"/api/categories/{books['food']['id']}/merge", json={"into": books["rent"]["id"]})
-    assert response.status_code == 200, response.text
-    data = envelopes(client)
-    assert envelope(data, "Rent")["balance"] == "140.00" and data["unallocated"] == "860.00"
+    assert data["unallocated"] == "860.00" and (data["to_file"], data["to_file_total"]) == (1, "40.00")
+    waiting = client.get("/api/views/to-file").json()
+    assert waiting["count"] == 1 and waiting["entries"][0]["left"] == "40.00"
+    assert [e["name"] for e in waiting["envelopes"]] == ["Food", "Rent"]
 
 
 def test_backup_round_trip_keeps_the_moves(client, books):
@@ -196,8 +188,8 @@ def test_backup_round_trip_keeps_the_moves(client, books):
     assert backup["envelope_moves"] == [
         {
             "date": TODAY.isoformat(),
-            "from_category_id": None,
-            "to_category_id": books["food"]["id"],
+            "from_envelope_id": None,
+            "to_envelope_id": books["food"]["id"],
             "amount": "100.00",
             "note": "payday",
         }
@@ -222,4 +214,4 @@ def test_the_envelopes_page_and_an_envelopes_page(client, books):
         "0.00",
     )
     assert [o["name"] for o in page["others"]] == ["Rent"] and len(page["lines"]) == 2
-    assert client.get(f"/api/views/envelope/{books['salary']['id']}").status_code == 400
+    assert client.get(f"/api/views/envelope/{books['salary']['id']}").status_code == 404

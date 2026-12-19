@@ -82,5 +82,5 @@ class CategoryDeleteResult(BaseModel):
 class CategoryMergeResult(MergeResult):
     """What folding one category into another did (or, for a dry run, would do)."""
 
-    # The fills and moves of the folded envelope, now the other envelope's (the name is from the monthly budget).
+    # Always 0 since envelopes are apart from categories (2026-12-19); kept for older clients.
     plan_months_moved: int

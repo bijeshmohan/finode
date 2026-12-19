@@ -103,6 +103,8 @@ from ..schemas.views import (
     ToCategoriseView,
     TodoBill,
     TodoView,
+    ToFileEntryRead,
+    ToFileView,
     TransactionDetails,
     TransactionsView,
     UpcomingRead,
@@ -156,6 +158,7 @@ from ..services.transaction_rows import (
     TransactionRow,
     day_totals,
     filter_options,
+    list_rows,
     month_list,
     to_row,
     transaction_details,
@@ -1122,7 +1125,7 @@ def _envelope_row(e: EnvelopeRead) -> EnvelopeRowRead:
     if e.last_fill:
         percent = 0 if e.balance <= 0 else min(100, int(round(e.balance / e.last_fill * 100, 0)))
     return EnvelopeRowRead(
-        category_id=e.category_id,
+        envelope_id=e.envelope_id,
         name=e.name,
         icon=e.icon,
         tint=e.tint,
@@ -1150,20 +1153,39 @@ def envelopes_view(envelopes: Envelopes, categorise: Categorise):
         short=[r for r in rows if r.short],
         rows=[r for r in rows if not r.short],
         to_categorise=_waiting_summary(categorise.summary()),
+        to_file=data.to_file,
+        to_file_total=data.to_file_total,
     )
 
 
-@router.get("/envelope/{category_id}", response_model=EnvelopeView)
-def envelope_view(category_id: UUID, envelopes: Envelopes):
+@router.get("/to-file", response_model=ToFileView)
+def to_file_view(accounts: Accounts, categories: Categories, transactions: Transactions, envelopes: Envelopes):
+    """The entries whose money left the budget and is not all in envelopes yet, newest first (up to 50), each with what
+    waits, and every open envelope with what is in it."""
+    waiting = envelopes.waiting()
+    loaded = transactions.read_many(list(waiting))
+    newest = sorted(loaded.values(), key=lambda t: (t.date, t.created), reverse=True)[:50]
+    rows = list_rows(newest, _index(accounts, categories), transactions)
+    data = envelopes.view()
+    return ToFileView(
+        count=len(waiting),
+        total=sum(waiting.values(), ZERO),
+        entries=[ToFileEntryRead(row=row_read(r), left=waiting[r.transaction.id]) for r in rows],
+        envelopes=[_envelope_row(e) for e in data.envelopes if not e.closed],
+    )
+
+
+@router.get("/envelope/{envelope_id}", response_model=EnvelopeView)
+def envelope_view(envelope_id: UUID, envelopes: Envelopes):
     """One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and
     the other envelopes for the Move sheet."""
     try:
-        detail = envelopes.detail(category_id)
+        detail = envelopes.detail(envelope_id)
     except EnvelopeError as e:
         raise HTTPException(status_code=404 if "not found" in str(e) else 400, detail=str(e)) from None
     month = local_today().replace(day=1)
     this_month = [line for line in detail.lines if line.date >= month]
-    others = [_envelope_row(e) for e in envelopes.view().envelopes if e.category_id != category_id and not e.closed]
+    others = [_envelope_row(e) for e in envelopes.view().envelopes if e.envelope_id != envelope_id and not e.closed]
     return EnvelopeView(
         envelope=_envelope_row(detail.envelope),
         filled_this_month=sum((ln.amount for ln in this_month if ln.kind in ("fill", "move_in")), ZERO),

@@ -33,7 +33,7 @@ class CategoryPage:
     total: Decimal
     # What was labelled with it, newest first.
     entries: list[RegisterRow]
-    # A spending category's line of the month's budget (none for an earning one or one the budget does not list).
+    # Always none since envelopes are apart from categories (2026-12-19); goes with categories as accounts.
     budget: BudgetLine | None
 
     @property
@@ -50,12 +50,11 @@ def category_page(
     """A category's own page for one month (`end`: its last day counted, today in this month)."""
     entries = [e for e in categories.register(category.id) if when <= e.date <= end]
     earning = category.kind == "earning"
-    line = None if earning else next((ln for ln in budget.view(when).lines if ln.category_id == category.id), None)
     return CategoryPage(
         category=category,
         total=sum((e.change for e in entries), ZERO),
         entries=[category_register_row(e, earning) for e in reversed(entries)],
-        budget=line,
+        budget=None,
     )
 
 

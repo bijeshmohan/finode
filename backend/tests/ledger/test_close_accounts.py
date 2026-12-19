@@ -4,9 +4,9 @@ from uuid import UUID
 
 import pytest
 
-from tests.books import into, leg, post_account
-from tests.budget.test_budget import assign, budget, line, take
-from tests.svc import services
+from tests.books import into, leg, new_envelope, post_account
+from tests.budget.test_budget import assign, budget, take
+from tests.svc import envelopes, services, unallocated
 
 
 @pytest.fixture
@@ -189,13 +189,13 @@ def test_a_closed_accounts_page_says_so_and_starts_no_entry(client, books):
     assert client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["closed_on"] is None
 
 
-def test_a_closed_category_leaves_the_budget_once_it_is_empty(client, books):
-    assign(client, books["groceries"], "50")
-    assert client.post(f"/api/categories/{books['groceries']['id']}/close").status_code == 200
-    assert line(budget(client), "Groceries")["assigned"] == "50.00", "it still holds money this month"
-    assert take(client, books["groceries"], None, "50").status_code == 201, "given back to Unallocated"
-    names = [l["name"] for l in budget(client)["lines"]]
-    assert "Groceries" not in names and names == ["Food"], "its open group stays, now a plain row"
+def test_a_closed_envelope_leaves_the_budget_and_gives_back_what_it_held(client, books):
+    shop, spare = new_envelope(client, "Shop"), new_envelope(client, "Spare")
+    assign(client, shop, "50")
+    assert client.post(f"/api/envelopes/{shop['id']}/close").status_code == 200
+    assert [l["name"] for l in budget(client)["lines"]] == ["Spare"], "its 50 went back to Unallocated"
+    assert unallocated(client) == envelopes(client)["cash"]
+    assert take(client, spare, shop, "1", allow_short=True).status_code == 400, "a closed envelope takes nothing"
 
 
 @pytest.mark.anyio

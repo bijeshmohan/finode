@@ -10,8 +10,8 @@ from .conftest import Api
 def _long_lists(page: Page, api: Api) -> None:
     page.set_viewport_size({"width": 390, "height": 700})
     for i in range(40):
-        # Envelopes (spending) and Categories (income only since 2026-12-19) each get a long list.
-        api.post("/categories/", name=f"Env {i:02}", kind="spending", icon="tag")
+        # Envelopes and Categories (income only since 2026-12-19) each get a long list.
+        api.post("/envelopes/", name=f"Env {i:02}", icon="tag")
         api.post("/categories/", name=f"Cat {i:02}", kind="earning", icon="tag")
     page.goto("/categories")
     expect(page.get_by_text("Cat 39")).to_be_visible()

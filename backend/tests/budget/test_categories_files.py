@@ -6,6 +6,7 @@ from uuid import UUID
 import pytest
 
 from finode.auth.identity import CurrentUser, require_authenticated_user
+from finode.clock import local_today
 from finode.main import app
 from tests.books import leg
 from tests.budget.test_budget import account, budget, line
@@ -73,7 +74,7 @@ def test_a_rule_can_name_the_category_of_what_it_pays(client, books):
     labels = {p["account_id"]: p["category_id"] for p in entry["postings"]}
     assert labels[books["loan"]["id"]] == books["emi"]["id"]
     assert labels[books["bank"]["id"]] is None
-    assert line(budget(client), "EMI")["activity"] == "15000.00"
+    assert budget(client)["lines"] == [], "a category files no envelope: envelopes are apart (2026-12-19)"
 
 
 def test_a_rule_with_a_category_that_does_not_fit_is_refused(client, books):
@@ -141,7 +142,7 @@ def test_a_backup_carries_the_category_of_each_line_and_rule_and_restoring_gives
     paid(client, books["bank"], books["food"], "40")
     make_rule(client, books, category_id=books["emi"]["id"])
     doc = client.get("/api/backup").json()
-    assert doc["version"] == 8 and {c["name"] for c in doc["categories"]} >= {"SIP", "Food", "EMI"}
+    assert doc["version"] == 9 and {c["name"] for c in doc["categories"]} >= {"SIP", "Food", "EMI"}
     labelled = [p for t in doc["transactions"] for p in t["postings"] if p["category"]]
     assert {p["category"] for p in labelled} == {books["sip"]["id"], books["food"]["id"], books["emi"]["id"]}
     assert doc["recurring"][0]["category"] == books["emi"]["id"]
@@ -153,8 +154,6 @@ def test_a_backup_carries_the_category_of_each_line_and_rule_and_restoring_gives
         got = {names[p["category"]] for t in again["transactions"] for p in t["postings"] if p["category"]}
         assert got == {"SIP", "Food", "EMI"}
         assert names[again["recurring"][0]["category"]] == "EMI"
-        sip_activity = line(month(client), "SIP")["activity"]
-        assert sip_activity == "300.00", "the budget counts the restored label"
     finally:
         as_user(TEST_USER_ID)
 
@@ -179,6 +178,9 @@ def as_old_file(doc, version=3):
         for p in t["postings"]:
             if p["account"] in expenses:
                 p["account"], p["category"] = p["category"], None
+    doc.pop("envelopes", None)  # envelopes were spending categories, and an entry's split was its lines' categories
+    for t in doc["transactions"]:
+        t.pop("envelopes", None)
     doc["version"] = version
     return doc
 
@@ -187,11 +189,16 @@ def test_an_older_backup_with_categories_as_accounts_still_restores(client, book
     paid(client, books["bank"], books["loan"], "700", books["emi"])
     paid(client, books["bank"], books["food"], "40")
     doc = as_old_file(client.get("/api/backup").json())
+    first = local_today().replace(day=1).isoformat()
+    doc["envelope_moves"] = [{"date": first, "to_category_id": books["food"]["id"], "amount": "100"}]
     try:
         as_user(OTHER)
         assert restore(client, doc).status_code == 200
+        # Each spending category became an envelope, and what was spent from the first fill on came out of
+        # the envelope its line named.
         assert line(month(client), "EMI")["activity"] == "700.00"
-        assert line(month(client), "Food")["activity"] == "40.00"
+        food = line(month(client), "Food")
+        assert (food["activity"], food["available"]) == ("40.00", "60.00")
     finally:
         as_user(TEST_USER_ID)
 

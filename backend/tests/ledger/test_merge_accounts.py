@@ -4,11 +4,11 @@ import pytest
 
 from finode.clock import local_today
 from finode.repositories.category import CategoryRepository
-from tests.books import fill, into, post_account
+from tests.books import fill, into, new_envelope, post_account
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
-from tests.svc import balanced, month, report, unallocated
+from tests.svc import balanced, report, unallocated
 
 
 def account(client, name, parent, **extra):
@@ -62,32 +62,22 @@ def test_everything_moves_and_the_category_goes(client, books):
             "payee": "Sub",
         },
     ).json()
-    for category, amount in ((books["swiggy"], "100"), (books["zomato"], "50")):
-        fill(client, category["id"], amount, "2026-10-01")
+    fill(client, new_envelope(client, "Eating out")["id"], "100", "2026-10-01")
     ready_before = unallocated(client)
 
     done = merge_category(client, books["swiggy"], books["zomato"])
     assert done.status_code == 200, done.text
     result = done.json()
     assert (result["source"], result["into"]) == ("Swiggy", "Zomato")
-    assert (result["entries_moved"], result["plan_months_moved"], result["recurring_rules_moved"]) == (1, 1, 1)
+    assert (result["entries_moved"], result["plan_months_moved"], result["recurring_rules_moved"]) == (1, 0, 1)
     assert result["balance_moved"] == "30.00" and result["merged"] is True
 
     assert client.get(f"/api/categories/{books['swiggy']['id']}").status_code == 404
     moved = client.get(f"/api/transactions/{one['id']}").json()
     assert books["zomato"]["id"] in {p["category_id"] for p in moved["postings"]}
     assert client.get(f"/api/recurring/{rule['id']}").json()["category_id"] == books["zomato"]["id"]
-    assert unallocated(client) == ready_before
+    assert unallocated(client) == ready_before, "envelopes are apart from categories"
     assert balanced(client) is True
-
-
-def test_the_plan_of_both_is_added(client, books):
-    for category, amount in ((books["swiggy"], "100"), (books["zomato"], "50")):
-        fill(client, category["id"], amount, "2026-10-01")
-    merge_category(client, books["swiggy"], books["zomato"])
-    lines = month(client, "2026-10-01")["lines"]
-    zomato = next(line for line in lines if line["name"] == "Zomato")
-    assert zomato["assigned"] == "150.00"
 
 
 def test_a_merged_entry_records_who_did_it(client, books):

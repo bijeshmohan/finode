@@ -22,7 +22,7 @@ from finode.models.account import Account
 from finode.models.transaction import Posting, PostingSide, Transaction
 from finode.schemas import AccountCreate, AccountUpdate
 from finode.schemas.category import CategoryCreate
-from finode.schemas.envelope import EnvelopeMoveCreate
+from finode.schemas.envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart
 from finode.schemas.transaction import PostingCreate, TransactionCreate, TransactionUpdate
 from tests.conftest import TEST_USER_ID
 from tests.svc import balanced, services
@@ -234,6 +234,7 @@ def budget_checks(session, s, label: str) -> None:
             month,
             "Unallocated must be what is in the accounts minus what is in the envelopes",
         )
+        assert both.to_file_total >= 0, (label, month, "what waits to be filed is never below nothing")
         assert s.budget.view(month).available == both.in_envelopes, (
             label,
             month,
@@ -249,8 +250,9 @@ def run_budget(session, seed: int, steps: int) -> int:
     salary = s.categories.create(CategoryCreate(name="Salary", kind="earning", icon="tag"))
     cats = [
         s.categories.create(CategoryCreate(name=n, kind="spending", icon="tag"))
-        for n in ("Rent", "Food", "Fun", "Bills")
+        for n in ("Groceries", "Dining", "Power")
     ]
+    envs = [s.envelopes.create(EnvelopeCreate(name=n, icon="tag")) for n in ("Rent", "Food", "Fun", "Bills")]
     done = 0
     for step in range(steps):
         s = services(session)
@@ -259,20 +261,20 @@ def run_budget(session, seed: int, steps: int) -> int:
         label = f"budget seed {seed} step {step} {op}"
         try:
             if op == "assign":
-                cat = rng.choice(cats)
+                env = rng.choice(envs)
                 amount = money(rng)
                 if rng.random() < 0.75:
-                    s.envelopes.move(EnvelopeMoveCreate(date=month, to_category_id=cat.id, amount=amount))
+                    s.envelopes.move(EnvelopeMoveCreate(date=month, to_envelope_id=env.id, amount=amount))
                 else:
-                    held = {e.name: e.balance for e in s.envelopes.view(max(month, local_today())).envelopes}[cat.name]
-                    s.envelopes.move(EnvelopeMoveCreate(date=month, from_category_id=cat.id, amount=amount))
+                    held = {e.name: e.balance for e in s.envelopes.view(max(month, local_today())).envelopes}[env.name]
+                    s.envelopes.move(EnvelopeMoveCreate(date=month, from_envelope_id=env.id, amount=amount))
                     assert held >= amount, (label, "taking money back never leaves an envelope short unless asked")
             elif op == "move":
-                a, b = rng.sample(cats, 2)
+                a, b = rng.sample(envs, 2)
                 before = s.envelopes.view(max(month, local_today())).unallocated
                 s.envelopes.move(
                     EnvelopeMoveCreate(
-                        date=month, from_category_id=a.id, to_category_id=b.id, amount=money(rng) / 10, allow_short=True
+                        date=month, from_envelope_id=a.id, to_envelope_id=b.id, amount=money(rng) / 10, allow_short=True
                     )
                 )
                 assert s.envelopes.view(max(month, local_today())).unallocated == before, (
@@ -282,7 +284,12 @@ def run_budget(session, seed: int, steps: int) -> int:
             elif op in ("spend", "card"):
                 source = bank if op == "spend" else card
                 day = month + timedelta(days=rng.randint(0, 27))
-                amount = money(rng) / 5
+                amount = (money(rng) / 5).quantize(Decimal("0.01"))
+                # Split by amount across up to two envelopes, the rest (sometimes all of it) waiting to be filed.
+                first = (amount * Decimal(rng.randint(0, 10)) / 10).quantize(Decimal("0.01"))
+                second = ((amount - first) * Decimal(rng.randint(0, 10)) / 10).quantize(Decimal("0.01"))
+                a, b = rng.sample(envs, 2)
+                parts = [EnvelopePart(envelope_id=e.id, amount=v) for e, v in ((a, first), (b, second)) if v > 0]
                 s.transactions.create(
                     TransactionCreate(
                         date=day,
@@ -290,6 +297,7 @@ def run_budget(session, seed: int, steps: int) -> int:
                             PostingCreate(category_id=rng.choice(cats).id, side=PostingSide.DEBIT, amount=amount),
                             PostingCreate(account_id=source.id, side=PostingSide.CREDIT, amount=amount),
                         ],
+                        envelopes=parts,
                     )
                 )
             elif op == "income":

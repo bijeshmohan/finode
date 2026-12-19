@@ -19,7 +19,11 @@ def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
     sheet.get_by_role("button", name="Fill envelopes").click()
     expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹3,800")
 
-    api.post("/transactions/", postings=[leg(books["rent"], "debit", "300"), leg(books["checking"], "credit", "300")])
+    api.post(
+        "/transactions/",
+        postings=[leg(books["rent"], "debit", "300"), leg(books["checking"], "credit", "300")],
+        envelopes=[{"envelope_id": books["rent_envelope"]["id"], "amount": "300"}],
+    )
     page.reload()
     expect(page.get_by_text("Short · ₹300 to cover")).to_be_visible()
     page.get_by_role("button", name="Cover Rent").click()
@@ -38,13 +42,15 @@ def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
 def test_an_entry_on_an_envelope_page_opens_in_its_sheet(signed_in_page: Page, api: Api, books):
     """An entry in the register opens over the envelope's page; it once led to a page that does not exist."""
     page = signed_in_page
-    api.post("/envelopes/fill", fills={books["food"]["id"]: "100"})
+    shop = books["groceries_envelope"]["id"]
+    api.post("/envelopes/fill", fills={shop: "100"})
     api.post(
         "/transactions/",
         payee="Market",
         postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
+        envelopes=[{"envelope_id": shop, "amount": "40"}],
     )
-    page.goto(f"/envelopes/{books['food']['id']}")
+    page.goto(f"/envelopes/{shop}")
     page.locator("main").get_by_role("button", name=re.compile("^Market")).click()
     expect(page.get_by_role("dialog")).to_be_visible()
     expect(page.get_by_role("dialog").get_by_text("Market").first).to_be_visible()

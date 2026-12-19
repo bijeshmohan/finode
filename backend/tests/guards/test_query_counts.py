@@ -30,8 +30,9 @@ CEILING = {
     # the number of rows).
     "/api/views/transactions": 12,
     # + the categories (their own table) and what the month spent by category; + Next 7 days (entries dated ahead, the
-    # recurring rules, the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles).
-    "/api/views/home": 19,
+    # recurring rules, the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles); + the
+    # envelopes' own table and the entries' splits across them (2026-12-19: envelopes apart from categories).
+    "/api/views/home": 21,
     # Accounts: nothing is said under an account since 2026-12-15, so neither the day of each account's last entry nor
     # the cards' bills are read.
     "/api/views/accounts": 3,
@@ -249,8 +250,7 @@ def test_paying_back_several_bills_at_once_does_not_read_once_per_bill(client, r
 
     few, many = pay_back("Alice", 2), pay_back("Bob", 10)
     assert many <= few + 1, f"a payment reads more as it clears more bills: {few} -> {many}"
-    line = next(l for l in month(client)["lines"] if l["name"] == "Dining")
-    assert float(line["activity"]) == 360, "every share paid back reached the budget"
+    assert float(month(client)["activity"]) == 360, "every share paid back reached the budget"
 
 
 def test_closing_a_group_does_not_read_once_per_account_inside_it(client, root_accounts, session):
@@ -510,8 +510,7 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
                 _statements(session, lambda journal=journal: client.post("/api/import", files={"file": ("a", journal)}))
             )
             assert balanced(client) is True
-            categories = client.get("/api/categories/").json()
-            food = next(c for c in categories if c["name"] == "Food")
+            food = client.post("/api/envelopes/", json={"name": "Food", "icon": "utensils"}).json()
             for month in ("2026-08-01", "2026-09-01", "2026-10-01")[: 1 if entries == 3 else 3]:
                 assert fill(client, food["id"], "5", month).is_success
             entries_made = client.get("/api/transactions/", params={"limit": 100}).json()
@@ -650,10 +649,10 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
     real = BudgetService._compute
     monkeypatch.setattr(BudgetService, "_compute", lambda self, *a, **k: computed.append(1) or real(self, *a, **k))
     category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "spending")
-    for page in [f"/api/views/categories/{category}", "/api/views/home"]:
+    for page, times in ((f"/api/views/categories/{category}", 0), ("/api/views/home", 1)):
         computed.clear()
         assert client.get(page).status_code == 200
-        assert len(computed) == 1, f"{page} worked out the budget {len(computed)} times"
+        assert len(computed) == times, f"{page} worked out the budget {len(computed)} times"
 
 
 def test_the_bell_coming_up_and_recurring_views_do_not_grow_either(client, root_accounts, count_queries):

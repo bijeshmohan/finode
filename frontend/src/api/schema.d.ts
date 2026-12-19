@@ -1175,6 +1175,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/envelopes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Envelope
+         * @description Add an envelope: a name and an icon (and a colour). It starts empty.
+         */
+        post: operations["create_envelope_api_envelopes__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/envelopes/entries/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entry Split
+         * @description How an entry's money that crossed the budget's edge is split across envelopes, and what is in none.
+         */
+        get: operations["entry_split_api_envelopes_entries__transaction_id__get"];
+        /**
+         * Set Entry Split
+         * @description Split an entry's money that left the budget across envelopes (or name the envelopes money that came in goes
+         *     back to): its whole split, each part with an amount, together at most what crossed. `[]` takes it off.
+         */
+        put: operations["set_entry_split_api_envelopes_entries__transaction_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/envelopes/fill": {
         parameters: {
             query?: never;
@@ -1206,10 +1251,72 @@ export interface paths {
         put?: never;
         /**
          * Create Move
-         * @description Fill an envelope (no `from_category_id`: from Unallocated), move money between two, or take it back to
-         *     Unallocated (no `to_category_id`). Taking out more than an envelope holds needs `allow_short`.
+         * @description Fill an envelope (no `from_envelope_id`: from Unallocated), move money between two, or take it back to
+         *     Unallocated (no `to_envelope_id`). Taking out more than an envelope holds needs `allow_short`.
          */
         post: operations["create_move_api_envelopes_moves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/envelopes/{envelope_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Envelope */
+        get: operations["get_envelope_api_envelopes__envelope_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Envelope
+         * @description Remove an envelope nothing ever went into or out of; one with history is closed instead (`outcome`).
+         */
+        delete: operations["delete_envelope_api_envelopes__envelope_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Envelope
+         * @description Rename an envelope, or change its note, icon or colour (`tint`: null for its icon's own).
+         */
+        patch: operations["update_envelope_api_envelopes__envelope_id__patch"];
+        trace?: never;
+    };
+    "/api/envelopes/{envelope_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Envelope
+         * @description No longer offered; what is in it goes back to Unallocated.
+         */
+        post: operations["close_envelope_api_envelopes__envelope_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/envelopes/{envelope_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Envelope */
+        post: operations["reopen_envelope_api_envelopes__envelope_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2129,7 +2236,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/views/envelope/{category_id}": {
+    "/api/views/envelope/{envelope_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2141,7 +2248,7 @@ export interface paths {
          * @description One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and
          *     the other envelopes for the Move sheet.
          */
-        get: operations["envelope_view_api_views_envelope__category_id__get"];
+        get: operations["envelope_view_api_views_envelope__envelope_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2401,6 +2508,27 @@ export interface paths {
          *     its payee went to before, and every open category, most used first.
          */
         get: operations["to_categorise_view_api_views_to_categorise_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/to-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To File View
+         * @description The entries whose money left the budget and is not all in envelopes yet, newest first (up to 50), each with what
+         *     waits, and every open envelope with what is in it.
+         */
+        get: operations["to_file_view_api_views_to_file_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3782,6 +3910,26 @@ export interface components {
              */
             transaction_id: string;
         };
+        /** EnvelopeCreate */
+        EnvelopeCreate: {
+            /** Details */
+            details?: string | null;
+            /** Icon */
+            icon: string;
+            /** Name */
+            name: string;
+            /** Tint */
+            tint?: string | null;
+        };
+        /** EnvelopeDeleteResult */
+        EnvelopeDeleteResult: {
+            envelope: components["schemas"]["EnvelopeInfo"];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "deleted" | "closed";
+        };
         /**
          * EnvelopeFillMany
          * @description Fill several envelopes at once from Unallocated (the Fill envelopes sheet): one move per envelope.
@@ -3793,6 +3941,30 @@ export interface components {
             fills: {
                 [key: string]: number | string;
             };
+        };
+        /**
+         * EnvelopeInfo
+         * @description An envelope's own fields (its form), without its balance.
+         */
+        EnvelopeInfo: {
+            /**
+             * Closed
+             * @default false
+             */
+            closed: boolean;
+            /** Details */
+            details?: string | null;
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tint */
+            tint?: string | null;
         };
         /**
          * EnvelopeLine
@@ -3817,8 +3989,8 @@ export interface components {
             move_id?: string | null;
             /** Note */
             note?: string | null;
-            /** Other Category Id */
-            other_category_id?: string | null;
+            /** Other Envelope Id */
+            other_envelope_id?: string | null;
             /** Other Name */
             other_name?: string | null;
             /** Payee */
@@ -3840,12 +4012,12 @@ export interface components {
             amount: number | string;
             /** Date */
             date?: string | null;
-            /** From Category Id */
-            from_category_id?: string | null;
+            /** From Envelope Id */
+            from_envelope_id?: string | null;
             /** Note */
             note?: string | null;
-            /** To Category Id */
-            to_category_id?: string | null;
+            /** To Envelope Id */
+            to_envelope_id?: string | null;
         };
         /** EnvelopeMoveRead */
         EnvelopeMoveRead: {
@@ -3856,8 +4028,8 @@ export interface components {
              * Format: date
              */
             date: string;
-            /** From Category Id */
-            from_category_id: string | null;
+            /** From Envelope Id */
+            from_envelope_id: string | null;
             /**
              * Id
              * Format: uuid
@@ -3865,8 +4037,37 @@ export interface components {
             id: string;
             /** Note */
             note?: string | null;
-            /** To Category Id */
-            to_category_id: string | null;
+            /** To Envelope Id */
+            to_envelope_id: string | null;
+        };
+        /**
+         * EnvelopePart
+         * @description Part of an entry's money that crossed the budget's edge, from (or back into) one envelope.
+         */
+        EnvelopePart: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Envelope Id
+             * Format: uuid
+             */
+            envelope_id: string;
+        };
+        /** EnvelopePartRead */
+        EnvelopePartRead: {
+            /** Amount */
+            amount: string;
+            /**
+             * Envelope Id
+             * Format: uuid
+             */
+            envelope_id: string;
+            /** Icon */
+            icon: string;
+            /** Name */
+            name: string;
+            /** Tint */
+            tint?: string | null;
         };
         /**
          * EnvelopeRowRead
@@ -3877,10 +4078,10 @@ export interface components {
             /** Balance */
             balance: string;
             /**
-             * Category Id
+             * Envelope Id
              * Format: uuid
              */
-            category_id: string;
+            envelope_id: string;
             /** Icon */
             icon: string;
             /** Last Amount */
@@ -3895,6 +4096,49 @@ export interface components {
             percent?: number | null;
             /** Short */
             short: boolean;
+            /** Tint */
+            tint?: string | null;
+        };
+        /**
+         * EnvelopeSplitRead
+         * @description How an entry's money that crossed the budget's edge is split across envelopes.
+         */
+        EnvelopeSplitRead: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "out" | "in" | "none";
+            /** Flow */
+            flow: string;
+            /** Left */
+            left: string;
+            /** Parts */
+            parts: components["schemas"]["EnvelopePartRead"][];
+            /** Split */
+            split: string;
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
+        };
+        /**
+         * EnvelopeSplitWrite
+         * @description An entry's whole envelope split ([] takes it off).
+         */
+        EnvelopeSplitWrite: {
+            /** Parts */
+            parts: components["schemas"]["EnvelopePart"][];
+        };
+        /** EnvelopeUpdate */
+        EnvelopeUpdate: {
+            /** Details */
+            details?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Name */
+            name?: string | null;
             /** Tint */
             tint?: string | null;
         };
@@ -3937,6 +4181,16 @@ export interface components {
             /** Show Intro */
             show_intro: boolean;
             to_categorise: components["schemas"]["WaitingSummaryRead"];
+            /**
+             * To File
+             * @default 0
+             */
+            to_file: number;
+            /**
+             * To File Total
+             * @default 0
+             */
+            to_file_total: string;
             /** Unallocated */
             unallocated: string;
         };
@@ -4363,16 +4617,16 @@ export interface components {
         };
         /**
          * InsightRead
-         * @description A category that spent `difference` less (`less`) or more than by the same day of `last_month_name`.
+         * @description An envelope that spent `difference` less (`less`) or more than by the same day of `last_month_name`.
          */
         InsightRead: {
-            /**
-             * Category Id
-             * Format: uuid
-             */
-            category_id: string;
             /** Difference */
             difference: string;
+            /**
+             * Envelope Id
+             * Format: uuid
+             */
+            envelope_id: string;
             /** Icon */
             icon: string;
             /** Last Month Name */
@@ -5574,6 +5828,11 @@ export interface components {
              * @default 0
              */
             envelope_moves: number;
+            /**
+             * Envelopes
+             * @default 0
+             */
+            envelopes: number;
             /** Errors */
             errors?: string[];
             /**
@@ -5960,6 +6219,29 @@ export interface components {
             entries: components["schemas"]["WaitingEntryRead"][];
             summary: components["schemas"]["WaitingSummaryRead"];
         };
+        /**
+         * ToFileEntryRead
+         * @description An entry whose money left the budget and is not all in envelopes: its row and what waits.
+         */
+        ToFileEntryRead: {
+            /** Left */
+            left: string;
+            row: components["schemas"]["RowRead"];
+        };
+        /**
+         * ToFileView
+         * @description The entries that wait to be split across envelopes, newest first, and every open envelope.
+         */
+        ToFileView: {
+            /** Count */
+            count: number;
+            /** Entries */
+            entries: components["schemas"]["ToFileEntryRead"][];
+            /** Envelopes */
+            envelopes: components["schemas"]["EnvelopeRowRead"][];
+            /** Total */
+            total: string;
+        };
         /** TodoBill */
         TodoBill: {
             /**
@@ -6060,6 +6342,8 @@ export interface components {
              * Format: date
              */
             date?: string;
+            /** Envelopes */
+            envelopes?: components["schemas"]["EnvelopePart"][];
             /** External Id */
             external_id?: string | null;
             /** Payee */
@@ -6200,6 +6484,8 @@ export interface components {
             comment?: string | null;
             /** Date */
             date?: string | null;
+            /** Envelopes */
+            envelopes?: components["schemas"]["EnvelopePart"][] | null;
             /** External Id */
             external_id?: string | null;
             /** Payee */
@@ -6400,14 +6686,14 @@ export interface components {
         };
         /**
          * WatchRead
-         * @description A category worth a look: overspent (`left` below zero) or nearly out; `spent` of `of`.
+         * @description An envelope worth a look: short (`left` below zero) or nearly out; `spent` of `of`.
          */
         WatchRead: {
             /**
-             * Category Id
+             * Envelope Id
              * Format: uuid
              */
-            category_id: string;
+            envelope_id: string;
             /** Icon */
             icon: string;
             /** Left */
@@ -6475,13 +6761,13 @@ export interface components {
         };
         /**
          * ShareRead
-         * @description A part of Where it went: a category, or the rest together as Other (no id).
+         * @description A part of Where it went: an envelope, or the rest together as Other (no id).
          */
         finode__schemas__views__ShareRead: {
             /** Amount */
             amount: string;
-            /** Category Id */
-            category_id: string | null;
+            /** Envelope Id */
+            envelope_id: string | null;
             /** Icon */
             icon: string;
             /** Name */
@@ -8584,6 +8870,105 @@ export interface operations {
             };
         };
     };
+    create_envelope_api_envelopes__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    entry_split_api_envelopes_entries__transaction_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeSplitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_entry_split_api_envelopes_entries__transaction_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeSplitWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeSplitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fill_many_api_envelopes_fill_post: {
         parameters: {
             query?: never;
@@ -8637,6 +9022,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeMoveRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_envelope_api_envelopes__envelope_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_envelope_api_envelopes__envelope_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_envelope_api_envelopes__envelope_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_envelope_api_envelopes__envelope_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_envelope_api_envelopes__envelope_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeInfo"];
                 };
             };
             /** @description Validation Error */
@@ -10311,12 +10855,12 @@ export interface operations {
             };
         };
     };
-    envelope_view_api_views_envelope__category_id__get: {
+    envelope_view_api_views_envelope__envelope_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                category_id: string;
+                envelope_id: string;
             };
             cookie?: never;
         };
@@ -10682,6 +11226,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ToCategoriseView"];
+                };
+            };
+        };
+    };
+    to_file_view_api_views_to_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToFileView"];
                 };
             };
         };

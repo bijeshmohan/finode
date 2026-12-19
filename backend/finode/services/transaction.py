@@ -17,6 +17,8 @@ from ..limits import ensure_room
 from ..models import Account
 from ..models.transaction import Posting, PostingSide, Transaction
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
+from ..repositories.envelope import EnvelopeRepository
+from ..schemas.envelope import EnvelopePart
 from ..schemas.transaction import (
     MAX_BATCH,
     BatchEntryResult,
@@ -37,6 +39,7 @@ from ..schemas.transaction import (
 from ..tags import clean_name, clean_tag
 from .account import GROUP_POSTING_ROOT_NAMES, AccountService
 from .account_types import in_budget, outside_type
+from .envelope_split import EnvelopeError, EnvelopeSplit
 
 # How many recent entries the payee suggestions look at.
 PAYEE_HISTORY = 300
@@ -121,6 +124,24 @@ class TransactionService:
         self.pr = pr or ProfileRepository(tr.db, tr.uid)
         self.cr = CategoryRepository(tr.db, tr.uid)
         self._currency: Currency | None = None
+
+    def _split(self) -> EnvelopeSplit:
+        return EnvelopeSplit(EnvelopeRepository(self.tr.db, self.tr.uid), self.ar, self.currency().decimals)
+
+    def _check_split(
+        self, postings: Sequence[Any], parts: builtins.list[EnvelopePart]
+    ) -> builtins.list[tuple[UUID, Decimal]]:
+        """An entry's envelope split as it would be stored; a refusal is a problem with the entry (400)."""
+        try:
+            return self._split().check(postings, parts)
+        except EnvelopeError as e:
+            raise InvalidPostingError(str(e)) from None
+
+    def _recheck_split(self, transaction_id: UUID, postings: Sequence[Any]) -> bool:
+        try:
+            return self._split().recheck(transaction_id, postings)
+        except EnvelopeError as e:
+            raise InvalidPostingError(str(e)) from None
 
     def currency(self) -> Currency:
         if self._currency is None:
@@ -499,6 +520,13 @@ class TransactionService:
                     )
             except ValueError as e:
                 problems.append(str(e))
+        split: list[list[tuple[UUID, Decimal]]] = []
+        for number, item in enumerate(items, start=1):
+            try:
+                split.append(self._check_split(item.postings, item.envelopes) if item.envelopes else [])
+            except ValueError as e:
+                problems.append(f"entry {number}: {e}")
+                split.append([])
         if problems:
             raise BatchError("nothing was saved. " + " ".join(problems))
         checked = cast(list[TransactionPreview], previews)
@@ -514,6 +542,10 @@ class TransactionService:
             return BatchResult(dry_run=True, saved=False, created=0, already_recorded=len(items) - new, entries=entries)
         try:
             written = [t.id for t in self.tr.create_many([items[number - 1] for number in fresh], self.origin)]
+            envelopes = EnvelopeRepository(self.tr.db, self.tr.uid)
+            for number, transaction_id in zip(fresh, written, strict=True):
+                if split[number - 1]:
+                    envelopes.set_spends(transaction_id, split[number - 1])
             self.tr.db.commit()
         except Exception:
             self.tr.db.rollback()
@@ -535,7 +567,7 @@ class TransactionService:
     def preview_update(self, transaction_id: UUID, data: TransactionUpdate) -> TransactionPreview:
         """What `update` would save, with nothing saved: the entry as it would read afterwards."""
         existing = self._check_update(transaction_id, data)
-        changes = data.model_dump(exclude_unset=True, exclude={"postings", "tags"})
+        changes = data.model_dump(exclude_unset=True, exclude={"postings", "tags", "envelopes"})
         merged: dict[str, Any] = {
             key: changes[key] if key in changes else getattr(existing, key)
             for key in ("date", "payee", "comment", "related_id", "source", "external_id", "source_url")
@@ -580,7 +612,10 @@ class TransactionService:
     ) -> TransactionRead:
         """Record an entry. `commit=False` leaves the commit to the caller (a workflow that saves more with it)."""
         self._check_new(data)
+        parts = self._check_split(data.postings, data.envelopes) if data.envelopes else []
         transaction = self.tr.create(data, self.origin, recurring)
+        if parts:
+            EnvelopeRepository(self.tr.db, self.tr.uid).set_spends(transaction.id, parts)
         if commit:
             self.tr.db.commit()
             self.tr.db.refresh(transaction)
@@ -907,9 +942,17 @@ class TransactionService:
         commit: bool = True,
     ) -> TransactionRead | None:
         self._check_update(transaction_id, data)
+        lines = data.postings if data.postings is not None else self.tr.postings(transaction_id)
+        parts: list[tuple[UUID, Decimal]] | None = None
+        if data.envelopes is not None:
+            parts = self._check_split(lines, data.envelopes)
+        elif data.postings is not None and self._recheck_split(transaction_id, lines):
+            parts = []
         transaction = self.tr.update(transaction_id, data, self.origin)
         if not transaction:
             raise RuntimeError(f"failed to update transaction '{transaction_id}'!")
+        if parts is not None:
+            EnvelopeRepository(self.tr.db, self.tr.uid).set_spends(transaction_id, parts)
         if commit:
             self.tr.db.commit()
             self.tr.db.refresh(transaction)

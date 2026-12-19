@@ -14,7 +14,7 @@ from ..config import settings
 from ..limits import ensure_room
 from ..models.category import BudgetCategory
 from ..models.transaction import PostingSide
-from ..repositories import CategoryRepository, EnvelopeRepository
+from ..repositories import CategoryRepository
 from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.account import RegisterEntry
@@ -153,19 +153,18 @@ class CategoryService:
         )
 
     def delete(self, category_id: UUID) -> CategoryDeleteResult:
-        """Remove an unused category for good (its fills go with it, back to Unallocated); one with history (lines, categories
+        """Remove an unused category for good; one with history (lines, categories
         inside it, a rule or a shared expense) is closed instead, so nothing that was recorded loses its meaning."""
         category = self._get(category_id)
         before = self._read(category_id)
         if not self._unused(category):
             return CategoryDeleteResult(outcome="closed", category=self.close(category_id))
-        EnvelopeRepository(self.db, self.uid).delete_for_category(category_id)  # its fills go back to Unallocated
         self.cr.delete(category)
         self.db.commit()
         return CategoryDeleteResult(outcome="deleted", category=before)
 
     def merge(self, source: UUID, target: UUID, dry_run: bool = False) -> CategoryMergeResult:
-        """Fold one category into another of the same kind: its lines, fills and moves, recurring rules and shared
+        """Fold one category into another of the same kind: its lines, recurring rules and shared
         expenses become the target's, and the source is deleted. All or nothing."""
         origin, into = self._get(source), self._get(target)
         if source == target:
@@ -173,10 +172,9 @@ class CategoryService:
         if origin.system_key is not None or into.system_key is not None:
             raise ValueError("the built-in Uncategorised cannot be merged: merge a category into it instead.")
         if origin.kind != into.kind:
-            raise ValueError("an envelope and an income category cannot be merged!")
+            raise ValueError("an expense category and an income category cannot be merged!")
         if into.closed_on is not None:
             raise ValueError(f"'{into.name}' is closed: reopen it first!")
-        envelope = EnvelopeRepository(self.db, self.uid)
         transaction_ids = self.tr.labelled(source)
         entries = self.register(source)
         result = CategoryMergeResult(
@@ -186,14 +184,13 @@ class CategoryService:
             into=into.name,
             balance_moved=entries[-1].balance if entries else Decimal("0.00"),
             entries_moved=len(transaction_ids),
-            plan_months_moved=len(envelope.touching(source)),
+            plan_months_moved=0,
             recurring_rules_moved=RecurringRepository.rules_for_category(self.db, self.uid, source),
         )
         if dry_run:
             return result
         try:
             self.tr.relabel_category(source, target, self.origin)
-            envelope.merge_category(source, target)
             RecurringRepository.repoint_category(self.db, self.uid, source, target)
             SharedExpenseRepository(self.db, self.uid).repoint_category(source, target)
             self.cr.delete(origin)
