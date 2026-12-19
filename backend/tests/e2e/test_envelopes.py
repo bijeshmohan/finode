@@ -33,3 +33,20 @@ def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
     expect(page.get_by_test_id("envelope-figure")).to_have_text("₹1,200")
     expect(page.get_by_text("Filled from Unallocated")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
+
+
+def test_an_entry_on_an_envelope_page_opens_in_its_sheet(signed_in_page: Page, api: Api, books):
+    """An entry in the register opens over the envelope's page; it once led to a page that does not exist."""
+    page = signed_in_page
+    api.post("/envelopes/fill", fills={books["food"]["id"]: "100"})
+    api.post(
+        "/transactions/",
+        payee="Market",
+        postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
+    )
+    page.goto(f"/envelopes/{books['food']['id']}")
+    page.locator("main").get_by_role("button", name=re.compile("^Market")).click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    expect(page.get_by_role("dialog").get_by_text("Market").first).to_be_visible()
+    expect(page.get_by_text("Page not found")).to_have_count(0)
+    assert re.search(r"/envelopes/[0-9a-f-]{36}\?open=", page.url)

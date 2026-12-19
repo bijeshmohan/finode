@@ -18,6 +18,8 @@ import { friendlyDate } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
+import { TransactionSheet } from "../transactions/TransactionSheet";
+import { useOpenEntry } from "../transactions/useOpenEntry";
 import { MoveSheet, type Pot } from "./MoveSheet";
 import { type EnvelopeLine, type EnvelopeView, useEnvelope } from "./queries";
 
@@ -44,6 +46,7 @@ function Body({ view }: { view: EnvelopeView }) {
   const code = useCurrency();
   const today = useToday();
   const [moving, setMoving] = useState<"fill" | "move" | null>(null);
+  const [openId, openEntry, closeEntry] = useOpenEntry();
   const money = (value: string) => withCurrency(formatMoney(value, grouping), code);
   const me = view.envelope;
   const pots: Pot[] = [
@@ -112,14 +115,20 @@ function Body({ view }: { view: EnvelopeView }) {
                   <Money value={line.amount} plain />
                 </>
               );
-              return line.transaction_id ? (
-                <Link
-                  key={`${line.transaction_id}-${String(n)}`}
-                  className={styles.row}
-                  to={`/transactions/${line.transaction_id}`}
+              const entry = line.transaction_id;
+              return entry ? (
+                // An entry opens in its sheet over this page, as on a category's page (there is no
+                // /transactions/:id page: that address showed "Page not found").
+                <button
+                  key={`${entry}-${String(n)}`}
+                  type="button"
+                  className={`${styles.row} ${styles.rowButton}`}
+                  onClick={() => {
+                    openEntry(entry);
+                  }}
                 >
                   {inner}
-                </Link>
+                </button>
               ) : (
                 <div key={`${line.move_id ?? ""}-${String(n)}`} className={styles.row}>
                   {inner}
@@ -129,6 +138,7 @@ function Body({ view }: { view: EnvelopeView }) {
           </div>
         </section>
       ))}
+      {openId && <TransactionSheet key={openId} id={openId} onClose={closeEntry} onOpen={openEntry} />}
       <MoveSheet
         open={moving !== null}
         onClose={() => {

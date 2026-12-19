@@ -15,6 +15,16 @@
   color: inherit;
   text-decoration: none;
 }
+/* A register line that opens its entry: a button drawn as the row. */
+.rowButton {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .row + .row {
   border-top: 1px solid var(--border);
 }
