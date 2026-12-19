@@ -56,13 +56,10 @@ import app.finode.api.CategoryUpdate
 import app.finode.api.CategoryFormView
 import app.finode.api.AccountUpdate
 import app.finode.api.ApiError
-import app.finode.api.BudgetMoveView
-import app.finode.api.CategoryView
 import app.finode.api.NewAccount
 import app.finode.api.NewCategory
 import app.finode.api.PersonView
 import app.finode.api.PickGroup
-import app.finode.api.PickOption
 import app.finode.api.Proposal
 import app.finode.api.ProposalFormView
 import app.finode.api.Settle
@@ -71,7 +68,6 @@ import app.finode.entry.optionOf
 import app.finode.money.Sign
 import app.finode.money.cleanAmount
 import app.finode.money.formatMoney
-import app.finode.money.monthName
 import app.finode.money.signOf
 import app.finode.money.withCurrency
 import kotlinx.coroutines.CoroutineScope
@@ -234,68 +230,6 @@ fun PickField(label: String, groups: List<PickGroup>, selected: String?, books: 
             }
             if (groups.all { it.options.isEmpty() }) {
                 item { Text("Nothing to choose yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Budget
-
-/** Assign: the month's total for a spending category (not an addition to it); 0 takes it off the budget. */
-@Composable
-fun AssignSheet(api: Api, books: Books, v: CategoryView, onDismiss: () -> Unit, done: Done) {
-    val t = LocalTokens.current
-    val budget = v.budget ?: return
-    var amount by rememberSaveable { mutableStateOf(startAmount(budget.assigned)) }
-    val saving = rememberSaving()
-    ActionSheet("Assign to ${v.name}", onDismiss) {
-        Text(
-            "What ${v.name} gets in ${monthName(v.month)} in all. Now " + withCurrency(formatMoney(budget.assigned, books.grouping), books.currency) + ".",
-            color = t.muted,
-            fontSize = 14.sp,
-        )
-        MoneyField(amount, { amount = it }, "Assigned this month")
-        SaveButton("Assign", saving) {
-            saving.run {
-                api.assign(v.id, v.month, amount.ifEmpty { "0" })
-                onDismiss()
-                done("Assigned")
-            }
-        }
-    }
-}
-
-/** Move money: from this category to another, or into it from another; Ready to assign stays as it is. */
-@Composable
-fun MoveSheet(api: Api, books: Books, v: CategoryView, onDismiss: () -> Unit, done: Done) {
-    val t = LocalTokens.current
-    var way by rememberSaveable { mutableStateOf("out") }
-    var other by rememberSaveable { mutableStateOf<String?>(null) }
-    var amount by rememberSaveable { mutableStateOf("") }
-    val saving = rememberSaving()
-    ActionSheet("Move money", onDismiss) {
-        SheetData(v.id + v.month, load = { api.budgetMove(v.month, v.id) }) { m: BudgetMoveView ->
-            val others = listOf(
-                PickGroup(
-                    "Categories",
-                    m.lines.filter { it.categoryId != v.id }.map { PickOption(it.categoryId, it.name, balance = it.available) },
-                ),
-            )
-            KindToggle(listOf("out" to "From ${v.name}", "in" to "Into ${v.name}"), way) { way = it }
-            PickField(if (way == "out") "To" else "From", others, other, books) { other = it }
-            MoneyField(amount, { amount = it }, "Amount")
-            Text("Only what is left in a category can move.", color = t.muted, fontSize = 13.sp)
-            SaveButton("Move", saving) {
-                val picked = other
-                when {
-                    picked == null -> saving.problem = "Choose a category"
-                    amount.isEmpty() -> saving.problem = "Enter an amount"
-                    else -> saving.run {
-                        if (way == "out") api.move(v.month, v.id, picked, amount) else api.move(v.month, picked, v.id, amount)
-                        onDismiss()
-                        done("Moved")
-                    }
-                }
             }
         }
     }

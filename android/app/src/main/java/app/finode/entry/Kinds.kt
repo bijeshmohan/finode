@@ -90,7 +90,7 @@ fun draft(
     category: String?,
     groups: List<PickGroup>,
     outsidePeople: Boolean = false,
-    // The Add page asks no category (2026-12-15): money over the budget's edge then waits on Budgets; a person's loan
+    // The Add page asks no category (2026-12-15): money over the budget's edge then waits on Envelopes; a person's loan
     // kept outside the budget still names one.
     askCrossing: Boolean = true,
 ): Draft {
@@ -98,7 +98,7 @@ fun draft(
     return when (kind) {
         Kind.EXPENSE -> {
             if (from == null) return Draft.Missing("Choose where it was paid from")
-            // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Budgets.
+            // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Envelopes.
             val bare = noCategory(kind, from, groups)
             Draft.Ready(listOf(EntryRow(from, "credit", amount), EntryRow(if (bare) null else to, "debit", amount)))
         }

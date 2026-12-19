@@ -4,7 +4,7 @@ An entry wholly inside or wholly outside needs none, and the budget never counts
 
 import pytest
 
-from tests.books import category, leg
+from tests.books import category, fill, leg
 
 
 def _account(client, name, key, **extra):
@@ -96,6 +96,7 @@ def test_a_salary_paid_partly_into_a_reserve_counts_only_what_reached_the_budget
 
 def test_a_bill_paid_partly_from_a_reserve_spends_only_what_left_the_budget(client, books):
     health = category(client, "Health")
+    assert fill(client, health["id"], "10").status_code == 201
     made = _entry(
         client,
         leg(health, "debit", "100"),
@@ -106,7 +107,8 @@ def test_a_bill_paid_partly_from_a_reserve_spends_only_what_left_the_budget(clie
     data = _budget(client)
     line = next(l for l in data["lines"] if l["name"] == "Health")
     assert line["activity"] == "20.00" and data["cash"] == "980.00", data
-    assert data["ready_to_assign"] == "1000.00", "the 20 shows as overspent in Health, taken from what was there"
+    assert line["available"] == "-10.00", "Health had 10 in it and spent 20: it is 10 short"
+    assert data["ready_to_assign"] == "990.00", "the short 10 waits to be covered; the 10 that was in it is spent"
     report = client.get("/api/transactions/" + made.json()["id"]).json()
     assert sum(float(p["amount"]) for p in report["postings"] if p["category_id"] == health["id"]) == 100, (
         "the entry itself still says the bill was 100"

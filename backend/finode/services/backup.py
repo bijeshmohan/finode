@@ -33,7 +33,6 @@ from ..models.envelope import EnvelopeMove
 from ..models.recurring import RecurringTransaction
 from ..models.transaction import PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
-from ..repositories.budget import BudgetRepository
 from ..repositories.contact import ContactRepository
 from ..repositories.envelope import EnvelopeRepository
 from ..repositories.obligation import ObligationRepository
@@ -46,7 +45,6 @@ from ..schemas.backup import (
     READS,
     VERSION,
     BackupAccount,
-    BackupAllocation,
     BackupCategory,
     BackupContact,
     BackupContribution,
@@ -78,6 +76,10 @@ ROOTS = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
 OLDEST_DEPTH = 2
 
 
+# The note on a fill that came from the old monthly plan (as migration a8c0e2f4b6d9 writes it).
+PLAN_NOTE = "From the monthly budget"
+
+
 class BackupService:
     def __init__(
         self,
@@ -86,14 +88,12 @@ class BackupService:
         tr: TransactionRepository,
         pr: ProfileRepository,
         rr: RecurringRepository,
-        br: BudgetRepository,
     ):
         self.accounts = accounts
         self.ar = ar
         self.tr = tr
         self.pr = pr
         self.rr = rr
-        self.br = br
         self.cr = CategoryRepository(tr.db, tr.uid)
         self.er = EnvelopeRepository(tr.db, tr.uid)
         self.contacts = ContactRepository(tr.db, tr.uid)
@@ -225,10 +225,8 @@ class BackupService:
                 )
                 for r in self.rr.list()
             ],
-            allocations=[
-                BackupAllocation(month=row.month, category_id=row.category_id, amount=row.amount)
-                for row in self.br.list()
-            ],
+            # The monthly plan is gone (2026-12-19): its rows are envelope fills now. Kept empty for older readers.
+            allocations=[],
             envelope_moves=[
                 BackupEnvelopeMove(
                     date=m.date,
@@ -335,7 +333,6 @@ class BackupService:
             and not self.cr.list()
             and not self.tr.account_ids_with_postings()
             and not self.rr.list()
-            and not self.br.list()
             and not self.er.list()
         )
 
@@ -1001,11 +998,24 @@ class BackupService:
                 if t.related_id in made:
                     by_old_id[t.id].related_id = made[t.related_id]
                     db.add(by_old_id[t.id])
-            # (a later row for the same month and category wins, as when they were assigned one after the other)
+            # An older file's monthly plan becomes fills on the 1st of each month, as migration a8c0e2f4b6d9 turned the
+            # books' own plan into fills (a negative row is a take-back; a later row for the same month and category
+            # wins, as when they were assigned one after the other).
             plan = {(row.month, cats[row.category_id]): row.amount for row in self._spending_plan(file)}
-            self.br.add_many((month, category_id, amount) for (month, category_id), amount in plan.items())
-            for move in file.envelope_moves:
-                self.er.add(
+            self.er.add_many(
+                [
+                    EnvelopeMove(
+                        user_id=self.er.uid,
+                        date=month,
+                        from_category_id=None if amount > 0 else category_id,
+                        to_category_id=category_id if amount > 0 else None,
+                        amount=abs(amount),
+                        note=PLAN_NOTE,
+                    )
+                    for (month, category_id), amount in plan.items()
+                    if amount != 0
+                ]
+                + [
                     EnvelopeMove(
                         user_id=self.er.uid,
                         date=move.date,
@@ -1014,7 +1024,9 @@ class BackupService:
                         amount=move.amount,
                         note=move.note,
                     )
-                )
+                    for move in file.envelope_moves
+                ]
+            )
             self._apply_party(file, contact_ids, made, ids, cats)
             # A file made before the four types: its investments and loans, own groups and accounts outside the budget
             # become today's books by the same conversion a person's books went through (deciding what it cannot ask).

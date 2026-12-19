@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Budgets' "N entries to categorise" (2026-12-13): entries saved without a category wait as Uncategorised until they
-/// are filed here, one tap each.
+/// Envelopes' "N entries to categorise" (2026-12-13; on Budgets until 2026-12-19): entries saved without a category
+/// wait as Uncategorised until they are filed here, one tap each.
 struct CategoriseCard: View {
     let waiting: WaitingSummary
     let books: Books

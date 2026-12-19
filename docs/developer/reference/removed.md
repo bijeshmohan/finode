@@ -2,6 +2,17 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## The monthly budget (2026-12-19, classic envelopes)
+
+At the owner's choice of classic envelopes ([envelopes.md](../envelopes.md)): the month-by-month plan is gone. Its
+rows became envelope fills on the 1st of each month (migration `a8c0e2f4b6d9`, which can be undone) and
+`budget_allocations` was dropped. Gone with it: the Budgets page and its Move money page (`/budget` and `/budget/move`
+open Envelopes), the Assign and Move sheets on the phones, assigning a month's amount
+(`PUT /api/budget/categories/{category_id}`), moving assigned money (`POST /api/budget/move`), "Copy last month's
+amounts" (`POST /api/budget/copy`), the views `/api/views/budget` and `/api/views/budget-move`, the reset of an
+overspent category on the 1st, and the assistants' `get_budget`, `assign_to_category`, `move_budget_money` and
+`copy_budget_from_previous_month`. A backup's `allocations` is written empty; an older file's are restored as fills.
+
 ## No type accounts, no sub-accounts, no groups of categories (2026-11-23, `feature/flat-accounts-categories`)
 
 > **Partly back (2026-12-02):** the types return as parent accounts (root › type › account, nothing deeper), at the owner's request. Cash and Credit came in step 2 (`accounts.system_key` marks a type's parent again, which nobody can change or post to), Reserve and Loan in step 3 (2026-12-05). Sub-accounts a person makes and groups of categories stay removed. See [the budget boundary](../budget-boundary.md) and [ledger.md](ledger.md) ("The account types").

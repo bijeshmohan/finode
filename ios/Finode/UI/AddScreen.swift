@@ -333,7 +333,7 @@ private struct EntryEditor: View {
     private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups, outsidePeople: outsidePeople) }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
     private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
-    /// The Add page asks for no category (2026-12-15, the owner's choice): a new entry is filed later from Budgets.
+    /// The Add page asks for no category (2026-12-15, the owner's choice): a new entry is filed later from Envelopes.
     /// Editing an entry, or a repeating rule, still shows it.
     private var asksCategory: Bool { editId != nil || rule != nil }
     /// Select (several accounts) is offered on a new entry with one account per side.
@@ -1237,7 +1237,7 @@ private struct EntryEditor: View {
     }
 
     /// What an empty choice says: the category of an expense or an income is optional (2026-12-13; left out, the entry
-    /// waits on Budgets to be categorised).
+    /// waits on Envelopes to be categorised).
     private func placeholder(_ which: Picking) -> String {
         (which == .to && kind == .expense) || (which == .from && kind == .income) ? "Optional" : "Choose"
     }

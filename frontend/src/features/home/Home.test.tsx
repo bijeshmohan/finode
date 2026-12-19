@@ -85,7 +85,7 @@ describe("Home", () => {
     expect(screen.getByText("Get started · 0 of 3")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Add a bank account/ })).toHaveAttribute("href", "/accounts/new");
     expect(screen.getByRole("link", { name: /Record your first spend/ })).toHaveAttribute("href", "/transactions/new");
-    expect(screen.getByRole("link", { name: /Give your money a job/ })).toHaveAttribute("href", "/budget");
+    expect(screen.getByRole("link", { name: /Give your money a job/ })).toHaveAttribute("href", "/envelopes");
     expect(screen.getByRole("link", { name: "Import it" })).toHaveAttribute("href", "/settings/data#import");
   });
 
@@ -226,7 +226,7 @@ describe("Home", () => {
       "/api/views/home": [200, home({ glance: { ...home().glance, has_budget: false } })],
     });
     expect(await screen.findByText("Spent")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Set up your budget" })).toHaveAttribute("href", "/budget?month=2026-11");
+    expect(screen.getByRole("link", { name: "Fill your envelopes" })).toHaveAttribute("href", "/envelopes");
   });
 
   it("lists the month's first entries and links to all of them", async () => {

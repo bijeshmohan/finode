@@ -9,7 +9,6 @@ from sqlmodel import Session
 
 from ..repositories import (
     AccountRepository,
-    BudgetRepository,
     EnvelopeRepository,
     ProfileRepository,
     RecurringRepository,
@@ -62,8 +61,8 @@ def services() -> Iterator[Services]:
             accounts=accounts,
             transactions=TransactionService(tr, ar, pr, origin=f"mcp:{owner.name}"),
             reports=ReportService(accounts, tr),
-            budget=BudgetService(accounts, tr, BudgetRepository(db, uid)),
-            envelopes=EnvelopeService(accounts, tr, BudgetRepository(db, uid), EnvelopeRepository(db, uid)),
+            budget=BudgetService(accounts, tr, EnvelopeRepository(db, uid)),
+            envelopes=EnvelopeService(accounts, tr, EnvelopeRepository(db, uid)),
             categories=CategoryService(accounts),
             recurring=RecurringService(
                 RecurringRepository(db, uid), accounts, TransactionService(tr, ar, pr, origin="recurring")

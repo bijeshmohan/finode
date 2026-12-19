@@ -6,8 +6,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from .day import Day
-
 # Figures the budget computes. No digit limits: a sum of valid amounts may be longer than one amount can be, and a
 # limit here would turn a long total into an error on every page.
 Money = Field()
@@ -68,28 +66,3 @@ class BudgetRead(BaseModel):
     # The accounts whose money is budgeted: every account of the account types.
     budget_accounts: list[str]
     lines: list[BudgetLine]
-
-
-class BudgetAssign(BaseModel):
-    # Any day in the month.
-    month: Day | None = None
-    # The month's total for the category, not an addition to it.
-    amount: Decimal = Field(decimal_places=8, max_digits=24)
-
-
-Amount = Field(decimal_places=8, max_digits=24)
-
-
-class BudgetMove(BaseModel):
-    """Take money from one category's available and give it to another, in a month."""
-
-    month: Day | None = None
-    from_category: UUID
-    to_category: UUID
-    amount: Decimal = Amount
-
-
-class BudgetCopy(BaseModel):
-    """Assign a month what each category got the month before, where nothing is assigned yet."""
-
-    month: Day | None = None

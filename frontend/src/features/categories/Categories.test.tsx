@@ -132,15 +132,8 @@ describe("the Categories page", () => {
   });
 });
 
-function budgetOf() {
-  const { budget } = category();
-  if (!budget) throw new Error("the fixture has a budget");
-  return budget;
-}
-
 describe("a category's page", () => {
   const path = `/api/views/categories/${ids.food}`;
-  const assign = `/api/budget/categories/${ids.food}`;
 
   it("a spending category shows what is left, its bar and what was spent of what there was", async () => {
     renderApp(`/categories/${ids.food}`, { ...SIGNED_IN, ...INR, [path]: [200, category()] });
@@ -148,77 +141,20 @@ describe("a category's page", () => {
     expect(screen.getByText(figureText("₹150"))).toBeInTheDocument();
     expect(screen.getByTestId("budget-spent")).toHaveTextContent("350 spent of 500");
     expect(screen.getByTestId("budget-bar").querySelector("i")).toHaveStyle({ width: "70%" });
-    expect(screen.getByLabelText("Assigned in November")).toHaveValue("500.00");
+    // Money is put in or moved on the envelope's own page (the month's amount and Save went, 2026-12-19).
+    expect(screen.queryByLabelText(/Assigned/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fill or move money" })).toHaveAttribute("href", `/envelopes/${ids.food}`);
   });
 
-  it("Save sends the month's amount and stays on the page", async () => {
-    let saved = false;
-    const { fetch, router } = renderApp(`/categories/${ids.food}?month=2026-11`, {
-      ...SIGNED_IN,
-      ...INR,
-      // The page reads the new amount back after saving: the form stays the one that sent it, so the toast shows.
-      [path]: () => [200, saved ? category({ budget: { ...budgetOf(), assigned: "800.00" } }) : category()],
-      [assign]: () => {
-        saved = true;
-        return [200, {}];
-      },
-    });
-    const field = await screen.findByLabelText("Assigned in November");
-    await userEvent.clear(field);
-    await userEvent.type(field, "800");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await sent(fetch, assign, "PUT")).toEqual({ month: "2026-11-01", amount: "800.00" });
-    expect(await screen.findByText("Budget saved")).toBeInTheDocument();
-    expect(fetch.mock.calls.filter(([r]) => new URL(r.url).pathname === path)).toHaveLength(2);
-    expect(router.state.location.pathname).toBe(`/categories/${ids.food}`);
-  });
-
-  it("a budget below zero (money moved out) opens as it is, and Save keeps it", async () => {
-    const budget = {
-      assigned: "-100.00",
-      activity: "0.00",
-      available: "-100.00",
-      overspent_last_month: "0.00",
-      of: "0.00",
-      percent: 100,
-      over: true,
-    };
-    const { fetch } = renderApp(`/categories/${ids.food}`, {
-      ...SIGNED_IN,
-      ...INR,
-      [path]: [200, category({ budget })],
-      [assign]: [200, {}],
-    });
-    expect(await screen.findByLabelText("Assigned in November")).toHaveValue("-100.00");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await sent(fetch, assign, "PUT")).toEqual({ month: "2026-11-01", amount: "-100.00" });
-  });
-
-  it("a refusal stays on the page, and Move money comes back here", async () => {
-    renderApp(`/categories/${ids.food}?month=2026-11`, {
-      ...SIGNED_IN,
-      ...INR,
-      [path]: [200, category()],
-      [assign]: [400, { detail: "too many decimals for INR" }],
-    });
-    await userEvent.click(await screen.findByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("too many decimals for INR");
-    const back = encodeURIComponent(`/categories/${ids.food}?month=2026-11`);
-    expect(screen.getByRole("link", { name: "Move money" })).toHaveAttribute(
-      "href",
-      `/budget/move?month=2026-11&source=${ids.food}&back=${back}`,
-    );
-  });
-
-  it("opened from Budgets it goes back there; otherwise to Categories", async () => {
-    renderApp(`/categories/${ids.food}?month=2026-12&back=${encodeURIComponent("/budget?month=2026-12")}`, {
+  it("opened from an envelope it goes back there; otherwise to Categories", async () => {
+    renderApp(`/categories/${ids.food}?month=2026-12&back=${encodeURIComponent(`/envelopes/${ids.food}`)}`, {
       ...SIGNED_IN,
       [path]: [200, category({ month: "2026-12", is_current: false })],
     });
     await screen.findByRole("heading", { level: 1, name: "Food" });
     expect(
-      within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Budgets" }),
-    ).toHaveAttribute("href", "/budget?month=2026-12");
+      within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Envelopes" }),
+    ).toHaveAttribute("href", `/envelopes/${ids.food}`);
   });
 
   it("an earning category shows what came in and nothing to assign", async () => {
@@ -232,7 +168,7 @@ describe("a category's page", () => {
       within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Categories" }),
     ).toHaveAttribute("href", "/categories?tab=income");
     expect(screen.queryByLabelText(/Assigned/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Move money" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Fill or move money" })).not.toBeInTheDocument();
   });
 
   it("a category with nothing in the month says so", async () => {

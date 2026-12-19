@@ -84,13 +84,13 @@ def test_a_screen_that_cannot_be_read_says_so_calmly_and_tries_again(signed_in_p
     page = signed_in_page
     answer = '{"detail": "The server is busy. Try again in a minute."}'
     page.route(
-        "**/api/views/budget**",
+        "**/api/views/envelopes**",
         lambda route: route.fulfill(status=503, body=answer, content_type="application/json"),
     )
-    page.goto("/budget")
+    page.goto("/envelopes")
     expect(page.get_by_text("Couldn’t load this")).to_be_visible(timeout=15_000)
     expect(page.get_by_role("alert")).to_have_text("The server is busy. Try again in a minute.")
     expect(page.get_by_test_id("skeleton")).to_have_count(0)
-    page.unroute("**/api/views/budget**")
+    page.unroute("**/api/views/envelopes**")
     page.get_by_role("button", name="Try again").click()
     expect(page.get_by_text("Couldn’t load this")).to_have_count(0)

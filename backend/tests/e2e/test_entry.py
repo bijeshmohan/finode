@@ -87,7 +87,7 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
 
 def test_a_sip_into_an_investment_waits_to_be_categorised(signed_in_page: Page, books, api: Api):
     """Money from the budget into a Reserve crosses the budget's edge. Recording asks nothing about it (2026-12-15):
-    the Reserve's line is saved as Uncategorised and waits on Budgets."""
+    the Reserve's line is saved as Uncategorised and waits on Envelopes."""
     page = signed_in_page
     fund = api.post("/accounts/", name="Index fund", type="assets.investment")
     page.goto("/transactions/new")
@@ -440,8 +440,8 @@ def test_an_edited_entrys_category_shows_its_own_icon(signed_in_page: Page, book
     assert account["weight"] == "600"
 
 
-def test_an_expense_saved_without_a_category_is_filed_from_budgets(signed_in_page: Page, books, api: Api):
-    """Recording and categorising are two steps (2026-12-13): the entry waits on Budgets, one tap files it."""
+def test_an_expense_saved_without_a_category_is_filed_from_envelopes(signed_in_page: Page, books, api: Api):
+    """Recording and categorising are two steps (2026-12-13): the entry waits on Envelopes, one tap files it."""
     page = signed_in_page
     page.goto("/transactions/new?kind=expense")
     expect(page.locator("[data-entry-kind]")).to_have_attribute("data-entry-kind", "expense")
@@ -450,7 +450,7 @@ def test_an_expense_saved_without_a_category_is_filed_from_budgets(signed_in_pag
     page.get_by_placeholder("Add a payee").fill("Corner shop")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\\?|$)"))
-    page.goto("/budget")
+    page.goto("/envelopes")
     page.get_by_role("button", name=re.compile("1 entry to categorise")).click()
     sheet = page.get_by_role("dialog", name="Categorise")
     sheet.get_by_role("button", name="Groceries", exact=True).click()

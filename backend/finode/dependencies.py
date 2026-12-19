@@ -9,7 +9,6 @@ from .auth.identity import CurrentUser, require_authenticated_user
 from .config import settings
 from .repositories import (
     AccountRepository,
-    BudgetRepository,
     EnvelopeRepository,
     ProfileRepository,
     RecurringRepository,
@@ -210,7 +209,7 @@ def get_backup_service(
     tr: TransactionRepository = Depends(get_transaction_repository),
     pr: ProfileRepository = Depends(get_profile_repository),
 ) -> BackupService:
-    return BackupService(accounts, ar, tr, pr, RecurringRepository(db, user.id), BudgetRepository(db, user.id))
+    return BackupService(accounts, ar, tr, pr, RecurringRepository(db, user.id))
 
 
 def get_transaction_service(
@@ -250,7 +249,7 @@ def get_budget_service(
     db: Session = Depends(get_db_session),
     user: CurrentUser = Depends(require_authenticated_user),
 ) -> BudgetService:
-    return BudgetService(accounts, tr, BudgetRepository(db, user.id))
+    return BudgetService(accounts, tr, EnvelopeRepository(db, user.id))
 
 
 def get_envelope_service(
@@ -259,7 +258,7 @@ def get_envelope_service(
     db: Session = Depends(get_db_session),
     user: CurrentUser = Depends(require_authenticated_user),
 ) -> EnvelopeService:
-    return EnvelopeService(accounts, tr, BudgetRepository(db, user.id), EnvelopeRepository(db, user.id))
+    return EnvelopeService(accounts, tr, EnvelopeRepository(db, user.id))
 
 
 def get_coming_up_service(

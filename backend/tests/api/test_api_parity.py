@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.books import into, leg, post_account
+from tests.books import fill, into, leg, post_account
 from tests.people.test_proposals import pair  # noqa: F401  (two linked people, for the shared bills)
 
 TODAY = date.today()
@@ -235,23 +235,12 @@ def test_sending_accepting_and_declining_a_shared_bill(client, pair):
         assert client.get("/api/proposals").json() == []
 
 
-def test_move_and_copy_budget_money(client, books):
-    client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "100"})
-    moved = client.post(
-        "/api/budget/move",
-        json={"from_category": books["food"]["id"], "to_category": books["rent"]["id"], "amount": "30"},
-    )
-    assert moved.status_code == 200, moved.text
-    assert float(line(moved.json(), "Food")["available"]) == 70 and float(line(moved.json(), "Rent")["available"]) == 30
-    too_much = client.post(
-        "/api/budget/move",
-        json={"from_category": books["food"]["id"], "to_category": books["rent"]["id"], "amount": "500"},
-    )
-    assert too_much.status_code == 400
-    next_month = (date.fromisoformat(THIS_MONTH) + timedelta(days=32)).replace(day=1).isoformat()
-    copied = client.post("/api/budget/copy", json={"month": next_month})
-    assert copied.status_code == 200
-    assert float(line(client.get("/api/budget/", params={"month": next_month}).json(), "Food")["assigned"]) == 70
+def test_the_month_view_reads_the_envelopes(client, books):
+    fill(client, books["food"]["id"], "100")
+    month = client.get("/api/budget/").json()
+    assert float(line(month, "Food")["assigned"]) == 100 and float(line(month, "Food")["available"]) == 100
+    for method, path in (("post", "/api/budget/move"), ("post", "/api/budget/copy")):
+        assert getattr(client, method)(path, json={}).status_code in (404, 405), path
 
 
 def test_fill_move_and_read_envelopes(client, books):

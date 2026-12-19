@@ -317,7 +317,7 @@ private fun EntryEditor(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // Recording asks no category (2026-12-15, the owner's choice): it is given later, on Budgets. Editing an entry
+    // Recording asks no category (2026-12-15, the owner's choice): it is given later, on Envelopes. Editing an entry
     // and a recurring rule still name one.
     val asksCategory = editId != null || rule != null
 
@@ -634,7 +634,7 @@ private fun EntryEditor(
         }
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
-        // The category of an expense or an income is optional (2026-12-13): left out, it waits on Budgets.
+        // The category of an expense or an income is optional (2026-12-13): left out, it waits on Envelopes.
         // On the Add page the category is not asked (2026-12-15); several accounts on a side are set on the page.
         val fromHere = !bareFrom && !(kind == Kind.INCOME && !asksCategory) && !(manyAccounts && severalSide == Picking.FROM)
         val toHere = !bareTo && shown != "lines" && !(kind == Kind.EXPENSE && !asksCategory) && !(manyAccounts && severalSide == Picking.TO)

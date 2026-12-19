@@ -22,6 +22,7 @@ from finode.models.account import Account
 from finode.models.transaction import Posting, PostingSide, Transaction
 from finode.schemas import AccountCreate, AccountUpdate
 from finode.schemas.category import CategoryCreate
+from finode.schemas.envelope import EnvelopeMoveCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate, TransactionUpdate
 from tests.conftest import TEST_USER_ID
 from tests.svc import services
@@ -221,19 +222,28 @@ def months_from_now(count: int) -> date:
 
 
 def budget_checks(session, s, label: str) -> None:
-    from finode.models.budget import BudgetAllocation
+    from finode.models.envelope import EnvelopeMove
+    from finode.services.budget import month_end
 
-    rows = list(session.exec(select(BudgetAllocation).where(BudgetAllocation.user_id == TEST_USER_ID)).all())
+    rows = list(session.exec(select(EnvelopeMove).where(EnvelopeMove.user_id == TEST_USER_ID)).all())
     for offset in (-2, -1, 0, 1, 2):
         month = months_from_now(offset)
         view = s.budget.view(month)
         assert view.ready_to_assign == (
             view.money_in_accounts - view.reserved_for_cards - view.available - view.assigned_to_later_months
-        ), (label, month, "Ready to assign must be what is in the accounts minus what already has a job")
-        assert view.assigned_to_later_months == sum((r.amount for r in rows if r.month > month), Decimal(0)), (
-            label,
-            month,
-        )
+        ), (label, month, "Ready to assign must be what is in the accounts minus what is in the envelopes")
+        through = min(month_end(month), local_today()) if offset == 0 else month_end(month)
+        put = [
+            (r.amount if r.to_category_id else 0) - (r.amount if r.from_category_id else 0)
+            for r in rows
+            if r.date > through
+        ]
+        assert view.assigned_to_later_months == sum(put, Decimal(0)), (label, month)
+    now = s.budget.view(months_from_now(0))
+    assert now.ready_to_assign + now.assigned_to_later_months == s.envelopes.view().unallocated, (
+        label,
+        "this month's Ready to assign is the envelopes' Unallocated, less what is put in later",
+    )
 
 
 def run_budget(session, seed: int, steps: int) -> int:
@@ -250,24 +260,26 @@ def run_budget(session, seed: int, steps: int) -> int:
     for step in range(steps):
         s = services(session)
         month = months_from_now(rng.randint(-2, 2))
-        op = rng.choice(["assign"] * 4 + ["move"] * 3 + ["spend"] * 4 + ["card"] * 2 + ["income"] + ["copy"])
+        op = rng.choice(["assign"] * 4 + ["move"] * 3 + ["spend"] * 4 + ["card"] * 2 + ["income"])
         label = f"budget seed {seed} step {step} {op}"
         try:
             if op == "assign":
                 cat = rng.choice(cats)
-                seen = s.budget.view(month)
-                before = {l.name: l.available for l in seen.lines}[cat.name]
-                amount = money(rng) * rng.choice([1, 1, 1, -1])
-                view = s.budget.assign(month, cat.id, amount)
-                after = {l.name: l.available for l in view.lines}[cat.name]
-                assert amount >= 0 or after >= 0 or before < 0, (
-                    label,
-                    "taking money out never leaves a category overspent",
-                )
+                amount = money(rng)
+                if rng.random() < 0.75:
+                    s.envelopes.move(EnvelopeMoveCreate(date=month, to_category_id=cat.id, amount=amount))
+                else:
+                    held = {e.name: e.balance for e in s.envelopes.view(max(month, local_today())).envelopes}[cat.name]
+                    s.envelopes.move(EnvelopeMoveCreate(date=month, from_category_id=cat.id, amount=amount))
+                    assert held >= amount, (label, "taking money back never leaves an envelope short unless asked")
             elif op == "move":
                 a, b = rng.sample(cats, 2)
                 before = s.budget.view(month).ready_to_assign
-                s.budget.move(month, a.id, b.id, money(rng) / 10)
+                s.envelopes.move(
+                    EnvelopeMoveCreate(
+                        date=month, from_category_id=a.id, to_category_id=b.id, amount=money(rng) / 10, allow_short=True
+                    )
+                )
                 assert s.budget.view(month).ready_to_assign == before, (
                     label,
                     "moving money never changes Ready to assign",
@@ -296,8 +308,6 @@ def run_budget(session, seed: int, steps: int) -> int:
                         ],
                     )
                 )
-            elif op == "copy":
-                s.budget.copy_previous(month)
             done += 1
         except ValueError:
             session.rollback()

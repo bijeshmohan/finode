@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from tests.books import category
+from tests.books import category, fill
 from tests.data.test_backup import OTHER, TEST_USER_ID, as_user
 
 
@@ -56,6 +56,7 @@ def balanced(client):
 
 def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leaves_the_budget(client, books):
     uncle, bank = books["uncle"], books["bank"]
+    assert fill(client, books["lent"]["id"], "10").status_code == 201  # envelopes in use: Lent goes short, not RTA
     before = ready(client)
     refused = transfer(client, uncle, bank, outside=True)
     assert refused.status_code == 400 and "crosses the budget's edge" in refused.json()["detail"]

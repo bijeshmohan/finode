@@ -4,7 +4,7 @@ import pytest
 
 from finode.clock import local_today
 from finode.repositories.category import CategoryRepository
-from tests.books import into, post_account
+from tests.books import fill, into, post_account
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
@@ -62,7 +62,7 @@ def test_everything_moves_and_the_category_goes(client, books):
         },
     ).json()
     for category, amount in ((books["swiggy"], "100"), (books["zomato"], "50")):
-        client.put(f"/api/budget/categories/{category['id']}", json={"month": "2026-10-01", "amount": amount})
+        fill(client, category["id"], amount, "2026-10-01")
     ready_before = client.get("/api/budget/", params={"month": "2026-10-01"}).json()["ready_to_assign"]
 
     done = merge_category(client, books["swiggy"], books["zomato"])
@@ -82,7 +82,7 @@ def test_everything_moves_and_the_category_goes(client, books):
 
 def test_the_plan_of_both_is_added(client, books):
     for category, amount in ((books["swiggy"], "100"), (books["zomato"], "50")):
-        client.put(f"/api/budget/categories/{category['id']}", json={"month": "2026-10-01", "amount": amount})
+        fill(client, category["id"], amount, "2026-10-01")
     merge_category(client, books["swiggy"], books["zomato"])
     lines = client.get("/api/budget/", params={"month": "2026-10-01"}).json()["lines"]
     zomato = next(line for line in lines if line["name"] == "Zomato")

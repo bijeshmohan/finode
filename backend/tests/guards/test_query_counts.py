@@ -18,7 +18,6 @@ PAGES = [
     "/api/views/transactions",
     "/api/views/home",
     "/api/views/accounts",
-    "/api/views/budget",
     "/api/views/envelopes",
     "/api/views/categories",
 ]
@@ -36,7 +35,6 @@ CEILING = {
     # Accounts: nothing is said under an account since 2026-12-15, so neither the day of each account's last entry nor
     # the cards' bills are read.
     "/api/views/accounts": 3,
-    "/api/views/budget": 6,  # + the categories
     "/api/views/envelopes": 7,  # + the fills and moves and what waits for a category
     "/api/views/categories": 4,
 }
@@ -46,14 +44,13 @@ CEILING = {
 ONE_ACCOUNT_CEILING = {"view": 8, "list": 14}
 PEOPLE_CEILING = {"list": 7, "one": 15}
 ONE_CATEGORY_CEILING = 10
-BUDGET_VIEW_CEILING = {"move": 6}
 SCHEDULE_CEILING = {"todo": 8, "coming up": 7, "recurring": 7}
 RECURRING_FORM_CEILING = {"new": 4, "edit": 6}
-# With entries waiting for a category: Budgets reads what waits and which of them a person's bill owns (+2); the sheet
+# With entries waiting for a category: Envelopes reads what waits and which of them a person's bill owns (+2); the sheet
 # reads the entries, their postings and tags, the payees' past categories and how much each category is used.
-WAITING_CEILING = {"budget": 8, "to-categorise": 11}
+WAITING_CEILING = {"envelopes": 9, "to-categorise": 11}
 
-from tests.books import category, post_account  # noqa: E402
+from tests.books import category, fill, post_account  # noqa: E402
 from tests.conftest import TEST_USER_ID  # noqa: E402
 
 
@@ -519,9 +516,7 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
             categories = client.get("/api/categories/").json()
             food = next(c for c in categories if c["name"] == "Food")
             for month in ("2026-08-01", "2026-09-01", "2026-10-01")[: 1 if entries == 3 else 3]:
-                assert client.put(
-                    f"/api/budget/categories/{food['id']}", json={"amount": "5", "month": month}
-                ).is_success
+                assert fill(client, food["id"], "5", month).is_success
             entries_made = client.get("/api/transactions/", params={"limit": 100}).json()
             first, second = entries_made[0]["id"], entries_made[1]["id"]
             assert client.patch(f"/api/transactions/{first}", json={"related_id": second}).is_success
@@ -551,24 +546,6 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
         assert many <= few, f"a restore asks more as the backup holds more entries and budget rows: {few} -> {many}"
     finally:
         _as(None)
-
-
-def test_copying_last_month_does_not_ask_once_per_category(client, root_accounts, session):
-    """Copy last month writes a row for each category that has none yet: they are known to be missing, so nothing is
-    read first and they are written together."""
-
-    def copy(month: str, previous: str, names: list[str]) -> int:
-        for name in names:
-            made = category(client, name)
-            body = {"amount": "100", "month": previous}
-            assert client.put(f"/api/budget/categories/{made['id']}", json=body).is_success
-        return _statements(session, lambda: client.post("/api/budget/copy", json={"month": month}))
-
-    few = copy("2026-02-01", "2026-01-01", ["Food", "Rent"])
-    many = copy("2026-05-01", "2026-04-01", [f"Category {i}" for i in range(10)])
-    assert many <= few, f"copying asks more as there are more categories: {few} -> {many}"
-    copied = client.get("/api/budget/", params={"month": "2026-05-01"}).json()
-    assert sum(line["assigned"] == "100.00" for line in copied["lines"]) == 10
 
 
 def test_a_backup_does_not_read_once_per_shared_bill(client, root_accounts, session):
@@ -658,23 +635,12 @@ def test_a_categorys_page_and_its_view_do_not_grow_either(client, root_accounts,
     assert second <= first + 2 and second <= ONE_CATEGORY_CEILING, (first, second)
 
 
-def test_the_move_view_does_not_grow_either(client, root_accounts, count_queries):
-    grow(client, root_accounts, accounts=6, transactions=6)
-    views = {"move": "/api/views/budget-move"}
-    first = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
-    grow(client, root_accounts, accounts=6, transactions=60, start=6)
-    second = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
-    for kind in views:
-        assert second[kind] <= first[kind] + 2, (first, second)
-        assert second[kind] <= BUDGET_VIEW_CEILING[kind], (kind, second[kind])
-
-
 def test_a_past_month_of_the_budgets_pages_asks_no_more_than_this_month(client, root_accounts, count_queries):
     grow(client, root_accounts, accounts=6, transactions=6)
-    pages = ["/api/views/budget", "/api/views/budget-move"]
+    pages = ["/api/budget/"]
     for page in pages:
         now = count_queries(lambda p=page: client.get(p))
-        past = count_queries(lambda p=page: client.get(p, params={"month": "2026-01"}))
+        past = count_queries(lambda p=page: client.get(p, params={"month": "2026-01-01"}))
         assert past <= now, f"{page}: {past} queries for a past month, {now} for this one"
 
 
@@ -685,9 +651,9 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
     computed = []
     real = BudgetService._compute
     monkeypatch.setattr(BudgetService, "_compute", lambda self, *a, **k: computed.append(1) or real(self, *a, **k))
-    for page in ["/api/views/budget", "/api/views/budget-move"]:
+    for page in ["/api/budget/", "/api/views/home"]:
         computed.clear()
-        assert client.get(page, params={"month": "2026-01"}).status_code == 200
+        assert client.get(page).status_code == 200
         assert len(computed) == 1, f"{page} worked out the budget {len(computed)} times"
 
 
@@ -752,7 +718,7 @@ def _waiting(client, bank_id: str, n: int, payee: str = "Shop") -> None:
 def test_entries_waiting_for_a_category_cost_the_same_however_many(client, root_accounts, count_queries):
     bank = post_account(client, {"name": "Waiting bank", "parent_id": root_accounts["Assets"], "balance": "999"}).json()
     _waiting(client, bank["id"], 2)
-    views = {"budget": "/api/views/budget", "to-categorise": "/api/views/to-categorise"}
+    views = {"envelopes": "/api/views/envelopes", "to-categorise": "/api/views/to-categorise"}
     first = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
     _waiting(client, bank["id"], 20, payee="Other shop")
     second = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}

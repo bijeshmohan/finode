@@ -78,5 +78,15 @@ describes what is built today and is updated step by step.
    `/api/views/envelopes` and `/api/views/envelope/{category_id}`, the tab renamed Envelopes. **iOS built (2026-12-19):** `ios/Finode/UI/Envelopes.swift`, the Envelopes tab in
    Budgets' place (envelope symbol, quick action renamed). **Android built (2026-12-19):** `ui/Envelopes.kt`, the
    Envelopes tab in Budgets' place (shortcut renamed).
-4. With all three apps on envelopes: the views (`/api/views/envelopes`, `/api/views/envelope/…`),
-   the migration of the plan into fills and the removal of the monthly budget (`/api/budget` months, its tools).
+4. **Built (2026-12-19):** migration `a8c0e2f4b6d9` turns every `budget_allocations` row into a fill (a negative one
+   a take-back) on the 1st of its month, noted "From the monthly budget", and drops the table (its downgrade folds
+   those moves back into monthly rows). Gone: `PUT /api/budget/categories/…`, `POST /api/budget/move` and
+   `/api/budget/copy`, the views `/api/views/budget` and `/api/views/budget-move`, the assistants' `get_budget`,
+   `assign_to_category`, `move_budget_money` and `copy_budget_from_previous_month`, and the old Budgets screens,
+   Assign and Move sheets on all three apps (`/budget` and `/budget/move` open Envelopes on the web). A category's
+   page keeps its card for the month and leads to its envelope ("Fill or move money"). `GET /api/budget/` stays as a
+   read-only month seen through the envelopes (`BudgetService`: what was put into each that month, spent from it and
+   what is in it at the month's end); Home, the widget and a category's page read it. Home's "left to spend" is
+   **Left in envelopes** (the owner's choice, 2026-12-19): the sum of the envelopes above zero, short ones not counted
+   (they show under Watch), with the same bar, pace and per-day figure. Spending still shows before the first fill,
+   but comes out of no envelope. A backup's `allocations` is written empty; an older file's are restored as fills.

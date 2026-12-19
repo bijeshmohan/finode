@@ -355,36 +355,6 @@ data class SharePreview(val kind: String, val expense: ExpensePreview? = null, v
 @Serializable
 data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
 
-@Serializable
-data class BudgetRowRead(
-    @SerialName("category_id") val categoryId: String,
-    val name: String,
-    val icon: String = "",
-    /** The colour picked for its category; null: the icon's own (2026-12-13). */
-    val tint: String? = null,
-    val assigned: String,
-    val activity: String,
-    val available: String,
-    val of: String? = null,
-    val percent: Int = 0,
-    val over: Boolean = false,
-)
-
-@Serializable
-data class BudgetView(
-    val month: String,
-    @SerialName("is_current") val isCurrent: Boolean,
-    @SerialName("ready_to_assign") val readyToAssign: String,
-    val pace: Int? = null,
-    @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
-    val rows: List<BudgetRowRead> = emptyList(),
-    val sum: BudgetSum? = null,
-    val copyable: String = "0",
-    val overspent: String = "0",
-    /** Entries saved without a category (2026-12-13). */
-    @SerialName("to_categorise") val toCategorise: WaitingSummary? = null,
-)
-
 /** How many entries wait for a category, and what they spent and earned. */
 @Serializable
 data class WaitingSummary(val count: Int, val spent: String = "0", val earned: String = "0")
@@ -406,18 +376,6 @@ data class CategoryChip(val id: String, val name: String, val kind: String, val 
 
 @Serializable
 data class CategoriseBody(@SerialName("category_id") val categoryId: String)
-
-/** What Ready to assign is made of (the "i"). */
-@Serializable
-data class BudgetSum(
-    @SerialName("money_in_accounts") val moneyInAccounts: String,
-    @SerialName("reserved_for_cards") val reservedForCards: String,
-    val available: String,
-    @SerialName("assigned_to_later_months") val assignedToLaterMonths: String,
-)
-
-@Serializable
-data class BudgetCopy(val month: String)
 
 @Serializable
 data class AccountCard(
@@ -861,23 +819,6 @@ data class TransactionDetails(
 data class PersonRef(val id: String, val name: String)
 
 // ---- actions
-
-@Serializable
-data class Assign(val month: String, val amount: String)
-
-@Serializable
-data class Move(
-    val month: String,
-    @SerialName("from_category") val fromCategory: String,
-    @SerialName("to_category") val toCategory: String,
-    val amount: String,
-)
-
-@Serializable
-data class MoveLine(@SerialName("category_id") val categoryId: String, val name: String, val available: String)
-
-@Serializable
-data class BudgetMoveView(val month: String, val lines: List<MoveLine> = emptyList())
 
 @Serializable
 data class AccountTypeChoice(val key: String, val name: String, val icon: String)

@@ -9,7 +9,7 @@ import type { HomeView } from "./queries";
 const STEP_ADDRESS: Record<NonNullable<HomeView["steps"]>[number]["key"], string> = {
   account: "/accounts/new",
   spend: "/transactions/new",
-  budget: "/budget",
+  budget: "/envelopes",
 };
 
 export function GetStarted({ steps }: { steps: NonNullable<HomeView["steps"]> }) {

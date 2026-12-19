@@ -333,34 +333,6 @@ struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview?;
 
 struct EntrySaved: Decodable { let transactionId: String; let recorded: String }
 
-struct BudgetRowRead: Decodable, Identifiable {
-    let categoryId: String
-    let name: String
-    let icon: String
-    /// The colour picked for its category; nil: the icon's own (2026-12-13).
-    let tint: String?
-    let activity: String
-    let available: String
-    let of: String?
-    let percent: Int
-    let over: Bool
-    var id: String { categoryId }
-}
-
-struct BudgetView: Decodable {
-    let month: String
-    let isCurrent: Bool
-    let readyToAssign: String
-    let pace: Int?
-    let rows: [BudgetRowRead]
-    let sum: BudgetSum
-    let copyable: String
-    let overspent: String
-    let hasBudgetAccounts: Bool
-    /// Entries saved without a category (2026-12-13); optional so an older server still reads.
-    let toCategorise: WaitingSummary?
-}
-
 /// How many entries wait for a category, and what they spent and earned.
 struct WaitingSummary: Decodable {
     let count: Int
@@ -396,15 +368,6 @@ struct CategoryChip: Decodable, Identifiable {
 struct CategoriseBody: Encodable { let categoryId: String }
 
 /// What Ready to assign is made of (the "i").
-struct BudgetSum: Decodable {
-    let moneyInAccounts: String
-    let reservedForCards: String
-    let available: String
-    let assignedToLaterMonths: String
-}
-
-struct BudgetCopy: Encodable { let month: String }
-
 struct AccountCard: Decodable, Identifiable {
     let id: String
     let name: String
@@ -834,19 +797,6 @@ struct TransactionDetails: Decodable {
 }
 
 // MARK: - Actions
-
-struct Assign: Encodable { let month: String; let amount: String }
-
-struct Move: Encodable {
-    let month: String
-    let fromCategory: String
-    let toCategory: String
-    let amount: String
-}
-
-struct MoveLine: Decodable { let categoryId: String; let name: String; let available: String }
-
-struct BudgetMoveView: Decodable { let month: String; let lines: [MoveLine] }
 
 struct AccountTypeChoice: Decodable, Identifiable {
     let key: String

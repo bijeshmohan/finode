@@ -22,7 +22,6 @@ from ..models.utils import normalize_amount
 from ..schemas import AccountCreate, AccountUpdate
 from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
-from ..schemas.budget import BudgetRead
 from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
 from ..schemas.envelope import EnvelopeMoveCreate, EnvelopeRead
 from ..schemas.recurring import RecurringCreate
@@ -112,13 +111,11 @@ finode is the user's personal double-entry ledger.
   (finode keeps no history), so confirm with the user first.
 - Dates are YYYY-MM-DD; today's date is used when you leave the date out. Balances count entries
   up to today: an entry dated in the future shows once its day comes.
-- The budget gives every unit of money a job (envelopes): get_budget shows what is ready to assign and each
-  expense category's assigned, spent and available amounts; assign_to_category plans a month's money and
-  move_budget_money shifts it between categories. These only change the plan, never the ledger, and the
-  user chooses which accounts are part of the budget. Never assign more than is ready to assign unless asked.
-- Envelopes are the classic way of the same budget (being introduced): each spending category is an envelope with a
-  balance that carries forward. get_envelopes shows each one and Unallocated, get_envelope its register,
-  fill_envelope puts money in from Unallocated and move_envelope_money moves it between envelopes or back.
+- The budget is classic envelopes: each spending category is an envelope, a pot of money with a balance that
+  carries on from month to month (no monthly reset; one spent below zero stays short until money is moved in).
+  get_envelopes shows each one and Unallocated (money in the budget's accounts not in any envelope yet),
+  get_envelope one envelope's register, fill_envelope puts money in from Unallocated and move_envelope_money moves it
+  between envelopes or back. These never change the ledger. Never put in more than is Unallocated unless asked.
 - check_books confirms that debits equal credits in every transaction and overall; use it when the
   user doubts their numbers.
 - Changes you make are marked in finode as made by this assistant. Confirm with the user before
@@ -1409,102 +1406,6 @@ def _spending(s: Services, text: str) -> CategoryRead:
     return _categories(s).find(name, kind="spending", open_only=True)
 
 
-def _budget(data: BudgetRead) -> dict[str, Any]:
-    return {
-        "month": data.month.strftime("%Y-%m"),
-        "currency": data.currency,
-        "ready_to_assign": text(data.ready_to_assign),
-        "assigned_this_month": text(data.assigned),
-        "spent_this_month": text(data.activity),
-        "available_total": text(data.available),
-        **({"assigned_to_later_months": text(data.assigned_to_later_months)} if data.assigned_to_later_months else {}),
-        **(
-            {
-                "money_in_accounts": text(data.money_in_accounts),
-                "reserved_for_card_bills": text(data.reserved_for_cards),
-                "credit_cards": [
-                    {
-                        "card_id": str(c.account_id),
-                        "card": c.path,
-                        "to_pay": text(c.owed),
-                        "charged_this_month": text(c.charged),
-                        "paid_this_month": text(c.paid),
-                    }
-                    for c in data.cards
-                ],
-            }
-            if data.cards
-            else {}
-        ),
-        "overspent_last_month": text(data.overspent_last_month),
-        "budget_accounts": data.budget_accounts,
-        "categories": [
-            {
-                "category_id": str(line.category_id),
-                "category": line.name,
-                "assigned": text(line.assigned),
-                "spent": text(line.activity),
-                "available": text(line.available),
-                **({"overspent_last_month": text(line.overspent_last_month)} if line.overspent_last_month else {}),
-            }
-            for line in data.lines
-        ],
-        **(
-            {"note_accounts": "The user has no account yet: add a Cash or a Credit account."}
-            if not data.budget_accounts
-            else {}
-        ),
-    }
-
-
-@_tool_errors
-def get_budget(
-    month: Annotated[str | None, Field(description="YYYY-MM; this month by default")] = None,
-) -> dict[str, Any]:
-    """The envelope budget for a month: what is still ready to assign, and for each expense category what
-    was assigned this month, what was spent and what is available (leftovers carry over; a category overspent last month starts at zero and that amount was already taken out of ready to assign)."""
-    with services() as s:
-        return _budget(s.budget.view(_month(month)))
-
-
-@_tool_errors
-def assign_to_category(
-    category: Annotated[str, Field(description="A spending category, e.g. Groceries or Expenses:Groceries")],
-    amount: Annotated[
-        Decimal, Field(ge=0, description="The month's total for the category (replaces what was assigned; 0 clears it)")
-    ],
-    month: Annotated[str | None, Field(description="YYYY-MM; this month by default")] = None,
-) -> dict[str, Any]:
-    """Give money a job: set how much of a month is assigned to a category. This is a plan only; no transaction
-    is recorded. Check get_budget first so you don't assign more than is ready to assign."""
-    with services() as s:
-        entry = _spending(s, category)
-        return _budget(s.budget.assign(_month(month), entry.id, amount))
-
-
-@_tool_errors
-def copy_budget_from_previous_month(
-    month: Annotated[str | None, Field(description="The month to fill, YYYY-MM; this month by default")] = None,
-) -> dict[str, Any]:
-    """Assign a month what each category got the month before, for categories with nothing assigned yet
-    (nothing is overwritten). A quick way to start a month; check get_budget afterwards."""
-    with services() as s:
-        return _budget(s.budget.copy_previous(_month(month)))
-
-
-@_tool_errors
-def move_budget_money(
-    from_category: Annotated[str, Field(description="The expense category the money is available in")],
-    to_category: Annotated[str, Field(description="The expense category that should get it")],
-    amount: Annotated[Decimal, Field(gt=0, description="At most what is available in the first category")],
-    month: Annotated[str | None, Field(description="YYYY-MM; this month by default")] = None,
-) -> dict[str, Any]:
-    """Move assigned money from one category to another. It does not change what is ready to assign."""
-    with services() as s:
-        source, target = _spending(s, from_category), _spending(s, to_category)
-        return _budget(s.budget.move(_month(month), source.id, target.id, amount))
-
-
 def _day(value: str | None) -> date | None:
     if not value:
         return None
@@ -1885,7 +1786,6 @@ READ_TOOLS = [
     spending_breakdown,
     list_recurring,
     check_books,
-    get_budget,
     get_envelopes,
     get_envelope,
 ]
@@ -1901,9 +1801,6 @@ WRITE_TOOLS = [
     (stop_recurring, IDEMPOTENT_WRITE),
     (skip_recurring_occurrence, WRITE),
     (resume_recurring, IDEMPOTENT_WRITE),
-    (assign_to_category, IDEMPOTENT_WRITE),
-    (move_budget_money, WRITE),
-    (copy_budget_from_previous_month, IDEMPOTENT_WRITE),
     (fill_envelope, WRITE),
     (move_envelope_money, WRITE),
 ]

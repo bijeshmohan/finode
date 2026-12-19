@@ -10,7 +10,7 @@ from finode.clock import local_today
 from finode.services.home import greeting
 from finode.services.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
-from tests.books import into, leg, post_account
+from tests.books import fill, into, leg, post_account
 from tests.guards.test_isolation import B_USER, signed_in_as
 from tests.svc import services
 
@@ -221,12 +221,13 @@ def test_home_with_nothing_recorded(client, root_accounts):
 
 
 def test_home_glance_when_overspent(client, books):
-    client.put(f"/api/budget/categories/{books['food']['id']}", json={"month": f"{MONTH}-01", "amount": "100"})
+    fill(client, books["food"]["id"], "100", f"{MONTH}-01")
     spend(client, books, amount="150.5")
     glance = home(client)["glance"]
     assert glance["has_budget"] is True
+    # Left in envelopes counts only what is in them: Food is 50.50 short, so nothing is left (it shows under Watch).
     assert (glance["left"], glance["spent"], glance["assigned"], glance["percent"]) == (
-        "-50.50",
+        "0.00",
         "150.50",
         "100.00",
         100,
@@ -405,7 +406,7 @@ def test_opening_the_form_from_an_account_or_a_category_picks_the_kind(client, r
 
 def test_home_glance_under_budget_and_the_sum_behind_it(client, root_accounts, expense_account):
     bank = post_account(client, {"name": "bank", "parent_id": root_accounts["Assets"], "balance": "1000.00"}).json()
-    client.put(f"/api/budget/categories/{expense_account['id']}", json={"amount": "400"})
+    fill(client, expense_account["id"], "400")
     client.post(
         "/api/transactions/",
         json={"payee": "Shop", "postings": [leg(expense_account, "debit", "100"), leg(bank, "credit", "100")]},
@@ -441,7 +442,7 @@ def test_the_steps_ignore_an_opening_balance_and_go_once_the_budget_is_used(clie
     client.post("/api/transactions/", json={"postings": [leg(food, "debit", "5"), leg(bank, "credit", "5")]})
     seen = home(client)
     assert (seen["steps_done"], seen["steps_total"]) == (2, 3) and seen["steps"][2]["hint"] == "Set aside rent and food"
-    client.put(f"/api/budget/categories/{food['id']}", json={"month": TODAY.replace(day=1).isoformat(), "amount": "50"})
+    fill(client, food["id"], "50", TODAY.replace(day=1).isoformat())
     assert home(client)["steps"] is None, "all three done: the card goes"
 
 
@@ -469,15 +470,17 @@ def test_home_shows_another_month_and_never_a_future_one(client, root_accounts, 
 def test_home_spreads_what_is_left_over_the_days_and_charts_the_pace(client, books):
     import calendar
 
-    client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "100"})
-    client.put(f"/api/budget/categories/{books['rent']['id']}", json={"amount": "100"})
+    fill(client, books["food"]["id"], "100")
+    fill(client, books["rent"]["id"], "100")
     spend(client, books, "95", to="food")
     spend(client, books, "150", to="rent", payee="Landlord")
     found = home(client)
     days = calendar.monthrange(TODAY.year, TODAY.month)[1] - TODAY.day + 1
     assert found["days_left"] == days
-    # Left: 100 + 100 - 95 - 150 is below zero, so there is no daily figure.
-    assert found["per_day"] is None
+    # Left in envelopes: Food's 5 (Rent is short, which is not counted), spread over the days left.
+    from decimal import ROUND_DOWN, Decimal
+
+    assert found["per_day"] == str((Decimal(5) / days).quantize(Decimal(1), rounding=ROUND_DOWN))
     pace = found["pace"]
     assert len(pace["this_month"]) == TODAY.day
     before = TODAY.replace(day=1) - timedelta(days=1)
@@ -492,7 +495,7 @@ def test_home_spreads_what_is_left_over_the_days_and_charts_the_pace(client, boo
 
 
 def test_home_says_what_there_is_to_spend_each_day(client, books):
-    client.put(f"/api/budget/categories/{books['food']['id']}", json={"amount": "1000"})
+    fill(client, books["food"]["id"], "1000")
     found = home(client)
     from decimal import ROUND_DOWN, Decimal
 

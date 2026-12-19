@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.books import category, leg, post_account
+from tests.books import category, fill, leg, post_account
 from tests.conftest import TEST_USER_ID
 from tests.mcputil import make_token, mcp_client, payload, running_app
 
@@ -61,12 +61,7 @@ def ledger(client, root_accounts):
     entry(client, leg(loan, "debit", "2000"), leg(bank, "credit", "2000"), date=earlier, payee="EMI")
     for month in (LAST_MONTH, THIS_MONTH):
         for item, amount in ((groceries, "3000"), (dining, "1500")):
-            assert (
-                client.put(
-                    f"/api/budget/categories/{item['id']}", json={"month": month.isoformat(), "amount": amount}
-                ).status_code
-                == 200
-            )
+            assert fill(client, item["id"], amount, month).status_code == 201
     loaned = client.post(
         f"/api/contacts/{alice['id']}/transfers",
         json={"direction": "sent", "purpose": "loan", "amount": "5000", "account_id": bank["id"]},
@@ -130,7 +125,6 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
         "spending_breakdown": [{}, {"kind": "income"}],
         "list_recurring": [{}],
         "check_books": [{}],
-        "get_budget": [{}, {"month": THIS_MONTH.strftime("%Y-%m")}, {"month": LAST_MONTH.strftime("%Y-%m")}],
         "get_envelopes": [{}, {"as_of": THIS_MONTH.isoformat()}],
         "get_envelope": [{"envelope": "Groceries"}, {"envelope": "Groceries", "limit": 1}],
     }
@@ -144,5 +138,5 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
                 except Exception as e:  # report which tool and arguments, whatever went wrong
                     raise AssertionError(f"{name} {arguments}: {e}") from e
                 assert answer is not None, name
-        budget = payload(await c.call_tool("get_budget", {}))
-        assert budget["credit_cards"] and budget["categories"], "the budget used the card and the categories"
+        envelopes = payload(await c.call_tool("get_envelopes", {}))
+        assert envelopes["envelopes"], "the envelopes were filled"

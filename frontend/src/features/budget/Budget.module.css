@@ -1,272 +1,11 @@
-/* The Budgets pages (.budget-list, .crow-of, form.copy-last, .quiet-link, .intro, .ready-warn,
-   .hero-warn, .coming-note, .group-title, a.tappable, .hero-chev, .unused-toggle, the sheet's .sheet-title,
-   .sheet-amount, .sheet-facts and .sheet-actions). */
-/* Plain on the page (look A, 2026-11-24): only the hero is a card; the rows part with a hairline. */
-/* In a card, as every list whose rows open something (the owner's choice, 2026-12-13; the iPhone's Budgets card). */
-.list {
-  display: block;
-  padding: 0 var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius);
-}
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--space-4);
-  row-gap: 0;
-  align-items: start;
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--space-3-5) 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-/* The hairline between rows; between rows led by an icon tile it starts at the text, so the tiles stand in a clear
-   column (the owner's choice, 2026-11-29). Drawn over the row, so a hovered row does not hide it. */
-.row + .row {
-  position: relative;
-}
-.row + .row::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 1;
-  border-top: 1px solid var(--border);
-  pointer-events: none;
-}
-.row + .row:has([data-icon-tile])::before {
-  left: var(--tile-inset);
-}
-/* A line led by its category's icon tile: the tile has its own column, centred on the row; the name and what was
-   spent of what there was on the first line, the bar under both. The bars part the rows: no hairline between them. */
-.withIcon {
-  grid-template-columns: var(--tile) minmax(0, 1fr) auto;
-  align-items: center;
-}
-.withIcon > [data-icon-tile] {
-  grid-row: 1 / span 2;
-}
-.withIcon + .withIcon::before {
-  display: none;
-}
-.name {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.spentOf {
-  font-family: var(--font-figure);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-align: right;
-}
-.spent {
-  font-weight: 600;
-}
-.of {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--muted);
-}
-/* What is left, in words, leads the row's right side; what was spent of what there was sits quietly under it, beside
-   the bar (2026-12-12). */
-.left {
-  font-family: var(--font-figure);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-  text-align: right;
-}
-.withIcon > .bar {
-  grid-column: 2;
-  align-self: center;
-}
-.withIcon > .of {
-  grid-column: 3;
-  margin-top: var(--space-1);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-align: right;
-}
-.bar {
-  display: block;
-  grid-column: 2 / -1;
-  height: var(--bar-h);
-  margin: var(--space-2) 0 0;
-  border-radius: calc(var(--bar-h) / 2);
-  background: var(--surface-2);
-}
-.bar i {
-  transition: width var(--motion-roll) var(--ease-out);
-  @starting-style {
-    width: 0;
-  }
-  display: block;
-  max-width: 100%;
-  height: 100%;
-  border-radius: calc(var(--bar-h) / 2);
-  background: var(--accent);
-}
-.bar.over i {
-  background: var(--danger);
-}
+/* A category's page (CategoryBudget): the card's label, its bar and what was spent of what there was, then the way to
+   the envelope's own page. The monthly Budgets page's styles went with it (classic envelopes, 2026-12-19). */
 .negative {
   color: var(--negative);
-}
-.pace {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 0;
-  height: 0;
-  margin-top: 3px;
-  border: 4px solid transparent;
-  border-top: 0;
-  border-bottom: 5px solid var(--muted);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.copy {
-  margin: var(--space-1) 0 var(--space-3);
-}
-.quiet {
-  margin: 0;
-  padding: var(--space-1) 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: 500;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: var(--space-3) 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-}
-.intro p {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-base);
-}
-.introStep {
-  font-size: var(--text-base);
-  font-weight: 600;
-  text-decoration: none;
-}
-.warns {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
-}
-.warn {
-  margin: 0;
-  overflow: hidden;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-size: var(--text-base);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.heroWarn {
-  color: var(--warn);
-}
-.calcRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-0-5);
-}
-.coming {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-top: var(--space-2-5);
-  padding-top: var(--space-2-5);
-  border-top: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-md);
-  text-decoration: none;
-}
-.coming b {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.groupTitle {
-  margin: 0 0 var(--space-5);
-  font-size: var(--text-title);
-  font-weight: 600;
-  overflow-wrap: break-word;
-}
-.tappable {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  width: 100%;
-  margin: 0 0 var(--space-4);
-  padding: var(--space-1) 0 var(--space-3);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.tappable:active {
-  opacity: 0.7;
-}
-.glanceBar {
-  position: relative;
-  display: block;
-  height: var(--bar-h);
-  margin-top: var(--space-2-5);
-  overflow: visible;
-  border-radius: calc(var(--bar-h) / 2);
-  background: var(--surface-2);
-}
-.glanceBar i {
-  transition: width var(--motion-roll) var(--ease-out);
-  @starting-style {
-    width: 0;
-  }
-  display: block;
-  max-width: 100%;
-  height: 100%;
-  border-radius: calc(var(--bar-h) / 2);
-  background: var(--accent);
-}
-.chev {
-  display: inline-flex;
-  color: var(--faint);
-  transform: scaleX(-1);
-}
-.chev :global(.icon) {
-  width: 1.1rem;
-  height: 1.1rem;
 }
 .over {
   color: var(--danger);
 }
-/* A category's page (CategoryBudget): the card's label, its bar and what was spent of what there was, then the form. */
 .budgetLabel {
   color: var(--muted);
   font-size: var(--text-md);
@@ -302,30 +41,14 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-.assignForm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: var(--space-5) 0 var(--space-2);
-}
-.save {
-  min-height: 3.125rem;
-  margin: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-button);
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-/* Move money under Save: a quiet link, not a second button (a form ends in one primary button). */
+/* Under the card: a quiet link, not a button. */
 .moveLink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-1-5);
   min-height: var(--tap);
+  margin-top: var(--space-3);
   color: var(--text);
   font-weight: 500;
   text-decoration: none;
@@ -333,8 +56,4 @@
 .moveLink :global(.icon) {
   width: 1.125rem;
   height: 1.125rem;
-}
-.formError {
-  margin: 0;
-  color: var(--negative);
 }

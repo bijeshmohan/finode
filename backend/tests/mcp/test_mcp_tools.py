@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.books import leg, post_account
+from tests.books import post_account
 from tests.conftest import TEST_USER_ID
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
 
@@ -368,98 +368,6 @@ async def test_assistants_can_check_the_books(session, root_accounts, client):
 
 
 @pytest.mark.anyio
-async def test_assistants_can_read_and_plan_the_budget(session, root_accounts, client):
-    post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
-    post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]})
-    post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
-    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
-        start = payload(await c.call_tool("get_budget", {}))
-        assert start["ready_to_assign"] == "1000.00" and start["budget_accounts"] == ["Assets:Cash:Bank"]
-        assert [x["category"] for x in start["categories"]] == ["Food", "Rent"]
-
-        after = payload(await c.call_tool("assign_to_category", {"category": "Food", "amount": "300"}))
-        assert after["ready_to_assign"] == "700.00"
-        assert after["categories"][0]["assigned"] == "300.00" and after["categories"][0]["available"] == "300.00"
-
-        moved = payload(
-            await c.call_tool("move_budget_money", {"from_category": "Food", "to_category": "Rent", "amount": "120"})
-        )
-        assert [x["available"] for x in moved["categories"]] == ["180.00", "120.00"]
-        assert moved["ready_to_assign"] == "700.00"
-
-        with pytest.raises(ToolFailed, match="only 180.00 is available"):
-            payload(
-                await c.call_tool(
-                    "move_budget_money", {"from_category": "Food", "to_category": "Rent", "amount": "500"}
-                )
-            )
-        with pytest.raises(ToolFailed, match="no category matches"):
-            payload(await c.call_tool("assign_to_category", {"category": "Bank", "amount": "5"}))
-        with pytest.raises(ToolFailed, match="YYYY-MM"):
-            payload(await c.call_tool("get_budget", {"month": "last"}))
-        assert payload(await c.call_tool("get_budget", {"month": "2020-01"}))["month"] == "2020-01"
-
-
-@pytest.mark.anyio
-async def test_the_budget_tool_reports_last_months_overspending(session, root_accounts, client):
-    from datetime import date, timedelta
-
-    this = date.today().replace(day=1)
-    last = (this - timedelta(days=1)).replace(day=1)
-    bank = post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"]}).json()
-    salary = post_account(client, {"name": "Salary", "parent_id": root_accounts["Income"]}).json()
-    food = post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]}).json()
-    for debit, credit, amount, on in ((bank, salary, "1000", 2), (food, bank, "30", 5)):
-        client.post(
-            "/api/transactions/",
-            json={
-                "date": last.replace(day=on).isoformat(),
-                "postings": [
-                    leg(debit, "debit", amount),
-                    leg(credit, "credit", amount),
-                ],
-            },
-        )
-    client.put(f"/api/budget/categories/{food['id']}", json={"month": last.isoformat(), "amount": "10"})
-    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
-        data = payload(await c.call_tool("get_budget", {}))
-        assert data["overspent_last_month"] == "20.00" and data["ready_to_assign"] == "970.00"
-        assert data["categories"][0]["overspent_last_month"] == "20.00" and data["categories"][0]["available"] == "0.00"
-
-
-@pytest.mark.anyio
-async def test_the_budget_lists_a_credit_card_with_its_id(session, root_accounts, client):
-    post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
-    food = post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]}).json()
-    card = post_account(client, {"name": "Visa", "parent_id": root_accounts["Liabilities"], "on_budget": True}).json()
-    client.post(
-        "/api/transactions/",
-        json={"postings": [leg(food, "debit", "40"), leg(card, "credit", "40")]},
-    )
-    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="read")) as c:
-        data = payload(await c.call_tool("get_budget", {}))
-        [listed] = data["credit_cards"]
-        assert listed["card_id"] == card["id"] and listed["card"] == "Liabilities:Credit:Visa"
-        assert (listed["to_pay"], listed["charged_this_month"]) == ("40.00", "40.00")
-
-
-@pytest.mark.anyio
-async def test_assistants_can_copy_last_months_budget(session, root_accounts, client):
-    from datetime import date, timedelta
-
-    this = date.today().replace(day=1)
-    last = (this - timedelta(days=1)).replace(day=1)
-    post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
-    food = post_account(client, {"name": "Food", "parent_id": root_accounts["Expenses"]}).json()
-    client.put(f"/api/budget/categories/{food['id']}", json={"month": last.isoformat(), "amount": "200"})
-    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
-        data = payload(await c.call_tool("copy_budget_from_previous_month", {}))
-        assert data["categories"][0]["assigned"] == "200.00" and data["ready_to_assign"] == "600.00"
-        with pytest.raises(ToolFailed, match="already assigned"):
-            payload(await c.call_tool("copy_budget_from_previous_month", {}))
-
-
-@pytest.mark.anyio
 async def test_assistants_can_create_split_recurring_transactions_and_skip_one(session, root_accounts, client):
     post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "5000"})
     post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
@@ -529,14 +437,14 @@ async def test_assistants_can_create_split_recurring_transactions_and_skip_one(s
 
 
 @pytest.mark.anyio
-async def test_only_expense_categories_can_be_planned(session, root_accounts, client):
+async def test_only_spending_categories_are_envelopes(session, root_accounts, client):
     post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
     post_account(client, {"name": "Fund", "parent_id": root_accounts["Assets"], "on_budget": False})
     post_account(client, {"name": "Salary", "parent_id": root_accounts["Income"]})
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
         for name in ("Bank", "Fund", "Salary"):
-            with pytest.raises(ToolFailed, match="no category matches|not a spending one"):
-                payload(await c.call_tool("assign_to_category", {"category": name, "amount": "5"}))
+            with pytest.raises(ToolFailed, match="no category matches|not a spending one|no envelope"):
+                payload(await c.call_tool("fill_envelope", {"envelope": name, "amount": "5"}))
 
 
 # ---- related entries, deleted entries, resuming -------------------------------------------------------------

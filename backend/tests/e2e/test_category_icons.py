@@ -1,4 +1,4 @@
-"""Category icons in a browser: a new category's icon is chosen on its form and shows on Budgets and on Transactions."""
+"""Category icons in a browser: a new category's icon is chosen on its form and shows on Envelopes and on Transactions."""
 
 import re
 from datetime import date
@@ -31,7 +31,8 @@ def test_new_category_icon_shows_on_budgets_and_transactions(signed_in_page: Pag
         postings=[leg(pantry, "debit", "250"), leg(books["checking"], "credit", "250")],
     )
 
-    page.goto("/budget")
+    api.post("/envelopes/moves", to_category_id=pantry["id"], amount="300")
+    page.goto("/envelopes")
     line = page.locator("main").get_by_role("link", name=re.compile("^Pantry"))
     expect(line).to_be_visible()
     expect(line.locator("svg")).to_have_count(1)

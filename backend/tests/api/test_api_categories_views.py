@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.books import leg
+from tests.books import fill, leg
 from tests.budget.test_budget import account
 from tests.guards.test_isolation import B_USER, signed_in_as
 from tests.svc import services
@@ -78,8 +78,7 @@ def test_the_earning_tab(client, books):
 
 def test_a_spending_categorys_page_carries_its_budget_for_the_month(client, books):
     groceries = books["groceries"]["id"]
-    body = {"amount": "1000", "month": THIS_MONTH.isoformat()}
-    assert client.put(f"/api/budget/categories/{groceries}", json=body).is_success
+    assert fill(client, groceries, "1000", THIS_MONTH).is_success
     entry(client, books["groceries"], books["bank"], "300", THIS_MONTH)
     page = view(client, f"/api/views/categories/{groceries}")
     assert page["total"] == "300.00"
@@ -96,6 +95,7 @@ def test_a_spending_categorys_page_carries_its_budget_for_the_month(client, book
 
 def test_a_categorys_page_over_its_budget_and_with_none(client, books):
     dining = books["dining"]["id"]
+    assert fill(client, books["groceries"]["id"], "10", THIS_MONTH).is_success  # envelopes in use: Dining's is empty
     entry(client, books["dining"], books["bank"], "120", THIS_MONTH)
     budget = view(client, f"/api/views/categories/{dining}")["budget"]
     assert (budget["assigned"], budget["available"], budget["of"], budget["over"]) == ("0.00", "-120.00", "0.00", True)
@@ -105,7 +105,7 @@ def test_a_categorys_page_over_its_budget_and_with_none(client, books):
 def test_a_spending_categorys_page_can_be_a_later_month_an_earning_ones_cannot(client, books):
     later = (THIS_MONTH + timedelta(days=40)).replace(day=1)
     rent = books["rent"]["id"]
-    assert client.put(f"/api/budget/categories/{rent}", json={"amount": "500", "month": later.isoformat()}).is_success
+    assert fill(client, rent, "500", later.isoformat()).is_success
     page = view(client, f"/api/views/categories/{rent}", month=later.strftime("%Y-%m"))
     assert (page["month"], page["is_current"], page["entries"]) == (later.strftime("%Y-%m"), False, [])
     assert page["budget"]["assigned"] == "500.00"

@@ -31,7 +31,6 @@ def test_a_main_pages_title_fits_in_the_bar(signed_in_page: Page, api: Api, book
     for path, title in (
         ("/", re.compile(r"^Good (morning|afternoon|evening), Bijesh$")),
         ("/envelopes", "Envelopes"),
-        ("/budget", "Budgets"),
         ("/accounts", "Accounts"),
         ("/categories", "Categories"),
         ("/transactions", "Transactions"),
@@ -65,10 +64,10 @@ def test_a_page_opened_from_another_has_its_way_back_in_the_bar_and_its_title_on
 def test_on_a_wide_screen_the_bar_keeps_the_title_and_the_sidebar_the_name(signed_in_page: Page, books):
     page = signed_in_page
     page.set_viewport_size({"width": 1280, "height": 800})
-    page.goto("/budget")
+    page.goto("/envelopes")
     bar = page.get_by_role("banner", name="Top bar")
-    expect(bar.get_by_role("heading", level=1, name="Budgets")).to_be_visible()
+    expect(bar.get_by_role("heading", level=1, name="Envelopes")).to_be_visible()
     expect(bar.get_by_role("button", name="To do")).to_be_hidden()
     expect(page.get_by_role("complementary").get_by_role("link", name="finode")).to_be_visible()
-    title, hero = bar.locator("h1").bounding_box(), page.get_by_text("Ready to assign", exact=True).bounding_box()
+    title, hero = bar.locator("h1").bounding_box(), page.get_by_test_id("unallocated-figure").bounding_box()
     assert title and hero and abs(title["x"] - hero["x"]) < 24, "the bar sits over the page's column"

@@ -76,9 +76,6 @@ async def test_a_read_only_token_can_see_but_not_use_write_tools(session, root_a
             "update_transaction",
             "delete_transaction",
             "create_account",
-            "assign_to_category",
-            "move_budget_money",
-            "copy_budget_from_previous_month",
             "fill_envelope",
             "move_envelope_money",
         }
@@ -94,9 +91,6 @@ async def test_a_read_only_token_can_see_but_not_use_write_tools(session, root_a
             "update_transaction": {"transaction_id": "00000000-0000-4000-8000-000000000001"},
             "delete_transaction": {"transaction_id": "00000000-0000-4000-8000-000000000001"},
             "create_account": {"name": "X", "kind": "Cash"},
-            "assign_to_category": {"category": "Food", "amount": "1"},
-            "move_budget_money": {"from_category": "Food", "to_category": "Rent", "amount": "1"},
-            "copy_budget_from_previous_month": {},
             "fill_envelope": {"envelope": "Food", "amount": "1"},
             "move_envelope_money": {"from_envelope": "Food", "amount": "1"},
         }

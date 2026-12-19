@@ -56,9 +56,9 @@ function CategoryMenu({
         Edit
       </Link>
       {!earning && (
-        <Link to="/budget">
+        <Link to={`/envelopes/${view.id}`}>
           <Icon name="budget" />
-          See in Budgets
+          Open the envelope
         </Link>
       )}
       {view.closed_on ? (
@@ -146,7 +146,7 @@ export function CategoryPage() {
     );
   const earning = view.kind === "earning";
   const leave = back ? safeNext(back) : earning ? "/categories?tab=income" : "/categories";
-  const leaveName = leave.startsWith("/budget") ? "Budgets" : "Categories";
+  const leaveName = leave.startsWith("/envelopes") ? "Envelopes" : "Categories";
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);
   };

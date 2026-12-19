@@ -171,8 +171,6 @@ struct CategoryScreen: View {
     let id: String
     let changes: Int
     let changed: () -> Void
-    @State private var assigning = false
-    @State private var moving = false
     @State private var month: String?
     @State private var reread = 0
     @State private var problem: String?
@@ -200,7 +198,7 @@ struct CategoryScreen: View {
                     }
                     .pageBlock()
                 }
-                // A spending category can look ahead, as Budgets does; an earning one never.
+                // A spending category can look ahead, as its envelope does; an earning one never.
                 MonthButton(month: v.month, thisMonth: thisMonth, max: v.kind == "income" ? thisMonth : nil) { month = $0 }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .pageBlock()
@@ -219,15 +217,12 @@ struct CategoryScreen: View {
                     }
                 }
                 .pageBlock()
+                // Money is put in or moved on the envelope's own page (Assign and Move went, 2026-12-19).
                 if v.budget != nil {
-                    HStack(spacing: 10) {
-                        Button { assigning = true } label: { Text("Assign").frame(maxWidth: .infinity) }
-                            .buttonStyle(.glassProminent)
-                        Button { moving = true } label: { Text("Move money").frame(maxWidth: .infinity) }
-                            .buttonStyle(.glass)
-                    }
-                    .controlSize(.large)
-                    .pageBlock()
+                    NavigationLink(value: Page.envelope(v.id)) { Text("Fill or move money").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .pageBlock()
                 }
                 SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
@@ -244,8 +239,6 @@ struct CategoryScreen: View {
             .pageList()
             .navigationTitle(v.name)
             .navigationSubtitle((v.kind == "income" ? "Earning" : "Spending") + (v.closedOn != nil ? " · closed" : ""))
-            .sheet(isPresented: $assigning) { AssignSheet(api: api, books: books, category: v, done: changed) }
-            .sheet(isPresented: $moving) { MoveSheet(api: api, books: books, category: v, done: changed) }
         }
         .navigationBarTitleDisplayMode(.large)
     }

@@ -1,5 +1,5 @@
 // The pages the tab bar and the sidebar reach directly: moving between two of them is a fade, like a tab bar's.
-const TOP_PAGES = new Set(["/", "/budget", "/accounts", "/categories", "/transactions", "/people", "/settings"]);
+const TOP_PAGES = new Set(["/", "/envelopes", "/accounts", "/categories", "/transactions", "/people", "/settings"]);
 
 export type Motion = "fade" | "forward" | "back";
 

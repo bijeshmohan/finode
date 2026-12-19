@@ -83,14 +83,14 @@ enum Draft: Equatable {
 }
 
 /// `askCrossing`: whether a transfer over the budget's edge must say what it was for. The Add page asks no category
-/// (2026-12-15): the outside line then waits on Budgets; a person's loan kept outside the budget still names one.
+/// (2026-12-15): the outside line then waits on Envelopes; a person's loan kept outside the budget still names one.
 func draft(_ kind: Kind, amount: String, from: String?, to: String?, category: String?, _ groups: [PickGroup],
            outsidePeople: Bool = false, askCrossing: Bool = true) -> Draft {
     if amount.isEmpty || amount.allSatisfy({ $0 == "0" || $0 == "." }) { return .missing("Enter an amount") }
     switch kind {
     case .expense:
         guard let from else { return .missing("Choose where it was paid from") }
-        // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Budgets.
+        // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Envelopes.
         let bare = noCategory(kind, account: from, groups)
         return .ready([EntryRow(choice: from, side: "credit", amount: amount),
                        EntryRow(choice: bare ? nil : to, side: "debit", amount: amount)])

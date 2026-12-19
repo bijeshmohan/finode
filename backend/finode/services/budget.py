@@ -1,4 +1,7 @@
-"""Envelope budgeting on top of the ledger: assigned, activity, available and Ready to assign, moving and copying money. Only the plan is stored; the rest is derived (see docs/architecture/budget.md)."""
+"""A month seen through the envelopes (docs/developer/envelopes.md): what was put into each envelope that month, what was
+spent from it, what is in it at the month's end, and what is not in any envelope (Ready to assign, the envelopes'
+Unallocated). Only the fills and moves are stored (`envelope_moves`, services/envelope.py); this reads them with the
+books for Home, a category's page and the assistants. Nothing here changes anything."""
 
 import calendar
 from datetime import date, timedelta
@@ -9,12 +12,12 @@ from ..clock import FIRST_DAY, LAST_DAY, local_today
 from ..models.account import Account
 from ..models.category import BudgetCategory
 from ..models.transaction import PostingSide
-from ..repositories import BudgetRepository, CategoryRepository, TransactionRepository
+from ..repositories import CategoryRepository, TransactionRepository
+from ..repositories.envelope import EnvelopeRepository
 from ..schemas.budget import BudgetCard, BudgetLine, BudgetRead
 from .account import AccountService
 from .account_types import in_budget as budgeted
 from .account_types import outside_type
-from .transaction import decimal_places
 
 ZERO = Decimal("0.00")
 
@@ -78,28 +81,29 @@ def month_end(month: date) -> date:
 
 
 class BudgetService:
-    """Every unit of money gets a job (envelope budgeting) on top of the ledger.
-
-    The only thing stored is the plan: how much of each month the user assigned to each spending category
-    (`budget_categories`). Everything else is derived, so editing the ledger can never leave it stale:
+    """A month of the envelopes, worked out from the ledger and the stored fills and moves.
 
     - *cash* is what the budget's accounts hold: every Cash and Credit account and every person's account
       (services/account_types.in_budget), debits minus credits, what is owed counting as negative.
-    - *activity* of a category in a month is what was posted to it in transactions that touch a
-      budget account: a bill a friend paid for you is spending on its day, as a card's would be.
-    - *available* is everything assigned to the category up to the month minus its activity up to
-      then, so what is left (or overspent) carries into the next month.
-    - *ready to assign* is cash minus the sum of all categories' available money. Income arriving
-      raises it; assigning, or spending beyond what was assigned, lowers it.
+    - *assigned* to an envelope in a month is what was put into it that month: fills and moves in, less moves out and
+      what was taken back.
+    - *activity* of a category in a month is what was posted to it in transactions that touch a budget account (a
+      bill a friend paid for you is spending on its day, as a card's would be), from the first fill on.
+    - *available* is what is in the envelope at the month's end: everything put in up to then less everything spent.
+      It carries on for ever: there is no monthly reset (the owner's choice, 2026-12-17), so an envelope spent below
+      zero stays short until money is moved in.
+    - *ready to assign* is cash minus what is in the envelopes (the envelopes' Unallocated), less what is put into
+      envelopes in later months.
 
-    The figures are in the user's currency and count entries up to the last day of the month.
+    Uncategorised (spending nobody filed yet) is in no envelope: it has activity but nothing available, and lowers
+    Ready to assign through cash. The figures are in the user's currency and count entries up to the month's last day.
     """
 
-    def __init__(self, accounts: AccountService, tr: TransactionRepository, br: BudgetRepository):
+    def __init__(self, accounts: AccountService, tr: TransactionRepository, er: EnvelopeRepository):
         self.accounts = accounts
         self.tr = tr
-        self.br = br
-        self.cr = CategoryRepository(br.db, br.uid)
+        self.er = er
+        self.cr = CategoryRepository(er.db, er.uid)
 
     # ---- reading ---------------------------------------------------------------------------------
 
@@ -132,8 +136,8 @@ class BudgetService:
         return read, daily
 
     def started(self) -> bool:
-        """Whether an amount was ever assigned to a category, in any month."""
-        return bool(self.br.list())
+        """Whether money was ever put in an envelope."""
+        return bool(self.er.list())
 
     def _compute(
         self, month: date | None
@@ -162,30 +166,20 @@ class BudgetService:
             if p.account_id in in_budget:
                 touching.add(p.transaction_id)
 
-        every_row = self.br.list()
-        allocations = [row for row in every_row if row.month <= month]
-        # Money assigned to later months is out of what can be assigned now.
-        later = sum((row.amount for row in every_row if row.month > month and row.category_id in categories), ZERO)
+        # What was put into each envelope on each day: fills and moves in, less moves out and take-backs.
+        envelopes = {c for c, category in categories.items() if category.system_key is None}
+        flows: list[tuple[date, UUID, Decimal]] = []
+        for move in self.er.list():
+            if move.to_category_id in envelopes:
+                flows.append((move.date, move.to_category_id, move.amount))
+            if move.from_category_id in envelopes:
+                flows.append((move.date, move.from_category_id, -move.amount))
+        # Money put into envelopes after the month is out of what can be put in now.
+        later = sum((amount for day, _, amount in flows if day > through), ZERO)
+        # Budgeting starts with the first fill: earlier spending is still shown, but comes out of no envelope.
+        start = min((day for day, _, _ in flows), default=None)
         previous = first_of_month(month - timedelta(days=1))
-        assigned_here = {row.category_id for row in allocations if row.month == month}
-        # Once anything is assigned this month the month is started, so there is nothing to offer a copy of.
-        started = bool(assigned_here)
-        copyable = sum(
-            (
-                row.amount
-                for row in allocations
-                if row.month == previous
-                and row.category_id in categories
-                and row.category_id not in assigned_here
-                and categories[row.category_id].closed_on is None
-            ),
-            ZERO,
-        )
-        if started:
-            copyable = ZERO
-        # Budgeting starts with the first month anything was assigned: earlier spending already left the
-        # accounts that cash is counted from, and must not show up as overspending.
-        start = min((row.month for row in allocations), default=month)
+        copyable = ZERO
 
         # The cards: Credit accounts (what you owe a person is in the budget too, but is not a card to pay).
         liabilities = {account_id for account_id in in_budget if by_id[account_id].type == "liabilities.cards"}
@@ -193,7 +187,7 @@ class BudgetService:
         card_books: dict[UUID, list[Decimal]] = {account_id: [ZERO, ZERO, ZERO] for account_id in liabilities}
 
         cash = ZERO
-        # What happened to each category in each month: [assigned, spent].
+        # What happened to each category in each month: [put in, spent, spent since budgeting started].
         by_category: dict[UUID, dict[date, list[Decimal]]] = {}
         # What each category spent on each day of this month and the one before.
         daily: dict[UUID, dict[date, Decimal]] = {}
@@ -210,20 +204,21 @@ class BudgetService:
             # Spending is what a line says it was for, when its own account is not part of the budget.
             target = p.category_id if p.category_id in categories and p.account_id not in in_budget else None
             if target is not None and p.transaction_id in touching and index not in ignored:
-                if first_of_month(p.date) < start:
-                    continue
                 value = scaled.get(index, p.amount if p.side == PostingSide.DEBIT else -p.amount)
-                figures = by_category.setdefault(target, {}).setdefault(first_of_month(p.date), [ZERO, ZERO])
+                figures = by_category.setdefault(target, {}).setdefault(first_of_month(p.date), [ZERO, ZERO, ZERO])
                 figures[1] += value
+                if start is not None and p.date >= start:
+                    figures[2] += value
                 if p.date >= previous:
                     days = daily.setdefault(target, {})
                     days[p.date] = days.get(p.date, ZERO) + value
-        for row in allocations:
-            if row.category_id in categories:
-                by_category.setdefault(row.category_id, {}).setdefault(row.month, [ZERO, ZERO])[0] += row.amount
+        for day, category_id, amount in flows:
+            if day <= through:
+                by_category.setdefault(category_id, {}).setdefault(first_of_month(day), [ZERO, ZERO, ZERO])[0] += amount
 
         own: dict[UUID, tuple[Decimal, Decimal, Decimal, Decimal]] = {
-            category_id: self._roll(by_category.get(category_id, {}), month, previous) for category_id in categories
+            category_id: self._carry(by_category.get(category_id, {}), month, category_id in envelopes)
+            for category_id in categories
         }
         total_assigned = sum((v[0] for v in own.values()), ZERO)
         total_activity = sum((v[1] for v in own.values()), ZERO)
@@ -265,30 +260,20 @@ class BudgetService:
         return read, own, daily
 
     @staticmethod
-    def _roll(
-        months: dict[date, list[Decimal]], month: date, previous: date
+    def _carry(
+        months: dict[date, list[Decimal]], month: date, envelope: bool
     ) -> tuple[Decimal, Decimal, Decimal, Decimal]:
-        """A category's figures for `month`: (assigned, spent, available, overspent last month).
+        """A category's figures for `month`: (put in, spent, available at the month's end, 0).
 
-        What is left carries into the next month, but an overspent category starts the next month at
-        zero: the money it overspent has already left the budget's accounts, so it is taken out of
-        what is ready to assign instead (cash overspending, as YNAB treats it). Within the month it
-        happens in, the category just shows negative.
-        """
-        left = ZERO
-        last: date | None = None
-        for when in sorted(m for m in months if m < month):
-            assigned, spent = months[when]
-            left = max(ZERO, left) + assigned - spent
-            last = when
-        end_of_previous = left if last == previous else max(ZERO, left)
-        assigned, spent = months.get(month, (ZERO, ZERO))
-        return (
-            assigned,
-            spent,
-            max(ZERO, end_of_previous) + assigned - spent,
-            -end_of_previous if end_of_previous < 0 else ZERO,
-        )
+        What is in an envelope carries on: everything put in up to the month less everything spent, below zero when
+        short (no reset on the 1st). Uncategorised is no envelope: nothing is available in it. The last figure was what
+        the old monthly budget took out of Ready to assign for last month's overspending; envelopes never do."""
+        assigned, spent, _ = months.get(month, (ZERO, ZERO, ZERO))
+        if not envelope:
+            return assigned, spent, ZERO, ZERO
+        # Spending before the first fill left the accounts before budgeting began: it is in no envelope.
+        left = sum((put - out for when, (put, _, out) in months.items() if when <= month), ZERO)
+        return assigned, spent, left, ZERO
 
     def _path_with_root(self, account: Account, by_id: dict[UUID, Account]) -> list[str]:
         names = self._path(account, by_id)
@@ -321,89 +306,3 @@ class BudgetService:
                 )
             )
         return lines
-
-    # ---- changing the plan -----------------------------------------------------------------------
-
-    def _category(self, category_id: UUID) -> BudgetCategory:
-        category = self._categories().get(category_id)
-        if category is not None:
-            return category
-        found = self.cr.read(category_id)
-        if found is None:
-            raise BudgetError("category not found!")
-        raise BudgetError(f"'{found.name}' is not a spending category: only spending categories can be budgeted!")
-
-    def _check_amount(self, amount: Decimal) -> None:
-        currency = self.accounts.currency()
-        if decimal_places(amount) > currency.decimals:
-            raise BudgetError(f"{currency.code} amounts can have at most {currency.decimals} decimal places!")
-
-    def assigned(self, month: date, category_id: UUID) -> Decimal:
-        row = self.br.read(month, category_id)
-        return row.amount if row else ZERO
-
-    def assign(self, month: date | None, category_id: UUID, amount: Decimal) -> BudgetRead:
-        """Set what a category gets in a month (0 removes it)."""
-        month = month_start(month)
-        self._category(category_id)
-        if amount < 0:
-            # A month's amount may be negative to take back what an earlier month left in the category (that is what
-            # Move money writes too), but never more than the category has left: past that it would show as overspent
-            # with nothing spent and make Ready to assign larger than the money there is.
-            available = self._compute(month)[1][category_id][2]
-            taken = self.assigned(month, category_id) - amount
-            if taken > available:
-                name = self._category(category_id).name
-                raise BudgetError(
-                    f"only {max(available, ZERO):f} is available in '{name}' to take out: assign at least "
-                    f"{self.assigned(month, category_id) - max(available, ZERO):f}!"
-                )
-        self._check_amount(amount)
-        self.br.set(month, category_id, amount)
-        self.br.db.commit()
-        return self.view(month)
-
-    def copy_previous(self, month: date | None) -> BudgetRead:
-        """Assign this month what each category got last month, for the categories with nothing assigned yet."""
-        month = month_start(month)
-        previous = first_of_month(month - timedelta(days=1))
-        categories = self._categories()
-        rows = self.br.list(up_to=month)
-        have = {row.category_id for row in rows if row.month == month}
-        wanted = [
-            row
-            for row in rows
-            if row.month == previous
-            and row.category_id in categories
-            and row.category_id not in have
-            and categories[row.category_id].closed_on is None
-        ]
-        if not wanted:
-            raise BudgetError(
-                "last month has nothing assigned to copy!"
-                if not any(row.month == previous for row in rows)
-                else "everything last month had is already assigned this month!"
-            )
-        self.br.add_many((month, row.category_id, row.amount) for row in wanted)
-        self.br.db.commit()
-        return self.view(month)
-
-    def move(self, month: date | None, from_id: UUID, to_id: UUID, amount: Decimal) -> BudgetRead:
-        """Take money from one category's available and give it to another, in a month."""
-        month = month_start(month)
-        if from_id == to_id:
-            raise BudgetError("choose two different categories!")
-        source = self._category(from_id)
-        self._category(to_id)  # must exist and be a category
-        self._check_amount(amount)
-        if amount <= 0:
-            raise BudgetError("the amount must be positive!")
-        available = self._compute(month)[1][from_id][2]
-        if available <= 0:
-            raise BudgetError(f"'{source.name}' has nothing available to move!")
-        if amount > available:
-            raise BudgetError(f"only {available:f} is available in '{source.name}'!")
-        self.br.set(month, from_id, self.assigned(month, from_id) - amount)
-        self.br.set(month, to_id, self.assigned(month, to_id) + amount)
-        self.br.db.commit()
-        return self.view(month)
