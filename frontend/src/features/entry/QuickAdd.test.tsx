@@ -42,24 +42,24 @@ async function openNew(side: string, noun: string) {
 }
 
 describe("adding from the picker", () => {
-  it("from an expense's To side it makes a spending category and chooses it", async () => {
+  it("from an expense's To side it makes an envelope and chooses it", async () => {
     const { fetch } = await screenWith(view(PARENTS), { "/api/categories/": [201, { id: NEW, name: "Coffee" }] });
     await userEvent.type(screen.getByLabelText("Amount"), "30");
-    const sheet = await openNew("Spent on", "category");
+    const sheet = await openNew("Spent on", "envelope");
     expect(within(sheet).getByPlaceholderText("e.g. Pharmacy")).toBeInTheDocument();
     await userEvent.type(within(sheet).getByLabelText("Name"), "Coffee");
     expect(within(sheet).queryByLabelText("Under")).not.toBeInTheDocument();
-    await userEvent.click(within(sheet).getByRole("button", { name: "Add category" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Add envelope" }));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("Choose an icon");
     expect(fetch.mock.calls.some(([r]) => new URL(r.url).pathname === "/api/categories/")).toBe(false);
     await userEvent.click(within(sheet).getByRole("button", { name: /Choose an icon/ }));
     await userEvent.click(
       within(await screen.findByRole("dialog", { name: "Icon" })).getByRole("button", { name: "coffee" }),
     );
-    await userEvent.click(within(sheet).getByRole("button", { name: "Add category" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Add envelope" }));
     expect(await sent(fetch, "/api/categories/")).toEqual({ name: "Coffee", kind: "spending", icon: "coffee" });
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "New category" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "New envelope" })).not.toBeInTheDocument();
     });
     await userEvent.click(screen.getByRole("button", { name: /^Paid from/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));

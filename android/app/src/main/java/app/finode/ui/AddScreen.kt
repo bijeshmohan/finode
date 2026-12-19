@@ -650,7 +650,7 @@ private fun EntryEditor(
             lines.forEachIndexed { i, line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        PickField("Category ${i + 1}", offered(toSpec, groups), line.category, books) { lines[i] = line.copy(category = it) }
+                        PickField("${if (kind == Kind.INCOME) "Category" else "Envelope"} ${i + 1}", offered(toSpec, groups), line.category, books) { lines[i] = line.copy(category = it) }
                     }
                     FilledField(
                         value = line.amount,
@@ -918,7 +918,7 @@ private fun EntryEditor(
                     else -> null
                 },
                 splitLabel = when (shown) {
-                    "lines" -> "Split across categories"
+                    "lines" -> "Split across envelopes"
                     "people" -> "Shared with people"
                     else -> null
                 },
@@ -1075,7 +1075,8 @@ private fun EntryEditor(
                 }
                 shown.forEach { group ->
                     item(key = "g-${group.title}") {
-                        Text(group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        // The server's group stays "Expenses"; people see their envelopes.
+                        Text(if (group.title == SPENDING) "Envelopes" else group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     }
                     items(group.options, key = { "${group.title}-${it.id}" }) { option ->
                         val chosen = ticked
@@ -1132,7 +1133,7 @@ private fun EntryEditor(
                                 TextButton(onClick = {
                                     picking = null
                                     making = if (SPENDING in titles) "expense" else "income"
-                                }) { Text("+ New category") }
+                                }) { Text(if (SPENDING in titles) "+ New envelope" else "+ New category") }
                             }
                         }
                     }

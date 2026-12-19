@@ -103,7 +103,7 @@ class ExpenseSharingService:
         if data.category_id is not None:
             found = next((c for c in self.transactions.cr.list() if c.id == data.category_id), None)
             if found is None or found.kind != "spending":
-                raise InvalidExpenseAllocationError("the category must be one of your spending categories!")
+                raise InvalidExpenseAllocationError("the category must be one of your envelopes!")
             if found.closed_on is not None:
                 raise InvalidExpenseAllocationError(f"category '{found.name}' is closed: reopen it to use it!")
         owners = [p for p in data.participants if p.is_self]

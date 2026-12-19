@@ -201,26 +201,23 @@ private struct KeyLine: View {
 
 // MARK: - Categories
 
-/// Categories: spending and earning, each a plain list by name.
+/// Categories: what money comes in as. Spending goes in envelopes, added and edited from the Envelopes tab.
 struct CategoriesScreen: View {
     let api: Api
     let books: Books
     let changes: Int
     let changed: () -> Void
-    @State private var tab = "expense"
+    private let tab = "income"
     @State private var adding = false
     @State private var chosen: CategoryRowRead?
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             List {
-                Picker("Kind", selection: $tab) {
-                    Text("Spending").tag("expense")
-                    Text("Earning").tag("income")
-                }
-                .pickerStyle(.segmented)
-                .pageBlock()
-                if v.rows.isEmpty { Text("None yet.").foregroundStyle(Tokens.muted).pageBlock() }
+                Text("What money comes in as. Spending goes in your envelopes.")
+                    .font(.subheadline).foregroundStyle(Tokens.muted)
+                    .pageBlock()
+                if v.rows.isEmpty { Text("No income categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
                     Button { chosen = c } label: {
                         ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
@@ -292,7 +289,7 @@ private struct CategorySheet: View {
                         if !category.icon.isEmpty { IconTile(name: category.icon, tint: category.tint) }
                         VStack(alignment: .leading) {
                             Text(category.name).font(.headline)
-                            Text(tab == "income" ? "Earning" : "Spending").font(.subheadline).foregroundStyle(Tokens.muted)
+                            Text(tab == "income" ? "Income" : "Envelope").font(.subheadline).foregroundStyle(Tokens.muted)
                         }
                     }
                     if let details = category.details { Text(details) }

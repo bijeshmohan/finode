@@ -74,7 +74,7 @@ function CategoryMenu({
                 { action: "reopen", id: view.id },
                 {
                   onSuccess: () => {
-                    toast("Category restored");
+                    toast(earning ? "Category restored" : "Envelope restored");
                     onToggle(false);
                   },
                   onError: (e) => {
@@ -84,7 +84,7 @@ function CategoryMenu({
               );
             }}
           >
-            Restore category
+            {earning ? "Restore category" : "Restore envelope"}
           </button>
         </>
       ) : (
@@ -102,8 +102,8 @@ function CategoryMenu({
                 { action: "delete", id: view.id },
                 {
                   onSuccess: () => {
-                    toast("Category deleted");
-                    void navigate(earning ? "/categories?tab=income" : "/categories");
+                    toast(earning ? "Category deleted" : "Envelope deleted");
+                    void navigate(earning ? "/categories" : "/envelopes");
                   },
                   onError: (e) => {
                     onToggle(false);
@@ -114,7 +114,7 @@ function CategoryMenu({
             }}
           >
             <Icon name="trash" />
-            Delete category
+            {earning ? "Delete category" : "Delete envelope"}
           </button>
         )
       )}
@@ -145,8 +145,12 @@ export function CategoryPage() {
       </>
     );
   const earning = view.kind === "earning";
-  const leave = back ? safeNext(back) : earning ? "/categories?tab=income" : "/categories";
-  const leaveName = leave.startsWith("/envelopes") ? "Envelopes" : "Categories";
+  const leave = back ? safeNext(back) : earning ? "/categories" : `/envelopes/${view.id}`;
+  const leaveName = leave.startsWith("/envelopes/")
+    ? view.name
+    : leave.startsWith("/envelopes")
+      ? "Envelopes"
+      : "Categories";
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);
   };
@@ -191,7 +195,7 @@ export function CategoryPage() {
                 />
               )}
             </div>
-            <p className={look.sub}>{earning ? "Earning" : "Spending"}</p>
+            <p className={look.sub}>{earning ? "Income" : "Envelope"}</p>
           </div>
         </div>
         {view.closed_on && (

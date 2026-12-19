@@ -209,7 +209,8 @@ fun PickField(label: String, groups: List<PickGroup>, selected: String?, books: 
         LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             groups.forEach { group ->
                 item(key = "g-${group.title}") {
-                    Text(group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    // The server's group stays "Expenses"; people see their envelopes.
+                    Text(if (group.title == "Expenses") "Envelopes" else group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 }
                 items(group.options, key = { "${group.title}-${it.id}" }) { option ->
                     Row(
@@ -335,10 +336,12 @@ fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done) =
 /** The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note. */
 @Composable
 fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, categoryId: String? = null) {
+    // Envelopes are the spending categories (2026-12-17): a spending one is called an envelope everywhere.
+    val noun = if (tab == "income") "category" else "envelope"
     val title = when {
-        categoryId != null -> "Edit category"
-        tab == "income" -> "New earning category"
-        else -> "New spending category"
+        categoryId != null -> "Edit $noun"
+        tab == "income" -> "New income category"
+        else -> "New envelope"
     }
     ActionSheet(title, onDismiss) {
         SheetData("category-form-$categoryId", load = { api.categoryForm(categoryId, tab) }) { form: CategoryFormView ->
@@ -356,9 +359,11 @@ private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, catego
     var icon by rememberSaveable { mutableStateOf(form.icon) }
     var tint by rememberSaveable { mutableStateOf(form.tint) }
     val saving = rememberSaving()
+    val noun = if (tab == "income") "category" else "envelope"
+    val word = if (tab == "income") "Category" else "Envelope"
     FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-    SaveButton(if (categoryId != null) "Save changes" else "Add category", saving) {
+    SaveButton(if (categoryId != null) "Save changes" else "Add $noun", saving) {
         val chosen = icon
         when {
             name.isBlank() -> saving.problem = "Give it a name"
@@ -372,7 +377,7 @@ private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, catego
                     ),
                 )
                 onDismiss()
-                done("Category saved")
+                done("$word saved")
             }
             else -> saving.run {
                 api.newCategory(
@@ -382,7 +387,7 @@ private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, catego
                     ),
                 )
                 onDismiss()
-                done("Category added")
+                done("$word added")
             }
         }
     }

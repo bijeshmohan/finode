@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -144,6 +147,8 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
     var moving by remember { mutableStateOf<Moving?>(null) }
     var categorising by remember { mutableStateOf(false) }
     var filed by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (adding) NewCategorySheet(api, "expense", { adding = false }, done)
     if (categorising) {
         CategoriseSheet(api, books, onFiled = { filed = true }) {
             categorising = false
@@ -163,6 +168,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
         PageList(modifier) {
             item {
                 PageTitle("Envelopes", actions = {
+                    ActionButton("plus", "New envelope") { adding = true }
                     ActionButton("bell", "Coming up") { open("todo") }
                     avatar()
                 })
@@ -231,7 +237,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             } else if (v.short.isEmpty() && v.hasBudgetAccounts) {
                 item {
                     Text(
-                        "There are no envelopes yet. Add one under Categories.",
+                        "There are no envelopes yet. Add one with +.",
                         color = t.muted,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
@@ -249,15 +255,52 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
 @Composable
 fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var moving by remember { mutableStateOf<Moving?>(null) }
+    // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are the spending categories
+    // (2026-12-17), so the Categories tab keeps only income.
+    var menu by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
+    if (editing) CategoryFormSheet(api, "expense", { editing = false }, done, categoryId = id)
     Loaded(id, changes, load = { api.envelope(id) }, modifier = modifier) { v: EnvelopeView ->
         val t = LocalTokens.current
         val me = v.envelope
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others), { moving = null }, done)
         }
+        if (asking) {
+            AlertDialog(
+                onDismissRequest = { asking = false },
+                title = { Text("Delete ${me.name}?") },
+                text = { Text("An unused envelope goes for good. One with entries or a recurring rule is closed instead.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        asking = false
+                        saving.run {
+                            val answer = api.deleteCategory(id)
+                            onBack()
+                            done(if (answer.outcome == "deleted") "Envelope deleted" else "Envelope closed: it has entries")
+                        }
+                    }) { Text("Delete", color = t.danger) }
+                },
+                dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            )
+        }
         val numbered = v.lines.mapIndexed { i, line -> i to line }
         PageList(modifier) {
-            item { PageTitle(me.name, sub = if (v.closed) "Closed" else null, onBack = onBack) }
+            item {
+                PageTitle(me.name, sub = if (v.closed) "Closed" else null, onBack = onBack, actions = {
+                    Box {
+                        ActionButton("more", "More") { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Edit envelope") }, onClick = { menu = false; editing = true })
+                            DropdownMenuItem(text = { Text("Spending by month") }, onClick = { menu = false; open("category/$id") })
+                            DropdownMenuItem(text = { Text("Delete envelope", color = t.danger) }, onClick = { menu = false; asking = true })
+                        }
+                    }
+                })
+            }
+            saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {

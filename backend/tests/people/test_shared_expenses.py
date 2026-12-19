@@ -313,7 +313,7 @@ def test_a_card_can_pay_and_the_budget_sees_only_your_share(client, bank, dining
 def test_the_category_must_be_an_open_spending_category(client, bank, dining, people):
     pay = category(client, "Pay", kind="earning")
     refused = client.post("/api/shared-expenses/", json=dinner(bank, dining, people, category_id=pay["id"]))
-    assert refused.status_code == 400 and "spending categories" in refused.json()["detail"]
+    assert refused.status_code == 400 and "your envelopes" in refused.json()["detail"]
     assert (
         client.post("/api/shared-expenses/", json=dinner(bank, dining, people, category_id=MISSING)).status_code == 400
     )

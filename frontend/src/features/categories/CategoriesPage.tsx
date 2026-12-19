@@ -1,13 +1,11 @@
-// The Categories page: Spending or Earning, the categories by name, each with its note as the row's second line. No
-// month and no figures: the Budgets page has them (the owner's choice, 2026-11-30, mock-ups
-// https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx). The page is for adding, changing and removing categories: a row
-// opens its sheet (Edit, Delete; https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B), the + by the title adds
-// one. The tab lives in the address.
+// The Categories page: the income categories by name, each with its note as the row's second line. Spending categories
+// are envelopes since 2026-12-19 (the owner's choice, docs/developer/envelopes.md) and live on the Envelopes page, so the
+// Spending/Earning switcher went. No month and no figures. A row opens its sheet (Edit, Delete;
+// https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B); the line after the list adds one.
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 
 import { CategoryIconTile } from "../../components/CategoryIcon";
-import { Chips } from "../../components/Chips";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -16,11 +14,6 @@ import look from "../../components/Page.module.css";
 import styles from "../../components/Rows.module.css";
 import { CategorySheet } from "./CategorySheet";
 import { type CategoriesView, useCategories } from "./queries";
-
-const TABS = [
-  { value: "expense", label: "Spending" },
-  { value: "income", label: "Earning" },
-] as const;
 
 type Row = CategoriesView["rows"][number];
 
@@ -48,28 +41,19 @@ function Rows({ view, onOpen }: { view: CategoriesView; onOpen: (row: Row) => vo
 }
 
 export function CategoriesPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "income" ? "income" : "expense";
+  const tab = "income";
   const view = useCategories(tab);
   const page = view.data;
   const [open, setOpen] = useState<Row | null>(null);
-  const here = tab === "income" ? "/categories?tab=income" : "/categories";
-  const add = `/categories/new?root=${tab}&back=${encodeURIComponent(here)}`;
+  const add = `/categories/new?root=income&back=${encodeURIComponent("/categories")}`;
   return (
     <>
       <InBar>
         <h1>Categories</h1>
       </InBar>
-      <div className={styles.catBar}>
-        <Chips
-          label="What to show"
-          options={TABS}
-          value={tab}
-          onChange={(t) => {
-            setParams(new URLSearchParams({ tab: t }));
-          }}
-        />
-      </div>
+      <p className={look.muted}>
+        What money comes in as. Spending goes in your <Link to="/envelopes">envelopes</Link>.
+      </p>
       {view.isError && <LoadError error={view.error} onRetry={() => void view.refetch()} />}
       {!page && !view.isError && <Skeleton hero={false} />}
       {page &&
@@ -84,7 +68,7 @@ export function CategoriesPage() {
           </>
         ) : (
           <div className={look.empty}>
-            <p>No {tab === "income" ? "earning" : "spending"} categories yet.</p>
+            <p>No income categories yet.</p>
             <Link className={look.button} to={add}>
               Add a category
             </Link>

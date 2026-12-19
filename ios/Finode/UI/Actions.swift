@@ -301,8 +301,9 @@ private struct CategoryFields: View {
     }
 
     var body: some View {
-        let title = categoryId != nil ? "Edit category" : tab == "income" ? "New earning category" : "New spending category"
-        ActionForm(title: title, button: categoryId != nil ? "Save changes" : "Add category", check: {
+        let noun = tab == "income" ? "category" : "envelope"
+        let title = categoryId != nil ? "Edit \(noun)" : tab == "income" ? "New income category" : "New envelope"
+        ActionForm(title: title, button: categoryId != nil ? "Save changes" : "Add \(noun)", check: {
             if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
             if icon == nil && !form.iconFixed { return "Choose an icon" }
             return nil

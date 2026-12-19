@@ -535,7 +535,7 @@ private struct EntryEditor: View {
         case .expense:
             accountTile(fromTitle, .from, from, paint)
             if shown != "one" {
-                more(shown == "lines" ? "Split across categories" : "Shared with people", paint)
+                more(shown == "lines" ? "Split across envelopes" : "Shared with people", paint)
             } else if !bareTo && asksCategory {
                 categoryTile(to, paint) { picking = .to }
             }
@@ -740,6 +740,8 @@ private struct EntryEditor: View {
 
     /// The category: optional, so while it is left out the tile is dashed and says "Later is fine".
     @ViewBuilder private func categoryTile(_ id: String?, _ paint: KindPaint, action: @escaping () -> Void) -> some View {
+        // Spending goes in an envelope (envelopes are the spending categories, 2026-12-17); income keeps a category.
+        let word = kind == .income ? "Category" : "Envelope"
         if id == nil {
             Button(action: action) {
                 HStack(spacing: 12) {
@@ -748,7 +750,7 @@ private struct EntryEditor: View {
                         .background(paint.field, in: Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text("Category").font(.caption).foregroundStyle(paint.muted)
+                            Text(word).font(.caption).foregroundStyle(paint.muted)
                             Text("optional").font(.caption2.weight(.semibold)).foregroundStyle(paint.ink)
                                 .padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(paint.field, in: Capsule())
@@ -767,9 +769,9 @@ private struct EntryEditor: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Category, optional")
+            .accessibilityLabel("\(word), optional")
         } else {
-            tile("Category", id, paint, category: true, action: action)
+            tile(word, id, paint, category: true, action: action)
         }
     }
 
@@ -1248,7 +1250,7 @@ private struct EntryEditor: View {
             Section {
                 ForEach($lines) { $line in
                     HStack {
-                        PickRow(title: "Category", groups: offered(toSide(kind), groups), books: books, selection: $line.category)
+                        PickRow(title: kind == .income ? "Category" : "Envelope", groups: offered(toSide(kind), groups), books: books, selection: $line.category)
                             .buttonStyle(.borderless)
                         TextField("Amount", text: $line.amount)
                             .keyboardType(.decimalPad)
@@ -1539,7 +1541,8 @@ struct PickerSheet: View {
                     Text("Nothing to choose yet: add one in finode first.").foregroundStyle(Tokens.muted)
                 }
                 ForEach(groups, id: \.title) { group in
-                    Section(group.title) {
+                    // The server's group stays "Expenses"; people see their envelopes.
+                    Section(group.title == "Expenses" ? "Envelopes" : group.title) {
                         ForEach(group.options) { option in
                             Button { tap(option.id) } label: {
                                 HStack(spacing: 12) {
@@ -1566,7 +1569,7 @@ struct PickerSheet: View {
                 if !makes.isEmpty && ticked == nil {
                     HStack {
                         ForEach(makes, id: \.self) { what in
-                            Button(what == "account" ? "New account" : "New category", systemImage: "plus") { onNew(what) }
+                            Button(what == "account" ? "New account" : what == "expense" ? "New envelope" : "New category", systemImage: "plus") { onNew(what) }
                                 .buttonStyle(.glass)
                         }
                     }

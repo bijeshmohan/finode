@@ -173,7 +173,7 @@ class CategoryService:
         if origin.system_key is not None or into.system_key is not None:
             raise ValueError("the built-in Uncategorised cannot be merged: merge a category into it instead.")
         if origin.kind != into.kind:
-            raise ValueError("cannot merge a spending category into an earning one!")
+            raise ValueError("an envelope and an income category cannot be merged!")
         if into.closed_on is not None:
             raise ValueError(f"'{into.name}' is closed: reopen it first!")
         envelope = EnvelopeRepository(self.db, self.uid)

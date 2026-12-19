@@ -83,6 +83,10 @@ function quickKind(kind: Kind, side: Side): QuickKind {
   return { what: "account", root };
 }
 
+/** What "＋ New" is called: spending categories are envelopes (2026-12-19). */
+const nounOf = (q: QuickKind): "account" | "category" | "envelope" =>
+  q.what === "account" ? "account" : q.kind === "spending" ? "envelope" : "category";
+
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
 /** The categories a crossing row can say: what money going into a Reserve or a Loan was for (a spending one), where
@@ -329,7 +333,7 @@ export function Lines<S extends LinesState>({
                 >
                   <span>{s === "debit" ? "What for" : "Where from"}</span>
                   <span className={r.category ? undefined : styles.placeholder}>
-                    {labelOf(r.category, groups) ?? "Category…"}
+                    {labelOf(r.category, groups) ?? (s === "debit" ? "Envelope…" : "Category…")}
                   </span>
                 </button>
               )}
@@ -429,7 +433,13 @@ export function Lines<S extends LinesState>({
           {picking && (
             <Picker
               open
-              title={picking.category ? "Category" : KINDS[state.kind][picking.side].title}
+              title={
+                picking.category
+                  ? picking.side === "debit"
+                    ? "Envelope"
+                    : "Category"
+                  : KINDS[state.kind][picking.side].title
+              }
               groups={pickingGroups}
               value={
                 picking.category
@@ -441,7 +451,7 @@ export function Lines<S extends LinesState>({
                 ? {}
                 : {
                     onNew: {
-                      noun: quickKind(state.kind, picking.side).what,
+                      noun: nounOf(quickKind(state.kind, picking.side)),
                       open: () => {
                         setMaking({ ...picking, kind: quickKind(state.kind, picking.side) });
                       },

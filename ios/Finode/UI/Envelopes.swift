@@ -106,6 +106,7 @@ struct EnvelopesScreen: View {
     @State private var filling = false
     @State private var moving: Moving?
     @State private var categorising = false
+    @State private var adding = false
 
     var body: some View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.envelopes() }) { (v: EnvelopesView) in
@@ -163,7 +164,7 @@ struct EnvelopesScreen: View {
                             .listCardRow(index, of: v.rows.count)
                     }
                 } else if v.short.isEmpty && v.hasBudgetAccounts {
-                    Text("There are no envelopes yet. Add one under Categories.")
+                    Text("There are no envelopes yet. Add one with +.")
                         .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
                 }
             }
@@ -177,9 +178,14 @@ struct EnvelopesScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New envelope")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { open(.todo) } label: { Image(systemName: "bell") }.accessibilityLabel("Coming up")
             }
         }
+        .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: "expense", done: { reread += 1; changed() }) }
         .sheet(isPresented: $categorising, onDismiss: { reread += 1 }) {
             CategoriseSheet(api: api, books: books, changed: changed)
         }
@@ -204,6 +210,11 @@ struct EnvelopeScreen: View {
     let changed: () -> Void
     @State private var reread = 0
     @State private var moving: Moving?
+    @State private var editing = false
+    @State private var asking = false
+    @State private var months = false
+    @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)-\(reread)", load: { try await api.envelope(id) }) { (v: EnvelopeView) in
@@ -257,6 +268,47 @@ struct EnvelopeScreen: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are the spending
+            // categories (2026-12-17), so the Categories tab keeps only income.
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Edit envelope", systemImage: "pencil") { editing = true }
+                    Button("Spending by month", systemImage: "calendar") { months = true }
+                    Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .accessibilityLabel("More")
+            }
+        }
+        .navigationDestination(isPresented: $months) {
+            CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
+        }
+        .sheet(isPresented: $editing) {
+            CategoryFormSheet(api: api, tab: "expense", categoryId: id, done: { reread += 1; changed() })
+        }
+        .alert("Delete this envelope?", isPresented: $asking) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    do {
+                        _ = try await api.deleteCategory(id)
+                        changed()
+                        dismiss()
+                    } catch {
+                        problem = error.localizedDescription
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("An unused envelope goes for good. One with entries or a recurring rule is closed instead.")
+        }
+        .alert("Couldn't delete", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
     }
 
     private func facts(_ v: EnvelopeView) -> String {

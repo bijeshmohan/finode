@@ -32,7 +32,7 @@ struct CategoriseCard: View {
     private var line: String {
         let parts = [waiting.spent, waiting.earned].filter { sign(of: $0) != .none }
             .map { withCurrency(formatMoney($0, books.grouping), books.currency) }
-        return (parts.isEmpty ? "" : parts.joined(separator: " · ") + " · ") + "not in a category yet"
+        return (parts.isEmpty ? "" : parts.joined(separator: " · ") + " · ") + "not filed yet"
     }
 }
 
@@ -102,7 +102,7 @@ struct CategoriseSheet: View {
             }
             .disabled(filing)
         } else {
-            ContentUnavailableView("Everything has a category", systemImage: "checkmark.circle")
+            ContentUnavailableView("Everything is filed", systemImage: "checkmark.circle")
                 .task {
                     try? await Task.sleep(for: .milliseconds(900))
                     dismiss()

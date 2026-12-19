@@ -39,6 +39,7 @@ def spent(api, books):
             date=(today - timedelta(days=days)).isoformat(),
             postings=[leg(books[category], "debit", amount), leg(books["checking"], "credit", amount)],
         )
+    api.post("/categories/", name="Freelance", kind="earning", icon="laptop")  # Categories lists income only
     api.post(
         "/envelopes/moves", to_category_id=books["food"]["id"], amount="6000", date=today.replace(day=1).isoformat()
     )
