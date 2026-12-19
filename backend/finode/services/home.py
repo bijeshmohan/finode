@@ -207,14 +207,16 @@ def home_view(
     steps = [
         Step("account", "Add a bank account, cash or card", has_account),
         Step("spend", "Record your first spend", has_recorded, "Takes about ten seconds"),
-        Step("budget", "Give your money a job", budget.started(), "Set aside rent and food"),
+        Step("budget", "Fill your envelopes", budget.started(), "Set aside rent and food"),
     ]
     plan, daily = budget.view_with_days(when)
-    # What is left of this month's budget: the money still to spend, out of what there was to spend.
-    to_spend = plan.activity + max(plan.available, Decimal(0))
+    # Left in envelopes (the owner's choice, 2026-12-19): what is in them at the month's end, a short envelope counting
+    # nothing (it shows under Watch instead), out of that and what was spent this month.
+    left = sum((max(line.available, ZERO) for line in plan.lines), ZERO)
+    to_spend = plan.activity + left
     glance = Glance(
-        has_budget=plan.assigned > 0 or plan.available > 0,
-        left=plan.available,
+        has_budget=budget.started(),
+        left=left,
         spent=plan.activity,
         assigned=plan.assigned,
         carried=plan.available - plan.assigned + plan.activity,
@@ -231,8 +233,8 @@ def home_view(
     home.watch = _watch(plan.lines) if glance.has_budget else []
     if is_current:
         home.days_left = month_end.day - today.day + 1
-        if glance.has_budget and plan.available > 0:
-            home.per_day = (plan.available / home.days_left).quantize(Decimal(1), rounding=ROUND_DOWN)
+        if glance.has_budget and left > 0:
+            home.per_day = (left / home.days_left).quantize(Decimal(1), rounding=ROUND_DOWN)
         home.insight = _insight(when, today, daily, plan.lines, {w.category_id for w in home.watch})
         if coming is not None:
             home.soon = _soon(today, coming, accounts, categories, all_accounts)

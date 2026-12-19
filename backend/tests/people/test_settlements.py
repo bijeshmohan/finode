@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.books import category, post_account
+from tests.books import category, fill, post_account
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -288,7 +288,7 @@ def test_unknown_archived_and_foreign_things(client, bank, alice, root_accounts)
 
 def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(client, bank, alice):
     food = category(client, "Dining")
-    client.put(f"/api/budget/categories/{food['id']}", json={"amount": "1000"})
+    fill(client, food["id"], "1000")
     made = client.post(
         "/api/shared-expenses/",
         params={"confirm": True},

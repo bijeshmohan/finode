@@ -112,7 +112,7 @@ object WidgetFeed {
         )
 }
 
-/** Left to spend: the label and month, the figure, and the month's bar. Tapping opens Budgets. */
+/** Left to spend: the label and month, the figure, and the month's bar. Tapping opens Envelopes. */
 class LeftToSpendWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val s = WidgetFeed.load(context)

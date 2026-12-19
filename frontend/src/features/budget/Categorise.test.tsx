@@ -4,11 +4,25 @@ import { describe, expect, it } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 import { row } from "../transactions/fixtures";
-import { budget } from "./fixtures";
 
 const NONE_COMING = {
   "/api/budget/coming-up": [200, { through: "2026-11-30", count: 0, total: null, items: [] }],
 } as Answers;
+
+/** The Envelopes page, where the card waits (it was on the monthly Budgets page until 2026-12-19). */
+function envelopes(waiting = { count: 0, spent: "0.00", earned: "0.00" }) {
+  return {
+    unallocated: "1000.00",
+    cash: "1000.00",
+    in_envelopes: "0.00",
+    short_total: "0.00",
+    show_intro: false,
+    has_budget_accounts: true,
+    short: [],
+    rows: [],
+    to_categorise: waiting,
+  };
+}
 const FOOD = "11111111-1111-4111-8111-111111111111";
 const FUEL = "22222222-2222-4222-8222-222222222222";
 
@@ -31,17 +45,17 @@ function sheet(ids: string[]) {
 
 describe("entries saved without a category", () => {
   it("show no card while nothing waits", async () => {
-    renderApp("/budget", { ...SIGNED_IN, ...NONE_COMING, "/api/views/budget": [200, budget()] });
-    await screen.findByText("Ready to assign");
+    renderApp("/envelopes", { ...SIGNED_IN, ...NONE_COMING, "/api/views/envelopes": [200, envelopes()] });
+    await screen.findByText("Unallocated");
     expect(screen.queryByText(/to categorise/)).toBeNull();
   });
 
   it("are filed one tap at a time from the card, the payee's category first", async () => {
-    const view = budget({ to_categorise: { count: 2, spent: "972.00", earned: "0.00" } });
-    const { fetch } = renderApp("/budget", {
+    const view = envelopes({ count: 2, spent: "972.00", earned: "0.00" });
+    const { fetch } = renderApp("/envelopes", {
       ...SIGNED_IN,
       ...NONE_COMING,
-      "/api/views/budget": [200, view],
+      "/api/views/envelopes": [200, view],
       "/api/views/to-categorise": [200, sheet(["t1", "t2"])],
       "/api/transactions/t1/categorise": [200, { count: 1, spent: "486.00", earned: "0.00" }],
     });

@@ -233,11 +233,6 @@ actor Api {
 
     func transactionFilters() async throws -> FilterOptions { try await call(url("/api/views/transaction-filters")) }
 
-    /// Assigns a month what each category got the month before, where nothing is assigned yet.
-    func copyBudget(month: String) async throws {
-        try await write("/api/budget/copy", BudgetCopy(month: month + "-01"))
-    }
-
     /// The Envelopes page and one envelope's page (classic envelopes, 2026-12-17).
     func envelopes() async throws -> EnvelopesView { try await call(url("/api/views/envelopes")) }
     func envelope(_ categoryId: String) async throws -> EnvelopeView { try await call(url("/api/views/envelope/\(categoryId)")) }
@@ -250,7 +245,6 @@ actor Api {
         let _: [Empty] = try await call(url("/api/envelopes/fill"), method: "POST", body: try Api.encoder.encode(EnvelopeFillBody(fills: fills)))
     }
 
-    func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
     /// The entries saved without a category, for the Categorise sheet (2026-12-13).
     func toCategorise() async throws -> ToCategoriseView { try await call(url("/api/views/to-categorise")) }
     /// Files an entry's waiting lines under a category; the answer is what still waits.
@@ -370,19 +364,6 @@ actor Api {
 
     private func write<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws {
         let _: Empty = try await call(url(path), method: method, body: try Api.encoder.encode(body))
-    }
-
-    /// Sets how much a spending category gets in a month (the month's total, not an addition); 0 removes it.
-    func assign(_ categoryId: String, month: String, amount: String) async throws {
-        try await write("/api/budget/categories/\(categoryId)", Assign(month: month + "-01", amount: amount), method: "PUT")
-    }
-
-    func budgetMove(month: String, source: String) async throws -> BudgetMoveView {
-        try await call(url("/api/views/budget-move", ["month": month, "source": source]))
-    }
-
-    func move(month: String, from: String, to: String, amount: String) async throws {
-        try await write("/api/budget/move", Move(month: month + "-01", fromCategory: from, toCategory: to, amount: amount))
     }
 
     func accountForm(accountId: String? = nil) async throws -> AccountFormView {

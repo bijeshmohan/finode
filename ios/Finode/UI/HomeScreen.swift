@@ -191,7 +191,7 @@ private struct GlanceCard<MonthPill: View>: View {
                 if let pace = view.pace {
                     PaceChart(pace: pace, month: view.month, isCurrent: view.isCurrent, showBudget: false)
                 }
-                Text("Set up your budget in finode to see what is left to spend").font(.footnote).foregroundStyle(Tokens.muted)
+                Text("Fill your envelopes to see what is left to spend").font(.footnote).foregroundStyle(Tokens.muted)
             }
         }
     }

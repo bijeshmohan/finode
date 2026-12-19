@@ -22,7 +22,7 @@ erDiagram
 | `profiles` | one row per person: names and currency. Per-person settings are typed columns here, not a key-value store. |
 | `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, pinned, a card's bill days, note) |
 | `transactions`, `postings` | the ledger (see [The ledger](ledger.md)) |
-| `budget_allocations` | the plan (see [The budget](budget.md)) |
+| `envelope_moves` | fills and moves between envelopes (see [The budget](budget.md)) |
 | `recurring_transactions`, `recurring_postings` | recurring rules, simple or split |
 | `api_tokens`, `oauth_grants` | assistant access (see [MCP and authentication](mcp-and-auth.md)) |
 

@@ -4,6 +4,16 @@ Envelope budgeting on top of the ledger, the Budgets page, categories, Coming up
 
 ## The Budgets page (was the Plan, and the Budget page before)
 
+> **Classic envelopes (2026-12-19, the owner's choice; [envelopes.md](../envelopes.md)):** the monthly plan below is
+> retired. Its rows became envelope fills on the 1st of each month (migration `a8c0e2f4b6d9`) and `budget_allocations`
+> is gone; so are the Budgets page, assigning, Move money, Copy last month's amounts, Ready to assign's reset of
+> overspending, `PUT /api/budget/categories/…`, `POST /api/budget/move` and `/copy`, the views `/api/views/budget` and
+> `/api/views/budget-move`, and the assistants' `get_budget`, `assign_to_category`, `move_budget_money` and
+> `copy_budget_from_previous_month`. `BudgetService` stays as a read-only month seen through the envelopes
+> (`GET /api/budget/`, Home, a category's page): put in that month, spent, and what is in the envelope at the month's
+> end, with nothing reset on the 1st. Coming up, the to-do bell, the "to categorise" card (now on Envelopes),
+> categories and the budget's edge below still hold. What follows is kept as the history of the monthly plan.
+
 **The Budgets page (2026-10-21; Build and Earn removed 2026-10-22; renamed 2026-10-23).** The screen, the tab and the sidebar say **Budgets** (no switcher since goals went, 2026-11-05); its address is `/budget` (`features/budget`, `/api/views/budget`); the old `/plan...` addresses are gone (2026-10-25). The JSON API stays at `/api/budget`, the assistants' tools keep their names (`get_budget`, `assign_to_category`...). **The Plan is the budget alone**: it once had Build (moving money into funds and paying down loans) and Earn (expected income) as extra chips, and they were taken out at the owner's request, because moving money between accounts does not change net worth (only income does) and the older envelopes already did the rest (migration `c4e6a8b0d2f4` dropped `accounts.saving`, `profiles.plan_build`, `plan_earn` and the plan rows of funds, loans and income accounts; nothing in the ledger changed). A fund or loan payment is budgeted as spending through the **category on its line** (nothing fills it in for the person; the account has no usual category since 2026-11-01). Savings goals were removed (see "Goals were removed" below). Below, "the budget page" means the Budgets screen.
 
 ## The budget page's look

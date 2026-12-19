@@ -65,6 +65,8 @@ describe("the tab's title", () => {
       "/login",
       "/signup",
       "/",
+      "/budget",
+      "/budget/move",
       "/recurring/:recurringId",
       "/budget/groups/:categoryId",
       "/budget/group/:categoryId",

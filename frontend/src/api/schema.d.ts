@@ -543,30 +543,11 @@ export interface paths {
         };
         /**
          * Get Budget
-         * @description The month's budget (the current month by default): what is left to assign and each category's figures.
+         * @description A month (this month by default) seen through the envelopes: what was put into each that month, spent from it
+         *     and is in it at the month's end, and what is in no envelope (Ready to assign). Nothing resets on the 1st.
          */
         get: operations["get_budget_api_budget__get"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/budget/categories/{category_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Assign
-         * @description Set how much of the month a spending category gets; 0 removes it.
-         */
-        put: operations["assign_api_budget_categories__category_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -589,46 +570,6 @@ export interface paths {
         get: operations["coming_up_api_budget_coming_up_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/budget/copy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Copy Previous Month
-         * @description Assign a month what each category got the month before, where nothing is assigned yet (nothing is overwritten).
-         */
-        post: operations["copy_previous_month_api_budget_copy_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/budget/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move Money
-         * @description Move assigned money from one category to another (at most what is available); Ready to assign does not change.
-         */
-        post: operations["move_money_api_budget_move_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2469,49 +2410,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/views/budget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Budget Page View
-         * @description The Budgets page for a month (`YYYY-MM`; this month for anything else): Ready to assign and the sum behind it,
-         *     what copying last month would assign, and the categories biggest budget first, each with how its row reads (`of`,
-         *     `state`, `hint`, the bar's `percent`).
-         */
-        get: operations["budget_page_view_api_views_budget_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/budget-move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Budget Move View
-         * @description The categories money can move between in a month, each with what it has left; `source` is the one it moves from
-         *     (404 when it is not one of them).
-         */
-        get: operations["budget_move_view_api_views_budget_move_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/views/categories": {
         parameters: {
             query?: never;
@@ -3569,13 +3467,6 @@ export interface components {
             /** Total */
             total: string;
         };
-        /** BudgetAssign */
-        BudgetAssign: {
-            /** Amount */
-            amount: number | string;
-            /** Month */
-            month?: string | null;
-        };
         /**
          * BudgetCard
          * @description A credit card (or other liability that is part of the budget): what is set aside to pay it.
@@ -3594,14 +3485,6 @@ export interface components {
             paid: string;
             /** Path */
             path: string;
-        };
-        /**
-         * BudgetCopy
-         * @description Assign a month what each category got the month before, where nothing is assigned yet.
-         */
-        BudgetCopy: {
-            /** Month */
-            month?: string | null;
         };
         /** BudgetLine */
         BudgetLine: {
@@ -3624,35 +3507,6 @@ export interface components {
             overspent_last_month: string;
             /** Tint */
             tint?: string | null;
-        };
-        /**
-         * BudgetMove
-         * @description Take money from one category's available and give it to another, in a month.
-         */
-        BudgetMove: {
-            /** Amount */
-            amount: number | string;
-            /**
-             * From Category
-             * Format: uuid
-             */
-            from_category: string;
-            /** Month */
-            month?: string | null;
-            /**
-             * To Category
-             * Format: uuid
-             */
-            to_category: string;
-        };
-        /** BudgetMoveView */
-        BudgetMoveView: {
-            /** Lines */
-            lines: components["schemas"]["MoveLine"][];
-            /** Month */
-            month: string;
-            /** Source */
-            source: string | null;
         };
         /** BudgetRead */
         BudgetRead: {
@@ -3692,75 +3546,6 @@ export interface components {
             ready_to_assign: string;
             /** Reserved For Cards */
             reserved_for_cards: string;
-        };
-        /**
-         * BudgetRowRead
-         * @description One row of the Budgets page (services/budget_view): a category, what was spent (`activity`) of what there was to
-         *     spend (`of`), and how far its bar runs.
-         */
-        BudgetRowRead: {
-            /** Activity */
-            activity: string;
-            /** Assigned */
-            assigned: string;
-            /** Available */
-            available: string;
-            /**
-             * Category Id
-             * Format: uuid
-             */
-            category_id: string;
-            /** Icon */
-            icon: string;
-            /** Name */
-            name: string;
-            /** Of */
-            of: string | null;
-            /** Over */
-            over: boolean;
-            /** Overspent Last Month */
-            overspent_last_month: string;
-            /** Percent */
-            percent: number;
-            /** Tint */
-            tint?: string | null;
-        };
-        /**
-         * BudgetSum
-         * @description What Ready to assign is made of (the "i").
-         */
-        BudgetSum: {
-            /** Assigned To Later Months */
-            assigned_to_later_months: string;
-            /** Available */
-            available: string;
-            /** Money In Accounts */
-            money_in_accounts: string;
-            /** Reserved For Cards */
-            reserved_for_cards: string;
-        };
-        /** BudgetView */
-        BudgetView: {
-            /** Copyable */
-            copyable: string;
-            /** Has Budget Accounts */
-            has_budget_accounts: boolean;
-            /** Is Current */
-            is_current: boolean;
-            /** Month */
-            month: string;
-            /** Overspent */
-            overspent: string;
-            /** Pace */
-            pace: number | null;
-            /** Ready To Assign */
-            ready_to_assign: string;
-            /** Rows */
-            rows: components["schemas"]["BudgetRowRead"][];
-            /** Show Intro */
-            show_intro: boolean;
-            sum: components["schemas"]["BudgetSum"];
-            to_categorise: components["schemas"]["WaitingSummaryRead"];
         };
         /**
          * CardBill
@@ -5439,18 +5224,6 @@ export interface components {
             recurring_rules_moved: number;
             /** Source */
             source: string;
-        };
-        /** MoveLine */
-        MoveLine: {
-            /** Available */
-            available: string;
-            /**
-             * Category Id
-             * Format: uuid
-             */
-            category_id: string;
-            /** Name */
-            name: string;
         };
         /** NetWorthLine */
         NetWorthLine: {
@@ -8630,41 +8403,6 @@ export interface operations {
             };
         };
     };
-    assign_api_budget_categories__category_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                category_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BudgetAssign"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     coming_up_api_budget_coming_up_get: {
         parameters: {
             query?: {
@@ -8683,72 +8421,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComingUpRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    copy_previous_month_api_budget_copy_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BudgetCopy"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    move_money_api_budget_move_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BudgetMove"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetRead"];
                 };
             };
             /** @description Validation Error */
@@ -12210,69 +11882,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    budget_page_view_api_views_budget_get: {
-        parameters: {
-            query?: {
-                month?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    budget_move_view_api_views_budget_move_get: {
-        parameters: {
-            query?: {
-                month?: string;
-                source?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetMoveView"];
                 };
             };
             /** @description Validation Error */

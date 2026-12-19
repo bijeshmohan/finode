@@ -147,7 +147,7 @@ function Glance({ view, onMonth }: { view: HomeView; onMonth: (month: string) =>
             <Versus view={view} first />
           </p>
           <p className={styles.glanceNote}>
-            <Link to={`/budget?month=${view.month}`}>Set up your budget</Link> to see what is left to spend
+            <Link to="/envelopes">Fill your envelopes</Link> to see what is left to spend
           </p>
         </>
       )}

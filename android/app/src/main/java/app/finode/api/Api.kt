@@ -254,11 +254,6 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     suspend fun transactionFilters(): FilterOptions = get("/api/views/transaction-filters", FilterOptions.serializer())
 
-    /** Assigns a month what each category got the month before, where nothing is assigned yet. */
-    suspend fun copyBudget(month: String) {
-        post("/api/budget/copy", BudgetCopy("$month-01"), BudgetCopy.serializer(), JsonElement.serializer())
-    }
-
     /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
     suspend fun envelopes(): EnvelopesView = get("/api/views/envelopes", EnvelopesView.serializer())
 
@@ -274,8 +269,6 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     suspend fun fillEnvelopes(fills: Map<String, String>) {
         post("/api/envelopes/fill", EnvelopeFillBody(fills), EnvelopeFillBody.serializer(), JsonElement.serializer())
     }
-
-    suspend fun budget(month: String? = null): BudgetView = get("/api/views/budget", BudgetView.serializer(), mapOf("month" to month))
 
     /** The entries saved without a category, for the Categorise sheet (2026-12-13). */
     suspend fun toCategorise(): ToCategoriseView = get("/api/views/to-categorise", ToCategoriseView.serializer())
@@ -414,18 +407,6 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         post("/api/views/entry-share-preview", ask, SharePreviewAsk.serializer(), SharePreview.serializer())
 
     // ---- actions (step 3): each answers once the server has saved it; the screens then read the books again.
-
-    /** Sets how much a spending category gets in a month (the month's total, not an addition); 0 removes it. */
-    suspend fun assign(categoryId: String, month: String, amount: String) {
-        put("/api/budget/categories/$categoryId", Assign("$month-01", amount), Assign.serializer(), JsonElement.serializer())
-    }
-
-    suspend fun budgetMove(month: String, source: String): BudgetMoveView =
-        get("/api/views/budget-move", BudgetMoveView.serializer(), mapOf("month" to month, "source" to source))
-
-    suspend fun move(month: String, from: String, to: String, amount: String) {
-        post("/api/budget/move", Move("$month-01", from, to, amount), Move.serializer(), JsonElement.serializer())
-    }
 
     suspend fun accountForm(accountId: String? = null): AccountFormView =
         get("/api/views/account-form", AccountFormView.serializer(), mapOf("account_id" to accountId))

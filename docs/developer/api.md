@@ -202,16 +202,13 @@ ledger's own, line by line, for scripts and tools.
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/budget/` | The month's budget (the current month by default): what is left to assign and each category's figures. |
+| `GET` | `/budget/` | A month (the current month by default) seen through the envelopes, read only: what was put into each that month (`assigned`), spent from it (`activity`) and is in it at the month's end (`available`, below zero when short), and what is in no envelope (`ready_to_assign`). Nothing resets on the 1st. |
 | `GET` | `/todo/` | What needs a decision now: payments no category took, accounts left out of the budget, failing recurring rules, card bills due within 5 days or overdue (`card_bills`), and a count. |
 | `GET` | `/budget/coming-up` | What is coming up after today, to the end of this month (or to `through`, at most a year ahead): entries dated ahead and what recurring rules will record, those that touch an account of the budget, soonest first; each item's `debits` and `credits` lines carry their `account_id`, `category_id` and `amount`. |
-| `PUT` | `/budget/categories/{category_id}` | Set how much of the month a spending category gets; 0 removes it. |
-| `POST` | `/budget/move` | Move assigned money from one category to another (at most what is available); Ready to assign does not change. |
-| `POST` | `/budget/copy` | Assign a month what each category got the month before, where nothing is assigned yet (nothing is overwritten). |
 
 ## Envelopes
 
-Classic envelopes ([envelopes.md](envelopes.md)): each spending category is an envelope, an account outside the ledger whose balance carries forward; Unallocated is what the budget's accounts hold beyond what is in the envelopes. Until the apps move to envelopes, each month's assigned amount on `/budget/` also counts as a fill on the 1st of its month.
+Classic envelopes ([envelopes.md](envelopes.md)): each spending category is an envelope, an account outside the ledger whose balance carries forward; Unallocated is what the budget's accounts hold beyond what is in the envelopes. The monthly plan of before became fills on the 1st of each month (migration `a8c0e2f4b6d9`, 2026-12-19), and the routes that set, moved and copied it are gone.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -276,10 +273,8 @@ Add a view only for a screen that would otherwise need several calls or would ha
 | `GET` | `/views/categories/{category_id}` | A category's own page for a `month` (`YYYY-MM`; a spending category's may be a later one, an earning one's never): `total`, `built_in`, `closed_on`, `can_delete`, its `entries` newest first and, for a spending category, its `budget` that month (`assigned`, `activity`, `available`, `overspent_last_month`, `of`, `percent`, `over`, read as a Budgets row; none for an earning one). |
 | `GET` | `/views/account-form` | Where the account form starts: `account_id` edits one the person made (it keeps its type: `types` is empty); otherwise a new account, opened for a `type` or not. Answers the name, `details`, `balance`, `type`, the four `types` in the person's order (`key`, `name`, `icon`), a card's days and rounding. 404 for an account that is not the person's or not theirs to edit. |
 | `GET` | `/views/category-form` | Where the category form starts: `category_id` edits one; otherwise a new one (`root` = `expense` / `income`). Answers `kind`, name, `details`, `icon` (none for a new one) and `icon_fixed` (the built-in Uncategorised). |
-| `GET` | `/views/budget` | The Budgets page for a `month` (this month for anything else): `ready_to_assign` and the `sum` behind it (`money_in_accounts`, `reserved_for_cards`, `available`, `assigned_to_later_months`), `copyable` (what copying last month would assign), `show_intro`, `has_budget_accounts`, `overspent`, `pace` (the current month only), and `rows` biggest budget first: each with `assigned`, `activity`, `available`, `of` (what there was to spend, never below zero; none when nothing is assigned, spent or left: the row reads `activity` / `of`), its bar (`percent`, `over`: red); `to_categorise`: the entries saved without a category (`count`, `spent`, `earned`). |
 | `GET` | `/views/envelopes` | The Envelopes page: `unallocated`, `cash`, `in_envelopes`, `short_total`, `show_intro` (nothing ever filled), `has_budget_accounts`, `short` (envelopes below zero, most short first) and `rows` (the others, biggest first), each with `balance`, its last fill or spend (`last_kind`, `last_amount`, `last_date`) and `percent` (what is left of its last fill); `to_categorise`. |
 | `GET` | `/views/envelope/{category_id}` | One envelope's page: its row, `filled_this_month`, `spent_this_month`, `moved_out_this_month`, `closed`, the register `lines` newest first (each with `balance` after it) and `others` (the open envelopes for the Move sheet). |
-| `GET` | `/views/budget-move` | The categories money can move between in a `month` (`name`, `available`), with the `source` it moves from (404 when not one of them). |
 | `GET` | `/views/to-categorise` | The Categorise sheet: `summary` (`count`, `spent`, `earned`), the waiting `entries` newest first (up to 50; each a `row`, its `kind`, the `amount` waiting and `suggested` category ids from how its payee was filed before) and every open `categories` chip, most used first. |
 | `GET` | `/views/todo` | The to-do bell's sheet: `count`, the card bills due soon or overdue (`name`: the card's own name, `days_to_due`) and the failing rules. |
 | `GET` | `/views/coming-up` | Coming up (to the end of this month, or `through`) by day: each row's `title`, `line` (as on `/views/transactions`), `amount`, `income`, `kind` (`expense`, `income`, `transfer`: the figure's sign), and the `recurring_id` of a rule or the `transaction_id` of an entry dated ahead. A day's `total` is set only when every row goes one way and there is more than one. |

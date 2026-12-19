@@ -51,10 +51,6 @@ from ..schemas.views import (
     AccountView,
     ActivityRowRead,
     AppliedFilter,
-    BudgetMoveView,
-    BudgetRowRead,
-    BudgetSum,
-    BudgetView,
     CategoriesView,
     CategoryBudgetRead,
     CategoryChipRead,
@@ -81,7 +77,6 @@ from ..schemas.views import (
     KindRow,
     LinePartRead,
     LineRead,
-    MoveLine,
     OpeningFormView,
     OpenRowRead,
     PaceRead,
@@ -772,51 +767,7 @@ def category_form_view(categories: Categories, category_id: UUID | None = None, 
     )
 
 
-# ---- Budgets ----------------------------------------------------------------------------------------------------------
-
-
-def _budget_row(row: budget_view.Row) -> BudgetRowRead:
-    line, r = row.line, row.reading
-    return BudgetRowRead(
-        category_id=line.category_id,
-        name=line.name,
-        assigned=line.assigned,
-        activity=line.activity,
-        available=line.available,
-        overspent_last_month=line.overspent_last_month,
-        of=r.of,
-        percent=r.percent,
-        over=r.over,
-        icon=line.icon,
-        tint=line.tint,
-    )
-
-
-@router.get("/budget", response_model=BudgetView)
-def budget_page_view(budget: Budget, categorise: Categorise, month: str = ""):
-    """The Budgets page for a month (`YYYY-MM`; this month for anything else): Ready to assign and the sum behind it,
-    what copying last month would assign, and the categories biggest budget first, each with how its row reads (`of`,
-    `state`, `hint`, the bar's `percent`)."""
-    page = budget_view.budget_page(budget, budget_view.parse_month(month))
-    data = page.budget
-    return BudgetView(
-        month=page.month.strftime("%Y-%m"),
-        is_current=page.is_current,
-        pace=page.pace,
-        ready_to_assign=data.ready_to_assign,
-        sum=BudgetSum(
-            money_in_accounts=data.money_in_accounts,
-            reserved_for_cards=data.reserved_for_cards,
-            available=data.available,
-            assigned_to_later_months=data.assigned_to_later_months,
-        ),
-        copyable=data.copyable,
-        show_intro=page.show_intro,
-        has_budget_accounts=bool(data.budget_accounts),
-        overspent=page.overspent,
-        rows=[_budget_row(r) for r in page.rows],
-        to_categorise=_waiting_summary(categorise.summary()),
-    )
+# ---- Categorise ----------------------------------------------------------------------------------------------------------
 
 
 def _waiting_summary(found: WaitingSummary) -> WaitingSummaryRead:
@@ -837,21 +788,6 @@ def to_categorise_view(accounts: Accounts, categories: Categories, categorise: C
         categories=[
             CategoryChipRead(id=c.id, name=c.name, kind=c.kind, icon=c.icon, tint=c.tint) for c in found.categories
         ],
-    )
-
-
-@router.get("/budget-move", response_model=BudgetMoveView)
-def budget_move_view(budget: Budget, month: str = "", source: UUID | None = None):
-    """The categories money can move between in a month, each with what it has left; `source` is the one it moves from
-    (404 when it is not one of them)."""
-    when = budget_view.parse_month(month)
-    lines = budget.view(when).lines
-    if source is not None and not any(line.category_id == source for line in lines):
-        raise HTTPException(status_code=404, detail="category not found")
-    return BudgetMoveView(
-        month=when.strftime("%Y-%m"),
-        source=source,
-        lines=[MoveLine(category_id=ln.category_id, name=ln.name, available=ln.available) for ln in lines],
     )
 
 

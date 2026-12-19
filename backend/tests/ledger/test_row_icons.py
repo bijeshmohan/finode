@@ -170,7 +170,8 @@ def test_coming_up_rows_carry_icons(client, books, monkeypatch):
 
 
 def test_budget_and_categories_rows_carry_icons(client, books):
-    lines = client.get("/api/views/budget").json()["rows"]
+    view = client.get("/api/views/envelopes").json()
+    lines = view["short"] + view["rows"]
     assert {r["name"]: r["icon"] for r in lines}["Food"] == "utensils"
     rows = client.get("/api/views/categories").json()["rows"]
     assert {r["name"]: r["icon"] for r in rows}["Food"] == "utensils"
@@ -244,7 +245,8 @@ def test_every_row_led_by_a_category_carries_its_colour(client, books, monkeypat
     view = client.get("/api/views/transactions").json()
     assert tints(view["rows"])["Swiggy"] == "violet" and tints(view["rows"])["Card bill"] is None
     assert tints(client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["entries"])["Swiggy"] == "violet"
-    assert tints(client.get("/api/views/budget").json()["rows"])["Food"] == "violet"
+    envelopes = client.get("/api/views/envelopes").json()
+    assert tints(envelopes["short"] + envelopes["rows"])["Food"] == "violet"
     assert tints(client.get("/api/views/categories").json()["rows"])["Food"] == "violet"
     assert client.get(f"/api/views/categories/{food}").json()["tint"] == "violet"
     options = [o for g in client.get("/api/views/entry-form").json()["groups"] for o in g["options"]]

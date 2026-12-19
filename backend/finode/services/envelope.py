@@ -3,9 +3,8 @@ with a balance that carries forward for ever. Money gets in by dated fills and m
 it is spent; Unallocated is what the budget's accounts hold beyond what is in the envelopes. Nothing here posts to the
 books, and everything but the fills and moves is worked out from them on demand.
 
-Until the apps move to envelopes, each row of the monthly plan (`budget_allocations`) also counts as a fill (or, when
-negative, a take-back) on the first day of its month, so the Budgets page and the envelopes never disagree on what was
-put in.
+The monthly plan of before (`budget_allocations`) was turned into fills on the 1st of each month by migration
+`a8c0e2f4b6d9` (2026-12-19), so this is the only place money is put in.
 """
 
 from collections.abc import Iterable
@@ -18,7 +17,7 @@ from ..clock import local_today
 from ..models.category import BudgetCategory
 from ..models.envelope import EnvelopeMove
 from ..models.transaction import PostingSide
-from ..repositories import BudgetRepository, CategoryRepository, TransactionRepository
+from ..repositories import CategoryRepository, TransactionRepository
 from ..repositories.envelope import EnvelopeRepository
 from ..schemas.envelope import (
     EnvelopeDetailRead,
@@ -43,7 +42,7 @@ class EnvelopeError(ValueError): ...
 
 @dataclass
 class _Fill:
-    """A fill or move as the envelopes count it: a stored move, or a month's plan row read as one."""
+    """A fill or move as the envelopes count it."""
 
     date: date
     from_id: UUID | None
@@ -72,12 +71,9 @@ class _Books:
 
 
 class EnvelopeService:
-    def __init__(
-        self, accounts: AccountService, tr: TransactionRepository, br: BudgetRepository, er: EnvelopeRepository
-    ):
+    def __init__(self, accounts: AccountService, tr: TransactionRepository, er: EnvelopeRepository):
         self.accounts = accounts
         self.tr = tr
-        self.br = br
         self.er = er
         self.cr = CategoryRepository(er.db, er.uid)
 
@@ -93,11 +89,6 @@ class EnvelopeService:
             for m in self.er.list()
             if m.date <= as_of
         ]
-        for row in self.br.list(up_to=as_of):
-            if row.amount > 0:
-                fills.append(_Fill(row.month, None, row.category_id, row.amount))
-            elif row.amount < 0:
-                fills.append(_Fill(row.month, row.category_id, None, -row.amount))
         fills.sort(key=lambda f: f.date)
         return fills
 
@@ -259,7 +250,7 @@ class EnvelopeService:
         return any(budgeted(a) for a in self.accounts.ar.list())
 
     def started(self) -> bool:
-        return bool(self.er.list()) or bool(self.br.list())
+        return bool(self.er.list())
 
     # ---- fills and moves -------------------------------------------------------------------------
 

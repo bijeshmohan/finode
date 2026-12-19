@@ -1,4 +1,5 @@
-"""Envelope budgeting on top of the ledger: ready to assign, assigning, moving, carrying over."""
+"""A month seen through the envelopes (services/budget.py): Ready to assign, what was put in and spent, what carries on.
+Money goes in by envelope fills (/api/envelopes/moves); nothing resets on the 1st (classic envelopes, 2026-12-17)."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -39,34 +40,23 @@ def budget(client, month=None):
 
 
 def assign(client, category, amount, month=None):
-    body = {"amount": amount}
+    """Fill an envelope from Unallocated (on the month's first day, or today), and read the month back."""
+    body = {"to_category_id": category["id"], "amount": amount}
     if month:
-        body["month"] = month.isoformat()
-    response = client.put(f"/api/budget/categories/{category['id']}", json=body)
-    assert response.status_code == 200, response.text
-    return response.json()
+        body["date"] = month.isoformat()
+    response = client.post("/api/envelopes/moves", json=body)
+    assert response.status_code == 201, response.text
+    return budget(client, month)
 
 
-class Done:
-    """What pressing a budget button did: the status and message of the answer, and the budget as it reads afterwards."""
-
-    def __init__(self, client, response, month):
-        self.client, self.status_code, self.text, self.month = client, response.status_code, response.text, month
-
-    def json(self):
-        return budget(self.client, self.month)
-
-
-def press(client, route, month=None, **fields):
-    """Press a budget button the way the app does (/api/budget/move, /api/budget/copy)."""
-    body = {k: v for k, v in fields.items() if v is not None}
-    if month is not None:
-        body["month"] = month.isoformat() if hasattr(month, "isoformat") else month
-    return Done(client, client.post(f"/api/budget/{route}", json=body), month)
-
-
-def move_budget(client, source, target, amount, month=None):
-    return press(client, "move", month, from_category=source["id"], to_category=target["id"], amount=amount)
+def take(client, source, target, amount, month=None, allow_short=False):
+    """Move money between two envelopes (or back to Unallocated: `target` None)."""
+    body = {"from_category_id": source["id"], "to_category_id": target["id"] if target else None, "amount": amount}
+    if month:
+        body["date"] = month.isoformat()
+    if allow_short:
+        body["allow_short"] = True
+    return client.post("/api/envelopes/moves", json=body)
 
 
 def line(data, name):
@@ -82,9 +72,6 @@ def setup(client, root_accounts):
     return {"bank": bank, "salary": salary, "food": food, "rent": rent, "roots": root_accounts}
 
 
-# ---- which accounts count ----------------------------------------------------------------------
-
-
 # ---- ready to assign -----------------------------------------------------------------------------
 
 
@@ -95,7 +82,7 @@ def test_the_money_in_budget_accounts_is_ready_to_assign(client, setup):
     assert {l["name"] for l in data["lines"]} == {"Food", "Rent"}
 
 
-def test_income_raises_it_and_assigning_lowers_it(client, setup):
+def test_income_raises_it_and_filling_lowers_it(client, setup):
     move(client, setup["salary"], setup["bank"], "500")
     assert budget(client)["ready_to_assign"] == "1500.00"
     data = assign(client, setup["food"], "300")
@@ -103,14 +90,15 @@ def test_income_raises_it_and_assigning_lowers_it(client, setup):
     assert line(data, "Food")["available"] == "300.00"
 
 
-def test_setting_an_amount_replaces_it_and_zero_removes_it(client, setup):
+def test_fills_add_up_and_a_take_back_returns_money(client, setup):
     assign(client, setup["food"], "300")
-    assert line(assign(client, setup["food"], "100"), "Food")["assigned"] == "100.00"
-    data = assign(client, setup["food"], "0")
+    assert line(assign(client, setup["food"], "100"), "Food")["assigned"] == "400.00"
+    assert take(client, setup["food"], None, "400").status_code == 201
+    data = budget(client)
     assert line(data, "Food")["assigned"] == "0.00" and data["ready_to_assign"] == "1000.00"
 
 
-def test_spending_lowers_the_category_not_ready_to_assign(client, setup):
+def test_spending_lowers_the_envelope_not_ready_to_assign(client, setup):
     assign(client, setup["food"], "300")
     move(client, setup["bank"], setup["food"], "120")
     data = budget(client)
@@ -119,18 +107,19 @@ def test_spending_lowers_the_category_not_ready_to_assign(client, setup):
     assert data["ready_to_assign"] == "700.00", "1000 - 120 spent - 180 left in Food = 700... and Rent has nothing"
 
 
-def test_a_refund_gives_money_back_to_the_category(client, setup):
+def test_a_refund_gives_money_back_to_the_envelope(client, setup):
     assign(client, setup["food"], "300")
     move(client, setup["bank"], setup["food"], "120")
     move(client, setup["food"], setup["bank"], "20")
     assert line(budget(client), "Food")["available"] == "200.00"
 
 
-def test_unassigned_spending_overspends_the_category(client, setup):
+def test_spending_from_an_empty_envelope_makes_it_short(client, setup):
+    assign(client, setup["food"], "10")
     move(client, setup["bank"], setup["rent"], "50")
     data = budget(client)
     assert line(data, "Rent")["available"] == "-50.00"
-    assert data["ready_to_assign"] == "1000.00", "cash fell by 50 and so did what is available"
+    assert data["ready_to_assign"] == "990.00", "cash fell by 50 and so did what is in the envelopes"
 
 
 def test_transfers_between_budget_accounts_change_nothing(client, root_accounts, setup):
@@ -171,13 +160,21 @@ def test_what_is_left_carries_into_the_next_month(client, setup):
     assert last["ready_to_assign"] == "-300.00", "last month the 1000 did not exist yet (it arrived today)"
 
 
-def test_an_overspent_category_starts_the_next_month_at_zero(client, setup):
+def test_a_short_envelope_stays_short_the_next_month(client, setup):
     assign(client, setup["rent"], "10", LAST_MONTH)  # budgeting started last month
     move(client, setup["bank"], setup["rent"], "40", on=LAST_MONTH.replace(day=10).isoformat())
     this = budget(client, THIS_MONTH)
     rent = line(this, "Rent")
-    assert rent["available"] == "0.00" and rent["overspent_last_month"] == "30.00"
-    assert this["overspent_last_month"] == "30.00"
+    assert rent["available"] == "-30.00" and rent["overspent_last_month"] == "0.00", "no reset on the 1st"
+    assert this["overspent_last_month"] == "0.00"
+    assert this["ready_to_assign"] == "990.00", "the 30 is still owed by Rent, not taken from what is unallocated"
+
+
+def test_covering_a_short_envelope_brings_it_back(client, setup):
+    assign(client, setup["rent"], "10", LAST_MONTH)
+    move(client, setup["bank"], setup["rent"], "40", on=LAST_MONTH.replace(day=10).isoformat())
+    data = assign(client, setup["rent"], "30", THIS_MONTH)
+    assert line(data, "Rent")["available"] == "0.00" and data["ready_to_assign"] == "960.00"
 
 
 def test_a_month_shows_the_state_at_its_end(client, setup):
@@ -188,56 +185,34 @@ def test_a_month_shows_the_state_at_its_end(client, setup):
 
 
 def test_any_day_in_the_month_names_it(client, setup):
-    day = THIS_MONTH.replace(day=17)
-    assign(client, setup["food"], "50", day)
-    assert budget(client, THIS_MONTH)["month"] == THIS_MONTH.isoformat()
+    assign(client, setup["food"], "50", THIS_MONTH)
+    assert budget(client, THIS_MONTH.replace(day=17))["month"] == THIS_MONTH.isoformat()
     assert line(budget(client, THIS_MONTH), "Food")["assigned"] == "50.00"
-
-
-# ---- groups --------------------------------------------------------------------------------------------
 
 
 # ---- moving money --------------------------------------------------------------------------------------
 
 
-def test_money_moves_between_categories(client, setup):
+def test_money_moves_between_envelopes(client, setup):
     assign(client, setup["food"], "300")
-    response = move_budget(client, setup["food"], setup["rent"], "120")
-    assert response.status_code == 200
-    data = response.json()
+    assert take(client, setup["food"], setup["rent"], "120").status_code == 201
+    data = budget(client)
     assert line(data, "Food")["available"] == "180.00" and line(data, "Rent")["available"] == "120.00"
     assert data["ready_to_assign"] == "700.00", "moving does not change what is left to assign"
 
 
-def test_only_what_is_available_can_be_moved(client, setup):
+def test_moving_more_than_an_envelope_holds_asks_first(client, setup):
     assign(client, setup["food"], "100")
-    response = move_budget(client, setup["food"], setup["rent"], "150")
-    assert response.status_code == 400 and "only 100.00 is available" in response.text
-    same = move_budget(client, setup["food"], setup["food"], "1")
-    assert same.status_code == 400 and "different" in same.text
-    assert move_budget(client, setup["food"], setup["rent"], "0").status_code in (400, 422), "nothing to move"
+    refused = take(client, setup["food"], setup["rent"], "150")
+    assert refused.status_code == 400 and "short" in refused.text
+    assert take(client, setup["food"], setup["rent"], "150", allow_short=True).status_code == 201
+    assert line(budget(client), "Food")["available"] == "-50.00"
 
 
 # ---- guards ----------------------------------------------------------------------------------------------
 
 
-def test_only_spending_categories_are_budgeted(client, setup):
-    response = client.put(f"/api/budget/categories/{setup['salary']['id']}", json={"amount": "5"})
-    assert response.status_code == 400 and "not a spending category" in response.json()["detail"]
-    response = client.put(f"/api/budget/categories/{setup['bank']['id']}", json={"amount": "5"})
-    assert response.status_code == 400 and "not found" in response.json()["detail"], "an account is not a category"
-    assert (
-        client.put("/api/budget/categories/00000000-0000-4000-8000-0000000000aa", json={"amount": "5"}).status_code
-        == 400
-    )
-
-
-def test_amounts_follow_the_currencys_decimals(client, setup):
-    response = client.put(f"/api/budget/categories/{setup['food']['id']}", json={"amount": "1.234"})
-    assert response.status_code == 400 and "decimal" in response.json()["detail"]
-
-
-def test_deleting_a_category_removes_its_plan(client, setup):
+def test_deleting_a_category_removes_its_fills(client, setup):
     assign(client, setup["rent"], "100")
     assert client.post(f"/api/categories/{setup['rent']['id']}/delete").status_code == 200
     data = budget(client)
@@ -255,95 +230,30 @@ def test_the_empty_budget(client, root_accounts):
     assert data["ready_to_assign"] == "0.00" and data["lines"] == [] and data["budget_accounts"] == []
 
 
-# ---- cash overspending, the YNAB way ---------------------------------------------------------------
-
-
-@pytest.fixture
-def lastmonth(client, root_accounts):
-    """1000 arrived last month, nothing assigned yet."""
-    bank = account(client, root_accounts, "Bank", "Assets")
-    salary = account(client, root_accounts, "Salary", "Income")
-    food = account(client, root_accounts, "Food", "Expenses")
-    rent = account(client, root_accounts, "Rent", "Expenses")
-    move(client, salary, bank, "1000", on=LAST_MONTH.replace(day=2).isoformat())
-    assign(client, food, "100", LAST_MONTH)
-    move(client, bank, food, "130", on=LAST_MONTH.replace(day=15).isoformat())
-    return {"bank": bank, "food": food, "rent": rent, "salary": salary}
-
-
-def test_overspending_shows_red_in_its_own_month_without_changing_ready_to_assign(client, lastmonth):
-    last = budget(client, LAST_MONTH)
-    assert line(last, "Food")["available"] == "-30.00"
-    assert last["ready_to_assign"] == "900.00", "cash 870, and the deficit is still counted against it"
-    assert last["overspent_last_month"] == "0.00"
-
-
-def test_the_overspending_is_taken_out_of_ready_to_assign_the_next_month(client, lastmonth):
-    this = budget(client, THIS_MONTH)
-    assert this["cash"] == "870.00"
-    assert line(this, "Food")["available"] == "0.00" and line(this, "Food")["overspent_last_month"] == "30.00"
-    assert this["ready_to_assign"] == "870.00", "the 30 that was overspent has left the budget for good"
-    assert this["overspent_last_month"] == "30.00"
-
-
-def test_covering_it_means_assigning_the_next_month_from_zero(client, lastmonth):
-    data = assign(client, lastmonth["food"], "50", THIS_MONTH)
-    assert line(data, "Food")["available"] == "50.00", "not 20: the deficit does not come back"
-    assert data["ready_to_assign"] == "820.00"
-
-
-def test_only_the_month_after_the_overspending_deducts_it(client, root_accounts):
-    bank = account(client, root_accounts, "Bank", "Assets")
-    salary = account(client, root_accounts, "Salary", "Income")
-    food = account(client, root_accounts, "Food", "Expenses")
-    two_ago = (LAST_MONTH - timedelta(days=1)).replace(day=1)
-    move(client, salary, bank, "1000", on=two_ago.replace(day=2).isoformat())
-    assign(client, food, "10", two_ago)
-    move(client, bank, food, "40", on=two_ago.replace(day=10).isoformat())
-    last = budget(client, LAST_MONTH)
-    assert line(last, "Food")["available"] == "0.00" and last["overspent_last_month"] == "30.00"
-    assert last["ready_to_assign"] == "960.00"
-    this = budget(client, THIS_MONTH)
-    assert this["overspent_last_month"] == "0.00" and this["ready_to_assign"] == "960.00", (
-        "deducted once, not every month"
+def test_the_monthly_plan_routes_are_gone(client, setup):
+    assert client.put(f"/api/budget/categories/{setup['food']['id']}", json={"amount": "5"}).status_code in (404, 405)
+    assert client.post("/api/budget/move", json={}).status_code in (404, 405)
+    assert client.post("/api/budget/copy", json={}).status_code in (404, 405)
+    assert (
+        client.get("/api/views/budget").status_code == 404 and client.get("/api/views/budget-move").status_code == 404
     )
 
 
-def test_money_assigned_later_in_the_month_can_still_cover_a_deficit(client, root_accounts):
-    bank = account(client, root_accounts, "Bank", "Assets")
-    salary = account(client, root_accounts, "Salary", "Income")
-    food = account(client, root_accounts, "Food", "Expenses")
-    move(client, salary, bank, "1000", on=LAST_MONTH.replace(day=2).isoformat())
-    move(client, bank, food, "60", on=LAST_MONTH.replace(day=5).isoformat())  # overspent mid-month
-    assign(client, food, "100", LAST_MONTH)  # ...then covered before the month ended
-    last = budget(client, LAST_MONTH)
-    assert line(last, "Food")["available"] == "40.00" and last["overspent_last_month"] == "0.00"
-    assert line(budget(client, THIS_MONTH), "Food")["available"] == "40.00"
+# ---- before budgeting started, and later months ---------------------------------------------------------
 
 
-def test_a_category_with_nothing_available_cannot_give_money_away(client, lastmonth):
-    response = move_budget(client, lastmonth["food"], lastmonth["rent"], "5", THIS_MONTH)
-    assert response.status_code == 400 and "nothing available to move" in response.text
-
-
-# ---- first-time setup ------------------------------------------------------------------------------------
-
-
-def test_history_before_the_first_assignment_is_not_overspending(client, setup):
+def test_history_before_the_first_fill_is_in_no_envelope(client, setup):
     move(client, setup["bank"], setup["food"], "40", on=LAST_MONTH.replace(day=10).isoformat())
+    assign(client, setup["rent"], "10", THIS_MONTH)
     data = budget(client, THIS_MONTH)
     assert line(data, "Food")["available"] == "0.00" and data["overspent_last_month"] == "0.00"
-    assert data["ready_to_assign"] == "1000.00" or data["ready_to_assign"] == data["cash"], (
-        "cash is untouched by the past"
-    )
+    assert data["ready_to_assign"] == "950.00", "cash 960, 10 in Rent: the past spending is in no envelope"
 
-
-# ---- setting up a month quickly ------------------------------------------------------------------------------
 
 NEXT_MONTH = (THIS_MONTH + timedelta(days=32)).replace(day=1)
 
 
-def test_money_assigned_to_a_later_month_is_out_of_ready_to_assign_now(client, setup):
+def test_money_put_in_a_later_month_is_out_of_ready_to_assign_now(client, setup):
     before = budget(client)["ready_to_assign"]
     assign(client, setup["food"], "300", NEXT_MONTH)
     now = budget(client)
@@ -352,58 +262,6 @@ def test_money_assigned_to_a_later_month_is_out_of_ready_to_assign_now(client, s
     nxt = budget(client, NEXT_MONTH)
     assert nxt["ready_to_assign"] == now["ready_to_assign"], "the same money, seen from the later month"
     assert line(nxt, "Food")["available"] == "300.00" and nxt["assigned_to_later_months"] == "0.00"
-
-
-def test_later_months_stack_up_and_clear(client, setup):
-    assign(client, setup["food"], "100", NEXT_MONTH)
-    after = (NEXT_MONTH + timedelta(days=32)).replace(day=1)
-    assign(client, setup["rent"], "200", after)
-    assert budget(client)["assigned_to_later_months"] == "300.00"
-    assign(client, setup["food"], "0", NEXT_MONTH)
-    assert budget(client)["assigned_to_later_months"] == "200.00"
-
-
-def test_copying_last_months_amounts(client, setup):
-    assign(client, setup["food"], "300", LAST_MONTH)
-    assign(client, setup["rent"], "500", LAST_MONTH)
-    assert budget(client)["copyable"] == "800.00"
-    response = press(client, "copy")
-    assert response.status_code == 200
-    data = response.json()
-    assert line(data, "Food")["assigned"] == "300.00" and line(data, "Rent")["assigned"] == "500.00"
-    assert data["copyable"] == "0.00"
-    assert press(client, "copy").status_code == 400, "everything is already assigned"
-
-
-def test_copying_never_overwrites_what_is_assigned(client, setup):
-    assign(client, setup["food"], "300", LAST_MONTH)
-    assign(client, setup["rent"], "500", LAST_MONTH)
-    assign(client, setup["food"], "50")
-    assert budget(client)["copyable"] == "0.00", "a started month is not offered a copy"
-    data = press(client, "copy").json()
-    assert line(data, "Food")["assigned"] == "50.00" and line(data, "Rent")["assigned"] == "500.00"
-
-
-def test_copying_with_nothing_last_month_is_explained(client, setup):
-    response = press(client, "copy")
-    assert response.status_code == 400 and "nothing assigned to copy" in response.text
-
-
-def test_copying_into_another_month_uses_the_month_before_it(client, setup):
-    assign(client, setup["food"], "70")
-    data = press(client, "copy", NEXT_MONTH).json()
-    assert line(data, "Food")["assigned"] == "70.00" and data["month"] == NEXT_MONTH.isoformat()
-
-
-def test_copying_skips_closed_categories(client, setup):
-    assign(client, setup["food"], "300", LAST_MONTH)
-    assign(client, setup["rent"], "500", LAST_MONTH)
-    assert client.post(f"/api/categories/{setup['rent']['id']}/close").status_code == 200
-    data = press(client, "copy").json()
-    assert line(data, "Food")["assigned"] == "300.00"
-    assert line(data, "Rent")["assigned"] == "0.00", (
-        "a closed category gets nothing more (what it holds just carries over)"
-    )
 
 
 # ---- credit card payments ----------------------------------------------------------------------------------
@@ -474,34 +332,3 @@ def test_card_figures_follow_the_month(client, card_books):
     last = budget(client, LAST_MONTH)["cards"][0]
     assert this["owed"] == "40.00" and this["charged"] == "0.00", "still owed, but charged last month"
     assert last["charged"] == "40.00" and last["owed"] == "40.00"
-
-
-def test_a_negative_assignment_can_only_take_back_what_the_category_has_left(client, root_accounts, svc):
-    from datetime import timedelta
-    from decimal import Decimal
-
-    from finode.clock import local_today
-    from finode.schemas import AccountCreate
-    from finode.services.budget import BudgetError
-
-    svc.accounts.create(AccountCreate(name="Bank", type="assets.cash", balance=Decimal(1000)))
-    from finode.schemas.category import CategoryCreate
-
-    food = svc.categories.create(CategoryCreate(name="Food", kind="spending", icon="tag"))
-    this_month = local_today().replace(day=1)
-    last_month = (this_month - timedelta(days=1)).replace(day=1)
-
-    with pytest.raises(BudgetError, match="only 0.00 is available in 'Food'"):
-        svc.budget.assign(this_month, food.id, Decimal(-300))  # nothing there to take back
-    assert svc.budget.view(this_month).ready_to_assign == Decimal(1000), (
-        "Ready to assign never exceeds the money there is"
-    )
-
-    svc.budget.assign(last_month, food.id, Decimal(100))
-    taken = svc.budget.assign(this_month, food.id, Decimal(-60))  # last month left 100 in Food: 60 of it goes back
-    assert [l.available for l in taken.lines if l.name == "Food"] == [Decimal(40)]
-    with pytest.raises(BudgetError, match="only 40.00 is available"):
-        svc.budget.assign(this_month, food.id, Decimal(-150))
-
-    api = client.put(f"/api/budget/categories/{food.id}", json={"amount": "-500"})
-    assert api.status_code == 400 and "is available in 'Food'" in api.json()["detail"]

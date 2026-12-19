@@ -4,7 +4,7 @@ It crosses the budget's edge, so the budget sees it through the category; it can
 
 import pytest
 
-from tests.books import category, post_account
+from tests.books import category, fill, post_account
 
 
 @pytest.fixture
@@ -44,6 +44,7 @@ def budget(client):
 
 def test_forgiving_what_they_owe_is_spending(client, bank, alice):
     gifts = category(client, "Gifts given")
+    assert fill(client, gifts["id"], "10").status_code == 201  # envelopes in use
     send(client, alice, bank, amount="300")
     send(client, alice, bank, amount="200")
     ready, _ = budget(client)

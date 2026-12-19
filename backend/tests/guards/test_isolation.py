@@ -81,8 +81,6 @@ LISTS = {
     ("GET", "/api/views/categories"),
     ("GET", "/api/views/account-form"),
     ("GET", "/api/views/category-form"),
-    ("GET", "/api/views/budget"),
-    ("GET", "/api/views/budget-move"),
     ("GET", "/api/views/envelopes"),
     ("GET", "/api/views/todo"),
     ("GET", "/api/views/to-categorise"),
@@ -138,8 +136,6 @@ REFERENCES = {
     ("POST", "/api/assistants/tokens"),
     ("POST", "/api/entries"),
     ("POST", "/api/views/entry-share-preview"),
-    ("POST", "/api/budget/copy"),
-    ("POST", "/api/budget/move"),
     ("POST", "/api/envelopes/fill"),
     ("POST", "/api/envelopes/moves"),
     # an invite's token is the one way across: holding it lets anyone see and answer that invite, nothing else
@@ -342,7 +338,6 @@ def body_for(world: World, method: str, path: str) -> dict:
                 ],
             }
         },
-        ("PUT", "/api/budget/categories/{category_id}"): {"json": {"amount": "5"}},
         ("PATCH", "/api/envelopes/moves/{move_id}"): {"json": {"amount": "1"}},
         ("PUT", "/api/recurring/{recurring_id}"): {
             "json": {"from_account_id": mine, "to_account_id": bills, "amount": "1", "start_date": "2999-01-01"}
@@ -714,13 +709,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
         refused(
             "opening form of A's person", "GET", "/api/views/opening-form", params={"contact_id": world.contact_ids[0]}
         )
-        refused("budget A's category", "PUT", f"/api/budget/categories/{a['Groceries']}", json={"amount": "5"})
-        refused(
-            "API budget move A's",
-            "POST",
-            "/api/budget/move",
-            json={"from_category": a["Groceries"], "to_category": bills, "amount": "1"},
-        )
         refused("API reopen A's account", "POST", f"/api/accounts/{a['HDFC']}/reopen")
         refused("API register of A's account", "GET", f"/api/accounts/{a['HDFC']}/register")
         refused("API filter by A's category", "GET", "/api/transactions/", params={"category_id": a["Groceries"]})
@@ -742,7 +730,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
                 ],
             },
         )
-        refused("move view for A's category", "GET", "/api/views/budget-move", params={"source": a["Groceries"]})
         refused(
             "fill A's envelope", "POST", "/api/envelopes/moves", json={"to_category_id": a["Groceries"], "amount": "1"}
         )
@@ -827,7 +814,7 @@ async def test_b_s_assistant_cannot_reach_a(client: TestClient, session, world: 
 
         listed = json.dumps(payload(await c.call_tool("list_accounts", {})))
         assert not leaked(world, listed) and "Mine" in listed
-        for tool in ("get_overview", "check_books", "get_budget", "list_recurring"):
+        for tool in ("get_overview", "check_books", "get_envelopes", "list_recurring"):
             assert not leaked(world, json.dumps(payload(await c.call_tool(tool, {})))), tool
         assert not leaked(world, json.dumps(payload(await c.call_tool("search_transactions", {}))))
         await fails("get_account", account="HDFC")
@@ -837,7 +824,7 @@ async def test_b_s_assistant_cannot_reach_a(client: TestClient, session, world: 
         await fails("delete_transaction", transaction_id=world.transaction_ids[0])
         await fails("record_transaction", amount="1", from_account=a["HDFC"], to_account="Bills")
         await fails("record_transaction", amount="1", from_account="Mine", to_account=a["Groceries"])
-        await fails("assign_to_category", category=a["Groceries"], amount="5")
+        await fails("fill_envelope", envelope=a["Groceries"], amount="5")
         await fails("assign_to_category", category="Groceries", amount="5")
         await fails("stop_recurring", recurring_id=world.recurring_ids[0])
         await fails("create_account", name="x", parent=a["Banks"])

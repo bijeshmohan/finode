@@ -54,7 +54,6 @@ def test_erasing_the_books_empties_them_and_keeps_the_person(client, session, bo
         "transactions",
         "postings",
         "recurring_transactions",
-        "budget_allocations",
         "tags",
         "transaction_tags",
         "contacts",

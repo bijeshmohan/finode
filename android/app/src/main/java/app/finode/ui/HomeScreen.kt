@@ -220,7 +220,7 @@ private fun Glance(view: HomeView, books: Books, pill: @Composable () -> Unit) {
             }
             HeroFigure(withCurrency(formatMoney(view.spent, books.grouping), books.currency))
             view.pace?.let { PaceChart(it, view.month, view.isCurrent, showBudget = false) }
-            Text("Set up your budget in finode to see what is left to spend", color = t.muted, fontSize = 13.sp)
+            Text("Fill your envelopes to see what is left to spend", color = t.muted, fontSize = 13.sp)
         }
     }
 }

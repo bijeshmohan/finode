@@ -568,35 +568,6 @@ class CategoryFormView(BaseModel):
     tints: list[str] = []
 
 
-class BudgetRowRead(BaseModel):
-    """One row of the Budgets page (services/budget_view): a category, what was spent (`activity`) of what there was to
-    spend (`of`), and how far its bar runs."""
-
-    category_id: UUID
-    name: str
-    assigned: Decimal
-    activity: Decimal
-    available: Decimal
-    overspent_last_month: Decimal
-    # What there was to spend (assigned plus carried in, never below zero); none when nothing is assigned, spent or left.
-    of: Decimal | None
-    # How far the bar runs (100 when over).
-    percent: int
-    over: bool
-    icon: str
-    # The colour the person picked for the category; null: its icon's own (category-icons.json).
-    tint: str | None = None
-
-
-class BudgetSum(BaseModel):
-    """What Ready to assign is made of (the "i")."""
-
-    money_in_accounts: Decimal
-    reserved_for_cards: Decimal
-    available: Decimal
-    assigned_to_later_months: Decimal
-
-
 class WaitingSummaryRead(BaseModel):
     """Entries saved without a category (services/categorise.py): how many, and what they spent and earned."""
 
@@ -630,40 +601,6 @@ class ToCategoriseView(BaseModel):
     summary: WaitingSummaryRead
     entries: list[WaitingEntryRead]
     categories: list[CategoryChipRead]
-
-
-class BudgetView(BaseModel):
-    month: str
-    is_current: bool
-    # How far through the month today is (the current month only).
-    pace: int | None
-    ready_to_assign: Decimal
-    sum: BudgetSum
-    # What copying last month's amounts would assign (zero: nothing to copy).
-    copyable: Decimal
-    # A short welcome until the first amount is assigned.
-    show_intro: bool
-    has_budget_accounts: bool
-    # More spent than there was to spend in all the categories together.
-    overspent: Decimal
-    rows: list[BudgetRowRead]
-    # Entries saved without a category, to be filed (the card at the top; none when nothing waits).
-    to_categorise: WaitingSummaryRead
-
-
-class MoveLine(BaseModel):
-    category_id: UUID
-    name: str
-    available: Decimal
-
-
-class BudgetMoveView(BaseModel):
-    month: str
-    source: UUID | None
-    lines: list[MoveLine]
-
-
-# ---- the to-do bell, Coming up, Recurring --------------------------------------------------------------------------
 
 
 class TodoBill(BaseModel):

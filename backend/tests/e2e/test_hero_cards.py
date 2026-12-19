@@ -73,7 +73,7 @@ def hero_pages(filled: dict) -> list[str]:
     # On a month's last day Coming up has nothing to show (it looks no further than today), so it has no hero.
     coming_up = ["/budget/coming-up"] if today < month_end(today) else []
     return [
-        "/budget",
+        "/envelopes",
         *coming_up,
         f"/categories/{filled['food']['id']}",
         "/accounts",

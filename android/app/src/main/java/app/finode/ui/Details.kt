@@ -198,16 +198,11 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
 /** A category this month: what is left of its budget as the hero (or what it took in, for earning), then its entries. */
 @Composable
 fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
-    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val saving = rememberSaving()
     Loaded(id, changes, month, load = { api.category(id, month) }, modifier = modifier) { v: CategoryView ->
         val t = LocalTokens.current
         val thisMonth = books.today.substring(0, 7)
-        when (sheet) {
-            "assign" -> AssignSheet(api, books, v, { sheet = null }, done)
-            "move" -> MoveSheet(api, books, v, { sheet = null }, done)
-        }
         PageList(modifier) {
             item { PageTitle(v.name, sub = (if (v.kind == "income") "Earning" else "Spending") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
             if (v.closedOn != null) {
@@ -225,7 +220,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 }
             }
             item {
-                // A spending category can look ahead, as Budgets does; an earning one never.
+                // A spending category can look ahead, as its envelope does; an earning one never.
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
                     MonthChip(v.month, thisMonth, max = if (v.kind == "income") thisMonth else null) { month = it }
                 }
@@ -257,7 +252,8 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             if (v.budget != null) {
                 item {
                     ConnectedButtons(
-                        listOf(GroupButton("Assign", primary = true) { sheet = "assign" }, GroupButton("Move money") { sheet = "move" }),
+                        // Money is put in or moved on the envelope's own page (Assign and Move went, 2026-12-19).
+                        listOf(GroupButton("Fill or move money", primary = true) { open("envelope/${v.id}") }),
                         Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }

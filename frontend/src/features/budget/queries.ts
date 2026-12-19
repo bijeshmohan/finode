@@ -1,5 +1,5 @@
-// The Budgets area's server data: the Budgets page for a month, the categories money can move between, what is coming
-// up, and the changes (assign, copy, move). Every change refreshes all views.
+// What is coming up and the entries waiting for a category (the monthly Budgets page went with classic envelopes,
+// 2026-12-19: money is put into envelopes from features/envelopes). Every change refreshes all views.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { data } from "../../api/client";
@@ -7,34 +7,7 @@ import { useApi } from "../../api/context";
 import type { components } from "../../api/schema";
 import { VIEWS } from "../../api/views";
 
-export type BudgetView = components["schemas"]["BudgetView"];
-export type BudgetRow = components["schemas"]["BudgetRowRead"];
-export type BudgetMoveView = components["schemas"]["BudgetMoveView"];
 export type ComingUpView = components["schemas"]["ComingUpView"];
-
-/** The first day of a `YYYY-MM` month, as the budget routes take it. */
-export const firstOf = (month: string) => `${month}-01`;
-
-export function useBudget(month: string | null) {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...VIEWS, "budget", month ?? ""],
-    queryFn: () => data(api.GET("/api/views/budget", { params: { query: month ? { month } : {} } })),
-  });
-}
-
-export function useBudgetMove(month: string | null, source: string | null) {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...VIEWS, "budget-move", month ?? "", source ?? ""],
-    queryFn: () =>
-      data(
-        api.GET("/api/views/budget-move", {
-          params: { query: { ...(month ? { month } : {}), ...(source ? { source } : {}) } },
-        }),
-      ),
-  });
-}
 
 /** What is coming up this month (the line in the sum behind Ready to assign). */
 export function useComingUp(enabled: boolean) {
@@ -62,41 +35,8 @@ function useRefresh() {
   };
 }
 
-export function useAssign() {
-  const api = useApi();
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: ({ id, month, amount }: { id: string; month: string; amount: string }) =>
-      data(
-        api.PUT("/api/budget/categories/{category_id}", {
-          params: { path: { category_id: id } },
-          body: { month: firstOf(month), amount },
-        }),
-      ),
-    onSuccess: refresh,
-  });
-}
-
-export function useCopyLastMonth() {
-  const api = useApi();
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: (month: string) => data(api.POST("/api/budget/copy", { body: { month: firstOf(month) } })),
-    onSuccess: refresh,
-  });
-}
-
-export function useMoveMoney() {
-  const api = useApi();
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: (body: { month: string; from_category: string; to_category: string; amount: string }) =>
-      data(api.POST("/api/budget/move", { body: { ...body, month: firstOf(body.month) } })),
-    onSuccess: refresh,
-  });
-}
-
 export type ToCategoriseView = components["schemas"]["ToCategoriseView"];
+export type WaitingSummary = components["schemas"]["WaitingSummaryRead"];
 
 /** The entries saved without a category and every category they could take (the Categorise sheet). */
 export function useToCategorise(enabled: boolean) {
@@ -108,7 +48,7 @@ export function useToCategorise(enabled: boolean) {
   });
 }
 
-/** File an entry under a category. The sheet keeps its own list while open, so only Budgets' card is refreshed here;
+/** File an entry under a category. The sheet keeps its own list while open, so only the Envelopes page's card is refreshed here;
  * everything is refreshed when the sheet closes. */
 export function useFileEntry() {
   const api = useApi();

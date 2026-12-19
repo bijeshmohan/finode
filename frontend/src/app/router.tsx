@@ -9,11 +9,9 @@ import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { AccountForm } from "../features/accounts/AccountForm";
 import { AccountPage } from "../features/accounts/AccountPage";
 import { AccountsPage } from "../features/accounts/AccountsPage";
-import { BudgetPage } from "../features/budget/BudgetPage";
 import { EnvelopePage } from "../features/envelopes/EnvelopePage";
 import { EnvelopesPage } from "../features/envelopes/EnvelopesPage";
 import { ComingUpPage } from "../features/budget/ComingUpPage";
-import { MovePage } from "../features/budget/MovePage";
 import { CategoriesPage } from "../features/categories/CategoriesPage";
 import { CategoryForm } from "../features/categories/CategoryForm";
 import { CategoryPage } from "../features/categories/CategoryPage";
@@ -96,9 +94,10 @@ export const routes: RouteObject[] = [
               { path: "/accounts/:accountId/edit", element: <AccountForm />, handle: { title: "Edit account" } },
               { path: "/envelopes", element: <EnvelopesPage />, handle: { title: "Envelopes" } },
               { path: "/envelopes/:categoryId", element: <EnvelopePage />, handle: { title: "Envelope" } },
-              // The monthly Budgets page, until the monthly budget is retired (step 4 of docs/developer/envelopes.md).
-              { path: "/budget", element: <BudgetPage />, handle: { title: "Budgets" } },
-              { path: "/budget/move", element: <MovePage />, handle: { title: "Move money" } },
+              // The monthly Budgets page and its Move money went with classic envelopes (2026-12-19): old links land on
+              // the Envelopes page.
+              { path: "/budget", element: <MovedTo path="/envelopes" /> },
+              { path: "/budget/move", element: <MovedTo path="/envelopes" /> },
               { path: "/budget/coming-up", element: <ComingUpPage />, handle: { title: "Coming up" } },
               { path: "/tags", element: <TagsPage />, handle: { title: "Tags" } },
               { path: "/people", element: <PeoplePage />, handle: { title: "People" } },
@@ -124,9 +123,9 @@ export const routes: RouteObject[] = [
                 handle: { title: "Edit recurring transaction" },
               },
               { path: "/recurring/:recurringId", element: <RuleAddress /> },
-              // A group's page went with the groups of categories (2026-11-23): old links land on Budgets.
-              { path: "/budget/groups/:categoryId", element: <MovedTo path="/budget" /> },
-              { path: "/budget/group/:categoryId", element: <MovedTo path="/budget" /> },
+              // A group's page went with the groups of categories (2026-11-23): old links land on Envelopes.
+              { path: "/budget/groups/:categoryId", element: <MovedTo path="/envelopes" /> },
+              { path: "/budget/group/:categoryId", element: <MovedTo path="/envelopes" /> },
               { path: "/categories", element: <CategoriesPage />, handle: { title: "Categories" } },
               { path: "/categories/new", element: <CategoryForm />, handle: { title: "Add category" } },
               { path: "/categories/:categoryId", element: <CategoryPage />, handle: { title: "Categories" } },

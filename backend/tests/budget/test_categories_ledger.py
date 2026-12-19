@@ -8,8 +8,8 @@ from uuid import UUID
 import pytest
 from sqlmodel import select
 
-from finode.models.budget import BudgetAllocation
 from finode.models.category import BudgetCategory
+from finode.models.envelope import EnvelopeMove
 from finode.models.transaction import Posting
 from finode.schemas.category import CategoryCreate, CategoryUpdate
 from tests.books import leg, post_account
@@ -204,14 +204,14 @@ def test_merging_two_expense_categories_moves_lines_labels_and_plan(client, sess
     food = UUID(books["food"]["id"])
     assert {p.category_id for p in session.exec(select(Posting)).all()} <= {food, None}
     assert lines(session, spent.json()["id"])[(roots(client)["Expenses"], "debit")] == food
-    rows = session.exec(select(BudgetAllocation)).all()
-    assert [(r.category_id, r.amount) for r in rows] == [(food, Decimal("800"))]
+    rows = session.exec(select(EnvelopeMove)).all()
+    assert sorted((r.to_category_id, r.amount) for r in rows) == [(food, Decimal("300")), (food, Decimal("500"))]
 
 
-def test_the_plan_is_kept_against_the_category(client, session, books):
+def test_a_fill_is_kept_against_the_category(client, session, books):
     assign(client, books["food"], "300")
-    row = session.exec(select(BudgetAllocation)).one()
-    assert row.category_id == UUID(books["food"]["id"])
+    row = session.exec(select(EnvelopeMove)).one()
+    assert row.to_category_id == UUID(books["food"]["id"]) and row.from_category_id is None
 
 
 # ---- the category service ----------------------------------------------------------------------

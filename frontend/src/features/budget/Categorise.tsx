@@ -16,12 +16,12 @@ import { SignedAmount } from "../../components/SignedAmount";
 import { formatMoney } from "../../lib/money";
 import { positive } from "../../lib/split";
 import styles from "./Categorise.module.css";
-import { type BudgetView, type ToCategoriseView, useFileEntry, useRefreshViews, useToCategorise } from "./queries";
+import { type ToCategoriseView, type WaitingSummary, useFileEntry, useRefreshViews, useToCategorise } from "./queries";
 
 type Waiting = ToCategoriseView["entries"][number];
 type Chip = ToCategoriseView["categories"][number];
 
-export function CategoriseCard({ waiting }: { waiting: BudgetView["to_categorise"] }) {
+export function CategoriseCard({ waiting }: { waiting: WaitingSummary }) {
   const grouping = useGrouping();
   const [open, setOpen] = useState(false);
   if (waiting.count === 0 && !open) return null;

@@ -1,7 +1,7 @@
 """Category icons in their tiles (the owner's choice, 2026-11-29: option A of
 https://claude.ai/artifact/XKCsATyEgYMPap7giequBM, made 44px with a 24px icon by option A of
 https://claude.ai/artifact/TGUcqJ1egHMmvxCEg5yW86): a rounded square on every list that leads with
-a category's icon, Budgets included; each tile centred on its row's text, the tiles of a list in one column, and the
+a category's icon, Envelopes included; each tile centred on its row's text, the tiles of a list in one column, and the
 Categories add line's text in line with the names above it. Entry lists lead with a bare icon in day cards since
 2026-12-13 (tests/e2e/test_day_cards.py)."""
 
@@ -39,12 +39,16 @@ def spent(api, books):
             date=(today - timedelta(days=days)).isoformat(),
             postings=[leg(books[category], "debit", amount), leg(books["checking"], "credit", amount)],
         )
-    api.put(f"/budget/categories/{books['food']['id']}", amount="6000")
-    api.put(f"/budget/categories/{books['rent']['id']}", amount="2500")
+    api.post(
+        "/envelopes/moves", to_category_id=books["food"]["id"], amount="6000", date=today.replace(day=1).isoformat()
+    )
+    api.post(
+        "/envelopes/moves", to_category_id=books["rent"]["id"], amount="2500", date=today.replace(day=1).isoformat()
+    )
     return books
 
 
-@pytest.mark.parametrize("path", ["/categories", "/budget"])
+@pytest.mark.parametrize("path", ["/categories", "/envelopes"])
 def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)
@@ -54,8 +58,8 @@ def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(sign
     for tile in tiles:
         assert (round(tile["width"]), round(tile["height"])) == (44, 44), f"{path}: {tile}"
         assert [round(side) for side in tile["icon"]] == [24, 24], f"{path}: {tile}"
-        # A Budgets row's second line is its bar: the tile is centred on the whole row (name and bar).
-        middle = tile["rowMiddle"] if path == "/budget" else tile["textMiddle"]
+        # An envelope's row has its bar under the text: the tile is centred on the whole row (name, line and bar).
+        middle = tile["rowMiddle"] if path == "/envelopes" else tile["textMiddle"]
         assert abs(tile["tileMiddle"] - middle) < 2, f"{path}: centred on its text, {tile}"
     for name in {t["list"] for t in tiles}:
         column = {round(t["left"]) for t in tiles if t["list"] == name}
@@ -74,7 +78,7 @@ HAIRLINES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map
 }).filter(Boolean)"""
 
 
-# Budgets has no hairline between its rows: its bars part them (tests/e2e/test_budget.py).
+# Envelopes are left out: their bars part the rows.
 @pytest.mark.parametrize("path", ["/categories"])
 def test_the_hairline_between_tiled_rows_starts_at_the_text(signed_in_page: Page, spent, path: str):
     page = signed_in_page

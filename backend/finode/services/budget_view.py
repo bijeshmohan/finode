@@ -1,16 +1,14 @@
-"""What the Budgets page shows: the month's categories as one ranked list with a bar each and how each row reads. The
-finode app's views (/api/views/budget) read from here."""
+"""How a category's month reads on its page (/api/views/categories/{id}): what was spent of what there was, and its
+bar. The Budgets page that also read from here went with classic envelopes (2026-12-19)."""
 
 from __future__ import annotations
 
-import calendar
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from ..clock import month_progress
-from ..schemas.budget import BudgetLine, BudgetRead
-from .budget import BudgetService, month_start
+from ..schemas.budget import BudgetLine
+from .budget import month_start
 
 ZERO = Decimal("0.00")
 
@@ -24,11 +22,6 @@ def parse_month(value: str) -> date:
         return month_start(date.fromisoformat(value)) if value else month_start(None)
     except ValueError:
         return month_start(None)
-
-
-def by_assigned(lines: list[BudgetLine]) -> list[BudgetLine]:
-    """Biggest budget first, then by name."""
-    return sorted(lines, key=lambda ln: (-ln.assigned, ln.name.lower()))
 
 
 @dataclass
@@ -53,41 +46,3 @@ def reading(line: BudgetLine) -> Reading:
     over = line.available < 0
     percent = 100 if over else (int(round(line.activity / total * 100, 0)) if total > 0 else 0)
     return Reading(of, percent, over)
-
-
-@dataclass
-class Row:
-    line: BudgetLine
-    reading: Reading
-
-
-@dataclass
-class BudgetPage:
-    budget: BudgetRead
-    month: date
-    rows: list[Row]
-    # A short welcome until the first amount is assigned.
-    show_intro: bool
-    # More spent than there was to spend in all the categories together.
-    overspent: Decimal
-    is_current: bool
-    # Only the current month has a "today": the tick on the bars shows how far through it we are.
-    pace: int | None
-
-    @property
-    def month_name(self) -> str:
-        return f"{calendar.month_name[self.month.month]} {self.month.year}"
-
-
-def budget_page(budget: BudgetService, month: date) -> BudgetPage:
-    data = budget.view(month)
-    current = data.month == month_start(None)
-    return BudgetPage(
-        budget=data,
-        month=data.month,
-        rows=[Row(ln, reading(ln)) for ln in by_assigned(data.lines)],
-        show_intro=not budget.started(),
-        overspent=-data.available if data.available < 0 else ZERO,
-        is_current=current,
-        pace=month_progress() if current else None,
-    )

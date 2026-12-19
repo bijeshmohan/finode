@@ -44,7 +44,7 @@ def test_an_expense_with_no_category_waits_and_is_filed_with_one_tap(client, boo
     waiting = _save(client, "expense", "Swiggy", _row(bank, "credit", "30"), _row(None, "debit", "30"))
     _balanced(client)
 
-    card = client.get("/api/views/budget").json()["to_categorise"]
+    card = client.get("/api/views/envelopes").json()["to_categorise"]
     assert card == {"count": 1, "spent": "30.00", "earned": "0.00"}
 
     sheet = client.get("/api/views/to-categorise").json()
@@ -93,4 +93,4 @@ def test_filing_is_refused_for_built_in_closed_and_unknown(client, books):
 
 def test_money_kept_outside_the_budget_never_waits(client, books):
     _save(client, "expense", "Bank", _row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750"))
-    assert client.get("/api/views/budget").json()["to_categorise"]["count"] == 0
+    assert client.get("/api/views/envelopes").json()["to_categorise"]["count"] == 0

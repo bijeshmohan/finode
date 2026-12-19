@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.books import category, post_account
+from tests.books import category, fill, post_account
 
 MISSING = "00000000-0000-4000-8000-0000000000aa"
 
@@ -301,7 +301,7 @@ def test_a_shared_expense_with_nothing_spent_or_owed_is_refused(client, bank, di
 
 def test_a_card_can_pay_and_the_budget_sees_only_your_share(client, bank, dining, people, root_accounts):
     card = post_account(client, {"name": "Visa", "parent_id": root_accounts["Liabilities"], "on_budget": True}).json()
-    client.put(f"/api/budget/categories/{dining['id']}", json={"amount": "1000"})
+    fill(client, dining["id"], "1000")
     body = dinner(bank, dining, people, payments=[{"account_id": card["id"], "amount": "1500"}])
     assert client.post("/api/shared-expenses/", params={"confirm": True}, json=body).status_code == 201
     view = client.get("/api/budget/").json()

@@ -2,7 +2,7 @@
 
 finode uses **envelope budgeting** (the YNAB idea): every unit of money in your budget accounts gets a job. The budget sits **on top of the ledger without changing it**.
 
-All of it lives in `backend/finode/services/budget.py` (`BudgetService`).
+Since 2026-12-19 it is **classic envelopes** ([envelopes](../developer/envelopes.md)): each spending category is an envelope whose balance carries forward, filled and moved by dated moves (`envelope_moves`, `services/envelope.py`); what is in no envelope is Unallocated. The monthly plan described below (`budget_allocations`) became fills on the 1st of each month and is gone; `services/budget.py` (`BudgetService`) now reads a month through the envelopes, for Home and a category's page.
 
 ## What is stored, and what is not
 
@@ -10,7 +10,7 @@ Only these things are stored:
 
 | Stored | Where |
 |---|---|
-| The plan: how much each expense category is *assigned* in each month | `budget_allocations` (user, month = first day, category, amount; unique per month and category) |
+| Fills and moves: money put into an envelope, moved between two, or taken back, each on its day | `envelope_moves` (user, date, from and to category, either empty for Unallocated, amount, note) |
 | Which accounts are part of the budget | nothing: the type decides, Cash and Credit in, Reserve and Loan out (`account_types.in_budget`) |
 
 Everything else is **derived on demand** from postings and the plan, so editing a transaction can never leave the budget stale.
@@ -79,10 +79,10 @@ Budget targets (monthly, weekly, refill, by-date and yearly wishes per category,
 
 ## Where it surfaces
 
-- **Web:** `/budget` (Ready to assign, categories ranked by size, sheets for assigning), `/budget/move`.
-- **Home:** one number, *Left to spend*, taken from the same `view()`.
-- **API:** `GET /api/budget/`, `PUT /api/budget/categories/{account_id}`.
-- **MCP:** `get_budget`, `assign_to_category`, `move_budget_money`, `copy_budget_from_previous_month`.
+- **Apps:** Envelopes (Unallocated, Fill envelopes, the short ones with Cover) and one envelope's page with its register.
+- **Home:** one number, *Left in envelopes* (the envelopes above zero; short ones show under Watch).
+- **API:** `/api/envelopes`, `/api/views/envelopes`, `/api/views/envelope/{category_id}`; `GET /api/budget/` reads a month.
+- **MCP:** `get_envelopes`, `get_envelope`, `fill_envelope`, `move_envelope_money`.
 
 Next: [The app](web-ui.md).
 

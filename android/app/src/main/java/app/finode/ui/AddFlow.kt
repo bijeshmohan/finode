@@ -173,7 +173,7 @@ internal fun typedFigure(amount: String, books: Books): String {
     return if ("." in amount) grouped + "." + amount.substringAfter(".") else grouped
 }
 
-/** Budgets' "N entries to categorise" (2026-12-13): entries saved without a category wait until they are filed. */
+/** Envelopes' "N entries to categorise" (2026-12-13): entries saved without a category wait until they are filed. */
 @Composable
 fun CategoriseCard(waiting: WaitingSummary, books: Books, onClick: () -> Unit) {
     val t = LocalTokens.current

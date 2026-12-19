@@ -65,3 +65,12 @@ def tool_leg(place, side, amount, **extra):
     """One row for an assistant's tool: it names a place (an id works as well as a path), as `account` or `category`."""
     key = "category" if "kind" in place else "account"
     return {key: place["id"], "side": side, "amount": amount, **extra}
+
+
+def fill(client, category_id, amount, month=None):
+    """Put money in an envelope from Unallocated (on `month`, a day or "YYYY-MM-DD"; today when left out): what the
+    monthly plan's "assign" was before classic envelopes (2026-12-19)."""
+    body = {"to_category_id": str(category_id), "amount": str(amount)}
+    if month:
+        body["date"] = month.isoformat() if hasattr(month, "isoformat") else str(month)
+    return client.post("/api/envelopes/moves", json=body)

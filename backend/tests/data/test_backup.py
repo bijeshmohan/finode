@@ -8,7 +8,7 @@ import pytest
 from finode.auth.identity import CurrentUser, require_authenticated_user
 from finode.main import app
 from finode.schemas.backup import BackupFile
-from tests.books import into, leg, post_account
+from tests.books import fill, into, leg, post_account
 from tests.conftest import TEST_USER_ID
 
 MISSING_ID = "00000000-0000-4000-8000-0000000000ff"
@@ -175,8 +175,8 @@ def rich(client, root_accounts):
         },
     )
     assert shared_income.status_code == 201, shared_income.text
-    client.put(f"/api/budget/categories/{groceries['id']}", json={"month": "2026-09-01", "amount": "3000"})
-    client.put(f"/api/budget/categories/{emi['id']}", json={"month": "2026-09-01", "amount": "15000"})
+    fill(client, groceries["id"], "3000", "2026-09-01")
+    fill(client, emi["id"], "15000", "2026-09-01")
     client.post(
         "/api/envelopes/moves",
         json={
@@ -331,7 +331,7 @@ def test_the_backup_has_everything(client, rich):
     assert not any("on_budget" in a or "new_accounts_in_budget" in a for a in doc["accounts"]), "no budget flag"
     assert len(doc["recurring"]) == 2 and any(r["postings"] for r in doc["recurring"])
     assert any(t["recurring_id"] for t in doc["transactions"]), "recorded occurrences keep their rule"
-    assert len(doc["allocations"]) == 2 and len(doc["envelope_moves"]) == 2
+    assert doc["allocations"] == [] and len(doc["envelope_moves"]) == 4, "the plan is fills now (2026-12-19)"
     assert set(doc) == {
         "format",
         "version",
@@ -468,7 +468,7 @@ def test_an_older_backup_with_build_and_earn_rows_restores_without_them(client, 
         again = client.get("/api/backup").json()
     finally:
         as_user(TEST_USER_ID)
-    assert len(again["allocations"]) == 2 and "targets" not in again, "old targets are read and dropped"
+    assert again["allocations"] == [] and "targets" not in again, "old targets are read and dropped"
     assert not any("saving" in a for a in again["accounts"]) and "plan_build" not in again["profile"]
 
 

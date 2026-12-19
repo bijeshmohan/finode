@@ -6,7 +6,7 @@ import pytest
 
 from finode import currencies
 from finode.models.utils import normalize_amount
-from tests.books import leg, post_account
+from tests.books import fill, leg, post_account
 from tests.svc import plain, services
 
 
@@ -124,7 +124,7 @@ def test_opening_balances_follow_the_same_rule(client, root_accounts):
 
 def test_the_budget_follows_it_too(client, root_accounts, expense_account):
     post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "500"})
-    refused = client.put(f"/api/budget/categories/{expense_account['id']}", json={"amount": "1.234"})
+    refused = fill(client, expense_account["id"], "1.234")
     assert refused.status_code == 400 and "decimal places" in refused.json()["detail"]
 
 

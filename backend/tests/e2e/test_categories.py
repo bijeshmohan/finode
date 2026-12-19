@@ -84,6 +84,7 @@ def test_the_earning_tab_and_an_earning_categorys_sheet(signed_in_page: Page, bo
 def test_a_categorys_page_from_budgets_adds_a_transaction_and_comes_back(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     rent = books["rent"]["id"]
+    api.post("/envelopes/moves", to_category_id=books["food"]["id"], amount="10")  # envelopes in use: Rent's is empty
     spend(api, books, books["rent"], "900")
     page.goto(f"/categories/{rent}")
     expect(page.get_by_test_id("budget-spent")).to_have_text("900 spent of 0")
@@ -91,7 +92,7 @@ def test_a_categorys_page_from_budgets_adds_a_transaction_and_comes_back(signed_
     page.wait_for_url(re.compile(rf"/transactions/new\?category={rent}&back=/categories/{rent}&kind=expense$"))
     page.go_back()
     page.get_by_label("More actions").click()
-    expect(page.get_by_role("link", name="See in Budgets")).to_be_visible()
+    expect(page.get_by_role("link", name="Open the envelope")).to_be_visible()
 
 
 def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, books):

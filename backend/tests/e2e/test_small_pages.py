@@ -126,13 +126,15 @@ def ahead(books, api: Api):
     )
 
 
-def test_coming_up_opens_from_the_sum_and_lists_what_is_ahead(signed_in_page: Page, books, ahead):
+def test_coming_up_opens_from_home_and_lists_what_is_ahead(signed_in_page: Page, api: Api, books, ahead):
     page = signed_in_page
-    page.goto("/budget")
-    page.get_by_label("How what is ready to assign is worked out").click()
-    note = page.get_by_role("link", name=re.compile("2 payments coming up by"))
-    expect(note).to_contain_text("1,570")
-    note.click()
+    api.post(  # something recorded today, so Home shows its tiles
+        "/transactions/",
+        payee="Tea",
+        postings=[leg(books["food"], "debit", "20"), leg(books["checking"], "credit", "20")],
+    )
+    page.goto("/")
+    page.get_by_role("link", name=re.compile("^Coming up")).click()
     page.wait_for_url("**/budget/coming-up")
     expect(page.locator("main h1")).to_have_text("Coming up")
     expect(page.get_by_test_id("coming-figure")).to_have_text("₹1,570")
@@ -151,10 +153,6 @@ def test_nothing_is_said_when_nothing_is_coming_up(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/budget/coming-up")
     expect(page.locator("main")).to_contain_text("Nothing is coming up before")
-    page.goto("/budget")
-    page.get_by_label("How what is ready to assign is worked out").click()
-    expect(page.get_by_role("region", name="How this is worked out")).to_be_visible()
-    expect(page.get_by_role("link", name=re.compile("coming up by"))).to_have_count(0)
 
 
 # ---- Tags -------------------------------------------------------------------------------------------------------

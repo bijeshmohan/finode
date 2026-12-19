@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from tests.books import into, leg, post_account
-from tests.budget.test_budget import assign, budget, line
+from tests.budget.test_budget import assign, budget, line, take
 from tests.svc import services
 
 
@@ -193,7 +193,7 @@ def test_a_closed_category_leaves_the_budget_once_it_is_empty(client, books):
     assign(client, books["groceries"], "50")
     assert client.post(f"/api/categories/{books['groceries']['id']}/close").status_code == 200
     assert line(budget(client), "Groceries")["assigned"] == "50.00", "it still holds money this month"
-    assign(client, books["groceries"], "0")
+    assert take(client, books["groceries"], None, "50").status_code == 201, "given back to Unallocated"
     names = [l["name"] for l in budget(client)["lines"]]
     assert "Groceries" not in names and names == ["Food"], "its open group stays, now a plain row"
 
