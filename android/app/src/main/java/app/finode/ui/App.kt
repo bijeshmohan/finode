@@ -49,7 +49,8 @@ import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: String) {
     HOME("Home", "home"),
-    BUDGETS("Budgets", "budget"),
+    // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the name stays for the "budgets" shortcut.
+    BUDGETS("Envelopes", "budget"),
     ACCOUNTS("Accounts", "accounts"),
     CATEGORIES("Categories", "tag"),
     ADD("Add", "plus"),
@@ -295,6 +296,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             }
             "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
             "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
+            "envelope" -> EnvelopeScreen(api, books, id, changes, modifier, open, back, done)
             "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
             "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
@@ -306,7 +308,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                         else -> askingKind = true
                     }
                 }
-                Tab.BUDGETS -> BudgetsScreen(api, books, changes, modifier, open, avatar, done)
+                Tab.BUDGETS -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
                 // Keyed by the pick, so a page's remembered state can never carry one kind into another.

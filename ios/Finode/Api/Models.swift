@@ -1057,3 +1057,90 @@ struct RestoreSummary: Decodable {
     var tags = 0
     var dateFrom: String? = nil
 }
+
+// MARK: - Envelopes
+
+/// One envelope (classic envelopes, docs/developer/envelopes.md): a spending category seen as an account outside the
+/// ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of
+/// the last fill, 0 to 100; none when never filled).
+struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
+    let categoryId: String
+    let name: String
+    let icon: String
+    var tint: String? = nil
+    let balance: String
+    let short: Bool
+    var lastKind: String? = nil
+    var lastAmount: String? = nil
+    var lastDate: String? = nil
+    var percent: Int? = nil
+    var id: String { categoryId }
+}
+
+/// The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others.
+struct EnvelopesView: Decodable {
+    let unallocated: String
+    let cash: String
+    let inEnvelopes: String
+    let shortTotal: String
+    /// Nothing was ever put in an envelope: a short welcome.
+    let showIntro: Bool
+    let hasBudgetAccounts: Bool
+    let short: [EnvelopeRowRead]
+    let rows: [EnvelopeRowRead]
+    let toCategorise: WaitingSummary
+}
+
+/// A line of an envelope's register, with what was in the envelope after it. `amount` is signed: what it did to the
+/// envelope. A fill or move has its other envelope (none: Unallocated); a spend or refund its entry and payee.
+struct EnvelopeLine: Decodable, Equatable {
+    let date: String
+    let kind: String
+    let amount: String
+    let balance: String
+    var moveId: String? = nil
+    var otherCategoryId: String? = nil
+    var otherName: String? = nil
+    var note: String? = nil
+    var transactionId: String? = nil
+    var payee: String? = nil
+
+    /// What the line says, in the register.
+    var title: String {
+        let other = otherName ?? "Unallocated"
+        switch kind {
+        case "fill": return "Filled from Unallocated"
+        case "take_back": return "Back to Unallocated"
+        case "move_in": return "Moved from \(other)"
+        case "move_out": return "Moved to \(other)"
+        case "refund": return payee ?? note ?? "Refund"
+        default: return payee ?? note ?? "Spent"
+        }
+    }
+}
+
+/// One envelope's page: its row, this month's fills, spending and moves out, the register (newest first) and every
+/// other open envelope, for the Move sheet.
+struct EnvelopeView: Decodable {
+    let envelope: EnvelopeRowRead
+    let filledThisMonth: String
+    let spentThisMonth: String
+    let movedOutThisMonth: String
+    let closed: Bool
+    let lines: [EnvelopeLine]
+    let others: [EnvelopeRowRead]
+}
+
+/// Money into an envelope from Unallocated (no `from`), between two, or back to Unallocated (no `to`). Taking more
+/// than an envelope holds makes it short: only with `allowShort`.
+struct EnvelopeMoveBody: Encodable {
+    var fromCategoryId: String?
+    var toCategoryId: String?
+    let amount: String
+    var allowShort = false
+}
+
+/// The Fill envelopes sheet: several envelopes at once from Unallocated, envelope id to amount.
+struct EnvelopeFillBody: Encodable {
+    let fills: [String: String]
+}

@@ -66,7 +66,7 @@ enum AppTab: Hashable { case home, budgets, accounts, categories, add }
 enum Page: Hashable {
     case transactions, settings, people, todo, recurring, tags
     case tag(String)
-    case entry(String), account(String), category(String), person(String)
+    case entry(String), account(String), category(String), person(String), envelope(String)
 }
 
 /// The iOS design (Liquid Glass, approved 2026-12-07): the tab bar floats on glass over the content with the four
@@ -110,9 +110,10 @@ private struct Tabs: View {
                     }
                 }
             }
-            Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    BudgetsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
+            // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the type stays `budgets` for the quick action.
+            Tab("Envelopes", systemImage: "envelope", value: AppTab.budgets) {
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
+                    EnvelopesScreen(api: api, books: books, changes: changes, changed: { changes += 1 }, open: open)
                 }
             }
             Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {
@@ -235,6 +236,7 @@ private struct Stack<Root: View>: View {
                     case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .person(let id): PersonScreen(api: api, books: books, id: id, changes: changes, changed: changed)
+                    case .envelope(let id): EnvelopeScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     }
                 }
         }

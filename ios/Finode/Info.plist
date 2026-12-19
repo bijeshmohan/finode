@@ -34,9 +34,9 @@
 			<key>UIApplicationShortcutItemType</key>
 			<string>budgets</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Budgets</string>
+			<string>Envelopes</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>chart.pie</string>
+			<string>envelope</string>
 		</dict>
 	</array>
 	<key>UILaunchScreen</key>

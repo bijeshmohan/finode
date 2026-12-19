@@ -24,7 +24,7 @@ final class Prefetch {
         async let form = quietly { try await api.entryForm() }
         async let home = quietly { try await api.home() }
         async let list = quietly { try await api.transactions() }
-        async let budget = quietly { try await api.budget() }
+        async let budget = quietly { try await api.envelopes() }
         async let accounts = quietly { try await api.accounts() }
         async let spending = quietly { try await api.categories(tab: "expense") }
         async let earning = quietly { try await api.categories(tab: "income") }
@@ -45,6 +45,7 @@ final class Prefetch {
         for id in accountIds { reads.append { _ = try? await api.account(id) } }
         for id in categoryIds { reads.append { _ = try? await api.category(id) } }
         for id in personIds { reads.append { _ = try? await api.person(id) } }
+        for id in ((main.3?.short ?? []) + (main.3?.rows ?? [])).map(\.categoryId) { reads.append { _ = try? await api.envelope(id) } }
         reads.append { _ = try? await api.todo() }
         reads.append { _ = try? await api.comingUp() }
         reads.append { _ = try? await api.recurring() }

@@ -1079,3 +1079,93 @@ data class RestoreSummary(
 
 @Serializable
 data class PayeeSuggestions(val names: List<String> = emptyList(), val people: List<PersonRef> = emptyList())
+
+// ---------------------------------------------------------------- Envelopes
+
+/** One envelope (classic envelopes, docs/developer/envelopes.md): a spending category seen as an account outside the
+ * ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of the
+ * last fill, 0 to 100; null when never filled). */
+@Serializable
+data class EnvelopeRowRead(
+    @SerialName("category_id") val categoryId: String,
+    val name: String,
+    val icon: String = "",
+    val tint: String? = null,
+    val balance: String,
+    val short: Boolean = false,
+    @SerialName("last_kind") val lastKind: String? = null,
+    @SerialName("last_amount") val lastAmount: String? = null,
+    @SerialName("last_date") val lastDate: String? = null,
+    val percent: Int? = null,
+)
+
+/** The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others. */
+@Serializable
+data class EnvelopesView(
+    val unallocated: String,
+    val cash: String = "0",
+    @SerialName("in_envelopes") val inEnvelopes: String = "0",
+    @SerialName("short_total") val shortTotal: String = "0",
+    @SerialName("show_intro") val showIntro: Boolean = false,
+    @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
+    val short: List<EnvelopeRowRead> = emptyList(),
+    val rows: List<EnvelopeRowRead> = emptyList(),
+    @SerialName("to_categorise") val toCategorise: WaitingSummary? = null,
+)
+
+/** A line of an envelope's register, with what was in the envelope after it. [amount] is signed: what it did to the
+ * envelope. A fill or move has its other envelope (null: Unallocated); a spend or refund its entry and payee. */
+@Serializable
+data class EnvelopeLine(
+    val date: String,
+    val kind: String,
+    val amount: String,
+    val balance: String,
+    @SerialName("move_id") val moveId: String? = null,
+    @SerialName("other_category_id") val otherCategoryId: String? = null,
+    @SerialName("other_name") val otherName: String? = null,
+    val note: String? = null,
+    @SerialName("transaction_id") val transactionId: String? = null,
+    val payee: String? = null,
+) {
+    /** What the line says, in the register. */
+    val title: String
+        get() {
+            val other = otherName ?: "Unallocated"
+            return when (kind) {
+                "fill" -> "Filled from Unallocated"
+                "take_back" -> "Back to Unallocated"
+                "move_in" -> "Moved from $other"
+                "move_out" -> "Moved to $other"
+                "refund" -> payee ?: note ?: "Refund"
+                else -> payee ?: note ?: "Spent"
+            }
+        }
+}
+
+/** One envelope's page: its row, this month's fills, spending and moves out, the register (newest first) and every
+ * other open envelope, for the Move sheet. */
+@Serializable
+data class EnvelopeView(
+    val envelope: EnvelopeRowRead,
+    @SerialName("filled_this_month") val filledThisMonth: String = "0",
+    @SerialName("spent_this_month") val spentThisMonth: String = "0",
+    @SerialName("moved_out_this_month") val movedOutThisMonth: String = "0",
+    val closed: Boolean = false,
+    val lines: List<EnvelopeLine> = emptyList(),
+    val others: List<EnvelopeRowRead> = emptyList(),
+)
+
+/** Money into an envelope from Unallocated (no from), between two, or back to Unallocated (no to). Taking more than an
+ * envelope holds makes it short: only with [allowShort]. */
+@Serializable
+data class EnvelopeMoveBody(
+    @SerialName("from_category_id") val fromCategoryId: String? = null,
+    @SerialName("to_category_id") val toCategoryId: String? = null,
+    val amount: String,
+    @SerialName("allow_short") val allowShort: Boolean = false,
+)
+
+/** The Fill envelopes sheet: several envelopes at once from Unallocated, envelope id to amount. */
+@Serializable
+data class EnvelopeFillBody(val fills: Map<String, String>)

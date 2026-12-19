@@ -30,13 +30,13 @@ actor Api {
     nonisolated var hasSession: Bool { TokenStore().load() != nil }
 
 
-    private static let decoder: JSONDecoder = {
+    static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase
         return d
     }()
 
-    private static let encoder: JSONEncoder = {
+    static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.keyEncodingStrategy = .convertToSnakeCase
         return e
@@ -236,6 +236,18 @@ actor Api {
     /// Assigns a month what each category got the month before, where nothing is assigned yet.
     func copyBudget(month: String) async throws {
         try await write("/api/budget/copy", BudgetCopy(month: month + "-01"))
+    }
+
+    /// The Envelopes page and one envelope's page (classic envelopes, 2026-12-17).
+    func envelopes() async throws -> EnvelopesView { try await call(url("/api/views/envelopes")) }
+    func envelope(_ categoryId: String) async throws -> EnvelopeView { try await call(url("/api/views/envelope/\(categoryId)")) }
+    /// Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
+    /// unless `allowShort`.
+    func moveEnvelopeMoney(_ body: EnvelopeMoveBody) async throws { try await write("/api/envelopes/moves", body) }
+    /// Fills several envelopes at once from Unallocated.
+    func fillEnvelopes(_ fills: [String: String]) async throws {
+        // The answer is the fills made, a list: read as such, nothing kept.
+        let _: [Empty] = try await call(url("/api/envelopes/fill"), method: "POST", body: try Api.encoder.encode(EnvelopeFillBody(fills: fills)))
     }
 
     func budget(month: String? = nil) async throws -> BudgetView { try await call(url("/api/views/budget", ["month": month])) }
