@@ -17,7 +17,7 @@ type Row = CategoriesView["rows"][number];
 export function CategorySheet({ row, tab, onClose }: { row: Row; tab: "expense" | "income"; onClose: () => void }) {
   const change = useCategoryChange();
   const toast = useToast();
-  const back = encodeURIComponent("/categories");
+  const back = encodeURIComponent(tab === "expense" ? "/categories?kind=expense" : "/categories");
   return (
     <Sheet open onClose={onClose} title={row.name} showTitle={false}>
       <div className={styles.head}>

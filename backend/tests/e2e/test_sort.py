@@ -47,11 +47,12 @@ def test_an_entry_is_sorted_from_to_sort(signed_in_page: Page, api: Api, books):
     assert (split["left"], split["parts"][0]["amount"]) == ("400.00", "600.00")
 
 
-def test_the_categories_page_has_income_and_expense_lists(signed_in_page: Page, books):
+def test_the_categories_page_switches_between_income_and_expense(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/categories")
-    expect(page.get_by_role("heading", level=2, name="Income")).to_be_visible()
-    expect(page.get_by_role("heading", level=2, name="Expense")).to_be_visible()
+    switch = page.get_by_role("radiogroup", name="Kind of category")
+    expect(switch.get_by_role("radio", name="Income")).to_have_attribute("aria-checked", "true")
+    expect(page.get_by_role("region", name="Income").get_by_role("button", name=re.compile("^Salary"))).to_be_visible()
+    switch.get_by_role("radio", name="Expense").click()
     expense = page.get_by_role("region", name="Expense")
     expect(expense.get_by_role("button", name=re.compile("^Groceries"))).to_be_visible()
-    expect(page.get_by_role("region", name="Income").get_by_role("button", name=re.compile("^Salary"))).to_be_visible()

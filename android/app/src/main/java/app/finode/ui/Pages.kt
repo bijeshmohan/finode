@@ -35,8 +35,10 @@ import app.finode.api.CategoryRowRead
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -267,26 +269,31 @@ private fun KeyLine(colour: Color, text: String) {
 // ---------------------------------------------------------------- Categories
 
 /** Categories: what money comes in as. Spending goes in envelopes, added and edited from the Envelopes tab. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
-    // Two lists, Income and Expense (the owner's choice, 2026-12-20). Envelopes are apart and live on Envelopes.
-    var adding by rememberSaveable { mutableStateOf<String?>(null) }
-    var menu by remember { mutableStateOf(false) }
-    var chosen by remember { mutableStateOf<Pair<CategoryRowRead, String>?>(null) }
-    adding?.let { kind -> NewCategorySheet(api, kind, { adding = null }, done) }
-    chosen?.let { (c, kind) -> CategorySheet(api, c, kind, { chosen = null }, open, done) }
+    // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart.
+    var tab by rememberSaveable { mutableStateOf("income") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
+    if (adding) NewCategorySheet(api, tab, { adding = false }, done)
+    chosen?.let { c -> CategorySheet(api, c, tab, { chosen = null }, open, done) }
     Column(modifier.fillMaxSize()) {
         PageTitle("Categories", actions = {
-            Box {
-                ActionButton("plus", "New category") { menu = true }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Income category") }, onClick = { menu = false; adding = "income" })
-                    DropdownMenuItem(text = { Text("Expense category") }, onClick = { menu = false; adding = "expense" })
-                }
-            }
+            ActionButton("plus", "New category") { adding = true }
             avatar()
         })
-        Loaded(changes, load = { api.categories("income") to api.categories("expense") }) { (income, expense): Pair<CategoriesView, CategoriesView> ->
+        val kinds = listOf("income" to "Income", "expense" to "Expense")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            kinds.forEachIndexed { i, (key, label) ->
+                SegmentedButton(
+                    selected = tab == key,
+                    onClick = { tab = key },
+                    shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
+                ) { Text(label) }
+            }
+        }
+        Loaded(tab, changes, load = { api.categories(tab) }) { v: CategoriesView ->
             val t = LocalTokens.current
             PageList(Modifier) {
                 item {
@@ -295,21 +302,14 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
                         color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
-                listOf("income" to income, "expense" to expense).forEach { (kind, v) ->
-                    item(key = "head-$kind") {
-                        SectionHeading(if (kind == "income") "Income" else "Expense", Modifier.padding(horizontal = 20.dp))
+                if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+                itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
+                    Box(Modifier.listCardPiece(i, v.rows.size)) {
+                        ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
                     }
-                    if (v.rows.isEmpty()) {
-                        item(key = "empty-$kind") { Text("No $kind categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-                    }
-                    itemsIndexed(v.rows, key = { _, x -> "$kind-${x.id}" }) { i, c ->
-                        Box(Modifier.listCardPiece(i, v.rows.size)) {
-                            ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c to kind }, tint = c.tint, inCard = true)
-                        }
-                    }
-                    item(key = "add-$kind") {
-                        TextButton(onClick = { adding = kind }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add $kind category") }
-                    }
+                }
+                item {
+                    TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add $tab category") }
                 }
             }
         }

@@ -188,7 +188,7 @@ private fun WhereItWent(view: HomeView, books: Books, open: Open) {
             line = "${money(w.spent, books)} of ${money(w.of, books)}",
             figure = "${money(w.left, books)} ${if (over) "over" else "left"}",
             figureColor = if (over) t.negative else t.text,
-            onClick = { open("category/${w.categoryId}") },
+            onClick = { open("envelope/${w.envelopeId}") },
             tint = w.tint,
         )
     }

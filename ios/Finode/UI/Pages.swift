@@ -201,75 +201,58 @@ private struct KeyLine: View {
 
 // MARK: - Categories
 
-/// Categories: two lists, Income and Expense (the owner's choice, 2026-12-20), what money came in as and went out
-/// on. Envelopes are apart from categories and live on the Envelopes tab.
+/// Categories: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that kind's
+/// categories. Envelopes are apart from categories and live on the Envelopes tab.
 struct CategoriesScreen: View {
     let api: Api
     let books: Books
     let changes: Int
     let changed: () -> Void
-    @State private var adding: String?
-    @State private var chosen: Chosen?
-
-    private struct Chosen: Identifiable {
-        let row: CategoryRowRead
-        let tab: String
-        var id: String { row.id }
-    }
-
-    private struct Both { let income: CategoriesView; let expense: CategoriesView }
+    @State private var tab = "income"
+    @State private var adding = false
+    @State private var chosen: CategoryRowRead?
 
     var body: some View {
-        Loaded(key: "categories-\(changes)", load: {
-            let income = try await api.categories(tab: "income")
-            return Both(income: income, expense: try await api.categories(tab: "expense"))
-        }) { (v: Both) in
-            List {
-                Text("What money came in as and went out on. Which part of your budget paid is in your envelopes.")
-                    .font(.subheadline).foregroundStyle(Tokens.muted)
-                    .pageBlock()
-                kindList(v.income, tab: "income", title: "Income")
-                kindList(v.expense, tab: "expense", title: "Expense")
+        VStack(spacing: 0) {
+            Picker("Kind of category", selection: $tab) {
+                Text("Income").tag("income")
+                Text("Expense").tag("expense")
             }
-            .pageList()
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
+                List {
+                    Text("What money came in as and went out on. Which part of your budget paid is in your envelopes.")
+                        .font(.subheadline).foregroundStyle(Tokens.muted)
+                        .pageBlock()
+                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
+                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                        Button { chosen = c } label: {
+                            ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+                        }
+                        .buttonStyle(.plain)
+                        .listCardRow(i, of: v.rows.count)
+                    }
+                    Button { adding = true } label: {
+                        Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
+                    }
+                    .pageBlock()
+                }
+                .pageList()
+            }
         }
+        .background(Tokens.bg)
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Income category") { adding = "income" }
-                    Button("Expense category") { adding = "expense" }
-                } label: { Image(systemName: "plus") }
-                .accessibilityLabel("New category")
+                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
-        .sheet(item: Binding(get: { adding.map { Tab(id: $0) } }, set: { adding = $0?.id })) { t in
-            NewCategorySheet(api: api, tab: t.id, done: changed)
-        }
-        .sheet(item: $chosen) { c in CategorySheet(api: api, books: books, category: c.row, tab: c.tab, done: changed) }
-    }
-
-    private struct Tab: Identifiable { let id: String }
-
-    @ViewBuilder private func kindList(_ v: CategoriesView, tab: String, title: String) -> some View {
-        Section {
-            if v.rows.isEmpty {
-                Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock()
-            }
-            ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                Button { chosen = Chosen(row: c, tab: tab) } label: {
-                    ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
-                }
-                .buttonStyle(.plain)
-                .listCardRow(i, of: v.rows.count)
-            }
-            Button { adding = tab } label: {
-                Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
-            }
-            .pageBlock()
-        } header: { SectionHeading(text: title) }
+        .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: tab, done: changed) }
+        .sheet(item: $chosen) { c in CategorySheet(api: api, books: books, category: c, tab: tab, done: changed) }
     }
 }
 

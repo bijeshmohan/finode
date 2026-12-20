@@ -107,29 +107,29 @@ struct HomeSoon: Decodable {
 
 /// A part of Where it went (Other has no id); `part` is its share in thousandths.
 struct HomeShare: Decodable, Identifiable {
-    let categoryId: String?
+    let envelopeId: String?
     let name: String
     let icon: String
     let tint: String?
     let amount: String
     let part: Int
-    var id: String { categoryId ?? "other" }
+    var id: String { envelopeId ?? "other" }
 }
 
-/// A category worth a look: overspent (`left` below zero) or nearly out.
+/// An envelope worth a look: short (`left` below zero) or nearly out.
 struct HomeWatch: Decodable, Identifiable {
-    let categoryId: String
+    let envelopeId: String
     let name: String
     let icon: String
     let tint: String?
     let spent: String
     let of: String
     let left: String
-    var id: String { categoryId }
+    var id: String { envelopeId }
 }
 
 struct HomeInsight: Decodable {
-    let categoryId: String
+    let envelopeId: String
     let name: String
     let icon: String
     let tint: String?
