@@ -17,10 +17,10 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string, 
 }
 
 describe("the Categories page", () => {
-  it("lists Income and Expense apart, each with its note and no figures; the line after each list adds one", async () => {
+  it("a sliding switch picks Income or Expense; each list has its notes, no figures and a line after it that adds one", async () => {
     renderApp("/categories", { ...SIGNED_IN, ...INR, "/api/views/categories": [200, categories()] });
-    expect(await screen.findByRole("heading", { level: 2, name: "Income" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Expense" })).toBeInTheDocument();
+    const income = await screen.findByRole("radio", { name: "Income" });
+    expect(income).toHaveAttribute("aria-checked", "true");
     const [rent] = await screen.findAllByRole("button", { name: /Rent/ });
     if (!rent) throw new Error("no Rent");
     expect(rent).toHaveTextContent("Flat in Indiranagar, paid on the 5th");
@@ -31,11 +31,14 @@ describe("the Categories page", () => {
       "href",
       "/categories/new?root=income&back=%2Fcategories",
     );
-    expect(screen.getByRole("link", { name: "Add expense category" })).toHaveAttribute(
-      "href",
-      "/categories/new?root=expense&back=%2Fcategories",
-    );
+    expect(screen.queryByRole("link", { name: "Add expense category" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "envelopes" })).toHaveAttribute("href", "/envelopes");
+    await userEvent.click(screen.getByRole("radio", { name: "Expense" }));
+    expect(await screen.findByRole("link", { name: "Add expense category" })).toHaveAttribute(
+      "href",
+      "/categories/new?root=expense&back=%2Fcategories%3Fkind%3Dexpense",
+    );
+    expect(screen.queryByRole("link", { name: "Add income category" })).not.toBeInTheDocument();
   });
 
   it("leads each category with its icon", async () => {
@@ -117,9 +120,9 @@ describe("the Categories page", () => {
     expect(heading.closest("header")?.querySelector("[data-icon-tile] svg[data-icon]")).not.toBeNull();
   });
 
-  it("asks for both lists", async () => {
+  it("asks for the list the switch shows: Income first, Expense when the address says so", async () => {
     const asked: string[] = [];
-    renderApp("/categories", {
+    renderApp("/categories?kind=expense", {
       ...SIGNED_IN,
       "/api/views/categories": (url) => {
         asked.push(url.search);
@@ -127,7 +130,8 @@ describe("the Categories page", () => {
       },
     });
     await screen.findAllByRole("button", { name: /Rent/ });
-    expect(asked.sort()).toEqual(["?tab=expense", "?tab=income"]);
+    expect(asked).toEqual(["?tab=expense"]);
+    expect(screen.getByRole("radio", { name: "Expense" })).toHaveAttribute("aria-checked", "true");
   });
 });
 

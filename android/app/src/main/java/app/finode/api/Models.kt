@@ -131,7 +131,7 @@ data class HomeSoon(
 /** A part of Where it went (Other has no id); [part] is its share in thousandths. */
 @Serializable
 data class HomeShare(
-    @SerialName("category_id") val categoryId: String? = null,
+    @SerialName("envelope_id") val envelopeId: String? = null,
     val name: String,
     val icon: String,
     val tint: String? = null,
@@ -139,10 +139,10 @@ data class HomeShare(
     val part: Int,
 )
 
-/** A category worth a look: overspent ([left] below zero) or nearly out. */
+/** An envelope worth a look: short ([left] below zero) or nearly out. */
 @Serializable
 data class HomeWatch(
-    @SerialName("category_id") val categoryId: String,
+    @SerialName("envelope_id") val envelopeId: String,
     val name: String,
     val icon: String,
     val tint: String? = null,
@@ -153,7 +153,7 @@ data class HomeWatch(
 
 @Serializable
 data class HomeInsight(
-    @SerialName("category_id") val categoryId: String,
+    @SerialName("envelope_id") val envelopeId: String,
     val name: String,
     val icon: String,
     val tint: String? = null,

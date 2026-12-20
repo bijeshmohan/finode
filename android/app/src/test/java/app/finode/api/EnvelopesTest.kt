@@ -79,4 +79,13 @@ class EnvelopesTest {
         ).jsonObject
         assertEquals("{\"envelope_id\":\"e1\",\"amount\":\"300\"}", sent["parts"].toString().removePrefix("[").removeSuffix("]"))
     }
+
+    @Test
+    fun homesEnvelopeTilesRead() {
+        val w = json.decodeFromString(
+            HomeWatch.serializer(),
+            """{"envelope_id": "e1", "name": "Food", "icon": "utensils", "tint": null, "spent": "900.00", "of": "1000.00", "left": "100.00"}""",
+        )
+        assertEquals("e1", w.envelopeId)
+    }
 }

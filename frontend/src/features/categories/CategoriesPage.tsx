@@ -1,9 +1,11 @@
-// The Categories page: two lists, Income and Expense (the owner's choice, 2026-12-20), each category by name with its
-// note as the row's second line. Envelopes are apart from categories and live on the Envelopes page. No month and no
+// The Categories page: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that
+// kind's categories by name with each one's note as the row's second line. Envelopes are apart from categories and live on the Envelopes page. No month and no
 // figures. A row opens its sheet (Edit, Delete; https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B); the line
 // after each list adds one.
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+
+import { Chips } from "../../components/Chips";
 
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Icon } from "../../components/Icon";
@@ -42,17 +44,20 @@ function Rows({ view, onOpen }: { view: CategoriesView; onOpen: (row: Row) => vo
 
 type Kind = "income" | "expense";
 
-/** One kind's list: its heading, its rows in one card, and the line after them that adds one. */
+const KINDS = [
+  { value: "income", label: "Income" },
+  { value: "expense", label: "Expense" },
+] as const;
+
+/** One kind's list: its rows in one card, and the line after them that adds one. */
 function KindList({ kind, onOpen }: { kind: Kind; onOpen: (row: Row, kind: Kind) => void }) {
   const view = useCategories(kind);
   const page = view.data;
   const title = kind === "income" ? "Income" : "Expense";
-  const add = `/categories/new?root=${kind}&back=${encodeURIComponent("/categories")}`;
+  const back = kind === "income" ? "/categories" : "/categories?kind=expense";
+  const add = `/categories/new?root=${kind}&back=${encodeURIComponent(back)}`;
   return (
-    <section aria-labelledby={`categories-${kind}`}>
-      <div className={look.sectionHead}>
-        <h2 id={`categories-${kind}`}>{title}</h2>
-      </div>
+    <section aria-label={title}>
       {view.isError && <LoadError error={view.error} onRetry={() => void view.refetch()} />}
       {!page && !view.isError && <Skeleton hero={false} />}
       {page &&
@@ -84,6 +89,9 @@ function KindList({ kind, onOpen }: { kind: Kind; onOpen: (row: Row, kind: Kind)
 
 export function CategoriesPage() {
   const [open, setOpen] = useState<{ row: Row; kind: Kind } | null>(null);
+  // The switch's place is kept in the address (?kind=expense), so Back and a reload land on the same list.
+  const [params, setParams] = useSearchParams();
+  const kind: Kind = params.get("kind") === "expense" ? "expense" : "income";
   const show = (row: Row, kind: Kind) => {
     setOpen({ row, kind });
   };
@@ -92,12 +100,19 @@ export function CategoriesPage() {
       <InBar>
         <h1>Categories</h1>
       </InBar>
+      <Chips
+        label="Kind of category"
+        options={KINDS}
+        value={kind}
+        onChange={(next) => {
+          setParams(next === "income" ? {} : { kind: next }, { replace: true });
+        }}
+      />
       <p className={look.muted}>
         What money came in as and went out on. Which part of your budget paid is in your{" "}
         <Link to="/envelopes">envelopes</Link>.
       </p>
-      <KindList kind="income" onOpen={show} />
-      <KindList kind="expense" onOpen={show} />
+      <KindList key={kind} kind={kind} onOpen={show} />
       {open && (
         <CategorySheet
           row={open.row}

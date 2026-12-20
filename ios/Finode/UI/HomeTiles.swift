@@ -49,7 +49,7 @@ struct HomeTiles: View {
             .cardRow(first: false, last: (view.watch ?? []).isEmpty && view.insight == nil)
             ForEach(view.watch ?? []) { w in
                 let over = sign(of: w.left) == .outgoing
-                Button { open(.category(w.categoryId)) } label: {
+                Button { open(.envelope(w.envelopeId)) } label: {
                     ListRow(icon: w.icon, title: w.name, line: "\(money(w.spent)) of \(money(w.of))",
                             figure: "\(money(w.left)) \(over ? "over" : "left")",
                             figureColor: over ? Tokens.negative : Tokens.text, tint: w.tint)

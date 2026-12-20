@@ -72,4 +72,12 @@ final class EnvelopesTests: XCTestCase {
         let out = try XCTUnwrap(JSONSerialization.jsonObject(with: envelopes) as? [String: [[String: String]]])
         XCTAssertEqual(out["parts"]?.first?["envelope_id"], "e1")
     }
+
+    func testHomesEnvelopeTilesRead() throws {
+        let json = #"""
+        {"envelope_id": "e1", "name": "Food", "icon": "utensils", "tint": null, "spent": "900.00", "of": "1000.00",
+         "left": "100.00"}
+        """#
+        XCTAssertEqual(try Api.decoder.decode(HomeWatch.self, from: Data(json.utf8)).id, "e1")
+    }
 }

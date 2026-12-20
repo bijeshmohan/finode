@@ -32,7 +32,7 @@ def test_the_tab_bar_has_categories_and_no_transactions(signed_in_page: Page, bo
 
 
 def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet(signed_in_page: Page, api: Api, books):
-    """Two lists, Income and Expense (the owner's choice, 2026-12-20); no month, no figures, the note as the second
+    """A sliding switch picks Income or Expense (the owner's choice, 2026-12-20); no month, no figures, the note as the second
     line; a row opens its sheet with Edit and Delete (option B of https://claude.ai/artifact/SKHj94hshuGeEv12xioze7,
     the owner's choice, 2026-11-30)."""
     page = signed_in_page
@@ -40,14 +40,16 @@ def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet
     api.patch(f"/categories/{books['salary']['id']}", details="From the office, on the 1st")
     page.goto("/categories")
     income = page.get_by_role("region", name="Income")
-    expense = page.get_by_role("region", name="Expense")
     expect(row(income, "Salary")).to_contain_text("From the office, on the 1st")
-    expect(row(income, "Rent")).to_have_count(0)
-    expect(row(expense, "Rent")).to_have_count(1)
+    expect(row(page, "Rent")).to_have_count(0)
     expect(page.locator("main").get_by_role("link", name="envelopes")).to_have_attribute("href", "/envelopes")
-    for part in (income, expense):
-        names = part.locator("[data-icon-tile] + span > span:first-child").all_text_contents()
-        assert names == sorted(names, key=str.lower), names
+    names = income.locator("[data-icon-tile] + span > span:first-child").all_text_contents()
+    assert names == sorted(names, key=str.lower), names
+    page.get_by_role("radio", name="Expense").click()
+    page.wait_for_url(re.compile(r"kind=expense"))
+    expect(row(page.get_by_role("region", name="Expense"), "Rent")).to_have_count(1)
+    expect(row(page, "Salary")).to_have_count(0)
+    page.get_by_role("radio", name="Income").click()
     expect(page.locator("main")).not_to_contain_text("₹")
     expect(page.get_by_role("button", name=re.compile("choose a month"))).to_have_count(0)
     row(page, "Salary").click()
@@ -105,7 +107,7 @@ def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, api:
     api.post("/envelopes/moves", to_envelope_id=books["groceries_envelope"]["id"], amount="100")
     for path, name in (
         ("/accounts", "Add account"),
-        ("/categories", "Add expense category"),
+        ("/categories?kind=expense", "Add expense category"),
         ("/envelopes", "Add envelope"),
     ):
         page.goto(path)
