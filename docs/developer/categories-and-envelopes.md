@@ -168,7 +168,7 @@ back.
    shows **Categories** and **Envelopes**, each with its rows, what is left ("No category yet", "Not in an envelope")
    and **Split** (a sheet with a row per category or envelope and the live remainder: "All ₹1,000 is in envelopes");
    Envelopes shows "N entries to sort" under Unallocated, opening **To sort** (badges "Envelope · ₹300",
-   "Category · ₹400"); the Categories page shows two lists, **Income** and **Expense** (the owner's rule,
+   "Category · ₹400"); the Categories page shows **Income** or **Expense** behind a sliding switch (the owner's rule,
    2026-12-20); envelopes are added and edited only through `/api/envelopes/`; the Add page asks no category on a
    crossing; the old Categorise sheet is gone. The phones read `envelope_id` on the envelope views. iOS and Android
    are checked by their CI builds only.
