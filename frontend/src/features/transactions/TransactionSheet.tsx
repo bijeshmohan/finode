@@ -1,7 +1,7 @@
 // One transaction's details, in the sheet over a list: what it was, from and to, the note and
-// tags, then everything else behind one "More" row so Edit stays clear of a thumb opening it. Delete asks first and is
-// for good.
-import { useEffect } from "react";
+// tags, its two parts (categories and envelopes, each split from here: features/sort), then everything else behind one
+// "More" row so Edit stays clear of a thumb opening it. Delete asks first and is for good.
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { messageOf } from "../../api/messages";
@@ -11,6 +11,7 @@ import { Icon } from "../../components/Icon";
 import { Sheet } from "../../components/Sheet";
 import { friendlyDate, shortDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
+import { Parts, type Splitting, SplitPanel } from "../sort/Parts";
 import { type Details, type Row, useDeleteTransaction, useTransactionDetails } from "./queries";
 import styles from "./TransactionSheet.module.css";
 
@@ -102,6 +103,7 @@ function Content({
   const grouping = useGrouping();
   const remove = useDeleteTransaction();
   const location = useLocation();
+  const [splitting, setSplitting] = useState<Splitting | null>(null);
   const { row } = d;
   const when = friendlyDate(row.date, today);
   const related = d.related_to ? [d.related_to] : d.related;
@@ -113,6 +115,20 @@ function Content({
   under.delete("open");
   const underSearch = under.toString();
   const back = location.pathname + (underSearch ? `?${underSearch}` : "");
+
+  if (splitting) {
+    return (
+      <SplitPanel
+        what={splitting}
+        transactionId={row.id}
+        categories={d.categories}
+        envelopes={d.envelopes}
+        onDone={() => {
+          setSplitting(null);
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -161,6 +177,8 @@ function Content({
           </div>
         )}
       </dl>
+
+      <Parts categories={d.categories} envelopes={d.envelopes} onSplit={setSplitting} />
 
       {hasMore && (
         <details className={styles.extra}>

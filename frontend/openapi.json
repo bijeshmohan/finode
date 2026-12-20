@@ -2066,6 +2066,76 @@
         "title": "CategoryMergeResult",
         "type": "object"
       },
+      "CategoryPart": {
+        "description": "Part of an entry's expense or income on one category (2026-12-20).",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "amount"
+        ],
+        "title": "CategoryPart",
+        "type": "object"
+      },
+      "CategoryPartRead": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tint"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "icon",
+          "amount"
+        ],
+        "title": "CategoryPartRead",
+        "type": "object"
+      },
       "CategoryRead": {
         "properties": {
           "closed_on": {
@@ -2195,6 +2265,90 @@
           "built_in"
         ],
         "title": "CategoryRowRead",
+        "type": "object"
+      },
+      "CategorySplitRead": {
+        "description": "How an entry's expense or income is split across categories, and what has none yet.",
+        "properties": {
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "income",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryPartRead"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "split": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Split",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "kind",
+          "total",
+          "split",
+          "left",
+          "parts",
+          "editable"
+        ],
+        "title": "CategorySplitRead",
+        "type": "object"
+      },
+      "CategorySplitWrite": {
+        "description": "An entry's whole category split: what is not in a part stays on the root, waiting ([] puts it all back).",
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "CategorySplitWrite",
         "type": "object"
       },
       "CategoryUpdate": {
@@ -4418,6 +4572,11 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "To File Total",
             "type": "string"
+          },
+          "to_sort": {
+            "default": 0,
+            "title": "To Sort",
+            "type": "integer"
           },
           "unallocated": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -9698,6 +9857,74 @@
         "title": "ToFileView",
         "type": "object"
       },
+      "ToSortEntryRead": {
+        "description": "An entry that waits to be sorted: its row, what of its money that left the budget is in no envelope, and what\nof its expense or income has no category (`kind` says which).",
+        "properties": {
+          "category_left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Category Left",
+            "type": "string"
+          },
+          "envelope_left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Envelope Left",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "income",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "row": {
+            "$ref": "#/components/schemas/RowRead"
+          }
+        },
+        "required": [
+          "row",
+          "envelope_left",
+          "category_left",
+          "kind"
+        ],
+        "title": "ToSortEntryRead",
+        "type": "object"
+      },
+      "ToSortView": {
+        "description": "The To sort list (2026-12-20): entries not all in envelopes or not all categorised, newest first (up to 50).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ToSortEntryRead"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "envelope_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Envelope Total",
+            "type": "string"
+          },
+          "uncategorised": {
+            "title": "Uncategorised",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "envelope_total",
+          "uncategorised",
+          "entries"
+        ],
+        "title": "ToSortView",
+        "type": "object"
+      },
       "TodoBill": {
         "properties": {
           "account_id": {
@@ -10012,6 +10239,9 @@
             ],
             "title": "Added By"
           },
+          "categories": {
+            "$ref": "#/components/schemas/CategorySplitRead"
+          },
           "changed_by": {
             "anyOf": [
               {
@@ -10033,6 +10263,9 @@
               }
             ],
             "title": "Comment"
+          },
+          "envelopes": {
+            "$ref": "#/components/schemas/EnvelopeSplitRead"
           },
           "external_id": {
             "anyOf": [
@@ -10155,7 +10388,9 @@
           "source_url",
           "external_id",
           "added_by",
-          "changed_by"
+          "changed_by",
+          "categories",
+          "envelopes"
         ],
         "title": "TransactionDetails",
         "type": "object"
@@ -17451,6 +17686,112 @@
         ]
       }
     },
+    "/api/transactions/{transaction_id}/categories": {
+      "get": {
+        "description": "How an entry's expense or income is split across categories, and what still waits on the root.",
+        "operationId": "entry_categories_api_transactions__transaction_id__categories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategorySplitRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Entry Categories",
+        "tags": [
+          "transactions"
+        ]
+      },
+      "put": {
+        "description": "Split an entry's expense or income across categories of its kind, each with an amount, together at most the\nwhole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are\nuntouched. 404: no such entry or category of yours; 400: a transfer, a person's entry, the wrong kind, too much.",
+        "operationId": "set_entry_categories_api_transactions__transaction_id__categories_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorySplitWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategorySplitRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Entry Categories",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
     "/api/transactions/{transaction_id}/categorise": {
       "post": {
         "description": "File an entry that was saved without a category: its lines waiting on Uncategorised (of the category's kind)\ntake the category. Answers what still waits. 404: no such entry or category of yours; 400: nothing of that kind\nwaits on it, the category is closed or built in, or the entry is a person's bill or loan.",
@@ -19025,6 +19366,33 @@
         ]
       }
     },
+    "/api/views/to-sort": {
+      "get": {
+        "description": "The entries to sort, newest first (up to 50): each with what is in no envelope and what has no category. Each\nopens its own page, where both parts are split.",
+        "operationId": "to_sort_view_api_views_to_sort_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToSortView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "To Sort View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
     "/api/views/todo": {
       "get": {
         "description": "The to-do bell's sheet: what needs a decision now (as `/todo/`, a card bill named by the card), and the spending\ncategories a payment with no category can be given (`path` as \"Food \u203a Dining\").",
@@ -19213,7 +19581,7 @@
     },
     "/api/views/transactions/{transaction_id}": {
       "get": {
-        "description": "One entry as its details sheet shows it.",
+        "description": "One entry as its details sheet shows it, with its two parts (2026-12-20): how its expense or income is split\nacross categories, and how the money that crossed the budget's edge is split across envelopes.",
         "operationId": "transaction_view_api_views_transactions__transaction_id__get",
         "parameters": [
           {

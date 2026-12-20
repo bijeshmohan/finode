@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { groups, ids } from "./fixtures";
-import { canSwap, noCategory, KINDS, keepsChoice, offered, rowCategoryShown, screenOrder } from "./kinds";
+import { canSwap, KINDS, keepsChoice, offered, screenOrder } from "./kinds";
 import { linesBody } from "./Lines";
 import { blankRow } from "./rows";
 
@@ -43,20 +43,6 @@ describe("what each kind offers", () => {
   });
 });
 
-describe("money across the budget's edge", () => {
-  it("a row on a Reserve or a Loan says what for when the other side is Cash or Credit", () => {
-    expect(rowCategoryShown(ids.fund, ids.bank, groups)).toBe(true);
-    expect(rowCategoryShown(ids.home, ids.card, groups)).toBe(true);
-  });
-
-  it("not on a budget account, nor between two accounts outside the budget, nor with nothing chosen", () => {
-    expect(rowCategoryShown(ids.bank, ids.fund, groups)).toBe(false);
-    expect(rowCategoryShown(ids.fund, ids.home, groups)).toBe(false);
-    expect(rowCategoryShown(ids.fund, null, groups)).toBe(false);
-    expect(rowCategoryShown(ids.fund, ids.ada, groups)).toBe(false);
-  });
-});
-
 describe("money that stays outside the budget", () => {
   const rows = (choice: string | null) => [{ ...blankRow(), choice }];
   const state = (kind: "expense" | "income", account: string, category: string | null = null) => ({
@@ -67,14 +53,12 @@ describe("money that stays outside the budget", () => {
     debit: kind === "expense" ? rows(category) : rows(account),
   });
 
-  it("an expense paid from a Loan, or income paid into a Reserve, takes no category", () => {
-    expect(noCategory("expense", [ids.home], groups)).toBe(true);
-    expect(noCategory("income", [ids.fund], groups)).toBe(true);
-    expect(linesBody(state("expense", ids.home), groups, 2).rows).toEqual([
+  it("an expense paid from a Loan, or income paid into a Reserve, may wait for a category like any other", () => {
+    expect(linesBody(state("expense", ids.home), 2).rows).toEqual([
       { choice: ids.home, side: "credit", amount: "750.00", category_id: null, posted_on: null },
       { choice: null, side: "debit", amount: "750.00", category_id: null, posted_on: null },
     ]);
-    expect(linesBody(state("income", ids.fund), groups, 2).rows?.[0]).toEqual({
+    expect(linesBody(state("income", ids.fund), 2).rows?.[0]).toEqual({
       choice: null,
       side: "credit",
       amount: "750.00",
@@ -83,24 +67,18 @@ describe("money that stays outside the budget", () => {
     });
   });
 
-  it("a category chosen before the account is not sent", () => {
-    expect(linesBody(state("expense", ids.home, ids.emi), groups, 2).rows?.[1]?.choice).toBeNull();
+  it("a category is kept: loan interest may go to Interest (2026-12-19)", () => {
+    expect(linesBody(state("expense", ids.home, ids.emi), 2).rows?.[1]?.choice).toBe(ids.emi);
   });
 
   it("spending from the budget can leave its category for later: it is sent blank, to wait as Uncategorised", () => {
-    expect(noCategory("expense", [ids.bank], groups)).toBe(false);
-    expect(noCategory("expense", [ids.home, ids.bank], groups)).toBe(false);
-    expect(noCategory("expense", [null], groups)).toBe(false);
-    expect(noCategory("transfer", [ids.home], groups)).toBe(false);
-    expect(linesBody(state("expense", ids.bank), groups, 2).rows?.[1]).toEqual({
+    expect(linesBody(state("expense", ids.bank), 2).rows?.[1]).toEqual({
       choice: null,
       side: "debit",
       amount: "750.00",
       category_id: null,
       posted_on: null,
     });
-    expect(linesBody(state("expense", null as unknown as string), groups, 2).problem).toBe(
-      "every posting needs an account!",
-    );
+    expect(linesBody(state("expense", null as unknown as string), 2).problem).toBe("every posting needs an account!");
   });
 });

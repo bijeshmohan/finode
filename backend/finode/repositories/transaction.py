@@ -817,6 +817,18 @@ class TransactionRepository:
         self.db.flush()
         return transaction
 
+    def replace_lines(self, transaction_id: UUID, postings: Iterable[PostingCreate], origin: str | None) -> None:
+        """Make an entry's lines the given ones (splitting it across categories); the entry records who did it. The
+        caller keeps debits equal to credits. Nothing is committed."""
+        transaction = self.read(transaction_id)
+        if transaction is None:
+            raise LookupError("transaction not found")
+        self._replace_postings(transaction, postings)
+        transaction.updated_via = origin
+        self.db.add(transaction)
+        self.db.flush()
+        self.db.expire_all()
+
     def _replace_postings(self, transaction: Transaction, postings: Iterable[PostingCreate]) -> None:
         """Make the transaction's postings the given ones, keeping a posting's id when it lives on.
 

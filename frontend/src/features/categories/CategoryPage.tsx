@@ -20,7 +20,6 @@ import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthName } from "../../lib/dates";
 import { safeNext } from "../../lib/safeNext";
-import { CategoryBudget } from "../budget/CategoryBudget";
 import { RegisterList } from "../transactions/RegisterList";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
@@ -48,7 +47,6 @@ function CategoryMenu({
   const change = useCategoryChange();
   const toast = useToast();
   const navigate = useNavigate();
-  const earning = view.kind === "income";
   return (
     <Menu open={open} onToggle={onToggle}>
       <Link to={`/categories/${view.id}/edit?back=${encodeURIComponent(`/categories/${view.id}?month=${view.month}`)}`}>
@@ -68,7 +66,7 @@ function CategoryMenu({
                 { action: "reopen", id: view.id },
                 {
                   onSuccess: () => {
-                    toast(earning ? "Category restored" : "Envelope restored");
+                    toast("Category restored");
                     onToggle(false);
                   },
                   onError: (e) => {
@@ -78,7 +76,7 @@ function CategoryMenu({
               );
             }}
           >
-            {earning ? "Restore category" : "Restore envelope"}
+            Restore category
           </button>
         </>
       ) : (
@@ -96,8 +94,8 @@ function CategoryMenu({
                 { action: "delete", id: view.id },
                 {
                   onSuccess: () => {
-                    toast(earning ? "Category deleted" : "Envelope deleted");
-                    void navigate(earning ? "/categories" : "/envelopes");
+                    toast("Category deleted");
+                    void navigate("/categories");
                   },
                   onError: (e) => {
                     onToggle(false);
@@ -108,7 +106,7 @@ function CategoryMenu({
             }}
           >
             <Icon name="trash" />
-            {earning ? "Delete category" : "Delete envelope"}
+            Delete category
           </button>
         )
       )}
@@ -140,11 +138,7 @@ export function CategoryPage() {
     );
   const earning = view.kind === "income";
   const leave = back ? safeNext(back) : "/categories";
-  const leaveName = leave.startsWith("/envelopes/")
-    ? view.name
-    : leave.startsWith("/envelopes")
-      ? "Envelopes"
-      : "Categories";
+  const leaveName = leave.startsWith("/categories") ? "Categories" : "Back";
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);
   };
@@ -163,8 +157,8 @@ export function CategoryPage() {
       <div className={look.pillRow}>
         <MonthPill
           month={view.month}
-          // A budget is planned ahead, as on Budgets; what came in is never ahead.
-          {...(earning ? { max: today.slice(0, 7) } : {})}
+          // What was spent or earned is never ahead.
+          max={today.slice(0, 7)}
           onChange={(m) => {
             setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
           }}
@@ -189,7 +183,7 @@ export function CategoryPage() {
                 />
               )}
             </div>
-            <p className={look.sub}>{earning ? "Income" : "Envelope"}</p>
+            <p className={look.sub}>{earning ? "Income category" : "Expense category"}</p>
           </div>
         </div>
         {view.closed_on && (
@@ -197,18 +191,14 @@ export function CategoryPage() {
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.
           </p>
         )}
-        {view.budget ? (
-          <CategoryBudget categoryId={view.id} month={view.month} budget={view.budget} />
-        ) : (
-          <div className={look.heroCard}>
-            <span className={look.muted}>
-              {earning ? "Earned" : "Spent"} in {monthName(view.month)}
-            </span>
-            <p className={look.heroBalance}>
-              <Figure value={view.total} />
-            </p>
-          </div>
-        )}
+        <div className={look.heroCard}>
+          <span className={look.muted}>
+            {earning ? "Earned" : "Spent"} in {monthName(view.month)}
+          </span>
+          <p className={look.heroBalance}>
+            <Figure value={view.total} />
+          </p>
+        </div>
         {error && (
           <p className={look.error} role="alert">
             {error}

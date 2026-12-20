@@ -85,6 +85,7 @@ LISTS = {
     ("GET", "/api/views/todo"),
     ("GET", "/api/views/to-categorise"),
     ("GET", "/api/views/to-file"),
+    ("GET", "/api/views/to-sort"),
     ("GET", "/api/views/coming-up"),
     ("GET", "/api/views/recurring"),
     ("GET", "/api/views/people"),
@@ -339,6 +340,7 @@ def body_for(world: World, method: str, path: str) -> dict:
         ("PATCH", "/api/contacts/{contact_id}"): {"json": {"name": "hacked"}},
         ("PATCH", "/api/envelopes/{envelope_id}"): {"json": {"name": "hacked"}},
         ("PUT", "/api/envelopes/entries/{transaction_id}"): {"json": {"parts": []}},
+        ("PUT", "/api/transactions/{transaction_id}/categories"): {"json": {"parts": []}},
         ("POST", "/api/assistants/tokens/{token_id}/access"): {"json": {"scope": "read"}},
         ("POST", "/api/assistants/apps/{grant_id}/access"): {"json": {"scope": "read"}},
     }

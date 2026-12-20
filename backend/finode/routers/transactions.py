@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Categorise, Contacts, Transactions
 from ..limits import LimitReached
+from ..schemas.category import CategorySplitRead, CategorySplitWrite
 from ..schemas.transaction import (
     BatchResult,
     CategoriseRequest,
@@ -184,6 +185,29 @@ def categorise_transaction(transaction_id: UUID, data: CategoriseRequest, catego
         raise HTTPException(status_code=404 if "not found" in message else 400, detail=message) from None
     left = categorise.summary()
     return WaitingSummaryRead(count=left.count, spent=left.spent, earned=left.earned)
+
+
+@router.get("/{transaction_id}/categories", response_model=CategorySplitRead)
+def entry_categories(transaction_id: UUID, categorise: Categorise):
+    """How an entry's expense or income is split across categories, and what still waits on the root."""
+    try:
+        return categorise.split(transaction_id)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from None
+
+
+@router.put("/{transaction_id}/categories", response_model=CategorySplitRead)
+def set_entry_categories(transaction_id: UUID, data: CategorySplitWrite, categorise: Categorise):
+    """Split an entry's expense or income across categories of its kind, each with an amount, together at most the
+    whole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are
+    untouched. 404: no such entry or category of yours; 400: a transfer, a person's entry, the wrong kind, too much."""
+    try:
+        return categorise.set_split(transaction_id, data.parts)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from None
+    except ValueError as e:
+        message = str(e)
+        raise HTTPException(status_code=404 if "not found" in message else 400, detail=message) from None
 
 
 @router.get("/{transaction_id}/related", response_model=list[TransactionRead])

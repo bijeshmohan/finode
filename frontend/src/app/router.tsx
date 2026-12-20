@@ -10,6 +10,7 @@ import { AccountForm } from "../features/accounts/AccountForm";
 import { AccountPage } from "../features/accounts/AccountPage";
 import { AccountsPage } from "../features/accounts/AccountsPage";
 import { EnvelopeForm } from "../features/envelopes/EnvelopeForm";
+import { ToSortPage } from "../features/sort/ToSort";
 import { EnvelopePage } from "../features/envelopes/EnvelopePage";
 import { EnvelopesPage } from "../features/envelopes/EnvelopesPage";
 import { ComingUpPage } from "../features/budget/ComingUpPage";
@@ -95,6 +96,7 @@ export const routes: RouteObject[] = [
               { path: "/accounts/:accountId/edit", element: <AccountForm />, handle: { title: "Edit account" } },
               { path: "/envelopes", element: <EnvelopesPage />, handle: { title: "Envelopes" } },
               { path: "/envelopes/new", element: <EnvelopeForm />, handle: { title: "Add envelope" } },
+              { path: "/envelopes/to-sort", element: <ToSortPage />, handle: { title: "To sort" } },
               { path: "/envelopes/:envelopeId", element: <EnvelopePage />, handle: { title: "Envelope" } },
               { path: "/envelopes/:envelopeId/edit", element: <EnvelopeForm />, handle: { title: "Edit envelope" } },
               // The monthly Budgets page and its Move money went with classic envelopes (2026-12-19): old links land on

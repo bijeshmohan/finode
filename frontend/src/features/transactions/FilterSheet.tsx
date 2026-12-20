@@ -21,7 +21,7 @@ interface Choice {
 
 const ROWS: { key: FilterKey; label: string }[] = [
   { key: "account", label: "Account" },
-  { key: "category", label: "Envelope or category" },
+  { key: "category", label: "Category" },
   { key: "merchant", label: "Merchant" },
   { key: "tag", label: "Tag" },
 ];

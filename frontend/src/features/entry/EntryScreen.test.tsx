@@ -83,15 +83,13 @@ describe("the Add screen", () => {
     expect(screen.queryByRole("button", { name: /^Category/ })).not.toBeInTheDocument();
   });
 
-  it("money into a Reserve says what it was for, and the category goes on that row", async () => {
+  it("money into a Reserve is a plain transfer: no row asks what it was for (2026-12-19)", async () => {
     const { fetch } = await screenWith();
     await pickKind("Transfer");
     await userEvent.type(screen.getByLabelText("Amount"), "500");
     await choose("From", "Bank");
     await choose("To", "Index fund");
-    await userEvent.click(screen.getByRole("button", { name: /^What for/ }));
-    expect(screen.queryByRole("heading", { name: "Income" })).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
+    expect(screen.queryByRole("button", { name: /^What for/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
@@ -99,22 +97,12 @@ describe("the Add screen", () => {
     expect(await bodySent(fetch)).toMatchObject({
       rows: [
         { choice: ids.bank, side: "credit", category_id: null },
-        { choice: ids.fund, side: "debit", category_id: ids.emi },
+        { choice: ids.fund, side: "debit", category_id: null },
       ],
     });
   });
 
-  it("money out of a Loan into the bank asks where it came from, from the earning categories", async () => {
-    await screenWith();
-    await pickKind("Transfer");
-    await choose("From", "Home loan");
-    await choose("To", "Bank");
-    await userEvent.click(screen.getByRole("button", { name: /^Where from/ }));
-    expect(await screen.findByRole("heading", { name: "Income" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Expenses" })).not.toBeInTheDocument();
-  });
-
-  it("lending to a person can stay outside the budget, saying what it was for", async () => {
+  it("lending to a person can stay outside the budget, a transfer with no category", async () => {
     const { fetch } = await screenWith();
     await pickKind("Transfer");
     await userEvent.type(screen.getByLabelText("Amount"), "50000");
@@ -123,8 +111,7 @@ describe("the Add screen", () => {
     expect(screen.queryByRole("button", { name: /^What for/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Outside the budget" }));
     expect(screen.getByTestId("outside-note")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^What for/ }));
-    await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
+    expect(screen.queryByRole("button", { name: /^What for/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
@@ -133,7 +120,7 @@ describe("the Add screen", () => {
       outside: true,
       rows: [
         { choice: ids.bank, side: "credit", category_id: null },
-        { choice: ids.ada, side: "debit", category_id: ids.emi },
+        { choice: ids.ada, side: "debit", category_id: null },
       ],
     });
   });

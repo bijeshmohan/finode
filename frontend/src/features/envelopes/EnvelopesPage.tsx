@@ -16,7 +16,7 @@ import { InBar } from "../../components/TopBar";
 import form from "../../components/Forms.module.css";
 import { shortDate } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
-import { CategoriseCard } from "../budget/Categorise";
+import { ToSortCard } from "../sort/ToSort";
 import styles from "./Envelopes.module.css";
 import { FillSheet } from "./FillSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
@@ -119,7 +119,7 @@ function Page({ view }: { view: EnvelopesView }) {
           </button>
         )}
       </div>
-      <CategoriseCard waiting={view.to_categorise} />
+      <ToSortCard count={view.to_sort} total={view.to_file_total} />
       {!view.has_budget_accounts && (
         <div className={look.empty}>
           <p>No Cash or Credit account yet: envelopes hold the money in them.</p>

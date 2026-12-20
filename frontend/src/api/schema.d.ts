@@ -1969,6 +1969,32 @@ export interface paths {
         patch: operations["update_transaction_api_transactions__transaction_id__patch"];
         trace?: never;
     };
+    "/api/transactions/{transaction_id}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entry Categories
+         * @description How an entry's expense or income is split across categories, and what still waits on the root.
+         */
+        get: operations["entry_categories_api_transactions__transaction_id__categories_get"];
+        /**
+         * Set Entry Categories
+         * @description Split an entry's expense or income across categories of its kind, each with an amount, together at most the
+         *     whole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are
+         *     untouched. 404: no such entry or category of yours; 400: a transfer, a person's entry, the wrong kind, too much.
+         */
+        put: operations["set_entry_categories_api_transactions__transaction_id__categories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/{transaction_id}/categorise": {
         parameters: {
             query?: never;
@@ -2536,6 +2562,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/views/to-sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To Sort View
+         * @description The entries to sort, newest first (up to 50): each with what is in no envelope and what has no category. Each
+         *     opens its own page, where both parts are split.
+         */
+        get: operations["to_sort_view_api_views_to_sort_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/views/todo": {
         parameters: {
             query?: never;
@@ -2608,7 +2655,8 @@ export interface paths {
         };
         /**
          * Transaction View
-         * @description One entry as its details sheet shows it.
+         * @description One entry as its details sheet shows it, with its two parts (2026-12-20): how its expense or income is split
+         *     across categories, and how the money that crossed the budget's edge is split across envelopes.
          */
         get: operations["transaction_view_api_views_transactions__transaction_id__get"];
         put?: never;
@@ -3374,6 +3422,35 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * CategoryPart
+         * @description Part of an entry's expense or income on one category (2026-12-20).
+         */
+        CategoryPart: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+        };
+        /** CategoryPartRead */
+        CategoryPartRead: {
+            /** Amount */
+            amount: string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Icon */
+            icon: string;
+            /** Name */
+            name: string;
+            /** Tint */
+            tint?: string | null;
+        };
         /** CategoryRead */
         CategoryRead: {
             /** Closed On */
@@ -3420,6 +3497,42 @@ export interface components {
             name: string;
             /** Tint */
             tint?: string | null;
+        };
+        /**
+         * CategorySplitRead
+         * @description How an entry's expense or income is split across categories, and what has none yet.
+         */
+        CategorySplitRead: {
+            /** Editable */
+            editable: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "none";
+            /** Left */
+            left: string;
+            /** Parts */
+            parts: components["schemas"]["CategoryPartRead"][];
+            /** Reason */
+            reason?: string | null;
+            /** Split */
+            split: string;
+            /** Total */
+            total: string;
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
+        };
+        /**
+         * CategorySplitWrite
+         * @description An entry's whole category split: what is not in a part stays on the root, waiting ([] puts it all back).
+         */
+        CategorySplitWrite: {
+            /** Parts */
+            parts: components["schemas"]["CategoryPart"][];
         };
         /** CategoryUpdate */
         CategoryUpdate: {
@@ -4190,6 +4303,11 @@ export interface components {
              * @default 0
              */
             to_file_total: string;
+            /**
+             * To Sort
+             * @default 0
+             */
+            to_sort: number;
             /** Unallocated */
             unallocated: string;
         };
@@ -6241,6 +6359,37 @@ export interface components {
             /** Total */
             total: string;
         };
+        /**
+         * ToSortEntryRead
+         * @description An entry that waits to be sorted: its row, what of its money that left the budget is in no envelope, and what
+         *     of its expense or income has no category (`kind` says which).
+         */
+        ToSortEntryRead: {
+            /** Category Left */
+            category_left: string;
+            /** Envelope Left */
+            envelope_left: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "none";
+            row: components["schemas"]["RowRead"];
+        };
+        /**
+         * ToSortView
+         * @description The To sort list (2026-12-20): entries not all in envelopes or not all categorised, newest first (up to 50).
+         */
+        ToSortView: {
+            /** Count */
+            count: number;
+            /** Entries */
+            entries: components["schemas"]["ToSortEntryRead"][];
+            /** Envelope Total */
+            envelope_total: string;
+            /** Uncategorised */
+            uncategorised: number;
+        };
         /** TodoBill */
         TodoBill: {
             /**
@@ -6365,10 +6514,12 @@ export interface components {
         TransactionDetails: {
             /** Added By */
             added_by: string | null;
+            categories: components["schemas"]["CategorySplitRead"];
             /** Changed By */
             changed_by: string | null;
             /** Comment */
             comment: string | null;
+            envelopes: components["schemas"]["EnvelopeSplitRead"];
             /** External Id */
             external_id: string | null;
             /** From Label */
@@ -10405,6 +10556,72 @@ export interface operations {
             };
         };
     };
+    entry_categories_api_transactions__transaction_id__categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorySplitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_entry_categories_api_transactions__transaction_id__categories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategorySplitWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorySplitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     categorise_transaction_api_transactions__transaction_id__categorise_post: {
         parameters: {
             query?: never;
@@ -11245,6 +11462,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ToFileView"];
+                };
+            };
+        };
+    };
+    to_sort_view_api_views_to_sort_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToSortView"];
                 };
             };
         };

@@ -371,3 +371,11 @@ def test_the_tag_row_s_suggestions(client, books):
     """The Add page's tag row reads its chips from the API (the payee's usual tags first)."""
     found = client.get("/api/tags/suggestions", params={"payee": "Nobody"})
     assert found.status_code == 200 and isinstance(found.json(), list)
+
+
+def test_split_an_entry_across_categories(client, books):
+    paid = entry(client, books, "40")
+    read = client.get(f"/api/transactions/{paid['id']}/categories")
+    assert read.status_code == 200, read.text
+    assert client.put(f"/api/transactions/{paid['id']}/categories", json={"parts": []}).status_code in (200, 400)
+    assert client.get("/api/views/to-sort").status_code == 200

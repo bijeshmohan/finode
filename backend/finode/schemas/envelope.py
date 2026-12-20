@@ -60,6 +60,8 @@ class EnvelopesRead(BaseModel):
     # how much of it waits.
     to_file: int = 0
     to_file_total: Decimal = Money
+    # Those entries' ids (the To sort count joins them with the uncategorised ones).
+    to_file_ids: list[UUID] = Field(default_factory=list, exclude=True)
 
 
 class EnvelopeLine(BaseModel):
