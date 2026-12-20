@@ -54,6 +54,8 @@ import app.finode.api.AccountFormView
 import app.finode.api.Api
 import app.finode.api.CategoryUpdate
 import app.finode.api.CategoryFormView
+import app.finode.api.EnvelopeInfo
+import app.finode.api.NewEnvelope
 import app.finode.api.AccountUpdate
 import app.finode.api.ApiError
 import app.finode.api.NewAccount
@@ -197,6 +199,13 @@ fun SaveButton(label: String, saving: Saving, onClick: () -> Unit) {
     }
 }
 
+/** A picker group's heading: the categories under Expenses and Income are called what they are. */
+internal fun groupTitle(title: String): String = when (title) {
+    "Expenses" -> "Expense categories"
+    "Income" -> "Income categories"
+    else -> title
+}
+
 /** A field that opens a list of [groups] to pick one from. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -209,8 +218,7 @@ fun PickField(label: String, groups: List<PickGroup>, selected: String?, books: 
         LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             groups.forEach { group ->
                 item(key = "g-${group.title}") {
-                    // The server's group stays "Expenses"; people see their envelopes.
-                    Text(if (group.title == "Expenses") "Envelopes" else group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    Text(groupTitle(group.title), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 }
                 items(group.options, key = { "${group.title}-${it.id}" }) { option ->
                     Row(
@@ -336,66 +344,89 @@ fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done) =
 /** The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note. */
 @Composable
 fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, categoryId: String? = null) {
-    // Envelopes are the spending categories (2026-12-17): a spending one is called an envelope everywhere.
-    val noun = if (tab == "income") "category" else "envelope"
-    val title = when {
-        categoryId != null -> "Edit $noun"
-        tab == "income" -> "New income category"
-        else -> "New envelope"
-    }
+    val kind = if (tab == "income") "income" else "expense"
+    val title = if (categoryId != null) "Edit category" else "New $kind category"
     ActionSheet(title, onDismiss) {
         SheetData("category-form-$categoryId", load = { api.categoryForm(categoryId, tab) }) { form: CategoryFormView ->
-            CategoryFields(api, form, tab, categoryId, onDismiss, done)
+            NameIconFields(
+                form.name, form.details, form.icon, form.tint, form.iconFixed, form.tints,
+                button = if (categoryId != null) "Save changes" else "Add category",
+            ) { name, note, icon, tint ->
+                if (categoryId != null) {
+                    api.updateCategory(
+                        categoryId,
+                        CategoryUpdate(name, note, icon.takeIf { !form.iconFixed }, tint = tint, sendsTint = !form.iconFixed && tint != form.tint),
+                    )
+                    onDismiss()
+                    done("Category saved")
+                } else {
+                    api.newCategory(NewCategory(name, kind, icon ?: "", tint = tint, details = note.ifEmpty { null }))
+                    onDismiss()
+                    done("Category added")
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** An envelope's form (2026-12-19: envelopes are apart from categories): a name, one of finode's icons, a colour and
+ * a note. Opened without an id it adds one. */
 @Composable
-private fun CategoryFields(api: Api, form: CategoryFormView, tab: String, categoryId: String?, onDismiss: () -> Unit, done: Done) {
-    val t = LocalTokens.current
-    var name by rememberSaveable { mutableStateOf(form.name) }
-    var details by rememberSaveable { mutableStateOf(form.details ?: "") }
-    var icon by rememberSaveable { mutableStateOf(form.icon) }
-    var tint by rememberSaveable { mutableStateOf(form.tint) }
-    val saving = rememberSaving()
-    val noun = if (tab == "income") "category" else "envelope"
-    val word = if (tab == "income") "Category" else "Envelope"
-    FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-    SaveButton(if (categoryId != null) "Save changes" else "Add $noun", saving) {
-        val chosen = icon
-        when {
-            name.isBlank() -> saving.problem = "Give it a name"
-            chosen == null && !form.iconFixed -> saving.problem = "Choose an icon"
-            categoryId != null -> saving.run {
-                api.updateCategory(
-                    categoryId,
-                    CategoryUpdate(
-                        name.trim(), details.trim(), chosen.takeIf { !form.iconFixed },
-                        tint = tint, sendsTint = !form.iconFixed && tint != form.tint,
-                    ),
-                )
-                onDismiss()
-                done("$word saved")
-            }
-            else -> saving.run {
-                api.newCategory(
-                    NewCategory(
-                        name.trim(), if (tab == "income") "earning" else "spending", chosen ?: "",
-                        tint = tint, details = details.trim().ifEmpty { null },
-                    ),
-                )
-                onDismiss()
-                done("$word added")
+fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: String? = null) {
+    ActionSheet(if (envelopeId != null) "Edit envelope" else "New envelope", onDismiss) {
+        SheetData("envelope-form-$envelopeId", load = { envelopeId?.let { api.envelopeInfo(it) } ?: EnvelopeInfo() }) { info: EnvelopeInfo ->
+            NameIconFields(
+                info.name, info.details, info.icon.ifEmpty { null }, info.tint, iconFixed = false, tints = CategoryFormView().tints,
+                button = if (envelopeId != null) "Save changes" else "Add envelope",
+            ) { name, note, icon, tint ->
+                if (envelopeId != null) {
+                    api.updateEnvelope(envelopeId, CategoryUpdate(name, note, icon, tint = tint, sendsTint = tint != info.tint))
+                    onDismiss()
+                    done("Envelope saved")
+                } else {
+                    api.newEnvelope(NewEnvelope(name, icon ?: "", tint = tint, details = note.ifEmpty { null }))
+                    onDismiss()
+                    done("Envelope added")
+                }
             }
         }
     }
-    if (form.iconFixed) return
+}
+
+/** A name, a note, one of finode's icons and a colour: the form of a category and of an envelope. [save] gets the
+ * trimmed name and note, the icon and the colour. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NameIconFields(
+    startName: String,
+    startDetails: String?,
+    startIcon: String?,
+    startTint: String?,
+    iconFixed: Boolean,
+    tints: List<String>,
+    button: String,
+    save: suspend (String, String, String?, String?) -> Unit,
+) {
+    val t = LocalTokens.current
+    var name by rememberSaveable { mutableStateOf(startName) }
+    var details by rememberSaveable { mutableStateOf(startDetails ?: "") }
+    var icon by rememberSaveable { mutableStateOf(startIcon) }
+    var tint by rememberSaveable { mutableStateOf(startTint) }
+    val saving = rememberSaving()
+    FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+    SaveButton(button, saving) {
+        when {
+            name.isBlank() -> saving.problem = "Give it a name"
+            icon == null && !iconFixed -> saving.problem = "Choose an icon"
+            else -> saving.run { save(name.trim(), details.trim(), icon, tint) }
+        }
+    }
+    if (iconFixed) return
     // The colour (2026-12-13, the owner's choice): the chosen icon in each tint, after Automatic (the icon's own).
     Text("Colour", color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        (listOf<String?>(null) + form.tints).forEach { each ->
+        (listOf<String?>(null) + tints).forEach { each ->
             val on = each == tint
             Box(
                 Modifier

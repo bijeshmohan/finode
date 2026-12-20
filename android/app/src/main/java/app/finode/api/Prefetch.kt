@@ -36,7 +36,7 @@ object Prefetch {
         val earning = async { quietly { api.categories("income") } }
         val people = async { quietly { api.people() } }
         listOf(form, home).forEach { it.await() }
-        val envelopeIds = budget.await()?.let { it.short + it.rows }.orEmpty().map { it.categoryId }
+        val envelopeIds = budget.await()?.let { it.short + it.rows }.orEmpty().map { it.envelopeId }
         val recent = list.await()
         val accountIds = accounts.await()?.kinds.orEmpty().flatMap { kind -> kind.cards.map { it.id } }
         val categoryIds = (spending.await()?.rows.orEmpty() + earning.await()?.rows.orEmpty()).map { it.id }

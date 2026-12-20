@@ -48,10 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
-import app.finode.api.CategoryChip
-import app.finode.api.ToCategoriseView
-import app.finode.api.WaitingEntry
-import app.finode.api.WaitingSummary
 import app.finode.entry.Kind
 import app.finode.money.Sign
 import app.finode.money.cleanAmount
@@ -138,138 +134,6 @@ internal fun typedFigure(amount: String, books: Books): String {
     return if ("." in amount) grouped + "." + amount.substringAfter(".") else grouped
 }
 
-/** Envelopes' "N entries to categorise" (2026-12-13): entries saved without a category wait until they are filed. */
-@Composable
-fun CategoriseCard(waiting: WaitingSummary, books: Books, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    val money = listOf(waiting.spent, waiting.earned).filter { signOf(it) != Sign.NONE }
-        .map { withCurrency(formatMoney(it, books.grouping), books.currency) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(t.surface)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        IconTile("circle-dashed", 40.dp, tint = "slate")
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (waiting.count == 1) "1 entry to categorise" else "${waiting.count} entries to categorise",
-                color = t.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text((money + "not filed yet").joinToString(" · "), color = t.muted, fontSize = 13.sp)
-        }
-    }
-}
-
-/** One waiting entry at a time, newest first: its payee's usual categories first, then the rest of its kind by use.
- * A tap files it and moves on; "Skip for now" leaves it. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun CategoriseSheet(api: Api, books: Books, onFiled: () -> Unit, onDismiss: () -> Unit) {
-    val t = LocalTokens.current
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    var view by remember { mutableStateOf<ToCategoriseView?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    var skipped by remember { mutableStateOf(setOf<String>()) }
-    var filing by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(attempt) {
-        error = null
-        try {
-            view = api.toCategorise()
-        } catch (e: ApiError) {
-            error = e.message
-        }
-    }
-    fun file(entry: WaitingEntry, chip: CategoryChip) {
-        if (filing) return
-        filing = true
-        problem = null
-        scope.launch {
-            try {
-                api.categorise(entry.row.id, chip.id)
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                view = view?.let { v -> v.copy(entries = v.entries.filter { it.row.id != entry.row.id }) }
-                onFiled()
-            } catch (e: ApiError) {
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                problem = e.message
-            } finally {
-                filing = false
-            }
-        }
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = t.bg) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Categorise", color = t.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            val v = view
-            val message = error
-            when {
-                message != null -> LoadError(message) { attempt++ }
-                v == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                else -> {
-                    val left = v.entries.filter { it.row.id !in skipped }
-                    val entry = left.firstOrNull()
-                    if (entry == null) {
-                        Text("Everything is filed", color = t.text, fontSize = 17.sp, modifier = Modifier.padding(vertical = 24.dp))
-                        LaunchedEffect(Unit) {
-                            delay(900)
-                            onDismiss()
-                        }
-                    } else {
-                        val byId = v.categories.associateBy { it.id }
-                        val suggested = entry.suggested.mapNotNull { byId[it] }
-                        val rest = v.categories.filter { it.kind == entry.kind && it.id !in entry.suggested }
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(t.surface).padding(horizontal = 12.dp)) {
-                            EntryRowView(entry.row, books, bare = false)
-                        }
-                        suggested.firstOrNull()?.let {
-                            Text("${entry.row.title} usually goes to ${it.name}", color = t.muted, fontSize = 13.sp)
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            suggested.forEach { chip -> Chip(chip, strong = true) { file(entry, chip) } }
-                            rest.forEach { chip -> Chip(chip, strong = false) { file(entry, chip) } }
-                        }
-                        problem?.let { Text(it, color = t.danger, fontSize = 13.sp) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { skipped = skipped + entry.row.id }) { Text("Skip for now", color = t.muted) }
-                            Spacer(Modifier.weight(1f))
-                            val done = v.entries.size - left.size
-                            Text("${done + 1} of ${v.entries.size}", color = t.faint, fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Chip(chip: CategoryChip, strong: Boolean, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(if (strong) t.surface else t.container)
-            .then(if (strong) Modifier.border(BorderStroke(1.dp, t.muted), CircleShape) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconTile(chip.icon, 26.dp, tint = chip.tint)
-        Spacer(Modifier.width(8.dp))
-        Text(chip.name, color = t.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
 /** The Add page (2026-12-13, the owner's choice, drawn as mock-up 4): the whole screen in the kind's colour. Close and
  * the kind (a menu) at the top left, the date at the right; the amount large with the payee under it; tonal tiles for
  * the accounts and the category (dashed and optional while left out); Split and Note chips; the tag row; a keypad of rounded
@@ -290,8 +154,6 @@ internal fun BoldEntryPage(
     /** Which side holds the category ("from" on income, "to" on an expense), or null when none is shown. */
     categorySide: String?,
     splitLabel: String?,
-    crossing: String?,
-    crossingCategory: app.finode.api.PickOption?,
     canSplit: Boolean,
     noteSet: Boolean,
     /** The tag row (2026-12-14), right above the keypad. */
@@ -404,7 +266,7 @@ internal fun BoldEntryPage(
                     if (fromCard != null) fromCard() else EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
                     when {
                         splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
-                        categorySide == "to" -> CategoryTile(to, paint, tile, "Envelope") { onPick("to") }
+                        categorySide == "to" -> CategoryTile(to, paint, tile, "Category") { onPick("to") }
                     }
                 }
                 Kind.INCOME -> {
@@ -435,7 +297,6 @@ internal fun BoldEntryPage(
                             contentAlignment = Alignment.Center,
                         ) { FinIcon("swap", size = 18.dp, tint = paint.ink) }
                     }
-                    if (crossing != null) EntryTile(crossing, crossingCategory, null, paint, tile) { onPick("category") }
                 }
             }
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -566,8 +427,7 @@ private fun EntryTile(label: String, option: app.finode.api.PickOption?, group: 
     }
 }
 
-/** The category: optional, so while it is left out the tile is dashed and says "Later is fine". Spending names it
- * an envelope (envelopes are the spending categories, 2026-12-17); income keeps "Category". */
+/** The category: optional, so while it is left out the tile is dashed and says "Later is fine". */
 @Composable
 private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, word: String, onClick: () -> Unit) {
     if (option != null) {

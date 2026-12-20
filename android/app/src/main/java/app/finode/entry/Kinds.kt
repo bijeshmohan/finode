@@ -50,28 +50,6 @@ fun optionOf(id: String?, groups: List<PickGroup>): PickOption? =
 fun noCategory(kind: Kind, account: String?, groups: List<PickGroup>): Boolean =
     kind != Kind.TRANSFER && groupOf(account, groups) in OUTSIDE_GROUPS
 
-/** A transfer between the budget and a Reserve or a Loan crosses the budget's edge, so the outside line says what it
- * was for: a spending category going out (SIP, EMI), an earning one coming back (Redeemed, Borrowed). Null when no
- * category is asked for; else the group it is picked from. */
-fun crossingCategoryGroup(
-    kind: Kind,
-    from: String?,
-    to: String?,
-    groups: List<PickGroup>,
-    outsidePeople: Boolean = false,
-): String? {
-    if (kind != Kind.TRANSFER) return null
-    // Money lent to or borrowed from a person outside the budget (their Outside account): the person counts as outside.
-    val outside = if (outsidePeople) OUTSIDE_GROUPS + "People" else OUTSIDE_GROUPS
-    val a = groupOf(from, groups)
-    val b = groupOf(to, groups)
-    return when {
-        a in BUDGET_GROUPS && b in outside -> SPENDING
-        a in outside && b in BUDGET_GROUPS -> EARNING
-        else -> null
-    }
-}
-
 /** Whether a transfer is with a person, so it can be kept inside the budget or outside it. */
 fun withPerson(kind: Kind, from: String?, to: String?, groups: List<PickGroup>): Boolean =
     kind == Kind.TRANSFER && (groupOf(from, groups) == "People" || groupOf(to, groups) == "People")
@@ -82,17 +60,14 @@ sealed interface Draft {
     data class Missing(val what: String) : Draft
 }
 
+/** A transfer, over the budget's edge too, takes no category (2026-12-19): what the budget learns of it comes from
+ * the entry's envelopes, set on its page. */
 fun draft(
     kind: Kind,
     amount: String,
     from: String?,
     to: String?,
-    category: String?,
     groups: List<PickGroup>,
-    outsidePeople: Boolean = false,
-    // The Add page asks no category (2026-12-15): money over the budget's edge then waits on Envelopes; a person's loan
-    // kept outside the budget still names one.
-    askCrossing: Boolean = true,
 ): Draft {
     if (amount.isEmpty() || amount.all { it == '0' || it == '.' }) return Draft.Missing("Enter an amount")
     return when (kind) {
@@ -110,15 +85,7 @@ fun draft(
         Kind.TRANSFER -> {
             if (from == null || to == null) return Draft.Missing("Choose both accounts")
             if (from == to) return Draft.Missing("Choose two different accounts")
-            val crossing = crossingCategoryGroup(kind, from, to, groups, outsidePeople)
-            if (crossing != null && category == null && (askCrossing || outsidePeople)) return Draft.Missing("Say what it was for")
-            val outsideFrom = crossing == EARNING
-            Draft.Ready(
-                listOf(
-                    EntryRow(from, "credit", amount, categoryId = if (outsideFrom) category else null),
-                    EntryRow(to, "debit", amount, categoryId = if (crossing == SPENDING) category else null),
-                ),
-            )
+            Draft.Ready(listOf(EntryRow(from, "credit", amount), EntryRow(to, "debit", amount)))
         }
     }
 }

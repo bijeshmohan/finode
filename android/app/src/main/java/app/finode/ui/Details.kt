@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
@@ -83,10 +84,13 @@ internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBal
 fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: () -> Unit, open: Open, onDeleted: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var splitting by remember { mutableStateOf<SplitWhat?>(null) }
+    var reread by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    Loaded(id, load = { api.entry(id) }, modifier = modifier) { d: TransactionDetails ->
+    Loaded(id, reread, load = { api.entry(id) }, modifier = modifier) { d: TransactionDetails ->
         val t = LocalTokens.current
         val row = d.row
+        splitting?.let { what -> SplitSheet(api, books, what, d, { splitting = null }) { reread++ } }
         PageList(modifier) {
             item {
                 PageTitle("", onBack = onBack) {
@@ -123,6 +127,7 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
             item { SectionHeading(d.toLabel, Modifier.padding(horizontal = 16.dp)) }
             items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
+            entryParts(d, books) { splitting = it }
             if (d.withNames.isNotEmpty()) {
                 item { Text("With " + d.withNames.joinToString(", "), color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
@@ -204,7 +209,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         val t = LocalTokens.current
         val thisMonth = books.today.substring(0, 7)
         PageList(modifier) {
-            item { PageTitle(v.name, sub = (if (v.kind == "income") "Income" else "Envelope") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
+            item { PageTitle(v.name, sub = (if (v.kind == "income") "Income category" else "Expense category") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
             if (v.closedOn != null) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {
@@ -213,16 +218,16 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         TextButton(onClick = {
                             saving.run {
                                 api.reopenCategory(v.id)
-                                done(if (v.kind == "income") "Category restored" else "Envelope restored")
+                                done("Category restored")
                             }
-                        }) { Text(if (v.kind == "income") "Restore category" else "Restore envelope") }
+                        }) { Text("Restore category") }
                     }
                 }
             }
             item {
-                // A spending category can look ahead, as its envelope does; an earning one never.
+                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                    MonthChip(v.month, thisMonth, max = if (v.kind == "income") thisMonth else null) { month = it }
+                    MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
                 }
             }
             item {
@@ -247,15 +252,6 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                             HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
                         }
                     }
-                }
-            }
-            if (v.budget != null) {
-                item {
-                    ConnectedButtons(
-                        // Money is put in or moved on the envelope's own page (Assign and Move went, 2026-12-19).
-                        listOf(GroupButton("Fill or move money", primary = true) { open("envelope/${v.id}") }),
-                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
                 }
             }
             item { SectionHeading("${v.entries.size} ${if (v.entries.size == 1) "entry" else "entries"}", Modifier.padding(horizontal = 16.dp)) }

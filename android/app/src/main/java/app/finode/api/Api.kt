@@ -257,7 +257,7 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
     suspend fun envelopes(): EnvelopesView = get("/api/views/envelopes", EnvelopesView.serializer())
 
-    suspend fun envelope(categoryId: String): EnvelopeView = get("/api/views/envelope/$categoryId", EnvelopeView.serializer())
+    suspend fun envelope(envelopeId: String): EnvelopeView = get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
 
     /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
      * unless [EnvelopeMoveBody.allowShort]. */
@@ -270,12 +270,39 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         post("/api/envelopes/fill", EnvelopeFillBody(fills), EnvelopeFillBody.serializer(), JsonElement.serializer())
     }
 
-    /** The entries saved without a category, for the Categorise sheet (2026-12-13). */
-    suspend fun toCategorise(): ToCategoriseView = get("/api/views/to-categorise", ToCategoriseView.serializer())
+    /** To sort (2026-12-20): entries not all in envelopes, or with a part on no category. */
+    suspend fun toSort(): ToSortView = get("/api/views/to-sort", ToSortView.serializer())
 
-    /** Files an entry's waiting lines under a category; the answer is what still waits. */
-    suspend fun categorise(transactionId: String, categoryId: String): WaitingSummary =
-        post("/api/transactions/$transactionId/categorise", CategoriseBody(categoryId), CategoriseBody.serializer(), WaitingSummary.serializer())
+    /** An entry's whole category split; what the parts leave waits on its root. */
+    suspend fun setEntryCategories(transactionId: String, parts: List<CategoryPartBody>) {
+        put("/api/transactions/$transactionId/categories", CategorySplitBody(parts), CategorySplitBody.serializer(), JsonElement.serializer())
+    }
+
+    /** An entry's whole envelope split; what the parts leave is in no envelope. */
+    suspend fun setEntryEnvelopes(transactionId: String, parts: List<EnvelopePartBody>) {
+        put("/api/envelopes/entries/$transactionId", EnvelopeSplitBody(parts), EnvelopeSplitBody.serializer(), JsonElement.serializer())
+    }
+
+    /** The open categories of a kind (`expense` or `income`), for a split's choices. */
+    suspend fun categoryChoices(kind: String): List<CategoryRead> =
+        get("/api/categories/", ListSerializer(CategoryRead.serializer()), mapOf("kind" to kind))
+            .filter { it.systemKey == null && it.closedOn == null }
+
+    /** An envelope's own fields, and adding, changing or removing one (envelopes are apart from categories). */
+    suspend fun envelopeInfo(id: String): EnvelopeInfo = get("/api/envelopes/$id", EnvelopeInfo.serializer())
+
+    suspend fun newEnvelope(body: NewEnvelope) {
+        post("/api/envelopes/", body, NewEnvelope.serializer(), JsonElement.serializer())
+    }
+
+    suspend fun updateEnvelope(id: String, change: CategoryUpdate) {
+        val body = json.encodeToJsonElement(CategoryUpdate.serializer(), change).jsonObject.toMutableMap()
+        if (change.sendsTint) body["tint"] = change.tint?.let { JsonPrimitive(it) } ?: JsonNull
+        patch("/api/envelopes/$id", JsonObject(body).toString())
+    }
+
+    suspend fun deleteEnvelope(id: String): EnvelopeDeleted =
+        call(Request.Builder().url(url("/api/envelopes/$id")).delete().build(), client, EnvelopeDeleted.serializer())
 
     suspend fun accounts(): AccountsView = get("/api/views/accounts", AccountsView.serializer())
 

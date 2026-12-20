@@ -355,28 +355,6 @@ data class SharePreview(val kind: String, val expense: ExpensePreview? = null, v
 @Serializable
 data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
 
-/** How many entries wait for a category, and what they spent and earned. */
-@Serializable
-data class WaitingSummary(val count: Int, val spent: String = "0", val earned: String = "0")
-
-/** The Categorise sheet: the entries waiting, newest first, and every open category, most used first. */
-@Serializable
-data class ToCategoriseView(
-    val summary: WaitingSummary,
-    val entries: List<WaitingEntry> = emptyList(),
-    val categories: List<CategoryChip> = emptyList(),
-)
-
-/** An entry that waits: its row, the kind of category it takes (spending, earning) and its payee's usual ones. */
-@Serializable
-data class WaitingEntry(val row: TransactionRow, val kind: String, val amount: String, val suggested: List<String> = emptyList())
-
-@Serializable
-data class CategoryChip(val id: String, val name: String, val kind: String, val icon: String, val tint: String? = null)
-
-@Serializable
-data class CategoriseBody(@SerialName("category_id") val categoryId: String)
-
 @Serializable
 data class AccountCard(
     val id: String,
@@ -813,7 +791,110 @@ data class TransactionDetails(
     val source: String? = null,
     @SerialName("added_by") val addedBy: String? = null,
     @SerialName("changed_by") val changedBy: String? = null,
+    /** Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid). */
+    val categories: CategorySplit? = null,
+    val envelopes: EnvelopeSplit? = null,
 )
+
+/** How an entry's expense or income is split across categories; [left] still waits on the root. Kind "none": a
+ * transfer, which takes no category. */
+@Serializable
+data class CategorySplit(
+    val kind: String,
+    val total: String = "0",
+    val split: String = "0",
+    val left: String = "0",
+    val parts: List<CategoryPart> = emptyList(),
+    val editable: Boolean = true,
+    val reason: String? = null,
+)
+
+@Serializable
+data class CategoryPart(
+    @SerialName("category_id") val categoryId: String,
+    val name: String,
+    val icon: String = "",
+    val tint: String? = null,
+    val amount: String,
+)
+
+/** How the money an entry moved across the budget's edge is split across envelopes. Direction "out": it left the
+ * budget; "in": it came in; "none": nothing crossed. */
+@Serializable
+data class EnvelopeSplit(
+    val direction: String,
+    val flow: String = "0",
+    val split: String = "0",
+    val left: String = "0",
+    val parts: List<EnvelopePart> = emptyList(),
+)
+
+@Serializable
+data class EnvelopePart(
+    @SerialName("envelope_id") val envelopeId: String,
+    val name: String,
+    val icon: String = "",
+    val tint: String? = null,
+    val amount: String,
+)
+
+@Serializable
+data class CategoryPartBody(@SerialName("category_id") val categoryId: String, val amount: String)
+
+@Serializable
+data class CategorySplitBody(val parts: List<CategoryPartBody>)
+
+@Serializable
+data class EnvelopePartBody(@SerialName("envelope_id") val envelopeId: String, val amount: String)
+
+@Serializable
+data class EnvelopeSplitBody(val parts: List<EnvelopePartBody>)
+
+/** To sort (2026-12-20): entries not all in envelopes or not all categorised, newest first. */
+@Serializable
+data class ToSortView(
+    val count: Int = 0,
+    @SerialName("envelope_total") val envelopeTotal: String = "0",
+    val uncategorised: Int = 0,
+    val entries: List<ToSortEntry> = emptyList(),
+)
+
+@Serializable
+data class ToSortEntry(
+    val row: TransactionRow,
+    @SerialName("envelope_left") val envelopeLeft: String = "0",
+    @SerialName("category_left") val categoryLeft: String = "0",
+    val kind: String = "none",
+)
+
+/** A category as /api/categories/ lists it (the choices of a split). */
+@Serializable
+data class CategoryRead(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val icon: String = "",
+    val tint: String? = null,
+    @SerialName("system_key") val systemKey: String? = null,
+    @SerialName("closed_on") val closedOn: String? = null,
+)
+
+/** An envelope's own fields (its form). */
+@Serializable
+data class EnvelopeInfo(
+    val id: String = "",
+    val name: String = "",
+    val icon: String = "",
+    val tint: String? = null,
+    val details: String? = null,
+    val closed: Boolean = false,
+)
+
+@Serializable
+data class NewEnvelope(val name: String, val icon: String, val tint: String? = null, val details: String? = null)
+
+@Serializable
+data class EnvelopeDeleted(val outcome: String)
 
 @Serializable
 data class PersonRef(val id: String, val name: String)
@@ -1028,7 +1109,7 @@ data class PayeeSuggestions(val names: List<String> = emptyList(), val people: L
  * last fill, 0 to 100; null when never filled). */
 @Serializable
 data class EnvelopeRowRead(
-    @SerialName("category_id") val categoryId: String,
+    @SerialName("envelope_id") val envelopeId: String,
     val name: String,
     val icon: String = "",
     val tint: String? = null,
@@ -1051,7 +1132,10 @@ data class EnvelopesView(
     @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
     val short: List<EnvelopeRowRead> = emptyList(),
     val rows: List<EnvelopeRowRead> = emptyList(),
-    @SerialName("to_categorise") val toCategorise: WaitingSummary? = null,
+    /** Entries to sort (2026-12-20): not all in envelopes, or with a part on no category. */
+    @SerialName("to_sort") val toSort: Int = 0,
+    /** What of their money that left the budget is in no envelope. */
+    @SerialName("to_file_total") val toFileTotal: String = "0",
 )
 
 /** A line of an envelope's register, with what was in the envelope after it. [amount] is signed: what it did to the
@@ -1063,7 +1147,7 @@ data class EnvelopeLine(
     val amount: String,
     val balance: String,
     @SerialName("move_id") val moveId: String? = null,
-    @SerialName("other_category_id") val otherCategoryId: String? = null,
+    @SerialName("other_envelope_id") val otherEnvelopeId: String? = null,
     @SerialName("other_name") val otherName: String? = null,
     val note: String? = null,
     @SerialName("transaction_id") val transactionId: String? = null,
@@ -1101,8 +1185,8 @@ data class EnvelopeView(
  * envelope holds makes it short: only with [allowShort]. */
 @Serializable
 data class EnvelopeMoveBody(
-    @SerialName("from_category_id") val fromCategoryId: String? = null,
-    @SerialName("to_category_id") val toCategoryId: String? = null,
+    @SerialName("from_envelope_id") val fromEnvelopeId: String? = null,
+    @SerialName("to_envelope_id") val toEnvelopeId: String? = null,
     val amount: String,
     @SerialName("allow_short") val allowShort: Boolean = false,
 )

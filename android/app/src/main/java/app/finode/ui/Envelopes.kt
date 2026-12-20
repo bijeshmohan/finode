@@ -87,7 +87,7 @@ private fun startAmount(value: String?): String {
 /** What Cover, Fill and Move offer to take money from or put it in: Unallocated, then every envelope. */
 private fun pots(unallocated: String?, rows: List<EnvelopeRowRead>): List<PickGroup> = listOf(
     PickGroup("", listOf(PickOption(UNALLOCATED, "Unallocated", balance = unallocated))),
-    PickGroup("Envelopes", rows.map { PickOption(it.categoryId, it.name, balance = it.balance, icon = it.icon, tint = it.tint) }),
+    PickGroup("Envelopes", rows.map { PickOption(it.envelopeId, it.name, balance = it.balance, icon = it.icon, tint = it.tint) }),
 )
 
 /** What a move sheet starts with. */
@@ -145,19 +145,8 @@ fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, tra
 fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var filling by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Moving?>(null) }
-    var categorising by remember { mutableStateOf(false) }
-    var filed by remember { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    if (adding) NewCategorySheet(api, "expense", { adding = false }, done)
-    if (categorising) {
-        CategoriseSheet(api, books, onFiled = { filed = true }) {
-            categorising = false
-            if (filed) {
-                filed = false
-                done("Categorised")
-            }
-        }
-    }
+    if (adding) EnvelopeFormSheet(api, { adding = false }, done)
     Loaded(changes, load = { api.envelopes() }, modifier = modifier) { v: EnvelopesView ->
         val t = LocalTokens.current
         val all = v.short + v.rows
@@ -197,10 +186,10 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     }
                 }
             }
-            v.toCategorise?.takeIf { it.count > 0 }?.let { waiting ->
+            if (v.toSort > 0) {
                 item {
                     Box(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-                        CategoriseCard(waiting, books) { categorising = true }
+                        ToSortCard(v.toSort, v.toFileTotal, books) { open("to-sort") }
                     }
                 }
             }
@@ -216,11 +205,11 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             }
             if (v.short.isNotEmpty()) {
                 item { EnvelopeHeading("Short · ${plainMoney(v.shortTotal, books)} to cover") }
-                itemsIndexed(v.short, key = { _, x -> "short-${x.categoryId}" }) { i, row ->
+                itemsIndexed(v.short, key = { _, x -> "short-${x.envelopeId}" }) { i, row ->
                     Box(Modifier.listCardPiece(i, v.short.size)) {
-                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.categoryId}") }) {
+                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") }) {
                             Button(
-                                onClick = { moving = Moving("Cover ${row.name}", UNALLOCATED, row.categoryId, startAmount(row.balance)) },
+                                onClick = { moving = Moving("Cover ${row.name}", UNALLOCATED, row.envelopeId, startAmount(row.balance)) },
                                 modifier = Modifier.semantics { contentDescription = "Cover ${row.name}" },
                             ) { Text("Cover") }
                         }
@@ -229,9 +218,9 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             }
             if (v.rows.isNotEmpty()) {
                 item { EnvelopeHeading("In envelopes · ${plainMoney(v.inEnvelopes, books)}") }
-                itemsIndexed(v.rows, key = { _, x -> x.categoryId }) { i, row ->
+                itemsIndexed(v.rows, key = { _, x -> x.envelopeId }) { i, row ->
                     Box(Modifier.listCardPiece(i, v.rows.size)) {
-                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.categoryId}") })
+                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") })
                     }
                 }
             } else if (v.short.isEmpty() && v.hasBudgetAccounts) {
@@ -255,13 +244,13 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
 @Composable
 fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var moving by remember { mutableStateOf<Moving?>(null) }
-    // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are the spending categories
-    // (2026-12-17), so the Categories tab keeps only income.
+    // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are apart from categories
+    // (2026-12-19).
     var menu by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     val saving = rememberSaving()
-    if (editing) CategoryFormSheet(api, "expense", { editing = false }, done, categoryId = id)
+    if (editing) EnvelopeFormSheet(api, { editing = false }, done, envelopeId = id)
     Loaded(id, changes, load = { api.envelope(id) }, modifier = modifier) { v: EnvelopeView ->
         val t = LocalTokens.current
         val me = v.envelope
@@ -272,12 +261,12 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             AlertDialog(
                 onDismissRequest = { asking = false },
                 title = { Text("Delete ${me.name}?") },
-                text = { Text("An unused envelope goes for good. One with entries or a recurring rule is closed instead.") },
+                text = { Text("An unused envelope goes for good. One with entries is closed instead.") },
                 confirmButton = {
                     TextButton(onClick = {
                         asking = false
                         saving.run {
-                            val answer = api.deleteCategory(id)
+                            val answer = api.deleteEnvelope(id)
                             onBack()
                             done(if (answer.outcome == "deleted") "Envelope deleted" else "Envelope closed: it has entries")
                         }
@@ -294,7 +283,6 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         ActionButton("more", "More") { menu = true }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Edit envelope") }, onClick = { menu = false; editing = true })
-                            DropdownMenuItem(text = { Text("Spending by month") }, onClick = { menu = false; open("category/$id") })
                             DropdownMenuItem(text = { Text("Delete envelope", color = t.danger) }, onClick = { menu = false; asking = true })
                         }
                     }
@@ -313,7 +301,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         if (!v.closed) {
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
-                                    onClick = { moving = Moving("Fill ${me.name}", UNALLOCATED, me.categoryId) },
+                                    onClick = { moving = Moving("Fill ${me.name}", UNALLOCATED, me.envelopeId) },
                                     modifier = Modifier.weight(1f).height(52.dp),
                                 ) {
                                     FinIcon("plus", size = 20.dp, tint = t.onInk)
@@ -321,7 +309,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                     Text("Fill", fontSize = 16.sp)
                                 }
                                 OutlinedButton(
-                                    onClick = { moving = Moving("Move from ${me.name}", me.categoryId, v.others.firstOrNull()?.categoryId) },
+                                    onClick = { moving = Moving("Move from ${me.name}", me.envelopeId, v.others.firstOrNull()?.envelopeId) },
                                     modifier = Modifier.weight(1f).height(52.dp),
                                 ) { Text("Move", fontSize = 16.sp, color = t.text) }
                             }
@@ -396,8 +384,8 @@ private fun EnvelopeMoveSheet(api: Api, books: Books, start: Moving, groups: Lis
                 amount.isEmpty() -> saving.problem = "Enter an amount"
                 else -> saving.run {
                     val body = EnvelopeMoveBody(
-                        fromCategoryId = f.takeIf { it != UNALLOCATED },
-                        toCategoryId = d.takeIf { it != UNALLOCATED },
+                        fromEnvelopeId = f.takeIf { it != UNALLOCATED },
+                        toEnvelopeId = d.takeIf { it != UNALLOCATED },
                         amount = amount,
                         allowShort = short,
                     )
@@ -440,7 +428,7 @@ private fun FillEnvelopesSheet(
             Text(balanceText(unallocated, books), color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
         }
         if (withLast.isNotEmpty()) {
-            TextButton(onClick = { withLast.forEach { e -> amounts[e.categoryId] = lastFill(e) ?: "" } }) {
+            TextButton(onClick = { withLast.forEach { e -> amounts[e.envelopeId] = lastFill(e) ?: "" } }) {
                 Text("Same as last fill for all")
             }
         }
@@ -451,9 +439,9 @@ private fun FillEnvelopesSheet(
                     Text(e.name, color = t.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(balanceText(e.balance, books), color = if (e.short) t.negative else t.muted, fontFamily = FigureFont, fontSize = 13.sp)
                 }
-                MoneyField(amounts[e.categoryId] ?: "", { amounts[e.categoryId] = it }, "Fill ${e.name}")
+                MoneyField(amounts[e.envelopeId] ?: "", { amounts[e.envelopeId] = it }, "Fill ${e.name}")
                 lastFill(e)?.let { last ->
-                    TextButton(onClick = { amounts[e.categoryId] = last }) { Text("Same as last fill · ${plainMoney(last, books)}") }
+                    TextButton(onClick = { amounts[e.envelopeId] = last }) { Text("Same as last fill · ${plainMoney(last, books)}") }
                 }
             }
             HorizontalDivider(color = t.border)
