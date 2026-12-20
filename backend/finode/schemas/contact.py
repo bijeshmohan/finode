@@ -159,13 +159,13 @@ ContactCreate.model_rebuild()
 
 
 class ForgiveCreate(BaseModel):
-    """Letting a debt go. `receivable`: what the person owes you and you will not ask back, spending in a spending
-    category (Gifts given). `payable`: what you owed them and they let you off, earning in an earning category (Gifts
+    """Letting a debt go. `receivable`: what the person owes you and you will not ask back, spent in an Expense
+    category (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts
     received). It clears what is owed oldest first, never beyond it, and moves the budget through the category."""
 
     direction: ObligationDirection
     amount: Decimal = Field(decimal_places=8, max_digits=24)
-    # Inside the budget a category is needed; outside it (`outside`) none is taken: no budget money moves.
+    # Optional: none leaves the line on the Expenses or Income root, waiting to be categorised.
     category_id: UUID | None = None
     date: Day = Field(default_factory=local_today)
     description: str | None = Field(default=None, max_length=200)
@@ -278,7 +278,7 @@ class SettlementCreate(BaseModel):
     # A gift's category (none means Uncategorised).
     excess_category_id: UUID | None = None
     # Settle what is owed outside the budget rather than inside it. Money from or into a Cash or Credit account then
-    # crosses the budget's edge and needs `category_id` (where it came from: Repaid; what it was for: Loan repaid).
+    # crosses the budget's edge: a transfer that needs no category (`category_id` is still taken and is ignored).
     outside: bool = False
     category_id: UUID | None = None
 

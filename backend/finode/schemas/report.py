@@ -16,7 +16,7 @@ class SummaryRead(BaseModel):
     income: Decimal
     # What the books call expenses: money that went out on the Expenses accounts (paying into a loan is not one).
     expenses: Decimal
-    # What the budget calls spending: everything labelled with a spending category, a payment into a loan included.
+    # What the budget calls spending: everything on Expenses and its categories.
     spent: Decimal
     net_income: Decimal
 

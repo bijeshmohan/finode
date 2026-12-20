@@ -111,7 +111,7 @@ def test_the_activity_reads_as_the_page(client, bank):
     alice = person(client)
     lend(client, alice, bank, amount="500", description="Rent help")
     settle(client, alice, bank, amount="100")
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     assert save(client, income_form(bank, rent, [alice])).status_code == 201
     sharing(client).record(
         {
@@ -183,7 +183,7 @@ def test_reversing_each_kind(client, bank):
     )
     assert client.post(f"/api/contacts/{alice['id']}/entries/{expense['transaction_id']}/reverse").status_code == 204
     assert sharing(client).of_entry(expense["transaction_id"]) is None
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     assert save(client, income_form(bank, rent, [alice])).status_code == 201
     income = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Rent, Flat 4B")
     assert client.post(f"/api/contacts/{alice['id']}/entries/{income['id']}/reverse").status_code == 204

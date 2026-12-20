@@ -16,7 +16,7 @@ def bank(client, root_accounts):
 
 @pytest.fixture
 def rent(client):
-    return category(client, "Rent", kind="earning")
+    return category(client, "Rent", kind="income")
 
 
 @pytest.fixture

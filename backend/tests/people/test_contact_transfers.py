@@ -72,7 +72,7 @@ def test_a_gift_is_spending_or_income_and_owes_nothing(client, bank, alice):
     assert client.get(f"/api/contacts/{alice['id']}/obligations").json() == []
     month = report(client, "breakdown")
     assert {l["account"]: float(l["amount"]) for l in month["lines"]}["Treats"] == 1000
-    salary = category(client, "Presents", kind="earning")
+    salary = category(client, "Presents", kind="income")
     got = send(client, alice, bank, direction="received", purpose="gift", amount="200", category_id=salary["id"])
     assert got.status_code == 201 and balance(client, bank["id"]) == 9200
 

@@ -39,7 +39,7 @@ function FormBody({
   const [icon, setIcon] = useState<string | null>(view.icon ?? null);
   const [tint, setTint] = useState<string | null>(view.tint ?? null);
   const [problem, setProblem] = useState<string | null>(null);
-  const earning = view.kind === "earning";
+  const earning = view.kind === "income";
   const noun = earning ? "category" : "envelope";
   const Noun = earning ? "Category" : "Envelope";
   const home = earning ? "/categories" : "/envelopes";
@@ -119,7 +119,7 @@ function FormBody({
             type="text"
             maxLength={40}
             required
-            placeholder={view.kind === "spending" ? "e.g. Groceries" : "e.g. Salary"}
+            placeholder={view.kind === "expense" ? "e.g. Groceries" : "e.g. Salary"}
             value={name}
             onChange={(event) => {
               setName(event.target.value);

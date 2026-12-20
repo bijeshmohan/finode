@@ -25,8 +25,8 @@ def books(client):
         "fund": _account(client, "FD", "assets.investment", "500000"),
         "uncle": client.post("/api/contacts/", json={"name": "Uncle"}).json(),
         "lent": category(client, "Lent"),
-        "repaid": category(client, "Repaid", kind="earning"),
-        "borrowed": category(client, "Borrowed", kind="earning"),
+        "repaid": category(client, "Repaid", kind="income"),
+        "borrowed": category(client, "Borrowed", kind="income"),
         "gifts": category(client, "Gifts given"),
     }
 
@@ -51,14 +51,12 @@ def person(client, contact):
     return client.get(f"/api/contacts/{contact['id']}").json()
 
 
-def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leaves_the_budget(client, books):
+def test_a_loan_from_a_cash_account_outside_the_budget_needs_no_category_and_leaves_the_budget(client, books):
     uncle, bank = books["uncle"], books["bank"]
     lending = new_envelope(client, "Lending")
     assert fill(client, lending["id"], "10").status_code == 201
     before = ready(client)
-    refused = transfer(client, uncle, bank, outside=True)
-    assert refused.status_code == 400 and "crosses the budget's edge" in refused.json()["detail"]
-    made = transfer(client, uncle, bank, outside=True, category_id=books["lent"]["id"])
+    made = transfer(client, uncle, bank, outside=True)  # a transfer across the budget's edge (2026-12-19)
     assert made.status_code == 201, made.text
     assert made.json()["outside"] is True
     found = person(client, uncle)
@@ -76,11 +74,9 @@ def test_a_loan_from_a_cash_account_outside_the_budget_needs_a_category_and_leav
     assert balanced(client)
 
 
-def test_a_loan_from_a_reserve_stays_outside_and_takes_no_category(client, books):
+def test_a_loan_from_a_reserve_stays_outside(client, books):
     uncle, fund = books["uncle"], books["fund"]
     before = ready(client)
-    refused = transfer(client, uncle, fund, outside=True, category_id=books["lent"]["id"])
-    assert refused.status_code == 400 and "takes no category" in refused.json()["detail"]
     assert transfer(client, uncle, fund, outside=True).status_code == 201
     assert ready(client) == before, "nothing crossed the budget's edge"
     assert float(person(client, uncle)["receivable_outside"]) == 50000
@@ -170,21 +166,21 @@ def test_an_opening_balance_outside_does_not_reach_the_budget(client, books):
     assert balanced(client)
 
 
-def test_forgiving_outside_takes_no_category(client, books):
+def test_forgiving_outside_may_name_a_category_and_never_moves_the_budget(client, books):
     uncle, fund = books["uncle"], books["fund"]
     transfer(client, uncle, fund, amount="10000", outside=True)
     with_category = client.post(
         f"/api/contacts/{uncle['id']}/forgive",
         json={"direction": "receivable", "amount": "1000", "category_id": books["gifts"]["id"], "outside": True},
     )
-    assert with_category.status_code == 400
+    assert with_category.status_code == 201, "a category is just where the money went (2026-12-19)"
     before = ready(client)
     done = client.post(
         f"/api/contacts/{uncle['id']}/forgive",
         json={"direction": "receivable", "amount": "1000", "outside": True},
     )
     assert done.status_code == 201, done.text
-    assert float(person(client, uncle)["receivable_outside"]) == 9000
+    assert float(person(client, uncle)["receivable_outside"]) == 8000, "both let go"
     assert ready(client) == before
     assert balanced(client)
 
@@ -213,7 +209,9 @@ def test_lending_outside_from_the_add_screen(client, books):
     assert float(person(client, uncle)["receivable_outside"]) == 75000
     form = client.get("/api/views/entry-form", params={"transaction_id": saved.json()["transaction_id"]}).json()
     assert form["outside"] is True
-    assert form["to_rows"][0]["choice"] == uncle["id"] and form["to_rows"][0]["category_id"] == books["lent"]["id"]
+    assert form["to_rows"][0]["choice"] == uncle["id"] and form["to_rows"][0]["category_id"] is None, (
+        "a transfer keeps no category (2026-12-19)"
+    )
     settle = client.get("/api/views/entry-form", params={"move": "settle", "with": uncle["id"], "outside": True}).json()
     assert settle["outside"] is True and float(settle["total"]) == 75000
     assert balanced(client)

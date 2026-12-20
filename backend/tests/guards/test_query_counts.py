@@ -633,7 +633,7 @@ def test_a_categorys_page_and_its_view_do_not_grow_either(client, root_accounts,
 
 def test_a_past_month_of_the_budgets_pages_asks_no_more_than_this_month(client, root_accounts, count_queries):
     grow(client, root_accounts, accounts=6, transactions=6)
-    category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "spending")
+    category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "expense")
     pages = [f"/api/views/categories/{category}"]
     for page in pages:
         now = count_queries(lambda p=page: client.get(p))
@@ -648,7 +648,7 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
     computed = []
     real = BudgetService._compute
     monkeypatch.setattr(BudgetService, "_compute", lambda self, *a, **k: computed.append(1) or real(self, *a, **k))
-    category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "spending")
+    category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "expense")
     for page, times in ((f"/api/views/categories/{category}", 0), ("/api/views/home", 1)):
         computed.clear()
         assert client.get(page).status_code == 200

@@ -17,7 +17,7 @@ def _icons(client):
 
 def test_export_writes_icons_and_import_reads_them(client):
     hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "100"}).json()
-    food = client.post("/api/categories/", json={"name": "Groceries", "kind": "spending", "icon": "shopping-cart"})
+    food = client.post("/api/categories/", json={"name": "Groceries", "kind": "expense", "icon": "shopping-cart"})
     body = {"postings": [leg(food.json(), "debit", "40"), leg(hdfc, "credit", "40")]}
     assert client.post("/api/transactions/", json=body).status_code == 201
     text = client.get("/api/export", params={"format": "ledger"}).text
@@ -50,7 +50,7 @@ def test_import_unknown_icon_is_refused(client):
 
 
 def test_import_keeps_an_existing_categorys_icon(client):
-    assert client.post("/api/categories/", json={"name": "Fuel", "kind": "spending", "icon": "fuel"}).status_code == 201
+    assert client.post("/api/categories/", json={"name": "Fuel", "kind": "expense", "icon": "fuel"}).status_code == 201
     text = "account Expenses:Fuel  ; icon: car\n\n2026-01-01 Pump\n    Expenses:Fuel  5\n    Equity:Opening Balances\n"
     done = _import(client, text)
     assert done.status_code == 200, done.text
@@ -70,19 +70,20 @@ def test_kind_and_icon_labels_do_not_mix(client):
 
 
 def test_books_with_uncategorised_export_and_import_again(client, root_accounts):
-    """The built-in Uncategorised's mark is not a category icon a file can give: the export leaves it out, and a file
-    that still has it (an export from before this fix) imports with the generic tag."""
+    """A line not yet categorised stays on the root (2026-12-19) and is written as `Expenses`; an older export's
+    `Expenses:Uncategorised` with the built-in's mark (not a category icon a file can give) imports with the generic
+    tag."""
     hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "100"}).json()
     body = {"postings": [leg({"id": root_accounts["Expenses"]}, "debit", "40"), leg(hdfc, "credit", "40")]}
     assert client.post("/api/transactions/", json=body).status_code == 201
     text = client.get("/api/export", params={"format": "ledger"}).text
-    assert "Uncategorised" in text and "circle-dashed" not in text
-    older = text.replace("account Expenses:Uncategorised", "account Expenses:Uncategorised  ; icon: circle-dashed")
+    assert "    Expenses  " in text and "Uncategorised" not in text and "circle-dashed" not in text
+    older = "account Expenses:Uncategorised  ; icon: circle-dashed\n\n" + text.replace(
+        "    Expenses  ", "    Expenses:Uncategorised  "
+    )
     try:
         as_user(OTHER)
-        preview = client.post("/api/import", files={"file": ("a.ledger", older.encode())}, params={"dry_run": True})
-        assert preview.status_code == 200, preview.text
-        done = _import(client, text)
+        done = _import(client, older)
         assert done.status_code == 200, done.text
         assert _icons(client)["Uncategorised"] == "tag"
     finally:

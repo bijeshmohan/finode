@@ -191,7 +191,7 @@ class Api:
             kinds = {c["id"]: c["kind"] for c in self.get("/categories/?include_closed=true")}
             parent = body.get("parent_id")
             if roots.get(parent) in ("Expenses", "Income") or parent in kinds:
-                kind = ("spending" if roots[parent] == "Expenses" else "earning") if parent in roots else kinds[parent]
+                kind = ("expense" if roots[parent] == "Expenses" else "income") if parent in roots else kinds[parent]
                 send = {
                     "name": body["name"],
                     "kind": kind,

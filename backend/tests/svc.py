@@ -39,10 +39,15 @@ def services(session, user=TEST_USER_ID, origin="api"):
 
 
 def uncategorised(session, kind, user=TEST_USER_ID):
-    """The built-in Uncategorised of a kind, made (or reopened) the way an entry with no category makes it."""
-    made = CategoryRepository(session, user).ensure_uncategorised(kind)
+    """The Expenses or Income root of a kind ("expense", "income"; older names read too), which finode reads as its
+    Uncategorised: a line on the root waits to be categorised."""
+    kind = {"expense": "expense", "income": "income"}.get(kind, kind)
+
+    AccountService(
+        AccountRepository(session, user), TransactionRepository(session, user), ProfileRepository(session, user)
+    ).ensure_roots()
     session.commit()
-    return made
+    return CategoryRepository(session, user).uncategorised(kind)
 
 
 def signed_in(client):

@@ -154,7 +154,7 @@ class EntryService:
         earning one."""
         roots = {a.name: a.id for a in self.accounts.list() if a.parent_id is None}
         return {
-            c.id: roots["Expenses" if c.kind == "spending" else "Income"]
+            c.id: roots["Expenses" if c.kind == "expense" else "Income"]
             for c in self.categories.list(include_closed=True)
         }
 

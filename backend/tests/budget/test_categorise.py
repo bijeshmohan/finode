@@ -35,7 +35,7 @@ def books(client):
         "home": _account(client, "Home loan", "liabilities.loan"),
         "food": category(client, "Food", icon="utensils"),
         "fuel": category(client, "Fuel"),
-        "salary": category(client, "Salary", kind="earning"),
+        "salary": category(client, "Salary", kind="income"),
     }
 
 
@@ -51,7 +51,7 @@ def test_an_expense_with_no_category_waits_and_is_filed_with_one_tap(client, boo
     sheet = client.get("/api/views/to-categorise").json()
     assert [e["row"]["id"] for e in sheet["entries"]] == [waiting]
     entry = sheet["entries"][0]
-    assert (entry["kind"], entry["suggested"]) == ("spending", [food])
+    assert (entry["kind"], entry["suggested"]) == ("expense", [food])
     names = [c["name"] for c in sheet["categories"]]
     assert names[0] == "Food" and "Uncategorised" not in names, names
 
@@ -67,16 +67,16 @@ def test_an_expense_with_no_category_waits_and_is_filed_with_one_tap(client, boo
 def test_income_with_no_category_waits_for_an_earning_one(client, books):
     waiting = _save(client, "income", "Acme", _row(None, "credit", "500"), _row(books["bank"]["id"], "debit", "500"))
     entry = client.get("/api/views/to-categorise").json()["entries"][0]
-    assert (entry["row"]["id"], entry["kind"], entry["amount"]) == (waiting, "earning", "500.00")
+    assert (entry["row"]["id"], entry["kind"], entry["amount"]) == (waiting, "income", "500.00")
     wrong = client.post(f"/api/transactions/{waiting}/categorise", json={"category_id": books["food"]["id"]})
-    assert wrong.status_code == 400 and "earning" in wrong.text
+    assert wrong.status_code == 400 and "income" in wrong.text
     right = client.post(f"/api/transactions/{waiting}/categorise", json={"category_id": books["salary"]["id"]})
     assert right.status_code == 200, right.text
 
 
 def test_filing_is_refused_for_built_in_closed_and_unknown(client, books):
     waiting = _save(client, "expense", "Shop", _row(books["bank"]["id"], "credit", "5"), _row(None, "debit", "5"))
-    built_in = next(c for c in client.get("/api/categories/").json() if c["system_key"] == "uncategorised.spending")
+    built_in = next(c for c in client.get("/api/categories/").json() if c["system_key"] == "uncategorised.expense")
     refused = client.post(f"/api/transactions/{waiting}/categorise", json={"category_id": built_in["id"]})
     assert refused.status_code == 400 and "built in" in refused.text
     client.post(f"/api/categories/{books['fuel']['id']}/close")
@@ -92,6 +92,7 @@ def test_filing_is_refused_for_built_in_closed_and_unknown(client, books):
     assert again.status_code == 400 and "nothing waiting" in again.text
 
 
-def test_money_kept_outside_the_budget_never_waits(client, books):
+def test_interest_on_a_loan_waits_to_be_categorised_like_any_expense(client, books):
+    """A category is just where the money went (2026-12-19): loan interest left on the root waits, as any expense."""
     _save(client, "expense", "Bank", _row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750"))
-    assert client.get("/api/views/envelopes").json()["to_categorise"]["count"] == 0
+    assert client.get("/api/views/envelopes").json()["to_categorise"]["count"] == 1

@@ -161,16 +161,16 @@ def _version_6(doc: dict) -> dict:
     groceries = next(c for c in old["categories"] if c["name"] == "Groceries")
     travel = str(uuid4())
     old["categories"] += [
-        {"id": str(uuid4()), "name": "Dairy", "kind": "spending", "parent_id": groceries["id"]},
-        {"id": travel, "name": "Travel", "kind": "spending"},
-        {"id": str(uuid4()), "name": "Stay", "kind": "spending", "parent_id": travel},
+        {"id": str(uuid4()), "name": "Dairy", "kind": "expense", "parent_id": groceries["id"]},
+        {"id": travel, "name": "Travel", "kind": "expense"},
+        {"id": str(uuid4()), "name": "Stay", "kind": "expense", "parent_id": travel},
     ]
     return old
 
 
 def test_a_version_6_file_restores_flat(client, rich):
     doc = client.get("/api/backup").json()
-    assert doc["version"] == 9
+    assert doc["version"] == 10
     budget_types = ("assets.cash", "liabilities.cards")
     types = {a["name"]: a["type"] for a in doc["accounts"] if a.get("type") in budget_types}
     closed = {a["name"] for a in doc["accounts"] if a["closed_on"]}

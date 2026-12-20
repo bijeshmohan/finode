@@ -10,7 +10,7 @@ created lazily on first access by `AccountService._ensure_roots` (a partial
 unique index on `(user, name)` where `parent_id IS NULL` keeps this race-safe).
 There is no stored type: an account's type is its root ancestor, and all
 non-root accounts require a `parent_id`. Roots cannot be renamed, moved, or
-deleted. A budget **category** is its own table (`budget_categories`, see "Budget categories" in [budget.md](budget.md)); an Income or Expenses account is the books' side of one.
+deleted. An Expense or Income **category** is an account one level under the `Expenses` or `Income` root (since 2026-12-20, migration `d1f3b5a7c9e2`; see [categories-and-envelopes.md](../categories-and-envelopes.md)); a line on the root itself waits to be categorised.
 
 `backend/finode/models/transaction.py` defines `Transaction` and `Posting`. A transaction
 contains at least two postings, every posting has a positive amount, and total

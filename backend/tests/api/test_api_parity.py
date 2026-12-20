@@ -176,7 +176,7 @@ def test_a_person_with_an_opening_balance_and_reversing_an_entry_of_theirs(clien
 def test_forgiving_a_debt_and_reversing_it(client, books):
     who = client.post("/api/contacts/", json={"name": "Asha", "opening": {"direction": "receivable", "amount": "40"}})
     who = who.json()["id"]
-    gifts = client.post("/api/categories/", json={"name": "Gifts", "kind": "spending", "icon": "tag"}).json()
+    gifts = client.post("/api/categories/", json={"name": "Gifts", "kind": "expense", "icon": "tag"}).json()
     form = client.get(f"/api/views/people/{who}/forgive").json()
     assert form["direction"] == "receivable" and form["owed"] == "40.00"
     done = client.post(

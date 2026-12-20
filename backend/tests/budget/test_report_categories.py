@@ -64,7 +64,8 @@ def test_a_category_page_lists_the_payments_made_for_it(client, books):
     assert [e["change"] for e in entries] == ["1000.00"] and entries[0]["counter_accounts"][0] == "Bank"
 
 
-def test_a_category_cannot_be_put_on_a_line_to_a_budget_account(client, books):
+def test_a_category_named_on_a_line_to_a_budget_account_is_not_kept(client, books):
+    """A category is an account (2026-12-19): only a line on Expenses or Income can be on one."""
     response = client.post(
         "/api/transactions/",
         json={
@@ -79,4 +80,6 @@ def test_a_category_cannot_be_put_on_a_line_to_a_budget_account(client, books):
             ]
         },
     )
-    assert response.status_code == 400 and "part of the budget" in response.text
+    assert response.status_code == 201, response.text
+    bank_line = next(p for p in response.json()["postings"] if p["account_id"] == books["bank"]["id"])
+    assert bank_line["category_id"] is None

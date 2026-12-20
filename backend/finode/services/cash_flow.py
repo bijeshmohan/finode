@@ -25,7 +25,6 @@ from uuid import UUID
 
 from ..category_icons import DEFAULT as DEFAULT_ICON
 from ..models.account import Account
-from ..models.category import BudgetCategory
 from ..models.transaction import Posting, PostingSide
 from ..repositories import TransactionRepository
 from ..repositories.recurring import RecurringRepository
@@ -184,7 +183,7 @@ class CashFlowConversion:
 
         def label(line_category: UUID | None, money_in: bool, account: Account) -> tuple[CategoryRef, bool]:
             """The line's category and whether it is one the payment never had."""
-            kind = "spending" if money_in else "earning"
+            kind = "expense" if money_in else "income"
             own = categories.get(line_category) if line_category else None
             if own is not None and own.kind == kind:
                 if own.closed_on is not None:
@@ -323,14 +322,10 @@ class CashFlowConversion:
 
         made: dict[tuple[str, str], UUID] = {}
         for (key, kind), name in work.new_categories.items():
-            category = BudgetCategory(user_id=self.ar.uid, name=name, kind=kind, icon=DEFAULT_ICON)
-            made[(key, kind)] = self.categories.cr.add(category).id
+            made[(key, kind)] = self.categories.cr.add(name, kind, DEFAULT_ICON, None, None).id
             result.categories_made.append(name)
-        for category_id in work.reopen:
-            reopened = self.categories.cr.read(category_id)
-            if reopened is not None:
-                reopened.closed_on = None
-                self.ar.db.add(reopened)
+        if work.reopen:
+            self.categories.cr.set_closed(builtins.list(work.reopen), None)
 
         def category(ref: CategoryRef | None) -> UUID | None:
             if ref is None or isinstance(ref, UUID):
@@ -344,7 +339,7 @@ class CashFlowConversion:
         if any(target == "Opening Balances" for _, target, _ in work.retargets):
             targets["Opening Balances"] = self.accounts.opening_balances_account().id
         for posting_id, target, ref in work.retargets:
-            self.tr.retarget_posting(posting_id, targets[target], category(ref))
+            self.tr.retarget_posting(posting_id, category(ref) or targets[target])
         result.rewritten = sum(1 for c in plan.rewritten if c.transaction_id is not None)
         self.tr.db.expire_all()
         for transaction_id in work.deletes:
@@ -352,7 +347,7 @@ class CashFlowConversion:
         result.deleted = len(work.deletes)
 
         for recurring_id, mapping in work.rules:
-            self.rr.retarget(recurring_id, {a: (targets[t], category(ref)) for a, (t, ref) in mapping.items()})
+            self.rr.retarget(recurring_id, {a: category(ref) or targets[t] for a, (t, ref) in mapping.items()})
         result.recurring_rewritten = len(work.rules)
         for recurring_id in work.ends:
             self.rr.end(recurring_id)

@@ -13,7 +13,6 @@ from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, func, select
 
 from ..models.account import Account
-from ..models.category import BudgetCategory
 from ..models.contact import ContactRequest, PartyTransaction
 from ..models.envelope import EnvelopeSpend
 from ..models.recurring import RecurringTransaction
@@ -22,9 +21,8 @@ from ..models.transaction import Posting, PostingSide, Transaction
 from ..models.utils import without_nul
 from ..schemas.transaction import PostingCreate, RelatedRef, TransactionCreate, TransactionUpdate
 from ..tags import clean_tag
-from .account import AccountRepository
 from .cache import remember, remembered
-from .category import ROOT_KINDS, CategoryRepository
+from .category import CategoryRepository
 from .contact_link import LinkRepository
 
 # What the application writes itself (an opening balance, an adjustment): not a merchant to filter by.
@@ -63,7 +61,7 @@ class TransactionRepository:
         """The entries go in one insert, their lines in another and their tags in a third, however many there are: a
         batch, an import and a restore cost the same few round trips for ten entries as for ten thousand."""
         # Before anything is written: the account list the checks read is still remembered, so this asks nothing more.
-        categories = self._line_categories([entry.data.postings for entry in entries])
+        targets = self._line_accounts([entry.data.postings for entry in entries])
         made: builtins.list[Transaction] = []
         for entry in entries:
             fields = entry.data.model_dump(exclude={"postings", "tags", "envelopes"})
@@ -75,66 +73,29 @@ class TransactionRepository:
             self.db.add(transaction)
             made.append(transaction)
         self.db.flush()
-        for entry, transaction, lines in zip(entries, made, categories, strict=True):
-            for posting, category in zip(entry.data.postings, lines, strict=True):
-                values = posting.model_dump(exclude={"category_id"})
-                self.db.add(Posting(**values, category_id=category, transaction_id=transaction.id, user_id=self.uid))
+        for entry, transaction, lines in zip(entries, made, targets, strict=True):
+            for posting, account_id in zip(entry.data.postings, lines, strict=True):
+                values = posting.model_dump(exclude={"category_id", "account_id"})
+                self.db.add(Posting(**values, account_id=account_id, transaction_id=transaction.id, user_id=self.uid))
         self.db.flush()
         self._tag_new({transaction.id: entry.data.tags for entry, transaction in zip(entries, made, strict=True)})
         return made
 
-    def _line_categories(self, entries: Sequence[Sequence[PostingCreate]]) -> builtins.list[builtins.list[UUID | None]]:
-        """The category of each line of each entry: the one given, else (on Expenses or Income) Uncategorised. An entry
-        that stays outside the budget (on a Reserve or a Loan, touching no Cash or Credit: interest added to a loan) has
-        no category at all, so its line on Expenses or Income stays without one. Money that crosses the budget's edge
-        with no line on Expenses or Income (a SIP from the bank into a fund, an EMI) waits on its Reserve or Loan line:
-        Uncategorised spending going in, earning coming out (2026-12-15, the owner's choice: recording and categorising
-        are two steps, and the Add screen asks for no category). In an expense or income that also touches a Reserve or
-        a Loan (a salary paid partly into EPF) only the Expenses or Income line carries one."""
-        # Imported here: the services package imports the repositories.
-        from ..services.account_types import in_budget, outside_type
+    def _line_accounts(self, entries: Sequence[Sequence[PostingCreate]]) -> builtins.list[builtins.list[UUID]]:
+        """The account each line of each entry posts to. A category is an account (2026-12-19): a line that names one
+        on the Expenses or Income root (or names only the category) posts to the category's account. A category named
+        on any other line (SIP on a fund's line, from before crossing the budget's edge stopped needing one) is not
+        kept: that entry is a transfer."""
+        categories = CategoryRepository(self.db, self.uid).ids()
 
-        every = {a.id: a for a in AccountRepository(self.db, self.uid).list()}
-        fallback: dict[UUID, UUID | None] = {}  # by account: the Uncategorised of its root, or none off Expenses/Income
-        waiting: dict[str, UUID] = {}  # by kind: the Uncategorised a crossing waits on
+        def target(p: PostingCreate) -> UUID:
+            if p.category_id in categories and (p.account_id is None or p.account_id in categories):
+                return p.category_id
+            if p.account_id is None:
+                raise ValueError("the line has no account!")
+            return p.account_id
 
-        def root_kind(account_id: UUID) -> str | None:
-            root = every.get(account_id)
-            while root is not None and root.parent_id is not None and root.parent_id in every:
-                root = every[root.parent_id]
-            return ROOT_KINDS.get(root.name) if root is not None and root.parent_id is None else None
-
-        def uncategorised(account_id: UUID) -> UUID | None:
-            if account_id not in fallback:
-                kind = root_kind(account_id)
-                fallback[account_id] = (
-                    CategoryRepository(self.db, self.uid).ensure_uncategorised(kind).id if kind else None
-                )
-            return fallback[account_id]
-
-        def crossing(side: PostingSide) -> UUID:
-            kind = "spending" if side == PostingSide.DEBIT else "earning"
-            if kind not in waiting:
-                waiting[kind] = CategoryRepository(self.db, self.uid).ensure_uncategorised(kind).id
-            return waiting[kind]
-
-        def lines(postings: Sequence[PostingCreate]) -> builtins.list[UUID | None]:
-            found = [every[p.account_id] for p in postings if p.account_id in every]
-            touches = any(in_budget(a) for a in found)
-            if not touches and any(outside_type(a) for a in found):
-                return [p.category_id for p in postings]
-            books = any(p.account_id is not None and root_kind(p.account_id) for p in postings)
-            out: builtins.list[UUID | None] = []
-            for p in postings:
-                if p.category_id is not None:
-                    out.append(p.category_id)
-                elif touches and not books and p.account_id in every and outside_type(every[p.account_id]):
-                    out.append(crossing(p.side))
-                else:
-                    out.append(uncategorised(p.target) if p.account_id is not None else None)
-            return out
-
-        return [lines(postings) for postings in entries]
+        return [[target(p) for p in postings] for postings in entries]
 
     def read(self, transaction_id: UUID) -> Transaction | None:
         statement = select(Transaction).where(
@@ -214,17 +175,11 @@ class TransactionRepository:
                 .join(Account, Account.id == Posting.account_id)
                 .where(Posting.user_id == self.uid, col(Account.name).icontains(text, autoescape=True))
             )
-            labelled = (
-                select(Posting.transaction_id)
-                .join(BudgetCategory, BudgetCategory.id == Posting.category_id)
-                .where(Posting.user_id == self.uid, col(BudgetCategory.name).icontains(text, autoescape=True))
-            )
             statement = statement.where(
                 or_(
                     col(Transaction.payee).icontains(text, autoescape=True),
                     col(Transaction.comment).icontains(text, autoescape=True),
                     col(Transaction.id).in_(named),
-                    col(Transaction.id).in_(labelled),
                 )
             )
         if kind and kind_accounts is not None:
@@ -538,12 +493,10 @@ class TransactionRepository:
             grouped.setdefault(posting.transaction_id, []).append(posting)
         return grouped
 
-    def retarget_posting(self, posting_id: UUID, account_id: UUID, category_id: UUID | None) -> None:
-        """Point one line at another account with another label (the cash-flow conversion). Nothing is committed."""
+    def retarget_posting(self, posting_id: UUID, account_id: UUID) -> None:
+        """Point one line at another account (the cash-flow conversion). Nothing is committed."""
         self.db.exec(
-            update(Posting)
-            .where(Posting.user_id == self.uid, Posting.id == posting_id)
-            .values(account_id=account_id, category_id=category_id)
+            update(Posting).where(Posting.user_id == self.uid, Posting.id == posting_id).values(account_id=account_id)
         )
 
     def posting_rows(self, date_to: date):
@@ -628,18 +581,19 @@ class TransactionRepository:
     def category_sums(
         self, kind: str, date_from: date, date_to: date
     ) -> builtins.list[tuple[UUID, PostingSide, Decimal]]:
-        """What the lines labelled with a category of one kind add up to in a period: (category, side, total). One query."""
+        """What the lines on the categories of one kind add up to in a period: (category, side, total), the root's own
+        lines under the root (Uncategorised). One query."""
+        ids = [c.id for c in CategoryRepository(self.db, self.uid).list() if c.kind == kind]
         statement = (
-            select(Posting.category_id, Posting.side, func.sum(Posting.amount))
+            select(Posting.account_id, Posting.side, func.sum(Posting.amount))
             .join(Transaction, Transaction.id == Posting.transaction_id)
-            .join(BudgetCategory, BudgetCategory.id == Posting.category_id)
             .where(
                 Posting.user_id == self.uid,
                 Transaction.date >= date_from,
                 Transaction.date <= date_to,
-                BudgetCategory.kind == kind,
+                col(Posting.account_id).in_(ids or [UUID(int=0)]),
             )
-            .group_by(col(Posting.category_id), col(Posting.side))
+            .group_by(col(Posting.account_id), col(Posting.side))
         )
         return [(c, s, Decimal(total)) for c, s, total in self.db.exec(statement).all()]
 
@@ -650,7 +604,7 @@ class TransactionRepository:
         return builtins.list(
             self.db.exec(
                 select(Posting).where(
-                    Posting.user_id == self.uid, col(Posting.category_id).in_(builtins.list(category_ids))
+                    Posting.user_id == self.uid, col(Posting.account_id).in_(builtins.list(category_ids))
                 )
             ).all()
         )
@@ -717,7 +671,7 @@ class TransactionRepository:
                 Posting.transaction_id == transaction_id,
                 col(Posting.id).in_(posting_ids),
             )
-            .values(category_id=category_id)
+            .values(account_id=category_id)
         )
         self.db.exec(
             update(Transaction)
@@ -731,7 +685,7 @@ class TransactionRepository:
         return builtins.list(
             self.db.exec(
                 select(Posting.transaction_id)
-                .where(Posting.user_id == self.uid, Posting.category_id == category)
+                .where(Posting.user_id == self.uid, Posting.account_id == category)
                 .distinct()
             ).all()
         )
@@ -741,25 +695,16 @@ class TransactionRepository:
         source: UUID,
         target: UUID,
         origin: str | None,
-        categories: tuple[UUID, UUID] | None = None,
     ) -> builtins.list[UUID]:
-        """Move every posting from one account to another (a merge). With `categories` (source's, target's) every
-        line labelled with the first takes the second. Each entry it touches records who did it
-        (`updated_via`). Returns the entries that moved. Nothing is committed."""
+        """Move every posting from one account to another (a merge; a category merge too, since a category is an
+        account). Each entry it touches records who did it (`updated_via`). Returns the entries that moved. Nothing
+        is committed."""
         transaction_ids = self.transactions_touching(source)
-        if categories is not None:
-            transaction_ids = builtins.list(dict.fromkeys([*transaction_ids, *self.labelled(categories[0])]))
         if not transaction_ids:
             return []
         self.db.exec(
             update(Posting).where(Posting.user_id == self.uid, Posting.account_id == source).values(account_id=target)
         )
-        if categories is not None:
-            self.db.exec(
-                update(Posting)
-                .where(Posting.user_id == self.uid, Posting.category_id == categories[0])
-                .values(category_id=categories[1])
-            )
         self.db.exec(
             update(Transaction)
             .where(Transaction.user_id == self.uid, col(Transaction.id).in_(transaction_ids))
@@ -769,21 +714,9 @@ class TransactionRepository:
         return transaction_ids
 
     def relabel_category(self, old: UUID, new: UUID, origin: str | None) -> builtins.list[UUID]:
-        """Every line labelled with one category takes another (a merge). Each entry records who did it.
+        """Every line on one category moves to another (a merge). Each entry records who did it.
         Returns the entries that changed. Nothing is committed."""
-        transaction_ids = self.labelled(old)
-        if not transaction_ids:
-            return []
-        self.db.exec(
-            update(Posting).where(Posting.user_id == self.uid, Posting.category_id == old).values(category_id=new)
-        )
-        self.db.exec(
-            update(Transaction)
-            .where(Transaction.user_id == self.uid, col(Transaction.id).in_(transaction_ids))
-            .values(updated_via=origin)
-        )
-        self.db.expire_all()  # the bulk updates above changed rows the session may hold
-        return transaction_ids
+        return self.repoint_account(old, new, origin)
 
     def last_change(self) -> datetime | None:
         """When any transaction was last made or changed."""
@@ -891,7 +824,7 @@ class TransactionRepository:
         account); what is left over is added or removed. So correcting an amount never replaces the posting.
         """
         postings = builtins.list(postings)
-        categories = self._line_categories([postings])[0]
+        targets = self._line_accounts([postings])[0]
         remaining = list(self.postings(transaction.id))
         taken: builtins.list[Posting | None] = [None] * len(postings)
         for exact in (True, False):
@@ -899,22 +832,21 @@ class TransactionRepository:
                 if taken[index] is not None:
                     continue
                 for old in remaining:
-                    if old.account_id == data.account_id and (not exact or old.side == data.side):
+                    if old.account_id == targets[index] and (not exact or old.side == data.side):
                         taken[index] = old
                         remaining.remove(old)
                         break
         for posting in remaining:
             self.db.delete(posting)
-        for data, old, category in zip(postings, taken, categories, strict=True):
+        for data, old, account_id in zip(postings, taken, targets, strict=True):
             if old is None:
-                values = data.model_dump(exclude={"category_id"})
-                self.db.add(Posting(**values, category_id=category, transaction_id=transaction.id, user_id=self.uid))
+                values = data.model_dump(exclude={"category_id", "account_id"})
+                self.db.add(Posting(**values, account_id=account_id, transaction_id=transaction.id, user_id=self.uid))
             else:
-                old.account_id, old.side, old.amount, old.category_id, old.posted_on = (
-                    data.account_id,
+                old.account_id, old.side, old.amount, old.posted_on = (
+                    account_id,
                     data.side,
                     data.amount,
-                    category,
                     data.posted_on,
                 )
                 self.db.add(old)

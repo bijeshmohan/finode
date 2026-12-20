@@ -54,7 +54,7 @@ class CategoryIndex:
     @staticmethod
     def _check(category: CategoryRead, kind: str | None, open_only: bool) -> CategoryRead:
         if kind is not None and category.kind != kind:
-            article = "an" if category.kind == "earning" else "a"
+            article = "an" if category.kind == "income" else "a"
             raise ValueError(f"'{category.name}' is {article} {category.kind} category, not a {kind} one!")
         if open_only and category.closed_on is not None:
             raise ValueError(f"'{category.name}' is closed: the user can reopen it in finode to use it!")

@@ -31,10 +31,10 @@ def _refused(e: ValueError) -> HTTPException:
 
 @router.get("/", response_model=list[CategoryRead])
 def list_categories(
-    categories: Categories, kind: Literal["spending", "earning"] | None = None, include_closed: bool = False
+    categories: Categories, kind: Literal["expense", "income"] | None = None, include_closed: bool = False
 ):
-    """Your categories (what money was for): spending ones are what the budget plans against, earning ones label
-    income. A group has no parent; a category inside it names it as `parent_id`."""
+    """Your categories (what money was for): Expense categories and Income categories, each an account one level under
+    the Expenses or Income root (one flat list). Those roots read as Uncategorised: a line on one waits to be filed."""
     return categories.list(kind, include_closed)
 
 
@@ -57,7 +57,7 @@ def get_category(category_id: UUID, categories: Categories):
 
 @router.patch("/{category_id}", response_model=CategoryRead)
 def update_category(category_id: UUID, data: CategoryUpdate, categories: Categories):
-    """Rename a category, change its note or move it into another group (`parent_id`; null takes it out of its group)."""
+    """Rename a category or change its note, icon or colour."""
     try:
         return categories.update(category_id, data)
     except SystemAccountError as e:

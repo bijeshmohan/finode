@@ -103,8 +103,8 @@ async def test_ledger_rules_still_apply(session, books, secret):
     async with running_app(session), mcp_client(secret) as c:
         with pytest.raises(ToolFailed, match="top-level"):
             await call(c, "record_transaction", amount="10", from_account="Assets", to_account="Groceries")
-        with pytest.raises(ToolFailed, match="name a category instead of plain Expenses"):
-            await call(c, "record_transaction", amount="10", from_account="HDFC", to_account="Expenses")
+        # plain Expenses is allowed since 2026-12-19: the line waits on the root to be categorised
+        await call(c, "record_transaction", amount="10", from_account="HDFC", to_account="Expenses")
         with pytest.raises(ToolFailed, match="must differ"):
             await call(c, "record_transaction", amount="10", from_account="HDFC", to_account="HDFC")
         with pytest.raises(ToolFailed, match="balance"):
@@ -261,11 +261,11 @@ async def test_create_account(session, client, books, secret):
             await call(c, "create_account", name="Fund", kind="Investments")
 
 
-async def test_a_reserve_is_outside_the_budget_and_money_into_it_needs_a_category(session, client, books, secret):
+async def test_a_reserve_is_outside_the_budget_and_money_into_it_is_a_transfer(session, client, books, secret):
+    """Since 2026-12-19 a category is an account under Expenses or Income, and crossing the budget's edge needs none."""
     from tests.books import category
 
     category(client, "SIP")
-    category(client, "Redeemed", kind="earning")
     async with running_app(session), mcp_client(secret) as c:
         fund = (await call(c, "create_account", name="Axis fund", kind="Reserve"))["created"]
         assert fund["path"] == "Assets:Reserve:Axis fund"
@@ -273,21 +273,20 @@ async def test_a_reserve_is_outside_the_budget_and_money_into_it_needs_a_categor
         assert epf["path"] == "Assets:Reserve:EPF", "the type's old name still works"
         loan = (await call(c, "create_account", name="Home loan", kind="Loan"))["created"]
         assert loan["path"] == "Liabilities:Loan:Home loan"
-        waits = await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund")
-        assert any(p.get("category") == "Uncategorised" for p in waits["recorded"]["postings"]), waits
-        await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund", category="SIP")
-        await call(
-            c, "record_transaction", amount="40", from_account="Axis fund", to_account="HDFC", category="Redeemed"
+        sip = await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund")
+        assert all(
+            p["account"] in ("Assets:Cash:HDFC", "Assets:Reserve:Axis fund") for p in sip["recorded"]["postings"]
         )
+        labelled = await call(
+            c, "record_transaction", amount="100", from_account="HDFC", to_account="Axis fund", category="SIP"
+        )
+        assert "Expenses:SIP" not in {p["account"] for p in labelled["recorded"]["postings"]}, "a transfer keeps none"
         await call(c, "record_transaction", amount="10", from_account="Axis fund", to_account="Home loan")
-        # Interest added to the loan stays outside the budget: it needs no category, and the budget does not count it.
-        interest = await call(c, "record_transaction", amount="750", from_account="Home loan", to_account="Expenses")
-        assert interest["recorded"]["postings"][0].get("category") is None, interest
         category(client, "Interest")
-        with pytest.raises(ToolFailed, match="takes no category"):
-            await call(c, "record_transaction", amount="750", from_account="Home loan", to_account="Interest")
-        with pytest.raises(ToolFailed, match="name a category instead of plain Expenses"):
-            await call(c, "record_transaction", amount="5", from_account="HDFC", to_account="Expenses")
+        interest = await call(c, "record_transaction", amount="750", from_account="Home loan", to_account="Interest")
+        assert "Expenses:Interest" in {p["account"] for p in interest["recorded"]["postings"]}, "loan interest may"
+        plain = await call(c, "record_transaction", amount="5", from_account="HDFC", to_account="Expenses")
+        assert "Expenses" in {p["account"] for p in plain["recorded"]["postings"]}, "it waits to be categorised"
 
 
 async def test_accounts_cannot_be_deleted_and_prompts_exist(session, secret):

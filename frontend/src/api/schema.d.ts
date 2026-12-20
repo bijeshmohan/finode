@@ -543,8 +543,8 @@ export interface paths {
         };
         /**
          * List Categories
-         * @description Your categories (what money was for): spending ones are what the budget plans against, earning ones label
-         *     income. A group has no parent; a category inside it names it as `parent_id`.
+         * @description Your categories (what money was for): Expense categories and Income categories, each an account one level under
+         *     the Expenses or Income root (one flat list). Those roots read as Uncategorised: a line on one waits to be filed.
          */
         get: operations["list_categories_api_categories__get"];
         put?: never;
@@ -575,7 +575,7 @@ export interface paths {
         head?: never;
         /**
          * Update Category
-         * @description Rename a category, change its note or move it into another group (`parent_id`; null takes it out of its group).
+         * @description Rename a category or change its note, icon or colour.
          */
         patch: operations["update_category_api_categories__category_id__patch"];
         trace?: never;
@@ -812,7 +812,7 @@ export interface paths {
         /**
          * Forgive
          * @description Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts
-         *     given) or what you owe them and they let you off (`payable`, earning under an earning category). No money moves; it
+         *     given) or what you owe them and they let you off (`payable`, income under an Income category). No money moves; it
          *     clears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo
          *     it with `POST /{contact_id}/entries/{transaction_id}/reverse`.
          */
@@ -2136,9 +2136,8 @@ export interface paths {
         };
         /**
          * Category View
-         * @description A category's own page for a month: its figure, its entries newest first and, for a spending category, its
-         *     `budget` that month. A spending category's month may be a later one (its budget is planned ahead, as on Budgets);
-         *     an earning one's never is.
+         * @description A category's own page for a month: its figure, its entries newest first and, and the months it has
+         *     figures in.
          */
         get: operations["category_view_api_views_categories__category_id__get"];
         put?: never;
@@ -2395,7 +2394,7 @@ export interface paths {
         /**
          * Forgive Form View
          * @description Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
-         *     amount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning
+         *     amount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income
          *     ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
          *     404 for a person who is not the caller's.
          */
@@ -2417,7 +2416,7 @@ export interface paths {
         };
         /**
          * Proposal Form View
-         * @description Where accepting a shared bill sent to you starts: the bill in your terms, your spending categories, and your
+         * @description Where accepting a shared bill sent to you starts: the bill in your terms, your Expense categories, and your
          *     Cash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you.
          */
         get: operations["proposal_form_view_api_views_proposal_form_get"];
@@ -3264,7 +3263,7 @@ export interface components {
         };
         /**
          * CategoryBudgetRead
-         * @description A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
+         * @description An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
          *     spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).
          */
         CategoryBudgetRead: {
@@ -3294,7 +3293,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "spending" | "earning";
+            kind: "expense" | "income";
             /** Name */
             name: string;
             /** Tint */
@@ -3310,7 +3309,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "spending" | "earning";
+            kind: "expense" | "income";
             /** Name */
             name: string;
             /** Tint */
@@ -3342,7 +3341,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "spending" | "earning";
+            kind: "expense" | "income";
             /** Name */
             name: string;
             /** Tint */
@@ -3392,7 +3391,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "spending" | "earning";
+            kind: "expense" | "income";
             /** Name */
             name: string;
             /** System Key */
@@ -3462,7 +3461,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "spending" | "earning";
+            kind: "expense" | "income";
             /** Month */
             month: string;
             /** Name */
@@ -4319,8 +4318,8 @@ export interface components {
         };
         /**
          * ForgiveCreate
-         * @description Letting a debt go. `receivable`: what the person owes you and you will not ask back, spending in a spending
-         *     category (Gifts given). `payable`: what you owed them and they let you off, earning in an earning category (Gifts
+         * @description Letting a debt go. `receivable`: what the person owes you and you will not ask back, spent in an Expense
+         *     category (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts
          *     received). It clears what is owed oldest first, never beyond it, and moves the budget through the category.
          */
         ForgiveCreate: {
@@ -4349,7 +4348,7 @@ export interface components {
         /**
          * ForgiveFormView
          * @description Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it
-         *     may go under: spending ones to let go of what they owe you, earning ones when they let you off.
+         *     may go under: Expense ones to let go of what they owe you, Income ones when they let you off.
          */
         ForgiveFormView: {
             /** Categories */
@@ -5337,7 +5336,7 @@ export interface components {
         };
         /**
          * ProposalFormView
-         * @description Where accepting a shared bill starts: the bill in your terms, your spending categories, and (only when you paid
+         * @description Where accepting a shared bill starts: the bill in your terms, your Expense categories, and (only when you paid
          *     some of it) your accounts to say which one.
          */
         ProposalFormView: {
@@ -6667,7 +6666,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "spending" | "earning";
+            kind: "expense" | "income";
             row: components["schemas"]["RowRead"];
             /** Suggested */
             suggested: string[];
@@ -7659,7 +7658,7 @@ export interface operations {
     list_categories_api_categories__get: {
         parameters: {
             query?: {
-                kind?: ("spending" | "earning") | null;
+                kind?: ("expense" | "income") | null;
                 include_closed?: boolean;
             };
             header?: never;

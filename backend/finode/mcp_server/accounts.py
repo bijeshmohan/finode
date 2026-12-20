@@ -55,9 +55,13 @@ class AccountIndex:
                 current = by_id[current.parent_id]
                 segments.insert(0, current.name)
             self.entries[account.id] = Entry(account, segments, segments[0], account.id in parents)
-        # Categories are not accounts; they are only named here, as the journal would write them (Expenses:Food).
+        # A category is an account under Expenses or Income (2026-12-19); the API still shows its lines on the root with
+        # the category named, so they are named here as the journal writes them (Expenses:Food). A root's own lines
+        # (read as Uncategorised) are named by the root.
         self.category_paths: dict[UUID, str] = {
-            c.id: ("Expenses" if c.kind == "spending" else "Income") + ":" + c.name for c in categories or []
+            c.id: ("Expenses" if c.kind == "expense" else "Income") + ":" + c.name
+            for c in categories or []
+            if c.system_key is None
         }
         self.category_names: dict[UUID, str] = {c.id: c.name for c in categories or []}
 
@@ -193,10 +197,10 @@ class Places:
                 ]
                 if len(ends) > 1 and not _is_id(name):
                     listed = ", ".join(
-                        sorted(("Expenses:" if c.kind == "spending" else "Income:") + c.name for c in ends)
+                        sorted(("Expenses:" if c.kind == "expense" else "Income:") + c.name for c in ends)
                     )
                     raise ValueError(f"'{text}' matches {len(ends)} places: {listed}. Use the full path!")
-            root = "Expenses" if category.kind == "spending" else "Income"
+            root = "Expenses" if category.kind == "expense" else "Income"
             found.append(Place(f"{root}:{category.name}", self.roots[root], category.id))
         except ValueError as e:
             problems.append(str(e))
@@ -222,5 +226,5 @@ class Places:
         if len(parts) > 1:
             root = ROOT_ALIASES.get(parts[0].casefold(), parts[0].casefold())
             if root in ("expenses", "income"):
-                return ("spending" if root == "expenses" else "earning"), ":".join(parts[1:])
+                return ("expense" if root == "expenses" else "income"), ":".join(parts[1:])
         return None, text

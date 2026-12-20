@@ -57,7 +57,7 @@ describe("adding from the picker", () => {
       within(await screen.findByRole("dialog", { name: "Icon" })).getByRole("button", { name: "coffee" }),
     );
     await userEvent.click(within(sheet).getByRole("button", { name: "Add envelope" }));
-    expect(await sent(fetch, "/api/categories/")).toEqual({ name: "Coffee", kind: "spending", icon: "coffee" });
+    expect(await sent(fetch, "/api/categories/")).toEqual({ name: "Coffee", kind: "expense", icon: "coffee" });
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "New envelope" })).not.toBeInTheDocument();
     });
@@ -81,7 +81,7 @@ describe("adding from the picker", () => {
       within(await screen.findByRole("dialog", { name: "Icon" })).getByRole("button", { name: "laptop" }),
     );
     await userEvent.click(within(sheet).getByRole("button", { name: "Add category" }));
-    expect(await sent(fetch, "/api/categories/")).toEqual({ name: "Freelance", kind: "earning", icon: "laptop" });
+    expect(await sent(fetch, "/api/categories/")).toEqual({ name: "Freelance", kind: "income", icon: "laptop" });
   });
 
   it("an account of the type chosen, with a balance", async () => {

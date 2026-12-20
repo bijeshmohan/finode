@@ -148,7 +148,7 @@ def test_the_rest_can_become_a_borrowing_an_advance_or_a_gift(client, bank, alic
     assert balance(client, bank["id"]) == 10300
     payable = client.get(f"/api/contacts/{alice['id']}/obligations", params={"direction": "payable"}).json()
     assert [(o["source_type"], float(o["outstanding_amount"])) for o in payable] == [("borrowing", 300.0)]
-    gift = category(client, "Presents", kind="earning")
+    gift = category(client, "Presents", kind="income")
     ok = settle(client, alice, bank, "50", excess_as="gift", excess_category_id=gift["id"])
     assert ok.status_code == 201, (
         "nothing is owed to you any more, so all 50 is the rest: a gift under an earning category"

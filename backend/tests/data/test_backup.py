@@ -167,7 +167,7 @@ def rich(client, root_accounts):
         },
     )
     assert trip.status_code == 201, trip.text
-    rent = client.post("/api/categories/", json={"name": "Rent", "kind": "earning", "icon": "tag"}).json()
+    rent = client.post("/api/categories/", json={"name": "Rent", "kind": "income", "icon": "tag"}).json()
     shared_income = sharing(client).record_income(
         {
             "description": "Rent, Flat 4B",
@@ -222,7 +222,7 @@ def canonical(doc: dict) -> dict:
     for category_id, c in cats.items():
         group = cats.get(c.get("parent_id"))
         paths[category_id] = (
-            ("Expenses" if c["kind"] == "spending" else "Income")
+            ("Expenses" if c["kind"] == "expense" else "Income")
             + ":"
             + (f"{group['name']}:" if group else "")
             + c["name"]
@@ -331,7 +331,7 @@ def test_the_backup_has_everything(client, rich):
         and 'attachment; filename="finode-backup-' in response.headers["content-disposition"]
     )
     doc = response.json()
-    assert doc["format"] == "finode-backup" and doc["version"] == 9
+    assert doc["format"] == "finode-backup" and doc["version"] == 10
     assert doc["profile"]["first_name"] == "Ada" and doc["profile"]["default_currency"] == "INR"
     names = {a["name"] for a in doc["accounts"]}
     assert {
@@ -788,7 +788,7 @@ def _restore_as_other(client, doc):
 
 def test_the_backup_keeps_category_icons(client, rich):
     doc = client.get("/api/backup").json()
-    assert doc["version"] == 9
+    assert doc["version"] == 10
     assert {c["name"]: c["icon"] for c in doc["categories"]}["Groceries"] == "shopping-cart"
 
 
@@ -825,4 +825,4 @@ def test_v8_unknown_icon_is_refused(client, rich):
     response, icons = _restore_as_other(client, doc)
     assert response.status_code == 400
     assert "Groceries" in response.text and "'rocket' is not one of finode's category icons" in response.text
-    assert icons == {}, "nothing was restored"
+    assert set(icons) <= {"Uncategorised"}, "nothing was restored (the roots read as Uncategorised)"

@@ -23,7 +23,7 @@ def places(client, root_accounts):
         "loan": account("Home Loan", "Liabilities", on_budget=False),
         "food": UUID(category(client, "Food")["id"]),
         "emi": UUID(category(client, "EMI")["id"]),
-        "salary": UUID(category(client, "Salary", "earning")["id"]),
+        "salary": UUID(category(client, "Salary", "income")["id"]),
         "ada": UUID(client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]),
         "expenses": root_accounts["Expenses"],
     }

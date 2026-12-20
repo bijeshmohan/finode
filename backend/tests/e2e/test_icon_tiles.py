@@ -45,7 +45,7 @@ def spent(api, books):
                 }
             ],
         )
-    api.post("/categories/", name="Freelance", kind="earning", icon="laptop")  # Categories lists income only
+    api.post("/categories/", name="Freelance", kind="income", icon="laptop")  # Categories lists income only
     api.post(
         "/envelopes/moves",
         to_envelope_id=books["groceries_envelope"]["id"],

@@ -64,7 +64,7 @@ class ReportService:
         )
 
         income, expenses = self._period_totals(roots, period_start, period_end)
-        spent = sum(self.category_totals("spending", period_start, period_end).values(), Decimal("0.00"))
+        spent = sum(self.category_totals("expense", period_start, period_end).values(), Decimal("0.00"))
 
         return SummaryRead(
             currency=self.accounts.currency().code,
@@ -80,11 +80,12 @@ class ReportService:
     def _period_totals(
         self, roots: dict[str, AccountRead], period_start: date, period_end: date
     ) -> tuple[Decimal, Decimal]:
-        """(income, expenses) for a period from one query: what came in on Income and went out on Expenses."""
-        income_id, expenses_id = roots["Income"].id, roots["Expenses"].id
+        """(income, expenses) for a period from one query: what came in on Income and went out on Expenses, each root
+        with its categories (accounts under it)."""
+        kinds = {c.id: c.kind for c in self.cr.list()}
         income = expenses = Decimal("0.00")
-        for posting in self.tr.postings_for_accounts([income_id, expenses_id], period_start, period_end):
-            if posting.account_id == income_id:
+        for posting in self.tr.postings_for_accounts(list(kinds), period_start, period_end):
+            if kinds[posting.account_id] == "income":
                 income += posting.amount if posting.side == PostingSide.CREDIT else -posting.amount
             else:
                 expenses += posting.amount if posting.side == PostingSide.DEBIT else -posting.amount
@@ -93,9 +94,9 @@ class ReportService:
     def category_totals(self, kind: str, period_start: date, period_end: date) -> dict:
         """What each category took in a period, by what its lines say they were for (a payment into a loan counts for
         the category it was labelled with). It is what the Budget and the Categories page show."""
-        if kind not in ("spending", "earning"):
-            raise ValueError("categories are spending or earning!")
-        normal_side = PostingSide.DEBIT if kind == "spending" else PostingSide.CREDIT
+        if kind not in ("expense", "income"):
+            raise ValueError("categories are expense or income!")
+        normal_side = PostingSide.DEBIT if kind == "expense" else PostingSide.CREDIT
         totals: dict = {}
         for category, side, amount in self.tr.category_sums(kind, period_start, period_end):
             totals[category] = totals.get(category, Decimal("0.00")) + (amount if side == normal_side else -amount)
@@ -122,7 +123,7 @@ class ReportService:
         def group_of(category_id: UUID) -> str:
             return by_id[category_id].name
 
-        own = self.category_totals("spending" if root_name == "Expenses" else "earning", period_start, period_end)
+        own = self.category_totals("expense" if root_name == "Expenses" else "income", period_start, period_end)
         totals: dict[str, Decimal] = {}
         for account_id, value in own.items():
             key = group_of(account_id)
@@ -190,10 +191,8 @@ class ReportService:
                     problems.append(f"{label} posts to the root account '{account.name}'")
                 if posting.amount <= 0:
                     problems.append(f"{label} has a posting that is not positive")
-                # A line on Expenses or Income is told apart by what it was for, as a journal would by its account.
-                line = lines.setdefault(
-                    (account.id, posting.category_id if on_books else None), [Decimal(0), Decimal(0)]
-                )
+                # A category is an account (Expenses:Groceries), as a journal has it; the roots' own lines wait.
+                line = lines.setdefault(account.id, [Decimal(0), Decimal(0)])
                 if posting.side == PostingSide.DEBIT:
                     debit += posting.amount
                     line[0] += posting.amount
@@ -205,20 +204,9 @@ class ReportService:
             total_debit += debit
             total_credit += credit
 
-        categories = {c.id: c for c in self.cr.list()}
-
-        def category_path(category_id: UUID) -> str:
-            return categories[category_id].name
-
         result_lines = [
-            TrialBalanceLine(
-                account=f"{path_of(account_id)}:{category_path(category)}"
-                if category in categories
-                else path_of(account_id),
-                debit=debit,
-                credit=credit,
-            )
-            for (account_id, category), (debit, credit) in lines.items()
+            TrialBalanceLine(account=path_of(account_id), debit=debit, credit=credit)
+            for account_id, (debit, credit) in lines.items()
         ]
         result_lines.sort(key=lambda line: line.account)
         return TrialBalanceRead(

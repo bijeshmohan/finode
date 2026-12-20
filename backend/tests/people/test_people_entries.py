@@ -661,7 +661,7 @@ def test_nothing_changes_once_a_share_was_paid_back_or_when_the_edit_fails(clien
 
 def test_income_with_part_of_it_theirs(client, bank):
     alice = person(client)
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     done = save(client, income_form(bank, rent, [alice], comment="Q4", tags=["rent"]))
     assert done.status_code in OK and done.json()["recorded"] == "income-shared", done.text
     assert float(contact(client, alice)["payable"]) == 4000 and earned(client) == 6000, "only your part is income"
@@ -673,14 +673,14 @@ def test_income_with_part_of_it_theirs(client, bank):
 
 def test_someone_received_it_for_you(client, bank):
     alice = person(client)
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     assert save(client, income_form(bank, rent, [], **{f"got_{alice['id']}": "3000"})).status_code in OK
     assert float(contact(client, alice)["receivable"]) == 3000 and earned(client) == 10000 and balance(client) == 17000
 
 
 def test_the_rules_of_income_with_people(client, bank):
     alice = person(client)
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     nobody = save(client, income_form(bank, rent, []))
     assert nobody.status_code == 400 and "name a person" in nobody.text
     no_account = save(client, {k: v for k, v in income_form(bank, rent, [alice]).items() if k != "income_account_id"})
@@ -692,7 +692,7 @@ def test_the_rules_of_income_with_people(client, bank):
 
 def test_shared_income_is_edited_in_place_and_back_into_an_ordinary_one(client, bank):
     alice, bob = person(client), person(client, "Bob")
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     assert save(client, income_form(bank, rent, [alice])).status_code in OK
     made = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Rent, Flat 4B")
     form = view(client, "entry-form", transaction_id=made["id"])
@@ -725,7 +725,7 @@ def test_shared_income_is_edited_in_place_and_back_into_an_ordinary_one(client, 
 
 def test_an_ordinary_income_becomes_shared_in_place(client, bank):
     alice = person(client)
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     made = client.post(
         "/api/transactions/",
         json={
@@ -744,7 +744,7 @@ def test_an_ordinary_income_becomes_shared_in_place(client, bank):
 
 def test_shared_income_shows_on_the_persons_page_and_can_be_reversed_there(client, bank):
     alice = person(client)
-    rent = category(client, "Rent", kind="earning")
+    rent = category(client, "Rent", kind="income")
     assert save(client, income_form(bank, rent, [alice])).status_code in OK
     made = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Rent, Flat 4B")
     seen = view(client, f"people/{alice['id']}")

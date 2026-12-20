@@ -37,10 +37,20 @@ class RecurringService:
     def _to_read(self, rule: RecurringTransaction, rows: dict | None = None) -> RecurringRead:
         rows = self.repo.postings() if rows is None else rows
         read = RecurringRead.model_validate(rule, from_attributes=True)
-        read.category_id = rule.category_id
+        # Shown as clients still read it: a category's line on its root with the category named (see
+        # CategoryRepository.present).
+        cr = self.transactions.cr
+        if rule.from_account_id is not None:
+            read.from_account_id = cr.present(rule.from_account_id)[0]
+        if rule.to_account_id is not None:
+            read.to_account_id = cr.present(rule.to_account_id)[0]
+        read.category_id = cr.label(rule.category_id) if rule.category_id is not None else None
         read.postings = [
             RecurringPostingData(
-                account_id=p.account_id, side=PostingSide(p.side), amount=p.amount, category_id=p.category_id
+                account_id=cr.present(p.account_id)[0],
+                side=PostingSide(p.side),
+                amount=p.amount,
+                category_id=cr.label(p.account_id),
             )
             for p in rows.get(rule.id, [])
         ]
@@ -78,7 +88,7 @@ class RecurringService:
         )
 
     def _rows_on_roots[T: RecurringCreate | RecurringUpdate](self, data: T) -> T:
-        """A row that names only its category records on Expenses (a spending category) or Income (an earning one)."""
+        """A row that names only its category records on that category (an account under Expenses or Income)."""
         if not any(p.account_id is None for p in data.postings):
             return data
         categories = {c.id: c for c in self.transactions.cr.list()}
@@ -89,14 +99,15 @@ class RecurringService:
                 category = categories.get(p.category_id) if p.category_id else None
                 if category is None:
                     raise ValueError(f"category '{p.category_id}' not found!")
-                p = p.model_copy(update={"account_id": roots["Expenses" if category.kind == "spending" else "Income"]})
+                p = p.model_copy(update={"account_id": roots["Expenses" if category.kind == "expense" else "Income"]})
             rows.append(p)
         return data.model_copy(update={"postings": rows})
 
-    @staticmethod
-    def _rows(data: RecurringCreate | RecurringUpdate) -> builtins.list[dict]:
+    def _rows(self, data: RecurringCreate | RecurringUpdate) -> builtins.list[dict]:
+        """A split rule's rows as stored: a row naming a category on its root is on the category's account."""
+        cr = self.transactions.cr
         return [
-            {"account_id": p.account_id, "side": p.side.value, "amount": p.amount, "category_id": p.category_id}
+            {"account_id": cr.target(p.account_id, p.category_id), "side": p.side.value, "amount": p.amount}
             for p in data.postings
         ]
 
@@ -105,12 +116,16 @@ class RecurringService:
         had, as long as the account they were on is still in the rule. Sending null takes a category off."""
         update: dict = {}
         if "category_id" not in data.model_fields_set and rule.category_id is not None:
-            same = (rule.from_account_id, rule.to_account_id) == (data.from_account_id, data.to_account_id)
+            cr = self.transactions.cr
+            shown = tuple(
+                cr.present(a)[0] if a is not None else None for a in (rule.from_account_id, rule.to_account_id)
+            )
+            same = shown == (data.from_account_id, data.to_account_id)
             if same and not data.postings:
-                update["category_id"] = rule.category_id
+                update["category_id"] = cr.label(rule.category_id)
         if data.postings:
             old = {
-                (row.account_id, row.side): row.category_id
+                (self.transactions.cr.present(row.account_id)[0], row.side): row.category_id
                 for row in self.repo.postings().get(rule.id, [])
                 if row.category_id is not None
             }
@@ -123,10 +138,18 @@ class RecurringService:
             update["postings"] = rows
         return data.model_copy(update=update) if update else data
 
-    @staticmethod
-    def _fields(data: RecurringCreate | RecurringUpdate) -> dict:
-        """A rule's own columns from what the client sent (the category is stored as `category_id`)."""
-        return data.model_dump(exclude={"postings"})
+    def _fields(self, data: RecurringCreate | RecurringUpdate) -> dict:
+        """A rule's own columns from what the client sent. A simple rule's category is an account (2026-12-19): it
+        takes the place of the Expenses or Income root on its side."""
+        fields = data.model_dump(exclude={"postings", "category_id"})
+        cr = self.transactions.cr
+        for side in ("to_account_id", "from_account_id"):
+            if fields.get(side) is not None and data.category_id is not None:
+                moved = cr.target(fields[side], data.category_id)
+                if moved != fields[side]:
+                    fields[side] = moved
+                    break
+        return fields
 
     def as_transaction(self, rule: RecurringRead) -> TransactionCreate:
         """The transaction a rule records (on its start date), for showing it."""

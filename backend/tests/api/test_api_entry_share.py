@@ -46,7 +46,7 @@ def test_a_bill_shared_through_the_api(client, session, root_accounts):
 
 def test_an_income_shared_through_the_api(client, session, root_accounts):
     bank, _, ada = made(client, root_accounts)
-    rent = category(client, "Rent", "earning")
+    rent = category(client, "Rent", "income")
     saved = client.post(
         "/api/entries",
         json={

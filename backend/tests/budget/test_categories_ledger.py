@@ -8,9 +8,10 @@ from uuid import UUID
 import pytest
 from sqlmodel import select
 
-from finode.models.category import BudgetCategory
 from finode.models.envelope import EnvelopeMove
 from finode.models.transaction import Posting
+from finode.repositories import AccountRepository
+from finode.repositories.category import CategoryRepository
 from finode.schemas.category import CategoryCreate, CategoryUpdate
 from tests.books import fill, leg, new_envelope, post_account
 from tests.budget.test_budget import account
@@ -32,11 +33,11 @@ def entry(client, lines, **extra):
 
 
 def categories(session):
-    return {c.name: c for c in session.exec(select(BudgetCategory).where(BudgetCategory.user_id == TEST_USER_ID)).all()}
+    return {c.name: c for c in CategoryRepository(session, TEST_USER_ID).list()}
 
 
 def lines(session, transaction_id):
-    """The lines of an entry as {(account, side): category}; a line to Expenses or Income is told by its category."""
+    """The lines of an entry as {(account, side): category}: a line on a category is on its account, and names it."""
     found = {}
     for p in session.exec(select(Posting).where(Posting.transaction_id == UUID(transaction_id))).all():
         found[(p.account_id, p.side.value)] = p.category_id
@@ -64,17 +65,19 @@ def books(client, root_accounts):
     }
 
 
-# ---- a category stands alone -------------------------------------------------------------------
+# ---- a category is an account under its root (2026-12-19) -------------------------------------
 
 
-def test_a_category_has_no_account_behind_it(client, session, books):
+def test_a_category_is_an_account_one_level_under_its_root(client, session, books):
     got = categories(session)
-    assert set(got) == {"Food", "Groceries", "EMI", "Salary"}
+    assert set(got) == {"Food", "Groceries", "EMI", "Salary", "Uncategorised"}, "each root reads as Uncategorised"
     assert got["Groceries"].id == UUID(books["groceries"]["id"])
-    assert "parent_id" not in type(got["Food"]).model_fields, "categories are one flat list"
-    assert (got["Food"].kind, got["Salary"].kind) == ("spending", "earning")
+    assert (got["Food"].kind, got["Salary"].kind) == ("expense", "income")
+    under = {a.name: a.parent_id for a in AccountRepository(session, TEST_USER_ID).list()}
+    assert under["Groceries"] == under["Food"] == roots(client)["Expenses"], "one flat list under the root"
+    assert under["Salary"] == roots(client)["Income"]
     accounts = {a["name"] for a in client.get("/api/accounts/").json()}
-    assert "Bank" in accounts and not accounts & {"Food", "Groceries", "EMI", "Salary"}
+    assert "Bank" in accounts and not accounts & {"Food", "Groceries", "EMI", "Salary"}, "the account list leaves them"
 
 
 def test_renaming_and_closing_a_category(client, session, books):
@@ -112,10 +115,11 @@ def test_a_line_to_a_category_posts_to_expenses_and_carries_it(client, session, 
     )
     assert made.status_code == 201, made.text
     got = lines(session, made.json()["id"])
-    assert got[(roots(client)["Expenses"], "debit")] == UUID(books["groceries"]["id"])
+    groceries = UUID(books["groceries"]["id"])
+    assert got[(groceries, "debit")] == groceries, "the line is on the category's account"
     assert got[(UUID(books["bank"]["id"]), "credit")] is None
     assert [p["category_id"] for p in made.json()["postings"]] == [books["groceries"]["id"], None]
-    assert made.json()["postings"][0]["account_id"] == str(roots(client)["Expenses"]), "it posts to Expenses"
+    assert made.json()["postings"][0]["account_id"] == str(roots(client)["Expenses"]), "shown on Expenses, as before"
 
 
 def test_a_line_can_name_its_category_and_a_split_can_use_several(client, session, books):
@@ -131,14 +135,14 @@ def test_a_line_can_name_its_category_and_a_split_can_use_several(client, sessio
     spent = sorted(
         str(p.category_id)
         for p in session.exec(select(Posting).where(Posting.transaction_id == UUID(split.json()["id"]))).all()
-        if p.account_id == roots(client)["Expenses"]
+        if p.category_id is not None
     )
     assert spent == sorted([books["emi"]["id"], books["groceries"]["id"]]), "each line says what it was for"
 
 
 @pytest.mark.parametrize(
     ("which", "message"),
-    [("unknown", "not found"), ("earning_on_expenses", "cannot go on")],
+    [("unknown", "not found"), ("income_on_expenses", "cannot go on")],
 )
 def test_a_category_that_does_not_fit_the_line_is_refused(client, books, which, message):
     bad = {
@@ -146,9 +150,17 @@ def test_a_category_that_does_not_fit_the_line_is_refused(client, books, which, 
             books["expenses"]["id"] if "expenses" in books else books["bank"]["id"],
             "00000000-0000-4000-8000-0000000000aa",
         ),
-        "earning_on_expenses": (books["roots"]["Expenses"], books["salary"]["id"]),
+        "income_on_expenses": (str(roots(client)["Expenses"]), books["salary"]["id"]),
     }[which]
-    response = entry(client, [(bad[0], "debit", "10", bad[1]), (books["bank"]["id"], "credit", "10", None)])
+    response = client.post(
+        "/api/transactions/",
+        json={
+            "postings": [
+                {"account_id": bad[0], "category_id": bad[1], "side": "debit", "amount": "10"},
+                leg(books["bank"], "credit", "10"),
+            ]
+        },
+    )
     assert response.status_code == 400 and message in response.text
 
 
@@ -187,7 +199,7 @@ def test_a_category_that_labels_entries_cannot_be_deleted_only_closed(client, se
     svc = services(session)
     result = svc.categories.delete(UUID(books["emi"]["id"]))
     assert result.outcome == "closed" and result.category.closed_on is not None
-    unused = svc.categories.create(CategoryCreate(name="Gifts", kind="spending", icon="tag"))
+    unused = svc.categories.create(CategoryCreate(name="Gifts", kind="expense", icon="tag"))
     assert svc.categories.delete(unused.id).outcome == "deleted"
     assert svc.categories.read(unused.id) is None
 
@@ -203,7 +215,7 @@ def test_merging_two_expense_categories_moves_lines_and_labels_and_leaves_envelo
     assert "EMI" not in categories(session)
     food = UUID(books["food"]["id"])
     assert {p.category_id for p in session.exec(select(Posting)).all()} <= {food, None}
-    assert lines(session, spent.json()["id"])[(roots(client)["Expenses"], "debit")] == food
+    assert lines(session, spent.json()["id"])[(food, "debit")] == food
     row = session.exec(select(EnvelopeMove)).one()
     assert (row.to_envelope_id, row.amount) == (UUID(envelope["id"]), Decimal("500")), "envelopes are apart"
 
@@ -213,43 +225,51 @@ def test_merging_two_expense_categories_moves_lines_and_labels_and_leaves_envelo
 
 def test_the_category_service_makes_changes_closes_and_removes_categories(session, root_accounts):
     svc = services(session)
-    svc.categories.create(CategoryCreate(name="Food", kind="spending", icon="tag"))
-    dining = svc.categories.create(CategoryCreate(name="Dining", kind="spending", icon="tag"))
+    svc.categories.create(CategoryCreate(name="Food", kind="expense", icon="tag"))
+    dining = svc.categories.create(CategoryCreate(name="Dining", kind="expense", icon="tag"))
     assert dining.name == "Dining"
     with pytest.raises(ValueError, match="you already have a category called 'Dining'!"):
-        svc.categories.create(CategoryCreate(name="dining", kind="spending", icon="tag"))  # taken (capitals aside)
-    assert svc.categories.create(CategoryCreate(name="Dining", kind="earning", icon="tag")).kind == "earning", (
+        svc.categories.create(CategoryCreate(name="dining", kind="expense", icon="tag"))  # taken (capitals aside)
+    assert svc.categories.create(CategoryCreate(name="Dining", kind="income", icon="tag")).kind == "income", (
         "another kind"
     )
     renamed = svc.categories.update(dining.id, CategoryUpdate(name="Eating out"))
     assert renamed.name == "Eating out"
     assert svc.categories.close(dining.id).closed_on is not None
-    assert [(c.kind, c.name) for c in svc.categories.list()] == [("earning", "Dining"), ("spending", "Food")], (
-        "closed ones are left out"
-    )
-    assert {c.name for c in svc.categories.list(include_closed=True)} == {"Food", "Eating out", "Dining"}
+    assert [(c.kind, c.name) for c in svc.categories.list() if not c.system_key] == [
+        ("income", "Dining"),
+        ("expense", "Food"),
+    ], "closed ones are left out"
+    assert {c.name for c in svc.categories.list(include_closed=True)} == {
+        "Food",
+        "Eating out",
+        "Dining",
+        "Uncategorised",
+    }
     assert svc.categories.reopen(dining.id).closed_on is None
 
 
-def test_uncategorised_is_made_once_per_kind_and_comes_back_if_closed(session, root_accounts):
+def test_uncategorised_is_the_root_and_cannot_be_closed_or_renamed(client, session, root_accounts):
     svc = services(session)
-    spending = uncategorised(session, "spending")
-    assert spending.system_key == "uncategorised.spending" and spending.kind == "spending"
-    assert uncategorised(session, "spending").id == spending.id
-    assert uncategorised(session, "earning").kind == "earning"
-    svc.categories.close(spending.id)
-    assert uncategorised(session, "spending").closed_on is None
-    svc.categories.update(spending.id, CategoryUpdate(name="Misc"))
-    assert uncategorised(session, "spending").id == spending.id, "found by its key, not its name"
+    spending = uncategorised(session, "expense")
+    assert spending.system_key == "uncategorised.expense" and spending.kind == "expense"
+    assert spending.id == roots(client)["Expenses"], "the root's own lines are what waits"
+    assert uncategorised(session, "income").id == roots(client)["Income"]
+    with pytest.raises(ValueError, match="cannot be closed"):
+        svc.categories.close(spending.id)
+    with pytest.raises(ValueError, match="cannot be renamed"):
+        svc.categories.update(spending.id, CategoryUpdate(name="Misc"))
 
 
 def test_a_categories_list_is_sorted_by_kind_and_name(session, root_accounts):
     svc = services(session)
-    for name, kind in (("Salary", "earning"), ("Rent", "spending"), ("Food", "spending")):
+    for name, kind in (("Salary", "income"), ("Rent", "expense"), ("Food", "expense")):
         svc.categories.create(CategoryCreate(name=name, kind=kind, icon="tag"))
     assert [(c.kind, c.name) for c in svc.categories.list()] == [
-        ("earning", "Salary"),
-        ("spending", "Food"),
-        ("spending", "Rent"),
+        ("income", "Salary"),
+        ("income", "Uncategorised"),
+        ("expense", "Food"),
+        ("expense", "Rent"),
+        ("expense", "Uncategorised"),
     ]
-    assert svc.categories.list(kind="earning")[0].name == "Salary"
+    assert svc.categories.list(kind="income")[0].name == "Salary"

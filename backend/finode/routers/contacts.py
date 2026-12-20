@@ -238,7 +238,7 @@ def forgive(
     idempotency_key: IdempotencyKey = None,
 ):
     """Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts
-    given) or what you owe them and they let you off (`payable`, earning under an earning category). No money moves; it
+    given) or what you owe them and they let you off (`payable`, income under an Income category). No money moves; it
     clears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo
     it with `POST /{contact_id}/entries/{transaction_id}/reverse`."""
     try:

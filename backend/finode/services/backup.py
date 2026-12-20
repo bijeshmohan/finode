@@ -17,13 +17,11 @@ from pydantic import ValidationError
 from ..category_icons import CHOOSABLE as CHOOSABLE_ICONS
 from ..category_icons import DEFAULT as DEFAULT_ICON
 from ..category_icons import TINTS
-from ..category_icons import UNCATEGORISED as UNCATEGORISED_ICON
 from ..clock import LAST_DAY
 from ..config import settings
 from ..currencies import find as find_currency
 from ..limits import LimitReached, ensure_room
 from ..models.account import Account
-from ..models.category import BudgetCategory
 from ..models.contact import (
     Contact,
     ExpenseContribution,
@@ -127,6 +125,13 @@ class BackupService:
         for holder, role in holders.items():
             parents[holder] = roots[role.capitalize()]
         accounts = [a for a in every if a.id not in parents]
+        # A category is an account, written apart in `categories` (version 10): a line on one names its root and it.
+        leaves = {c.id for c in self.cr.list() if c.system_key is None}
+
+        def book(account_id: UUID) -> tuple[UUID, UUID | None]:
+            account, category = self.cr.present(account_id)
+            return account, category if category in leaves else None
+
         postings: dict[UUID, list] = {}
         for p in sorted(self.tr.all_postings(), key=lambda p: (p.side != PostingSide.DEBIT, p.created)):
             postings.setdefault(p.transaction_id, []).append(p)
@@ -162,6 +167,7 @@ class BackupService:
                     pinned=a.pinned,
                 )
                 for a in accounts
+                if a.id not in leaves
             ],
             categories=[
                 BackupCategory(
@@ -170,11 +176,11 @@ class BackupService:
                     kind=c.kind,
                     details=c.details,
                     closed_on=c.closed_on,
-                    system_key=c.system_key,
                     icon=c.icon,
                     tint=c.tint,
                 )
                 for c in sorted(self.cr.list(), key=lambda c: (c.kind, c.name.lower()))
+                if c.system_key is None
             ],
             contacts=self._export_contacts(),
             **self._export_party(),
@@ -195,10 +201,10 @@ class BackupService:
                     source_url=t.source_url,
                     postings=[
                         BackupPosting(
-                            account=p.account_id,
+                            account=book(p.account_id)[0],
                             side=p.side,
                             amount=p.amount,
-                            category=p.category_id,
+                            category=book(p.account_id)[1],
                             posted_on=p.posted_on,
                         )
                         for p in postings.get(t.id, [])
@@ -210,13 +216,16 @@ class BackupService:
             recurring=[
                 BackupRecurring(
                     id=r.id,
-                    from_account=r.from_account_id,
-                    to_account=r.to_account_id,
+                    from_account=book(r.from_account_id)[0] if r.from_account_id else None,
+                    to_account=book(r.to_account_id)[0] if r.to_account_id else None,
                     amount=r.amount,
-                    category=r.category_id,
+                    category=next((book(a)[1] for a in (r.to_account_id, r.from_account_id) if a and book(a)[1]), None),
                     postings=[
                         BackupRecurringPosting(
-                            account=p.account_id, side=PostingSide(p.side), amount=p.amount, category=p.category_id
+                            account=book(p.account_id)[0],
+                            side=PostingSide(p.side),
+                            amount=p.amount,
+                            category=book(p.account_id)[1],
                         )
                         for p in recurring_rows.get(r.id, [])
                     ],
@@ -344,7 +353,7 @@ class BackupService:
         ]
         return (
             not own
-            and not self.cr.list()
+            and not any(c.system_key is None for c in self.cr.list())
             and not self.tr.account_ids_with_postings()
             and not self.rr.list()
             and not self.er.list()
@@ -420,7 +429,7 @@ class BackupService:
         file.envelopes = [
             BackupEnvelope(id=c.id, name=c.name, details=c.details, icon=c.icon, tint=c.tint, closed_on=c.closed_on)
             for c in file.categories
-            if c.kind == "spending" and not c.system_key and c.id not in groups
+            if c.kind == "expense" and not c.system_key and c.id not in groups
         ]
 
     @staticmethod
@@ -449,7 +458,7 @@ class BackupService:
             BackupCategory(
                 id=a.id,
                 name=a.name,
-                kind="spending" if top == "Expenses" else "earning",
+                kind="expense" if top == "Expenses" else "income",
                 parent_id=a.parent_id if a.parent_id in books else None,
                 details=a.details,
                 closed_on=a.closed_on,
@@ -709,7 +718,7 @@ class BackupService:
         names: set[tuple[str, UUID | None, str]] = set()
         for c in file.categories:
             parent = cats.get(c.parent_id) if c.parent_id else None
-            if c.kind not in ("spending", "earning"):
+            if c.kind not in ("expense", "income"):
                 errors.append(f"category '{c.name}' is neither spending nor earning.")
             elif c.parent_id is not None and (parent is None or parent.parent_id is not None or parent.kind != c.kind):
                 errors.append(
@@ -747,12 +756,12 @@ class BackupService:
             where = root(accounts[account]) if account in accounts else None
             if kind is None:
                 errors.append(f"{label} uses a category that is not in the file.")
-            elif (where == "Expenses" and kind != "spending") or (where == "Income" and kind != "earning"):
-                errors.append(f"{label} puts a {kind} category on a line to {where}.")
+            elif (where == "Expenses" and kind != "expense") or (where == "Income" and kind != "income"):
+                errors.append(f"{label} puts an {kind} category on a line to {where}.")
             elif where == "Equity":
                 errors.append(f"{label} puts a category on a line to an equity account.")
-            elif where in ("Assets", "Liabilities") and kind != "spending":
-                errors.append(f"{label} puts an earning category on a line to a balance-sheet account.")
+            elif where in ("Assets", "Liabilities") and kind != "expense":
+                errors.append(f"{label} puts an income category on a line to a balance-sheet account.")
             if len(errors) > 20:
                 return
 
@@ -785,7 +794,7 @@ class BackupService:
     def _spending_plan(file: BackupFile) -> list:
         """The plan rows that belong to spending categories (a file from when the Plan had Build and Earn also carries
         rows for funds, loans and income accounts, which the budget no longer has: they are not categories)."""
-        spending = {c.id for c in file.categories if c.kind == "spending"}
+        spending = {c.id for c in file.categories if c.kind == "expense"}
         return [r for r in file.allocations if r.category_id in spending]
 
     @staticmethod
@@ -955,32 +964,32 @@ class BackupService:
                 [(c.id, c.name, c.kind, c.parent_id) for c in file.categories], self._categories_in_use(file)
             )
             cats: dict[UUID, UUID] = {}
+            roots_by_kind = self.cr.roots()
             for c in file.categories:
                 if c.id in dropped:
                     continue
+                if c.system_key:  # an older file's built-in Uncategorised: its lines stay on the root
+                    cats[c.id] = roots_by_kind[c.kind]
+                    continue
                 made_category = self.cr.add(
-                    BudgetCategory(
-                        user_id=self.cr.uid,
-                        name=names[c.id],
-                        details=c.details,
-                        kind=c.kind,
-                        system_key=c.system_key,
-                        closed_on=c.closed_on,
-                        icon=UNCATEGORISED_ICON if c.system_key else c.icon or DEFAULT_ICON,
-                        tint=None if c.system_key or c.tint not in TINTS else c.tint,
-                    )
+                    names[c.id],
+                    c.kind,
+                    c.icon or DEFAULT_ICON,
+                    c.tint if c.tint in TINTS else None,
+                    c.details,
                 )
+                made_category.closed_on = c.closed_on
                 cats[c.id] = made_category.id
             db.flush()
 
             rules: dict[UUID, UUID] = {}
             for r in file.recurring:
+                category = cats.get(r.category) if r.category else None
                 rule = RecurringTransaction(
                     user_id=self.rr.uid,
-                    from_account_id=ids.get(r.from_account) if r.from_account else None,
-                    to_account_id=ids.get(r.to_account) if r.to_account else None,
+                    from_account_id=self.cr.target(ids.get(r.from_account), category) if r.from_account else None,
+                    to_account_id=self.cr.target(ids.get(r.to_account), category) if r.to_account else None,
                     amount=r.amount,
-                    category_id=cats.get(r.category) if r.category else None,
                     payee=r.payee,
                     comment=r.comment,
                     tags=clean_names(r.tags, older=True),
@@ -999,10 +1008,9 @@ class BackupService:
                     rule.id,
                     [
                         {
-                            "account_id": ids[p.account],
+                            "account_id": self.cr.target(ids[p.account], cats.get(p.category) if p.category else None),
                             "side": p.side.value,
                             "amount": p.amount,
-                            "category_id": cats.get(p.category) if p.category else None,
                         }
                         for p in r.postings
                     ],

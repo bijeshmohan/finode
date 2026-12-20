@@ -18,7 +18,7 @@ def books(client, root_accounts):
     for envelope, amount in ((food, "500"), (home, "300")):
         made = client.post("/api/envelopes/moves", json={"to_envelope_id": envelope["id"], "amount": amount})
         assert made.status_code == 201, made.text
-    groceries = client.post("/api/categories/", json={"name": "Food", "kind": "spending", "icon": "tag"}).json()
+    groceries = client.post("/api/categories/", json={"name": "Food", "kind": "expense", "icon": "tag"}).json()
     return {
         "bank": bank,
         "card": card,

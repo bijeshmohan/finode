@@ -78,7 +78,7 @@ def test_a_rule_can_name_the_category_of_what_it_pays(client, books):
 
 
 def test_a_rule_with_a_category_that_does_not_fit_is_refused(client, books):
-    salary = client.post("/api/categories/", json={"name": "Salary", "kind": "earning", "icon": "tag"}).json()
+    salary = client.post("/api/categories/", json={"name": "Salary", "kind": "income", "icon": "tag"}).json()
     response = client.post(
         "/api/recurring/",
         json={
@@ -142,7 +142,7 @@ def test_a_backup_carries_the_category_of_each_line_and_rule_and_restoring_gives
     paid(client, books["bank"], books["food"], "40")
     make_rule(client, books, category_id=books["emi"]["id"])
     doc = client.get("/api/backup").json()
-    assert doc["version"] == 9 and {c["name"] for c in doc["categories"]} >= {"SIP", "Food", "EMI"}
+    assert doc["version"] == 10 and {c["name"] for c in doc["categories"]} >= {"SIP", "Food", "EMI"}
     labelled = [p for t in doc["transactions"] for p in t["postings"] if p["category"]]
     assert {p["category"] for p in labelled} == {books["sip"]["id"], books["food"]["id"], books["emi"]["id"]}
     assert doc["recurring"][0]["category"] == books["emi"]["id"]
@@ -162,7 +162,7 @@ def as_old_file(doc, version=3):
     """A backup as finode wrote it before categories stood alone: every category an Expenses or Income account, a line to
     one posting to it, and no list of categories."""
     roots = {a["name"]: a["id"] for a in doc["accounts"] if a["parent_id"] is None}
-    root_of = {"spending": roots["Expenses"], "earning": roots["Income"]}
+    root_of = {"expense": roots["Expenses"], "income": roots["Income"]}
     expenses = {v: k for k, v in root_of.items()}
     for c in doc.pop("categories"):
         doc["accounts"].append(
@@ -204,16 +204,14 @@ def test_an_older_backup_with_categories_as_accounts_still_restores(client, book
 
 
 def test_a_closed_category_is_still_closed_after_a_restore(client, books, session):
-    from sqlmodel import select
-
-    from finode.models.category import BudgetCategory
+    from finode.repositories.category import CategoryRepository
 
     client.post(f"/api/categories/{books['sip']['id']}/close")
     doc = client.get("/api/backup").json()
     try:
         as_user(OTHER)
         assert restore(client, doc).status_code == 200
-        mine = session.exec(select(BudgetCategory).where(BudgetCategory.user_id == OTHER)).all()
+        mine = CategoryRepository(session, OTHER).list()
         assert {c.name: c.closed_on is not None for c in mine}["SIP"] is True
     finally:
         as_user(TEST_USER_ID)
@@ -222,14 +220,14 @@ def test_a_closed_category_is_still_closed_after_a_restore(client, books, sessio
 def test_a_backup_with_a_category_that_does_not_fit_is_refused(client, books):
     paid(client, books["bank"], books["food"], "40")
     doc = client.get("/api/backup").json()
-    salary = {"id": "00000000-0000-4000-8000-0000000000e1", "name": "Salary", "kind": "earning"}
+    salary = {"id": "00000000-0000-4000-8000-0000000000e1", "name": "Salary", "kind": "income"}
     doc["categories"].append(salary)
     to_food = next(p for t in doc["transactions"] for p in t["postings"] if p["category"] == books["food"]["id"])
-    to_food["category"] = salary["id"]  # an earning category on a line to Expenses
+    to_food["category"] = salary["id"]  # an income category on a line to Expenses
     try:
         as_user(OTHER)
         refused = restore(client, doc)
-        assert refused.status_code == 400 and "earning category on a line to Expenses" in refused.text
+        assert refused.status_code == 400 and "an income category on a line to Expenses" in refused.text
     finally:
         as_user(TEST_USER_ID)
 
@@ -237,7 +235,10 @@ def test_a_backup_with_a_category_that_does_not_fit_is_refused(client, books):
 # ---- the ledger file and the CSV ---------------------------------------------------------------
 
 
-def test_an_import_names_a_category_that_is_not_there(client, root_accounts):
-    text = "2026-10-01 Test\n    Liabilities:Loan  100.00  ; category: Nowhere\n    Assets:Bank  -100.00\n"
-    refused = client.post("/api/import", files={"file": ("a.ledger", text.encode())}, params={"dry_run": True})
-    assert "Nowhere" in " ".join(refused.json()["errors"])
+def test_an_older_files_label_on_a_loans_line_is_read_and_left_out(client, root_accounts):
+    """A category is an account now, and crossing the budget's edge needs none (2026-12-19): an older export's
+    `; category:` label on a loan's line is no reason to refuse the file."""
+    text = "2026-10-01 EMI\n    Liabilities:Loan:Home  100.00  ; category: Nowhere\n    Assets:Cash:Bank  -100.00\n"
+    done = client.post("/api/import", files={"file": ("a.ledger", text.encode())})
+    assert done.status_code == 200, done.text
+    assert "Nowhere" not in {c["name"] for c in client.get("/api/categories/").json()}

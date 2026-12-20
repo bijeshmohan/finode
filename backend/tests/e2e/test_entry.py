@@ -85,9 +85,9 @@ def test_saving_an_expense(signed_in_page: Page, books, api: Api):
     assert {(p["side"], p["amount"]) for p in entry["postings"]} == {("debit", "250.00"), ("credit", "250.00")}
 
 
-def test_a_sip_into_an_investment_waits_to_be_categorised(signed_in_page: Page, books, api: Api):
-    """Money from the budget into a Reserve crosses the budget's edge. Recording asks nothing about it (2026-12-15):
-    the Reserve's line is saved as Uncategorised and waits on Envelopes."""
+def test_a_sip_into_an_investment_is_a_plain_transfer(signed_in_page: Page, books, api: Api):
+    """Money from the budget into a Reserve crosses the budget's edge: a transfer that needs no category (2026-12-19;
+    its envelopes tell the budget). Recording asks nothing about it and nothing waits to be categorised."""
     page = signed_in_page
     fund = api.post("/accounts/", name="Index fund", type="assets.investment")
     page.goto("/transactions/new")
@@ -101,8 +101,7 @@ def test_a_sip_into_an_investment_waits_to_be_categorised(signed_in_page: Page, 
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = [t for t in api.get("/transactions/") if t["payee"] == "Monthly SIP"]
     into = next(p for p in entry["postings"] if p["account_id"] == fund["id"])
-    waiting = next(c for c in api.get("/categories/") if c["id"] == into["category_id"])
-    assert waiting["name"] == "Uncategorised"
+    assert into["category_id"] is None
 
 
 def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed_in_page: Page, books):

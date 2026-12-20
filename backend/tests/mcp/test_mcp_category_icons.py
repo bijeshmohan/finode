@@ -13,10 +13,10 @@ async def test_create_category_needs_a_known_icon(session):
     token = make_token(session, TEST_USER_ID, scope="manage")
     async with running_app(session), mcp_client(token) as c:
         with pytest.raises(Exception, match="icon"):
-            payload(await c.call_tool("create_category", {"name": "Gifts", "kind": "spending"}))
+            payload(await c.call_tool("create_category", {"name": "Gifts", "kind": "expense"}))
         with pytest.raises(ToolFailed, match="'rocket' is not one of finode's category icons.*list_category_icons"):
-            payload(await c.call_tool("create_category", {"name": "Gifts", "kind": "spending", "icon": "rocket"}))
-        made = payload(await c.call_tool("create_category", {"name": "Gifts", "kind": "spending", "icon": "gift"}))
+            payload(await c.call_tool("create_category", {"name": "Gifts", "kind": "expense", "icon": "rocket"}))
+        made = payload(await c.call_tool("create_category", {"name": "Gifts", "kind": "expense", "icon": "gift"}))
         assert made["created"]["icon"] == "gift"
         changed = payload(await c.call_tool("update_category", {"category": "Gifts", "icon": "hand-heart"}))
         assert changed["updated"]["icon"] == "hand-heart"

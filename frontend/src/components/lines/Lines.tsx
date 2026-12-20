@@ -78,14 +78,14 @@ function firstChoice(rows: RowState[]): string | null {
 /** What "＋ New" makes on a side: a category where the side lists categories, else an account under its first root. */
 function quickKind(kind: Kind, side: Side): QuickKind {
   const root = KINDS[kind][side].roots?.[0] ?? (side === "debit" ? "Expenses" : "Assets");
-  if (root === "Expenses") return { what: "category", kind: "spending" };
-  if (root === "Income") return { what: "category", kind: "earning" };
+  if (root === "Expenses") return { what: "category", kind: "expense" };
+  if (root === "Income") return { what: "category", kind: "income" };
   return { what: "account", root };
 }
 
 /** What "＋ New" is called: spending categories are envelopes (2026-12-19). */
 const nounOf = (q: QuickKind): "account" | "category" | "envelope" =>
-  q.what === "account" ? "account" : q.kind === "spending" ? "envelope" : "category";
+  q.what === "account" ? "account" : q.kind === "expense" ? "envelope" : "category";
 
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 

@@ -6,7 +6,7 @@ from uuid import uuid4
 from finode.services.flatten import flat_category_names
 
 
-def _cat(name, kind="spending", parent=None):
+def _cat(name, kind="expense", parent=None):
     return (uuid4(), name, kind, parent)
 
 
@@ -42,7 +42,7 @@ def test_clashing_names_take_their_group():
     a = _cat("Maintenance", parent=household[0])
     b = _cat("maintenance", parent=transport[0])
     lone = _cat("Maintenance")
-    salary = _cat("Maintenance", kind="earning")
+    salary = _cat("Maintenance", kind="income")
     names, _ = flat_category_names([household, transport, a, b, lone, salary], has_own=set())
     assert names[lone[0]] == "Maintenance", "a top-level category keeps its name"
     assert names[a[0]] == "Household Maintenance" and names[b[0]] == "Transportation maintenance"

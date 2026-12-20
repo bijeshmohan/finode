@@ -35,7 +35,7 @@ def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet
     second line; a row opens its sheet with Edit and Delete (option B of
     https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, the owner's choice, 2026-11-30)."""
     page = signed_in_page
-    api.post("/categories/", name="Freelance", kind="earning", icon="laptop")
+    api.post("/categories/", name="Freelance", kind="income", icon="laptop")
     api.patch(f"/categories/{books['salary']['id']}", details="From the office, on the 1st")
     page.goto("/categories")
     expect(row(page, "Salary")).to_contain_text("From the office, on the 1st")

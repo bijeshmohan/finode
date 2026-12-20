@@ -136,7 +136,7 @@ def new_start(
             total = str(receivable if pays_you else payable)
     chosen = categories.read(category) if category is not None else None
     if chosen is not None:
-        if chosen.kind == "spending":
+        if chosen.kind == "expense":
             to_id = chosen.id
         else:
             from_id, kind = chosen.id, "income"
