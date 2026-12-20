@@ -27,7 +27,7 @@ export function QuickAdd({ making, accountTypes, onMade, onClose }: QuickAddProp
   const addAccount = useAddAccount();
   const addCategory = useAddCategory();
   const account = making.what === "account";
-  const noun = account ? "account" : making.kind === "expense" ? "envelope" : "category";
+  const noun = account ? "account" : "category";
   const title = `New ${noun}`;
   const [name, setName] = useState("");
   // Every type, starting on the one the side was opened for (its first heading: "Cash" for Paid from).

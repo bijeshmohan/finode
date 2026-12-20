@@ -189,6 +189,7 @@ class EnvelopeService:
             envelopes=rows,
             to_file=len(waiting := self._waiting(b)),
             to_file_total=sum(waiting.values(), ZERO),
+            to_file_ids=list(waiting),
         )
 
     def _envelope(self, envelope_id: UUID) -> Envelope:

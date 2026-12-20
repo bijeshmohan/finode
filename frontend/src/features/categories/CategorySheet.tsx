@@ -1,7 +1,7 @@
 // A category's sheet on the Categories page: its icon, name, kind and note, then Edit (the category form, which comes
 // back to Categories) and Delete (asked first; never for the built-in Uncategorised). Option B of
 // https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, the owner's choice, 2026-11-30: the Categories page is for adding,
-// changing and removing categories; what was spent is on Budgets.
+// changing and removing categories; what each one took is on its own page.
 import { Link } from "react-router";
 
 import { messageOf } from "../../api/messages";
@@ -17,7 +17,7 @@ type Row = CategoriesView["rows"][number];
 export function CategorySheet({ row, tab, onClose }: { row: Row; tab: "expense" | "income"; onClose: () => void }) {
   const change = useCategoryChange();
   const toast = useToast();
-  const back = encodeURIComponent(tab === "income" ? "/categories" : "/envelopes");
+  const back = encodeURIComponent("/categories");
   return (
     <Sheet open onClose={onClose} title={row.name} showTitle={false}>
       <div className={styles.head}>
@@ -27,7 +27,7 @@ export function CategorySheet({ row, tab, onClose }: { row: Row; tab: "expense" 
       <dl className={styles.facts}>
         <div>
           <dt>Kind</dt>
-          <dd>{tab === "income" ? "Earning" : "Spending"}</dd>
+          <dd>{tab === "income" ? "Income" : "Expense"}</dd>
         </div>
         {row.details && (
           <div>

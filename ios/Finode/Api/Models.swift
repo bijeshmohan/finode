@@ -333,40 +333,6 @@ struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview?;
 
 struct EntrySaved: Decodable { let transactionId: String; let recorded: String }
 
-/// How many entries wait for a category, and what they spent and earned.
-struct WaitingSummary: Decodable {
-    let count: Int
-    let spent: String
-    let earned: String
-}
-
-/// The Categorise sheet: the entries waiting, newest first, and every open category, most used first.
-struct ToCategoriseView: Decodable {
-    let summary: WaitingSummary
-    let entries: [WaitingEntry]
-    let categories: [CategoryChip]
-}
-
-struct WaitingEntry: Decodable, Identifiable {
-    let row: TransactionRow
-    /// The kind of category it takes: spending or earning.
-    let kind: String
-    let amount: String
-    /// The categories its payee went to before.
-    let suggested: [String]
-    var id: String { row.id }
-}
-
-struct CategoryChip: Decodable, Identifiable {
-    let id: String
-    let name: String
-    let kind: String
-    let icon: String
-    let tint: String?
-}
-
-struct CategoriseBody: Encodable { let categoryId: String }
-
 /// An account on the Accounts page.
 struct AccountCard: Decodable, Identifiable {
     let id: String
@@ -794,6 +760,116 @@ struct TransactionDetails: Decodable {
     var source: String? = nil
     var addedBy: String? = nil
     var changedBy: String? = nil
+    /// Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid).
+    var categories: CategorySplit? = nil
+    var envelopes: EnvelopeSplit? = nil
+}
+
+/// How an entry's expense or income is split across categories; `left` still waits on the root. `kind` "none": a
+/// transfer, which takes no category.
+struct CategorySplit: Decodable {
+    let kind: String
+    let total: String
+    let split: String
+    let left: String
+    let parts: [CategoryPart]
+    let editable: Bool
+    var reason: String? = nil
+}
+
+struct CategoryPart: Decodable, Identifiable {
+    let categoryId: String
+    let name: String
+    let icon: String
+    var tint: String? = nil
+    let amount: String
+    var id: String { categoryId }
+}
+
+/// How the money an entry moved across the budget's edge is split across envelopes. `direction` "out": it left the
+/// budget; "in": it came in (Unallocated unless envelopes are named); "none": nothing crossed.
+struct EnvelopeSplit: Decodable {
+    let direction: String
+    let flow: String
+    let split: String
+    let left: String
+    let parts: [EnvelopePart]
+}
+
+struct EnvelopePart: Decodable, Identifiable {
+    let envelopeId: String
+    let name: String
+    let icon: String
+    var tint: String? = nil
+    let amount: String
+    var id: String { envelopeId }
+}
+
+/// One part of a split as it is sent: a category's or an envelope's id with its amount.
+struct SplitPart: Encodable {
+    let id: String
+    let amount: String
+}
+
+struct CategorySplitBody: Encodable {
+    let parts: [CategoryPartBody]
+}
+
+struct CategoryPartBody: Encodable {
+    let categoryId: String
+    let amount: String
+}
+
+struct EnvelopeSplitBody: Encodable {
+    let parts: [EnvelopePartBody]
+}
+
+struct EnvelopePartBody: Encodable {
+    let envelopeId: String
+    let amount: String
+}
+
+/// To sort (2026-12-20): entries not all in envelopes or not all categorised, newest first.
+struct ToSortView: Decodable {
+    let count: Int
+    let envelopeTotal: String
+    let uncategorised: Int
+    let entries: [ToSortEntry]
+}
+
+struct ToSortEntry: Decodable, Identifiable {
+    let row: TransactionRow
+    let envelopeLeft: String
+    let categoryLeft: String
+    let kind: String
+    var id: String { row.id }
+}
+
+/// A category as `/api/categories/` lists it (the choices of a split).
+struct CategoryRead: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let kind: String
+    let icon: String
+    var tint: String? = nil
+    var systemKey: String? = nil
+    var closedOn: String? = nil
+}
+
+/// An envelope's own fields (its form).
+struct EnvelopeInfo: Decodable {
+    let id: String
+    let name: String
+    let icon: String
+    var tint: String? = nil
+    var details: String? = nil
+}
+
+struct NewEnvelope: Encodable {
+    let name: String
+    let icon: String
+    var tint: String? = nil
+    var details: String? = nil
 }
 
 // MARK: - Actions
@@ -1014,7 +1090,7 @@ struct RestoreSummary: Decodable {
 /// ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of
 /// the last fill, 0 to 100; none when never filled).
 struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
-    let categoryId: String
+    let envelopeId: String
     let name: String
     let icon: String
     var tint: String? = nil
@@ -1024,7 +1100,7 @@ struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     var lastAmount: String? = nil
     var lastDate: String? = nil
     var percent: Int? = nil
-    var id: String { categoryId }
+    var id: String { envelopeId }
 }
 
 /// The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others.
@@ -1038,7 +1114,10 @@ struct EnvelopesView: Decodable {
     let hasBudgetAccounts: Bool
     let short: [EnvelopeRowRead]
     let rows: [EnvelopeRowRead]
-    let toCategorise: WaitingSummary
+    /// Entries to sort (2026-12-20): not all in envelopes, or with a part on no category.
+    var toSort: Int? = nil
+    /// What of their money that left the budget is in no envelope.
+    var toFileTotal: String? = nil
 }
 
 /// A line of an envelope's register, with what was in the envelope after it. `amount` is signed: what it did to the
@@ -1049,7 +1128,7 @@ struct EnvelopeLine: Decodable, Equatable {
     let amount: String
     let balance: String
     var moveId: String? = nil
-    var otherCategoryId: String? = nil
+    var otherEnvelopeId: String? = nil
     var otherName: String? = nil
     var note: String? = nil
     var transactionId: String? = nil
@@ -1084,8 +1163,8 @@ struct EnvelopeView: Decodable {
 /// Money into an envelope from Unallocated (no `from`), between two, or back to Unallocated (no `to`). Taking more
 /// than an envelope holds makes it short: only with `allowShort`.
 struct EnvelopeMoveBody: Encodable {
-    var fromCategoryId: String?
-    var toCategoryId: String?
+    var fromEnvelopeId: String?
+    var toEnvelopeId: String?
     let amount: String
     var allowShort = false
 }
@@ -1093,4 +1172,9 @@ struct EnvelopeMoveBody: Encodable {
 /// The Fill envelopes sheet: several envelopes at once from Unallocated, envelope id to amount.
 struct EnvelopeFillBody: Encodable {
     let fills: [String: String]
+}
+
+/// Deleting an envelope: `deleted` when it was never used, else `closed`.
+struct EnvelopeDeleted: Decodable {
+    let outcome: String
 }

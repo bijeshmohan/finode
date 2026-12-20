@@ -8,31 +8,32 @@ final class EnvelopesTests: XCTestCase {
         let json = #"""
         {"unallocated": "-120.50", "cash": "5000.00", "in_envelopes": "5120.50", "short_total": "2403.00",
          "show_intro": false, "has_budget_accounts": true,
-         "short": [{"category_id": "a1", "name": "Toys", "icon": "puzzle", "tint": null, "balance": "-2403.00",
+         "short": [{"envelope_id": "a1", "name": "Toys", "icon": "puzzle", "tint": null, "balance": "-2403.00",
                     "short": true, "last_kind": "spend", "last_amount": "2403.00", "last_date": "2026-12-12",
                     "percent": null}],
-         "rows": [{"category_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false,
+         "rows": [{"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false,
                    "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-01", "percent": 55}],
-         "to_categorise": {"count": 0, "spent": "0.00", "earned": "0.00"}}
+         "to_sort": 3, "to_file_total": "700.00"}
         """#
         let v = try Api.decoder.decode(EnvelopesView.self, from: Data(json.utf8))
         XCTAssertEqual(v.short.first?.name, "Toys")
         XCTAssertEqual(v.rows.first?.percent, 55)
         XCTAssertEqual(v.rows.first?.id, "b2")
+        XCTAssertEqual(v.toSort, 3)
         let books = Books(today: "2026-12-17", currency: "INR")
         XCTAssertEqual(lastLine(v.rows[0], books), "Filled ₹5,000 · \(shortDate("2026-12-01", today: "2026-12-17"))")
     }
 
     func testAnEnvelopesRegisterSaysWhatEachLineDid() throws {
         let json = #"""
-        {"envelope": {"category_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false},
+        {"envelope": {"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false},
          "filled_this_month": "5000.00", "spent_this_month": "1741.60", "moved_out_this_month": "500.00",
          "closed": false, "others": [],
          "lines": [
            {"date": "2026-12-17", "kind": "spend", "amount": "-412.00", "balance": "2758.40", "transaction_id": "t1",
             "payee": "Swiggy"},
            {"date": "2026-12-12", "kind": "move_out", "amount": "-500.00", "balance": "3170.40", "move_id": "m2",
-            "other_category_id": "g1", "other_name": "Gifts"},
+            "other_envelope_id": "g1", "other_name": "Gifts"},
            {"date": "2026-12-01", "kind": "fill", "amount": "5000.00", "balance": "5000.00", "move_id": "m1"}]}
         """#
         let v = try Api.decoder.decode(EnvelopeView.self, from: Data(json.utf8))
@@ -48,10 +49,27 @@ final class EnvelopesTests: XCTestCase {
     }
 
     func testAMoveFromUnallocatedSendsNoFrom() throws {
-        let data = try Api.encoder.encode(EnvelopeMoveBody(fromCategoryId: nil, toCategoryId: "b2", amount: "10", allowShort: true))
+        let data = try Api.encoder.encode(EnvelopeMoveBody(fromEnvelopeId: nil, toEnvelopeId: "b2", amount: "10", allowShort: true))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertNil(json["from_category_id"])
-        XCTAssertEqual(json["to_category_id"] as? String, "b2")
+        XCTAssertNil(json["from_envelope_id"])
+        XCTAssertEqual(json["to_envelope_id"] as? String, "b2")
         XCTAssertEqual(json["allow_short"] as? Bool, true)
+    }
+
+    func testAnEntrysPartsRead() throws {
+        let json = #"""
+        {"transaction_id": "t1", "kind": "expense", "total": "1000.00", "split": "600.00", "left": "400.00",
+         "parts": [{"category_id": "c1", "name": "Groceries", "icon": "cart", "tint": null, "amount": "600.00"}],
+         "editable": true, "reason": null}
+        """#
+        let c = try Api.decoder.decode(CategorySplit.self, from: Data(json.utf8))
+        XCTAssertEqual(c.parts.first?.id, "c1")
+        XCTAssertEqual(c.left, "400.00")
+        let body = try Api.encoder.encode(CategorySplitBody(parts: [CategoryPartBody(categoryId: "c1", amount: "600")]))
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: [[String: String]]])
+        XCTAssertEqual(sent["parts"]?.first?["category_id"], "c1")
+        let envelopes = try Api.encoder.encode(EnvelopeSplitBody(parts: [EnvelopePartBody(envelopeId: "e1", amount: "300")]))
+        let out = try XCTUnwrap(JSONSerialization.jsonObject(with: envelopes) as? [String: [[String: String]]])
+        XCTAssertEqual(out["parts"]?.first?["envelope_id"], "e1")
     }
 }

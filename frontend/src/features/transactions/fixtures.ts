@@ -40,6 +40,25 @@ export function details(overrides: Partial<Details> = {}): Details {
     external_id: null,
     added_by: null,
     changed_by: null,
+    categories: {
+      transaction_id: "00000000-0000-4000-8000-000000000001",
+      kind: "expense",
+      total: "597.00",
+      split: "597.00",
+      left: "0.00",
+      parts: [
+        { category_id: "00000000-0000-4000-8000-0000000000f0", name: "Food", icon: "utensils", amount: "597.00" },
+      ],
+      editable: true,
+    },
+    envelopes: {
+      transaction_id: "00000000-0000-4000-8000-000000000001",
+      direction: "out",
+      flow: "597.00",
+      split: "0.00",
+      left: "597.00",
+      parts: [],
+    },
     ...overrides,
   };
 }

@@ -32,6 +32,9 @@ const VIEW = {
   short: [row({ envelope_id: TOYS, name: "Toys", icon: "puzzle", balance: "-2403.00", short: true, percent: null })],
   rows: [row({})],
   to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
+  to_file: 0,
+  to_file_total: "0.00",
+  to_sort: 0,
 };
 
 async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string) {

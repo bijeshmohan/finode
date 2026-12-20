@@ -22,11 +22,9 @@ import {
   KINDS,
   type Kind,
   keepsChoice,
-  noCategory,
   iconOf,
   labelOf,
   offered,
-  rowCategoryShown,
   screenOrder,
   type Side,
 } from "./kinds";
@@ -83,9 +81,8 @@ function quickKind(kind: Kind, side: Side): QuickKind {
   return { what: "account", root };
 }
 
-/** What "＋ New" is called: spending categories are envelopes (2026-12-19). */
-const nounOf = (q: QuickKind): "account" | "category" | "envelope" =>
-  q.what === "account" ? "account" : q.kind === "expense" ? "envelope" : "category";
+/** What "＋ New" is called. */
+const nounOf = (q: QuickKind): "account" | "category" => (q.what === "account" ? "account" : "category");
 
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
@@ -108,19 +105,12 @@ export function withKindChosen<S extends LinesState>(now: S, tapped: Kind, group
  * "amount is required!"). */
 export function linesBody(
   state: LinesState,
-  groups: PickGroup[],
   places: number,
 ): { rows: EntryRow[]; problem?: undefined } | { rows?: undefined; problem: string } {
   const amount = tidyAmount(state.total, places).replace(/,/g, "");
   if (!amount || !/^-?\d+(\.\d+)?$/.test(amount)) return { problem: "Enter the amount." };
   const rows: EntryRow[] = [];
-  const hidden = hiddenSide(state, groups);
   for (const s of ["credit", "debit"] as const) {
-    if (s === hidden) {
-      // Money that stays outside the budget takes no category: the whole amount, on Expenses or Income with none.
-      rows.push({ choice: null, side: s, amount, category_id: null, posted_on: null });
-      continue;
-    }
     const before = rows.length;
     for (const [index, r] of state[s].entries()) {
       const typed = amountOf(state[s], index, state.total, places);
@@ -139,27 +129,18 @@ export function linesBody(
       if (r.choice === null || typed === "") {
         return { problem: r.choice === null ? "every posting needs an account!" : "amount is required!" };
       }
-      const shown = rowCategoryShown(r.choice, firstChoice(state[other(s)]), groups, state.outside ?? false);
+      // Crossing the budget's edge is a transfer and takes no category (2026-12-19): only Expenses or Income rows do.
       rows.push({
         choice: r.choice,
         side: s,
         amount: tidyAmount(typed, places).replace(/,/g, ""),
-        category_id: shown ? r.category : null,
+        category_id: null,
         posted_on: r.postedOn,
       });
     }
     if (rows.length === before) return { problem: "every posting needs an account!" };
   }
   return { rows };
-}
-
-/** The category side when the entry takes no category (an expense paid from a Loan or a Reserve, income paid into
- * one), which is then not shown; else null. */
-function hiddenSide(state: LinesState, groups: PickGroup[]): Side | null {
-  const [accountSide, categorySide] =
-    state.kind === "income" ? (["debit", "credit"] as const) : (["credit", "debit"] as const);
-  const choices = state[accountSide].map((r) => r.choice);
-  return noCategory(state.kind, choices, groups) ? categorySide : null;
 }
 
 interface LinesProps<S extends LinesState> {
@@ -238,9 +219,6 @@ export function Lines<S extends LinesState>({
   };
 
   // A person's loan kept outside the budget still says what it was for: a person's entries never wait.
-  const shownCategory = (side: Side, row: RowState): boolean =>
-    (!noCategories || (state.outside ?? false)) &&
-    rowCategoryShown(row.choice, firstChoice(state[other(side)]), groups, state.outside ?? false);
   const amountAt = (side: Side, index: number) => amountOf(state[side], index, state.total, places);
 
   const describe = (s: Side, index: number, r: RowState): { when: string; amount: string } => {
@@ -263,9 +241,7 @@ export function Lines<S extends LinesState>({
     return sum.over ? `${money} over` : `${money} left to allocate`;
   };
 
-  const hidden = hiddenSide(state, groups);
   const side = (s: Side) => {
-    if (s === hidden) return null; // money that stays outside the budget takes no category
     if (noCategories && isCategorySide(state.kind, s)) return null; // filed later, from Budgets
     const title = KINDS[state.kind][s].title;
     const category = isCategorySide(state.kind, s);
@@ -323,20 +299,6 @@ export function Lines<S extends LinesState>({
                   />
                 )}
               </div>
-              {shownCategory(s, r) && (
-                <button
-                  type="button"
-                  className={styles.rowCategory}
-                  onClick={() => {
-                    setPicking({ side: s, index, category: true });
-                  }}
-                >
-                  <span>{s === "debit" ? "What for" : "Where from"}</span>
-                  <span className={r.category ? undefined : styles.placeholder}>
-                    {labelOf(r.category, groups) ?? (s === "debit" ? "Envelope…" : "Category…")}
-                  </span>
-                </button>
-              )}
             </div>
           );
         })}
@@ -433,13 +395,7 @@ export function Lines<S extends LinesState>({
           {picking && (
             <Picker
               open
-              title={
-                picking.category
-                  ? picking.side === "debit"
-                    ? "Envelope"
-                    : "Category"
-                  : KINDS[state.kind][picking.side].title
-              }
+              title={picking.category ? "Category" : KINDS[state.kind][picking.side].title}
               groups={pickingGroups}
               value={
                 picking.category

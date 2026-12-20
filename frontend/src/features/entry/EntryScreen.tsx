@@ -202,7 +202,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       });
       return;
     }
-    const lines = linesBody(state, groups, places);
+    const lines = linesBody(state, places);
     if (lines.problem !== undefined) {
       setProblem(lines.problem);
       return;
@@ -380,8 +380,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                   </div>
                   {outside && (
                     <p className={styles.personNote} data-testid="outside-note">
-                      A large loan kept out of the budget: it does not count in Unallocated. Money from or into a Cash
-                      or Credit account says what it was for.
+                      A large loan kept out of the budget: it does not count in Unallocated. Money from a Cash or Credit
+                      account still leaves the budget: say which envelopes paid on its page.
                     </p>
                   )}
                 </>

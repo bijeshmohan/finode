@@ -4,7 +4,7 @@ test_categories_page.py and test_under_picker.py; the comparisons with Budgets w
 import re
 from datetime import date, timedelta
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from ..books import leg
 from .conftest import Api
@@ -18,8 +18,9 @@ def spend(api: Api, books, category, amount="300"):
     )
 
 
-def row(page: Page, name: str):
-    return page.locator("main").get_by_role("button", name=re.compile(f"^{name}"))
+def row(page: Page | Locator, name: str):
+    where = page.locator("main") if isinstance(page, Page) else page
+    return where.get_by_role("button", name=re.compile(f"^{name}"))
 
 
 def test_the_tab_bar_has_categories_and_no_transactions(signed_in_page: Page, books):
@@ -31,23 +32,27 @@ def test_the_tab_bar_has_categories_and_no_transactions(signed_in_page: Page, bo
 
 
 def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet(signed_in_page: Page, api: Api, books):
-    """Only income categories since 2026-12-19 (spending ones are envelopes); no month, no figures, the note as the
-    second line; a row opens its sheet with Edit and Delete (option B of
-    https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, the owner's choice, 2026-11-30)."""
+    """Two lists, Income and Expense (the owner's choice, 2026-12-20); no month, no figures, the note as the second
+    line; a row opens its sheet with Edit and Delete (option B of https://claude.ai/artifact/SKHj94hshuGeEv12xioze7,
+    the owner's choice, 2026-11-30)."""
     page = signed_in_page
     api.post("/categories/", name="Freelance", kind="income", icon="laptop")
     api.patch(f"/categories/{books['salary']['id']}", details="From the office, on the 1st")
     page.goto("/categories")
-    expect(row(page, "Salary")).to_contain_text("From the office, on the 1st")
-    expect(row(page, "Rent")).to_have_count(0)
+    income = page.get_by_role("region", name="Income")
+    expense = page.get_by_role("region", name="Expense")
+    expect(row(income, "Salary")).to_contain_text("From the office, on the 1st")
+    expect(row(income, "Rent")).to_have_count(0)
+    expect(row(expense, "Rent")).to_have_count(1)
     expect(page.locator("main").get_by_role("link", name="envelopes")).to_have_attribute("href", "/envelopes")
-    names = page.locator("main [data-icon-tile] + span > span:first-child").all_text_contents()
-    assert names == sorted(names, key=str.lower), names
+    for part in (income, expense):
+        names = part.locator("[data-icon-tile] + span > span:first-child").all_text_contents()
+        assert names == sorted(names, key=str.lower), names
     expect(page.locator("main")).not_to_contain_text("₹")
     expect(page.get_by_role("button", name=re.compile("choose a month"))).to_have_count(0)
     row(page, "Salary").click()
     sheet = page.get_by_role("dialog", name="Salary")
-    expect(sheet).to_contain_text("Earning")
+    expect(sheet).to_contain_text("Income")
     expect(sheet.get_by_role("button", name="Delete", exact=True)).to_be_visible()
     sheet.get_by_role("link", name="Edit").click()
     page.wait_for_url(re.compile(rf"/categories/{books['salary']['id']}/edit"))
@@ -98,7 +103,11 @@ def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, api:
     """Not by the title (the owner's choice, 2026-12-01): one line after the list, as on Accounts."""
     page = signed_in_page
     api.post("/envelopes/moves", to_envelope_id=books["groceries_envelope"]["id"], amount="100")
-    for path, name in (("/accounts", "Add account"), ("/categories", "Add category"), ("/envelopes", "Add envelope")):
+    for path, name in (
+        ("/accounts", "Add account"),
+        ("/categories", "Add expense category"),
+        ("/envelopes", "Add envelope"),
+    ):
         page.goto(path)
         expect(page.locator("main").get_by_role("link", name=name, exact=True)).to_have_count(1)
         assert page.get_by_role("banner", name="Top bar").get_by_role("link", name=name).count() == 0

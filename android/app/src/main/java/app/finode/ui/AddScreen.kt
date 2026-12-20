@@ -70,7 +70,6 @@ import app.finode.entry.tagsOf
 import app.finode.api.RecurringForm
 import app.finode.entry.Kind
 import app.finode.entry.SideSpec
-import app.finode.entry.crossingCategoryGroup
 import app.finode.entry.draft
 import app.finode.entry.fromSide
 import app.finode.entry.noCategory
@@ -327,7 +326,6 @@ private fun EntryEditor(
 
     val personMove = rule == null && withPerson(kind, from, to, groups)
     val outsidePeople = personMove && outside
-    val crossing = crossingCategoryGroup(kind, from, to, groups, outsidePeople)
     val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
@@ -474,10 +472,7 @@ private fun EntryEditor(
                 amount,
                 if (kind == Kind.INCOME && !asksCategory) null else from,
                 if (kind == Kind.EXPENSE && !asksCategory) null else to,
-                if (asksCategory || outsidePeople) category else null,
                 groups,
-                outsidePeople,
-                askCrossing = asksCategory,
             )
         }
         when (val d = ready) {
@@ -650,7 +645,7 @@ private fun EntryEditor(
             lines.forEachIndexed { i, line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        PickField("${if (kind == Kind.INCOME) "Category" else "Envelope"} ${i + 1}", offered(toSpec, groups), line.category, books) { lines[i] = line.copy(category = it) }
+                        PickField("Category ${i + 1}", offered(toSpec, groups), line.category, books) { lines[i] = line.copy(category = it) }
                     }
                     FilledField(
                         value = line.amount,
@@ -767,12 +762,6 @@ private fun EntryEditor(
                 color = t.muted,
                 fontSize = 13.sp,
             )
-        }
-        if (crossing != null && (asksCategory || outsidePeople)) {
-            ChoiceField(
-                if (crossing == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)",
-                optionOf(category, groups)?.label,
-            ) { picking = Picking.CATEGORY }
         }
         ChoiceField(if (rule != null) "Starts" else "Date", dateChip(date, books.today)) { choosing = "date" }
         if (rule == null && shown != "people" && postingAccount != null && !manyAccounts) {
@@ -918,12 +907,10 @@ private fun EntryEditor(
                     else -> null
                 },
                 splitLabel = when (shown) {
-                    "lines" -> "Split across envelopes"
+                    "lines" -> "Split across categories"
                     "people" -> "Shared with people"
                     else -> null
                 },
-                crossing = crossing?.takeIf { asksCategory || outsidePeople }?.let { if (it == "Expenses") "Spent on (leaves the budget)" else "Earned as (comes into the budget)" },
-                crossingCategory = optionOf(category, groups),
                 canSplit = canSplit || canShare,
                 noteSet = note.isNotEmpty(),
                 tagRow = { TagRow(api, tagsOf(tags), { tags = it.joinToString(", ") }, payee, paint) },
@@ -1016,7 +1003,7 @@ private fun EntryEditor(
         val shown: List<PickGroup> = when (which) {
             Picking.FROM -> offered(fromSide(kind), groups)
             Picking.TO -> offered(toSide(kind), groups)
-            Picking.CATEGORY -> groups.filter { it.title == crossing }
+            Picking.CATEGORY -> emptyList()
         }
         // Select (2026-12-15, the owner's choice, as on iOS): ticks several accounts for one side. A casual user never
         // meets it; touching and holding an account starts it too.
@@ -1075,8 +1062,7 @@ private fun EntryEditor(
                 }
                 shown.forEach { group ->
                     item(key = "g-${group.title}") {
-                        // The server's group stays "Expenses"; people see their envelopes.
-                        Text(if (group.title == SPENDING) "Envelopes" else group.title, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        Text(groupTitle(group.title), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     }
                     items(group.options, key = { "${group.title}-${it.id}" }) { option ->
                         val chosen = ticked
@@ -1118,7 +1104,7 @@ private fun EntryEditor(
                 val titles = shown.map { it.title }.toSet() + when (which) {
                     Picking.FROM -> fromSide(kind).groups
                     Picking.TO -> toSide(kind).groups
-                    Picking.CATEGORY -> listOfNotNull(crossing)
+                    Picking.CATEGORY -> emptyList()
                 }
                 if (ticked == null) {
                     item(key = "new") {
@@ -1133,7 +1119,7 @@ private fun EntryEditor(
                                 TextButton(onClick = {
                                     picking = null
                                     making = if (SPENDING in titles) "expense" else "income"
-                                }) { Text(if (SPENDING in titles) "+ New envelope" else "+ New category") }
+                                }) { Text(if (SPENDING in titles) "+ New expense category" else "+ New income category") }
                             }
                         }
                     }

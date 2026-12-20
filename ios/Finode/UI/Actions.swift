@@ -283,51 +283,109 @@ private struct CategoryFields: View {
     let tab: String
     let categoryId: String?
     let done: () -> Void
+
+    var body: some View {
+        let kind = tab == "income" ? "income" : "expense"
+        NameIconForm(
+            title: categoryId != nil ? "Edit category" : "New \(kind) category",
+            button: categoryId != nil ? "Save changes" : "Add category",
+            name: form.name, details: form.details ?? "", icon: form.icon, tint: form.tint,
+            iconFixed: form.iconFixed, tints: form.tints,
+            save: { name, note, icon, tint, tintChanged in
+                if let categoryId {
+                    try await api.updateCategory(categoryId, CategoryUpdate(name: name, details: note, icon: form.iconFixed ? nil : icon,
+                                                                            tint: tint, sendsTint: !form.iconFixed && tintChanged))
+                } else if let icon {
+                    try await api.newCategory(NewCategory(name: name, kind: kind, icon: icon, tint: tint,
+                                                          details: note.isEmpty ? nil : note))
+                }
+            },
+            done: done)
+    }
+}
+
+/// An envelope's form (2026-12-19: envelopes are apart from categories): a name, one of finode's icons, a colour and
+/// a note. Opened without an id it adds one.
+struct EnvelopeFormSheet: View {
+    let api: Api
+    var envelopeId: String? = nil
+    let done: () -> Void
+
+    var body: some View {
+        ActionSheet {
+            Loaded(key: "envelope-form-\(envelopeId ?? "")", fresh: true, load: {
+                if let envelopeId { return try await api.envelopeInfo(envelopeId) }
+                return EnvelopeInfo(id: "", name: "", icon: "", tint: nil, details: nil)
+            }) { (info: EnvelopeInfo) in
+                NameIconForm(
+                    title: envelopeId != nil ? "Edit envelope" : "New envelope",
+                    button: envelopeId != nil ? "Save changes" : "Add envelope",
+                    name: info.name, details: info.details ?? "", icon: info.icon.isEmpty ? nil : info.icon, tint: info.tint,
+                    iconFixed: false, tints: nil,
+                    save: { name, note, icon, tint, tintChanged in
+                        if let envelopeId {
+                            try await api.updateEnvelope(envelopeId, CategoryUpdate(name: name, details: note, icon: icon,
+                                                                                    tint: tint, sendsTint: tintChanged))
+                        } else if let icon {
+                            try await api.newEnvelope(NewEnvelope(name: name, icon: icon, tint: tint, details: note.isEmpty ? nil : note))
+                        }
+                    },
+                    done: done)
+            }
+        }
+    }
+}
+
+/// A name, a note, one of finode's icons and a colour: the form of a category and of an envelope.
+private struct NameIconForm: View {
+    let title: String
+    let button: String
+    let iconFixed: Bool
+    let tints: [String]?
+    let startTint: String?
+    let save: (String, String, String?, String?, Bool) async throws -> Void
+    let done: () -> Void
     @State private var name: String
     @State private var details: String
     @State private var icon: String?
     @State private var tint: String?
 
-    init(api: Api, form: CategoryFormView, tab: String, categoryId: String?, done: @escaping () -> Void) {
-        self.api = api
-        self.form = form
-        self.tab = tab
-        self.categoryId = categoryId
+    init(title: String, button: String, name: String, details: String, icon: String?, tint: String?, iconFixed: Bool,
+         tints: [String]?, save: @escaping (String, String, String?, String?, Bool) async throws -> Void,
+         done: @escaping () -> Void) {
+        self.title = title
+        self.button = button
+        self.iconFixed = iconFixed
+        self.tints = tints
+        self.startTint = tint
+        self.save = save
         self.done = done
-        _name = State(initialValue: form.name)
-        _details = State(initialValue: form.details ?? "")
-        _icon = State(initialValue: form.icon)
-        _tint = State(initialValue: form.tint)
+        _name = State(initialValue: name)
+        _details = State(initialValue: details)
+        _icon = State(initialValue: icon)
+        _tint = State(initialValue: tint)
     }
 
     var body: some View {
-        let noun = tab == "income" ? "category" : "envelope"
-        let title = categoryId != nil ? "Edit \(noun)" : tab == "income" ? "New income category" : "New envelope"
-        ActionForm(title: title, button: categoryId != nil ? "Save changes" : "Add \(noun)", check: {
+        ActionForm(title: title, button: button, check: {
             if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give it a name" }
-            if icon == nil && !form.iconFixed { return "Choose an icon" }
+            if icon == nil && !iconFixed { return "Choose an icon" }
             return nil
         }, save: {
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             let note = details.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let categoryId {
-                try await api.updateCategory(categoryId, CategoryUpdate(name: trimmed, details: note, icon: form.iconFixed ? nil : icon,
-                                                                        tint: tint, sendsTint: !form.iconFixed && tint != form.tint))
-            } else if let icon {
-                try await api.newCategory(NewCategory(name: trimmed, kind: tab == "income" ? "earning" : "spending", icon: icon,
-                                                      tint: tint, details: note.isEmpty ? nil : note))
-            }
+            try await save(trimmed, note, icon, tint, tint != startTint)
         }, done: done) {
             Section {
                 TextField("Name", text: $name)
                 TextField("Note", text: $details, axis: .vertical)
             }
-            if !form.iconFixed {
+            if !iconFixed {
                 // The colour (2026-12-13, the owner's choice): the chosen icon in each tint, after Automatic (its own).
                 Section("Colour") {
                     let drawn = icon ?? "tag"
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
-                        ForEach([String?.none] + (form.tints ?? Tokens.tintNames).map { Optional($0) }, id: \.self) { each in
+                        ForEach([String?.none] + (tints ?? Tokens.tintNames).map { Optional($0) }, id: \.self) { each in
                             let on = each == tint
                             Button { tint = each } label: {
                                 IconTile(name: drawn, size: 40, tint: each)

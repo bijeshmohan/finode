@@ -1,7 +1,6 @@
-// Adding or editing an envelope (a spending category) or an income category: its name, its icon, its colour and a
-// note. An edit sends only what changed. Opened with `back` (Envelopes, an envelope's page, the Categories page's sheet
-// and +, a category's page) it goes back there; otherwise to Envelopes or Categories. Since 2026-12-19 a spending
-// category is called an envelope everywhere (docs/developer/envelopes.md); under the hood it is the same row.
+// Adding or editing an Income or Expense category: its name, its icon, its colour and a note. An edit sends only what
+// changed. Opened with `back` (the Categories page's sheet and +, a category's page) it goes back there; otherwise to
+// Categories. Envelopes are apart from categories (2026-12-19) and have their own form (features/envelopes).
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -39,18 +38,12 @@ function FormBody({
   const [icon, setIcon] = useState<string | null>(view.icon ?? null);
   const [tint, setTint] = useState<string | null>(view.tint ?? null);
   const [problem, setProblem] = useState<string | null>(null);
-  const earning = view.kind === "income";
-  const noun = earning ? "category" : "envelope";
-  const Noun = earning ? "Category" : "Envelope";
-  const home = earning ? "/categories" : "/envelopes";
+  const noun = "category";
+  const Noun = "Category";
+  const home = "/categories";
   const back = from ? safeNext(from) : home;
   useTabTitle(editing ? `Edit ${noun}` : `Add ${noun}`);
-  const backName =
-    back.startsWith("/categories?") || back === "/categories"
-      ? "Categories"
-      : back === "/envelopes"
-        ? "Envelopes"
-        : view.name;
+  const backName = back.startsWith("/categories?") || back === "/categories" ? "Categories" : view.name;
 
   const submit = () => {
     setProblem(null);
@@ -194,8 +187,8 @@ function FormBody({
             Delete {noun}
           </button>
           <p className={form.dangerHint}>
-            {earning ? "A category" : "An envelope"} that was never used is removed for good. One with entries stays in
-            your history and reports, but leaves your lists and pickers.
+            A category that was never used is removed for good. One with entries stays in your history and reports, but
+            leaves your lists and pickers.
           </p>
         </section>
       )}

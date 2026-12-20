@@ -1,6 +1,7 @@
 """What the API takes and returns for categories, and what deleting or merging one did."""
 
 from datetime import date as Date
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -94,3 +95,40 @@ class CategoryMergeResult(MergeResult):
 
     # Always 0 since envelopes are apart from categories (2026-12-19); kept for older clients.
     plan_months_moved: int
+
+
+class CategoryPart(BaseModel):
+    """Part of an entry's expense or income on one category (2026-12-20)."""
+
+    category_id: UUID
+    amount: Decimal = Field(gt=0, decimal_places=8, max_digits=24)
+
+
+class CategorySplitWrite(BaseModel):
+    """An entry's whole category split: what is not in a part stays on the root, waiting ([] puts it all back)."""
+
+    parts: list[CategoryPart]
+
+
+class CategoryPartRead(BaseModel):
+    category_id: UUID
+    name: str
+    icon: str
+    tint: str | None = None
+    amount: Decimal
+
+
+class CategorySplitRead(BaseModel):
+    """How an entry's expense or income is split across categories, and what has none yet."""
+
+    transaction_id: UUID
+    # expense or income: what the entry's category lines are; none: a transfer, which takes no category.
+    kind: Literal["expense", "income", "none"]
+    # The expense or income in all, what the parts hold, and what still waits on the root.
+    total: Decimal
+    split: Decimal
+    left: Decimal
+    parts: list[CategoryPartRead]
+    # Whether the split can be changed here; when not, `reason` says where (a person's page, Edit).
+    editable: bool
+    reason: str | None = None

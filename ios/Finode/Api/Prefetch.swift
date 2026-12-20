@@ -45,7 +45,7 @@ final class Prefetch {
         for id in accountIds { reads.append { _ = try? await api.account(id) } }
         for id in categoryIds { reads.append { _ = try? await api.category(id) } }
         for id in personIds { reads.append { _ = try? await api.person(id) } }
-        for id in ((main.3?.short ?? []) + (main.3?.rows ?? [])).map(\.categoryId) { reads.append { _ = try? await api.envelope(id) } }
+        for id in ((main.3?.short ?? []) + (main.3?.rows ?? [])).map(\.envelopeId) { reads.append { _ = try? await api.envelope(id) } }
         reads.append { _ = try? await api.todo() }
         reads.append { _ = try? await api.comingUp() }
         reads.append { _ = try? await api.recurring() }

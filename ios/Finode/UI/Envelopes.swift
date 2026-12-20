@@ -72,7 +72,7 @@ private func pots(unallocatedBalance: String?, _ rows: [EnvelopeRowRead]) -> [Pi
     [
         PickGroup(title: "", options: [PickOption(id: unallocated, label: "Unallocated", balance: unallocatedBalance)]),
         PickGroup(title: "Envelopes", options: rows.map {
-            PickOption(id: $0.categoryId, label: $0.name, balance: $0.balance, icon: $0.icon, tint: $0.tint)
+            PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance, icon: $0.icon, tint: $0.tint)
         }),
     ]
 }
@@ -105,7 +105,6 @@ struct EnvelopesScreen: View {
     @State private var reread = 0
     @State private var filling = false
     @State private var moving: Moving?
-    @State private var categorising = false
     @State private var adding = false
 
     var body: some View {
@@ -135,8 +134,12 @@ struct EnvelopesScreen: View {
                     FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                        done: { reread += 1; changed() })
                 }
-                if v.toCategorise.count > 0 {
-                    CategoriseCard(waiting: v.toCategorise, books: books) { categorising = true }.pageBlock()
+                if let count = v.toSort, count > 0 {
+                    NavigationLink(value: Page.toSort) {
+                        ToSortCard(count: count, total: v.toFileTotal ?? "0", books: books)
+                    }
+                    .buttonStyle(.plain)
+                    .pageBlock()
                 }
                 if v.showIntro && v.hasBudgetAccounts {
                     Text("Put money in an envelope for each thing you spend on. Spending comes out of it.")
@@ -146,9 +149,9 @@ struct EnvelopesScreen: View {
                     EnvelopeHeading(text: "Short · \(plainMoney(v.shortTotal, books)) to cover").pageBlock()
                     ForEach(Array(v.short.enumerated()), id: \.element.id) { index, row in
                         HStack(spacing: 10) {
-                            NavigationLink(value: Page.envelope(row.categoryId)) { EnvelopeRowView(row: row, books: books) }
+                            NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
                             Button("Cover") {
-                                moving = Moving(title: "Cover \(row.name)", from: unallocated, to: row.categoryId,
+                                moving = Moving(title: "Cover \(row.name)", from: unallocated, to: row.envelopeId,
                                                 amount: startAmount(row.balance))
                             }
                             .buttonStyle(.inkProminent)
@@ -160,7 +163,7 @@ struct EnvelopesScreen: View {
                 if !v.rows.isEmpty {
                     EnvelopeHeading(text: "In envelopes · \(plainMoney(v.inEnvelopes, books))").pageBlock()
                     ForEach(Array(v.rows.enumerated()), id: \.element.id) { index, row in
-                        NavigationLink(value: Page.envelope(row.categoryId)) { EnvelopeRowView(row: row, books: books) }
+                        NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
                             .listCardRow(index, of: v.rows.count)
                     }
                 } else if v.short.isEmpty && v.hasBudgetAccounts {
@@ -185,10 +188,7 @@ struct EnvelopesScreen: View {
                 Button { open(.todo) } label: { Image(systemName: "bell") }.accessibilityLabel("Coming up")
             }
         }
-        .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: "expense", done: { reread += 1; changed() }) }
-        .sheet(isPresented: $categorising, onDismiss: { reread += 1 }) {
-            CategoriseSheet(api: api, books: books, changed: changed)
-        }
+        .sheet(isPresented: $adding) { EnvelopeFormSheet(api: api, done: { reread += 1; changed() }) }
     }
 }
 
@@ -212,7 +212,6 @@ struct EnvelopeScreen: View {
     @State private var moving: Moving?
     @State private var editing = false
     @State private var asking = false
-    @State private var months = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -231,11 +230,11 @@ struct EnvelopeScreen: View {
                     if !v.closed {
                         HStack(spacing: 10) {
                             Button {
-                                moving = Moving(title: "Fill \(me.name)", from: unallocated, to: me.categoryId)
+                                moving = Moving(title: "Fill \(me.name)", from: unallocated, to: me.envelopeId)
                             } label: { Label("Fill", systemImage: "plus").frame(maxWidth: .infinity) }
                                 .buttonStyle(.inkProminent)
                             Button {
-                                moving = Moving(title: "Move from \(me.name)", from: me.categoryId, to: v.others.first?.categoryId)
+                                moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
                             } label: { Label("Move", systemImage: "arrow.right").frame(maxWidth: .infinity) }
                                 .buttonStyle(.glass)
                         }
@@ -269,12 +268,11 @@ struct EnvelopeScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are the spending
-            // categories (2026-12-17), so the Categories tab keeps only income.
+            // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are apart from
+            // categories (2026-12-19).
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Edit envelope", systemImage: "pencil") { editing = true }
-                    Button("Spending by month", systemImage: "calendar") { months = true }
                     Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -282,17 +280,14 @@ struct EnvelopeScreen: View {
                 .accessibilityLabel("More")
             }
         }
-        .navigationDestination(isPresented: $months) {
-            CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
-        }
         .sheet(isPresented: $editing) {
-            CategoryFormSheet(api: api, tab: "expense", categoryId: id, done: { reread += 1; changed() })
+            EnvelopeFormSheet(api: api, envelopeId: id, done: { reread += 1; changed() })
         }
         .alert("Delete this envelope?", isPresented: $asking) {
             Button("Delete", role: .destructive) {
                 Task {
                     do {
-                        _ = try await api.deleteCategory(id)
+                        _ = try await api.deleteEnvelope(id)
                         changed()
                         dismiss()
                     } catch {
@@ -385,8 +380,8 @@ struct EnvelopeMoveSheet: View {
     }
 
     private func save() async throws {
-        let body = EnvelopeMoveBody(fromCategoryId: from == unallocated ? nil : from,
-                                    toCategoryId: to == unallocated ? nil : to,
+        let body = EnvelopeMoveBody(fromEnvelopeId: from == unallocated ? nil : from,
+                                    toEnvelopeId: to == unallocated ? nil : to,
                                     amount: amount, allowShort: short)
         do {
             try await api.moveEnvelopeMoney(body)
@@ -423,7 +418,7 @@ struct FillEnvelopesSheet: View {
                     let withLast = envelopes.filter { lastFill($0) != nil }
                     if !withLast.isEmpty {
                         Button("Same as last fill for all") {
-                            for e in withLast { amounts[e.categoryId] = lastFill(e) ?? "" }
+                            for e in withLast { amounts[e.envelopeId] = lastFill(e) ?? "" }
                         }
                     }
                 }
@@ -438,10 +433,10 @@ struct FillEnvelopesSheet: View {
                                     .foregroundStyle(e.short ? Tokens.negative : Tokens.muted)
                             }
                             AmountRow(title: "Fill \(e.name)", amount: Binding(
-                                get: { amounts[e.categoryId] ?? "" },
-                                set: { amounts[e.categoryId] = $0 }))
+                                get: { amounts[e.envelopeId] ?? "" },
+                                set: { amounts[e.envelopeId] = $0 }))
                             if let last = lastFill(e) {
-                                Button("Same as last fill · \(plainMoney(last, books))") { amounts[e.categoryId] = last }
+                                Button("Same as last fill · \(plainMoney(last, books))") { amounts[e.envelopeId] = last }
                                     .font(.footnote)
                                     .buttonStyle(.borderless)
                             }

@@ -22,15 +22,17 @@ class EnvelopesTest {
             """
             {"unallocated": "-120.50", "cash": "5000.00", "in_envelopes": "5120.50", "short_total": "2403.00",
              "show_intro": false, "has_budget_accounts": true,
-             "short": [{"category_id": "a1", "name": "Toys", "icon": "puzzle", "tint": null, "balance": "-2403.00",
+             "short": [{"envelope_id": "a1", "name": "Toys", "icon": "puzzle", "tint": null, "balance": "-2403.00",
                         "short": true, "last_kind": "spend", "last_amount": "2403.00", "last_date": "2026-12-12"}],
-             "rows": [{"category_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false,
+             "rows": [{"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false,
                        "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-17", "percent": 55}],
-             "to_categorise": {"count": 0, "spent": "0.00", "earned": "0.00"}}
+             "to_sort": 2, "to_file_total": "300.00"}
             """,
         )
         assertEquals("Toys", v.short.first().name)
         assertEquals(55, v.rows.first().percent)
+        assertEquals("b2", v.rows.first().envelopeId)
+        assertEquals(2, v.toSort)
         val books = Books("2026-12-17", "INR", groupingFor("INR"))
         assertEquals("Filled ₹5,000 · today", lastLine(v.rows.first(), books))
     }
@@ -40,7 +42,7 @@ class EnvelopesTest {
         val v = json.decodeFromString(
             EnvelopeView.serializer(),
             """
-            {"envelope": {"category_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false},
+            {"envelope": {"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false},
              "filled_this_month": "5000.00", "spent_this_month": "1741.60", "moved_out_this_month": "500.00",
              "closed": false, "others": [],
              "lines": [
@@ -54,9 +56,27 @@ class EnvelopesTest {
 
     @Test
     fun aMoveFromUnallocatedSendsNoFrom() {
-        val body = json.parseToJsonElement(json.encodeToString(EnvelopeMoveBody.serializer(), EnvelopeMoveBody(toCategoryId = "b2", amount = "10"))).jsonObject
-        assertFalse(body.containsKey("from_category_id"))
-        assertEquals("b2", body["to_category_id"]?.jsonPrimitive?.content)
+        val body = json.parseToJsonElement(json.encodeToString(EnvelopeMoveBody.serializer(), EnvelopeMoveBody(toEnvelopeId = "b2", amount = "10"))).jsonObject
+        assertFalse(body.containsKey("from_envelope_id"))
+        assertEquals("b2", body["to_envelope_id"]?.jsonPrimitive?.content)
         assertEquals("false", body["allow_short"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun anEntrysPartsRead() {
+        val c = json.decodeFromString(
+            CategorySplit.serializer(),
+            """
+            {"transaction_id": "t1", "kind": "expense", "total": "1000.00", "split": "600.00", "left": "400.00",
+             "parts": [{"category_id": "c1", "name": "Groceries", "icon": "cart", "tint": null, "amount": "600.00"}],
+             "editable": true, "reason": null}
+            """,
+        )
+        assertEquals("c1", c.parts.first().categoryId)
+        assertEquals("400.00", c.left)
+        val sent = json.parseToJsonElement(
+            json.encodeToString(EnvelopeSplitBody.serializer(), EnvelopeSplitBody(listOf(EnvelopePartBody("e1", "300")))),
+        ).jsonObject
+        assertEquals("{\"envelope_id\":\"e1\",\"amount\":\"300\"}", sent["parts"].toString().removePrefix("[").removeSuffix("]"))
     }
 }

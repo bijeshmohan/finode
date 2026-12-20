@@ -300,6 +300,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
             "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
+            "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
                 Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar) { step ->
                     when (step) {

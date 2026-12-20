@@ -39,6 +39,7 @@ from ..formatting import grouping_for, money
 from ..repositories.transaction import SYSTEM_PAYEES
 from ..schemas.account import AccountType
 from ..schemas.budget import BudgetLine
+from ..schemas.category import CategoryKindName
 from ..schemas.entry import EntryForm, ExpenseShare
 from ..schemas.envelope import EnvelopeRead
 from ..schemas.report import NetWorthLine
@@ -105,6 +106,8 @@ from ..schemas.views import (
     TodoView,
     ToFileEntryRead,
     ToFileView,
+    ToSortEntryRead,
+    ToSortView,
     TransactionDetails,
     TransactionsView,
     UpcomingRead,
@@ -276,9 +279,16 @@ def transaction_filters(accounts: Accounts, categories: Categories, transactions
 
 @router.get("/transactions/{transaction_id}", response_model=TransactionDetails)
 def transaction_view(
-    transaction_id: UUID, accounts: Accounts, categories: Categories, transactions: Transactions, contacts: Contacts
+    transaction_id: UUID,
+    accounts: Accounts,
+    categories: Categories,
+    transactions: Transactions,
+    contacts: Contacts,
+    categorise: Categorise,
+    envelopes: Envelopes,
 ):
-    """One entry as its details sheet shows it."""
+    """One entry as its details sheet shows it, with its two parts (2026-12-20): how its expense or income is split
+    across categories, and how the money that crossed the budget's edge is split across envelopes."""
     found = transaction_details(transaction_id, transactions, contacts, _index(accounts, categories))
     if found is None:
         raise HTTPException(status_code=404, detail="transaction not found")
@@ -303,6 +313,8 @@ def transaction_view(
         external_id=t.external_id,
         added_by=found.added_by,
         changed_by=found.changed_by,
+        categories=categorise.split(transaction_id),
+        envelopes=envelopes.split(transaction_id),
     )
 
 
@@ -1142,6 +1154,7 @@ def envelopes_view(envelopes: Envelopes, categorise: Categorise):
     """The Envelopes page: Unallocated, the short envelopes (most short first) and the others, biggest first."""
     data = envelopes.view()
     rows = [_envelope_row(e) for e in data.envelopes]
+    uncategorised = categorise.waiting_by_entry()
     return EnvelopesView(
         unallocated=data.unallocated,
         cash=data.cash,
@@ -1151,9 +1164,42 @@ def envelopes_view(envelopes: Envelopes, categorise: Categorise):
         has_budget_accounts=envelopes.has_budget_accounts(),
         short=[r for r in rows if r.short],
         rows=[r for r in rows if not r.short],
-        to_categorise=_waiting_summary(categorise.summary()),
+        to_categorise=_waiting_summary(categorise.summary_of(uncategorised)),
         to_file=data.to_file,
         to_file_total=data.to_file_total,
+        to_sort=len(set(data.to_file_ids) | set(uncategorised)),
+    )
+
+
+def _to_sort_entry(
+    row: TransactionRow, unfiled: dict[UUID, Decimal], uncategorised: dict[UUID, tuple[CategoryKindName, Decimal]]
+) -> ToSortEntryRead:
+    waits = uncategorised.get(row.transaction.id)
+    return ToSortEntryRead(
+        row=row_read(row),
+        envelope_left=unfiled.get(row.transaction.id, ZERO),
+        category_left=waits[1] if waits else ZERO,
+        kind=waits[0] if waits else "none",
+    )
+
+
+@router.get("/to-sort", response_model=ToSortView)
+def to_sort_view(
+    accounts: Accounts, categories: Categories, transactions: Transactions, envelopes: Envelopes, categorise: Categorise
+):
+    """The entries to sort, newest first (up to 50): each with what is in no envelope and what has no category. Each
+    opens its own page, where both parts are split."""
+    unfiled = envelopes.waiting()
+    uncategorised = categorise.waiting_by_entry()
+    ids = list(set(unfiled) | set(uncategorised))
+    loaded = transactions.read_many(ids)
+    newest = sorted(loaded.values(), key=lambda t: (t.date, t.created), reverse=True)[:50]
+    rows = list_rows(newest, _index(accounts, categories), transactions)
+    return ToSortView(
+        count=len(ids),
+        envelope_total=sum(unfiled.values(), ZERO),
+        uncategorised=len(uncategorised),
+        entries=[_to_sort_entry(r, unfiled, uncategorised) for r in rows],
     )
 
 

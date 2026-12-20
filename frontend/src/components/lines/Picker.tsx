@@ -24,13 +24,14 @@ interface PickerProps {
   /** A word after each option's figure ("120 left", on Move money). */
   suffix?: string;
   /** Offer to make a new one ("＋ New account"): what is made, and what to do when it is pressed. */
-  onNew?: { noun: "account" | "category" | "envelope"; open: () => void };
+  onNew?: { noun: "account" | "category"; open: () => void };
   /** Offer "Select" to choose several accounts for one side (2026-12-15): their ids, in the order of the list. */
   onMany?: (ids: string[]) => void;
 }
 
-/** A group's heading as shown: the server's Expenses group holds the envelopes (2026-12-19; the title stays the key). */
-const heading = (title: string) => (title === "Expenses" ? "Envelopes" : title);
+/** A group's heading as shown: the server's Expenses and Income groups hold the categories (the title stays the key). */
+const heading = (title: string) =>
+  title === "Expenses" ? "Expense categories" : title === "Income" ? "Income categories" : title;
 
 export function Picker({
   open,

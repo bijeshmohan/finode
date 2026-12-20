@@ -8,11 +8,11 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from .account import AccountMonth, AccountType, CardBill, CardCycle
-from .category import CategoryKindName
+from .category import CategoryKindName, CategorySplitRead
 from .contact_link import LinkStatus, ProposalRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
-from .envelope import EnvelopeLine
+from .envelope import EnvelopeLine, EnvelopeSplitRead
 from .report import NetWorthLine
 from .shared_expense import ExpensePreview
 from .shared_income import IncomePreview
@@ -152,6 +152,9 @@ class TransactionDetails(BaseModel):
     external_id: str | None
     added_by: str | None
     changed_by: str | None
+    # Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid).
+    categories: CategorySplitRead
+    envelopes: EnvelopeSplitRead
 
 
 class GlanceRead(BaseModel):
@@ -878,6 +881,28 @@ class EnvelopesView(BaseModel):
     # Entries whose money left the budget and is not all in envelopes yet, and how much waits (services/envelope.py).
     to_file: int = 0
     to_file_total: Decimal = Decimal(0)
+    # Entries to sort (2026-12-20): those not all in envelopes or with a part on no category, counted once.
+    to_sort: int = 0
+
+
+class ToSortEntryRead(BaseModel):
+    """An entry that waits to be sorted: its row, what of its money that left the budget is in no envelope, and what
+    of its expense or income has no category (`kind` says which)."""
+
+    row: RowRead
+    envelope_left: Decimal
+    category_left: Decimal
+    kind: Literal["expense", "income", "none"]
+
+
+class ToSortView(BaseModel):
+    """The To sort list (2026-12-20): entries not all in envelopes or not all categorised, newest first (up to 50)."""
+
+    count: int
+    # What is in no envelope across them, and how many have something with no category.
+    envelope_total: Decimal
+    uncategorised: int
+    entries: list[ToSortEntryRead]
 
 
 class ToFileEntryRead(BaseModel):

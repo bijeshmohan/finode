@@ -1,0 +1,57 @@
+"""Sorting an entry in a browser (2026-12-20, docs/developer/categories-and-envelopes.md): the To sort card on
+Envelopes, the To sort list, and an entry's two parts, categories and envelopes, each split from its details."""
+
+import re
+
+from playwright.sync_api import Page, expect
+
+from ..books import leg
+from .conftest import Api
+
+
+def test_an_entry_is_sorted_from_to_sort(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    api.post("/envelopes/fill", fills={books["groceries_envelope"]["id"]: "2000"})
+    api.post(
+        "/transactions/",
+        payee="Big Bazaar",
+        postings=[leg({"id": books["roots"]["Expenses"]}, "debit", "1000"), leg(books["checking"], "credit", "1000")],
+    )
+    page.goto("/envelopes")
+    page.get_by_role("link", name=re.compile("^1 entry to sort")).click()
+    page.wait_for_url(re.compile(r"/envelopes/to-sort$"))
+    row = page.locator("main").get_by_role("button", name=re.compile("^Big Bazaar"))
+    expect(row).to_contain_text("Envelope · ₹1,000")
+    expect(row).to_contain_text("Category · ₹1,000")
+    row.click()
+
+    sheet = page.get_by_role("dialog")
+    categories = sheet.get_by_role("region", name="Categories")
+    expect(categories).to_contain_text("No category yet")
+    categories.get_by_role("button", name="Split").click()
+    sheet.get_by_role("group", name="Choose a category").get_by_role("button", name="Groceries").click()
+    sheet.get_by_label("Amount for Groceries").fill("600")
+    expect(sheet.get_by_role("status")).to_have_text("₹400 with no category yet")
+    sheet.get_by_role("button", name="Save").click()
+    expect(categories).to_contain_text("Groceries")
+    expect(categories).to_contain_text("₹400")
+
+    envelopes = sheet.get_by_role("region", name="Envelopes")
+    envelopes.get_by_role("button", name="Split").click()
+    sheet.get_by_role("group", name="Choose an envelope").get_by_role("button", name="Groceries").click()
+    expect(sheet.get_by_role("status")).to_have_text("All ₹1,000 is in envelopes")
+    sheet.get_by_role("button", name="Save").click()
+    expect(envelopes).to_contain_text("Groceries")
+    expect(envelopes).not_to_contain_text("Not in an envelope")
+    split = api.get(f"/transactions/{page.url.split('open=')[1]}/categories")
+    assert (split["left"], split["parts"][0]["amount"]) == ("400.00", "600.00")
+
+
+def test_the_categories_page_has_income_and_expense_lists(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto("/categories")
+    expect(page.get_by_role("heading", level=2, name="Income")).to_be_visible()
+    expect(page.get_by_role("heading", level=2, name="Expense")).to_be_visible()
+    expense = page.get_by_role("region", name="Expense")
+    expect(expense.get_by_role("button", name=re.compile("^Groceries"))).to_be_visible()
+    expect(page.get_by_role("region", name="Income").get_by_role("button", name=re.compile("^Salary"))).to_be_visible()
