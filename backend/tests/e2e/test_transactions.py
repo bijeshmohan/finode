@@ -91,7 +91,7 @@ def test_the_filter_sheet_narrows_the_list_and_each_filter_can_be_removed(signed
     page.goto("/transactions")
     expect(page.get_by_test_id("summary")).to_contain_text("transactions")
     page.get_by_role("button", name="Filter", exact=True).click()
-    pick(page, "Envelope or category", "Groceries")
+    pick(page, "Category", "Groceries")
     page.get_by_role("button", name="Show transactions").click()
     page.wait_for_url(re.compile(r"category="))
     expect(row(page, "Swiggy")).to_have_count(1)
@@ -129,7 +129,7 @@ def test_filtering_leaves_the_upcoming_row_closed_when_something_matches(signed_
     upcoming = page.locator("details", has_text="1 upcoming")
     expect(upcoming).not_to_have_attribute("open", "")
     page.get_by_role("button", name="Filter", exact=True).click()
-    pick(page, "Envelope or category", "Groceries")
+    pick(page, "Category", "Groceries")
     page.get_by_role("button", name="Show transactions").click()
     page.wait_for_url(re.compile(r"category="))
     expect(upcoming).not_to_have_attribute("open", "")
@@ -177,6 +177,8 @@ def test_deleting_after_show_more_leaves_no_duplicates(signed_in_page: Page, boo
 
 def test_the_sheets_extras_sit_behind_a_more_row_that_keeps_edit_clear(signed_in_page: Page, books, api: Api):
     page = signed_in_page
+    # Tall enough for the whole sheet, its Categories and Envelopes included, so it has room to grow upwards.
+    page.set_viewport_size({"width": 390, "height": 1100})
     first = add(api, books, "Swiggy", "food", "checking", "450")
     api.post(
         "/transactions/",

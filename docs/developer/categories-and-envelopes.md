@@ -158,4 +158,17 @@ back.
    as root plus category; files 1 to 9 still restore. The ledger export writes category accounts as accounts
    (`Expenses:Food`).
 4. Mock-ups of the entry page's Categories and Envelopes parts and the "to sort" card (web, iOS, Android).
-5. Web, then iOS and Android, as approved.
+   **Approved (2026-12-20)**, project files `categories-envelopes/`.
+5. Web, then iOS and Android, as approved. **Built (2026-12-20):** `GET`/`PUT /api/transactions/{transaction_id}/categories`
+   (`CategoriseService.split` / `set_split`: the whole split of an entry's expense or income across categories; what
+   the parts leave waits on the root; not editable for an entry that mixes money in and out or is part of what was
+   done with a person, with the reason), the entry view (`/api/views/transactions/{id}`) carries both parts
+   (`categories`, `envelopes`), `/api/views/envelopes` counts `to_sort` (entries not all in envelopes or with a part
+   on no category) and `GET /api/views/to-sort` lists them with what each still needs. On every app: the entry's page
+   shows **Categories** and **Envelopes**, each with its rows, what is left ("No category yet", "Not in an envelope")
+   and **Split** (a sheet with a row per category or envelope and the live remainder: "All ₹1,000 is in envelopes");
+   Envelopes shows "N entries to sort" under Unallocated, opening **To sort** (badges "Envelope · ₹300",
+   "Category · ₹400"); the Categories page shows two lists, **Income** and **Expense** (the owner's rule,
+   2026-12-20); envelopes are added and edited only through `/api/envelopes/`; the Add page asks no category on a
+   crossing; the old Categorise sheet is gone. The phones read `envelope_id` on the envelope views. iOS and Android
+   are checked by their CI builds only.
