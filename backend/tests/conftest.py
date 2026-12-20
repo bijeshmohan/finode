@@ -135,7 +135,7 @@ def expense_account(client: TestClient) -> dict:
 
 @pytest.fixture
 def income_account(client: TestClient) -> dict:
-    return category(client, "salary", "earning")
+    return category(client, "salary", "income")
 
 
 @pytest.fixture

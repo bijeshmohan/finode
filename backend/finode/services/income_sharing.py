@@ -57,7 +57,7 @@ class IncomeSharingService:
             raise InvalidSharedIncomeError(f"amounts can have at most {places} decimal places!")
         if data.category_id is not None:
             found = next((c for c in self.transactions.cr.list() if c.id == data.category_id), None)
-            if found is None or found.kind != "earning":
+            if found is None or found.kind != "income":
                 raise InvalidSharedIncomeError("the category must be one of your income categories!")
             if found.closed_on is not None:
                 raise InvalidSharedIncomeError(f"category '{found.name}' is closed: reopen it to use it!")

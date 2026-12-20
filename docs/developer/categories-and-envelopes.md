@@ -1,6 +1,7 @@
 # Categories as accounts, envelopes apart (agreed 2026-12-19, being built)
 
-**Status: agreed with the owner; step 2 (envelopes apart, server and the web's envelope pages) built 2026-12-19.**
+**Status: agreed with the owner; step 2 (envelopes apart, server and the web's envelope pages) built 2026-12-19;
+step 3 (categories as accounts on the server) built 2026-12-20.**
 This page is the target. Until a step below is marked done, the
 code, [envelopes.md](envelopes.md) and the reference pages describe how finode works today, and their rules still hold.
 Each step updates its reference pages, `AGENTS.md` and [removed.md](reference/removed.md) when it lands.
@@ -140,6 +141,21 @@ back.
    **Not yet:** `/api/entries` and the Add page take no split, so an entry made in the apps waits to be filed; the
    phones still read `category_id` on the envelope views and Home (step 5). Do not deploy this step alone.
 3. Server, part two: categories as accounts (migration step 3 and the drops), the services, pickers, reports,
-   assistants, import and export; the "to sort" card's view.
+   assistants, import and export; the "to sort" card's view. **Built (2026-12-20):** migration `d1f3b5a7c9e2` gives
+   `accounts` an `icon` and a `tint`, makes each category but the built-in Uncategorised an account one level under
+   its root with the same id (kinds now `expense` / `income`), moves every labelled root line onto it, drops the
+   labels on crossing lines (a crossing is a transfer now), checks every balance is unchanged, points
+   `shared_expenses.category_id` at `accounts` and drops `budget_categories`, `postings.category_id` and the recurring
+   rules' and rows' category columns (it can be undone). A root's own lines are what waits: the roots read as the
+   built-in Uncategorised (`system_key` `uncategorised.expense` / `.income`, id = the root's), which cannot be
+   renamed, closed, merged or deleted. **The API keeps its shape for the apps until step 5**: a line still reads as
+   the root plus `category_id` (`CategoryRepository.present`; `Posting.category_id` is a read-only column worked out
+   from the line's account, `models/category.line_category`), a line written as the root plus a category is stored
+   on the category (`CategoryRepository.target`), a category named on any other line is ignored, and
+   `GET /api/accounts/` leaves the category accounts out (they are read through `/api/categories/`). Crossing the
+   budget's edge needs no category anywhere (entries, imports, assistants, people's money; forgiving's category is
+   optional and none waits on the root). Backup version 10 lists categories apart (with icons) and writes each line
+   as root plus category; files 1 to 9 still restore. The ledger export writes category accounts as accounts
+   (`Expenses:Food`).
 4. Mock-ups of the entry page's Categories and Envelopes parts and the "to sort" card (web, iOS, Android).
 5. Web, then iOS and Android, as approved.

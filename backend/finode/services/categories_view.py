@@ -1,4 +1,4 @@
-"""What the Categories page and a category's own page show: the categories of one kind (spending or earning) by name,
+"""What the Categories page and a category's own page show: the categories of one kind (expense or income) by name,
 each with its note and no figures (the Budgets page has them; the owner's choice, 2026-11-30, mock-ups
 https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx); for one category, its month, its entries and, for a spending one,
 its budget that month, set and moved from the page. The finode app's views (/api/views/categories) read from here."""
@@ -17,13 +17,13 @@ from .category import CategoryService
 from .transaction_rows import RegisterRow, category_register_row
 
 # The chips on the Categories page, and the kind each one shows.
-TABS = {"expense": "spending", "income": "earning"}
+TABS = {"expense": "expense", "income": "income"}
 ZERO = Decimal("0.00")
 
 
 def categories_page(categories: CategoryService, kind: str) -> list[CategoryRead]:
-    """The page's rows: the open categories of a kind, by name."""
-    return sorted(categories.list(kind), key=lambda c: c.name.lower())
+    """The page's rows: the open categories of a kind, by name (the root, read as Uncategorised, is not one)."""
+    return sorted((c for c in categories.list(kind) if c.system_key is None), key=lambda c: c.name.lower())
 
 
 @dataclass
@@ -49,7 +49,7 @@ def category_page(
 ) -> CategoryPage:
     """A category's own page for one month (`end`: its last day counted, today in this month)."""
     entries = [e for e in categories.register(category.id) if when <= e.date <= end]
-    earning = category.kind == "earning"
+    earning = category.kind == "income"
     return CategoryPage(
         category=category,
         total=sum((e.change for e in entries), ZERO),
@@ -68,7 +68,7 @@ def category_form(categories: CategoryService, category_id: UUID | None = None, 
     """The form for a category: editing one, or a new one (a spending one by default, an earning one from the Earning
     chip). LookupError for a category that is not the person's."""
     if category_id is None:
-        return CategoryForm(category=None, kind=TABS.get(root.lower(), "spending"))
+        return CategoryForm(category=None, kind=TABS.get(root.lower(), "expense"))
     current = categories.read(category_id)
     if current is None:
         raise LookupError("category not found")

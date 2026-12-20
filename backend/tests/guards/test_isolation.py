@@ -395,7 +395,8 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
             "Inside",
             "Outside",
         }
-        assert {c["name"] for c in client.get("/api/categories/").json()} == {"Bills"}
+        mine = {c["name"] for c in client.get("/api/categories/").json() if not c["system_key"]}
+        assert mine == {"Bills"}, "only B's own (each root reads as Uncategorised)"
         assert sorted(t["payee"] for t in client.get("/api/transactions/").json() if t["payee"]) == [
             "Opening balance",
             "Power",

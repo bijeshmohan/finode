@@ -26,14 +26,17 @@ def books(client, root_accounts):
 
 def test_the_list_has_every_category_with_its_kind(client, books):
     got = {c["name"]: c for c in client.get("/api/categories/").json()}
-    assert set(got) == {"Food", "Groceries", "EMI", "Salary"}
+    assert set(got) == {"Food", "Groceries", "EMI", "Salary", "Uncategorised"}, "each root reads as Uncategorised"
     assert got["Food"]["id"] == books["food"]["id"] and not {"parent_id", "path"} & set(got["Food"])
-    assert (got["Food"]["kind"], got["Salary"]["kind"]) == ("spending", "earning")
-    assert [c["name"] for c in client.get("/api/categories/", params={"kind": "earning"}).json()] == ["Salary"]
+    assert (got["Food"]["kind"], got["Salary"]["kind"]) == ("expense", "income")
+    assert [c["name"] for c in client.get("/api/categories/", params={"kind": "income"}).json()] == [
+        "Salary",
+        "Uncategorised",
+    ]
 
 
 def test_a_category_is_made_changed_closed_and_removed(client, books):
-    made = client.post("/api/categories/", json={"name": "Dining", "kind": "spending", "icon": "tag"})
+    made = client.post("/api/categories/", json={"name": "Dining", "kind": "expense", "icon": "tag"})
     assert made.status_code == 201 and made.json()["name"] == "Dining"
     category_id = made.json()["id"]
     assert client.get(f"/api/categories/{category_id}").json()["name"] == "Dining"
@@ -60,9 +63,9 @@ def test_a_category_with_history_is_closed_not_deleted(client, books):
 
 
 def test_the_rules_of_names_apply(client, books):
-    taken = client.post("/api/categories/", json={"name": "food", "kind": "spending", "icon": "tag"})
+    taken = client.post("/api/categories/", json={"name": "food", "kind": "expense", "icon": "tag"})
     assert taken.status_code == 400 and "you already have a category called 'Food'!" in taken.text
-    assert client.post("/api/categories/", json={"name": "Food", "kind": "earning", "icon": "tag"}).status_code == 201
+    assert client.post("/api/categories/", json={"name": "Food", "kind": "income", "icon": "tag"}).status_code == 201
     assert client.get(f"/api/categories/{MISSING}").status_code == 404
     assert client.post(f"/api/categories/{MISSING}/close").status_code == 404
     assert client.post(f"/api/categories/{MISSING}/delete").status_code == 404
@@ -116,9 +119,11 @@ def test_a_line_may_name_only_its_category(client, books):
     assert neither.status_code == 422
 
 
-def test_an_account_has_no_category_of_its_own(client, books):
+def test_a_category_is_an_account_under_its_root(client, books):
     assert "category_id" not in client.get(f"/api/accounts/{books['bank']['id']}").json()
-    assert client.get(f"/api/accounts/{books['emi']['id']}").status_code == 404, "a category is not an account"
+    emi = client.get(f"/api/accounts/{books['emi']['id']}")
+    expenses = next(a["id"] for a in client.get("/api/accounts/").json() if a["name"] == "Expenses")
+    assert emi.status_code == 200 and emi.json()["parent_id"] == expenses, "a category is an account (2026-12-19)"
 
 
 # ---- the assistants' tools -------------------------------------------------------------------------
@@ -151,8 +156,8 @@ async def test_a_split_row_may_name_only_a_category_and_a_rule_may_carry_one(ses
 @pytest.mark.anyio
 async def test_making_a_category_needs_write_and_changing_one_needs_manage(session, client, books):
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="write")) as c:
-        made = (await call(c, "create_category", name="Dining", kind="spending", icon="utensils"))["created"]
-        assert made["name"] == "Dining" and made["kind"] == "spending"
+        made = (await call(c, "create_category", name="Dining", kind="expense", icon="utensils"))["created"]
+        assert made["name"] == "Dining" and made["kind"] == "expense"
         with pytest.raises(ToolFailed, match="not manage accounts, categories or tags"):
             await call(c, "update_category", category="Dining", name="Eating out")
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, name="Manager", scope="manage")) as c:
@@ -169,9 +174,9 @@ async def test_making_a_category_needs_write_and_changing_one_needs_manage(sessi
         assert "Eating out" not in {x["name"] for x in (await call(c, "list_categories"))["categories"]}
 
 
-def test_a_category_id_is_not_an_account_id(client, books):
-    """A line names an account, or only its category; a category's id where an account goes is refused."""
-    refused = client.post(
+def test_a_category_id_works_where_an_account_goes(client, books):
+    """A category is an account (2026-12-19): a line may name it as its account."""
+    made = client.post(
         "/api/transactions/",
         json={
             "postings": [
@@ -180,8 +185,10 @@ def test_a_category_id_is_not_an_account_id(client, books):
             ]
         },
     )
-    assert refused.status_code == 404 and "not found" in refused.json()["detail"]
-    assert client.get("/api/transactions/", params={"account_id": books["groceries"]["id"]}).status_code == 404
+    assert made.status_code == 201, made.text
+    assert books["groceries"]["id"] in {p["category_id"] for p in made.json()["postings"]}
+    found = client.get("/api/transactions/", params={"account_id": books["groceries"]["id"]})
+    assert found.status_code == 200 and len(found.json()) == 1
 
 
 def test_a_recurring_row_may_name_only_its_category(client, books):
@@ -209,14 +216,14 @@ def test_a_recurring_row_may_name_only_its_category(client, books):
 
 
 def test_a_name_is_needed_and_unique_among_its_kind_ignoring_case(client, books):
-    assert client.post("/api/categories/", json={"name": "  ", "kind": "spending", "icon": "tag"}).status_code in (
+    assert client.post("/api/categories/", json={"name": "  ", "kind": "expense", "icon": "tag"}).status_code in (
         400,
         422,
     )
-    assert client.post("/api/categories/", json={"name": "FOOD", "kind": "spending", "icon": "tag"}).status_code == 400
-    assert (
-        client.post("/api/categories/", json={"name": "Food", "kind": "earning", "icon": "tag"}).status_code == 201
-    ), "the same name in the other kind is fine"
+    assert client.post("/api/categories/", json={"name": "FOOD", "kind": "expense", "icon": "tag"}).status_code == 400
+    assert client.post("/api/categories/", json={"name": "Food", "kind": "income", "icon": "tag"}).status_code == 201, (
+        "the same name in the other kind is fine"
+    )
 
 
 def test_a_category_with_entries_can_still_gain_a_subcategory(client, books):
@@ -226,7 +233,7 @@ def test_a_category_with_entries_can_still_gain_a_subcategory(client, books):
     )
     assert spent.status_code == 201, spent.text
     inside = client.post(
-        "/api/categories/", json={"name": "Snacks", "kind": "spending", "icon": "tag", "parent_id": books["food"]["id"]}
+        "/api/categories/", json={"name": "Snacks", "kind": "expense", "icon": "tag", "parent_id": books["food"]["id"]}
     )
     assert inside.status_code == 201, inside.text
 

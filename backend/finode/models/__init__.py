@@ -1,7 +1,7 @@
 from .account import Account
 from .api_token import ApiToken
 from .auth import AuthUser
-from .category import BudgetCategory, CategoryKind
+from .category import CategoryKind
 from .contact import (
     Contact,
     ContactAccount,
@@ -25,7 +25,6 @@ __all__ = [
     "Account",
     "ApiToken",
     "AuthUser",
-    "BudgetCategory",
     "CategoryKind",
     "Contact",
     "ContactAccount",

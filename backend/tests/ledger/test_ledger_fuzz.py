@@ -247,9 +247,9 @@ def run_budget(session, seed: int, steps: int) -> int:
     s = services(session)
     bank = s.accounts.create(AccountCreate(name="Bank", type="assets.cash", balance=Decimal(5000)))
     card = s.accounts.create(AccountCreate(name="Card", type="liabilities.cards"))
-    salary = s.categories.create(CategoryCreate(name="Salary", kind="earning", icon="tag"))
+    salary = s.categories.create(CategoryCreate(name="Salary", kind="income", icon="tag"))
     cats = [
-        s.categories.create(CategoryCreate(name=n, kind="spending", icon="tag"))
+        s.categories.create(CategoryCreate(name=n, kind="expense", icon="tag"))
         for n in ("Groceries", "Dining", "Power")
     ]
     envs = [s.envelopes.create(EnvelopeCreate(name=n, icon="tag")) for n in ("Rent", "Food", "Fun", "Bills")]

@@ -144,7 +144,7 @@ function Entry({
   busy: boolean;
   onChoose: (chip: Chip) => void;
 }) {
-  const kind = entry.kind === "earning" ? "income" : "expense";
+  const kind = entry.kind;
   const fitting = chips.filter((c) => c.kind === entry.kind);
   const suggested = entry.suggested.flatMap((id) => fitting.filter((c) => c.id === id));
   const rest = fitting.filter((c) => !entry.suggested.includes(c.id));
@@ -187,7 +187,7 @@ function Entry({
           <div className={styles.chips}>{suggested.map((c) => chip(c, true))}</div>
         </>
       )}
-      <div className={styles.chips} role="group" aria-label={entry.kind === "spending" ? "Envelopes" : "Categories"}>
+      <div className={styles.chips} role="group" aria-label={entry.kind === "expense" ? "Envelopes" : "Categories"}>
         {rest.map((c) => chip(c, false))}
       </div>
     </>

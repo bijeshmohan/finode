@@ -327,11 +327,9 @@ def test_an_account_outside_the_four_types_is_refused(client: TestClient, path):
 
 
 def test_investments_and_loans_import_as_their_types_and_cross_with_a_category(client: TestClient):
-    """A plural group name, or the type's old name (Investment), reads as the type; money between the budget and a
-    Reserve or a Loan carries a category on the outside line (SIP going in, Redeemed or Borrowed coming out), and one without it is refused."""
-    bare = "2026-01-01 SIP\n    Assets:Investments:Axis  5\n    Assets:Cash:Wallet\n"
-    errors = _import(client, bare).json()["detail"]["errors"]
-    assert any("crosses the budget's edge" in e for e in errors), errors
+    """A plural group name, or the type's old name (Investment), reads as the type. Money between the budget and a
+    Reserve or a Loan needs no category (2026-12-19): an older export's label on the outside line is read and left
+    out."""
     text = (
         "account Expenses:SIP\naccount Income:Redeemed\naccount Income:Borrowed\n\n"
         "2026-01-01 SIP\n    Assets:Investments:Axis  5  ; category: SIP\n    Assets:Cash:Wallet\n\n"
@@ -344,7 +342,7 @@ def test_investments_and_loans_import_as_their_types_and_cross_with_a_category(c
     types = {a["name"]: a["type"] for a in client.get("/api/accounts/").json()}
     assert (types["Axis"], types["Home"]) == ("assets.investment", "liabilities.loan")
     exported = client.get("/api/export").text
-    assert "category: Redeemed" in exported and "category: SIP" in exported
+    assert "category:" not in exported
     assert "Assets:Reserve:Axis" in exported and "Assets:Investment" not in exported
 
 

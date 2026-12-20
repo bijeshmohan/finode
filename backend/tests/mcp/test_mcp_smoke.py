@@ -44,8 +44,8 @@ def ledger(client, root_accounts):
     food = category(client, "Food")
     groceries = category(client, "Groceries", parent=food)
     dining = category(client, "Dining")
-    salary = category(client, "Salary", kind="earning")
-    rent = category(client, "Rent", kind="earning")
+    salary = category(client, "Salary", kind="income")
+    rent = category(client, "Rent", kind="income")
     alice = client.post("/api/contacts/", json={"name": "Alice"}).json()
     earlier = (TODAY - timedelta(days=3)).isoformat()
     entry(client, leg(bank, "debit", "50000"), leg(salary, "credit", "50000"), date=earlier, payee="Acme", tags=["pay"])
@@ -121,7 +121,7 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
         "search_transactions": [{}, {"tag": "pay"}, {"text_contains": "Dinner"}, {"account": card["id"]}],
         "get_transaction": [{"transaction_id": ledger["entry"]["transaction_id"]}],
         "list_tags": [{}],
-        "list_categories": [{}, {"kind": "earning"}],
+        "list_categories": [{}, {"kind": "income"}],
         "list_category_icons": [{}],
         "payee_defaults": [{"payee": "BigBasket"}],
         "check_balance": [

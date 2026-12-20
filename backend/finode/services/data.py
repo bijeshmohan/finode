@@ -22,7 +22,6 @@ from ..ledger.model import Journal
 from ..ledger.parse import _plain
 from ..limits import LimitReached, ensure_room
 from ..models import Account
-from ..models.category import BudgetCategory
 from ..models.transaction import Posting, PostingSide
 from ..models.utils import normalize_amount
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
@@ -182,7 +181,7 @@ def _account_place_error(key: Key) -> str | None:
     return None
 
 
-CATEGORY_ROOTS = {"Expenses": "spending", "Income": "earning"}
+CATEGORY_ROOTS = {"Expenses": "expense", "Income": "income"}
 
 
 def _is_category(key: Key) -> bool:
@@ -235,21 +234,17 @@ class DataService:
 
     def _category_paths(self) -> dict[UUID, str]:
         """Each category's name, as a ledger line names it below Expenses or Income ("Groceries")."""
-        by_id = {c.id: c for c in CategoryRepository(self.ar.db, self.ar.uid).list()}
+        by_id = {c.id: c for c in CategoryRepository(self.ar.db, self.ar.uid).list() if c.system_key is None}
         return {category_id: category.name for category_id, category in by_id.items()}
 
     def _line_paths(
         self, accounts: Sequence[Account], paths: dict[UUID, str]
     ) -> tuple[Callable[[Posting], str], set[UUID]]:
-        """How a line is named in a journal: a line on Expenses or Income is written as the account of its category
-        (`Expenses:Groceries`, which is what other ledger tools expect); any other line by its account."""
+        """How a line is named in a journal: by its account, a category being one (`Expenses:Groceries`, which is what
+        other ledger tools expect)."""
         roots = {a.id for a in accounts if a.parent_id is None and a.name in CATEGORY_ROOTS}
-        names = self._category_paths()
 
         def path_of(p: Posting) -> str:
-            category = p.category_id
-            if p.account_id in roots and category is not None and category in names:
-                return f"{paths[p.account_id]}:{':'.join(_segment(n) for n in names[category].split(':'))}"
             return paths[p.account_id]
 
         return path_of, roots
@@ -262,17 +257,18 @@ class DataService:
         decls = [
             AccountDecl(paths[a.id], a.details, kind=TYPE_NAMES.get(a.type or ""))
             for a in sorted(accounts, key=lambda a: paths[a.id])
-            if a.parent_id is not None and a.system_key is None  # a type's parent is finode's own: not written
+            # A type's parent is finode's own: not written. A category is declared below, with its icon.
+            if a.parent_id is not None and a.system_key is None and a.parent_id not in roots
         ] + [
             AccountDecl(
-                ("Expenses" if c.kind == "spending" else "Income")
+                ("Expenses" if c.kind == "expense" else "Income")
                 + ":"
                 + ":".join(_segment(n) for n in names[c.id].split(":")),
                 c.details,
-                # The built-in Uncategorised's mark is not an icon a file can give a category: it is left out.
-                icon=None if c.system_key else c.icon,
+                icon=c.icon,
             )
-            for c in sorted(categories, key=lambda c: (c.kind, names[c.id]))
+            for c in sorted(categories, key=lambda c: (c.kind, c.name))
+            if c.id in names
         ]
         entries = []
         for t in transactions:
@@ -280,8 +276,6 @@ class DataService:
                 LedgerPosting(
                     path_of(p),
                     p.amount if p.side == PostingSide.DEBIT else -p.amount,
-                    # Only a label the account does not say itself (a payment into a loan: EMI) is written.
-                    category=names.get(p.category_id) if p.account_id not in roots and p.category_id else None,
                     posted=p.posted_on if p.posted_on and p.posted_on != t.date else None,
                 )
                 for p in postings.get(t.id, [])
@@ -326,7 +320,7 @@ class DataService:
         found: dict[Key, UUID] = {}
         for category_id, path in self._category_paths().items():
             category = next(c for c in CategoryRepository(self.ar.db, self.ar.uid).list() if c.id == category_id)
-            found[(("Expenses" if category.kind == "spending" else "Income"), *path.split(":"))] = category_id
+            found[(("Expenses" if category.kind == "expense" else "Income"), *path.split(":"))] = category_id
         return found
 
     def can_import(self) -> bool:
@@ -622,16 +616,6 @@ class DataService:
             categories.append(self._line_category(posting, key, known or set(), errors))
             if len(errors) > before:
                 return None
-        if any(len(k) == 3 and k[1] in INSIDE_NAMES for k, _, _ in postings):
-            for (key, side, _), label in zip(postings, categories, strict=True):
-                if len(key) == 3 and key[1] in OUTSIDE_NAMES and label is None:
-                    way = "into" if side == PostingSide.DEBIT else "out of"
-                    errors.append(
-                        f"line {transaction.line}: money {way} '{':'.join(key)}' crosses the budget's edge: "
-                        "label that line with a category (; category: SIP)"
-                    )
-                    return None
-
         debits = sum((a for _, s, a in postings if s == PostingSide.DEBIT), Decimal(0))
         credits = sum((a for _, s, a in postings if s == PostingSide.CREDIT), Decimal(0))
         if debits != credits:
@@ -652,39 +636,10 @@ class DataService:
 
     @staticmethod
     def _line_category(posting: LedgerPosting, key: Key, known: set[Key], errors: list[str]) -> Key | None:
-        """The category a line names (`; category: EMI`) as its journal path (`Expenses:EMI`, or `Income:Redeemed` for
-        an earning one), checked: it must be a category of the file or the books, a line to a category's own path can
-        only name that category, none goes on an account inside the budget, and an earning one only on money coming
-        out of a Reserve or a Loan."""
-        if not posting.category:
-            return None
-        try:
-            spending, earning = (_resolve(f"{root}:{posting.category}") for root in CATEGORY_ROOTS)
-        except ValueError:
-            errors.append(f"line {posting.line}: '{posting.category}' is not a category name")
-            return None
-        named = spending if spending in known or earning not in known else earning
-        coming_out = len(key) == 3 and key[1] in OUTSIDE_NAMES and posting.amount < 0
-        if named not in known:
-            errors.append(f"line {posting.line}: the category '{posting.category}' is not a category here")
-        elif key[0] in ("Expenses", "Income"):
-            if key != named:
-                errors.append(f"line {posting.line}: '{':'.join(key)}' is its own category; leave the label out")
-        elif len(key) == 3 and key[1] in INSIDE_NAMES:
-            errors.append(
-                f"line {posting.line}: a category goes on the other side of the entry, "
-                f"not on '{':'.join(key)}' (money in the budget)"
-            )
-        elif named == earning and not coming_out:
-            if spending in known:
-                return spending
-            errors.append(
-                f"line {posting.line}: '{posting.category}' is an earning category: it labels only money coming out "
-                "of a Reserve or a Loan"
-            )
-        elif named == spending and coming_out and earning in known:
-            return earning
-        return named
+        """An older export's label on a line (`; category: EMI` on a loan's line, from before 2026-12-19): read and
+        left out, since a category is an account now and crossing the budget's edge needs none. A line says what it was
+        for by posting to the category's own path (`Expenses:EMI`)."""
+        return None
 
     def preview_import(self, text: str) -> ImportSummary:
         return self._plan(text).summary
@@ -707,15 +662,7 @@ class DataService:
             categories = self._category_keys()
             repository = CategoryRepository(self.ar.db, self.ar.uid)
             for key, note, icon in plan.new_categories:
-                made = repository.add(
-                    BudgetCategory(
-                        user_id=self.ar.uid,
-                        name=key[-1],
-                        details=note,
-                        kind=CATEGORY_ROOTS[key[0]],
-                        icon=icon,
-                    )
-                )
+                made = repository.add(key[-1], CATEGORY_ROOTS[key[0]], icon, None, note)
                 categories[key] = made.id
 
             def line(

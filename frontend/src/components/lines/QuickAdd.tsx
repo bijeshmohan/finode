@@ -13,7 +13,7 @@ import { tidyAmount } from "../../lib/amount";
 import styles from "./QuickAdd.module.css";
 import { type AccountTypeOption, useAddAccount, useAddCategory } from "./queries";
 
-export type QuickKind = { what: "account"; root: string } | { what: "category"; kind: "spending" | "earning" };
+export type QuickKind = { what: "account"; root: string } | { what: "category"; kind: "expense" | "income" };
 
 interface QuickAddProps {
   making: QuickKind;
@@ -27,7 +27,7 @@ export function QuickAdd({ making, accountTypes, onMade, onClose }: QuickAddProp
   const addAccount = useAddAccount();
   const addCategory = useAddCategory();
   const account = making.what === "account";
-  const noun = account ? "account" : making.kind === "spending" ? "envelope" : "category";
+  const noun = account ? "account" : making.kind === "expense" ? "envelope" : "category";
   const title = `New ${noun}`;
   const [name, setName] = useState("");
   // Every type, starting on the one the side was opened for (its first heading: "Cash" for Paid from).
@@ -84,7 +84,7 @@ export function QuickAdd({ making, accountTypes, onMade, onClose }: QuickAddProp
             // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the sheet is opened to type this name
             autoFocus
             autoComplete="off"
-            placeholder={!account && making.kind === "earning" ? "e.g. Freelance" : "e.g. Pharmacy"}
+            placeholder={!account && making.kind === "income" ? "e.g. Freelance" : "e.g. Pharmacy"}
             value={name}
             onChange={(event) => {
               setName(event.target.value);

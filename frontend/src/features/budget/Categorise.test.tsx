@@ -27,14 +27,14 @@ function sheet(ids: string[]) {
     summary: { count: ids.length, spent: "486.00", earned: "0.00" },
     entries: ids.map((id) => ({
       row: row({ id, title: "Swiggy" }),
-      kind: "spending",
+      kind: "expense",
       amount: "486.00",
       suggested: [FOOD],
     })),
     categories: [
-      { id: FOOD, name: "Food", kind: "spending", icon: "utensils", tint: null },
-      { id: FUEL, name: "Fuel", kind: "spending", icon: "fuel", tint: null },
-      { id: "33333333-3333-4333-8333-333333333333", name: "Salary", kind: "earning", icon: "briefcase", tint: null },
+      { id: FOOD, name: "Food", kind: "expense", icon: "utensils", tint: null },
+      { id: FUEL, name: "Fuel", kind: "expense", icon: "fuel", tint: null },
+      { id: "33333333-3333-4333-8333-333333333333", name: "Salary", kind: "income", icon: "briefcase", tint: null },
     ],
   };
 }

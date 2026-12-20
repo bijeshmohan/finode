@@ -212,7 +212,7 @@ def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: 
         ],
     )
     # Categories lists income only (2026-12-19): an earning one with a note, two lines, as a person's row.
-    api.post("/categories/", name="Freelance", kind="earning", icon="tag", details="Design work for clients")
+    api.post("/categories/", name="Freelance", kind="income", icon="tag", details="Design work for clients")
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/people")
     person_row = page.locator("main").get_by_role("link", name=re.compile("^Alice")).bounding_box()

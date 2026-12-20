@@ -607,9 +607,12 @@ class AccountService:
         all_accounts = self._ensure_roots()
         accounts_by_id = {acc.id: acc for acc in all_accounts}
 
-        filtered = all_accounts
+        # A category is an account under Expenses or Income (2026-12-19), but the apps still read categories from
+        # /api/categories: the account list leaves them out until they read them here.
+        roots = {a.id for a in all_accounts if a.parent_id is None and a.name in GROUP_POSTING_ROOT_NAMES}
+        filtered = [a for a in all_accounts if a.parent_id not in roots]
         if root_name is not None:
-            filtered = [a for a in all_accounts if self._get_root_name(a, accounts_by_id) == root_name]
+            filtered = [a for a in filtered if self._get_root_name(a, accounts_by_id) == root_name]
         postings = self._postings_by_account(all_accounts, as_of)  # one query for every balance
         return [self._to_read(account, all_accounts, as_of, postings) for account in filtered]
 

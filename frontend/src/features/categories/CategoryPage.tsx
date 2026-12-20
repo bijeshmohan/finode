@@ -48,7 +48,7 @@ function CategoryMenu({
   const change = useCategoryChange();
   const toast = useToast();
   const navigate = useNavigate();
-  const earning = view.kind === "earning";
+  const earning = view.kind === "income";
   return (
     <Menu open={open} onToggle={onToggle}>
       <Link to={`/categories/${view.id}/edit?back=${encodeURIComponent(`/categories/${view.id}?month=${view.month}`)}`}>
@@ -138,7 +138,7 @@ export function CategoryPage() {
         <Skeleton />
       </>
     );
-  const earning = view.kind === "earning";
+  const earning = view.kind === "income";
   const leave = back ? safeNext(back) : "/categories";
   const leaveName = leave.startsWith("/envelopes/")
     ? view.name

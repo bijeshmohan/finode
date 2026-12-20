@@ -27,6 +27,6 @@ def test_account_page_leads_with_its_tile(signed_in_page: Page, api: Api):
 
 
 def test_category_page_leads_with_its_tile(signed_in_page: Page, api: Api):
-    category = api.post("/categories/", name="Pantry", kind="spending", icon="shopping-cart")
+    category = api.post("/categories/", name="Pantry", kind="expense", icon="shopping-cart")
     signed_in_page.goto(f"/categories/{category['id']}?back=%2Fenvelopes")
     _tile_leads_the_header(signed_in_page, "Pantry", "shopping-cart", "Envelope")

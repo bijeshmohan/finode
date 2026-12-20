@@ -11,12 +11,12 @@ same obligation queue up and the second sees what the first took.
 Budget: a person's Inside accounts are inside the budget, so settling up there is a transfer with no category. A bill a
 friend paid for you was spending on its own day (2026-12-05; before, it reached the budget only when paid back). What is
 owed outside the budget (`outside`, the person's Outside accounts) is settled apart: money from or into a Cash or Credit
-account crosses the budget's edge, so the person's lines carry `category_id`.
+account crosses the budget's edge, a transfer that needs no category since 2026-12-19 (its envelopes tell the budget).
 
 Forgiving (`forgive`) lets a debt go instead: no money moves, the person's account is cleared against Expenses (what
-they owed you, under a spending category) or Income (what you owed them, under an earning category), so it crosses the
-budget's edge and carries a category, as any crossing does. Forgiving what is owed outside the budget stays outside it
-and takes no category."""
+they owed you) or Income (what you owed them), on the Expense or Income category named, else on the root, where it
+waits to be categorised as any expense or income does (2026-12-19: a category is just where the money went, inside the
+budget or outside it)."""
 
 import builtins
 from dataclasses import dataclass, field
@@ -283,14 +283,6 @@ class SettlementService:
             return found.transaction_id
         contact = self.contacts.active(contact_id)
         receivable = data.direction == RECEIVABLE
-        if data.outside and data.category_id is not None:
-            raise InvalidSettlementAllocationError(
-                "what is owed outside the budget is let go outside it: it takes no category!"
-            )
-        if not data.outside and data.category_id is None:
-            raise InvalidSettlementAllocationError(
-                "say what it was for: forgiving a debt inside the budget is spending or income!"
-            )
         try:
             plan = _Plan()
             left = data.amount

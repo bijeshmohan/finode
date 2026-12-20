@@ -165,8 +165,8 @@ class SharedExpense(TimestampMixin, table=True):
     description: str = Field(max_length=40)
     date: date_type
     total_amount: Decimal = Field(sa_type=Amount())
-    # What the owner's own share is spent under (none means Uncategorised).
-    category_id: UUID | None = Field(default=None, foreign_key="budget_categories.id")
+    # The Expense category (an account under Expenses) the owner's own share goes on; none leaves it on the root.
+    category_id: UUID | None = Field(default=None, foreign_key="accounts.id")
     split_method: str = Field(max_length=10)
     status: str = Field(default="draft", max_length=9)
 

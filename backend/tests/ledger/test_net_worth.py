@@ -52,7 +52,7 @@ def test_on_a_day_and_when_empty(client):
     empty = report(client, "net-worth")
     assert float(empty["net_worth"]) == 0 and len(empty["lines"]) == 6 and empty["currency"]
     bank = account(client, "HDFC", "assets.cash")
-    income = category(client, "Salary", kind="earning")
+    income = category(client, "Salary", kind="income")
     body = {"date": "2026-01-10", "postings": [leg(bank, "debit", "700"), leg(income, "credit", "700")]}
     assert client.post("/api/transactions/", json=body).status_code == 201
     before = report(client, "net-worth", {"as_of": "2026-01-09"})

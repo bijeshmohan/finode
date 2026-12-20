@@ -38,7 +38,6 @@ from ..schemas.transaction import (
 )
 from ..tags import clean_name, clean_tag
 from .account import GROUP_POSTING_ROOT_NAMES, AccountService
-from .account_types import in_budget, outside_type
 from .envelope_split import EnvelopeError, EnvelopeSplit
 
 # How many recent entries the payee suggestions look at.
@@ -75,7 +74,8 @@ class DuplicateReferenceError(InvalidPostingError):
 
 
 def _rows(postings: Iterable[PostingBase | PostingCreate | Posting]) -> list[tuple[str, str, Decimal]]:
-    return sorted((str(p.account_id), PostingSide(p.side).value, p.amount) for p in postings)
+    # A line on a category is keyed by the category: clients still name it as (root, category), saved lines are on it.
+    return sorted((str(p.category_id or p.account_id), PostingSide(p.side).value, p.amount) for p in postings)
 
 
 def _different_content(data: TransactionCreate, transaction_id: UUID) -> str:
@@ -150,86 +150,28 @@ class TransactionService:
                 raise RuntimeError("the profile names a currency finode does not know")
         return self._currency
 
-    def _fill_accounts(self, postings: Iterable[PostingCreate], accounts: builtins.list[Account]) -> None:
-        """Where a line posts: a line that names only its category posts to Expenses (a spending category) or Income
-        (an earning one)."""
-        roots = {a.name: a.id for a in accounts if a.parent_id is None}
+    def _fill_accounts(self, postings: Iterable[PostingCreate]) -> None:
+        """Where a line posts. A category is an account (2026-12-19): a line that names one posts to it, whether the
+        line names only the category or the Expenses or Income root as well (as the apps still send it), and the
+        category must sit under that root. A category named on any other line (a Reserve's, a Loan's) is not kept:
+        crossing the budget's edge needs no category. Each line ends up naming the category it is on (its account
+        when that is a category or a root, else none)."""
         categories = {c.id: c for c in self.cr.list()}
         for posting in postings:
-            if posting.account_id is not None:
-                continue
-            category = categories.get(posting.category_id) if posting.category_id is not None else None
-            if category is None:
-                raise InvalidPostingError(f"category '{posting.category_id}' not found!")
-            posting.account_id = roots["Expenses" if category.kind == "spending" else "Income"]
-
-    def _check_categories(
-        self,
-        postings: Sequence[PostingCreate],
-        accounts_by_id: dict[UUID, Account],
-        keep_categories: Collection[UUID] = frozenset(),
-    ) -> None:
-        """A category named on a line is the person's own, open (unless the entry already used it) and fits the line:
-        a spending category goes on Expenses or on an account outside the budget (a Reserve, a Loan, a person's),
-        an earning category on Income or on money coming out of a Reserve or a Loan (a credit: Redeemed,
-        Borrowed), and nothing goes on Equity or on an account inside the budget."""
-        named = [p for p in postings if p.category_id is not None]
-        if not named:
-            return
-        categories = {c.id: c for c in self.cr.list()}
-        for posting in named:
-            category = categories.get(posting.category_id) if posting.category_id is not None else None
-            if category is None:
-                raise InvalidPostingError(f"category '{posting.category_id}' not found!")
-            if category.closed_on is not None and category.id not in keep_categories:
-                raise InvalidPostingError(f"category '{category.name}' is closed: reopen it to use it!")
-            account = accounts_by_id[posting.target]
-            root = AccountService.root_name(account, accounts_by_id)
-            if root in GROUP_POSTING_ROOT_NAMES:
-                wanted = "spending" if root == "Expenses" else "earning"
-                if category.kind != wanted:
-                    raise InvalidPostingError(
-                        f"'{category.name}' is a {category.kind} category: it cannot go on a line to {root}!"
-                    )
-            elif root == "Equity":
-                raise InvalidPostingError("a category cannot go on a line to an equity account!")
-            elif in_budget(account):
-                raise InvalidPostingError(
-                    f"'{account.name}' is part of the budget: a category goes on the other side of the entry, "
-                    "the account the money was spent on!"
-                )
-            elif category.kind != "spending" and not (outside_type(account) and posting.side == PostingSide.CREDIT):
-                raise InvalidPostingError(
-                    f"'{category.name}' is an earning category: it can only go on a line to Income, or on money "
-                    "coming out of a Reserve or a Loan!"
-                )
-
-    @staticmethod
-    def _check_crossing(
-        postings: Sequence[PostingCreate], accounts_by_id: dict[UUID, Account], ask: bool = False
-    ) -> None:
-        """Money that stays outside the budget (on a Reserve or a Loan, touching no Cash or Credit: interest added to a
-        loan, a move from a fund to a loan) takes no category: it is no budget money. Money that crosses the edge may
-        come without one (2026-12-15: categorising is a later step): its Reserve or Loan line then waits as
-        Uncategorised (`TransactionRepository._line_categories`). `ask`: what a person's page records (a loan kept
-        outside the budget) still names its category, since a person's entries never wait to be categorised."""
-        if ask and any(in_budget(accounts_by_id[p.target]) for p in postings):
-            for posting in postings:
-                account = accounts_by_id[posting.target]
-                if outside_type(account) and posting.category_id is None:
-                    way = "into" if posting.side == PostingSide.DEBIT else "out of"
-                    raise InvalidPostingError(
-                        f"money {way} '{account.name}' crosses the budget's edge: give that line a category!"
-                    )
-        if (
-            not any(in_budget(accounts_by_id[p.target]) for p in postings)
-            and any(outside_type(accounts_by_id[p.target]) for p in postings)
-            and any(p.category_id is not None for p in postings)
-        ):
-            raise InvalidPostingError(
-                "money that stays outside the budget (on a Reserve or a Loan, such as interest added to a loan) "
-                "takes no category: leave it out!"
-            )
+            if posting.category_id is not None:
+                category = categories.get(posting.category_id)
+                if category is None:
+                    raise InvalidPostingError(f"category '{posting.category_id}' not found!")
+                if posting.account_id is None:
+                    posting.account_id = category.id
+                elif posting.account_id in categories:
+                    if categories[posting.account_id].kind != category.kind:
+                        root = "Expenses" if categories[posting.account_id].kind == "expense" else "Income"
+                        raise InvalidPostingError(
+                            f"'{category.name}' is an {category.kind} category: it cannot go on a line to {root}!"
+                        )
+                    posting.account_id = category.id
+            posting.category_id = posting.account_id if posting.account_id in categories else None
 
     def _resolve(
         self,
@@ -256,8 +198,10 @@ class TransactionService:
         # queries per posting: a split of 20 rows used to cost 40 round trips.
         every_account = self.ar.list()
         accounts_by_id = {a.id: a for a in every_account}
-        self._fill_accounts(postings, every_account)
+        self._fill_accounts(postings)
         has_children = {a.parent_id for a in accounts_by_id.values() if a.parent_id is not None}
+        categories = self.cr.ids()
+        keep_closed = {*keep_closed, *keep_categories}
         contact_accounts = self.ar.contact_account_ids()
         for posting in postings:
             account = accounts_by_id.get(posting.target)
@@ -271,12 +215,13 @@ class TransactionService:
                     "from the contact instead!"
                 )
             if account.closed_on is not None and account.id not in keep_closed:
-                raise InvalidPostingAccountError(f"account '{account.name}' is closed: reopen it to use it!")
+                what = "category" if account.id in categories else "account"
+                raise InvalidPostingAccountError(f"{what} '{account.name}' is closed: reopen it to use it!")
             if account.system_key is not None:
                 raise InvalidPostingAccountError(
                     f"cannot post to '{account.name}': it holds your {account.name} accounts, pick one of them!"
                 )
-            if account.id in has_children:
+            if account.id in has_children and account.name not in GROUP_POSTING_ROOT_NAMES:
                 raise InvalidPostingAccountError(
                     f"cannot post to account '{account.name}' because it is a group of accounts!"
                 )
@@ -285,9 +230,6 @@ class TransactionService:
                     f"{currency.code} amounts can have at most {currency.decimals} "
                     f"decimal place{'' if currency.decimals == 1 else 's'}!"
                 )
-
-        self._check_categories(postings, accounts_by_id, keep_categories)
-        self._check_crossing(postings, accounts_by_id, ask=self.contacts)
 
         # Expenses and Income take many lines (one per category), so on them it is the same category on both sides that
         # moves money from itself to itself; any other account may not be on both sides at all.
@@ -313,13 +255,14 @@ class TransactionService:
             raise InvalidPostingError(f"debits and credits must balance (debits {debits:f}, credits {credits:f})!")
 
     def _posting_to_read(self, posting: Posting) -> PostingRead:
+        account_id, category_id = self.cr.present(posting.account_id)
         return PostingRead(
             id=posting.id,
             transaction_id=posting.transaction_id,
-            account_id=posting.account_id,
+            account_id=account_id,
             side=posting.side,
             amount=posting.amount,
-            category_id=posting.category_id,
+            category_id=category_id,
             posted_on=posting.posted_on,
             created=posting.created,
             updated=posting.updated,
@@ -363,7 +306,7 @@ class TransactionService:
         found = {c.id: c for c in self.cr.list()}
         paths: dict[UUID, str] = {}
         for category_id, category in found.items():
-            paths[category_id] = ("Expenses" if category.kind == "spending" else "Income") + ":" + category.name
+            paths[category_id] = ("Expenses" if category.kind == "expense" else "Income") + ":" + category.name
         return paths
 
     def _account_paths(self) -> dict[UUID, str]:
@@ -455,7 +398,7 @@ class TransactionService:
 
     def _same_as(self, data: TransactionCreate, existing: TransactionRead) -> bool:
         """Whether what is sent is the entry its reference already has: the same date and rows."""
-        self._fill_accounts(data.postings, self.ar.list())
+        self._fill_accounts(data.postings)
         return _same_content(existing, data)
 
     def preview_create(self, data: TransactionCreate) -> TransactionPreview:
@@ -684,7 +627,10 @@ class TransactionService:
         kind_accounts = None
         if kind:
             roots = self.ar.root_ids()
-            expense_ids, income_ids = ([roots[name]] if name in roots else [] for name in ("Expenses", "Income"))
+            # each root with its categories (accounts under it since 2026-12-19)
+            expense_ids, income_ids = (
+                self._account_subtree(roots[name]) if name in roots else [] for name in ("Expenses", "Income")
+            )
             kind_accounts = (expense_ids, income_ids)
         return account_ids, kind_accounts, also_ids
 
@@ -879,9 +825,9 @@ class TransactionService:
 
         found = []
         for r in self.payee_routes(query, limit):
-            if r.to_id in categories and categories[r.to_id].kind == "spending":
+            if r.to_id in categories and categories[r.to_id].kind == "expense":
                 kind = "expense"
-            elif r.from_id in categories and categories[r.from_id].kind == "earning":
+            elif r.from_id in categories and categories[r.from_id].kind == "income":
                 kind = "income"
             else:
                 kind = "transfer"

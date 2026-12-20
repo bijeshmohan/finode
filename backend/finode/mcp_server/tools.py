@@ -48,22 +48,20 @@ finode is the user's personal double-entry ledger.
 
 - Accounts sit under their type: Assets:Cash (bank accounts, cash, wallets such as a meal card or FASTag),
   Liabilities:Credit (credit cards), Assets:Reserve (money set aside outside the budget: funds, shares, deposits,
-  EPF) and Liabilities:Loan (a home or car loan), plus Equity's Opening Balances; spending and income post to
-  the single Expenses and Income accounts and are told apart by a budget category (Food, Rent, Salary: call
-  list_categories; categories are one flat list). Refer to an account by its path (Assets:Cash:HDFC) or just its name
-  when that is unique (HDFC); a category (Expenses:Food, or just Food) works wherever an account goes. Call
+  EPF) and Liabilities:Loan (a home or car loan), plus Equity's Opening Balances. Expense and Income categories are
+  accounts one level under Expenses and Income (Expenses:Food, Income:Salary: call list_categories; one flat list
+  under each); an expense or income may also go to plain Expenses or Income, where it waits to be categorised. Refer
+  to an account by its path (Assets:Cash:HDFC) or just its name when that is unique (HDFC); a category
+  (Expenses:Food, or just Food) works wherever an account goes. Call
   list_accounts when unsure; never invent an account: ask the user, or create it with create_account if they agree.
   Every account the user adds is one of four kinds, shown as account_kind: Cash (a bank account, cash, a meal card,
   FASTag, a gift card), Credit (a credit card), Reserve or Loan; the kind must be given when one is created (never
   guess it: ask), and it never changes. The kinds themselves only hold the user's accounts and are never posted to.
-  Cash and Credit are the budget; Reserve and Loan are outside it. Money moved between them carries a category
-  on the Reserve or Loan line: going out of the budget a spending one (SIP, EMI), coming back an earning one
-  (Redeemed, Borrowed); recorded without one, it waits on the user's Budgets page to be categorised. Moves wholly
-  inside the budget need none, and moves wholly outside it take none: interest added to a Loan, or earned on a
-  Reserve, goes to plain Expenses (or comes from plain Income) with no category, and the budget does not count it.
-  An expense or income that also touches a Reserve or Loan (a salary paid partly into EPF, a bill paid partly from a
-  deposit) carries one category, on the Expenses or Income line only: the budget counts just the part that entered
-  or left Cash and Credit.
+  Cash and Credit are the budget; Reserve and Loan are outside it. Money moved between them (a SIP, an EMI, money
+  redeemed or borrowed) is a transfer and needs no category; what the budget learns of it comes from the entry's
+  envelopes. A category is just where money went, inside the budget or not: interest added to a Loan may go to
+  Expenses:Interest. Envelopes are apart from categories: an entry whose money leaves the budget may be split across
+  envelopes (envelopes=[{"envelope": "Food", "amount": "700"}]); what is in no envelope lowers Unallocated.
   A person the user deals with has accounts under Contacts: Assets:Contacts:Asha:Inside (what Asha owes the user) and
   Liabilities:Contacts:Asha:Inside (what the user owes Asha), part of the budget, and the same two named Outside for a
   large loan kept outside the budget. Only the app's People screens write to them: never post to them.
@@ -77,12 +75,11 @@ finode is the user's personal double-entry ledger.
   A # in a note is just text and is not read as a tag. list_tags shows the tags in use and search_transactions(tag=)
   finds the entries. Reuse an existing tag instead of inventing a near-duplicate. Renaming, merging and deleting tags
   need access to manage accounts.
-- Categories say what money was for (Groceries, EMI, Salary), apart from the accounts. list_categories shows them
-  with their paths; spending ones are what the budget plans against, earning ones label income. Spending sent
-  to a category (to=Groceries) already carries it. When money goes into a Loan or a Reserve, pass category (EMI, SIP)
-  to record_transaction, or on a row of record_split: that is what the budget counts; money coming back out of one
-  into Cash or Credit takes an earning category (Redeemed, Borrowed). A row may name only a category
-  instead of an account. create_category makes one and needs an icon: use the one the person names, else choose the
+- Categories say what money was for (Groceries, Rent, Salary): Expense categories and Income categories, each an
+  account under its root. list_categories shows them with their paths. Spending sent to a category (to=Groceries)
+  is on it; one expense split across several (record_split, a row per category with its amount) is on each. A row
+  may name only a category instead of an account. A category named on a Reserve's or a Loan's line is not kept.
+  create_category makes one and needs an icon: use the one the person names, else choose the
   closest from list_category_icons. Renaming, moving, closing and merging categories need access to manage accounts.
 - get_card_bill gives a card's bill (what is due and when) from its statement day and due day.
 - check_balance sets a statement's balance against the books and points at the entries that could explain a gap.
@@ -176,10 +173,9 @@ SourceUrl = Annotated[str | None, Field(max_length=500, description="A web link 
 CategoryParam = Annotated[
     str | None,
     Field(
-        description="What the money was for, a category such as EMI or Groceries (see list_categories). Say it for an "
-        "expense or an income, and whenever money moves between Cash or Credit and a Reserve or a Loan: a spending "
-        "one going in (EMI, SIP), an earning one coming out (Redeemed, Borrowed). Nothing is filled in for you: an "
-        "expense or income left without one is Uncategorised, and a move across the budget's edge is refused"
+        description="What the money was for, an Expense or Income category such as Groceries or Salary (see "
+        "list_categories), for an expense or an income. Nothing is filled in for you: one left without a category "
+        "waits on plain Expenses or Income to be categorised. A move between accounts (a SIP, an EMI) takes none"
     ),
 ]
 DryRun = Annotated[
@@ -275,12 +271,6 @@ def _sides(amount: Decimal, payer: Place, target: Place) -> list[PostingCreate]:
     """The two lines of money moving from one place to another; a category place posts to Expenses or Income."""
     if (payer.account, payer.category) == (target.account, target.category):
         raise ValueError("the from and to places must differ!")
-    for bare, other in ((payer, target), (target, payer)):
-        if bare.bare and not other.outside:
-            raise ValueError(
-                f"name a category instead of plain {bare.path} (list_categories): only money that stays outside the "
-                "budget, such as interest added to a Loan or earned on a Reserve, can go without one!"
-            )
     return [
         PostingCreate(account_id=target.account, side=PostingSide.DEBIT, amount=amount, category_id=target.category),
         PostingCreate(account_id=payer.account, side=PostingSide.CREDIT, amount=amount, category_id=payer.category),
@@ -292,13 +282,11 @@ def _categories(s: Services) -> CategoryIndex:
 
 
 def _category_id(places: Places, text: str | None) -> UUID | None:
-    """The category a tool call names, or None when it names none: a spending one when the name fits both kinds, an
-    earning one (Redeemed, Borrowed) only for money coming out of a Reserve or a Loan, which the entry's checks
-    hold to."""
+    """The category a tool call names, or None when it names none: an Expense one when the name fits both kinds."""
     if text is None or not text.strip():
         return None
     try:
-        return places.categories.find(text, kind="spending", open_only=True).id
+        return places.categories.find(text, kind="expense", open_only=True).id
     except ValueError:
         return places.categories.find(text, open_only=True).id
 
@@ -462,7 +450,7 @@ def search_transactions(
     payee: Annotated[str | None, Field(description="Exactly this payee, capitals aside")] = None,
     text_contains: Annotated[str | None, Field(description="Case-insensitive text in the payee or note")] = None,
     kind: Annotated[
-        Literal["expense", "income", "transfer"] | None, Field(description="Only spending, income or transfers")
+        Literal["expense", "income", "transfer"] | None, Field(description="Only expenses, income or transfers")
     ] = None,
     min_amount: Annotated[Decimal | None, Field(ge=0, description="Smallest transaction total")] = None,
     max_amount: Annotated[Decimal | None, Field(ge=0, description="Largest transaction total")] = None,
@@ -687,8 +675,8 @@ def spending_breakdown(
     date_from: Annotated[date | None, Field(description="First day; the 1st of this month when left out")] = None,
     date_to: Annotated[date | None, Field(description="Last day; today when left out")] = None,
 ) -> dict[str, Any]:
-    """Expenses (or income) for a period per category, largest first: what the money was for, as the budget counts
-    it, so paying into a loan is spending in its category."""
+    """Expenses (or income) for a period per Expense (or Income) category, largest first: what the money was for.
+    What waits on plain Expenses or Income shows as Uncategorised."""
     with services() as s:
         report = s.reports.breakdown("Expenses" if kind == "expenses" else "Income", date_from, date_to)
         return {
@@ -1727,13 +1715,14 @@ def _category_row(c: CategoryRead) -> dict[str, Any]:
 @_tool_errors
 def list_categories(
     kind: Annotated[
-        Literal["spending", "earning"] | None, Field(description="Only spending categories, or only earning ones")
+        Literal["expense", "income"] | None, Field(description="Only Expense categories, or only Income ones")
     ] = None,
     include_closed: Annotated[bool, Field(description="Also list categories the user has closed")] = False,
 ) -> dict[str, Any]:
-    """The user's categories: what money was for. Spending categories (Food, Rent, EMI) are what the budget plans
-    against; earning ones (Salary, Interest) label income. Categories are one flat list; each has an id and a name.
-    Give a name to the category parameter of record_transaction and the other tools."""
+    """The user's categories: what money was for. Expense categories (Food, Rent, Interest) and Income ones (Salary),
+    each an account under Expenses or Income; one flat list under each, each with an id and a name. Envelopes are
+    apart (get_envelopes). Give a name to the category parameter of record_transaction and the other tools, or use it
+    wherever an account goes. Each root is listed as Uncategorised: what waits there to be categorised."""
     with services() as s:
         return {"categories": [_category_row(c) for c in s.categories.list(kind, include_closed)]}
 
@@ -1756,7 +1745,7 @@ def list_category_icons() -> dict[str, Any]:
 @_tool_errors
 def create_category(
     name: Annotated[str, Field(max_length=40, description="The new category's name")],
-    kind: Annotated[Literal["spending", "earning"], Field(description="Spending (budgeted) or earning (income)")],
+    kind: Annotated[Literal["expense", "income"], Field(description="An Expense category or an Income one")],
     icon: Annotated[
         str,
         Field(
@@ -1811,11 +1800,11 @@ def reopen_category(category: Annotated[str, Field(description="The category's p
 @_tool_errors
 def merge_categories(
     category: Annotated[str, Field(description="The category to fold away (path or id)")],
-    into: Annotated[str, Field(description="The category that takes its entries, plan and rules (path or id)")],
+    into: Annotated[str, Field(description="The category that takes its entries and rules (path or id)")],
     dry_run: DryRun = False,
 ) -> dict[str, Any]:
-    """Make one category part of another of the same kind: its entries, labelled lines, planned amounts and recurring
-    rules become the other's and it goes. With dry_run=true nothing changes and the answer says what would move."""
+    """Make one category part of another of the same kind: its entries and recurring rules become the other's and it
+    goes (a category is an account: this is an account merge). With dry_run=true nothing changes and the answer says what would move."""
     with services() as s:
         index = _categories(s)
         source = index.find(category)

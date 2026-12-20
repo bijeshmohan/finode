@@ -19,8 +19,9 @@ class _PostingFields(BaseModel):
     side: PostingSide
     # How many decimals it may have is checked against the currency.
     amount: Decimal = Field(decimal_places=8, max_digits=24)
-    # What the line was for (a budget category). Leave it out and a payment into a loan or fund that has a payment
-    # category takes that one, and a line on Expenses or Income with none is Uncategorised.
+    # What the line was for: an Expense or Income category (an account under that root). Named on a line to the
+    # Expenses or Income root it moves the line onto the category; on any other line it is ignored. A line on the root
+    # with none waits as Uncategorised.
     category_id: UUID | None = None
     # The day the account posts the line, when it is not the entry's own date (never before it). Only a card's bill
     # reads it.
@@ -43,7 +44,7 @@ class PostingBase(_PostingFields):
 
 
 class PostingCreate(_PostingFields):
-    # Leave it out and name the category: the line posts to Expenses (a spending category) or Income (an earning one).
+    # Leave it out and name the category: the line posts to it (an Expense or Income category is an account).
     account_id: UUID | None = None
 
     @model_validator(mode="after")

@@ -67,8 +67,8 @@ class CategoriseService:
         lines = self.tr.postings_for_categories(set(kinds))
         by_entry: dict[UUID, dict[CategoryKindName, Decimal]] = {}
         for line in lines:
-            kind: CategoryKindName = kinds[line.category_id] if line.category_id is not None else "spending"
-            normal = PostingSide.DEBIT if kind == "spending" else PostingSide.CREDIT
+            kind: CategoryKindName = kinds[line.category_id] if line.category_id is not None else "expense"
+            normal = PostingSide.DEBIT if kind == "expense" else PostingSide.CREDIT
             amounts = by_entry.setdefault(line.transaction_id, {})
             amounts[kind] = amounts.get(kind, Decimal("0.00")) + (line.amount if line.side == normal else -line.amount)
         for owned in self.tr.contact_owned(list(by_entry)):
@@ -80,8 +80,8 @@ class CategoriseService:
         _, by_entry = self._waiting_lines()
         found = WaitingSummary(count=len(by_entry))
         for amounts in by_entry.values():
-            found.spent += amounts.get("spending", Decimal("0.00"))
-            found.earned += amounts.get("earning", Decimal("0.00"))
+            found.spent += amounts.get("expense", Decimal("0.00"))
+            found.earned += amounts.get("income", Decimal("0.00"))
         return found
 
     def waiting(self, index: AccountIndex) -> WaitingList:
@@ -90,8 +90,8 @@ class CategoriseService:
         kinds, by_entry = self._waiting_lines()
         summary = WaitingSummary(count=len(by_entry))
         for amounts in by_entry.values():
-            summary.spent += amounts.get("spending", Decimal("0.00"))
-            summary.earned += amounts.get("earning", Decimal("0.00"))
+            summary.spent += amounts.get("expense", Decimal("0.00"))
+            summary.earned += amounts.get("income", Decimal("0.00"))
         loaded = self.transactions.read_many(list(by_entry))
         newest = sorted(loaded.values(), key=lambda t: (t.date, t.created), reverse=True)[:SHOWN]
         rows = list_rows(newest, index, self.transactions)
@@ -102,7 +102,7 @@ class CategoriseService:
         for row in rows:
             amounts = by_entry[row.transaction.id]
             kind: CategoryKindName = (
-                "spending" if amounts.get("spending", Decimal("0.00")) != 0 or "earning" not in amounts else "earning"
+                "expense" if amounts.get("expense", Decimal("0.00")) != 0 or "income" not in amounts else "income"
             )
             uses = payees.get((row.transaction.payee or "").strip().lower(), [])
             suggested = [c for c, _ in uses if kind_of.get(c) == kind][:SUGGESTED]
@@ -130,7 +130,7 @@ class CategoriseService:
         lines = [p.id for p in postings if p.category_id is not None and kinds.get(p.category_id) == category.kind]
         if not lines:
             if waits:
-                other = "an earning" if "earning" in waits else "a spending"
+                other = "an income" if "income" in waits else "an expense"
                 raise ValueError(f"this entry waits for {other} category: '{category.name}' is not one!")
             raise ValueError("this entry has nothing waiting for a category!")
         if self.tr.owned_by_contacts(transaction_id):

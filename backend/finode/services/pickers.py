@@ -68,8 +68,11 @@ def category_groups(categories: list[CategoryRead], keep: Collection[UUID] = fro
     """The categories an entry's lines may be labelled with, grouped as Income and Expenses, A to Z, for the same pickers
     as the accounts. Closed categories are left out, except those in `keep` (what an entry being edited already uses)."""
     found: PickGroups = []
-    for root, kind in (("Income", "earning"), ("Expenses", "spending")):
-        mine = [c for c in categories if c.kind == kind and (c.closed_on is None or c.id in keep)]
+    for root, kind in (("Income", "income"), ("Expenses", "expense")):
+        # A root read as Uncategorised is not offered: leaving a line without a category keeps it on the root.
+        mine = [
+            c for c in categories if c.kind == kind and c.system_key is None and (c.closed_on is None or c.id in keep)
+        ]
         options = [
             PickOption(c.id, c.name, icon=c.icon, tint=c.tint) for c in sorted(mine, key=lambda c: c.name.lower())
         ]

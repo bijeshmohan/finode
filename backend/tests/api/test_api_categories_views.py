@@ -65,10 +65,10 @@ def test_categories_are_listed_by_name_with_their_note_and_no_figures(client, bo
     assert {r["built_in"] for r in seen["rows"]} == {False}
 
 
-def test_the_built_in_uncategorised_says_so(client, books, session):
-    built_in = uncategorised(session, "spending")
-    [row] = [r for r in view(client)["rows"] if r["id"] == str(built_in.id)]
-    assert row["built_in"] is True, "it cannot be deleted: the sheet offers no Delete"
+def test_the_root_read_as_uncategorised_is_not_a_row(client, books, session):
+    """What waits on the Expenses root is filed from the "to categorise" card, not a row of categories (2026-12-19)."""
+    built_in = uncategorised(session, "expense")
+    assert str(built_in.id) not in {r["id"] for r in view(client)["rows"]}
 
 
 def test_the_earning_tab(client, books):
@@ -137,8 +137,8 @@ def form(client, **params):
 
 def test_a_category_form(client, books):
     blank = form(client)
-    assert (blank["editing"], blank["kind"]) == (False, "spending") and "groups" not in blank
-    assert form(client, root="income")["kind"] == "earning"
+    assert (blank["editing"], blank["kind"]) == (False, "expense") and "groups" not in blank
+    assert form(client, root="income")["kind"] == "income"
     food = form(client, category_id=books["food"]["id"])
     assert food["editing"] is True and food["name"] == "Food" and "parent_id" not in food
 
@@ -147,7 +147,7 @@ def test_the_category_form_starts_on_the_icon(client, books, session):
     assert form(client)["icon"] is None, "a new category has no icon until one is chosen"
     food = form(client, category_id=books["food"]["id"])
     assert food["icon"] == "tag" and food["icon_fixed"] is False
-    built_in = uncategorised(session, "spending")
+    built_in = uncategorised(session, "expense")
     fixed = form(client, category_id=str(built_in.id))
     assert fixed["icon"] == "circle-dashed" and fixed["icon_fixed"] is True
 

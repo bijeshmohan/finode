@@ -9,12 +9,22 @@ from pydantic import BaseModel, Field, field_validator
 from ..category_icons import check_icon, check_tint
 from .account import MergeResult, clean_name
 
-CategoryKindName = Literal["spending", "earning"]
+CategoryKindName = Literal["expense", "income"]
+
+
+# What older clients send for the kinds (before 2026-12-19's naming rule: Income and Expense categories).
+LEGACY_KINDS = {"spending": "expense", "earning": "income"}
 
 
 class CategoryCreate(BaseModel):
     name: str = Field(max_length=40)
     kind: CategoryKindName
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _legacy_kind(cls, value: object) -> object:
+        return LEGACY_KINDS.get(value, value) if isinstance(value, str) else value
+
     # One of finode's category icons (finode/category_icons.py): a new category always names one.
     icon: str
     # A colour from finode's tints (category_icons.TINTS); left out, the category takes its icon's colour.
@@ -69,7 +79,7 @@ class CategoryRead(BaseModel):
     tint: str | None = None
     details: str | None = None
     closed_on: Date | None = None
-    # "uncategorised.spending" / "uncategorised.earning" on the built-in ones.
+    # "uncategorised.expense" / "uncategorised.income" on the built-in ones.
     system_key: str | None = None
 
 

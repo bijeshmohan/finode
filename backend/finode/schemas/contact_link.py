@@ -98,7 +98,7 @@ class ProposalRead(BaseModel):
 
 class ProposalAccept(BaseModel):
     proposal_id: UUID
-    # What your share is spent under (one of your spending categories).
+    # What your share is spent under (one of your Expense categories).
     category_id: UUID
     # The account you paid your part from: needed only when you paid some of the bill.
     account_id: UUID | None = None

@@ -68,6 +68,11 @@ class Account(TimestampMixin, table=True):
     system_key: str | None = Field(default=None, max_length=40)
     # Whether the person pinned this account: the Accounts page lists pinned ones again in a row at its top.
     pinned: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    # Set only on a category (an account one level under Expenses or Income, 2026-12-19): one of finode's category
+    # icons (finode/category_icons.py) and a tile colour the person picked (category_icons.TINTS; none for the colour
+    # its icon takes).
+    icon: str | None = Field(default=None, max_length=40)
+    tint: str | None = Field(default=None, max_length=12)
 
     @field_validator("name")
     @classmethod

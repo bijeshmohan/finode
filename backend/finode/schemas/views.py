@@ -491,7 +491,7 @@ class CategoriesView(BaseModel):
 
 
 class CategoryBudgetRead(BaseModel):
-    """A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
+    """An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
     spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading)."""
 
     assigned: Decimal
@@ -516,7 +516,7 @@ class CategoryView(BaseModel):
     # The colour the person picked for the category; null: its icon's own (category-icons.json).
     tint: str | None = None
     details: str | None
-    kind: Literal["spending", "earning"]
+    kind: Literal["expense", "income"]
     built_in: bool
     closed_on: Date | None
     month: str
@@ -527,7 +527,7 @@ class CategoryView(BaseModel):
     # Where the bar's "+" starts an entry on this page (for this category, coming back here); none once it is closed.
     new_transaction_url: str | None
     entries: list[RegisterRowRead]
-    # A spending category's budget that month (assigned and moved from the page); none for an earning one.
+    # Always none since the monthly budget went (2026-12-19); kept so older apps still read the page.
     budget: CategoryBudgetRead | None
 
 
@@ -555,7 +555,7 @@ class AccountFormView(BaseModel):
 
 class CategoryFormView(BaseModel):
     editing: bool
-    kind: Literal["spending", "earning"]
+    kind: Literal["expense", "income"]
     name: str
     details: str | None
     # Its icon; none for a new category until one is chosen.
@@ -809,7 +809,7 @@ class PersonEntryView(BaseModel):
 
 
 class ProposalFormView(BaseModel):
-    """Where accepting a shared bill starts: the bill in your terms, your spending categories, and (only when you paid
+    """Where accepting a shared bill starts: the bill in your terms, your Expense categories, and (only when you paid
     some of it) your accounts to say which one."""
 
     proposal: ProposalRead
@@ -819,7 +819,7 @@ class ProposalFormView(BaseModel):
 
 class ForgiveFormView(BaseModel):
     """Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it
-    may go under: spending ones to let go of what they owe you, earning ones when they let you off."""
+    may go under: Expense ones to let go of what they owe you, Income ones when they let you off."""
 
     person_name: str
     # Who owes whom now; null when nothing is owed either way (there is nothing to forgive).

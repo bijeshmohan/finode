@@ -154,7 +154,7 @@ describe("a category's page", () => {
     renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
       ...INR,
-      [path]: [200, category({ name: "Salary", kind: "earning", total: "5000.00", budget: null })],
+      [path]: [200, category({ name: "Salary", kind: "income", total: "5000.00", budget: null })],
     });
     expect(await screen.findByText("Earned in November")).toBeInTheDocument();
     expect(
@@ -309,7 +309,7 @@ describe("the category form", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add envelope" }));
     expect(await sent(fetch, "/api/categories/", "POST")).toEqual({
       name: "Groceries",
-      kind: "spending",
+      kind: "expense",
       icon: "shopping-cart",
       tint: null,
       details: null,
@@ -325,7 +325,7 @@ describe("the category form", () => {
       ...SIGNED_IN,
       "/api/views/category-form": [
         200,
-        categoryForm({ editing: true, kind: "earning", name: "Salary", icon: "briefcase" }),
+        categoryForm({ editing: true, kind: "income", name: "Salary", icon: "briefcase" }),
       ],
       [`/api/categories/${ids.food}`]: [200, { id: ids.food }],
       "/api/views/categories": [200, categories({ tab: "income" })],

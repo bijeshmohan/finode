@@ -691,14 +691,13 @@ def _category_budget(line: BudgetLine) -> CategoryBudgetRead:
 
 @router.get("/categories/{category_id}", response_model=CategoryView)
 def category_view(category_id: UUID, categories: Categories, budget: Budget, month: str = ""):
-    """A category's own page for a month: its figure, its entries newest first and, for a spending category, its
-    `budget` that month. A spending category's month may be a later one (its budget is planned ahead, as on Budgets);
-    an earning one's never is."""
+    """A category's own page for a month: its figure, its entries newest first and, and the months it has
+    figures in."""
     category = categories.read(category_id)
     if category is None:
         raise HTTPException(status_code=404, detail="category not found")
     today = local_today()
-    when = parse_month(month, today) if category.kind == "earning" else budget_view.parse_month(month)
+    when = parse_month(month, today) if category.kind == "income" else budget_view.parse_month(month)
     last = when.replace(day=calendar.monthrange(when.year, when.month)[1])
     page = category_page(categories, budget, category, when, min(last, today))
     return CategoryView(
@@ -759,7 +758,7 @@ def category_form_view(categories: Categories, category_id: UUID | None = None, 
     current = form.category
     return CategoryFormView(
         editing=current is not None,
-        kind="earning" if form.kind == "earning" else "spending",
+        kind="income" if form.kind == "income" else "expense",
         name=current.name if current else "",
         details=current.details if current else None,
         icon=current.icon if current else None,
@@ -1037,7 +1036,7 @@ def person_entry_view(
 
 @router.get("/proposal-form", response_model=ProposalFormView)
 def proposal_form_view(proposal_id: UUID, proposals: Proposals, accounts: Accounts, categories: Categories):
-    """Where accepting a shared bill sent to you starts: the bill in your terms, your spending categories, and your
+    """Where accepting a shared bill sent to you starts: the bill in your terms, your Expense categories, and your
     Cash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you."""
     try:
         proposal = proposals.read(proposal_id)
@@ -1055,7 +1054,7 @@ def proposal_form_view(proposal_id: UUID, proposals: Proposals, accounts: Accoun
 @router.get("/people/{contact_id}/forgive", response_model=ForgiveFormView)
 def forgive_form_view(contact_id: UUID, contacts: Contacts, categories: Categories, outside: bool = False):
     """Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
-    amount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning
+    amount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income
     ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
     404 for a person who is not the caller's."""
     person = contacts.read(contact_id)

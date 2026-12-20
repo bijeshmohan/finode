@@ -226,7 +226,7 @@ def test_choosing_a_person_as_the_payee_makes_an_ordinary_gift_in_their_activity
 
 def test_an_income_from_a_person_is_a_gift_received(client, bank):
     alice = person(client)
-    presents = category(client, "Presents", kind="earning")
+    presents = category(client, "Presents", kind="income")
     data = {
         "kind": "income",
         "account": [presents["id"], bank["id"]],

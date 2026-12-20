@@ -1,8 +1,8 @@
-"""Budget categories: what money was for (Groceries, EMI, Salary), kept apart from the books' accounts.
+"""Income and Expense categories: what money was for (Groceries, Rent, Salary).
 
-A category stands alone. The books post an expense to the root Expenses account and an income to the root Income
-account; the line carries the category. Categories are one flat list: a name is unique among the categories of its kind
-(capitals aside), and the built-in Uncategorised of each kind is made on demand."""
+A category is an account one level under the Expenses or Income root (2026-12-19,
+docs/developer/categories-and-envelopes.md); a line on it is categorised, a line on the root itself waits (read as
+Uncategorised). Categories are one flat list under each root: a name is unique under its root (capitals aside)."""
 
 import builtins
 from datetime import date
@@ -12,9 +12,9 @@ from uuid import UUID
 from ..clock import local_today
 from ..config import settings
 from ..limits import ensure_room
-from ..models.category import BudgetCategory
 from ..models.transaction import PostingSide
 from ..repositories import CategoryRepository
+from ..repositories.category import Category
 from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.account import RegisterEntry
@@ -45,11 +45,11 @@ class CategoryService:
     # ---- reading -----------------------------------------------------------------------------------
 
     @staticmethod
-    def _to_read(category: BudgetCategory) -> CategoryRead:
+    def _to_read(category: Category) -> CategoryRead:
         return CategoryRead(
             id=category.id,
             name=category.name,
-            kind="spending" if category.kind == "spending" else "earning",
+            kind="expense" if category.kind == "expense" else "income",
             icon=category.icon,
             tint=category.tint,
             details=category.details,
@@ -64,14 +64,14 @@ class CategoryService:
                 for c in self.cr.list()
                 if (kind is None or c.kind == kind) and (include_closed or c.closed_on is None)
             ),
-            key=lambda c: (c.kind, c.name.lower()),
+            key=lambda c: (c.kind != "income", c.name.lower()),
         )
 
     def read(self, category_id: UUID) -> CategoryRead | None:
         category = self.cr.read(category_id)
         return self._to_read(category) if category is not None else None
 
-    def _get(self, category_id: UUID) -> BudgetCategory:
+    def _get(self, category_id: UUID) -> Category:
         category = self.cr.read(category_id)
         if category is None:
             raise ValueError(f"category '{category_id}' not found!")
@@ -96,38 +96,42 @@ class CategoryService:
     def create(self, data: CategoryCreate) -> CategoryRead:
         ensure_room(len(self.cr.list()), settings.max_categories, "categories")
         self._check_name_free(data.name, data.kind)
-        made = self.cr.add(
-            BudgetCategory(
-                user_id=self.uid, name=data.name, details=data.details, kind=data.kind, icon=data.icon, tint=data.tint
-            )
-        )
+        self.accounts.ensure_roots()
+        made = self.cr.add(data.name, data.kind, data.icon, data.tint, data.details)
         self.db.commit()
         return self._read(made.id)
 
     def update(self, category_id: UUID, data: CategoryUpdate) -> CategoryRead:
         """Rename it, change its note, its icon or its colour. The built-in Uncategorised keeps its icon and colour."""
         category = self._get(category_id)
-        if data.icon is not None and data.icon != category.icon:
-            if category.system_key is not None:
+        if category.system_key is not None:
+            if data.icon is not None and data.icon != category.icon:
                 raise ValueError("the built-in Uncategorised keeps its icon")
-            category.icon = data.icon
-        name = data.name if "name" in data.model_fields_set and data.name is not None else category.name
-        if name != category.name:
-            self._check_name_free(name, category.kind, exclude=category_id)
-        category.name = name
-        if "details" in data.model_fields_set:
-            category.details = data.details
-        if "tint" in data.model_fields_set and data.tint != category.tint:
-            if category.system_key is not None:
+            if "tint" in data.model_fields_set and data.tint != category.tint:
                 raise ValueError("the built-in Uncategorised keeps its colour")
-            category.tint = data.tint
-        self.cr.save(category)
+            if (data.name is not None and data.name != category.name) or "details" in data.model_fields_set:
+                raise ValueError("the built-in Uncategorised cannot be renamed")
+            return self._read(category_id)
+        account = self.cr.account(category_id)
+        if data.icon is not None:
+            account.icon = data.icon
+        name = data.name if "name" in data.model_fields_set and data.name is not None else account.name
+        if name != account.name:
+            self._check_name_free(name, category.kind, exclude=category_id)
+        account.name = name
+        if "details" in data.model_fields_set:
+            account.details = data.details
+        if "tint" in data.model_fields_set:
+            account.tint = data.tint
+        self.cr.save(account)
         self.db.commit()
         return self._read(category_id)
 
     def close(self, category_id: UUID, today: date | None = None) -> CategoryRead:
         """No longer offered, history kept. Refused while a running recurring transaction still records into it."""
         category = self._get(category_id)
+        if category.system_key is not None:
+            raise CategoryInUseError("the built-in Uncategorised cannot be closed")
         rules = RecurringRepository.active_rules_for_categories(self.db, self.uid, {category.id})
         if rules:
             label = rules[0].payee or "a recurring transaction"
@@ -144,7 +148,7 @@ class CategoryService:
         self.db.commit()
         return self._read(category_id)
 
-    def _unused(self, category: BudgetCategory) -> bool:
+    def _unused(self, category: Category) -> bool:
         return not (
             self.cr.used_by_lines(category.id)
             or RecurringRepository.uses_category(self.db, self.uid, category.id)
@@ -159,7 +163,7 @@ class CategoryService:
         before = self._read(category_id)
         if not self._unused(category):
             return CategoryDeleteResult(outcome="closed", category=self.close(category_id))
-        self.cr.delete(category)
+        self.cr.delete(category.id)
         self.db.commit()
         return CategoryDeleteResult(outcome="deleted", category=before)
 
@@ -193,7 +197,7 @@ class CategoryService:
             self.tr.relabel_category(source, target, self.origin)
             RecurringRepository.repoint_category(self.db, self.uid, source, target)
             SharedExpenseRepository(self.db, self.uid).repoint_category(source, target)
-            self.cr.delete(origin)
+            self.cr.delete(origin.id)
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -205,7 +209,7 @@ class CategoryService:
         credit), so the running balance adds up to what the category came to."""
         category = self._get(category_id)
         ids = {category_id}
-        normal = PostingSide.DEBIT if category.kind == "spending" else PostingSide.CREDIT
+        normal = PostingSide.DEBIT if category.kind == "expense" else PostingSide.CREDIT
         lines = self.tr.postings_for_categories(ids)
         changes: dict[UUID, Decimal] = {}
         for line in lines:

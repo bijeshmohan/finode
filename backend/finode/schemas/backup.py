@@ -12,7 +12,7 @@ from .account import AccountType, BillRounding
 from .day import Day
 
 FORMAT = "finode-backup"
-VERSION = 9
+VERSION = 10
 # Files of version 1 (before finode kept one currency) are still read; what they carry beyond that is below.
 # Before version 5 a category was an Income or Expenses account: a restore turns those accounts into categories.
 # Version 6 adds contacts.
@@ -20,7 +20,7 @@ VERSION = 9
 # restore flattens an older file (services/cash_flow.py, services/flatten.py).
 # Version 9: envelopes are their own list, apart from categories, and each entry carries its envelope split; an older
 # file's spending categories become envelopes and its split is worked out from its category lines (2026-12-19).
-READS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+READS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 
 
 class BackupProfile(BaseModel):
@@ -71,21 +71,32 @@ class BackupAccount(BaseModel):
 
 
 class BackupCategory(BaseModel):
-    """Version 5: what money was for (Groceries, EMI, Salary). Categories are one flat list (version 7)."""
+    """Version 5: what money was for (Groceries, EMI, Salary). Categories are one flat list (version 7). Version 10:
+    each is an account under the Expenses or Income root (kept apart in the file, with its icon and colour); a line on
+    one names the root as its account and the category, a line on the root alone names none, and the built-in
+    Uncategorised is no longer written."""
 
     id: UUID
     name: str
+    # "expense" or "income" (version 10); an older file's "spending" and "earning" are read as those.
     kind: str
     # Files from before version 7: the group a category was in. Read (a restore flattens such a file), never written.
     parent_id: UUID | None = Field(default=None, exclude=True)
     details: str | None = None
     closed_on: Day | None = None
-    # "uncategorised.spending" / "uncategorised.earning" on the built-in ones.
+    # Files before version 10: "uncategorised.spending" / "uncategorised.earning" on the built-in ones, whose lines a
+    # restore leaves on the root.
     system_key: str | None = None
     # Version 8: one of finode's category icons. An older file's categories restore with the generic tag.
     icon: str | None = None
     # The colour picked for it (category_icons.TINTS); absent or unknown: its icon's own (2026-12-13).
     tint: str | None = None
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def older_kind_names(cls, value: object) -> object:
+        """Income and Expense categories (2026-12-19) were called earning and spending before version 10."""
+        return {"spending": "expense", "earning": "income"}.get(value, value) if isinstance(value, str) else value
 
 
 class BackupPosting(BaseModel):

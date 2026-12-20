@@ -2,7 +2,7 @@
 `category_id` (it posts to Expenses or Income)."""
 
 
-def category(client, name, kind="spending", parent=None, **extra):
+def category(client, name, kind="expense", parent=None, **extra):
     """Make a category through the API."""
     body = {"name": name, "kind": kind, "icon": "tag", **extra}
     if parent is not None:
@@ -37,7 +37,7 @@ def post_account(client, body):
         body = {k: v for k, v in body.items() if k not in ("parent_id", "on_budget")} | {"type": key}
     kinds = {c["id"]: c["kind"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
     if roots.get(parent) in ("Expenses", "Income") or parent in kinds:
-        kind = ("spending" if roots[parent] == "Expenses" else "earning") if parent in roots else kinds[parent]
+        kind = ("expense" if roots[parent] == "Expenses" else "income") if parent in roots else kinds[parent]
         send = {"name": body["name"], "kind": kind, "icon": "tag", "details": body.get("details")}
         if parent in kinds:
             send["parent_id"] = parent
@@ -58,7 +58,7 @@ def into(client, category):
     kind = category.get("kind") or next(
         c["kind"] for c in client.get("/api/categories/").json() if c["id"] == category["id"]
     )
-    return {"to_account_id": roots["Expenses" if kind == "spending" else "Income"], "category_id": category["id"]}
+    return {"to_account_id": roots["Expenses" if kind == "expense" else "Income"], "category_id": category["id"]}
 
 
 def tool_leg(place, side, amount, **extra):

@@ -77,8 +77,8 @@ def _build(session, user=TEST_USER_ID):
         s, date(2026, 9, 1), "Opening balance", _line(opening.id, "debit", "800000"), _line(loan.id, "credit", "800000")
     )
 
-    emi_cat = s.categories.create(CategoryCreate(name="Home loan EMI", kind="spending", icon="tag"))
-    dining = s.categories.create(CategoryCreate(name="Dining", kind="spending", icon="tag"))
+    emi_cat = s.categories.create(CategoryCreate(name="Home loan EMI", kind="expense", icon="tag"))
+    dining = s.categories.create(CategoryCreate(name="Dining", kind="expense", icon="tag"))
 
     _entry(s, date(2026, 9, 2), "Lender", _line(hdfc.id, "debit", "50000"), _line(loan.id, "credit", "50000"))
     _entry(s, date(2026, 9, 5), "EMI", _line(loan.id, "debit", "15000", emi_cat.id), _line(hdfc.id, "credit", "15000"))
@@ -209,7 +209,7 @@ def test_apply_converts_and_keeps_books_balanced(books):
     result = _convert(books)
     assert books.s.reports.trial_balance().balanced
     assert books.balances_by_day() == before
-    names = {a.name for a in books.s.accounts.ar.list()}
+    names = {a.name for a in books.s.accounts.list()}  # the accounts, categories (under Expenses, Income) aside
     assert not names & {
         "Home Loan",
         "Axis Bluechip",
@@ -230,7 +230,8 @@ def test_lines_land_in_the_right_categories(books):
     assert books.lines_of("Lender") == [[("HDFC", "debit", None), ("Income", "credit", "Borrowed")]]
     assert sorted(books.lines_of("EMI")) == [
         [("Expenses", "debit", "Home Loan"), ("HDFC", "credit", None)],
-        [("Expenses", "debit", "Home loan EMI"), ("HDFC", "credit", None)],
+        # its own EMI category was on the loan's line, which no longer carries one (2026-12-19): named after the loan
+        [("Expenses", "debit", "Home Loan"), ("HDFC", "credit", None)],
     ]
     assert books.lines_of("SIP") == [[("Expenses", "debit", "Axis Bluechip"), ("HDFC", "credit", None)]]
     assert books.lines_of("Redeemed") == [[("HDFC", "debit", None), ("Income", "credit", "Redeemed")]]
@@ -290,9 +291,9 @@ def test_second_run_changes_nothing(books):
 
 
 def test_existing_category_names_are_reused(books):
-    made = books.s.categories.create(CategoryCreate(name="Borrowed", kind="earning", icon="tag"))
+    made = books.s.categories.create(CategoryCreate(name="Borrowed", kind="income", icon="tag"))
     books.s.categories.delete(made.id)  # unused: gone; make it again and close it with history instead
-    again = books.s.categories.create(CategoryCreate(name="borrowed", kind="earning", icon="tag"))
+    again = books.s.categories.create(CategoryCreate(name="borrowed", kind="income", icon="tag"))
     books.s.categories.close(again.id)
     books.put_old_sbi_in_budget()
     result = _convert(books)
@@ -302,7 +303,7 @@ def test_existing_category_names_are_reused(books):
 
 
 def test_an_entry_on_both_sides_of_a_root_posts_to_opening_balances(books):
-    refunds = books.s.categories.create(CategoryCreate(name="Refunds", kind="spending", icon="tag"))
+    refunds = books.s.categories.create(CategoryCreate(name="Refunds", kind="expense", icon="tag"))
     _entry(
         books.s,
         date(2026, 11, 3),
@@ -314,17 +315,20 @@ def test_an_entry_on_both_sides_of_a_root_posts_to_opening_balances(books):
     books.put_old_sbi_in_budget()
     before = books.balances_by_day()
     _convert(books)
+    # Two categories are two accounts (2026-12-19): Refunds on one side and Home Loan on the other is no longer one
+    # account on both sides, so the loan's line goes to its category as anywhere else.
     assert sorted(books.lines_of("Odd")[0]) == [
         ("Expenses", "credit", "Refunds"),
+        ("Expenses", "debit", "Home Loan"),
         ("HDFC", "credit", None),
-        ("Opening Balances", "debit", None),
     ]
     assert books.balances_by_day() == before
 
 
 def test_overspent_months_listed(books):
     plan = books.plan()
-    assert plan.overspent_months == ["2026-10"], "the uncategorised EMI and the SIP"
+    # Both EMIs (a category on a loan's line is no longer kept, 2026-12-19) and the SIP get a new category.
+    assert plan.overspent_months == ["2026-09", "2026-10"]
 
 
 def test_other_person_untouched(books, session):
@@ -346,7 +350,7 @@ def test_a_closed_retired_account_is_retired_too(books):
     books.s.accounts.close(car.id, today=date(2026, 11, 1))
     books.put_old_sbi_in_budget()
     _convert(books)
-    assert "Car Loan" not in {a.name for a in books.s.accounts.ar.list()}
+    assert "Car Loan" not in {a.name for a in books.s.accounts.list()}, "only the category of that name stays"
     assert books.lines_of("Car") == [[("HDFC", "debit", None), ("Income", "credit", "Borrowed")]]
     assert books.lines_of("Car EMI") == [[("Expenses", "debit", "Car Loan"), ("HDFC", "credit", None)]]
 

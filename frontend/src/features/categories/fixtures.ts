@@ -25,7 +25,7 @@ export function category(over: Partial<CategoryView> = {}): CategoryView {
     name: "Food",
     icon: "utensils",
     details: null,
-    kind: "spending",
+    kind: "expense",
     built_in: false,
     closed_on: null,
     month: "2026-11",
@@ -49,7 +49,7 @@ export function category(over: Partial<CategoryView> = {}): CategoryView {
 export function categoryForm(over: Partial<CategoryFormView> = {}): CategoryFormView {
   return {
     editing: false,
-    kind: "spending",
+    kind: "expense",
     name: "",
     details: null,
     icon: null,

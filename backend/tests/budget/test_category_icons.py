@@ -4,7 +4,7 @@ Uncategorised keeps its own, and merging keeps the icon of the category that sta
 from tests.svc import services, uncategorised
 
 
-def made(client, name, icon="tag", kind="spending"):
+def made(client, name, icon="tag", kind="expense"):
     response = client.post("/api/categories/", json={"name": name, "kind": kind, "icon": icon})
     assert response.status_code == 201, response.text
     return response.json()
@@ -18,7 +18,7 @@ def test_create_with_icon(client):
 
 
 def test_create_without_icon_is_422(client):
-    response = client.post("/api/categories/", json={"name": "Groceries", "kind": "spending"})
+    response = client.post("/api/categories/", json={"name": "Groceries", "kind": "expense"})
     assert response.status_code == 422
     assert "icon" in response.text
     assert not [c for c in client.get("/api/categories/").json() if c["name"] == "Groceries"]
@@ -26,7 +26,7 @@ def test_create_without_icon_is_422(client):
 
 def test_unknown_or_system_icon_is_refused(client):
     for bad in ("rocket", "layers"):
-        response = client.post("/api/categories/", json={"name": "Groceries", "kind": "spending", "icon": bad})
+        response = client.post("/api/categories/", json={"name": "Groceries", "kind": "expense", "icon": bad})
         assert response.status_code == 422
         assert f"'{bad}' is not one of finode's category icons" in response.text
 
@@ -44,7 +44,7 @@ def test_update_icon(client):
 def test_uncategorised_keeps_its_icon(client, session):
     s = services(session)
     s.accounts.ensure_roots()
-    built_in = uncategorised(session, "spending")
+    built_in = uncategorised(session, "expense")
     assert built_in.icon == "circle-dashed"
     response = client.patch(f"/api/categories/{built_in.id}", json={"icon": "gift"})
     assert response.status_code == 400

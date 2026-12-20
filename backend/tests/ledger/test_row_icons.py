@@ -92,7 +92,7 @@ def books(client, root_accounts):
     """HDFC with an opening balance, Food (utensils), Asha (a contact) lent 300, a card paid from HDFC, a meal."""
     hdfc = client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "5000"}).json()
     amex = client.post("/api/accounts/", json={"name": "Amex", "type": "liabilities.cards"}).json()
-    food = client.post("/api/categories/", json={"name": "Food", "kind": "spending", "icon": "utensils"}).json()
+    food = client.post("/api/categories/", json={"name": "Food", "kind": "expense", "icon": "utensils"}).json()
     asha = client.post("/api/contacts/", json={"name": "Asha"}).json()
     lent = client.post(
         f"/api/contacts/{asha['id']}/transfers",
@@ -223,7 +223,7 @@ def test_a_category_takes_a_colour_and_gives_it_back(client, books):
     refused = client.patch(f"/api/categories/{food}", json={"tint": "green"})
     assert refused.status_code == 422 and "category colours" in refused.text
     made = client.post(
-        "/api/categories/", json={"name": "Pets", "kind": "spending", "icon": "paw-print", "tint": "cyan"}
+        "/api/categories/", json={"name": "Pets", "kind": "expense", "icon": "paw-print", "tint": "cyan"}
     )
     assert made.status_code == 201 and made.json()["tint"] == "cyan"
     form = client.get("/api/views/category-form", params={"category_id": made.json()["id"]}).json()
@@ -231,7 +231,7 @@ def test_a_category_takes_a_colour_and_gives_it_back(client, books):
 
 
 def test_the_built_in_uncategorised_keeps_its_colour(client, books, session):
-    built_in = {"id": str(uncategorised(session, "spending").id)}
+    built_in = {"id": str(uncategorised(session, "expense").id)}
     refused = client.patch(f"/api/categories/{built_in['id']}", json={"tint": "rose"})
     assert refused.status_code in (400, 409, 422) and "keeps its colour" in refused.text
 

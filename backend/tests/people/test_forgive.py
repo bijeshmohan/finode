@@ -78,7 +78,7 @@ def test_forgiving_what_they_owe_is_spending(client, bank, alice):
 
 
 def test_being_let_off_is_earning(client, bank, alice):
-    gifts = category(client, "Gifts received", kind="earning")
+    gifts = category(client, "Gifts received", kind="income")
     send(client, alice, bank, direction="received", purpose="borrowing", amount="500")
     ready, _ = budget(client)
     made = forgive(client, alice, gifts["id"], direction="payable", amount="500")
@@ -93,17 +93,17 @@ def test_being_let_off_is_earning(client, bank, alice):
 
 def test_forgiving_is_refused_beyond_what_is_owed(client, bank, alice):
     gifts = category(client, "Gifts given")
-    earned = category(client, "Gifts received", kind="earning")
+    earned = category(client, "Gifts received", kind="income")
     nothing = forgive(client, alice, gifts["id"])
     assert nothing.status_code == 400 and "nothing is owed" in nothing.json()["detail"]
     send(client, alice, bank, amount="100")
     more = forgive(client, alice, gifts["id"], amount="150")
     assert more.status_code == 400 and "only 100" in more.json()["detail"]
     wrong = forgive(client, alice, earned["id"], amount="50")
-    assert wrong.status_code == 400 and "earning category" in wrong.json()["detail"]
-    assert forgive(client, alice, None).status_code == 400, "a category is needed: it crosses the budget's edge"
+    assert wrong.status_code == 400 and "income category" in wrong.json()["detail"]
+    assert forgive(client, alice, None, amount="10").status_code in (200, 201), "no category: it waits on the root"
     assert forgive(client, alice, gifts["id"], amount="0").status_code == 422
-    assert balance(client, alice["receivable_account_id"]) == 100, "nothing was saved"
+    assert balance(client, alice["receivable_account_id"]) == 90, "only the 10 let go without a category was saved"
 
 
 def test_reversing_a_forgiven_debt_makes_it_owed_again(client, bank, alice):
@@ -121,7 +121,7 @@ def test_reversing_a_forgiven_debt_makes_it_owed_again(client, bank, alice):
 
 def test_the_forgive_form_offers_what_is_owed_and_that_sides_categories(client, bank, alice):
     category(client, "Gifts given")
-    category(client, "Gifts received", kind="earning")
+    category(client, "Gifts received", kind="income")
     empty = client.get(f"/api/views/people/{alice['id']}/forgive").json()
     assert empty["direction"] is None and float(empty["owed"]) == 0 and empty["person_name"] == "Alice"
     send(client, alice, bank, amount="250")

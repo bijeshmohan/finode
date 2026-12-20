@@ -1777,7 +1777,7 @@
         "type": "object"
       },
       "CategoryBudgetRead": {
-        "description": "A spending category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).",
+        "description": "An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).",
         "properties": {
           "activity": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -1839,8 +1839,8 @@
           },
           "kind": {
             "enum": [
-              "spending",
-              "earning"
+              "expense",
+              "income"
             ],
             "title": "Kind",
             "type": "string"
@@ -1890,8 +1890,8 @@
           },
           "kind": {
             "enum": [
-              "spending",
-              "earning"
+              "expense",
+              "income"
             ],
             "title": "Kind",
             "type": "string"
@@ -1977,8 +1977,8 @@
           },
           "kind": {
             "enum": [
-              "spending",
-              "earning"
+              "expense",
+              "income"
             ],
             "title": "Kind",
             "type": "string"
@@ -2102,8 +2102,8 @@
           },
           "kind": {
             "enum": [
-              "spending",
-              "earning"
+              "expense",
+              "income"
             ],
             "title": "Kind",
             "type": "string"
@@ -2315,8 +2315,8 @@
           },
           "kind": {
             "enum": [
-              "spending",
-              "earning"
+              "expense",
+              "income"
             ],
             "title": "Kind",
             "type": "string"
@@ -4797,7 +4797,7 @@
         "type": "object"
       },
       "ForgiveCreate": {
-        "description": "Letting a debt go. `receivable`: what the person owes you and you will not ask back, spending in a spending\ncategory (Gifts given). `payable`: what you owed them and they let you off, earning in an earning category (Gifts\nreceived). It clears what is owed oldest first, never beyond it, and moves the budget through the category.",
+        "description": "Letting a debt go. `receivable`: what the person owes you and you will not ask back, spent in an Expense\ncategory (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts\nreceived). It clears what is owed oldest first, never beyond it, and moves the budget through the category.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -4862,7 +4862,7 @@
         "type": "object"
       },
       "ForgiveFormView": {
-        "description": "Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it\nmay go under: spending ones to let go of what they owe you, earning ones when they let you off.",
+        "description": "Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it\nmay go under: Expense ones to let go of what they owe you, Income ones when they let you off.",
         "properties": {
           "categories": {
             "items": {
@@ -7413,7 +7413,7 @@
         "type": "object"
       },
       "ProposalFormView": {
-        "description": "Where accepting a shared bill starts: the bill in your terms, your spending categories, and (only when you paid\nsome of it) your accounts to say which one.",
+        "description": "Where accepting a shared bill starts: the bill in your terms, your Expense categories, and (only when you paid\nsome of it) your accounts to say which one.",
         "properties": {
           "accounts": {
             "items": {
@@ -10983,8 +10983,8 @@
           },
           "kind": {
             "enum": [
-              "spending",
-              "earning"
+              "expense",
+              "income"
             ],
             "title": "Kind",
             "type": "string"
@@ -12685,7 +12685,7 @@
     },
     "/api/categories/": {
       "get": {
-        "description": "Your categories (what money was for): spending ones are what the budget plans against, earning ones label\nincome. A group has no parent; a category inside it names it as `parent_id`.",
+        "description": "Your categories (what money was for): Expense categories and Income categories, each an account one level under\nthe Expenses or Income root (one flat list). Those roots read as Uncategorised: a line on one waits to be filed.",
         "operationId": "list_categories_api_categories__get",
         "parameters": [
           {
@@ -12696,8 +12696,8 @@
               "anyOf": [
                 {
                   "enum": [
-                    "spending",
-                    "earning"
+                    "expense",
+                    "income"
                   ],
                   "type": "string"
                 },
@@ -12849,7 +12849,7 @@
         ]
       },
       "patch": {
-        "description": "Rename a category, change its note or move it into another group (`parent_id`; null takes it out of its group).",
+        "description": "Rename a category or change its note, icon or colour.",
         "operationId": "update_category_api_categories__category_id__patch",
         "parameters": [
           {
@@ -13706,7 +13706,7 @@
     },
     "/api/contacts/{contact_id}/forgive": {
       "post": {
-        "description": "Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts\ngiven) or what you owe them and they let you off (`payable`, earning under an earning category). No money moves; it\nclears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo\nit with `POST /{contact_id}/entries/{transaction_id}/reverse`.",
+        "description": "Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts\ngiven) or what you owe them and they let you off (`payable`, income under an Income category). No money moves; it\nclears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo\nit with `POST /{contact_id}/entries/{transaction_id}/reverse`.",
         "operationId": "forgive_api_contacts__contact_id__forgive_post",
         "parameters": [
           {
@@ -17938,7 +17938,7 @@
     },
     "/api/views/categories/{category_id}": {
       "get": {
-        "description": "A category's own page for a month: its figure, its entries newest first and, for a spending category, its\n`budget` that month. A spending category's month may be a later one (its budget is planned ahead, as on Budgets);\nan earning one's never is.",
+        "description": "A category's own page for a month: its figure, its entries newest first and, and the months it has\nfigures in.",
         "operationId": "category_view_api_views_categories__category_id__get",
         "parameters": [
           {
@@ -18712,7 +18712,7 @@
     },
     "/api/views/people/{contact_id}/forgive": {
       "get": {
-        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: spending ones to let go of what they owe you, earning\nones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.\n404 for a person who is not the caller's.",
+        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income\nones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.\n404 for a person who is not the caller's.",
         "operationId": "forgive_form_view_api_views_people__contact_id__forgive_get",
         "parameters": [
           {
@@ -18771,7 +18771,7 @@
     },
     "/api/views/proposal-form": {
       "get": {
-        "description": "Where accepting a shared bill sent to you starts: the bill in your terms, your spending categories, and your\nCash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you.",
+        "description": "Where accepting a shared bill sent to you starts: the bill in your terms, your Expense categories, and your\nCash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you.",
         "operationId": "proposal_form_view_api_views_proposal_form_get",
         "parameters": [
           {

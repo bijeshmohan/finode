@@ -20,11 +20,11 @@ FrequencyName = Literal["daily", "weekly", "monthly", "yearly"]
 class RecurringPostingData(BaseModel):
     """One row of a split rule, like a transaction's posting."""
 
-    # Leave it out and name the category: the row records on Expenses (a spending category) or Income (an earning one).
+    # Leave it out and name the category: the row records on it (an Expense or Income category is an account).
     account_id: UUID | None = None
     side: PostingSide
     amount: Decimal = Field(gt=Decimal(0), decimal_places=8, max_digits=24)
-    # What the row is for (a budget category), as on a transaction's posting; leave it out and the account decides.
+    # What the row is for (an Expense or Income category), as on a transaction's posting.
     category_id: UUID | None = None
 
     @model_validator(mode="after")
