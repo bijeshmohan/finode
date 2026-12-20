@@ -9,7 +9,7 @@ const FOOD = "11111111-1111-4111-8111-111111111111";
 const TOYS = "22222222-2222-4222-8222-222222222222";
 
 const row = (over: Record<string, unknown>) => ({
-  category_id: FOOD,
+  envelope_id: FOOD,
   name: "Food",
   icon: "utensils",
   tint: null,
@@ -29,7 +29,7 @@ const VIEW = {
   short_total: "2403.00",
   show_intro: false,
   has_budget_accounts: true,
-  short: [row({ category_id: TOYS, name: "Toys", icon: "puzzle", balance: "-2403.00", short: true, percent: null })],
+  short: [row({ envelope_id: TOYS, name: "Toys", icon: "puzzle", balance: "-2403.00", short: true, percent: null })],
   rows: [row({})],
   to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
 };
@@ -60,15 +60,15 @@ describe("the Envelopes page", () => {
       "/api/views/envelopes": [200, VIEW],
       "/api/envelopes/moves": [
         201,
-        { id: "m", date: "2026-11-02", from_category_id: null, to_category_id: TOYS, amount: "2403.00" },
+        { id: "m", date: "2026-11-02", from_envelope_id: null, to_envelope_id: TOYS, amount: "2403.00" },
       ],
     });
     await userEvent.click(await screen.findByRole("button", { name: "Cover Toys" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Move money" }));
     expect(await sent(fetch, "/api/envelopes/moves")).toEqual({
-      from_category_id: null,
-      to_category_id: TOYS,
+      from_envelope_id: null,
+      to_envelope_id: TOYS,
       amount: "2403.00",
       allow_short: false,
     });

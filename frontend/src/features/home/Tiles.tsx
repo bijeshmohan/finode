@@ -74,18 +74,18 @@ export function WhereItWent({ view }: { view: HomeView }) {
     <section className={styles.card} aria-labelledby="home-where">
       <div className={styles.cardHead}>
         <h2 id="home-where">Where it went</h2>
-        <Link className={styles.quietLink} to={`/categories?month=${view.month}`}>
-          Categories ›
+        <Link className={styles.quietLink} to="/envelopes">
+          Envelopes ›
         </Link>
       </div>
       <div className={styles.split} aria-hidden="true">
         {view.where.map((s) => (
-          <i key={s.category_id ?? "other"} data-tint={s.tint ?? iconTint(s.icon)} style={{ flexGrow: s.part }} />
+          <i key={s.envelope_id ?? s.name} data-tint={s.tint ?? iconTint(s.icon)} style={{ flexGrow: s.part }} />
         ))}
       </div>
       <ul className={styles.legend}>
         {view.where.map((s) => (
-          <li key={s.category_id ?? "other"}>
+          <li key={s.envelope_id ?? s.name}>
             <i data-tint={s.tint ?? iconTint(s.icon)} />
             {s.name} <span>{money(s.amount)}</span>
           </li>
@@ -97,14 +97,14 @@ export function WhereItWent({ view }: { view: HomeView }) {
             const over = signOf(w.left) === "−";
             return (
               <Row
-                key={w.category_id}
+                key={w.envelope_id}
                 icon={w.icon}
                 tint={w.tint}
                 title={w.name}
                 detail={`${money(w.spent)} of ${money(w.of)}`}
                 figure={over ? `${money(w.left)} over` : `${money(w.left)} left`}
                 figureTone={over ? "out" : "plain"}
-                to={`/categories/${w.category_id}?month=${view.month}`}
+                to={`/envelopes/${w.envelope_id}`}
               />
             );
           })}

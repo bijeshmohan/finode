@@ -10,7 +10,7 @@ from finode.clock import local_today
 from finode.services.home import greeting
 from finode.services.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
-from tests.books import fill, into, leg, post_account
+from tests.books import fill, into, leg, new_envelope, post_account, split
 from tests.guards.test_isolation import B_USER, signed_in_as
 from tests.svc import services
 
@@ -221,8 +221,9 @@ def test_home_with_nothing_recorded(client, root_accounts):
 
 
 def test_home_glance_when_overspent(client, books):
-    fill(client, books["food"]["id"], "100", f"{MONTH}-01")
-    spend(client, books, amount="150.5")
+    food = new_envelope(client, "Food")
+    fill(client, food["id"], "100", f"{MONTH}-01")
+    spend(client, books, amount="150.5", envelopes=split((food, "150.5")))
     glance = home(client)["glance"]
     assert glance["has_budget"] is True
     # Left in envelopes counts only what is in them: Food is 50.50 short, so nothing is left (it shows under Watch).
@@ -406,10 +407,15 @@ def test_opening_the_form_from_an_account_or_a_category_picks_the_kind(client, r
 
 def test_home_glance_under_budget_and_the_sum_behind_it(client, root_accounts, expense_account):
     bank = post_account(client, {"name": "bank", "parent_id": root_accounts["Assets"], "balance": "1000.00"}).json()
-    fill(client, expense_account["id"], "400")
+    food = new_envelope(client, "Food")
+    fill(client, food["id"], "400")
     client.post(
         "/api/transactions/",
-        json={"payee": "Shop", "postings": [leg(expense_account, "debit", "100"), leg(bank, "credit", "100")]},
+        json={
+            "payee": "Shop",
+            "postings": [leg(expense_account, "debit", "100"), leg(bank, "credit", "100")],
+            "envelopes": split((food, "100")),
+        },
     )
     glance = home(client)["glance"]
     assert (glance["carried"], glance["assigned"], glance["spent"], glance["left"]) == (
@@ -442,7 +448,7 @@ def test_the_steps_ignore_an_opening_balance_and_go_once_the_budget_is_used(clie
     client.post("/api/transactions/", json={"postings": [leg(food, "debit", "5"), leg(bank, "credit", "5")]})
     seen = home(client)
     assert (seen["steps_done"], seen["steps_total"]) == (2, 3) and seen["steps"][2]["hint"] == "Set aside rent and food"
-    fill(client, food["id"], "50", TODAY.replace(day=1).isoformat())
+    fill(client, new_envelope(client, "Food")["id"], "50", TODAY.replace(day=1).isoformat())
     assert home(client)["steps"] is None, "all three done: the card goes"
 
 
@@ -470,10 +476,11 @@ def test_home_shows_another_month_and_never_a_future_one(client, root_accounts, 
 def test_home_spreads_what_is_left_over_the_days_and_charts_the_pace(client, books):
     import calendar
 
-    fill(client, books["food"]["id"], "100")
-    fill(client, books["rent"]["id"], "100")
-    spend(client, books, "95", to="food")
-    spend(client, books, "150", to="rent", payee="Landlord")
+    food, rent = new_envelope(client, "Food"), new_envelope(client, "Rent")
+    fill(client, food["id"], "100")
+    fill(client, rent["id"], "100")
+    spend(client, books, "95", to="food", envelopes=split((food, "95")))
+    spend(client, books, "150", to="rent", payee="Landlord", envelopes=split((rent, "150")))
     found = home(client)
     days = calendar.monthrange(TODAY.year, TODAY.month)[1] - TODAY.day + 1
     assert found["days_left"] == days
@@ -495,7 +502,7 @@ def test_home_spreads_what_is_left_over_the_days_and_charts_the_pace(client, boo
 
 
 def test_home_says_what_there_is_to_spend_each_day(client, books):
-    fill(client, books["food"]["id"], "1000")
+    fill(client, new_envelope(client, "Food")["id"], "1000")
     found = home(client)
     from decimal import ROUND_DOWN, Decimal
 
@@ -518,7 +525,7 @@ def test_a_past_month_has_no_next_days_daily_figure_or_net_worth(client, books):
     assert found["soon"] is None and found["per_day"] is None and found["worth"] is None and found["days_left"] == 0
 
 
-def test_the_insight_names_the_category_that_changed_most_since_last_month():
+def test_the_insight_names_the_envelope_that_changed_most_since_last_month():
     from datetime import date
     from decimal import Decimal
     from uuid import uuid4
@@ -529,9 +536,9 @@ def test_the_insight_names_the_category_that_changed_most_since_last_month():
     fuel, food, tea = uuid4(), uuid4(), uuid4()
     zero = {"assigned": 0, "activity": 0, "available": 0}
     lines = [
-        BudgetLine(category_id=fuel, name="Fuel", icon="fuel", **zero),
-        BudgetLine(category_id=food, name="Food", icon="utensils", **zero),
-        BudgetLine(category_id=tea, name="Tea", icon="coffee", **zero),
+        BudgetLine(envelope_id=fuel, name="Fuel", icon="fuel", **zero),
+        BudgetLine(envelope_id=food, name="Food", icon="utensils", **zero),
+        BudgetLine(envelope_id=tea, name="Tea", icon="coffee", **zero),
     ]
     daily = {
         fuel: {date(2026, 11, 5): Decimal(2000), date(2026, 12, 4): Decimal(1100)},  # 900 less
@@ -544,3 +551,11 @@ def test_the_insight_names_the_category_that_changed_most_since_last_month():
     # Food is up by 400 from nothing by the 13th; with Fuel already worth a look, Food is said.
     other = _insight(date(2026, 12, 1), date(2026, 12, 13), daily, lines, {fuel})
     assert other is not None and other.name == "Food" and not other.less
+
+
+def test_where_it_went_shows_what_is_in_no_envelope_last(client, books):
+    food = new_envelope(client, "Food")
+    fill(client, food["id"], "100")
+    spend(client, books, "60", envelopes=split((food, "40")))
+    where = [(s["name"], s["amount"], s["envelope_id"]) for s in home(client)["where"]]
+    assert where == [("Food", "40.00", food["id"]), ("In no envelope", "20.00", None)]

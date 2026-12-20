@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.books import category, fill, post_account
+from tests.books import category, fill, new_envelope, post_account
 from tests.people.sharing import sharing
 from tests.svc import balanced, month, report
 
@@ -253,11 +253,19 @@ def test_a_shared_expense_with_nothing_spent_or_owed_is_refused(client, bank, di
 
 def test_a_card_can_pay_and_the_budget_sees_only_your_share(client, bank, dining, people, root_accounts):
     card = post_account(client, {"name": "Visa", "parent_id": root_accounts["Liabilities"], "on_budget": True}).json()
-    fill(client, dining["id"], "1000")
+    eating_out = new_envelope(client, "Eating out")
+    fill(client, eating_out["id"], "1000")
     body = dinner(bank, dining, people, payments=[{"account_id": card["id"], "amount": "1500"}])
-    assert sharing(client).record(body).status_code == 201
-    view = month(client)
-    line = next(l for l in view["lines"] if l["name"] == "Dining")
+    made = sharing(client).record(body)
+    assert made.status_code == 201, made.text
+    split = client.get(f"/api/envelopes/entries/{made.json()['transaction_id']}").json()
+    assert (split["direction"], split["flow"]) == ("out", "500.00"), "only your share left the budget"
+    filed = client.put(
+        f"/api/envelopes/entries/{split['transaction_id']}",
+        json={"parts": [{"envelope_id": eating_out["id"], "amount": "500"}]},
+    )
+    assert filed.status_code == 200, filed.text
+    line = next(l for l in month(client)["lines"] if l["name"] == "Eating out")
     assert float(line["activity"]) == 500 and float(line["available"]) == 500
     assert balance(client, card["id"]) == 1500, "the card owes the whole bill"
 
@@ -265,7 +273,7 @@ def test_a_card_can_pay_and_the_budget_sees_only_your_share(client, bank, dining
 def test_the_category_must_be_an_open_spending_category(client, bank, dining, people):
     pay = category(client, "Pay", kind="earning")
     refused = sharing(client).record(dinner(bank, dining, people, category_id=pay["id"]))
-    assert refused.status_code == 400 and "your envelopes" in refused.json()["detail"]
+    assert refused.status_code == 400 and "your expense categories" in refused.json()["detail"]
     assert sharing(client).record(dinner(bank, dining, people, category_id=MISSING)).status_code == 400
     client.post(f"/api/categories/{dining['id']}/close")
     closed = sharing(client).record(dinner(bank, dining, people))

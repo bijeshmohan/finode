@@ -89,8 +89,7 @@ def test_a_bill_sent_and_accepted_lands_in_the_receivers_own_books(client, pair)
         )
         assert done["transaction_id"]
         assert owed(client, pair["ann"]) == (0, 600), "Bea owes Ann her share"
-        spent = month(client)["lines"]
-        assert next(float(l["activity"]) for l in spent if l["name"] == "Food") == 600
+        assert float(month(client)["unfiled"]) == 600, "her share left her budget and waits to be filed"
         assert float(client.get(f"/api/accounts/{pair['their_bank']['id']}").json()["balance"]) == 3000
         assert balanced(client)
         assert client.get("/api/proposals").json() == []

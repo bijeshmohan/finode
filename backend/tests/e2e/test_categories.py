@@ -71,13 +71,18 @@ def test_deleting_from_the_sheet_asks_first_and_takes_it_off_the_list(signed_in_
 
 def test_envelopes_are_added_and_edited_from_the_envelopes_pages(signed_in_page: Page, api: Api, books):
     page = signed_in_page
-    api.post("/envelopes/moves", to_category_id=books["food"]["id"], amount="100")
+    shop = books["groceries_envelope"]["id"]
+    api.post("/envelopes/moves", to_envelope_id=shop, amount="100")
     page.goto("/envelopes")
     page.locator("main").get_by_role("link", name="Add envelope", exact=True).click()
-    page.wait_for_url(re.compile(r"/categories/new\?root=expense"))
+    page.wait_for_url(re.compile(r"/envelopes/new$"))
     expect(page.get_by_role("heading", name="Add envelope")).to_be_visible()
-    page.get_by_role("banner", name="Top bar").get_by_role("link", name="Envelopes").click()
+    page.get_by_label("Name").fill("Treats")
+    page.get_by_role("button", name=re.compile("Choose an icon")).click()
+    page.get_by_role("dialog", name="Icon").get_by_role("button", name="gift").click()
+    page.get_by_role("button", name="Add envelope").click()
     page.wait_for_url(re.compile(r"/envelopes$"))
+    expect(page.locator("main").get_by_role("link", name=re.compile("^Treats"))).to_be_visible()
     page.locator("main").get_by_role("link", name=re.compile("^Groceries")).click()
     page.wait_for_url(re.compile(r"/envelopes/[0-9a-f-]{36}$"))
     page.get_by_label("More actions").click()
@@ -85,14 +90,14 @@ def test_envelopes_are_added_and_edited_from_the_envelopes_pages(signed_in_page:
     expect(page.get_by_role("heading", name="Edit envelope")).to_be_visible()
     page.get_by_label("Name").fill("Food shop")
     page.get_by_role("button", name="Save changes").click()
-    page.wait_for_url(re.compile(rf"/envelopes/{books['food']['id']}$"))
+    page.wait_for_url(re.compile(rf"/envelopes/{shop}$"))
     expect(page.get_by_role("heading", level=1, name="Food shop")).to_be_visible()
 
 
 def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, api: Api, books):
     """Not by the title (the owner's choice, 2026-12-01): one line after the list, as on Accounts."""
     page = signed_in_page
-    api.post("/envelopes/moves", to_category_id=books["food"]["id"], amount="100")
+    api.post("/envelopes/moves", to_envelope_id=books["groceries_envelope"]["id"], amount="100")
     for path, name in (("/accounts", "Add account"), ("/categories", "Add category"), ("/envelopes", "Add envelope")):
         page.goto(path)
         expect(page.locator("main").get_by_role("link", name=name, exact=True)).to_have_count(1)

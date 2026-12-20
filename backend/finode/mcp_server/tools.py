@@ -17,13 +17,14 @@ from ..category_icons import check_icon
 from ..clock import local_today
 from ..config import settings
 from ..models.api_token import TokenScope
+from ..models.envelope import Envelope
 from ..models.transaction import PostingSide
 from ..models.utils import normalize_amount
 from ..schemas import AccountCreate, AccountUpdate
 from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
 from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
-from ..schemas.envelope import EnvelopeMoveCreate, EnvelopeRead
+from ..schemas.envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart, EnvelopeRead, EnvelopeSplitRead
 from ..schemas.recurring import RecurringCreate
 from ..schemas.transaction import (
     MAX_BATCH,
@@ -111,11 +112,15 @@ finode is the user's personal double-entry ledger.
   (finode keeps no history), so confirm with the user first.
 - Dates are YYYY-MM-DD; today's date is used when you leave the date out. Balances count entries
   up to today: an entry dated in the future shows once its day comes.
-- The budget is classic envelopes: each spending category is an envelope, a pot of money with a balance that
-  carries on from month to month (no monthly reset; one spent below zero stays short until money is moved in).
-  get_envelopes shows each one and Unallocated (money in the budget's accounts not in any envelope yet),
-  get_envelope one envelope's register, fill_envelope puts money in from Unallocated and move_envelope_money moves it
-  between envelopes or back. These never change the ledger. Never put in more than is Unallocated unless asked.
+- The budget is classic envelopes: an envelope is a pot of money with a balance that carries on from month to month
+  (no monthly reset; one spent below zero stays short until money is moved in). Envelopes and categories are two
+  unrelated things: a category says what money was for, an envelope which part of the budget paid. When an entry takes
+  money out of the budget's accounts (Cash, Credit), pass envelopes=[{"envelope": "Food", "amount": "700"}] to say
+  which envelopes paid, together at most what left; left out, the entry waits to be filed and lowers Unallocated.
+  set_envelope_split changes an entry's split later. get_envelopes shows each envelope and Unallocated (money in the
+  budget's accounts not in any envelope yet), get_envelope one envelope's register, fill_envelope puts money in from
+  Unallocated, move_envelope_money moves it between envelopes or back, and create_envelope adds one. These never change
+  the ledger. Never put in more than is Unallocated unless asked.
 - check_books confirms that debits equal credits in every transaction and overall; use it when the
   user doubts their numbers.
 - Changes you make are marked in finode as made by this assistant. Confirm with the user before
@@ -135,6 +140,22 @@ TagsParam = Annotated[
     list[str] | None,
     Field(
         description="Labels on the entry, e.g. ['goa-trip', 'reimbursable']: at most 10, a # and capitals are ignored"
+    ),
+]
+
+
+class EnvelopeShare(BaseModel):
+    """One envelope of an entry's split, and how much of the money that crossed the budget's edge it takes."""
+
+    envelope: str = Field(description="The envelope's name, e.g. Food")
+    amount: Decimal = Field(gt=0, decimal_places=8, max_digits=24)
+
+
+EnvelopesParam = Annotated[
+    list[EnvelopeShare] | None,
+    Field(
+        description="Which envelopes paid, when money leaves the budget's accounts (Cash, Credit): "
+        "[{'envelope': 'Food', 'amount': '700'}], together at most what left; leave out to file it later"
     ),
 ]
 AccountRef = Annotated[str, Field(description="Account path such as Assets:Bank:HDFC, or a unique end of one (HDFC)")]
@@ -542,6 +563,9 @@ def get_transaction(transaction_id: Annotated[str, Field(description="Id from se
         found["related"] = [
             {"id": str(r.id), "date": r.date.isoformat(), "payee": r.payee} for r in s.transactions.related(t.id)
         ]
+        split = s.envelopes.split(t.id)
+        if split.direction != "none":
+            found["envelope_split"] = _split_out(split)
         return found
 
 
@@ -744,6 +768,7 @@ def record_transaction(
         ),
     ] = None,
     tags: TagsParam = None,
+    envelopes: EnvelopesParam = None,
     source: Source = None,
     external_id: ExternalId = None,
     source_url: SourceUrl = None,
@@ -765,6 +790,7 @@ def record_transaction(
             postings=postings,
             related_id=_related_id(related_to),
             tags=tags or [],
+            envelopes=_parts(s, envelopes),
             source=source,
             external_id=external_id,
             source_url=source_url,
@@ -865,6 +891,7 @@ def record_split(
         ),
     ] = None,
     tags: TagsParam = None,
+    envelopes: EnvelopesParam = None,
     source: Source = None,
     external_id: ExternalId = None,
     source_url: SourceUrl = None,
@@ -882,6 +909,7 @@ def record_split(
             postings=_postings(postings, places),
             related_id=_related_id(related_to),
             tags=tags or [],
+            envelopes=_parts(s, envelopes),
             source=source,
             external_id=external_id,
             source_url=source_url,
@@ -905,6 +933,7 @@ class BatchItem(BaseModel):
     related_to: str | None = Field(default=None, description="Id of an earlier transaction this one is related to")
     category: CategoryParam = None
     tags: TagsParam = None
+    envelopes: EnvelopesParam = None
     source: Source = None
     external_id: ExternalId = None
     source_url: SourceUrl = None
@@ -976,6 +1005,7 @@ def _batch_entry(e: BatchItem, s: Services, places: Places) -> TransactionCreate
         postings=postings,
         related_id=_related_id(e.related_to),
         tags=e.tags or [],
+        envelopes=_parts(s, e.envelopes),
         source=e.source,
         external_id=e.external_id,
         source_url=e.source_url,
@@ -1003,6 +1033,10 @@ def update_transaction(
     ] = None,
     add_tags: Annotated[list[str] | None, Field(description="Tags to put on, keeping the ones it has")] = None,
     remove_tags: Annotated[list[str] | None, Field(description="Tags to take off, keeping the others")] = None,
+    envelopes: Annotated[
+        list[EnvelopeShare] | None,
+        Field(description="The entry's whole envelope split again; [] takes it off; leave out to keep it"),
+    ] = None,
     source: Annotated[Source, Field(description="New source; an empty string clears it")] = None,
     external_id: Annotated[
         ExternalId, Field(description="New reference (needs a source); an empty string clears it")
@@ -1039,9 +1073,12 @@ def update_transaction(
         for key, value in (("source", source), ("external_id", external_id), ("source_url", source_url)):
             if value is not None:
                 changes[key] = value
+        if envelopes is not None:
+            changes["envelopes"] = _parts(s, envelopes)
         if not changes:
             raise ToolError(
-                "nothing to change: pass a date, payee, note, postings, related_to, tags, source, external_id or source_url!"
+                "nothing to change: pass a date, payee, note, postings, related_to, tags, envelopes, source, "
+                "external_id or source_url!"
             )
         if dry_run:
             return _noticed(
@@ -1391,10 +1428,21 @@ def monthly_review(month: Annotated[str | None, Field(description="YYYY-MM; this
     )
 
 
-def _spending(s: Services, text: str) -> CategoryRead:
-    """The open spending category a budget tool names (its path, with or without the journal's Expenses: in front)."""
-    _kind, name = Places._category_text(text)
-    return _categories(s).find(name, kind="spending", open_only=True)
+def _envelope(s: Services, name: str, *, open_only: bool = True) -> Envelope:
+    """The envelope a budget tool names (capitals aside)."""
+    wanted = name.strip().casefold()
+    found = [e for e in s.envelopes.er.envelopes() if e.name.casefold() == wanted]
+    if not found:
+        names = ", ".join(e.name for e in s.envelopes.er.envelopes() if e.closed_on is None) or "none yet"
+        raise ToolError(f"no envelope is called '{name}' (your envelopes: {names})!")
+    if open_only and found[0].closed_on is not None:
+        raise ToolError(f"'{found[0].name}' is closed: reopen it in the app to use it!")
+    return found[0]
+
+
+def _parts(s: Services, envelopes: list[EnvelopeShare] | None) -> list[EnvelopePart]:
+    """The envelope split a tool was given, by name, as the API takes it."""
+    return [EnvelopePart(envelope_id=_envelope(s, e.envelope).id, amount=e.amount) for e in envelopes or []]
 
 
 def _day(value: str | None) -> date | None:
@@ -1408,7 +1456,7 @@ def _day(value: str | None) -> date | None:
 
 def _envelope_row(e: EnvelopeRead) -> dict[str, Any]:
     return {
-        "envelope_id": str(e.category_id),
+        "envelope_id": str(e.envelope_id),
         "envelope": e.name,
         "balance": text(e.balance),
         **({"short": True} if e.short else {}),
@@ -1422,8 +1470,8 @@ def get_envelopes(
     as_of: Annotated[str | None, Field(description="YYYY-MM-DD; today by default")] = None,
 ) -> dict[str, Any]:
     """The envelopes: what is in each one now (balances carry forward for ever; a short one is below zero until money
-    is moved in) and Unallocated, the money in the budget's accounts not in any envelope yet. Envelopes are the
-    spending categories: spending in one comes out of its envelope."""
+    is moved in) and Unallocated, the money in the budget's accounts not in any envelope yet, and how many entries
+    wait to be split across envelopes (to_file). Envelopes are apart from categories."""
     with services() as s:
         data = s.envelopes.view(_day(as_of))
         return {
@@ -1434,18 +1482,19 @@ def get_envelopes(
             "money_in_budget_accounts": text(data.cash),
             **({"short_total": text(data.short_total)} if data.short_total else {}),
             "envelopes": [_envelope_row(e) for e in data.envelopes],
+            **({"to_file": data.to_file, "to_file_total": text(data.to_file_total)} if data.to_file else {}),
         }
 
 
 @_tool_errors
 def get_envelope(
-    envelope: Annotated[str, Field(description="An envelope (spending category), e.g. Groceries")],
+    envelope: Annotated[str, Field(description="An envelope, e.g. Groceries")],
     limit: Annotated[int, Field(ge=1, le=200, description="How many register lines, newest first")] = 30,
 ) -> dict[str, Any]:
     """One envelope and its register, newest first: fills, moves in and out, and each spend, with what was in the
     envelope after each line."""
     with services() as s:
-        found = _spending(s, envelope)
+        found = _envelope(s, envelope, open_only=False)
         data = s.envelopes.detail(found.id)
         return {
             **_envelope_row(data.envelope),
@@ -1477,9 +1526,9 @@ def fill_envelope(
     """Put money from Unallocated into an envelope. Nothing is recorded in the books: this only says what the money is
     for. Check get_envelopes first so you don't put in more than is unallocated, unless asked."""
     with services() as s:
-        target = _spending(s, envelope)
-        s.envelopes.move(EnvelopeMoveCreate(date=date, to_category_id=target.id, amount=amount, note=note))
-        return _envelope_row(next(e for e in s.envelopes.view().envelopes if e.category_id == target.id)) | {
+        target = _envelope(s, envelope)
+        s.envelopes.move(EnvelopeMoveCreate(date=date, to_envelope_id=target.id, amount=amount, note=note))
+        return _envelope_row(next(e for e in s.envelopes.view().envelopes if e.envelope_id == target.id)) | {
             "unallocated": text(s.envelopes.view().unallocated)
         }
 
@@ -1501,13 +1550,13 @@ def move_envelope_money(
     """Move money between two envelopes, or between an envelope and Unallocated (cover a short envelope, take back
     what is not needed). Nothing is recorded in the books."""
     with services() as s:
-        source = _spending(s, from_envelope) if from_envelope else None
-        target = _spending(s, to_envelope) if to_envelope else None
+        source = _envelope(s, from_envelope) if from_envelope else None
+        target = _envelope(s, to_envelope) if to_envelope else None
         s.envelopes.move(
             EnvelopeMoveCreate(
                 date=date,
-                from_category_id=source.id if source else None,
-                to_category_id=target.id if target else None,
+                from_envelope_id=source.id if source else None,
+                to_envelope_id=target.id if target else None,
                 amount=amount,
                 allow_short=allow_short,
             )
@@ -1516,8 +1565,45 @@ def move_envelope_money(
         ids = {i.id for i in (source, target) if i is not None}
         return {
             "unallocated": text(data.unallocated),
-            "envelopes": [_envelope_row(e) for e in data.envelopes if e.category_id in ids],
+            "envelopes": [_envelope_row(e) for e in data.envelopes if e.envelope_id in ids],
         }
+
+
+@_tool_errors
+def create_envelope(
+    name: Annotated[str, Field(description="The envelope's name, e.g. Groceries")],
+    icon: Annotated[str, Field(description="One of finode's icons (list_category_icons); the closest to the name")],
+) -> dict[str, Any]:
+    """Add an envelope. It starts empty: fill_envelope puts money in. Envelopes are apart from categories."""
+    with services() as s:
+        made = s.envelopes.create(EnvelopeCreate(name=name, icon=icon))
+        return {"envelope_id": str(made.id), "envelope": made.name, "icon": made.icon}
+
+
+@_tool_errors
+def set_envelope_split(
+    transaction_id: Annotated[str, Field(description="The entry's id")],
+    envelopes: Annotated[
+        list[EnvelopeShare],
+        Field(description="Every envelope that paid and how much, together at most what left the budget; [] clears"),
+    ],
+) -> dict[str, Any]:
+    """Say which envelopes paid for an entry whose money left the budget's accounts (or, for money that came back in,
+    which envelopes it goes back to): its whole split. Nothing changes in the books."""
+    with services() as s:
+        found = s.envelopes.set_split(_transaction_id(transaction_id), _parts(s, envelopes))
+        return _split_out(found)
+
+
+def _split_out(found: EnvelopeSplitRead) -> dict[str, Any]:
+    return {
+        "transaction_id": str(found.transaction_id),
+        "direction": found.direction,
+        "crossed": text(found.flow),
+        "in_envelopes": text(found.split),
+        **({"not_in_envelopes": text(found.left)} if found.left else {}),
+        "envelopes": [{"envelope": p.name, "amount": text(p.amount)} for p in found.parts],
+    }
 
 
 @_tool_errors
@@ -1794,6 +1880,8 @@ WRITE_TOOLS = [
     (resume_recurring, IDEMPOTENT_WRITE),
     (fill_envelope, WRITE),
     (move_envelope_money, WRITE),
+    (create_envelope, WRITE),
+    (set_envelope_split, WRITE),
 ]
 
 

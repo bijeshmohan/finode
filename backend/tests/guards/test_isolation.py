@@ -84,6 +84,7 @@ LISTS = {
     ("GET", "/api/views/envelopes"),
     ("GET", "/api/views/todo"),
     ("GET", "/api/views/to-categorise"),
+    ("GET", "/api/views/to-file"),
     ("GET", "/api/views/coming-up"),
     ("GET", "/api/views/recurring"),
     ("GET", "/api/views/people"),
@@ -124,6 +125,7 @@ REFERENCES = {
     ("POST", "/api/views/entry-share-preview"),
     ("POST", "/api/envelopes/fill"),
     ("POST", "/api/envelopes/moves"),
+    ("POST", "/api/envelopes/"),  # names only: a name like A's is B's own envelope
     # an invite's token is the one way across: holding it lets anyone see and answer that invite, nothing else
     ("POST", "/api/invites/open"),
     ("POST", "/api/invites/accept"),
@@ -231,8 +233,10 @@ def world(client: TestClient, session, rich) -> World:
     w.expense_ids = [e["id"] for e in doc["shared_expenses"]]
     w.obligation_ids = [o["id"] for o in doc["obligations"]]
     w.token_id, w.grant_id = str(w.token.id), str(w.grant.id)
+    w.envelopes = {e["name"]: e["id"] for e in doc["envelopes"]}
+    w.envelopes["Treats"] = client.post("/api/envelopes/", json={"name": "Treats", "icon": "tag"}).json()["id"]
     w.move_id = client.post(
-        "/api/envelopes/moves", json={"to_category_id": w.categories["Groceries"], "amount": "5"}
+        "/api/envelopes/moves", json={"to_envelope_id": w.envelopes["Treats"], "amount": "5"}
     ).json()["id"]
     made = [client.post(f"/api/contacts/{c}/invite") for c in w.contact_ids]
     w.invite_token = next(m.json()["token"] for m in made if m.status_code == 201)
@@ -240,6 +244,7 @@ def world(client: TestClient, session, rich) -> World:
         str(i)
         for i in (
             *w.accounts.values(),
+            *w.envelopes.values(),
             *w.transaction_ids,
             *w.recurring_ids,
             *w.contact_ids,
@@ -267,6 +272,7 @@ def world(client: TestClient, session, rich) -> World:
             },
         )
         w.b_contact = client.post("/api/contacts/", json={"name": "Bea's friend"}).json()
+        w.b_envelope = client.post("/api/envelopes/", json={"name": "Fun", "icon": "tag"}).json()["id"]
         w.b_backup = client.get("/api/backup").json()
     return w
 
@@ -298,6 +304,7 @@ def candidates(world: World, name: str) -> list[str]:
     return {
         "account_id": [*world.accounts.values(), *world.roots],
         "category_id": list(world.categories.values()),
+        "envelope_id": list(world.envelopes.values()),
         "contact_id": world.contact_ids,
         "transaction_id": world.transaction_ids,
         "recurring_id": world.recurring_ids,
@@ -330,6 +337,8 @@ def body_for(world: World, method: str, path: str) -> dict:
         ("PATCH", "/api/categories/{category_id}"): {"json": {"name": "hacked"}},
         ("POST", "/api/transactions/{transaction_id}/categorise"): {"json": {"category_id": bills}},
         ("PATCH", "/api/contacts/{contact_id}"): {"json": {"name": "hacked"}},
+        ("PATCH", "/api/envelopes/{envelope_id}"): {"json": {"name": "hacked"}},
+        ("PUT", "/api/envelopes/entries/{transaction_id}"): {"json": {"parts": []}},
         ("POST", "/api/assistants/tokens/{token_id}/access"): {"json": {"scope": "read"}},
         ("POST", "/api/assistants/apps/{grant_id}/access"): {"json": {"scope": "read"}},
     }
@@ -399,10 +408,10 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
         assert same_name.status_code == 201, "names are unique per person, not across people"
         assert same_name.json()["id"] not in world.contact_ids
         assert client.get("/api/profile/").json()["first_name"] in (None, "")
-        assert {l["name"] for l in month(client)["lines"]} <= {"Bills"}
+        assert {l["name"] for l in month(client)["lines"]} <= {"Fun"}
         backup = client.get("/api/backup").json()
         assert backup["recurring"] == [] and backup["allocations"] == [] and backup["envelope_moves"] == []
-        assert {e["name"] for e in envelopes(client)["envelopes"]} <= {"Bills"}
+        assert {e["name"] for e in envelopes(client)["envelopes"]} <= {"Fun"}
         assert "Power" in json.dumps(backup) and not leaked(world, json.dumps(backup))
     assert seen == len(LISTS)
 
@@ -412,6 +421,7 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
 
 def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
     a = world.accounts
+    treats, b_envelope = world.envelopes["Treats"], world.b_envelope
     mine, bills = world.b_mine["id"], world.b_bills["id"]
     before_a = books_of(client, TEST_USER_ID)
     before_b = books_of(client, B_USER)
@@ -684,16 +694,24 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
                 ],
             },
         )
-        refused(
-            "fill A's envelope", "POST", "/api/envelopes/moves", json={"to_category_id": a["Groceries"], "amount": "1"}
-        )
+        refused("fill A's envelope", "POST", "/api/envelopes/moves", json={"to_envelope_id": treats, "amount": "1"})
         refused(
             "move from A's envelope",
             "POST",
             "/api/envelopes/moves",
-            json={"from_category_id": a["Groceries"], "to_category_id": bills, "amount": "1", "allow_short": True},
+            json={"from_envelope_id": treats, "to_envelope_id": b_envelope, "amount": "1", "allow_short": True},
         )
-        refused("fill A's envelopes", "POST", "/api/envelopes/fill", json={"fills": {a["Groceries"]: "1"}})
+        refused("fill A's envelopes", "POST", "/api/envelopes/fill", json={"fills": {treats: "1"}})
+        refused(
+            "spend from A's envelope",
+            "POST",
+            "/api/transactions/",
+            json={
+                "payee": "x",
+                "postings": [leg(world.b_bills, "debit", "5"), leg(world.b_mine, "credit", "5")],
+                "envelopes": [{"envelope_id": treats, "amount": "5"}],
+            },
+        )
     assert len(refusals) >= 18
     assert books_of(client, TEST_USER_ID) == before_a, "A's books were changed"
     assert books_of(client, B_USER) == before_b, "a refused request still changed B's books"
@@ -778,8 +796,15 @@ async def test_b_s_assistant_cannot_reach_a(client: TestClient, session, world: 
         await fails("delete_transaction", transaction_id=world.transaction_ids[0])
         await fails("record_transaction", amount="1", from_account=a["HDFC"], to_account="Bills")
         await fails("record_transaction", amount="1", from_account="Mine", to_account=a["Groceries"])
-        await fails("fill_envelope", envelope=a["Groceries"], amount="5")
-        await fails("assign_to_category", category="Groceries", amount="5")
+        await fails("fill_envelope", envelope=world.envelopes["Treats"], amount="5")
+        await fails("set_envelope_split", transaction_id=world.transaction_ids[0], envelopes=[])
+        await fails(
+            "record_transaction",
+            amount="1",
+            from_account="Mine",
+            to_account="Bills",
+            envelopes=[{"envelope": world.envelopes["Treats"], "amount": "1"}],
+        )
         await fails("stop_recurring", recurring_id=world.recurring_ids[0])
         await fails("create_account", name="x", parent=a["Banks"])
     assert books_of(client, TEST_USER_ID) == before_a, "A's books were changed through an assistant"

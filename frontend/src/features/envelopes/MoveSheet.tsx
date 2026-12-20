@@ -83,8 +83,8 @@ function Body({ onClose, pots, ...start }: Omit<MoveSheetProps, "open" | "title"
     }
     move.mutate(
       {
-        from_category_id: from,
-        to_category_id: to,
+        from_envelope_id: from,
+        to_envelope_id: to,
         amount: tidyAmount(amount, places).replace(/,/g, "") || "0",
         allow_short: allowShort,
       },

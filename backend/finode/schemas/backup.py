@@ -12,13 +12,15 @@ from .account import AccountType, BillRounding
 from .day import Day
 
 FORMAT = "finode-backup"
-VERSION = 8
+VERSION = 9
 # Files of version 1 (before finode kept one currency) are still read; what they carry beyond that is below.
 # Before version 5 a category was an Income or Expenses account: a restore turns those accounts into categories.
 # Version 6 adds contacts.
 # Version 7: accounts sit straight under their roots with a type (no type accounts), categories are one flat list; a
 # restore flattens an older file (services/cash_flow.py, services/flatten.py).
-READS = (1, 2, 3, 4, 5, 6, 7, 8)
+# Version 9: envelopes are their own list, apart from categories, and each entry carries its envelope split; an older
+# file's spending categories become envelopes and its split is worked out from its category lines (2026-12-19).
+READS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 
 class BackupProfile(BaseModel):
@@ -99,6 +101,25 @@ class BackupPosting(BaseModel):
     value: Decimal | None = Field(default=None, exclude=True)
 
 
+class BackupEnvelope(BaseModel):
+    """Version 9: an envelope (before, a spending category was one, with the same id)."""
+
+    id: UUID
+    name: str
+    details: str | None = None
+    icon: str | None = None
+    tint: str | None = None
+    closed_on: Day | None = None
+
+
+class BackupEnvelopePart(BaseModel):
+    """Version 9: part of an entry's money that crossed the budget's edge, from (positive) or back into (negative)
+    an envelope."""
+
+    envelope: UUID
+    amount: Decimal
+
+
 class BackupTransaction(BaseModel):
     id: UUID
     date: Day
@@ -117,6 +138,8 @@ class BackupTransaction(BaseModel):
     external_id: str | None = None
     source_url: str | None = None
     postings: list[BackupPosting]
+    # Version 9: its envelope split.
+    envelopes: list[BackupEnvelopePart] = Field(default_factory=list)
 
 
 class BackupRecurringPosting(BaseModel):
@@ -159,11 +182,14 @@ class BackupAllocation(BaseModel):
 
 
 class BackupEnvelopeMove(BaseModel):
-    """A fill or move of envelopes (since 2026-12-17): an empty side is Unallocated."""
+    """A fill or move of envelopes (since 2026-12-17): an empty side is Unallocated. Before version 9 the sides named
+    spending categories (`from_category_id`), whose ids the envelopes kept."""
 
     date: Day
-    from_category_id: UUID | None = None
-    to_category_id: UUID | None = None
+    from_envelope_id: UUID | None = Field(
+        default=None, validation_alias=AliasChoices("from_envelope_id", "from_category_id")
+    )
+    to_envelope_id: UUID | None = Field(default=None, validation_alias=AliasChoices("to_envelope_id", "to_category_id"))
     amount: Decimal
     note: str | None = None
 
@@ -255,6 +281,7 @@ class BackupFile(BaseModel):
     transactions: list[BackupTransaction] = []
     recurring: list[BackupRecurring] = []
     allocations: list[BackupAllocation] = []
+    envelopes: list[BackupEnvelope] = []
     envelope_moves: list[BackupEnvelopeMove] = []
 
 
@@ -269,6 +296,7 @@ class RestoreSummary(BaseModel):
     transactions: int = 0
     recurring: int = 0
     allocations: int = 0
+    envelopes: int = 0
     envelope_moves: int = 0
     tags: int = 0
     date_from: Date | None = None

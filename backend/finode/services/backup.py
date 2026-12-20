@@ -18,6 +18,7 @@ from ..category_icons import CHOOSABLE as CHOOSABLE_ICONS
 from ..category_icons import DEFAULT as DEFAULT_ICON
 from ..category_icons import TINTS
 from ..category_icons import UNCATEGORISED as UNCATEGORISED_ICON
+from ..clock import LAST_DAY
 from ..config import settings
 from ..currencies import find as find_currency
 from ..limits import LimitReached, ensure_room
@@ -29,7 +30,7 @@ from ..models.contact import (
     ExpenseShare,
     SharedExpense,
 )
-from ..models.envelope import EnvelopeMove
+from ..models.envelope import Envelope, EnvelopeMove, EnvelopeSpend
 from ..models.recurring import RecurringTransaction
 from ..models.transaction import PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
@@ -48,7 +49,9 @@ from ..schemas.backup import (
     BackupCategory,
     BackupContact,
     BackupContribution,
+    BackupEnvelope,
     BackupEnvelopeMove,
+    BackupEnvelopePart,
     BackupFile,
     BackupObligation,
     BackupPartyTransaction,
@@ -68,6 +71,7 @@ from .account import OPENING_BALANCES_ACCOUNT_NAME, AccountService
 from .account_types import TYPE_NAMES, TYPE_ROOTS, type_key, type_order
 from .cash_flow import CashFlowConversion
 from .category import CategoryService
+from .envelope_split import spends_from_categories
 from .flatten import flat_category_names
 
 ROOTS = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
@@ -128,6 +132,11 @@ class BackupService:
             postings.setdefault(p.transaction_id, []).append(p)
         recurring_rows = self.rr.postings()
         tags = self.tr.all_tag_map()
+        split: dict[UUID, list[BackupEnvelopePart]] = {}
+        for spend in self.er.all_spends():
+            split.setdefault(spend.transaction_id, []).append(
+                BackupEnvelopePart(envelope=spend.envelope_id, amount=spend.amount)
+            )
         file = BackupFile(
             format=FORMAT,
             version=VERSION,
@@ -194,6 +203,7 @@ class BackupService:
                         )
                         for p in postings.get(t.id, [])
                     ],
+                    envelopes=split.get(t.id, []),
                 )
                 for t in sorted(self.tr.list(), key=lambda t: (t.date, t.created))
             ],
@@ -227,11 +237,15 @@ class BackupService:
             ],
             # The monthly plan is gone (2026-12-19): its rows are envelope fills now. Kept empty for older readers.
             allocations=[],
+            envelopes=[
+                BackupEnvelope(id=e.id, name=e.name, details=e.details, icon=e.icon, tint=e.tint, closed_on=e.closed_on)
+                for e in self.er.envelopes()
+            ],
             envelope_moves=[
                 BackupEnvelopeMove(
                     date=m.date,
-                    from_category_id=m.from_category_id,
-                    to_category_id=m.to_category_id,
+                    from_envelope_id=m.from_envelope_id,
+                    to_envelope_id=m.to_envelope_id,
                     amount=m.amount,
                     note=m.note,
                 )
@@ -334,6 +348,7 @@ class BackupService:
             and not self.tr.account_ids_with_postings()
             and not self.rr.list()
             and not self.er.list()
+            and not self.er.envelopes()
         )
 
     def restore(self, raw: dict, dry_run: bool = False) -> RestoreSummary:
@@ -362,6 +377,7 @@ class BackupService:
                 if not t.tags:
                     t.comment, t.tags = split_note(t.comment)
         self._upgrade(file)
+        self._envelopes_apart(file)
         self._check(file, summary)
         for room in (
             lambda: ensure_room(len(file.accounts), settings.max_accounts, "accounts"),
@@ -381,6 +397,7 @@ class BackupService:
         summary.transactions = len(file.transactions)
         summary.recurring = len(file.recurring)
         summary.allocations = len(self._spending_plan(file))
+        summary.envelopes = len(file.envelopes)
         summary.envelope_moves = len(file.envelope_moves)
         summary.tags = len({n for t in file.transactions for n in t.tags})
         if file.transactions:
@@ -390,6 +407,21 @@ class BackupService:
             return summary
         self._apply(file)
         return summary
+
+    @staticmethod
+    def _envelopes_apart(file: BackupFile) -> None:
+        """A file from before version 9 had its envelopes as spending categories: each one (a group of subcategories
+        aside) becomes an envelope with the same id, which the file's moves and plan rows already name. Its split is
+        worked out from its category lines once the books are made (`_apply`). A file that already lists envelopes
+        (one edited by hand to an older version) keeps them."""
+        if file.version >= 9 or file.envelopes:
+            return
+        groups = {c.parent_id for c in file.categories if c.parent_id is not None}
+        file.envelopes = [
+            BackupEnvelope(id=c.id, name=c.name, details=c.details, icon=c.icon, tint=c.tint, closed_on=c.closed_on)
+            for c in file.categories
+            if c.kind == "spending" and not c.system_key and c.id not in groups
+        ]
 
     @staticmethod
     def _upgrade(file: BackupFile) -> None:
@@ -554,14 +586,20 @@ class BackupService:
                 errors.append(
                     f"a recurring transaction ({r.payee or r.id}) has neither from, to and amount nor postings."
                 )
-        spending = {c.id for c in file.categories if c.kind == "spending" and not c.system_key}
+        envelope_ids = {e.id for e in file.envelopes}
+        if len(envelope_ids) != len(file.envelopes):
+            errors.append("two envelopes in the file have the same id.")
         for move in file.envelope_moves:
-            sides = [i for i in (move.from_category_id, move.to_category_id) if i is not None]
-            if not sides or move.from_category_id == move.to_category_id or move.amount <= 0:
+            sides = [i for i in (move.from_envelope_id, move.to_envelope_id) if i is not None]
+            if not sides or move.from_envelope_id == move.to_envelope_id or move.amount <= 0:
                 errors.append("an envelope move has no envelope, the same one on both sides or no amount.")
                 break
-            if any(i not in spending for i in sides):
+            if any(i not in envelope_ids for i in sides):
                 errors.append("an envelope move refers to an envelope that is not in the file.")
+                break
+        for t in file.transactions:
+            if any(part.envelope not in envelope_ids or part.amount == 0 for part in t.envelopes):
+                errors.append(f"an entry ({t.payee or t.id}) is split into an envelope that is not in the file.")
                 break
         for row in file.allocations:
             # (plan rows of a fund or an income account, from when the Plan had Build and Earn, are read and dropped)
@@ -727,6 +765,21 @@ class BackupService:
         used |= {a.category_id for a in file.allocations}
         used |= {e.category for e in file.shared_expenses if e.category}
         return used
+
+    def _split_from_categories(self, envelope_of: dict[UUID, UUID]) -> None:
+        """Each restored entry's envelope split as the envelopes counted its category lines before 2026-12-19
+        (services/envelope_split.spends_from_categories)."""
+        moves = self.er.list()
+        started = min((m.date for m in moves), default=None)
+        rows = self.tr.posting_rows(LAST_DAY)
+        places = self.accounts.currency().decimals
+        found = spends_from_categories(list(rows), self.ar.list(), envelope_of, started, places)
+        self.er.add_spends(
+            [
+                EnvelopeSpend(user_id=self.er.uid, transaction_id=t, envelope_id=e, amount=amount)
+                for (t, e), amount in found.items()
+            ]
+        )
 
     @staticmethod
     def _spending_plan(file: BackupFile) -> list:
@@ -1001,30 +1054,58 @@ class BackupService:
             # An older file's monthly plan becomes fills on the 1st of each month, as migration a8c0e2f4b6d9 turned the
             # books' own plan into fills (a negative row is a take-back; a later row for the same month and category
             # wins, as when they were assigned one after the other).
-            plan = {(row.month, cats[row.category_id]): row.amount for row in self._spending_plan(file)}
+            envs: dict[UUID, UUID] = {}
+            for e in file.envelopes:
+                envs[e.id] = self.er.add_envelope(
+                    Envelope(
+                        user_id=self.er.uid,
+                        name=e.name,
+                        details=e.details,
+                        icon=e.icon if e.icon in CHOOSABLE_ICONS else DEFAULT_ICON,
+                        tint=e.tint if e.tint in TINTS else None,
+                        closed_on=e.closed_on,
+                    )
+                ).id
+            plan = {
+                (row.month, envs[row.category_id]): row.amount
+                for row in self._spending_plan(file)
+                if row.category_id in envs
+            }
             self.er.add_many(
                 [
                     EnvelopeMove(
                         user_id=self.er.uid,
                         date=month,
-                        from_category_id=None if amount > 0 else category_id,
-                        to_category_id=category_id if amount > 0 else None,
+                        from_envelope_id=None if amount > 0 else envelope_id,
+                        to_envelope_id=envelope_id if amount > 0 else None,
                         amount=abs(amount),
                         note=PLAN_NOTE,
                     )
-                    for (month, category_id), amount in plan.items()
+                    for (month, envelope_id), amount in plan.items()
                     if amount != 0
                 ]
                 + [
                     EnvelopeMove(
                         user_id=self.er.uid,
                         date=move.date,
-                        from_category_id=cats[move.from_category_id] if move.from_category_id else None,
-                        to_category_id=cats[move.to_category_id] if move.to_category_id else None,
+                        from_envelope_id=envs[move.from_envelope_id] if move.from_envelope_id else None,
+                        to_envelope_id=envs[move.to_envelope_id] if move.to_envelope_id else None,
                         amount=move.amount,
                         note=move.note,
                     )
                     for move in file.envelope_moves
+                ]
+            )
+            self.er.add_spends(
+                [
+                    EnvelopeSpend(
+                        user_id=self.er.uid,
+                        transaction_id=by_old_id[t.id].id,
+                        envelope_id=envs[part.envelope],
+                        amount=part.amount,
+                    )
+                    for t in file.transactions
+                    for part in t.envelopes
                 ]
             )
             self._apply_party(file, contact_ids, made, ids, cats)
@@ -1065,6 +1146,9 @@ class BackupService:
             keys = {ids[a.id]: a.system_key for a in file.accounts if a.system_key and a.id in ids}
             conversion = CashFlowConversion(self.accounts, self.tr, self.rr, CategoryService(self.accounts))
             conversion.apply(conversion.plan(keys, retire_ids=outside, group_ids=groups), commit=False)
+            if file.version < 9:  # an older file's split, from its category lines as the envelopes read them then
+                db.flush()
+                self._split_from_categories({cats[k]: v for k, v in envs.items() if k in cats})
             db.commit()
         except Exception:
             db.rollback()

@@ -170,7 +170,7 @@ def _version_6(doc: dict) -> dict:
 
 def test_a_version_6_file_restores_flat(client, rich):
     doc = client.get("/api/backup").json()
-    assert doc["version"] == 8
+    assert doc["version"] == 9
     budget_types = ("assets.cash", "liabilities.cards")
     types = {a["name"]: a["type"] for a in doc["accounts"] if a.get("type") in budget_types}
     closed = {a["name"] for a in doc["accounts"] if a["closed_on"]}

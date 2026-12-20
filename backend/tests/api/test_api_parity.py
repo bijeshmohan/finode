@@ -232,26 +232,50 @@ def test_sending_accepting_and_declining_a_shared_bill(client, pair):
         assert client.get("/api/proposals").json() == []
 
 
-def test_a_categorys_page_reads_its_envelope(client, books):
-    fill(client, books["food"]["id"], "100")
-    page = client.get(f"/api/views/categories/{books['food']['id']}").json()
-    assert float(page["budget"]["assigned"]) == 100 and float(page["budget"]["available"]) == 100
+def test_the_monthly_budget_routes_are_gone(client, books):
     assert client.get("/api/budget/").status_code == 404
     for path in ("/api/budget/move", "/api/budget/copy"):
         assert client.post(path, json={}).status_code in (404, 405), path
 
 
+def test_add_edit_close_and_delete_envelopes(client, books):
+    made = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart", "details": "the weekly shop"})
+    assert made.status_code == 201, made.text
+    food = made.json()["id"]
+    assert client.get(f"/api/envelopes/{food}").json()["details"] == "the weekly shop"
+    renamed = client.patch(f"/api/envelopes/{food}", json={"name": "Groceries", "tint": "olive"})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "Groceries", renamed.text
+    assert client.post(f"/api/envelopes/{food}/close").json()["closed"] is True
+    assert client.post(f"/api/envelopes/{food}/reopen").json()["closed"] is False
+    assert client.delete(f"/api/envelopes/{food}").json()["outcome"] == "deleted"
+    assert client.get(f"/api/envelopes/{food}").status_code == 404
+
+
 def test_fill_move_and_read_envelopes(client, books):
-    food, rent = books["food"]["id"], books["rent"]["id"]
+    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
+    rent = client.post("/api/envelopes/", json={"name": "Rent", "icon": "house"}).json()["id"]
     filled = client.post("/api/envelopes/fill", json={"fills": {food: "100", rent: "50"}})
     assert filled.status_code == 201, filled.text
-    moved = client.post("/api/envelopes/moves", json={"from_category_id": food, "to_category_id": rent, "amount": "30"})
+    moved = client.post("/api/envelopes/moves", json={"from_envelope_id": food, "to_envelope_id": rent, "amount": "30"})
     assert moved.status_code == 201, moved.text
     data = client.get("/api/views/envelopes").json()
     balances = {e["name"]: e["balance"] for e in data["short"] + data["rows"]}
     assert balances["Food"] == "70.00" and balances["Rent"] == "80.00"
     register = client.get(f"/api/views/envelope/{food}").json()["lines"]
     assert [l["kind"] for l in register] == ["move_out", "fill"]
+
+
+def test_split_an_entry_across_envelopes_now_or_later(client, books):
+    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
+    fill(client, food, "100")
+    paid = entry(client, books, "40", envelopes=[{"envelope_id": food, "amount": "25"}])
+    split = client.get(f"/api/envelopes/entries/{paid['id']}").json()
+    assert (split["direction"], split["flow"], split["split"], split["left"]) == ("out", "40.00", "25.00", "15.00")
+    waiting = client.get("/api/views/to-file").json()
+    assert waiting["count"] == 1 and waiting["entries"][0]["left"] == "15.00"
+    done = client.put(f"/api/envelopes/entries/{paid['id']}", json={"parts": [{"envelope_id": food, "amount": "40"}]})
+    assert done.status_code == 200 and done.json()["left"] == "0.00", done.text
+    assert client.get("/api/views/to-file").json()["count"] == 0
 
 
 def test_net_worth(client, books):

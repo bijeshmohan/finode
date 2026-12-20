@@ -4,7 +4,7 @@ An entry wholly inside or wholly outside needs none, and the budget never counts
 
 import pytest
 
-from tests.books import category, fill, leg
+from tests.books import category, fill, leg, new_envelope, split
 from tests.svc import envelopes, month
 
 
@@ -14,8 +14,8 @@ def _account(client, name, key, **extra):
     return response.json()
 
 
-def _entry(client, *legs):
-    return client.post("/api/transactions/", json={"postings": list(legs)})
+def _entry(client, *legs, envelopes=None):
+    return client.post("/api/transactions/", json={"postings": list(legs), "envelopes": envelopes or []})
 
 
 def _budget(client):
@@ -56,16 +56,24 @@ def test_money_into_an_investment_without_a_category_waits_to_be_categorised(cli
     assert len(waiting) == 1 and waiting[0]["kind"] == "spending", waiting
     filed = client.post(f"/api/transactions/{bare.json()['id']}/categorise", json={"category_id": books["sip"]["id"]})
     assert filed.status_code == 200, filed.text
-    line = next(l for l in _budget(client)["lines"] if l["name"] == "SIP")
-    assert line["activity"] == "100.00" and _waiting(client) == []
-
-
-def test_a_sip_is_spending_in_its_category(client, books):
-    sip = {"category_id": books["sip"]["id"]}
-    _entry(client, leg(books["fund"], "debit", "100", **sip), leg(books["bank"], "credit", "100"))
+    assert _waiting(client) == []
     data = _budget(client)
-    line = next(l for l in data["lines"] if l["name"] == "SIP")
-    assert line["activity"] == "100.00" and data["cash"] == "900.00"
+    assert (data["unfiled"], data["unallocated"]) == ("100.00", "900.00"), "the category files no envelope"
+
+
+def test_a_sip_is_paid_from_an_envelope(client, books):
+    investing = new_envelope(client, "Investing")
+    sip = {"category_id": books["sip"]["id"]}
+    paid = _entry(
+        client,
+        leg(books["fund"], "debit", "100", **sip),
+        leg(books["bank"], "credit", "100"),
+        envelopes=split((investing, "100")),
+    )
+    assert paid.status_code == 201, paid.text
+    data = _budget(client)
+    line = next(l for l in data["lines"] if l["name"] == "Investing")
+    assert line["activity"] == "100.00" and data["cash"] == "900.00" and data["unfiled"] == "0.00"
 
 
 def test_money_out_of_an_investment_or_a_loan_waits_for_an_earning_category(client, books):
@@ -97,19 +105,17 @@ def test_a_salary_paid_partly_into_a_reserve_counts_only_what_reached_the_budget
 
 
 def test_a_bill_paid_partly_from_a_reserve_spends_only_what_left_the_budget(client, books):
-    health = category(client, "Health")
-    assert fill(client, health["id"], "10").status_code == 201
-    made = _entry(
-        client,
-        leg(health, "debit", "100"),
-        leg(books["bank"], "credit", "20"),
-        leg(books["fund"], "credit", "80"),
-    )
+    health, doctor = category(client, "Health"), new_envelope(client, "Doctor")
+    assert fill(client, doctor["id"], "10").status_code == 201
+    legs = (leg(health, "debit", "100"), leg(books["bank"], "credit", "20"), leg(books["fund"], "credit", "80"))
+    too_much = _entry(client, *legs, envelopes=split((doctor, "100")))
+    assert too_much.status_code == 400 and "only 20 leaves" in too_much.text, too_much.text
+    made = _entry(client, *legs, envelopes=split((doctor, "20")))
     assert made.status_code == 201, made.text
     data = _budget(client)
-    line = next(l for l in data["lines"] if l["name"] == "Health")
+    line = next(l for l in data["lines"] if l["name"] == "Doctor")
     assert line["activity"] == "20.00" and data["cash"] == "980.00", data
-    assert line["available"] == "-10.00", "Health had 10 in it and spent 20: it is 10 short"
+    assert line["available"] == "-10.00", "Doctor had 10 in it and spent 20: it is 10 short"
     assert data["unallocated"] == "990.00", "the short 10 waits to be covered; the 10 that was in it is spent"
     report = client.get("/api/transactions/" + made.json()["id"]).json()
     assert sum(float(p["amount"]) for p in report["postings"] if p["category_id"] == health["id"]) == 100, (
@@ -117,18 +123,20 @@ def test_a_bill_paid_partly_from_a_reserve_spends_only_what_left_the_budget(clie
     )
 
 
-def test_a_bill_split_across_categories_and_a_reserve_shares_the_budget_part(client, books):
+def test_a_bill_split_across_categories_and_a_reserve_splits_only_the_budget_part(client, books):
     health, food = category(client, "Health"), category(client, "Food")
+    doctor, shop = new_envelope(client, "Doctor"), new_envelope(client, "Shop")
     made = _entry(
         client,
         leg(health, "debit", "60"),
         leg(food, "debit", "40"),
         leg(books["bank"], "credit", "25"),
         leg(books["fund"], "credit", "75"),
+        envelopes=split((doctor, "15"), (shop, "10")),
     )
     assert made.status_code == 201, made.text
     lines = {l["name"]: l["activity"] for l in _budget(client)["lines"]}
-    assert lines["Health"] == "15.00" and lines["Food"] == "10.00", lines
+    assert lines == {"Doctor": "15.00", "Shop": "10.00"}, lines
 
 
 def test_an_earning_category_cannot_go_on_money_into_an_investment(client, books):

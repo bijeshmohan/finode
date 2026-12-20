@@ -212,9 +212,9 @@ class SoonRead(BaseModel):
 
 
 class ShareRead(BaseModel):
-    """A part of Where it went: a category, or the rest together as Other (no id)."""
+    """A part of Where it went: an envelope, or the rest together as Other (no id)."""
 
-    category_id: UUID | None
+    envelope_id: UUID | None
     name: str
     icon: str
     tint: str | None
@@ -224,9 +224,9 @@ class ShareRead(BaseModel):
 
 
 class WatchRead(BaseModel):
-    """A category worth a look: overspent (`left` below zero) or nearly out; `spent` of `of`."""
+    """An envelope worth a look: short (`left` below zero) or nearly out; `spent` of `of`."""
 
-    category_id: UUID
+    envelope_id: UUID
     name: str
     icon: str
     tint: str | None
@@ -236,9 +236,9 @@ class WatchRead(BaseModel):
 
 
 class InsightRead(BaseModel):
-    """A category that spent `difference` less (`less`) or more than by the same day of `last_month_name`."""
+    """An envelope that spent `difference` less (`less`) or more than by the same day of `last_month_name`."""
 
-    category_id: UUID
+    envelope_id: UUID
     name: str
     icon: str
     tint: str | None
@@ -848,7 +848,7 @@ class EnvelopeRowRead(BaseModel):
     """One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second
     line, and how far its bar runs (what is left of the last fill)."""
 
-    category_id: UUID
+    envelope_id: UUID
     name: str
     icon: str
     tint: str | None = None
@@ -875,6 +875,25 @@ class EnvelopesView(BaseModel):
     short: list[EnvelopeRowRead]
     rows: list[EnvelopeRowRead]
     to_categorise: WaitingSummaryRead
+    # Entries whose money left the budget and is not all in envelopes yet, and how much waits (services/envelope.py).
+    to_file: int = 0
+    to_file_total: Decimal = Decimal(0)
+
+
+class ToFileEntryRead(BaseModel):
+    """An entry whose money left the budget and is not all in envelopes: its row and what waits."""
+
+    row: RowRead
+    left: Decimal
+
+
+class ToFileView(BaseModel):
+    """The entries that wait to be split across envelopes, newest first, and every open envelope."""
+
+    count: int
+    total: Decimal
+    entries: list[ToFileEntryRead]
+    envelopes: list[EnvelopeRowRead]
 
 
 class EnvelopeView(BaseModel):

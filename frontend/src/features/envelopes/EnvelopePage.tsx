@@ -51,8 +51,8 @@ function Body({ view }: { view: EnvelopeView }) {
   const me = view.envelope;
   const pots: Pot[] = [
     { id: null, name: "Unallocated", balance: "" },
-    { id: me.category_id, name: me.name, balance: me.balance },
-    ...view.others.map((o) => ({ id: o.category_id, name: o.name, balance: o.balance })),
+    { id: me.envelope_id, name: me.name, balance: me.balance },
+    ...view.others.map((o) => ({ id: o.envelope_id, name: o.name, balance: o.balance })),
   ];
   const days: { day: string; lines: EnvelopeLine[] }[] = [];
   for (const line of view.lines) {
@@ -146,34 +146,30 @@ function Body({ view }: { view: EnvelopeView }) {
         }}
         title={moving === "fill" ? `Fill ${me.name}` : `Move from ${me.name}`}
         pots={pots}
-        from={moving === "fill" ? null : me.category_id}
-        to={moving === "fill" ? me.category_id : (view.others[0]?.category_id ?? null)}
+        from={moving === "fill" ? null : me.envelope_id}
+        to={moving === "fill" ? me.envelope_id : (view.others[0]?.envelope_id ?? null)}
       />
     </>
   );
 }
 
-/** The envelope's menu: edit it (name, icon, colour, note; deleting is on that form) and its entries month by month. */
-function EnvelopeMenu({ categoryId }: { categoryId: string }) {
+/** The envelope's menu: edit it (name, icon, colour, note; deleting is on that form). */
+function EnvelopeMenu({ envelopeId }: { envelopeId: string }) {
   const [open, setOpen] = useState(false);
-  const back = encodeURIComponent(`/envelopes/${categoryId}`);
+  const back = encodeURIComponent(`/envelopes/${envelopeId}`);
   return (
     <Menu open={open} onToggle={setOpen}>
-      <Link to={`/categories/${categoryId}/edit?back=${back}`}>
+      <Link to={`/envelopes/${envelopeId}/edit?back=${back}`}>
         <Icon name="edit" />
         Edit envelope
-      </Link>
-      <Link to={`/categories/${categoryId}?back=${back}`}>
-        <Icon name="calendar" />
-        Spending by month
       </Link>
     </Menu>
   );
 }
 
 export function EnvelopePage() {
-  const { categoryId = "" } = useParams();
-  const query = useEnvelope(categoryId);
+  const { envelopeId = "" } = useParams();
+  const query = useEnvelope(envelopeId);
   return (
     <>
       <InBar>
@@ -184,7 +180,7 @@ export function EnvelopePage() {
       </InBar>
       {query.data && (
         <InBarActions>
-          <EnvelopeMenu categoryId={categoryId} />
+          <EnvelopeMenu envelopeId={envelopeId} />
         </InBarActions>
       )}
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}

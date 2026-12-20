@@ -8,7 +8,7 @@ import pytest
 
 from finode.clock import local_today
 from finode.services.row_icon import row_icon, row_tint
-from tests.books import leg
+from tests.books import leg, new_envelope
 from tests.svc import uncategorised
 
 
@@ -169,7 +169,8 @@ def test_coming_up_rows_carry_icons(client, books, monkeypatch):
     assert [r["icon"] for d in days for r in d["rows"] if r["title"] == "Feast"] == ["utensils"]
 
 
-def test_budget_and_categories_rows_carry_icons(client, books):
+def test_envelope_and_categories_rows_carry_icons(client, books):
+    new_envelope(client, "Food", "utensils")
     view = client.get("/api/views/envelopes").json()
     lines = view["short"] + view["rows"]
     assert {r["name"]: r["icon"] for r in lines}["Food"] == "utensils"
@@ -245,8 +246,10 @@ def test_every_row_led_by_a_category_carries_its_colour(client, books, monkeypat
     view = client.get("/api/views/transactions").json()
     assert tints(view["rows"])["Swiggy"] == "violet" and tints(view["rows"])["Card bill"] is None
     assert tints(client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["entries"])["Swiggy"] == "violet"
+    shop = new_envelope(client, "Shop")
+    assert client.patch(f"/api/envelopes/{shop['id']}", json={"tint": "violet"}).status_code == 200
     envelopes = client.get("/api/views/envelopes").json()
-    assert tints(envelopes["short"] + envelopes["rows"])["Food"] == "violet"
+    assert tints(envelopes["short"] + envelopes["rows"])["Shop"] == "violet"
     assert tints(client.get("/api/views/categories").json()["rows"])["Food"] == "violet"
     assert client.get(f"/api/views/categories/{food}").json()["tint"] == "violet"
     options = [o for g in client.get("/api/views/entry-form").json()["groups"] for o in g["options"]]

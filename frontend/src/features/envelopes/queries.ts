@@ -1,5 +1,5 @@
 // The Envelopes area's server data: the Envelopes page, one envelope's page, and the changes (fill, move, fill several,
-// delete a fill or move). Every change refreshes all views.
+// adding, changing and deleting an envelope). Every change refreshes all views.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { data } from "../../api/client";
@@ -12,6 +12,9 @@ export type EnvelopeView = components["schemas"]["EnvelopeView"];
 export type EnvelopeRow = components["schemas"]["EnvelopeRowRead"];
 export type EnvelopeLine = components["schemas"]["EnvelopeLine"];
 export type MoveBody = components["schemas"]["EnvelopeMoveCreate"];
+export type EnvelopeInfo = components["schemas"]["EnvelopeInfo"];
+export type EnvelopeCreate = components["schemas"]["EnvelopeCreate"];
+export type EnvelopeUpdate = components["schemas"]["EnvelopeUpdate"];
 
 export function useEnvelopes() {
   const api = useApi();
@@ -21,12 +24,44 @@ export function useEnvelopes() {
   });
 }
 
-export function useEnvelope(categoryId: string) {
+export function useEnvelope(envelopeId: string) {
   const api = useApi();
   return useQuery({
-    queryKey: [...VIEWS, "envelope", categoryId],
+    queryKey: [...VIEWS, "envelope", envelopeId],
     queryFn: () =>
-      data(api.GET("/api/views/envelope/{category_id}", { params: { path: { category_id: categoryId } } })),
+      data(api.GET("/api/views/envelope/{envelope_id}", { params: { path: { envelope_id: envelopeId } } })),
+  });
+}
+
+/** An envelope's own fields, for its form. */
+export function useEnvelopeInfo(envelopeId: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "envelope-info", envelopeId],
+    queryFn: () =>
+      data(api.GET("/api/envelopes/{envelope_id}", { params: { path: { envelope_id: envelopeId ?? "" } } })),
+    enabled: envelopeId !== undefined,
+  });
+}
+
+/** Add an envelope, change one, or delete it (one with history is closed instead). */
+export function useEnvelopeChange() {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (
+      change:
+        | { action: "add"; body: EnvelopeCreate }
+        | { action: "update"; id: string; body: EnvelopeUpdate }
+        | { action: "delete"; id: string },
+    ): Promise<unknown> => {
+      if (change.action === "add") return data(api.POST("/api/envelopes/", { body: change.body }));
+      const path = { params: { path: { envelope_id: change.id } } };
+      if (change.action === "update")
+        return data(api.PATCH("/api/envelopes/{envelope_id}", { ...path, body: change.body }));
+      return data(api.DELETE("/api/envelopes/{envelope_id}", path));
+    },
+    onSuccess: refresh,
   });
 }
 

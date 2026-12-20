@@ -8,7 +8,7 @@ import pytest
 from finode.auth.identity import CurrentUser, require_authenticated_user
 from finode.main import app
 from finode.schemas.backup import BackupFile
-from tests.books import fill, into, leg, post_account
+from tests.books import fill, into, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
 from tests.people.sharing import sharing
 from tests.svc import balanced
@@ -52,6 +52,10 @@ def rich(client, root_accounts):
     assert client.patch(f"/api/categories/{emi['id']}", json={"tint": "rose"}).status_code == 200
     salary = acct(client, "Salary", root_accounts["Income"])
     assert client.post(f"/api/accounts/{old['id']}/close").status_code == 200
+    shop, home = new_envelope(client, "Shop", "shopping-cart"), new_envelope(client, "Home", "house")
+    assert client.patch(f"/api/envelopes/{home['id']}", json={"tint": "rose", "details": "the flat"}).status_code == 200
+    spare = new_envelope(client, "Spare")
+    assert client.post(f"/api/envelopes/{spare['id']}/close").status_code == 200
 
     dmart = tx(
         client,
@@ -59,6 +63,7 @@ def rich(client, root_accounts):
         date="2026-09-03",
         payee="DMart",
         tags=["weekly-shop", "food"],
+        envelopes=split((shop, "250")),
     )
     tx(
         client,
@@ -69,6 +74,7 @@ def rich(client, root_accounts):
         source="gmail",
         external_id="msg-9",
         source_url="https://mail.example.com/9",
+        envelopes=split((shop, "40")),  # a refund, given back to the envelope
     )
     tx(client, [line(bank, "debit", "90000"), line(salary, "credit", "90000")], date="2026-09-01", payee="Employer")
     tx(
@@ -76,6 +82,7 @@ def rich(client, root_accounts):
         [line(loan, "debit", "15000", category_id=emi["id"]), line(bank, "credit", "15000")],
         date="2026-09-05",
         payee="EMI",
+        envelopes=split((home, "15000")),
     )
     tx(client, [line(fund, "debit", "500"), line(loan, "credit", "500")], date="2026-09-05", payee="Top-up")
     tx(
@@ -83,6 +90,7 @@ def rich(client, root_accounts):
         [line(groceries, "debit", "100"), line(food, "debit", "50"), line(bank, "credit", "150")],
         date="2026-09-06",
         comment="split",
+        envelopes=split((shop, "100")),  # the other 50 waits to be filed
     )
 
     client.post(
@@ -171,22 +179,24 @@ def rich(client, root_accounts):
         },
     )
     assert shared_income.status_code == 201, shared_income.text
-    fill(client, groceries["id"], "3000", "2026-09-01")
-    fill(client, emi["id"], "15000", "2026-09-01")
-    client.post(
+    assert fill(client, shop["id"], "3000", "2026-09-01").status_code == 201
+    assert fill(client, home["id"], "15000", "2026-09-01").status_code == 201
+    moved = client.post(
         "/api/envelopes/moves",
         json={
             "date": "2026-09-02",
-            "from_category_id": emi["id"],
-            "to_category_id": groceries["id"],
+            "from_envelope_id": home["id"],
+            "to_envelope_id": shop["id"],
             "amount": "500",
             "allow_short": True,
         },
     )
-    client.post(
+    assert moved.status_code == 201, moved.text
+    paid_in = client.post(
         "/api/envelopes/moves",
-        json={"date": "2026-09-03", "to_category_id": groceries["id"], "amount": "250", "note": "payday"},
+        json={"date": "2026-09-03", "to_envelope_id": shop["id"], "amount": "250", "note": "payday"},
     )
+    assert paid_in.status_code == 201, paid_in.text
     return {"bank": bank, "groceries": groceries}
 
 
@@ -217,6 +227,7 @@ def canonical(doc: dict) -> dict:
             + (f"{group['name']}:" if group else "")
             + c["name"]
         )
+    envelopes = {e["id"]: e["name"] for e in doc["envelopes"]}
     rules = {r["id"]: (r["payee"], r["frequency"]) for r in doc["recurring"]}
     entries = {t["id"]: (t["date"], t["payee"], t["comment"]) for t in doc["transactions"]}
     return {
@@ -247,6 +258,7 @@ def canonical(doc: dict) -> dict:
                 (t["source"], t["external_id"], t["source_url"]),
                 tuple(t["tags"]),
                 sorted((paths[p["account"]], p["side"], p["amount"], paths.get(p["category"])) for p in t["postings"]),
+                sorted((envelopes[e["envelope"]], e["amount"]) for e in t["envelopes"]),
             )
             for t in doc["transactions"]
         ],
@@ -268,8 +280,17 @@ def canonical(doc: dict) -> dict:
             for r in doc["recurring"]
         ),
         "allocations": sorted((a["month"], paths[a["category_id"]], a["amount"]) for a in doc["allocations"]),
+        "envelopes": sorted(
+            (e["name"], e["details"], e["icon"], e["tint"], e["closed_on"] is not None) for e in doc["envelopes"]
+        ),
         "envelope_moves": sorted(
-            (m["date"], paths.get(m["from_category_id"]), paths.get(m["to_category_id"]), m["amount"], m["note"])
+            (
+                m["date"],
+                envelopes.get(m["from_envelope_id"]),
+                envelopes.get(m["to_envelope_id"]),
+                m["amount"],
+                m["note"],
+            )
             for m in doc["envelope_moves"]
         ),
         "obligations": sorted(
@@ -310,7 +331,7 @@ def test_the_backup_has_everything(client, rich):
         and 'attachment; filename="finode-backup-' in response.headers["content-disposition"]
     )
     doc = response.json()
-    assert doc["format"] == "finode-backup" and doc["version"] == 8
+    assert doc["format"] == "finode-backup" and doc["version"] == 9
     assert doc["profile"]["first_name"] == "Ada" and doc["profile"]["default_currency"] == "INR"
     names = {a["name"] for a in doc["accounts"]}
     assert {
@@ -328,6 +349,8 @@ def test_the_backup_has_everything(client, rich):
     assert len(doc["recurring"]) == 2 and any(r["postings"] for r in doc["recurring"])
     assert any(t["recurring_id"] for t in doc["transactions"]), "recorded occurrences keep their rule"
     assert doc["allocations"] == [] and len(doc["envelope_moves"]) == 4, "the plan is fills now (2026-12-19)"
+    assert {e["name"] for e in doc["envelopes"]} == {"Shop", "Home", "Spare"}, "envelopes stand apart (2026-12-19)"
+    assert sum(len(t["envelopes"]) for t in doc["transactions"]) == 4
     assert set(doc) == {
         "format",
         "version",
@@ -343,6 +366,7 @@ def test_the_backup_has_everything(client, rich):
         "transactions",
         "recurring",
         "allocations",
+        "envelopes",
         "envelope_moves",
     }, "no tokens or connected apps"
     assert not any("commodity" in a for a in doc["accounts"]) and not any(
@@ -764,7 +788,7 @@ def _restore_as_other(client, doc):
 
 def test_the_backup_keeps_category_icons(client, rich):
     doc = client.get("/api/backup").json()
-    assert doc["version"] == 8
+    assert doc["version"] == 9
     assert {c["name"]: c["icon"] for c in doc["categories"]}["Groceries"] == "shopping-cart"
 
 

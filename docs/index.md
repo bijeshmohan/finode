@@ -41,6 +41,7 @@ Read in this order:
 - [Conventions and how-tos](developer/conventions.md): the rules, adding a page, a tool, a migration, a setting
 - [Why it is built this way](developer/decisions.md): the decisions that look odd until you know the reason
 - [The budget boundary](developer/budget-boundary.md): the agreed next model for accounts, the budget and contacts (planned)
+- [Categories as accounts, envelopes apart](developer/categories-and-envelopes.md): categories become leaf accounts under Expenses and Income, envelopes are split by amount on each entry that leaves the budget (planned, 2026-12-19)
 
 ## About these docs
 
