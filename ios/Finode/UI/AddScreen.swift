@@ -330,7 +330,6 @@ private struct EntryEditor: View {
 
     private var personMove: Bool { rule == nil && withPerson(kind, from: from, to: to, groups) }
     private var outsidePeople: Bool { personMove && outside }
-    private var crossing: String? { crossingCategoryGroup(kind, from: from, to: to, groups, outsidePeople: outsidePeople) }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
     private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
     /// The Add page asks for no category (2026-12-15, the owner's choice): a new entry is filed later from Envelopes.
@@ -535,7 +534,7 @@ private struct EntryEditor: View {
         case .expense:
             accountTile(fromTitle, .from, from, paint)
             if shown != "one" {
-                more(shown == "lines" ? "Split across envelopes" : "Shared with people", paint)
+                more(shown == "lines" ? "Split across categories" : "Shared with people", paint)
             } else if !bareTo && asksCategory {
                 categoryTile(to, paint) { picking = .to }
             }
@@ -565,10 +564,6 @@ private struct EntryEditor: View {
                 .glassEffect(.regular.tint(paint.field), in: .circle)
                 .padding(.trailing, 44)
                 .accessibilityLabel("Swap")
-            }
-            if let crossing, asksCategory || outsidePeople {
-                tile(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)", category, paint,
-                     category: true) { picking = .category }
             }
         }
     }
@@ -740,8 +735,8 @@ private struct EntryEditor: View {
 
     /// The category: optional, so while it is left out the tile is dashed and says "Later is fine".
     @ViewBuilder private func categoryTile(_ id: String?, _ paint: KindPaint, action: @escaping () -> Void) -> some View {
-        // Spending goes in an envelope (envelopes are the spending categories, 2026-12-17); income keeps a category.
-        let word = kind == .income ? "Category" : "Envelope"
+        // An Expense or Income category (envelopes are apart from categories, 2026-12-19).
+        let word = "Category"
         if id == nil {
             Button(action: action) {
                 HStack(spacing: 12) {
@@ -1057,10 +1052,6 @@ private struct EntryEditor: View {
                          : "Counts in the budget, like any of your accounts.")
                         .font(.footnote).foregroundStyle(muted)
                 }
-                if let crossing {
-                    choice(crossing == spendingGroup ? "Spent on (leaves the budget)" : "Earned as (comes into the budget)",
-                           category, .category)
-                }
                 DatePicker(rule == nil ? "Date" : "Starts", selection: $date, displayedComponents: .date)
                 if rule == nil && shown != "people" && postingAccount != nil {
                     if let posts = postsOn {
@@ -1183,7 +1174,7 @@ private struct EntryEditor: View {
         switch which {
         case .from: return offered(fromSide(kind), groups)
         case .to: return offered(toSide(kind), groups)
-        case .category: return groups.filter { $0.title == crossing }
+        case .category: return []
         }
     }
 
@@ -1194,7 +1185,7 @@ private struct EntryEditor: View {
         switch which {
         case .from: titles = fromSide(kind).groups
         case .to: titles = toSide(kind).groups
-        case .category: titles = crossing.map { [$0] } ?? []
+        case .category: titles = []
         }
         var out: [String] = []
         if titles.contains(where: { budgetGroups.contains($0) || outsideGroups.contains($0) }) { out.append("account") }
@@ -1250,7 +1241,7 @@ private struct EntryEditor: View {
             Section {
                 ForEach($lines) { $line in
                     HStack {
-                        PickRow(title: kind == .income ? "Category" : "Envelope", groups: offered(toSide(kind), groups), books: books, selection: $line.category)
+                        PickRow(title: "Category", groups: offered(toSide(kind), groups), books: books, selection: $line.category)
                             .buttonStyle(.borderless)
                         TextField("Amount", text: $line.amount)
                             .keyboardType(.decimalPad)
@@ -1460,8 +1451,7 @@ private struct EntryEditor: View {
             // On the Add page the category side is not drawn, so nothing it may still hold is sent.
             let f = kind == .income && !asksCategory ? nil : from
             let t = kind == .expense && !asksCategory ? nil : to
-            ready = draft(kind, amount: amount, from: f, to: t, category: asksCategory || outsidePeople ? category : nil, groups,
-                          outsidePeople: outsidePeople, askCrossing: asksCategory)
+            ready = draft(kind, amount: amount, from: f, to: t, groups)
         }
         switch ready {
         case .missing(let what):
@@ -1541,8 +1531,7 @@ struct PickerSheet: View {
                     Text("Nothing to choose yet: add one in finode first.").foregroundStyle(Tokens.muted)
                 }
                 ForEach(groups, id: \.title) { group in
-                    // The server's group stays "Expenses"; people see their envelopes.
-                    Section(group.title == "Expenses" ? "Envelopes" : group.title) {
+                    Section(group.title == "Expenses" ? "Expense categories" : group.title == "Income" ? "Income categories" : group.title) {
                         ForEach(group.options) { option in
                             Button { tap(option.id) } label: {
                                 HStack(spacing: 12) {
@@ -1569,7 +1558,7 @@ struct PickerSheet: View {
                 if !makes.isEmpty && ticked == nil {
                     HStack {
                         ForEach(makes, id: \.self) { what in
-                            Button(what == "account" ? "New account" : what == "expense" ? "New envelope" : "New category", systemImage: "plus") { onNew(what) }
+                            Button(what == "account" ? "New account" : what == "expense" ? "New expense category" : "New income category", systemImage: "plus") { onNew(what) }
                                 .buttonStyle(.glass)
                         }
                     }

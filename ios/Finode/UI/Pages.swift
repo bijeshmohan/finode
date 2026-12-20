@@ -201,30 +201,35 @@ private struct KeyLine: View {
 
 // MARK: - Categories
 
-/// Categories: what money comes in as. Spending goes in envelopes, added and edited from the Envelopes tab.
+/// Categories: two lists, Income and Expense (the owner's choice, 2026-12-20), what money came in as and went out
+/// on. Envelopes are apart from categories and live on the Envelopes tab.
 struct CategoriesScreen: View {
     let api: Api
     let books: Books
     let changes: Int
     let changed: () -> Void
-    private let tab = "income"
-    @State private var adding = false
-    @State private var chosen: CategoryRowRead?
+    @State private var adding: String?
+    @State private var chosen: Chosen?
+
+    private struct Chosen: Identifiable {
+        let row: CategoryRowRead
+        let tab: String
+        var id: String { row.id }
+    }
+
+    private struct Both { let income: CategoriesView; let expense: CategoriesView }
 
     var body: some View {
-        Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
+        Loaded(key: "categories-\(changes)", load: {
+            let income = try await api.categories(tab: "income")
+            return Both(income: income, expense: try await api.categories(tab: "expense"))
+        }) { (v: Both) in
             List {
-                Text("What money comes in as. Spending goes in your envelopes.")
+                Text("What money came in as and went out on. Which part of your budget paid is in your envelopes.")
                     .font(.subheadline).foregroundStyle(Tokens.muted)
                     .pageBlock()
-                if v.rows.isEmpty { Text("No income categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                    Button { chosen = c } label: {
-                        ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
-                    }
-                    .buttonStyle(.plain)
-                    .listCardRow(i, of: v.rows.count)
-                }
+                kindList(v.income, tab: "income", title: "Income")
+                kindList(v.expense, tab: "expense", title: "Expense")
             }
             .pageList()
         }
@@ -232,12 +237,39 @@ struct CategoriesScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")
+                Menu {
+                    Button("Income category") { adding = "income" }
+                    Button("Expense category") { adding = "expense" }
+                } label: { Image(systemName: "plus") }
+                .accessibilityLabel("New category")
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
-        .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: tab, done: changed) }
-        .sheet(item: $chosen) { c in CategorySheet(api: api, books: books, category: c, tab: tab, done: changed) }
+        .sheet(item: Binding(get: { adding.map { Tab(id: $0) } }, set: { adding = $0?.id })) { t in
+            NewCategorySheet(api: api, tab: t.id, done: changed)
+        }
+        .sheet(item: $chosen) { c in CategorySheet(api: api, books: books, category: c.row, tab: c.tab, done: changed) }
+    }
+
+    private struct Tab: Identifiable { let id: String }
+
+    @ViewBuilder private func kindList(_ v: CategoriesView, tab: String, title: String) -> some View {
+        Section {
+            if v.rows.isEmpty {
+                Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock()
+            }
+            ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                Button { chosen = Chosen(row: c, tab: tab) } label: {
+                    ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+                }
+                .buttonStyle(.plain)
+                .listCardRow(i, of: v.rows.count)
+            }
+            Button { adding = tab } label: {
+                Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
+            }
+            .pageBlock()
+        } header: { SectionHeading(text: title) }
     }
 }
 
@@ -289,7 +321,7 @@ private struct CategorySheet: View {
                         if !category.icon.isEmpty { IconTile(name: category.icon, tint: category.tint) }
                         VStack(alignment: .leading) {
                             Text(category.name).font(.headline)
-                            Text(tab == "income" ? "Income" : "Envelope").font(.subheadline).foregroundStyle(Tokens.muted)
+                            Text(tab == "income" ? "Income category" : "Expense category").font(.subheadline).foregroundStyle(Tokens.muted)
                         }
                     }
                     if let details = category.details { Text(details) }

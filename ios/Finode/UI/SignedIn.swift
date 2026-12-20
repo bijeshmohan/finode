@@ -64,7 +64,7 @@ enum AppTab: Hashable { case home, budgets, accounts, categories, add }
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case transactions, settings, people, todo, recurring, tags
+    case transactions, settings, people, todo, recurring, tags, toSort
     case tag(String)
     case entry(String), account(String), category(String), person(String), envelope(String)
 }
@@ -231,6 +231,7 @@ private struct Stack<Root: View>: View {
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .recurring: RecurringScreen(api: api, books: books, changes: changes, changed: changed)
                     case .tags: TagsScreen(api: api, books: books, changes: changes, changed: changed)
+                    case .toSort: ToSortScreen(api: api, books: books, changes: changes)
                     case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name)
                     case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes, changed: changed)

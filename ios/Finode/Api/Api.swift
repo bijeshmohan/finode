@@ -235,7 +235,7 @@ actor Api {
 
     /// The Envelopes page and one envelope's page (classic envelopes, 2026-12-17).
     func envelopes() async throws -> EnvelopesView { try await call(url("/api/views/envelopes")) }
-    func envelope(_ categoryId: String) async throws -> EnvelopeView { try await call(url("/api/views/envelope/\(categoryId)")) }
+    func envelope(_ envelopeId: String) async throws -> EnvelopeView { try await call(url("/api/views/envelope/\(envelopeId)")) }
     /// Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
     /// unless `allowShort`.
     func moveEnvelopeMoney(_ body: EnvelopeMoveBody) async throws { try await write("/api/envelopes/moves", body) }
@@ -245,13 +245,28 @@ actor Api {
         let _: [Empty] = try await call(url("/api/envelopes/fill"), method: "POST", body: try Api.encoder.encode(EnvelopeFillBody(fills: fills)))
     }
 
-    /// The entries saved without a category, for the Categorise sheet (2026-12-13).
-    func toCategorise() async throws -> ToCategoriseView { try await call(url("/api/views/to-categorise")) }
-    /// Files an entry's waiting lines under a category; the answer is what still waits.
-    func categorise(_ transactionId: String, categoryId: String) async throws -> WaitingSummary {
-        try await call(url("/api/transactions/\(transactionId)/categorise"), method: "POST",
-                       body: try Api.encoder.encode(CategoriseBody(categoryId: categoryId)))
+    /// To sort (2026-12-20): entries not all in envelopes, or with a part on no category.
+    func toSort() async throws -> ToSortView { try await call(url("/api/views/to-sort")) }
+    /// An entry's whole category split; what the parts leave waits on its root.
+    func setEntryCategories(_ transactionId: String, _ parts: [SplitPart]) async throws {
+        let _: Empty = try await call(url("/api/transactions/\(transactionId)/categories"), method: "PUT",
+                                      body: try Api.encoder.encode(CategorySplitBody(parts: parts.map { CategoryPartBody(categoryId: $0.id, amount: $0.amount) })))
     }
+    /// An entry's whole envelope split; what the parts leave is in no envelope.
+    func setEntryEnvelopes(_ transactionId: String, _ parts: [SplitPart]) async throws {
+        let _: Empty = try await call(url("/api/envelopes/entries/\(transactionId)"), method: "PUT",
+                                      body: try Api.encoder.encode(EnvelopeSplitBody(parts: parts.map { EnvelopePartBody(envelopeId: $0.id, amount: $0.amount) })))
+    }
+    /// The open categories of a kind (`expense` or `income`), for a split's choices.
+    func categoryChoices(_ kind: String) async throws -> [CategoryRead] {
+        let all: [CategoryRead] = try await call(url("/api/categories/", ["kind": kind]))
+        return all.filter { $0.systemKey == nil && $0.closedOn == nil }
+    }
+    /// An envelope's own fields, and adding, changing or removing one (envelopes are apart from categories).
+    func envelopeInfo(_ id: String) async throws -> EnvelopeInfo { try await call(url("/api/envelopes/\(id)")) }
+    func newEnvelope(_ body: NewEnvelope) async throws { try await write("/api/envelopes/", body) }
+    func updateEnvelope(_ id: String, _ change: CategoryUpdate) async throws { try await write("/api/envelopes/\(id)", change, method: "PATCH") }
+    func deleteEnvelope(_ id: String) async throws -> EnvelopeDeleted { try await call(url("/api/envelopes/\(id)"), method: "DELETE") }
     func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
     func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }

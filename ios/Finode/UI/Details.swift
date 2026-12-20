@@ -35,6 +35,7 @@ struct EntryScreen: View {
     // A new entry started from this one: "repeat" (the same again) or "related" (a refund of a purchase).
     @State private var starting: Starting?
     @State private var problem: String?
+    @State private var splitting: SplitWhat?
 
     private struct Starting: Identifiable { let id: String }
 
@@ -67,6 +68,7 @@ struct EntryScreen: View {
                         ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
                     }
                 } header: { SectionHeading(text: d.toLabel) }
+                EntryParts(details: d, books: books) { splitting = $0 }
                 if let names = d.withNames, !names.isEmpty {
                     Text("With " + names.joined(separator: ", ")).foregroundStyle(Tokens.muted).pageBlock()
                 }
@@ -108,6 +110,9 @@ struct EntryScreen: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("\(d.row.title), \(signedMoney(d.row.amount, books.grouping, books.currency, sign(ofKind: d.row.kind))) on \(shortDate(d.row.date, today: books.today)), is deleted for good. This can't be undone.")
+            }
+            .sheet(item: $splitting) { what in
+                SplitSheet(api: api, books: books, what: what, details: d, done: changed)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -184,7 +189,7 @@ struct CategoryScreen: View {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
                             .font(.subheadline).foregroundStyle(Tokens.muted)
                         if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                        Button(v.kind == "income" ? "Restore category" : "Restore envelope") {
+                        Button("Restore category") {
                             Task {
                                 do {
                                     try await api.reopenCategory(v.id)
@@ -198,8 +203,8 @@ struct CategoryScreen: View {
                     }
                     .pageBlock()
                 }
-                // A spending category can look ahead, as its envelope does; an earning one never.
-                MonthButton(month: v.month, thisMonth: thisMonth, max: v.kind == "income" ? thisMonth : nil) { month = $0 }
+                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
+                MonthButton(month: v.month, thisMonth: thisMonth, max: thisMonth) { month = $0 }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .pageBlock()
                 HeroCard {
@@ -217,13 +222,6 @@ struct CategoryScreen: View {
                     }
                 }
                 .pageBlock()
-                // Money is put in or moved on the envelope's own page (Assign and Move went, 2026-12-19).
-                if v.budget != nil {
-                    NavigationLink(value: Page.envelope(v.id)) { Text("Fill or move money").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
-                        .pageBlock()
-                }
                 SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
@@ -238,7 +236,7 @@ struct CategoryScreen: View {
             }
             .pageList()
             .navigationTitle(v.name)
-            .navigationSubtitle((v.kind == "income" ? "Income" : "Envelope") + (v.closedOn != nil ? " · closed" : ""))
+            .navigationSubtitle((v.kind == "income" ? "Income category" : "Expense category") + (v.closedOn != nil ? " · closed" : ""))
         }
         .navigationBarTitleDisplayMode(.large)
     }
