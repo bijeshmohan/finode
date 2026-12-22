@@ -11,7 +11,7 @@ from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from uuid import UUID
 
-from ..models.contact import Contact, PartyObligation
+from ..models.contact import Contact, Obligation
 from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..schemas.transaction import PostingCreate, TransactionCreate
@@ -22,7 +22,7 @@ from .transaction import TransactionService
 ZERO = Decimal(0)
 
 
-def _take(rows: list[tuple[PartyObligation, Decimal]], amount: Decimal) -> list[tuple[PartyObligation, Decimal]]:
+def _take(rows: list[tuple[Obligation, Decimal]], amount: Decimal) -> list[tuple[Obligation, Decimal]]:
     """Oldest first: (obligation, what is cleared) until `amount` is used up."""
     out = []
     left = amount
@@ -68,8 +68,8 @@ class NettingService:
         self,
         contact: Contact,
         outside: bool,
-        receivables: list[tuple[PartyObligation, Decimal]],
-        payables: list[tuple[PartyObligation, Decimal]],
+        receivables: list[tuple[Obligation, Decimal]],
+        payables: list[tuple[Obligation, Decimal]],
     ) -> None:
         amount = min(sum((owed for _, owed in receivables), ZERO), sum((owed for _, owed in payables), ZERO))
         if amount <= 0:

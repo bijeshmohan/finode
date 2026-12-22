@@ -16,7 +16,7 @@ import builtins
 from decimal import Decimal
 from uuid import UUID
 
-from ..models.contact import PartyTransaction
+from ..models.contact import Dealing
 from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..schemas.contact import (
@@ -380,7 +380,7 @@ class TransferService:
 
     # ---- reading -----------------------------------------------------------------------------------
 
-    def _read(self, entry: TransactionRead, party: PartyTransaction, obligation_id: UUID | None) -> TransferRead:
+    def _read(self, entry: TransactionRead, party: Dealing, obligation_id: UUID | None) -> TransferRead:
         side = PostingSide.CREDIT if party.direction == "sent" else PostingSide.DEBIT
         outside = self.contacts.outside_accounts()
         mine = next((p for p in entry.postings if p.side == side), None) if party.purpose != "opening" else None
@@ -397,7 +397,7 @@ class TransferService:
             outside=any(p.account_id in outside for p in entry.postings),
         )
 
-    def _party(self, transaction_id: UUID) -> PartyTransaction:
+    def _party(self, transaction_id: UUID) -> Dealing:
         rows = [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose in TRANSFER_PURPOSES]
         if not rows:
             raise InvalidTransferPurposeError("transfer not found!")

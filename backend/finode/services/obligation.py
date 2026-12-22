@@ -5,7 +5,7 @@ import builtins
 from decimal import Decimal
 from uuid import UUID
 
-from ..models.contact import PartyObligation
+from ..models.contact import Obligation
 from ..repositories.obligation import ObligationRepository
 from ..repositories.transaction import TransactionRepository
 from ..schemas.contact import ObligationRead
@@ -14,7 +14,7 @@ from .contact_errors import ObligationNotFoundError
 ZERO = Decimal(0)
 
 
-def outstanding(obligation: PartyObligation, settled: Decimal) -> Decimal:
+def outstanding(obligation: Obligation, settled: Decimal) -> Decimal:
     return obligation.original_amount - settled
 
 
@@ -23,7 +23,7 @@ class ObligationService:
         self.tr = tr
         self.ob = ob
 
-    def _reads(self, rows: builtins.list[PartyObligation]) -> builtins.list[ObligationRead]:
+    def _reads(self, rows: builtins.list[Obligation]) -> builtins.list[ObligationRead]:
         settled = self.ob.settled([o.id for o in rows])
         entries = self.tr.read_many(list({o.source_transaction_id for o in rows}))
         reads = []
@@ -69,7 +69,7 @@ class ObligationService:
 
     def open_rows(
         self, contact_id: UUID, direction: str, lock: bool = False, outside: bool | None = False
-    ) -> builtins.list[tuple[PartyObligation, Decimal]]:
+    ) -> builtins.list[tuple[Obligation, Decimal]]:
         """The contact's obligations in one direction, inside the budget or (`outside`) outside it, that still have
         something owed (both when `outside` is None), oldest first, with what is owed. With `lock` the rows are locked first and the settled sums read
         after, so the figures are the ones the caller may rely on until it commits."""

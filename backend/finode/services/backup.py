@@ -24,9 +24,9 @@ from ..limits import LimitReached, ensure_room
 from ..models.account import Account
 from ..models.contact import (
     Contact,
-    ExpenseContribution,
-    ExpenseShare,
-    SharedExpense,
+    Payment,
+    Share,
+    Split,
 )
 from ..models.envelope import Envelope
 from ..models.transaction import PostingSide
@@ -766,7 +766,7 @@ class BackupService:
             self.obligations.add_settlement(owed[r.obligation], made[r.transaction], r.amount)
         for e in file.shared_expenses:
             expense = self.expenses.add(
-                SharedExpense(
+                Split(
                     user_id=self.expenses.uid,
                     transaction_id=made[e.transaction] if e.transaction else None,
                     description=e.description,
@@ -779,9 +779,9 @@ class BackupService:
             )
             for s in e.shares:
                 db.add(
-                    ExpenseShare(
+                    Share(
                         user_id=self.expenses.uid,
-                        shared_expense_id=expense.id,
+                        split_id=expense.id,
                         contact_id=contact_ids[s.contact] if s.contact else None,
                         is_self=s.is_self,
                         share_amount=s.share_amount,
@@ -790,9 +790,9 @@ class BackupService:
                 )
             for c in e.contributions:
                 db.add(
-                    ExpenseContribution(
+                    Payment(
                         user_id=self.expenses.uid,
-                        shared_expense_id=expense.id,
+                        split_id=expense.id,
                         contact_id=contact_ids[c.contact] if c.contact else None,
                         is_self=c.is_self,
                         account_id=ids[c.account] if c.account else None,
