@@ -23,10 +23,8 @@ from ..dependencies import (
     Contacts,
     ContactSummaries,
     Envelopes,
-    Links,
     Obligations,
     Profiles,
-    Proposals,
     Reports,
     SharedExpenses,
     SharedIncomes,
@@ -86,7 +84,6 @@ from ..schemas.views import (
     PersonView,
     PickGroupRead,
     PickOptionRead,
-    ProposalFormView,
     RegisterRowRead,
     RowRead,
     SharePreview,
@@ -853,7 +850,7 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
 
 
 @router.get("/people", response_model=PeopleView)
-def people_view(contacts: Contacts, accounts: Accounts, proposals: Proposals, show: str = "all"):
+def people_view(contacts: Contacts, accounts: Accounts, show: str = "all"):
     """The People list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above
     zero they owe you) and quiet line (`sub`), what is owed to you and by you in all, and whether anyone is archived."""
     style = grouping_for(accounts.currency().code)
@@ -868,7 +865,6 @@ def people_view(contacts: Contacts, accounts: Accounts, proposals: Proposals, sh
         difference=abs(found.owed_total - found.owe_total),
         label=found.label,
         rows=[PersonRowRead(id=r.person.id, name=r.person.name, sub=r.sub, net=r.person.net) for r in found.rows],
-        waiting=len(proposals.incoming()),
     )
 
 
@@ -878,8 +874,6 @@ def person_view(
     contacts: Contacts,
     obligations: Obligations,
     summaries: ContactSummaries,
-    links: Links,
-    proposals: Proposals,
 ):
     """A person's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are
     owed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,
@@ -889,7 +883,6 @@ def person_view(
     except LookupError:
         raise HTTPException(status_code=404, detail="person not found") from None
     p = found.person
-    link = links.status(contact_id)
     return PersonView(
         id=p.id,
         name=p.name,
@@ -931,18 +924,13 @@ def person_view(
             for a in found.activity
         ],
         more_activity=found.more_activity,
-        link=link,
-        waiting=proposals.incoming(contact_id) if link.state == "linked" else [],  # only a link brings bills
     )
 
 
 @router.get("/people/{contact_id}/entries/{transaction_id}", response_model=PersonEntryView)
-def person_entry_view(
-    contact_id: UUID, transaction_id: UUID, contacts: Contacts, summaries: ContactSummaries, proposals: Proposals
-):
+def person_entry_view(contact_id: UUID, transaction_id: UUID, contacts: Contacts, summaries: ContactSummaries):
     """One entry done with a person, as its sheet shows it: `title`, the `notes` under it, whether it can be edited
-    (an opening balance) or reversed (everything but an evened-out entry), and for a bill shared with them alone while
-    linked, whether it can be sent to them on finode (`send`). 404 for an entry that is not theirs."""
+    (an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs."""
     try:
         sheet = people_view_service.entry_sheet(contact_id, transaction_id, contacts, summaries)
     except LookupError:
@@ -955,25 +943,7 @@ def person_entry_view(
         notes=sheet.notes,
         can_edit=sheet.can_edit,
         can_reverse=sheet.can_reverse,
-        send=proposals.send_state(contact_id, transaction_id) if sheet.item.purpose == "expense" else None,
     )
-
-
-@router.get("/proposal-form", response_model=ProposalFormView)
-def proposal_form_view(proposal_id: UUID, proposals: Proposals, accounts: Accounts, categories: Categories):
-    """Where accepting a shared bill sent to you starts: the bill in your terms, your Expense categories, and your
-    Cash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you."""
-    try:
-        proposal = proposals.read(proposal_id)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from None
-    spending = [g for g in category_groups(categories.list()) if g[0] == "Expenses"]
-    paying = []
-    if proposal.paid > 0:
-        in_budget = {TYPE_NAMES[key] for key in BUDGET_KEYS}
-        tree = build_tree(accounts.list())
-        paying = [g for g in posting_groups(tree, order=accounts.type_order()) if g[0] in in_budget]
-    return ProposalFormView(proposal=proposal, categories=_pick_groups(spending), accounts=_pick_groups(paying))
 
 
 @router.get("/people/{contact_id}/forgive", response_model=ForgiveFormView)

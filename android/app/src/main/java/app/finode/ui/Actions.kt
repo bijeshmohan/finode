@@ -29,7 +29,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.finode.api.AcceptBill
 import app.finode.api.AccountFormView
 import app.finode.api.Api
 import app.finode.api.CategoryUpdate
@@ -62,8 +60,6 @@ import app.finode.api.NewAccount
 import app.finode.api.NewCategory
 import app.finode.api.PersonView
 import app.finode.api.PickGroup
-import app.finode.api.Proposal
-import app.finode.api.ProposalFormView
 import app.finode.api.Settle
 import app.finode.entry.BUDGET_GROUPS
 import app.finode.entry.optionOf
@@ -469,49 +465,6 @@ private fun NameIconFields(
 }
 
 // ---------------------------------------------------------------- People
-
-/** A bill a linked person sent: accept it into your own books with your own category (and account, if you paid some),
- * or decline it quietly. */
-@Composable
-fun AcceptBillSheet(api: Api, books: Books, proposal: Proposal, onDismiss: () -> Unit, done: Done) {
-    val t = LocalTokens.current
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var account by rememberSaveable { mutableStateOf<String?>(null) }
-    val saving = rememberSaving()
-    ActionSheet(proposal.description, onDismiss) {
-        SheetData(proposal.id, load = { api.proposalForm(proposal.id) }) { form: ProposalFormView ->
-            val p = form.proposal
-            fun money(v: String) = withCurrency(formatMoney(v, books.grouping), books.currency)
-            Text("From ${p.fromName}. Your share is ${money(p.share)}.", color = t.text, fontSize = 15.sp)
-            if (signOf(p.paid) != Sign.NONE) Text("You paid ${money(p.paid)} of it.", color = t.muted, fontSize = 14.sp)
-            PickField("Spent on", form.categories, category, books) { category = it }
-            if (form.accounts.isNotEmpty()) PickField("Paid from", form.accounts, account, books) { account = it }
-            SaveButton("Accept", saving) {
-                val c = category
-                when {
-                    c == null -> saving.problem = "Choose what it was spent on"
-                    form.accounts.isNotEmpty() && account == null -> saving.problem = "Choose where you paid from"
-                    else -> saving.run {
-                        api.acceptBill(AcceptBill(p.id, c, account))
-                        onDismiss()
-                        done("Bill accepted")
-                    }
-                }
-            }
-            TextButton(
-                enabled = !saving.busy,
-                onClick = {
-                    saving.run {
-                        api.declineBill(p.id)
-                        onDismiss()
-                        done("Declined")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Decline", color = t.danger) }
-        }
-    }
-}
 
 /** Settle up with a person: they pay you back what they owe, or you pay back what you owe; the oldest amounts clear
  * first, and never more than is owed. */

@@ -363,41 +363,6 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
     }
 
-    /** A new one-time invite for a person to link with you on finode (it replaces their open one). */
-    suspend fun makeInvite(contactId: String): InviteRead =
-        post("/api/contacts/$contactId/invite", JsonObject(emptyMap()), JsonObject.serializer(), InviteRead.serializer())
-
-    suspend fun cancelInvite(contactId: String) {
-        send(Request.Builder().url(url("/api/contacts/$contactId/invite")).delete().build())
-    }
-
-    suspend fun unlink(contactId: String, block: Boolean) {
-        post("/api/contacts/$contactId/unlink", Unlink(block), Unlink.serializer(), JsonElement.serializer())
-    }
-
-    suspend fun unblock(contactId: String) {
-        post("/api/contacts/$contactId/unblock", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
-    }
-
-    /** What an invite someone sent you shows; the token travels in the body, so it stays out of the server's logs. */
-    suspend fun openInvite(token: String): InviteView =
-        post("/api/invites/open", InviteToken(token), InviteToken.serializer(), InviteView.serializer())
-
-    suspend fun acceptInvite(answer: InviteAnswer) {
-        post("/api/invites/accept", answer, InviteAnswer.serializer(), JsonElement.serializer())
-    }
-
-    /** Says no, quietly: the sender sees their invite run out as usual. */
-    suspend fun declineInvite(token: String) {
-        val payload = json.encodeToString(InviteToken.serializer(), InviteToken(token)).toRequestBody(jsonType)
-        send(Request.Builder().url(url("/api/invites/decline")).post(payload).build())
-    }
-
-    /** Sends a bill shared with this person alone to them on finode, to accept into their own books. */
-    suspend fun sendBill(contactId: String, transactionId: String) {
-        post("/api/contacts/$contactId/proposals", ProposalSend(transactionId), ProposalSend.serializer(), JsonElement.serializer())
-    }
-
     suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
 
     suspend fun todo(): TodoView = get("/api/views/todo", TodoView.serializer())
@@ -476,18 +441,6 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     suspend fun newCategory(body: NewCategory) {
         post("/api/categories/", body, NewCategory.serializer(), JsonElement.serializer())
-    }
-
-    suspend fun proposalForm(id: String): ProposalFormView =
-        get("/api/views/proposal-form", ProposalFormView.serializer(), mapOf("proposal_id" to id))
-
-    suspend fun acceptBill(body: AcceptBill) {
-        post("/api/proposals/accept", body, AcceptBill.serializer(), JsonElement.serializer())
-    }
-
-    suspend fun declineBill(id: String) {
-        val payload = json.encodeToString(DeclineBill.serializer(), DeclineBill(id)).toRequestBody(jsonType)
-        send(Request.Builder().url(url("/api/proposals/decline")).post(payload).build())
     }
 
     /** Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them. */

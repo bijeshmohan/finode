@@ -13,7 +13,6 @@ from .contact import (
     PartyTransaction,
     SharedExpense,
 )
-from .contact_link import ContactBlock, ContactInvite, ContactLink, ContactProposal
 from .envelope import Envelope, Leg, Move
 from .oauth_grant import OAuthGrant
 from .profile import Profile
@@ -27,10 +26,6 @@ __all__ = [
     "Book",
     "CategoryKind",
     "Contact",
-    "ContactBlock",
-    "ContactInvite",
-    "ContactLink",
-    "ContactProposal",
     "ContactRequest",
     "Envelope",
     "ExpenseContribution",

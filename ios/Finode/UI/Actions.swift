@@ -1,8 +1,8 @@
 import SwiftUI
 
-// The actions a page offers, each in a sheet: assign and move budget money, a new account or category, a bill sent by
-// a linked person, settling up. Every rule stays on the server: a sheet sends what was typed and shows the server's
-// refusal in its own words.
+// The actions a page offers, each in a sheet: assign and move budget money, a new account or category,
+// settling up. Every rule stays on the server: a sheet sends what was typed and shows the server's refusal in its own
+// words.
 
 /// A sheet's form: its fields, the server's refusal, and one full-width Liquid Glass button at the end.
 struct ActionForm<Content: View>: View {
@@ -432,62 +432,6 @@ private struct NameIconForm: View {
 }
 
 // MARK: - People
-
-/// A bill a linked person sent: accept it into your own books with your own category (and account, if you paid
-/// some), or decline it quietly.
-struct AcceptBillSheet: View {
-    let api: Api
-    let books: Books
-    let proposal: Proposal
-    let done: () -> Void
-    @State private var category: String?
-    @State private var account: String?
-    @State private var declining = false
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        ActionSheet {
-            Loaded(key: proposal.id, fresh: true, load: { try await api.proposalForm(proposal.id) }) { (form: ProposalFormView) in
-                let p = form.proposal
-                ActionForm(title: p.description, button: "Accept", check: {
-                    if category == nil { return "Choose what it was spent on" }
-                    if !form.accounts.isEmpty && account == nil { return "Choose where you paid from" }
-                    return nil
-                }, save: {
-                    guard let category else { return }
-                    try await api.acceptBill(AcceptBill(proposalId: p.id, categoryId: category, accountId: account))
-                }, done: done) {
-                    Section {
-                        Text("From \(p.fromName). Your share is \(money(p.share, books)).")
-                        if sign(of: p.paid) != .none { Text("You paid \(money(p.paid, books)) of it.").foregroundStyle(Tokens.muted) }
-                    }
-                    Section {
-                        PickRow(title: "Spent on", groups: form.categories, books: books, selection: $category)
-                        if !form.accounts.isEmpty {
-                            PickRow(title: "Paid from", groups: form.accounts, books: books, selection: $account)
-                        }
-                    }
-                    Section {
-                        Button("Decline", role: .destructive) {
-                            declining = true
-                            Task {
-                                do {
-                                    try await api.declineBill(p.id)
-                                    done()
-                                    dismiss()
-                                } catch {}
-                                declining = false
-                            }
-                        }
-                        .disabled(declining)
-                    } footer: {
-                        Text("Nothing is recorded and \(p.fromName) is not told.")
-                    }
-                }
-            }
-        }
-    }
-}
 
 /// Settle up with a person: they pay you back what they owe, or you pay back what you owe; the oldest amounts clear
 /// first, and never more than is owed.

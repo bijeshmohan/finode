@@ -49,6 +49,8 @@ Every account counts, inside the budget or not, **at what was paid**: assets min
 
 ### Contacts who use finode
 
+> **Put off on 2026-12-22 (the owner's choice, for the first release):** built, then taken out. The rules below are kept for when it returns; see `reference/removed.md`.
+
 - A contact is always the owner's own private record, whether or not the person uses finode. Nobody's ledger depends on another user existing.
 - Being on finode is an **optional link** between two contacts (one in each person's books), made only by invite and accept. No automatic matching by phone or email.
 - A shared bill from a linked person arrives as a **proposal** that must be accepted. The receiver picks their own account and category. Nobody writes into another person's ledger.
@@ -81,6 +83,6 @@ One pull request each, to `develop`, in this order. Steps 1 to 5 can ship as one
 | 3 | Reserve and Loan outside the budget: their types and parents, `in_budget` by type, a category required on every crossing, creating them | done |
 | 4 | Contacts inside the budget: rename and move under Contacts, count on the day, settling as a transfer, Forgive | done |
 | 5 | Net worth: the figure, a view route, an assistant tool | done |
-| 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | 6a (links and invites) done; 6b (shared bills as proposals) done |
+| 6 | Contacts who use finode: links, invites, proposals, anti-spam, security review | 6a (links and invites) done; 6b (shared bills as proposals) done; both taken out 2026-12-22, put off |
 
 The gap between this page and `develop` as of 2 December 2026 (commit `63cd0bd`) is set out in the plan doc: <https://claude.ai/artifact/PVwytpX7nq28zCiX1ydrWW>.

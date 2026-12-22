@@ -25,7 +25,6 @@ struct PeopleScreen: View {
     let changed: () -> Void
     @State private var show = "all"
     @State private var adding = false
-    @State private var invited = false
 
     var body: some View {
         Loaded(key: "\(changes)-\(show)", load: { try await api.people(show: show) }) { (v: PeopleView) in
@@ -33,10 +32,6 @@ struct PeopleScreen: View {
                 HeroCard {
                     Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
                     HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
-                    if v.waiting > 0 {
-                        Text("\(v.waiting) \(v.waiting == 1 ? "bill" : "bills") from linked people to accept. Open the person to answer.")
-                            .font(.footnote).foregroundStyle(Tokens.muted)
-                    }
                 }
                 .pageBlock()
                 let shows = v.shows.filter { $0.key != "archived" || v.hasArchived }
@@ -67,25 +62,21 @@ struct PeopleScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { invited = true } label: { Image(systemName: "link") }.accessibilityLabel("Open an invite someone sent you")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a person")
             }
         }
         .sheet(isPresented: $adding) { PersonFormSheet(api: api, books: books, person: nil, done: changed) }
-        .sheet(isPresented: $invited) { AcceptInviteSheet(api: api, books: books, done: changed) }
     }
 }
 
 /// What a person's page has open over it.
 private struct PersonSheet: Identifiable {
-    /// edit, opening, opening/<entry>, forgive, invite, entry/<id>, or add/<split|lend|borrow>.
+    /// edit, opening, opening/<entry>, forgive, entry/<id>, or add/<split|lend|borrow>.
     let id: String
 }
 
-/// A person: who owes whom as the hero, the short-hands to record with them, bills waiting, what is open, what was
-/// done together (each opens its sheet), and the menu.
+/// A person: who owes whom as the hero, the short-hands to record with them, what is open, what was done together
+/// (each opens its sheet), and the menu.
 struct PersonScreen: View {
     let api: Api
     let books: Books
@@ -94,7 +85,6 @@ struct PersonScreen: View {
     let changed: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var settling = false
-    @State private var accepting: Proposal?
     @State private var sheet: PersonSheet?
     @State private var asking: String?
     @State private var problem: String?
@@ -104,10 +94,9 @@ struct PersonScreen: View {
             let owesInside = !isZero(v.receivable) || !isZero(v.payable)
             let owesOutside = !isZero(v.receivableOutside ?? "0") || !isZero(v.payableOutside ?? "0")
             let owes = owesInside || owesOutside
-            let state = v.link?.state ?? "none"
             List {
                 if let notes = v.notes, !notes.isEmpty { Text(notes).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
-                let details = [v.archived ? "archived" : nil, state == "linked" ? "on finode" : nil, v.phone, v.email].compactMap { $0 }
+                let details = [v.archived ? "archived" : nil, v.phone, v.email].compactMap { $0 }
                 if !details.isEmpty { Text(details.joined(separator: " · ")).font(.footnote).foregroundStyle(Tokens.muted).pageBlock() }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 HeroCard {
@@ -118,9 +107,6 @@ struct PersonScreen: View {
                         Text([sideSays(v.insideNet ?? "0", "inside the budget"), sideSays(v.outsideNet ?? "0", "outside the budget")]
                             .compactMap { $0 }.joined(separator: " · "))
                             .font(.footnote).foregroundStyle(Tokens.muted)
-                    }
-                    if state == "linked" {
-                        Label("Linked · \(v.name) uses finode", systemImage: "link").font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }
                 .pageBlock()
@@ -140,17 +126,6 @@ struct PersonScreen: View {
                     }
                     .buttonStyle(.glass)
                     .pageBlock()
-                }
-                if !v.waiting.isEmpty {
-                    SectionHeading(text: "Shared with you").pageBlock()
-                    ForEach(Array(v.waiting.enumerated()), id: \.element.id) { i, p in
-                        Button { accepting = p } label: {
-                            ListRow(icon: "user", title: p.description, line: "Your share · tap to accept",
-                                    figure: withCurrency(formatMoney(p.share, books.grouping), books.currency))
-                        }
-                        .buttonStyle(.plain)
-                        .listCardRow(i, of: v.waiting.count)
-                    }
                 }
                 if !v.open.isEmpty {
                     SectionHeading(text: "Open").pageBlock()
@@ -186,11 +161,10 @@ struct PersonScreen: View {
             .navigationTitle(v.name)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    menu(v, owes: owes, owesInside: owesInside, owesOutside: owesOutside, state: state)
+                    menu(v, owes: owes, owesInside: owesInside, owesOutside: owesOutside)
                 }
             }
             .sheet(isPresented: $settling) { SettleUpSheet(api: api, books: books, person: v, done: changed) }
-            .sheet(item: $accepting) { p in AcceptBillSheet(api: api, books: books, proposal: p, done: changed) }
             .sheet(item: $sheet) { s in sheetView(s, v) }
             .alert("Remove \(v.name)?", isPresented: Binding(get: { asking == "remove" }, set: { if !$0 { asking = nil } })) {
                 Button("Remove", role: .destructive) {
@@ -199,12 +173,6 @@ struct PersonScreen: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Someone you never dealt with is deleted; otherwise they are archived. What you did together stays.")
-            }
-            .alert("Unlink and block \(v.name)?", isPresented: Binding(get: { asking == "block" }, set: { if !$0 { asking = nil } })) {
-                Button("Unlink and block", role: .destructive) { act { try await api.unlink(v.id, block: true) } }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("They can't link with you again until you lift it. What you did together stays.")
             }
         }
         .navigationBarTitleDisplayMode(.large)
@@ -229,7 +197,7 @@ struct PersonScreen: View {
         }
     }
 
-    private func menu(_ v: PersonView, owes: Bool, owesInside: Bool, owesOutside: Bool, state: String) -> some View {
+    private func menu(_ v: PersonView, owes: Bool, owesInside: Bool, owesOutside: Bool) -> some View {
         Menu {
             Button("Edit", systemImage: "pencil") { sheet = PersonSheet(id: "edit") }
             if !v.archived {
@@ -245,16 +213,6 @@ struct PersonScreen: View {
                        systemImage: "checkmark") {
                     sheet = PersonSheet(id: "forgive-outside")
                 }
-            }
-            if !v.archived && (state == "none" || state == "invited") {
-                Button(state == "invited" ? "Invite sent" : "Invite to finode", systemImage: "link") { sheet = PersonSheet(id: "invite") }
-            }
-            if state == "linked" {
-                Button("Unlink") { act { try await api.unlink(v.id, block: false) } }
-                Button("Unlink and block", role: .destructive) { asking = "block" }
-            }
-            if state == "blocked" {
-                Button("Lift the block") { act { try await api.unblock(v.id) } }
             }
             if v.archived {
                 Button("Restore \(v.name)") { act { try await api.personAction(v.id, "restore") } }
@@ -275,7 +233,6 @@ struct PersonScreen: View {
         case "opening": OpeningSheet(api: api, books: books, contactId: v.id, transactionId: nil, done: changed)
         case "forgive": ForgiveSheet(api: api, books: books, contactId: v.id, outside: false, done: changed)
         case "forgive-outside": ForgiveSheet(api: api, books: books, contactId: v.id, outside: true, done: changed)
-        case "invite": InviteSheet(api: api, books: books, person: v, done: changed)
         case "add/split": AddScreen(api: api, books: books, ask: ["mode": "split", "with": v.id], onSaved: close)
         case "add/lend": AddScreen(api: api, books: books, ask: ["move": "lend", "with": v.id], onSaved: close)
         case "add/borrow": AddScreen(api: api, books: books, ask: ["move": "borrow", "with": v.id], onSaved: close)
@@ -533,76 +490,7 @@ private struct ForgiveFields: View {
     }
 }
 
-/// A one-time link for a person to link with you on finode: made here, sent by you, good once and for a week.
-private struct InviteSheet: View {
-    let api: Api
-    let books: Books
-    let person: PersonView
-    let done: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var address: URL?
-    @State private var busy = false
-    @State private var problem: String?
-
-    var body: some View {
-        ActionSheet {
-            Form {
-                Section {
-                    Text("If \(person.name) uses finode, link your contact with them: later you can send them a shared bill to accept. Their books stay theirs and yours stay yours. You send the link yourself; it works once and only for a week.")
-                        .foregroundStyle(Tokens.muted)
-                }
-                if let address {
-                    Section("The link for \(person.name)") {
-                        Text(address.absoluteString).textSelection(.enabled)
-                        ShareLink("Send the link", item: address, message: Text("Link up with me on finode, \(person.name):"))
-                    }
-                } else {
-                    if person.link?.state == "invited" {
-                        let until = person.link?.expiresAt.map { "; it holds until " + shortDate(String($0.prefix(10)), today: books.today) } ?? ""
-                        Text("You invited \(person.name) already\(until). A new link replaces that one.").foregroundStyle(Tokens.muted)
-                    }
-                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                    Button(busy ? "Making…" : "Make a link") { make() }
-                        .disabled(busy)
-                    if person.link?.state == "invited" {
-                        Button("Stop the invite", role: .destructive) { stop() }
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Invite \(person.name)")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-
-    private func make() {
-        busy = true
-        Task {
-            do {
-                address = api.web(try await api.makeInvite(person.id).path)
-                done()
-            } catch {
-                problem = error.localizedDescription
-            }
-            busy = false
-        }
-    }
-
-    private func stop() {
-        Task {
-            do {
-                try await api.cancelInvite(person.id)
-                done()
-                dismiss()
-            } catch {
-                problem = error.localizedDescription
-            }
-        }
-    }
-}
-
-/// One entry with a person: its lines, and what can be done with it (edit an opening balance, send a shared bill to a
-/// linked person, reverse it).
+/// One entry with a person: its lines, and what can be done with it (edit an opening balance, reverse it).
 private struct PersonEntrySheet: View {
     let api: Api
     let books: Books
@@ -627,10 +515,6 @@ private struct PersonEntrySheet: View {
                     }
                     Section {
                         if e.canEdit { Button("Edit") { onEditOpening(e.transactionId) } }
-                        if e.send == "can_send" {
-                            Button("Send the bill") { run { try await api.sendBill(contactId, e.transactionId) } }
-                        }
-                        if e.send == "sent" { Text("Sent to them on finode.").foregroundStyle(Tokens.muted) }
                         if e.canReverse { Button("Reverse", role: .destructive) { asking = true } }
                     }
                     if let problem { Text(problem).foregroundStyle(Tokens.danger) }
@@ -657,121 +541,6 @@ private struct PersonEntrySheet: View {
             } catch {
                 problem = error.localizedDescription
             }
-        }
-    }
-}
-
-/// An invite someone sent you: paste their link, then link them with one of your people or a new one, or say no
-/// (quietly: they only see their invite run out). Nothing in either person's books changes.
-private struct AcceptInviteSheet: View {
-    let api: Api
-    let books: Books
-    let done: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var pasted = ""
-    @State private var token: String?
-    @State private var invite: InviteView?
-    @State private var existing = true
-    @State private var contactId: String?
-    @State private var name = ""
-    @State private var busy = false
-    @State private var problem: String?
-
-    var body: some View {
-        ActionSheet {
-            Form {
-                if let invite, let token {
-                    let who = invite.inviterName
-                    Section {
-                        Text("Link \(who) with one of your people on finode, so the two of you can send each other shared bills to accept. Your books stay yours: \(who) sees nothing in them. The invite holds until \(dateChip(String(invite.expiresAt.prefix(10)), today: books.today)).")
-                            .foregroundStyle(Tokens.muted)
-                    }
-                    Section {
-                        if !invite.people.isEmpty {
-                            Picker("Who", selection: $existing) {
-                                Text("In your people").tag(true)
-                                Text("A new person").tag(false)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        if existing && !invite.people.isEmpty {
-                            PickRow(title: "Person", groups: [PickGroup(title: "People", options: invite.people.map { PickOption(id: $0.id, label: $0.name, balance: nil) })],
-                                    books: books, selection: $contactId)
-                        } else {
-                            TextField("Name in your people", text: $name)
-                        }
-                    }
-                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                    Button(busy ? "Linking…" : "Link") { accept(token, invite) }
-                        .disabled(busy)
-                    Button("No, thanks", role: .destructive) { run("Invite declined") { try await api.declineInvite(token) } }
-                        .disabled(busy)
-                } else {
-                    Section {
-                        TextField("Invite link", text: $pasted)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    } footer: {
-                        Text("Paste the link someone sent you to link up on finode.")
-                    }
-                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                    Button(busy ? "Opening…" : "Open") { open() }.disabled(busy)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(invite.map { "\($0.inviterName) invited you" } ?? "Open an invite")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-
-    private func open() {
-        guard let found = inviteToken(pasted) else {
-            problem = "Paste the whole link"
-            return
-        }
-        busy = true
-        problem = nil
-        Task {
-            do {
-                let opened = try await api.openInvite(found)
-                token = found
-                invite = opened
-                existing = !opened.people.isEmpty
-                name = String(opened.inviterName.prefix(30))
-            } catch {
-                problem = error.localizedDescription
-            }
-            busy = false
-        }
-    }
-
-    private func accept(_ token: String, _ invite: InviteView) {
-        let useExisting = existing && !invite.people.isEmpty
-        if useExisting && contactId == nil {
-            problem = "Choose who \(invite.inviterName) is in your people"
-            return
-        }
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        if !useExisting && trimmed.isEmpty {
-            problem = "Enter a name"
-            return
-        }
-        let answer = useExisting ? InviteAnswer(token: token, contactId: contactId) : InviteAnswer(token: token, name: trimmed)
-        run("Linked with \(invite.inviterName)") { try await api.acceptInvite(answer) }
-    }
-
-    private func run(_ said: String, _ work: @escaping () async throws -> Void) {
-        busy = true
-        problem = nil
-        Task {
-            do {
-                try await work()
-                done()
-                dismiss()
-            } catch {
-                problem = error.localizedDescription
-            }
-            busy = false
         }
     }
 }

@@ -5,7 +5,6 @@ from datetime import date
 import pytest
 
 from tests.books import fill, leg, post_account
-from tests.people.test_proposals import pair  # noqa: F401  (two linked people, for the shared bills)
 from tests.svc import balanced, report
 
 TODAY = date.today()
@@ -149,46 +148,14 @@ def test_forgiving_a_debt_and_reversing_it(client, books):
     assert balanced(client)
 
 
-def test_linking_a_contact_who_uses_finode(client):
-    from tests.people.test_links import BEA, signed_in_as
-
-    client.patch("/api/profile/", json={"first_name": "Ann"})
-    bea = client.post("/api/contacts/", json={"name": "Bea"}).json()
-    made = client.post(f"/api/contacts/{bea['id']}/invite").json()
-    assert client.get(f"/api/contacts/{bea['id']}/link").json()["state"] == "invited"
-    assert client.delete(f"/api/contacts/{bea['id']}/invite").status_code == 204
-    assert client.get(f"/api/contacts/{bea['id']}/link").json()["state"] == "none"
-    made = client.post(f"/api/contacts/{bea['id']}/invite").json()
-    with signed_in_as(BEA):
-        assert client.post("/api/invites/open", json={"token": made["token"]}).json()["inviter_name"] == "Ann"
-        assert client.post("/api/invites/accept", json={"token": made["token"], "name": "Ann"}).status_code == 200
-    assert client.get(f"/api/views/people/{bea['id']}").json()["link"]["state"] == "linked"
-    assert client.post(f"/api/contacts/{bea['id']}/unlink", json={"block": True}).json()["state"] == "blocked"
-    assert client.post(f"/api/contacts/{bea['id']}/unblock").json()["state"] == "none"
-
-
-def test_sending_accepting_and_declining_a_shared_bill(client, pair):
-    from tests.people.test_links import BEA, signed_in_as
-    from tests.people.test_proposals import bill
-
-    first = bill(client, pair)
-    second = bill(client, pair)
-    for entry in (first, second):
-        sent = client.post(
-            f"/api/contacts/{pair['bea']['id']}/proposals", json={"transaction_id": entry["transaction_id"]}
-        )
-        assert sent.status_code == 201, sent.text
-    with signed_in_as(BEA):
-        waiting = client.get("/api/proposals", params={"contact_id": pair["ann"]["id"]}).json()
-        assert len(waiting) == 2
-        form = client.get("/api/views/proposal-form", params={"proposal_id": waiting[0]["id"]}).json()
-        assert form["proposal"]["id"] == waiting[0]["id"]
-        done = client.post(
-            "/api/proposals/accept", json={"proposal_id": waiting[0]["id"], "category_id": pair["food"]["id"]}
-        )
-        assert done.status_code == 200, done.text
-        assert client.post("/api/proposals/decline", json={"proposal_id": waiting[1]["id"]}).status_code == 204
-        assert client.get("/api/proposals").json() == []
+def test_the_linking_routes_are_gone(client, books):
+    who = client.post("/api/contacts/", json={"name": "Bea"}).json()["id"]
+    for path in ("invite", "unlink", "unblock", "proposals"):
+        assert client.post(f"/api/contacts/{who}/{path}", json={}).status_code in (404, 405), path
+    for path in ("/api/invites/open", "/api/invites/accept", "/api/proposals/accept"):
+        assert client.post(path, json={}).status_code in (404, 405), path
+    person = client.get(f"/api/views/people/{who}").json()
+    assert "link" not in person and "waiting" not in person
 
 
 def test_the_monthly_budget_routes_are_gone(client, books):

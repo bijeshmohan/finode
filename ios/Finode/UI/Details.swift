@@ -292,16 +292,15 @@ struct TodoScreen: View {
     }
 }
 
-/// Home's way to People: who owes what, and bills waiting.
+/// Home's way to People: who owes what.
 struct PeopleLink: View {
     let view: PeopleView
     let books: Books
 
     var body: some View {
-        let line = (view.waiting > 0 ? ["\(view.waiting) \(view.waiting == 1 ? "bill" : "bills") to accept"] : [])
-            + [view.label + " " + withCurrency(formatMoney(view.difference, books.grouping), books.currency)]
+        let line = view.label + " " + withCurrency(formatMoney(view.difference, books.grouping), books.currency)
         NavigationLink(value: Page.people) {
-            ListRow(icon: "user", title: "People", line: line.joined(separator: " · "))
+            ListRow(icon: "user", title: "People", line: line)
                 .padding(.horizontal, 14)
                 .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }

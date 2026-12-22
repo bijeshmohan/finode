@@ -25,12 +25,6 @@ class Settings(BaseSettings):
     max_accounts: int = Field(default=500, ge=0)
     max_categories: int = Field(default=500, ge=0)
     max_contacts: int = Field(default=200, ge=0)
-    # Invites to link a contact with the person on finode: how many one person may make in a day, and how long one
-    # holds.
-    max_invites_per_day: int = Field(default=20, ge=0)
-    invite_days: int = Field(default=7, ge=1)
-    # Shared bills one person may send to linked people in a day.
-    max_proposals_per_day: int = Field(default=50, ge=0)
     max_tags: int = Field(default=200, ge=0)
     max_transactions: int = Field(default=100_000, ge=0)
     max_transactions_per_day: int = Field(default=1_000, ge=0)

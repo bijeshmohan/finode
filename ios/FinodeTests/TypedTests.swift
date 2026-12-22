@@ -9,12 +9,4 @@ final class TypedTests: XCTestCase {
     func testAnEmptyBoxHasNoTags() {
         XCTAssertEqual(tagsOf("  , "), [])
     }
-
-    func testAnInviteLinkGivesItsToken() {
-        XCTAssertEqual(inviteToken("https://finode.example/invite/abc123"), "abc123")
-        XCTAssertEqual(inviteToken("  https://finode.example/invite/abc123/ "), "abc123")
-        XCTAssertEqual(inviteToken("abc123"), "abc123")
-        XCTAssertNil(inviteToken(""))
-        XCTAssertNil(inviteToken("https://finode.example/people"))
-    }
 }

@@ -22,7 +22,6 @@ from ..schemas.transaction import PostingCreate, RelatedRef, TransactionCreate, 
 from ..tags import clean_tag
 from .cache import remember, remembered
 from .category import CategoryRepository
-from .contact_link import LinkRepository
 from .envelope import EntryMove, EnvelopeRepository, Parts
 
 # What the application writes itself (an opening balance, an adjustment): not a merchant to filter by.
@@ -968,7 +967,6 @@ class TransactionRepository:
             )
         ).all():
             self.db.delete(request)
-        LinkRepository(self.db, self.uid).withdraw(transaction_id)  # a bill sent from it to a linked person
         self.er.unpost_entries([transaction_id])  # its move in the budget: the money goes back to the envelopes
         self.set_tags(transaction_id, [])
         self.db.delete(transaction)

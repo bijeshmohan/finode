@@ -310,14 +310,11 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
     }
 }
 
-/** Home's way to People: who owes what, and bills waiting. */
+/** Home's way to People: who owes what. */
 @Composable
 fun PeopleLink(v: PeopleView, books: Books, onClick: () -> Unit) {
     val t = LocalTokens.current
-    val line = buildList {
-        if (v.waiting > 0) add("${v.waiting} ${if (v.waiting == 1) "bill" else "bills"} to accept")
-        add(v.label + " " + withCurrency(formatMoney(v.difference, books.grouping), books.currency))
-    }.joinToString(" · ")
+    val line = v.label + " " + withCurrency(formatMoney(v.difference, books.grouping), books.currency)
     Row(
         Modifier
             .fillMaxWidth()
