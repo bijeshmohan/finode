@@ -108,7 +108,7 @@ function Content({
   const when = friendlyDate(row.date, today);
   const related = d.related_to ? [d.related_to] : d.related;
   const byAgent = d.added_by ?? d.changed_by;
-  const hasMore = related.length > 0 || Boolean(d.source) || Boolean(byAgent) || row.recurring;
+  const hasMore = related.length > 0 || Boolean(d.source) || Boolean(byAgent);
   const month = row.date.slice(0, 7);
   // Saving the edit comes back to the page under this sheet (an account, a category, Home), with the sheet closed.
   const under = new URLSearchParams(location.search);
@@ -204,12 +204,6 @@ function Content({
                 {d.added_by && `Added by ${d.added_by}`}
                 {d.changed_by && `${d.added_by ? " · " : ""}last changed by ${d.changed_by}`}
               </span>
-            </p>
-          )}
-          {row.recurring && (
-            <p className={styles.by}>
-              <Icon name="repeat" />
-              <Link to="/recurring">Recurring</Link>
             </p>
           )}
           {d.source && (

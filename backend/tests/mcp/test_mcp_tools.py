@@ -304,56 +304,6 @@ async def test_accounts_cannot_be_deleted_and_prompts_exist(session, secret):
         assert "monthly_review" in prompts
 
 
-# ---- recurring transactions -------------------------------------------------------------------------------
-
-
-@pytest.mark.anyio
-async def test_assistants_can_list_create_and_stop_recurring_transactions(session, root_accounts, client):
-    post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "5000"})
-    post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
-    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
-        assert payload(await c.call_tool("list_recurring", {}))["recurring"] == []
-        made = payload(
-            await c.call_tool(
-                "create_recurring",
-                {
-                    "amount": "1500",
-                    "from_account": "Bank",
-                    "to_account": "Rent",
-                    "payee": "Landlord",
-                    "start_date": "2999-01-01",
-                    "tags": ["#Rent", "home"],
-                },
-            )
-        )["created"]
-        assert made["from"] == "Assets:Cash:Bank" and made["to"] == "Expenses:Rent" and made["next_due"] == "2999-01-01"
-        assert made["tags"] == ["rent", "home"]
-        listed = payload(await c.call_tool("list_recurring", {}))["recurring"]
-        assert listed[0]["id"] == made["id"] and listed[0]["every"] == "monthly" and listed[0]["status"] == "active"
-        assert listed[0]["tags"] == ["rent", "home"]
-        with pytest.raises(ToolFailed, match="differ"):
-            payload(
-                await c.call_tool("create_recurring", {"amount": "1", "from_account": "Bank", "to_account": "Bank"})
-            )
-        assert payload(await c.call_tool("stop_recurring", {"recurring_id": made["id"]}))["paused"] == made["id"]
-        assert payload(await c.call_tool("list_recurring", {}))["recurring"][0]["status"] == "paused or ended"
-        with pytest.raises(ToolFailed, match="not a recurring transaction id"):
-            payload(await c.call_tool("stop_recurring", {"recurring_id": "nope"}))
-        with pytest.raises(ToolFailed, match="no recurring transaction"):
-            payload(await c.call_tool("stop_recurring", {"recurring_id": "00000000-0000-4000-8000-0000000000aa"}))
-
-
-@pytest.mark.anyio
-async def test_read_only_assistants_can_list_but_not_create_recurring(session, root_accounts):
-    secret = make_token(session, TEST_USER_ID, scope="read")
-    async with running_app(session), mcp_client(secret) as c:
-        assert payload(await c.call_tool("list_recurring", {}))["recurring"] == []
-        with pytest.raises(ToolFailed, match="read-only"):
-            payload(await c.call_tool("create_recurring", {"amount": "1", "from_account": "a", "to_account": "b"}))
-        with pytest.raises(ToolFailed, match="read-only"):
-            payload(await c.call_tool("stop_recurring", {"recurring_id": "x"}))
-
-
 @pytest.mark.anyio
 async def test_assistants_can_check_the_books(session, root_accounts, client):
     post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "250"})
@@ -364,75 +314,6 @@ async def test_assistants_can_check_the_books(session, root_accounts, client):
         assert {a["account"] for a in result["accounts"]} == {"Assets:Cash:Bank", "Equity:Opening Balances"}
         with pytest.raises(ToolFailed, match="YYYY-MM-DD"):
             payload(await c.call_tool("check_books", {"as_of": "yesterday"}))
-
-
-@pytest.mark.anyio
-async def test_assistants_can_create_split_recurring_transactions_and_skip_one(session, root_accounts, client):
-    post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "5000"})
-    post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]})
-    post_account(client, {"name": "Water", "parent_id": root_accounts["Expenses"]})
-    async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
-        made = payload(
-            await c.call_tool(
-                "create_recurring",
-                {
-                    "postings": [
-                        {"account": "Rent", "side": "debit", "amount": "1400"},
-                        {"account": "Water", "side": "debit", "amount": "100"},
-                        {"account": "Bank", "side": "credit", "amount": "1500"},
-                    ],
-                    "payee": "Landlord",
-                    "start_date": "2999-01-01",
-                },
-            )
-        )["created"]
-        assert made["next_due"] == "2999-01-01" and len(made["postings"]) == 3
-        listed = payload(await c.call_tool("list_recurring", {}))["recurring"][0]
-        assert {p["account"] for p in listed["postings"]} == {
-            "Expenses:Rent",
-            "Expenses:Water",
-            "Assets:Cash:Bank",
-        }
-        with pytest.raises(ToolFailed, match="not both"):
-            payload(
-                await c.call_tool(
-                    "create_recurring",
-                    {
-                        "amount": "1",
-                        "from_account": "Bank",
-                        "to_account": "Rent",
-                        "postings": [
-                            {"account": "Rent", "side": "debit", "amount": "1"},
-                            {"account": "Bank", "side": "credit", "amount": "1"},
-                        ],
-                    },
-                )
-            )
-        with pytest.raises(ToolFailed, match="or postings"):
-            payload(await c.call_tool("create_recurring", {"amount": "1"}))
-        with pytest.raises(ToolFailed, match="balance"):
-            payload(
-                await c.call_tool(
-                    "create_recurring",
-                    {
-                        "postings": [
-                            {"account": "Rent", "side": "debit", "amount": "10"},
-                            {"account": "Bank", "side": "credit", "amount": "9"},
-                        ]
-                    },
-                )
-            )
-
-        skipped = payload(await c.call_tool("skip_recurring_occurrence", {"recurring_id": made["id"]}))
-        assert skipped["skipped"] == "2999-01-01" and skipped["next_due"] == "2999-02-01"
-        assert payload(await c.call_tool("list_recurring", {}))["recurring"][0]["next_due"] == "2999-02-01"
-        with pytest.raises(ToolFailed, match="no recurring transaction"):
-            payload(
-                await c.call_tool("skip_recurring_occurrence", {"recurring_id": "00000000-0000-4000-8000-0000000000aa"})
-            )
-        await c.call_tool("stop_recurring", {"recurring_id": made["id"]})
-        with pytest.raises(ToolFailed, match="resume it first"):
-            payload(await c.call_tool("skip_recurring_occurrence", {"recurring_id": made["id"]}))
 
 
 @pytest.mark.anyio
@@ -500,33 +381,12 @@ async def test_assistants_can_link_a_refund_to_the_purchase(session, books, secr
             )
 
 
-async def test_assistants_can_resume_a_paused_recurring_transaction(session, books, secret):
-    async with running_app(session), mcp_client(secret) as c:
-        made = (
-            await call(
-                c,
-                "create_recurring",
-                from_account="HDFC",
-                to_account="Groceries",
-                amount="10",
-                frequency="monthly",
-                start_date="2999-01-01",
-            )
-        )["created"]
-        await call(c, "stop_recurring", recurring_id=made["id"])
-        assert (await call(c, "list_recurring"))["recurring"][0]["next_due"] is None
-        resumed = await call(c, "resume_recurring", recurring_id=made["id"])
-        assert resumed["resumed"] == made["id"] and resumed["next_due"] == "2999-01-01"
-        with pytest.raises(ToolFailed, match="no recurring transaction"):
-            await call(c, "resume_recurring", recurring_id="00000000-0000-4000-8000-0000000000aa")
-
-
 async def test_a_read_only_connection_refuses_the_new_tools(session, books):
     read_only = make_token(session, TEST_USER_ID, scope="read")
     async with running_app(session), mcp_client(read_only) as c:
         names = {t.name for t in (await c.list_tools()).tools}
         assert not {"list_deleted_transactions", "restore_transaction", "recent_changes"} & names, "no history tools"
-        for tool, args in (("resume_recurring", {"recurring_id": "x"}),):
+        for tool, args in (("delete_transaction", {"transaction_id": "x"}),):
             with pytest.raises(ToolFailed, match="read-only"):
                 await call(c, tool, **args)
 

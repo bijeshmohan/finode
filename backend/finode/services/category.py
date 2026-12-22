@@ -15,7 +15,6 @@ from ..limits import ensure_room
 from ..models.transaction import PostingSide
 from ..repositories import CategoryRepository
 from ..repositories.category import Category
-from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.account import RegisterEntry
 from ..schemas.category import (
@@ -128,14 +127,10 @@ class CategoryService:
         return self._read(category_id)
 
     def close(self, category_id: UUID, today: date | None = None) -> CategoryRead:
-        """No longer offered, history kept. Refused while a running recurring transaction still records into it."""
+        """No longer offered, history kept."""
         category = self._get(category_id)
         if category.system_key is not None:
             raise CategoryInUseError("the built-in Uncategorised cannot be closed")
-        rules = RecurringRepository.active_rules_for_categories(self.db, self.uid, {category.id})
-        if rules:
-            label = rules[0].payee or "a recurring transaction"
-            raise CategoryInUseError(f"'{label}' still records into it: stop that recurring transaction first!")
         if category.closed_on is None:
             self.cr.set_closed([category.id], today or local_today())
         self.db.commit()
@@ -151,14 +146,13 @@ class CategoryService:
     def _unused(self, category: Category) -> bool:
         return not (
             self.cr.used_by_lines(category.id)
-            or RecurringRepository.uses_category(self.db, self.uid, category.id)
             or SharedExpenseRepository(self.db, self.uid).uses_category(category.id)
             or category.system_key is not None
         )
 
     def delete(self, category_id: UUID) -> CategoryDeleteResult:
         """Remove an unused category for good; one with history (lines, categories
-        inside it, a rule or a shared expense) is closed instead, so nothing that was recorded loses its meaning."""
+        inside it or a shared expense) is closed instead, so nothing that was recorded loses its meaning."""
         category = self._get(category_id)
         before = self._read(category_id)
         if not self._unused(category):
@@ -168,7 +162,7 @@ class CategoryService:
         return CategoryDeleteResult(outcome="deleted", category=before)
 
     def merge(self, source: UUID, target: UUID, dry_run: bool = False) -> CategoryMergeResult:
-        """Fold one category into another of the same kind: its lines, recurring rules and shared
+        """Fold one category into another of the same kind: its lines and shared
         expenses become the target's, and the source is deleted. All or nothing."""
         origin, into = self._get(source), self._get(target)
         if source == target:
@@ -189,13 +183,11 @@ class CategoryService:
             balance_moved=entries[-1].balance if entries else Decimal("0.00"),
             entries_moved=len(transaction_ids),
             plan_months_moved=0,
-            recurring_rules_moved=RecurringRepository.rules_for_category(self.db, self.uid, source),
         )
         if dry_run:
             return result
         try:
             self.tr.relabel_category(source, target, self.origin)
-            RecurringRepository.repoint_category(self.db, self.uid, source, target)
             SharedExpenseRepository(self.db, self.uid).repoint_category(source, target)
             self.cr.delete(origin.id)
             self.db.commit()

@@ -163,7 +163,6 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             val more = listOfNotNull(
                 d.addedBy?.let { "Added by $it" },
                 d.changedBy?.let { "Changed by $it" },
-                if (row.recurring) "Recorded by a recurring rule" else null,
                 d.source?.let { "From $it" },
             )
             if (more.isNotEmpty()) {
@@ -271,7 +270,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
         PageList(modifier) {
             item { PageTitle("To-do", onBack = onBack) }
             item { SectionHeading("Needs you", Modifier.padding(horizontal = 16.dp)) }
-            if (todo.cardBills.isEmpty() && todo.failingRules.isEmpty()) {
+            if (todo.cardBills.isEmpty()) {
                 item { Text("Nothing needs you.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }
             itemsIndexed(todo.cardBills, key = { _, x -> "bill-${x.accountId}" }) { i, b ->
@@ -286,9 +285,6 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                         inCard = true,
                     )
                 }
-            }
-            items(todo.failingRules, key = { "rule-${it.name}" }) { r ->
-                Box(Modifier.padding(horizontal = 16.dp)) { ListRow("repeat", r.name, r.error) }
             }
             item { SectionHeading("Coming up this month", Modifier.padding(horizontal = 16.dp)) }
             if (coming.days.isEmpty()) item { Text("Nothing else this month.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }

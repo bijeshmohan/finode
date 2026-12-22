@@ -100,13 +100,9 @@ class TransactionRow:
         """The second line as plain text."""
         return plain(self.line)
 
-    @property
-    def recurring(self) -> bool:
-        return bool(self.transaction.recurring_id) or self.transaction.created_via == "recurring"
-
 
 class Leg(Protocol):
-    """A line of an entry or of an occurrence still to come, as a row's second line reads it."""
+    """A line of an entry, as a row's second line reads it."""
 
     @property
     def account_id(self) -> UUID: ...

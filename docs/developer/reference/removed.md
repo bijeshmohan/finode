@@ -2,6 +2,19 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Recurring transactions (2026-12-22, for the first release)
+
+At the owner's request, to keep the first release small. Gone: the rules (`recurring_transactions`,
+`recurring_postings`; migration `a4c6e8f0b2d5`, which deletes them for good: a downgrade makes the tables again, empty),
+the background runner and `FINODE_RECURRING_INTERVAL_MINUTES`, `/api/recurring/…`, the views `/api/views/recurring` and
+`/api/views/recurring-form`, the Recurring page and form on every app, the Repeat choice on the phones' Add screen, the
+rules in Coming up, Next 7 days and the to-do bell, and the assistants' `list_recurring`, `create_recurring`,
+`stop_recurring`, `resume_recurring` and `skip_recurring_occurrence`.
+
+What stays: every entry a rule recorded, as an ordinary entry (`created_via` still says `recurring`); **Repeat** on an
+entry's page, which starts a new entry from it; and entries dated ahead, which Coming up still lists. A backup from
+before restores without its rules and says how many were left out (`recurring_left_out`).
+
 ## The monthly budget (2026-12-19, classic envelopes)
 
 At the owner's choice of classic envelopes ([envelopes.md](../envelopes.md)): the month-by-month plan is gone. Its

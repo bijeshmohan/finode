@@ -18,7 +18,6 @@ from .contact_link import ContactBlock, ContactInvite, ContactLink, ContactPropo
 from .envelope import Envelope, Leg, Move
 from .oauth_grant import OAuthGrant
 from .profile import Profile
-from .recurring import RecurringPosting, RecurringTransaction
 from .tag import Tag, TransactionTag
 from .transaction import Posting, Transaction
 
@@ -46,8 +45,6 @@ __all__ = [
     "PartyTransaction",
     "Posting",
     "Profile",
-    "RecurringPosting",
-    "RecurringTransaction",
     "SharedExpense",
     "Tag",
     "Transaction",

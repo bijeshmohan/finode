@@ -22,7 +22,7 @@ ROOT_KINDS: dict[str, str] = {"Expenses": CategoryKind.EXPENSE.value, "Income": 
 def line_category(account_id: ColumnElement[Any] | Mapped[Any]) -> ColumnElement[Any]:
     """The category a line on `account_id` is on, as a correlated SQL expression: the account itself when it is a
     category (a leaf under Expenses or Income) or one of those two roots (a line not yet categorised), else null. Read
-    by the `category_id` of postings and recurring rows; nothing writes it: a line is categorised by moving it to the
+    by the `category_id` of postings; nothing writes it: a line is categorised by moving it to the
     category's account."""
     line_account = sa.table("accounts", sa.column("id", sa.Uuid()), sa.column("name"), sa.column("parent_id")).alias(
         "line_account"

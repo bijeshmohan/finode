@@ -3,7 +3,6 @@ from .book import BookRepository
 from .category import CategoryRepository
 from .envelope import EnvelopeRepository
 from .profile import ProfileRepository
-from .recurring import RecurringRepository
 from .transaction import TransactionRepository
 
 __all__ = [
@@ -12,6 +11,5 @@ __all__ = [
     "CategoryRepository",
     "EnvelopeRepository",
     "ProfileRepository",
-    "RecurringRepository",
     "TransactionRepository",
 ]

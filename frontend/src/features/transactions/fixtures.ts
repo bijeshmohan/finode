@@ -15,7 +15,6 @@ export function row(overrides: Partial<Row> = {}): Row {
     is_system: false,
     is_opening: false,
     related: null,
-    recurring: false,
     icon: "utensils",
     ...overrides,
   };

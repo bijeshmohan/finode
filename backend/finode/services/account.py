@@ -19,7 +19,6 @@ from ..limits import ensure_room
 from ..models import Account
 from ..models.transaction import Posting, PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
-from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas import AccountCreate, AccountRead, AccountUpdate, RegisterEntry
 from ..schemas.account import (
@@ -427,7 +426,7 @@ class AccountService:
     def close(self, account_id: UUID, today: date | None = None) -> AccountRead:
         """Close an account, and everything inside it: nothing more can be posted to it and it leaves the
         pickers and the accounts list, but its history stays. Refused while anything inside still holds a
-        balance (now or in a future-dated entry) or a recurring transaction still uses it."""
+        balance (now or in a future-dated entry)."""
         today = today or local_today()
         all_accounts = self._ensure_roots()
         account = next((a for a in all_accounts if a.id == account_id), None)
@@ -448,10 +447,6 @@ class AccountService:
                         f"'{member.name}' still holds {balance:f}: move or spend it first, then close "
                         f"{'it' if member.id == account_id else account.name}!"
                     )
-        rules = RecurringRepository.active_rules_using(self.ar.db, self.ar.uid, {m.id for m in subtree})
-        if rules:
-            label = rules[0].payee or "a recurring transaction"
-            raise AccountInUseError(f"'{label}' still records into it: stop that recurring transaction first!")
         self.ar.set_closed([m.id for m in subtree if m.closed_on is None], today)
         self.ar.db.commit()
         return self._to_read(self._read(account_id), self._ensure_roots())
@@ -724,10 +719,10 @@ class AccountService:
         return account.name
 
     def merge(self, source_id: UUID, target_id: UUID, dry_run: bool = False) -> MergeResult:
-        """Make one account part of another: every entry, recurring rule and shared bill of `source` becomes the
+        """Make one account part of another: every entry and shared bill of `source` becomes the
         target's, and `source` is deleted. All or nothing. The source must be a plain account
         (no sub-accounts) under the same top-level account as the target, which must be open and able to take
-        postings. Refused when an entry or rule has both accounts on opposite sides (it would pay an account from
+        postings. Refused when an entry has both accounts on opposite sides (it would pay an account from
         itself) or when only one of them is part of the budget (that would change Unallocated)."""
         all_accounts = self._ensure_roots()
         by_id = {a.id: a for a in all_accounts}
@@ -755,12 +750,8 @@ class AccountService:
                 f"{both} entries move money between '{source.name}' and '{target.name}': edit or delete them first, "
                 "or they would pay an account from itself!"
             )
-        clashing = RecurringRepository.merge_conflicts(self.ar.db, self.ar.uid, source_id, target_id)
-        if clashing:
-            raise ValueError(f"the recurring transaction '{clashing[0]}' uses both accounts: change it first!")
         balance = self._to_read(source, all_accounts).balance
         transaction_ids = self.tr.transactions_touching(source_id)
-        rules = RecurringRepository.rules_using(self.ar.db, self.ar.uid, source_id)
         result = MergeResult(
             dry_run=dry_run,
             merged=not dry_run,
@@ -768,13 +759,11 @@ class AccountService:
             into=self._path(target, by_id),
             balance_moved=balance,
             entries_moved=len(transaction_ids),
-            recurring_rules_moved=rules,
         )
         if dry_run:
             return result
         try:
             self.tr.repoint_account(source_id, target_id, self.ar.origin)
-            RecurringRepository.repoint_account(self.ar.db, self.ar.uid, source_id, target_id)
             SharedExpenseRepository(self.ar.db, self.ar.uid).repoint_account(source_id, target_id)
             self.delete(source_id)  # commits
         except Exception:
@@ -1184,8 +1173,6 @@ class AccountService:
             raise AccountInUseError("account has sub-accounts")
         if self.tr.postings_for_account(account_id):
             raise AccountInUseError("account has postings")
-        if RecurringRepository.uses_account(self.ar.db, self.ar.uid, account_id):
-            raise AccountInUseError("account is used by a recurring transaction")
         if SharedExpenseRepository(self.ar.db, self.ar.uid).uses_account(account_id):
             raise AccountInUseError("account is used by a shared expense")
 

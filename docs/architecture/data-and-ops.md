@@ -12,9 +12,15 @@ erDiagram
     ACCOUNTS ||--o{ ACCOUNTS : "parent_id"
     ACCOUNTS ||--o{ POSTINGS : receives
     TRANSACTIONS ||--|{ POSTINGS : has
-    ACCOUNTS ||--o{ BUDGET_ALLOCATIONS : "plan per month"
-    RECURRING_TRANSACTIONS ||--o{ RECURRING_POSTINGS : "split rules"
-    RECURRING_TRANSACTIONS ||--o{ TRANSACTIONS : "records"
+    TRANSACTIONS ||--o{ TRANSACTION_TAGS : carries
+    TAGS ||--o{ TRANSACTION_TAGS : "is on"
+    BOOKS ||--o{ ENVELOPES : holds
+    BOOKS ||--o{ MOVES : holds
+    MOVES ||--|{ LEGS : has
+    ENVELOPES ||--o{ LEGS : receives
+    TRANSACTIONS ||--o| MOVES : "crosses the budget's edge as"
+    CONTACTS ||--o{ CONTACT_ACCOUNTS : has
+    ACCOUNTS ||--o| CONTACT_ACCOUNTS : "is"
     PROFILES ||--o{ API_TOKENS : has
     PROFILES ||--o{ OAUTH_GRANTS : has
 ```
@@ -26,7 +32,8 @@ erDiagram
 | `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, pinned, a card's bill days, note) |
 | `transactions`, `postings` | the ledger (see [The ledger](ledger.md)) |
 | `envelopes`, `moves`, `legs` | the budget's own ledger, in the same book: envelopes, money moving between them, and what each movement did to each envelope (see [The budget](budget.md)) |
-| `recurring_transactions`, `recurring_postings` | recurring rules, simple or split |
+| `tags`, `transaction_tags` | a person's tags and the entries that carry them |
+| `contacts`, `contact_accounts` | the people in the ledger and the accounts that say what is owed (see [People](../developer/reference/people.md)) |
 | `api_tokens`, `oauth_grants` | assistant access (see [MCP and authentication](mcp-and-auth.md)) |
 
 The `users` model in `models/auth.py` only mirrors Supabase's `auth.users` so foreign keys can point at it; Supabase owns that table.
@@ -46,7 +53,7 @@ A few migrations refuse to run, changing nothing, when the data would not fit (f
 
 `backend/finode/config.py` exposes `settings` (pydantic-settings), reading `FINODE_*` environment variables and an optional `.env`. Keys without the `FINODE_` prefix are ignored, so one `.env` serves both the app and docker compose. New configuration goes in `config.py`, not into constants.
 
-Main groups: database (`database_url`, `database_echo`), Supabase (`supabase_url`, `supabase_audience`, `supabase_anon_key`, `supabase_service_role_key`), sign-up (`signup_code`, `max_users`), cookies (`cookie_secure`), assistants (`mcp_rate_limit`), recurring (`recurring_interval_minutes`), the clock (`timezone`), per-person limits (`max_*`), and `api_docs`. The README lists the common ones with defaults.
+Main groups: database (`database_url`, `database_echo`), Supabase (`supabase_url`, `supabase_audience`, `supabase_anon_key`, `supabase_service_role_key`), sign-up (`signup_code`, `max_users`), cookies (`cookie_secure`), assistants (`mcp_rate_limit`), the clock (`timezone`), per-person limits (`max_*`), and `api_docs`. The README lists the common ones with defaults.
 
 ## Import, export, backup, restore
 
@@ -54,7 +61,7 @@ Main groups: database (`database_url`, `database_echo`), Supabase (`supabase_url
 |---|---|---|
 | **Export** | plain-text ledger journal (`/export`, `/api/export`) or CSV | always allowed |
 | **Import** | the same journal format (`backend/finode/ledger/` parses it, `services/data.py` maps it to accounts and transactions) | only while you have no transactions; preview first; all-or-nothing; unsupported input (conversions, prices, include, …) is an error with its line number |
-| **Backup** | one JSON file, `finode-backup` version 6 (`services/backup.py`) | everything you recorded: settings, accounts, contacts, transactions, recurring rules, budget plan. Access tokens, connected apps and the audit history are deliberately left out |
+| **Backup** | one JSON file, `finode-backup` version 6 (`services/backup.py`) | everything you recorded: settings, accounts, contacts, transactions, budget plan. Access tokens, connected apps and the audit history are deliberately left out |
 | **Restore** | that file | only into an empty ledger; validated first; all-or-nothing; everything gets new ids |
 
 When you add a model or an account/budget flag, add it to the backup and to `backend/tests/data/test_backup.py`, or it will silently be missing from backups.
@@ -84,10 +91,6 @@ flowchart LR
 - The app publishes **no ports**; only Traefik reaches it, so `FORWARDED_ALLOW_IPS` trusts its `X-Forwarded-*` headers. Rate limiting depends on the real client address coming from those headers, so keep it.
 - **Nightly backup:** `scripts/db-backup.sh` dumps the `public` schema, gzips it, verifies it (gzip test and the ledger tables present) before it replaces a `.partial` file, and removes files older than `BACKUP_KEEP_DAYS` (14). Take one on demand with `docker compose run --rm -e BACKUP_ONCE=1 backup`. Logins live in Supabase Auth, not in the dump. The copy off the machine is not automated yet.
 - **Deploy checklist:** container healthy; no tracebacks in `docker compose logs app --since 3m`; `/login` answers 200 (the proxy can briefly answer 404 right after a restart).
-
-## Background work
-
-`backend/finode/recurring_runner.py` runs in every worker (`FINODE_RECURRING_INTERVAL_MINUTES`, 0 turns it off). Due recurring occurrences are also recorded when someone opens Home, Transactions or Recurring. A unique index makes each occurrence record once however many workers race.
 
 ## Limits and rate limiting
 

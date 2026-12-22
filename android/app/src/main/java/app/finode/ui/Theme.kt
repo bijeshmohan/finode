@@ -196,13 +196,9 @@ fun kindPaint(kind: app.finode.entry.Kind, dark: Boolean): KindPaint = when (kin
 fun isDarkLook(): Boolean = LocalTokens.current.bg.luminance() < 0.5f
 
 /** Draws [content] in [kind]'s colour: the app's tokens and Material's colours re-pointed to the kind's ink over its
- * page, so every part on the page follows without rules of its own. A null kind keeps the plain look. */
+ * page, so every part on the page follows without rules of its own. */
 @Composable
-fun KindPage(kind: app.finode.entry.Kind?, content: @Composable (KindPaint?) -> Unit) {
-    if (kind == null) {
-        content(null)
-        return
-    }
+fun KindPage(kind: app.finode.entry.Kind, content: @Composable (KindPaint) -> Unit) {
     val base = LocalTokens.current
     val p = kindPaint(kind, isDarkLook())
     fun mix(alpha: Float) = p.ink.copy(alpha = alpha).compositeOver(p.page)

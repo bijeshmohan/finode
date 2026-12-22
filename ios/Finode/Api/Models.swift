@@ -85,7 +85,7 @@ struct HomePace: Decodable {
     let versusLast: String
 }
 
-/// A row of Next 7 days: an entry dated ahead, a rule's next time, or a card's bill.
+/// A row of Next 7 days: an entry dated ahead or a card's bill.
 struct HomeSoonRow: Decodable, Identifiable {
     let date: String
     let title: String
@@ -694,16 +694,8 @@ struct TodoBill: Decodable, Identifiable {
     var id: String { accountId }
 }
 
-struct TodoRule: Decodable, Identifiable {
-    let recurringId: String
-    let name: String
-    let error: String
-    var id: String { recurringId }
-}
-
 struct TodoView: Decodable {
     let cardBills: [TodoBill]
-    let failingRules: [TodoRule]
 }
 
 struct ComingRow: Decodable {
@@ -738,7 +730,6 @@ struct DetailRow: Decodable {
     let kind: String
     let date: String
     let icon: String
-    var recurring: Bool? = nil
 }
 
 struct PersonRef: Decodable, Equatable { let id: String; let name: String }
@@ -985,68 +976,6 @@ struct SignUpBody: Encodable {
 
 struct TokenSignUpResult: Decodable { let signedIn: Bool; let session: TokenPair? }
 
-// MARK: Recurring
-
-struct RuleRow: Decodable, Identifiable, Equatable {
-    let id: String
-    let title: String
-    let amount: String
-    /// "Every month", "Every 2 weeks"
-    let schedule: String
-    /// active, paused, ended or error
-    let status: String
-    let nextDate: String
-    var lastError: String? = nil
-}
-
-struct RecurringView: Decodable {
-    var live: [RuleRow] = []
-    var stopped: [RuleRow] = []
-}
-
-/// A rule made from the Add screen's rows: `frequency` daily, weekly, monthly or yearly, from `startDate`.
-struct RecurringForm: Encodable {
-    let payee: String
-    let comment: String
-    let tags: [String]
-    let rows: [EntryRow]
-    let frequency: String
-    var every: Int = 1
-    let startDate: String
-    var endDate: String? = nil
-}
-
-/// One of the schedules a rule can have: `value` monthly, `name` "month" ("Every month", "Every 2 months").
-struct FrequencyChoice: Decodable, Hashable { let value: String; let name: String }
-
-/// Where the recurring form starts: a blank rule or a rule's rows and schedule, and for a rule being edited where it
-/// stands.
-struct RecurringFormView: Decodable {
-    let kind: String
-    var total: String? = nil
-    let payee: String
-    let comment: String
-    let tags: [String]
-    let fromRows: [FormRow]
-    let toRows: [FormRow]
-    let groups: [PickGroup]
-    let frequency: String
-    let every: Int
-    let startDate: String
-    var endDate: String? = nil
-    let frequencies: [FrequencyChoice]
-    var status: String? = nil
-    var schedule: String? = nil
-    var nextDate: String? = nil
-    var lastError: String? = nil
-
-    /// The rule's rows as the Add screen starts from them.
-    var asEntryForm: EntryFormView {
-        EntryFormView(date: startDate, groups: groups, kind: kind, total: total, payee: payee, comment: comment, tags: tags,
-                      fromRows: fromRows, toRows: toRows)
-    }
-}
-
 /// The body of a call that sends nothing (`{}`).
 struct NoBody: Encodable {}
 
@@ -1079,7 +1008,7 @@ struct RestoreSummary: Decodable {
     var categories = 0
     var contacts = 0
     var transactions = 0
-    var recurring = 0
+    var recurringLeftOut = 0
     var tags = 0
     var dateFrom: String? = nil
 }

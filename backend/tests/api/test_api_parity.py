@@ -1,10 +1,10 @@
 """The JSON API does everything the app does (the pieces added so the API is complete)."""
 
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 
-from tests.books import fill, into, leg, post_account
+from tests.books import fill, leg, post_account
 from tests.people.test_proposals import pair  # noqa: F401  (two linked people, for the shared bills)
 from tests.svc import balanced, report
 
@@ -114,52 +114,11 @@ def test_related(client, books):
     assert client.get(f"/api/transactions/{MISSING}/related").status_code == 404
 
 
-# ---- recurring ------------------------------------------------------------------------------------------------------
-
-
-def test_pause_and_resume_a_recurring_rule(client, books):
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": books["bank"]["id"],
-            **into(client, books["food"]),
-            "amount": "5",
-            "frequency": "monthly",
-            "start_date": (TODAY + timedelta(days=40)).isoformat(),
-        },
-    ).json()
-    paused = client.post(f"/api/recurring/{rule['id']}/pause")
-    assert paused.status_code == 200 and paused.json()["active"] is False
-    resumed = client.post(f"/api/recurring/{rule['id']}/resume")
-    assert resumed.status_code == 200 and resumed.json()["active"] is True
-    assert client.post(f"/api/recurring/{MISSING}/pause").status_code == 404
-    assert client.post(f"/api/recurring/{MISSING}/resume").status_code == 404
-
-
 # ---- budget ---------------------------------------------------------------------------------------------------------
 
 
 def line(data, name):
     return next(l for l in data["lines"] if l["name"] == name)
-
-
-def test_a_rule_from_the_recurring_forms_rows(client, books):
-    body = {
-        "payee": "Landlord",
-        "rows": [
-            {"choice": books["bank"]["id"], "side": "credit", "amount": "900"},
-            {"choice": books["rent"]["id"], "side": "debit", "amount": "900"},
-        ],
-        "start_date": "2999-01-01",
-    }
-    made = client.post("/api/recurring/form", json=body)
-    assert made.status_code == 201, made.text
-    rule = made.json()
-    assert rule["category_id"] == books["rent"]["id"] and rule["amount"] == "900.00"
-    body["every"] = 2
-    changed = client.put(f"/api/recurring/{rule['id']}/form", json=body)
-    assert changed.status_code == 200 and changed.json()["every"] == 2
-    assert client.put(f"/api/recurring/{MISSING}/form", json=body).status_code == 404
 
 
 def test_a_person_with_an_opening_balance_and_reversing_an_entry_of_theirs(client, books):

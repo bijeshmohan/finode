@@ -82,60 +82,6 @@ extension AddScreen {
     }
 }
 
-/// The recurring form: a rule's rows as the Add screen shows them, with its schedule; `ruleId` nil makes a new one.
-struct RuleEditScreen: View {
-    let api: Api
-    let books: Books
-    let ruleId: String?
-    let onSaved: () -> Void
-    @State private var form: Load<RecurringFormView> = .loading
-    @State private var attempt = 0
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                switch form {
-                case .loading: ProgressView()
-                case .failed(let message): LoadError(message: message) { attempt += 1 }
-                case .loaded(let view): editor(view)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Tokens.bg)
-            .navigationTitle(ruleId == nil ? "New recurring" : "Edit recurring")
-        }
-        .task(id: attempt) {
-            do {
-                form = .loaded(try await api.recurringForm(ruleId))
-            } catch {
-                form = .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    @ViewBuilder private func editor(_ rule: RecurringFormView) -> some View {
-        let view = rule.asEntryForm
-        let started: EditStart? = ruleId == nil ? newStart(view) : editStart(view)
-        let first = started.flatMap { EntryStart($0, view) }
-        if ruleId != nil && first == nil {
-            ContentUnavailableView {
-                Label("Edit this rule on the web", systemImage: "globe")
-            } description: {
-                Text("This rule has more lines than this screen shows. Change it in finode on the web.")
-            }
-        } else {
-            EntryEditor(api: api, books: books, groups: rule.groups, start: first, rule: RuleSetup(id: ruleId, view: rule),
-                        onSaved: onSaved, reload: { attempt += 1 })
-        }
-    }
-}
-
-/// The recurring form's own part: the rule being changed (none for a new one) and its schedule as the server has it.
-struct RuleSetup {
-    let id: String?
-    let view: RecurringFormView
-}
-
 /// What an edited entry starts as.
 private struct EntryStart {
     let kind: Kind
@@ -195,23 +141,21 @@ private struct EntryEditor: View {
     let books: Books
     let groups: [PickGroup]
     var editId: String? = nil
-    let rule: RuleSetup?
     let onSaved: () -> Void
     let reload: () -> Void
     private let startDate: String?
 
     init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, start: EntryStart? = nil, related: DetailRow? = nil,
-         person: PersonRef? = nil, sharedWith: String? = nil, startKind: Kind? = nil, rule: RuleSetup? = nil,
+         person: PersonRef? = nil, sharedWith: String? = nil, startKind: Kind? = nil,
          onSaved: @escaping () -> Void,
          reload: @escaping () -> Void = {}) {
         self.api = api
         self.books = books
         self.groups = groups
         self.editId = editId
-        self.rule = rule
         self.onSaved = onSaved
         self.reload = reload
-        startDate = start?.date ?? rule?.view.startDate
+        startDate = start?.date
         _related = State(initialValue: related)
         // A person's page starts a bill shared with them.
         if let sharedWith {
@@ -219,11 +163,6 @@ private struct EntryEditor: View {
             _people = State(initialValue: [sharedWith])
         }
         _person = State(initialValue: person)
-        if let rule {
-            _frequency = State(initialValue: rule.view.frequency)
-            _every = State(initialValue: rule.view.every)
-            _endDate = State(initialValue: rule.view.endDate.flatMap { Day($0)?.localDate })
-        }
         if let posted = start?.postedOn, posted != start?.date { _postsOn = State(initialValue: Day(posted)?.localDate) }
         if let start {
             _kind = State(initialValue: start.kind)
@@ -242,7 +181,7 @@ private struct EntryEditor: View {
         }
         // The kind picked from the + sheet wins. It comes after the start on purpose: a blank form still says a kind
         // (expense), and setting it first let that overwrite the pick (the bug Bijesh hit twice, 2026-12-13).
-        if let startKind, editId == nil, rule == nil { _kind = State(initialValue: startKind) }
+        if let startKind, editId == nil { _kind = State(initialValue: startKind) }
     }
 
     @State private var kind = Kind.expense
@@ -254,7 +193,6 @@ private struct EntryEditor: View {
     @State private var payee = ""
     @State private var note = ""
     @State private var tags = ""
-    @State private var repeatChoice = RepeatChoice.never
     @State private var picking: Picking?
     // Several accounts on one side (2026-12-15): chosen with Select in the picker, on a new entry only. Empty: one
     // account, the plain tile. `typingRow`: the share the keypad types into (none: the amount).
@@ -285,10 +223,6 @@ private struct EntryEditor: View {
     @State private var othersPaid = false
     @State private var paid: [String: String] = [:]
     @State private var selfPaid = ""
-    // A rule's schedule.
-    @State private var frequency = "monthly"
-    @State private var every = 1
-    @State private var endDate: Date?
     // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
     @State private var making: String?
     // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
@@ -300,15 +234,15 @@ private struct EntryEditor: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 
-    /// The kind's colour: every entry's page has one; the recurring form keeps the plain look.
-    private var paint: KindPaint? { rule == nil ? kind.paint(dark: scheme == .dark) : nil }
-    private var ink: Color { paint?.ink ?? Tokens.text }
-    private var muted: Color { paint?.muted ?? Tokens.muted }
-    private var faint: Color { paint?.faint ?? Tokens.faint }
-    private var danger: Color { paint?.ink ?? Tokens.danger }
+    /// The kind's colour: every entry's page has one.
+    private var paint: KindPaint { kind.paint(dark: scheme == .dark) }
+    private var ink: Color { paint.ink }
+    private var muted: Color { paint.muted }
+    private var faint: Color { paint.faint }
+    private var danger: Color { paint.ink }
 
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
-    private var peopleGroup: PickGroup? { editId == nil && rule == nil ? groups.first { $0.title == "People" } : nil }
+    private var peopleGroup: PickGroup? { editId == nil ? groups.first { $0.title == "People" } : nil }
     // Splitting across categories is part of saying what it was for, so only where a category is asked (editing).
     private var canSplit: Bool { kind == .expense && !bareTo && asksCategory }
     private var canShare: Bool { peopleGroup != nil && ((kind == .expense && !bareTo) || (kind == .income && !bareFrom)) }
@@ -321,22 +255,22 @@ private struct EntryEditor: View {
         shareDraft(kind, amount: amount, from: from, to: to, people: people, method: method, values: values, mine: mine,
                    paid: othersPaid ? paid : [:], selfPaid: othersPaid ? selfPaid : "")
     }
-    private var canName: Bool { rule == nil && shown == "one" && kind != .transfer }
+    private var canName: Bool { shown == "one" && kind != .transfer }
     private var postingAccount: String? { kind == .income ? to : from }
     private var previewKey: String {
         guard shown == "people", case .ready(let share) = draftShare else { return "none" }
         return "\(amount)|\(share)"
     }
 
-    private var personMove: Bool { rule == nil && withPerson(kind, from: from, to: to, groups) }
+    private var personMove: Bool { withPerson(kind, from: from, to: to, groups) }
     private var outsidePeople: Bool { personMove && outside }
     private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
     private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
     /// The Add page asks for no category (2026-12-15, the owner's choice): a new entry is filed later from Envelopes.
-    /// Editing an entry, or a repeating rule, still shows it.
-    private var asksCategory: Bool { editId != nil || rule != nil }
+    /// Editing an entry still shows it.
+    private var asksCategory: Bool { editId != nil }
     /// Select (several accounts) is offered on a new entry with one account per side.
-    private var canSelect: Bool { editId == nil && rule == nil && shown == "one" }
+    private var canSelect: Bool { editId == nil && shown == "one" }
     private func accountSide(_ which: Picking) -> Bool {
         switch kind {
         case .expense: which == .from
@@ -397,18 +331,14 @@ private struct EntryEditor: View {
         }
     }
 
-    @ViewBuilder private var page: some View {
-        if let paint {
-            boldPage(paint)
-        } else {
-            fields.scrollContentBackground(.hidden)
-        }
+    private var page: some View {
+        boldPage(paint)
     }
 
     /// The Add page (2026-12-13, the owner's choice, drawn as mock-up 3): the whole screen in the kind's colour. Close,
     /// the kind (a menu) and the date on glass at the top; the amount large with the payee under it; the accounts and
     /// the category as glass tiles (the category dashed and optional); Split and Note chips; the tag row (2026-12-14); finode's own keypad;
-    /// and "Save expense" at the bottom. What the mock-up leaves out (a split, sharing, repeat, posting day, related,
+    /// and "Save expense" at the bottom. What the mock-up leaves out (a split, sharing, posting day, related,
     /// inside or outside the budget) lives behind the More chip.
     private func boldPage(_ paint: KindPaint) -> some View {
         VStack(spacing: 0) {
@@ -817,7 +747,7 @@ private struct EntryEditor: View {
                     }
                 }
                 chip("Note", "line.3.horizontal", on: !note.isEmpty, paint) { panel = .note }
-                chip("More", "ellipsis", on: repeatChoice != .never || postsOn != nil || related != nil || outside, paint) {
+                chip("More", "ellipsis", on: postsOn != nil || related != nil || outside, paint) {
                     panel = .more
                 }
             }
@@ -927,7 +857,7 @@ private struct EntryEditor: View {
     }
 
     /// What the page leaves out: one category, a split or a share; inside or outside the budget; the account's own
-    /// posting day; the related entry; repeat.
+    /// posting day; the related entry.
     private var moreForm: some View {
         Form {
           Group {
@@ -983,14 +913,9 @@ private struct EntryEditor: View {
                             .accessibilityLabel("Not related")
                     }
                 }
-                if editId == nil && shown != "people" {
-                    Picker("Repeat", selection: $repeatChoice) {
-                        ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
-                    }
-                }
             }
           }
-          .modifier(RowFill(color: paint?.field))
+          .listRowBackground(paint.field)
         }
     }
 
@@ -1000,168 +925,6 @@ private struct EntryEditor: View {
         let parts = amount.split(separator: ".", omittingEmptySubsequences: false)
         let whole = formatMoney(parts[0].isEmpty ? "0" : String(parts[0]), books.grouping)
         return parts.count > 1 ? whole + "." + parts[1] : whole
-    }
-
-    private var fields: some View {
-        Form {
-          Group {
-            if let view = rule?.view, let line = ruleLine(view) {
-                Text(line).foregroundStyle(view.status == "error" ? danger : muted)
-            }
-            if paint == nil {
-            Section {
-                Picker("Kind", selection: $kind) {
-                    ForEach(Kind.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                HStack {
-                    if books.currency == "INR" { Text("₹").font(.figure(24)).foregroundStyle(muted) }
-                    TextField("Amount", text: $amount)
-                        .font(.figure(24))
-                        .keyboardType(.decimalPad)
-                        .onChange(of: amount) { _, typed in
-                            let clean = cleanAmount(typed, places: 2)
-                            if clean != typed { amount = clean }
-                        }
-                }
-            }
-            }
-            Section {
-                if !bareFrom { choice(fromSide(kind).title, from, .from) }
-                if canSplit || canShare {
-                    Picker("How", selection: $mode) {
-                        Text("One").tag("one")
-                        if canSplit { Text("Split").tag("lines") }
-                        if canShare { Text("Share").tag("people") }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                if !bareTo && shown != "lines" { choice(toSide(kind).title, to, .to) }
-                if bareTo || bareFrom {
-                    Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(muted)
-                }
-                if personMove {
-                    Picker("Budget", selection: $outside) {
-                        Text("Inside the budget").tag(false)
-                        Text("Outside the budget").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: outside) { _, _ in category = nil }
-                    Text(outside
-                         ? "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit says what it was for."
-                         : "Counts in the budget, like any of your accounts.")
-                        .font(.footnote).foregroundStyle(muted)
-                }
-                DatePicker(rule == nil ? "Date" : "Starts", selection: $date, displayedComponents: .date)
-                if rule == nil && shown != "people" && postingAccount != nil {
-                    if let posts = postsOn {
-                        HStack {
-                            DatePicker("\(optionOf(postingAccount, groups)?.label ?? "The account") posts it on",
-                                       selection: Binding(get: { posts }, set: { postsOn = $0 }), displayedComponents: .date)
-                            Button { postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Same day as the entry")
-                        }
-                    } else {
-                        Button("The account posts it on another day") { postsOn = date }
-                    }
-                }
-            }
-            splitSections
-            Section {
-                TextField("Payee", text: $payee, prompt: Text("Payee").foregroundStyle(faint))
-                    .focused($writing, equals: "payee")
-                if let chosen = person, canName {
-                    HStack {
-                        Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(muted)
-                        Spacer()
-                        Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Take the person off")
-                    }
-                }
-                let chipPeople = canName ? suggestions.people : []
-                if !suggestions.names.isEmpty || !chipPeople.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(suggestions.names, id: \.self) { name in
-                                Button(name) {
-                                    pickedName = name
-                                    payee = name
-                                }
-                                .buttonStyle(.glass)
-                            }
-                            ForEach(chipPeople, id: \.id) { p in
-                                Button("@" + p.name) {
-                                    pickedName = p.name
-                                    payee = p.name
-                                    person = p
-                                }
-                                .buttonStyle(.glass)
-                            }
-                        }
-                    }
-                }
-                TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(faint), axis: .vertical)
-                    .focused($writing, equals: "note")
-                TextField("Tags, parted by commas", text: $tags, prompt: Text("Tags, parted by commas").foregroundStyle(faint))
-                    .focused($writing, equals: "tags")
-                    .textInputAutocapitalization(.never)
-                if let r = related {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("Related to").font(.caption).foregroundStyle(muted)
-                            Text("\(r.title) · \(shortDate(r.date, today: books.today))")
-                        }
-                        Spacer()
-                        Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Not related")
-                    }
-                }
-                // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
-                if editId == nil && rule == nil && shown != "people" {
-                    Picker("Repeat", selection: $repeatChoice) {
-                        ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
-                    }
-                }
-            }
-            if let rule {
-                Section("Repeats") {
-                    Picker("Every", selection: $frequency) {
-                        ForEach(rule.view.frequencies, id: \.value) { f in
-                            Text(every > 1 ? "Every \(every) \(f.name)s" : "Every \(f.name)").tag(f.value)
-                        }
-                    }
-                    Stepper("Every \(every)", value: $every, in: 1...366)
-                    if let end = endDate {
-                        HStack {
-                            DatePicker("Ends", selection: Binding(get: { end }, set: { endDate = $0 }), displayedComponents: .date)
-                            Button { endDate = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Never ends")
-                        }
-                    } else {
-                        Button("Set an end date") { endDate = date }
-                    }
-                }
-            }
-            if paint == nil {
-                if let problem {
-                    Text(problem).foregroundStyle(danger)
-                }
-                Button(action: save) {
-                    Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
-                }
-                .buttonStyle(.inkProminent)
-                .controlSize(.large)
-                .disabled(saving)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-          }
-          .modifier(RowFill(color: paint?.field))
-        }
     }
 
     /// A choice stays only while the kind still offers it.
@@ -1193,24 +956,10 @@ private struct EntryEditor: View {
         return out
     }
 
-    /// Where a rule stands: its schedule and what comes next.
-    private func ruleLine(_ view: RecurringFormView) -> String? {
-        let whereNow: String?
-        switch view.status {
-        case "paused": whereNow = "Paused"
-        case "ended": whereNow = "Ended"
-        case "error": whereNow = view.lastError ?? "Could not record the last one"
-        case "active": whereNow = view.nextDate.map { "Next on " + shortDate($0, today: books.today) }
-        default: whereNow = nil
-        }
-        guard let whereNow else { return nil }
-        return [view.schedule, whereNow].compactMap { $0 }.joined(separator: " · ")
-    }
-
     /// The chips under the payee: names while typing, people after an "@" (an edit offers people only).
     private func askSuggestions() async {
         let typed = payee.trimmingCharacters(in: .whitespaces)
-        if typed.isEmpty || person != nil || typed == pickedName || rule != nil {
+        if typed.isEmpty || person != nil || typed == pickedName {
             suggestions = PayeeSuggestions()
             return
         }
@@ -1219,23 +968,6 @@ private struct EntryEditor: View {
         suggestions = (try? await api.payeeSuggestions(typed, peopleOnly: editId != nil)) ?? PayeeSuggestions()
     }
 
-    private func choice(_ title: String, _ id: String?, _ which: Picking) -> some View {
-        Button { picking = which } label: {
-            HStack {
-                Text(title).foregroundStyle(muted)
-                Spacer()
-                Text(optionOf(id, groups)?.label ?? placeholder(which)).foregroundStyle(id == nil ? faint : ink)
-            }
-        }
-    }
-
-    /// What an empty choice says: the category of an expense or an income is optional (2026-12-13; left out, the entry
-    /// waits on Envelopes to be categorised).
-    private func placeholder(_ which: Picking) -> String {
-        (which == .to && kind == .expense) || (which == .from && kind == .income) ? "Optional" : "Choose"
-    }
-
-    /// The split's category lines, or who shares the bill and what each share comes to.
     @ViewBuilder private var splitSections: some View {
         if shown == "lines" {
             Section {
@@ -1429,9 +1161,9 @@ private struct EntryEditor: View {
     }
 
     /// Offline, a new entry waits on the phone and is sent when the network returns (Home and Transactions list it
-    /// until then). A change, a recurring rule or a repeat needs the server there and then. False when it was not kept.
+    /// until then). A change needs the server there and then. False when it was not kept.
     private func keepOffline(_ form: EntryForm, _ error: Error) -> Bool {
-        guard (error as? ApiError)?.offline == true, editId == nil, rule == nil, let body = try? api.body(form) else { return false }
+        guard (error as? ApiError)?.offline == true, editId == nil, let body = try? api.body(form) else { return false }
         api.outbox.add(body: body, title: form.payee ?? kind.label, amount: amount, kind: kind.rawValue, date: form.date)
         return true
     }
@@ -1471,34 +1203,23 @@ private struct EntryEditor: View {
                 relatedId: related?.id,
                 payeeContact: canName ? person?.id : nil,
                 outside: outsidePeople)
-            let repeating = repeatChoice.frequency
-            let schedule = RecurringForm(payee: form.payee ?? "", comment: form.comment ?? "", tags: form.tags, rows: rows,
-                                         frequency: frequency, every: every, startDate: day, endDate: endDate.map { Day(local: $0).iso })
             Task {
                 do {
-                    if let rule {
-                        if let id = rule.id { try await api.updateRecurring(id, schedule) } else { try await api.saveRecurring(schedule) }
-                    } else if let editId {
+                    if let editId {
                         _ = try await api.update(editId, form)
-                    } else if let repeating {
-                        try await api.saveRecurring(RecurringForm(
-                            payee: form.payee ?? "", comment: form.comment ?? "", tags: form.tags, rows: rows,
-                            frequency: repeating, startDate: form.date))
                     } else {
                         _ = try await api.save(form)
                     }
-                    amount = ""; payee = ""; note = ""; tags = ""; repeatChoice = .never; category = nil; lines = [SplitLine(), SplitLine()]
+                    amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
                     postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil
                     Haptics.saved()
                     onSaved()
                 } catch {
-                    if repeating == nil && keepOffline(form, error) {
+                    if keepOffline(form, error) {
                         amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
                         postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil
                         Haptics.saved()
                         onSaved()
-                    } else if (error as? ApiError)?.offline == true && repeating != nil && editId == nil && rule == nil {
-                        problem = "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
                     } else {
                         Haptics.refused()
                         problem = error.localizedDescription
@@ -1644,11 +1365,3 @@ private struct Making: Identifiable { let id: String }
 
 /// A row of several accounts, opened in its own sheet.
 private struct RowRef: Identifiable { let id: Int }
-
-/// The rows' fill on the bold page; the plain form keeps the system's own.
-private struct RowFill: ViewModifier {
-    let color: Color?
-    @ViewBuilder func body(content: Content) -> some View {
-        if let color { content.listRowBackground(color) } else { content }
-    }
-}

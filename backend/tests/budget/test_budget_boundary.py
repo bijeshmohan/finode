@@ -237,32 +237,3 @@ def test_editing_interest_opens_uncategorised(client, books):
         json=_form(_row(books["home"]["id"], "credit", "800"), _row(None, "debit", "800")),
     )
     assert again.status_code == 200, again.text
-
-
-def test_monthly_interest_can_be_a_recurring_rule_with_or_without_a_category(client, books, root_accounts):
-    body = {
-        "payee": "Bank",
-        "comment": "",
-        "tags": [],
-        "rows": [_row(books["home"]["id"], "credit", "750"), _row(None, "debit", "750")],
-        "frequency": "monthly",
-        "every": 1,
-        "start_date": "2999-01-05",
-        "end_date": None,
-    }
-    made = client.post("/api/recurring/form", json=body)
-    assert made.status_code == 201, made.text
-    rule = made.json()
-    assert (rule["from_account_id"], rule["to_account_id"], rule["category_id"]) == (
-        books["home"]["id"],
-        root_accounts["Expenses"],
-        None,
-    )
-    body["rows"][0] = _row(books["bank"]["id"], "credit", "750")
-    later = client.post("/api/recurring/form", json=body)  # filed later, as the Add screen's entries are
-    assert later.status_code == 201, later.text
-    interest = category(client, "Interest")
-    body["rows"] = [_row(books["home"]["id"], "credit", "750"), _row(interest["id"], "debit", "750")]
-    labelled = client.post("/api/recurring/form", json=body)
-    assert labelled.status_code == 201, labelled.text
-    assert labelled.json()["category_id"] == interest["id"]

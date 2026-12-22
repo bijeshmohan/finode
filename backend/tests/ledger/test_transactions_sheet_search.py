@@ -175,7 +175,7 @@ def test_add_again_keeps_every_row_of_a_split(client, books):
     assert [r["choice"] for r in again["from_rows"]] == [books["hdfc"]["id"]] and again["total"] == "900.00"
 
 
-def test_only_an_assistant_or_a_rule_is_named(client, session, books, ledger):
+def test_only_an_assistant_is_named(client, session, books, ledger):
     from uuid import UUID
 
     from finode.models.transaction import Transaction
@@ -189,5 +189,4 @@ def test_only_an_assistant_or_a_rule_is_named(client, session, books, ledger):
     made.created_via = "recurring"
     session.add(made)
     session.commit()
-    seen = sheet(client, ledger["swiggy"])
-    assert seen["row"]["recurring"] is True and seen["added_by"] is None
+    assert sheet(client, ledger["swiggy"])["added_by"] is None, "finode's own, from when it kept recurring transactions"

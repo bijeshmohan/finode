@@ -317,7 +317,7 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
 }
 
 /** A category's sheet, as on the web: its icon, name, kind and note, then Edit and Delete (asked first; one with
- * entries or a rule is closed instead). The built-in Uncategorised has no Delete. */
+ * entries is closed instead). The built-in Uncategorised has no Delete. */
 @Composable
 private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: () -> Unit, open: Open, done: Done) {
     val t = LocalTokens.current
@@ -350,7 +350,7 @@ private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: 
         AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text("Delete ${c.name}?") },
-            text = { Text("An unused category goes for good. One with entries or a recurring rule is closed instead; Restore brings it back.") },
+            text = { Text("An unused category goes for good. One with entries is closed instead; Restore brings it back.") },
             confirmButton = {
                 TextButton(onClick = {
                     asking = false

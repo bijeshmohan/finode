@@ -1,7 +1,7 @@
-// The Add screen's rows, shared with the recurring form: what kind of entry, the amount, and where the
-// money came from and went (rows on each side, chosen in our own picker, each with its own amount and, where `dated`,
+// The Add screen's rows: the amount, and where the
+// money came from and went (rows on each side, chosen in our own picker, each with its own amount and
 // its posting day from its settings), with "＋ New" to make an account or a category on the way. The server decides
-// what the choices record (services/entry.py, services/recurring_form.py); this part only collects them.
+// what the choices record (services/entry.py); this part only collects them.
 import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -45,7 +45,7 @@ export interface LinesState {
   date: string;
   credit: RowState[];
   debit: RowState[];
-  /** Money with a person kept outside the budget (the Add screen's switch; a recurring rule never has a person). */
+  /** Money with a person kept outside the budget (the Add screen's switch). */
   outside?: boolean;
 }
 
@@ -148,18 +148,10 @@ interface LinesProps<S extends LinesState> {
   update: Update<S>;
   groups: PickGroup[];
   accountTypes: AccountTypeOption[];
-  /** Whether a row's settings offer a posting day of its own (an entry: yes; a recurring rule: no). */
-  dated: boolean;
   /** Whether the amount takes the focus at once. */
   autoFocus?: boolean;
-  /** What else changes when the kind does (the Add screen's Split and named person). */
-  onKind?: (after: S, before: S) => S;
   /** The sides are not drawn (the Add screen's Split records the bill instead). */
   hideSides?: boolean;
-  /** Drawn between the amount and the sides: the payee, the date, the Split… */
-  children?: ReactNode;
-  /** The Expense · Income · Transfer switcher above the amount (the Add screen asks in its own top bar instead). */
-  showKinds?: boolean;
   /** The screen brings its own keypad for the amount. */
   keypad?: boolean;
   /** Drawn right under the amount (the Add page's payee, 2026-12-13). */
@@ -176,12 +168,8 @@ export function Lines<S extends LinesState>({
   update,
   groups,
   accountTypes,
-  dated,
   autoFocus = false,
-  onKind,
   hideSides = false,
-  children,
-  showKinds = true,
   keypad = false,
   afterTotal,
   below,
@@ -199,13 +187,6 @@ export function Lines<S extends LinesState>({
 
   const changeRow = (side: Side, index: number, next: Partial<RowState>) => {
     update((now) => ({ ...now, [side]: now[side].map((r, i) => (i === index ? { ...r, ...next } : r)) }));
-  };
-
-  const chooseKind = (tapped: Kind) => {
-    update((now) => {
-      const after = withKindChosen(now, tapped, groups);
-      return onKind ? onKind(after, now) : after;
-    });
   };
 
   const swap = () => {
@@ -321,27 +302,6 @@ export function Lines<S extends LinesState>({
 
   return (
     <>
-      {showKinds && (
-        <div
-          className={styles.kinds}
-          role="group"
-          aria-label="What kind of entry (tap the selected one again to offer every account)"
-        >
-          {(["expense", "income", "transfer"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={state.kind === k}
-              onClick={() => {
-                chooseKind(k);
-              }}
-            >
-              {k === "expense" ? "Expense" : k === "income" ? "Income" : "Transfer"}
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className={styles.total}>
         {symbol === "₹" && <span className={styles.symbol}>₹</span>}
         <AmountField
@@ -363,8 +323,6 @@ export function Lines<S extends LinesState>({
       </div>
 
       {afterTotal}
-
-      {children}
 
       {!hideSides && side(first ?? "credit")}
       {!hideSides && canSwap(state.kind) && (
@@ -459,7 +417,7 @@ export function Lines<S extends LinesState>({
               key={`${tuning.side}-${String(tuning.index)}`}
               title={labelOf(tunedRow?.choice ?? null, groups) ?? ""}
               amount={groupAmount(amountAt(tuning.side, tuning.index), grouping)}
-              date={dated && isAccount(tunedRow?.choice ?? null, groups) ? (tunedRow?.postedOn ?? state.date) : null}
+              date={isAccount(tunedRow?.choice ?? null, groups) ? (tunedRow?.postedOn ?? state.date) : null}
               entryDate={state.date}
               canRemove={state[tuning.side].length > 1}
               onDone={(amount, date) => {

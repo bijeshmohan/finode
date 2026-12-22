@@ -21,8 +21,6 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     # MCP calls allowed per token per minute (per app process).
     mcp_rate_limit: int = Field(default=120, ge=1)
-    # How often (in minutes) due recurring transactions are recorded in the background; 0 turns it off.
-    recurring_interval_minutes: int = Field(default=15, ge=0)
     # What one person may hold (0 = no limit): so nobody can fill the shared database.
     max_accounts: int = Field(default=500, ge=0)
     max_categories: int = Field(default=500, ge=0)

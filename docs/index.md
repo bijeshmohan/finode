@@ -17,7 +17,7 @@ finode is a personal finance app built on double-entry bookkeeping, with envelop
 2. [Accounts and categories](guide/accounts-and-categories.md)
 3. [Transactions](guide/transactions.md): adding, splitting, upcoming
 4. [Budgeting](guide/budgeting.md): envelopes, Unallocated, cards
-5. [Recurring transactions, settings and your data](guide/recurring-and-settings.md)
+5. [Settings and your data](guide/settings-and-data.md)
 6. [People: lending, sharing a bill and settling up](guide/people.md)
 7. [Using finode from an AI assistant](guide/mcp.md)
 

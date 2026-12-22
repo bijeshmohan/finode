@@ -1,6 +1,6 @@
-"""The one database engine (requests, assistants and the recurring runner all use it) checks a pooled connection before
+"""The one database engine (requests and assistants use it) checks a pooled connection before
 handing it out. Production's Postgres is across the network: when it drops connections (a restart, maintenance), a
-stale one fails the next query. On 2026-12-10 07:02 UTC that failed a recurring run twice."""
+stale one fails the next query. On 2026-12-10 07:02 UTC that failed a background job twice."""
 
 from sqlalchemy import create_engine, text
 

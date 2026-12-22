@@ -297,7 +297,7 @@ struct EnvelopeScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("An unused envelope goes for good. One with entries or a recurring rule is closed instead.")
+            Text("An unused envelope goes for good. One with entries is closed instead.")
         }
         .alert("Couldn't delete", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}

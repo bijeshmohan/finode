@@ -39,7 +39,7 @@ private struct Incoming: Identifiable {
     var id: String { name }
 }
 
-/// Settings, as on the web: the person (name), preferences (currency, look, order of account types), recurring and
+/// Settings, as on the web: the person (name), preferences (currency, look, order of account types),
 /// tags, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
 /// delete my account), which opens in the browser.
 struct SettingsScreen: View {
@@ -91,7 +91,6 @@ struct SettingsScreen: View {
                     Text("Changing the currency relabels every amount; nothing is converted.")
                 }
                 Section {
-                    NavigationLink(value: Page.recurring) { Label("Recurring", systemImage: "repeat") }
                     NavigationLink(value: Page.tags) { Label("Tags", systemImage: "number") }
                 }
                 if AppLock.available {
@@ -193,8 +192,8 @@ struct SettingsScreen: View {
                     let s = try await api.restoreFile(name: name, file: data, dryRun: true)
                     incoming = Incoming(restore: true, name: name, data: data, summary: [
                         "\(s.accounts) accounts, \(s.categories) categories, \(s.contacts) people",
-                        "\(s.transactions) entries, \(s.recurring) recurring, \(s.tags) tags" + (s.dateFrom.map { ", from \($0)" } ?? ""),
-                    ], errors: s.errors)
+                        "\(s.transactions) entries, \(s.tags) tags" + (s.dateFrom.map { ", from \($0)" } ?? ""),
+                    ] + (s.recurringLeftOut > 0 ? ["\(s.recurringLeftOut) recurring left out: finode no longer keeps them"] : []), errors: s.errors)
                 } else {
                     let s = try await api.importFile(name: name, file: data, dryRun: true)
                     var lines = ["\(s.transactions) entries" + (s.dateFrom != nil && s.dateTo != nil ? ", \(s.dateFrom!) to \(s.dateTo!)" : "")]

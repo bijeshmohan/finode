@@ -52,7 +52,6 @@ describe("Settings", () => {
       ["Backup, export and import", "/profile/data"],
       ["Tags", "/tags"],
       ["People", "/people"],
-      ["Recurring transactions", "/recurring"],
       ["AI assistants", "/profile/assistants"],
     ];
     for (const [name, href] of links) {

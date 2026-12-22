@@ -11,10 +11,9 @@ from ..repositories import (
     AccountRepository,
     EnvelopeRepository,
     ProfileRepository,
-    RecurringRepository,
     TransactionRepository,
 )
-from ..services import AccountService, BudgetService, RecurringService, ReportService, TransactionService
+from ..services import AccountService, BudgetService, ReportService, TransactionService
 from ..services.api_token import TokenOwner
 from ..services.category import CategoryService
 from ..services.envelope import EnvelopeService
@@ -39,7 +38,6 @@ class Services:
     accounts: AccountService
     transactions: TransactionService
     reports: ReportService
-    recurring: RecurringService
     budget: BudgetService
     envelopes: EnvelopeService
     categories: CategoryService
@@ -64,7 +62,4 @@ def services() -> Iterator[Services]:
             budget=BudgetService(EnvelopeRepository(db, uid)),
             envelopes=EnvelopeService(accounts, tr, EnvelopeRepository(db, uid)),
             categories=CategoryService(accounts),
-            recurring=RecurringService(
-                RecurringRepository(db, uid), accounts, TransactionService(tr, ar, pr, origin="recurring")
-            ),
         )

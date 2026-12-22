@@ -4,7 +4,7 @@ from uuid import UUID
 
 import pytest
 
-from tests.books import into, leg, new_envelope, post_account
+from tests.books import leg, new_envelope, post_account
 from tests.budget.test_budget import assign, budget, take
 from tests.svc import envelopes, services, unallocated
 
@@ -133,24 +133,6 @@ def test_an_old_entry_on_a_closed_account_can_still_be_edited(client, books):
         },
     )
     assert moved.status_code == 200, "moving it off the closed account is fine"
-
-
-def test_a_running_recurring_rule_blocks_closing(client, books):
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": books["old"]["id"],
-            **into(client, books["groceries"]),
-            "amount": "1",
-            "start_date": "2999-01-01",
-            "payee": "Netflix",
-        },
-    ).json()
-    refused = close(client, books["old"])
-    assert refused.status_code == 409 and "Netflix" in refused.json()["detail"]
-    paused = client.post(f"/api/recurring/{rule['id']}/pause")
-    assert paused.status_code == 200
-    assert close(client, books["old"]).status_code == 200
 
 
 def test_reopening_brings_back_the_account_its_groups_and_what_is_inside(client, books):

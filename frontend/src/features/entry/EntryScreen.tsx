@@ -277,14 +277,11 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           update={update}
           groups={groups}
           accountTypes={form.account_types}
-          dated
           autoFocus={!editing && onComputer()}
-          onKind={kindChanged}
           hideSides={split}
           // Recording and categorising are two steps (2026-12-15, the owner's choice): a new entry asks for no category;
           // editing one still shows it, which is where a category is changed.
           noCategories={!(categories ?? editing)}
-          showKinds={false}
           keypad={keypad}
           afterTotal={
             <div className={bold.payee}>

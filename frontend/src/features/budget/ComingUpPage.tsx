@@ -1,5 +1,5 @@
 // Coming up: until when, what it comes to and how many payments touch the budget's accounts, then the
-// days, soonest first. A rule's row opens the rule; an entry dated ahead opens on its edit screen and comes back here.
+// days, soonest first. A row opens its entry's edit screen and comes back here.
 // Each row's words and a day's total are the server's (services/coming_up_view.py).
 import { Link } from "react-router";
 
@@ -64,8 +64,8 @@ export function ComingUpPage() {
                     {day.total !== null && <span className={list.dayTotal}>{formatMoney(day.total, grouping)}</span>}
                   </h3>
                   <ul className={list.tile} data-list-card="">
-                    {day.rows.map((r, i) => (
-                      <li key={`${r.recurring_id ?? r.transaction_id ?? ""}-${String(i)}`}>
+                    {day.rows.map((r) => (
+                      <li key={r.transaction_id}>
                         <Row
                           icon={r.icon}
                           tint={r.tint}
@@ -74,11 +74,7 @@ export function ComingUpPage() {
                           detail={r.line.length > 0 ? <RowLine line={r.line} /> : undefined}
                           figure={<SignedAmount value={r.amount} sign={KIND_SIGN[r.kind]} />}
                           figureTone={r.income ? "in" : "plain"}
-                          to={
-                            r.recurring_id
-                              ? `/recurring/${r.recurring_id}/edit`
-                              : `/transactions/${r.transaction_id ?? ""}/edit?back=/budget/coming-up`
-                          }
+                          to={`/transactions/${r.transaction_id}/edit?back=/budget/coming-up`}
                         />
                       </li>
                     ))}

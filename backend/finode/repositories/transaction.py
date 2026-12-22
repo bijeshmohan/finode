@@ -15,7 +15,6 @@ from sqlmodel import Session, col, func, select
 from ..clock import LAST_DAY
 from ..models.account import Account
 from ..models.contact import ContactRequest, PartyTransaction
-from ..models.recurring import RecurringTransaction
 from ..models.tag import Tag, TransactionTag
 from ..models.transaction import Posting, PostingSide, Transaction
 from ..models.utils import without_nul
@@ -33,12 +32,11 @@ SYSTEM_PAYEES = ("Opening balance", "Balance adjustment")
 @dataclass(frozen=True)
 class NewEntry:
     """An entry to write, with what only its writer knows: who made it and last changed it (differing only in a
-    restore, which brings both back) and the recurring transaction and day it was recorded for, if any."""
+    restore, which brings both back)."""
 
     data: TransactionCreate
     created_via: str | None = None
     updated_via: str | None = None
-    recurring: tuple[UUID, date] | None = None
     # How its money that crossed the budget's edge is split across envelopes, checked (services/envelope_split.py).
     parts: Parts = ()
 
@@ -57,10 +55,9 @@ class TransactionRepository:
         self,
         data: TransactionCreate,
         origin: str | None = None,
-        recurring: tuple[UUID, date] | None = None,
         parts: Parts = (),
     ) -> Transaction:
-        return self.write([NewEntry(data, origin, origin, recurring, parts)])[0]
+        return self.write([NewEntry(data, origin, origin, parts)])[0]
 
     def create_many(
         self,
@@ -98,8 +95,6 @@ class TransactionRepository:
                 created_via=entry.created_via,
                 updated_via=entry.updated_via,
             )
-            if entry.recurring is not None:
-                transaction.recurring_id, transaction.recurring_date = entry.recurring
             self.db.add(transaction)
             made.append(transaction)
         self.db.flush()
@@ -488,22 +483,11 @@ class TransactionRepository:
         )
         return self.db.exec(statement).all()
 
-    def _retag_rules(self, old: str, new: str | None) -> None:
-        """Recurring rules keep their own list of tag names: follow a rename or a merge (`new`), or drop the tag (None)."""
-        for rule in self.db.exec(select(RecurringTransaction).where(RecurringTransaction.user_id == self.uid)).all():
-            if old not in (rule.tags or []):
-                continue
-            names = [new if name == old else name for name in rule.tags]
-            rule.tags = [name for name in dict.fromkeys(names) if name is not None]
-            self.db.add(rule)
-        self.db.flush()
-
     def rename_tag(self, old: str, new: str) -> None:
         """Give a tag a new name. When the new name is another tag of the person's, the two become one."""
         tag = self.db.exec(select(Tag).where(Tag.user_id == self.uid, Tag.name == old)).first()
         if tag is None:
             raise LookupError(f"no tag is called '{old}'!")
-        self._retag_rules(old, new)
         target = self.db.exec(select(Tag).where(Tag.user_id == self.uid, Tag.name == new)).first()
         if target is None:
             tag.name = new
@@ -532,7 +516,6 @@ class TransactionRepository:
         tag = self.db.exec(select(Tag).where(Tag.user_id == self.uid, Tag.name == name)).first()
         if tag is None:
             raise LookupError(f"no tag is called '{name}'!")
-        self._retag_rules(name, None)
         links = self.db.exec(
             select(TransactionTag).where(TransactionTag.user_id == self.uid, TransactionTag.tag_id == tag.id)
         ).all()
@@ -809,7 +792,7 @@ class TransactionRepository:
         return self.db.exec(select(func.max(Transaction.updated)).where(Transaction.user_id == self.uid)).one()
 
     def count_since(self, since: datetime, leaving_out: tuple[str, ...] = ()) -> int:
-        """Transactions created since a moment, not counting those made by the given origins (a recurring rule)."""
+        """Transactions created since a moment, not counting those made by the given origins (an import)."""
         statement = (
             select(func.count())
             .select_from(Transaction)

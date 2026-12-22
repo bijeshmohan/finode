@@ -52,15 +52,6 @@ def leg(place, side, amount, **extra):
     return {key: place["id"], "side": side, "amount": amount, **extra}
 
 
-def into(client, category):
-    """The fields of a simple recurring rule that pays a category: it records on Expenses or Income, with the category."""
-    roots = {a["name"]: a["id"] for a in client.get("/api/accounts/").json() if a["parent_id"] is None}
-    kind = category.get("kind") or next(
-        c["kind"] for c in client.get("/api/categories/").json() if c["id"] == category["id"]
-    )
-    return {"to_account_id": roots["Expenses" if kind == "expense" else "Income"], "category_id": category["id"]}
-
-
 def tool_leg(place, side, amount, **extra):
     """One row for an assistant's tool: it names a place (an id works as well as a path), as `account` or `category`."""
     key = "category" if "kind" in place else "account"

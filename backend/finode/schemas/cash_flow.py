@@ -16,7 +16,6 @@ class AccountMove(BaseModel):
 
 class EntryChange(BaseModel):
     transaction_id: UUID | None = None
-    recurring_id: UUID | None = None
     day: Date | None = None
     # One line for a person to read: "2026-10-05 EMI: Home Loan → Expenses (Home Loan)".
     summary: str
@@ -39,7 +38,5 @@ class ConversionPlan(BaseModel):
 class ConversionResult(BaseModel):
     rewritten: int = 0
     deleted: int = 0
-    recurring_rewritten: int = 0
-    recurring_ended: int = 0
     accounts_deleted: int = 0
     categories_made: list[str] = []

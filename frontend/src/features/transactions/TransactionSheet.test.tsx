@@ -44,11 +44,10 @@ describe("TransactionSheet", () => {
     expect(screen.getByText("Today · 13 Nov 2026")).toBeInTheDocument();
   });
 
-  it("says both who added an entry and that it repeats, as list rows no longer do", async () => {
-    sheet({ [PATH]: [200, details({ row: row({ recurring: true }), added_by: "Claude" })] });
+  it("says who added an entry, as list rows no longer do", async () => {
+    sheet({ [PATH]: [200, details({ added_by: "Claude" })] });
     await userEvent.click(await screen.findByText("More"));
     expect(screen.getByText("Added by Claude")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Recurring" })).toHaveAttribute("href", "/recurring");
   });
 
   it("asks before deleting, and does nothing when the answer is no", async () => {

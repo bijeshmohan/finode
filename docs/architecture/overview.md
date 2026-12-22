@@ -28,7 +28,7 @@ flowchart TD
 | Layer | Folder | Job | Must not |
 |---|---|---|---|
 | Front doors | `routers/`, `mcp_server/` | Turn a request into a service call and the answer into JSON or a tool result. Turn "not found" into a 404. | Touch the database, or repeat a ledger rule. |
-| Services | `services/` | The rules: balancing a transaction, deriving balances, the budget arithmetic, recurring rules, backup. | Know about HTTP. |
+| Services | `services/` | The rules: balancing a transaction, deriving balances, the budget arithmetic, backup. | Know about HTTP. |
 | Repositories | `repositories/` | Persistence. Every query is filtered by the signed-in user (`self.uid`). | Hold business rules. |
 | Models | `models/` | SQLModel tables, the source of truth for the schema together with the Alembic migrations. | |
 | Schemas | `schemas/` | Pydantic request and response shapes (`*Base`, `*Create`, `*Read`, `*Update`). | |
@@ -70,7 +70,7 @@ sequenceDiagram
 
 - mounts the JSON routers under `/api` and `/mcp` as a plain ASGI route (every other path is the app's, served by its own container);
 - registers small middlewares: sending a refreshed login cookie, refusing to be framed, and compressing answers;
-- runs two things in the `lifespan`: the MCP session managers and `recurring_runner`, a background loop that records due recurring transactions every `FINODE_RECURRING_INTERVAL_MINUTES` (default 15) in every worker.
+- runs the MCP session managers in the `lifespan`.
 
 The application does **not** create tables at start-up. Schema changes are Alembic migrations, applied by the `migrate` container before the app starts.
 

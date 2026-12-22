@@ -14,8 +14,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -65,9 +62,7 @@ import app.finode.api.EntryFormView
 import app.finode.api.PickGroup
 import app.finode.entry.Draft
 import app.finode.entry.newStart
-import app.finode.entry.Repeat
 import app.finode.entry.tagsOf
-import app.finode.api.RecurringForm
 import app.finode.entry.Kind
 import app.finode.entry.SideSpec
 import app.finode.entry.draft
@@ -101,7 +96,6 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import androidx.compose.material3.SuggestionChip
 import app.finode.api.PayeeSuggestions
-import app.finode.api.RecurringFormView
 import app.finode.entry.BUDGET_GROUPS
 import app.finode.entry.EARNING
 import app.finode.entry.OUTSIDE_GROUPS
@@ -125,9 +119,6 @@ internal fun keepOffline(api: Api, context: android.content.Context, form: Entry
     app.finode.sync.OutboxWorker.schedule(context)
     return true
 }
-
-/** The recurring form's own part: the rule being changed (none for a new one) and its schedule as the server has it. */
-internal data class RuleSetup(val id: String?, val view: RecurringFormView)
 
 /** The Add screen: a kind, an amount, where it came from and went, a day, a payee and a note; one Save. */
 @Composable
@@ -179,41 +170,6 @@ fun AddScreen(
     }
 }
 
-/** The recurring form: a rule's rows as the Add screen shows them, with its schedule; [ruleId] null makes a new one. */
-@Composable
-fun RuleEditScreen(api: Api, books: Books, ruleId: String?, modifier: Modifier, onBack: () -> Unit, onSaved: () -> Unit) {
-    var view by remember { mutableStateOf<RecurringFormView?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
-        error = null
-        try {
-            view = api.recurringForm(ruleId)
-        } catch (e: ApiError) {
-            error = e.message
-        }
-    }
-    val v = view
-    if (v == null) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val message = error
-            if (message != null) LoadError(message) { attempt++ } else CircularProgressIndicator()
-        }
-        return
-    }
-    val form = v.asEntryForm()
-    val start = if (ruleId == null) newStart(form) else editStart(form) as? EditStart.Ready
-    if (ruleId != null && start == null) {
-        val t = LocalTokens.current
-        Column(modifier.fillMaxSize()) {
-            PageTitle("Edit recurring", onBack = onBack)
-            Text("This rule has more lines than this screen shows. Change it in finode on the web.", color = t.text, modifier = Modifier.padding(16.dp))
-        }
-        return
-    }
-    EntryEditor(api, books, form, modifier, null, start, onBack, { onSaved() }, rule = RuleSetup(ruleId, v), reload = { attempt++ })
-}
-
 /** An entry this screen can't show whole: where it is changed instead. */
 @Composable
 private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, onBack: (() -> Unit)?, open: Open) {
@@ -247,7 +203,6 @@ private fun EntryEditor(
     start: EditStart.Ready?,
     onBack: (() -> Unit)?,
     onSaved: (String) -> Unit,
-    rule: RuleSetup? = null,
     reload: () -> Unit = {},
     sharedWith: String? = null,
     startKind: Kind? = null,
@@ -255,7 +210,7 @@ private fun EntryEditor(
     val t = LocalTokens.current
     val groups = form.groups
     // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
-    var kind by rememberSaveable { mutableStateOf(startKind?.takeIf { editId == null && rule == null } ?: start?.kind ?: Kind.EXPENSE) }
+    var kind by rememberSaveable { mutableStateOf(startKind?.takeIf { editId == null } ?: start?.kind ?: Kind.EXPENSE) }
     // The bold page (2026-12-13): its keypad shows while the amount is being typed; the small sheet it has open.
     var typing by rememberSaveable { mutableStateOf(true) }
     var panel by rememberSaveable { mutableStateOf<String?>(null) }
@@ -265,13 +220,12 @@ private fun EntryEditor(
     var category by rememberSaveable { mutableStateOf(start?.category) }
     // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
     var outside by rememberSaveable { mutableStateOf(form.outside) }
-    // An edited entry, or a new one started from somewhere (a repeat, a bill to pay), starts from what the form says.
-    val started = editId != null || start != null || rule != null
+    // An edited entry, or a new one started from somewhere (the same again, a bill to pay), starts from what the form says.
+    val started = editId != null || start != null
     var date by rememberSaveable { mutableStateOf(if (started) form.date else books.today) }
     var payee by rememberSaveable { mutableStateOf(if (started) form.payee else "") }
     var note by rememberSaveable { mutableStateOf(if (started) form.comment else "") }
     var tags by rememberSaveable { mutableStateOf(if (started) form.tags.joinToString(", ") else "") }
-    var repeat by rememberSaveable { mutableStateOf(Repeat.NEVER) }
     // The day the account posts it, when not the entry's own (a card that posts a day or two later).
     var postsOn by rememberSaveable { mutableStateOf(start?.postedOn) }
     var related by remember { mutableStateOf(form.related) }
@@ -279,12 +233,8 @@ private fun EntryEditor(
     var person by remember { mutableStateOf(form.payeePerson) }
     var picked by remember { mutableStateOf(false) }
     var suggestions by remember { mutableStateOf(PayeeSuggestions()) }
-    // A rule's schedule.
-    var frequency by rememberSaveable { mutableStateOf(rule?.view?.frequency ?: "monthly") }
-    var every by rememberSaveable { mutableStateOf((rule?.view?.every ?: 1).toString()) }
-    var endDate by rememberSaveable { mutableStateOf(rule?.view?.endDate) }
     var picking by remember { mutableStateOf<Picking?>(null) }
-    // Which day is being chosen: the entry's ("date"), the account's posting day ("posts") or a rule's end ("end").
+    // Which day is being chosen: the entry's ("date") or the account's posting day ("posts").
     var choosing by remember { mutableStateOf<String?>(null) }
     // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
     var making by remember { mutableStateOf<String?>(null) }
@@ -317,19 +267,19 @@ private fun EntryEditor(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     // Recording asks no category (2026-12-15, the owner's choice): it is given later, on Envelopes. Editing an entry
-    // and a recurring rule still name one.
-    val asksCategory = editId != null || rule != null
+    // still names one.
+    val asksCategory = editId != null
 
     // A choice stays only while the kind still offers it.
     fun keep(choice: String?, spec: SideSpec) =
         choice?.takeIf { id -> offered(spec, groups).any { g -> g.options.any { it.id == id } } }
 
-    val personMove = rule == null && withPerson(kind, from, to, groups)
+    val personMove = withPerson(kind, from, to, groups)
     val outsidePeople = personMove && outside
     val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
     val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
     // Sharing a bill is for a new entry; a shared bill is edited on the web.
-    val peopleGroup = if (editId == null && rule == null) groups.firstOrNull { it.title == "People" } else null
+    val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
     val manyAccounts = several.size > 1 && severalSide != null
     val canSplit = kind == Kind.EXPENSE && !bareTo && asksCategory
     val canShare = peopleGroup != null && !manyAccounts && ((kind == Kind.EXPENSE && !bareTo) || (kind == Kind.INCOME && !bareFrom))
@@ -339,9 +289,9 @@ private fun EntryEditor(
         else -> "one"
     }
     val draftShare = shareDraft(kind, amount, from, to, people, method, values.toMap(), mine, paid.toMap(), if (othersPaid) selfPaid else "")
-    val canName = rule == null && shown == "one" && kind != Kind.TRANSFER
+    val canName = shown == "one" && kind != Kind.TRANSFER
     val postingAccount = if (kind == Kind.INCOME) to else from
-    val canSelect = editId == null && rule == null && shown == "one"
+    val canSelect = editId == null && shown == "one"
 
     // The account sides (not the category) take several accounts.
     fun accountSide(which: Picking) = when (kind) {
@@ -395,7 +345,7 @@ private fun EntryEditor(
     LaunchedEffect(payee, person, picked) {
         suggestions = PayeeSuggestions()
         val typed = payee.trim()
-        if (typed.isEmpty() || person != null || picked || rule != null) return@LaunchedEffect
+        if (typed.isEmpty() || person != null || picked) return@LaunchedEffect
         delay(250)
         suggestions = try {
             api.payeeSuggestions(typed, editId != null)
@@ -495,50 +445,17 @@ private fun EntryEditor(
                             outside = outsidePeople,
                         )
                         built = entry
-                        val repeating = repeat.frequency
-                        val times = every.toIntOrNull()
-                        when {
-                            rule != null && (times == null || times !in 1..366) -> {
-                                problem = "Say how often: every 1 to 366"
-                                return@launch
-                            }
-                            rule != null -> {
-                                val ruleForm = RecurringForm(
-                                    payee = payee.trim(),
-                                    comment = note.trim(),
-                                    tags = entry.tags,
-                                    rows = d.rows,
-                                    frequency = frequency,
-                                    every = times ?: 1,
-                                    startDate = date,
-                                    endDate = endDate,
-                                )
-                                if (rule.id != null) api.updateRecurring(rule.id, ruleForm) else api.saveRecurring(ruleForm)
-                            }
-                            editId != null -> api.updateEntry(editId, entry)
-                            repeating != null -> api.saveRecurring(
-                                RecurringForm(
-                                    payee = payee.trim(),
-                                    comment = note.trim(),
-                                    tags = entry.tags,
-                                    rows = d.rows,
-                                    frequency = repeating,
-                                    startDate = date,
-                                ),
-                            )
-                            else -> api.saveEntry(entry)
-                        }
+                        if (editId != null) api.updateEntry(editId, entry) else api.saveEntry(entry)
                         onSaved("Saved")
                     } catch (e: ApiError) {
-                        // Offline, a new entry waits on the phone and is sent when the network returns; a change,
-                        // a recurring rule or a repeat needs the server there and then.
-                        val waiting = built?.takeIf { e.offline && editId == null && rule == null && repeat.frequency == null }
+                        // Offline, a new entry waits on the phone and is sent when the network returns; a change
+                        // needs the server there and then.
+                        val waiting = built?.takeIf { e.offline && editId == null }
                         problem = when {
                             waiting != null && keepOffline(api, context, waiting, payee, kind, amount) -> {
                                 onSaved(SAVED_OFFLINE)
                                 null
                             }
-                            e.offline && editId == null && rule == null -> "Repeating needs a connection. Save it once you're back online, or turn Repeat off."
                             else -> e.message
                         }
                         if (problem != null) haptics.performHapticFeedback(HapticFeedbackType.Reject)
@@ -587,46 +504,9 @@ private fun EntryEditor(
         )
     }
 
-    // The whole form, as a column: the page itself for the recurring form, and the More sheet on the bold page.
-    val formFields: @Composable (KindPaint?) -> Unit = { paint ->
+    // The whole form, as a column: the bold page's More sheet.
+    val formFields: @Composable () -> Unit = {
         val t = LocalTokens.current
-        if (paint == null) {
-            when {
-                rule != null -> PageTitle(if (rule.id == null) "New recurring" else "Edit recurring", onBack = onBack)
-                editId != null -> PageTitle("Edit entry", onBack = onBack)
-                onBack != null -> PageTitle("New entry", onBack = onBack)
-                else -> PageTitleInline("New entry")
-            }
-        }
-        rule?.view?.let { v ->
-            val where = when (v.status) {
-                "paused" -> "Paused"
-                "ended" -> "Ended"
-                "error" -> v.lastError ?: "Could not record the last one"
-                "active" -> v.nextDate?.let { "Next on " + dateChip(it, books.today) }
-                else -> null
-            }
-            where?.let { Text(listOfNotNull(v.schedule, it).joinToString(" · "), color = if (v.status == "error") t.danger else t.muted, fontSize = 14.sp) }
-        }
-        if (paint == null) {
-        KindToggle(Kind.entries.map { it.key to it.label }, kind.key) { key -> setKind(Kind.entries.first { it.key == key }) }
-        TextField(
-            value = amount,
-            onValueChange = { amount = cleanAmount(it, 2) },
-            placeholder = { Text("0", fontFamily = FigureFont, fontSize = 48.sp, color = t.faint, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-            prefix = { books.currency?.let { if (it == "INR") Text("₹", fontFamily = FigureFont, fontSize = 28.sp, color = t.muted) } },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FigureFont, fontSize = 48.sp, textAlign = TextAlign.Center),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        )
-        }
         val fromSpec = fromSide(kind)
         val toSpec = toSide(kind)
         // The category of an expense or an income is optional (2026-12-13): left out, it waits on Envelopes.
@@ -763,8 +643,8 @@ private fun EntryEditor(
                 fontSize = 13.sp,
             )
         }
-        ChoiceField(if (rule != null) "Starts" else "Date", dateChip(date, books.today)) { choosing = "date" }
-        if (rule == null && shown != "people" && postingAccount != null && !manyAccounts) {
+        ChoiceField("Date", dateChip(date, books.today)) { choosing = "date" }
+        if (shown != "people" && postingAccount != null && !manyAccounts) {
             val posts = postsOn
             if (posts == null || posts == date) {
                 TextButton(onClick = { choosing = "posts" }) { Text("The account posts it on another day") }
@@ -835,167 +715,118 @@ private fun EntryEditor(
                 IconButton(onClick = { related = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Not related") }
             }
         }
-        if (rule != null) {
-            val times = every.toIntOrNull() ?: 1
-            Text("Repeats", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rule.view.frequencies.forEach { f ->
-                    FilterChip(
-                        selected = frequency == f.value,
-                        onClick = { frequency = f.value },
-                        label = { Text(if (times > 1) "Every $times ${f.name}s" else "Every ${f.name}") },
-                    )
-                }
-            }
-            FilledField(
-                value = every,
-                onValueChange = { every = it.filter(Char::isDigit).take(3) },
-                label = { Text("Every how many") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ChoiceField("Ends", endDate?.let { dateChip(it, books.today) } ?: "Never") { choosing = "end" } }
-                if (endDate != null) IconButton(onClick = { endDate = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Never ends") }
-            }
-        }
-        // A new entry can repeat: it is saved as a recurring rule from its day, which records this one too.
-        if (editId == null && rule == null && shown != "people") {
-            Text("Repeat", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Repeat.entries.forEach { r ->
-                    FilterChip(selected = repeat == r, onClick = { repeat = r }, label = { Text(r.label) })
-                }
-            }
-        }
-        if (paint == null) {
-            problem?.let { Text(it, color = t.danger) }
-            Button(
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 96.dp).height(56.dp),
-                onClick = { save() },
-            ) { Text(if (saving) "Saving…" else if (editId != null) "Save changes" else "Save", fontSize = 16.sp) }
-        }
         Spacer(Modifier.height(16.dp))
     }
 
-    // An entry's page takes its kind's colour (2026-12-13); the recurring form keeps the plain look.
-    KindPage(if (rule == null) kind else null) { paint ->
-        if (paint == null) {
-            Column(
-                modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { formFields(null) }
-        } else {
-            BoldEntryPage(
-                paint = paint,
-                kind = kind,
-                amount = amount,
-                payee = payee,
-                dateLabel = if (date == books.today) "Today" else dateChip(date, books.today),
-                books = books,
-                modifier = modifier,
-                from = optionOf(from, groups),
-                to = optionOf(to, groups),
-                fromGroup = app.finode.entry.groupOf(from, groups),
-                toGroup = app.finode.entry.groupOf(to, groups),
-                categorySide = when {
-                    shown != "one" || !asksCategory -> null
-                    kind == Kind.EXPENSE && !bareTo -> "to"
-                    kind == Kind.INCOME && !bareFrom -> "from"
-                    else -> null
-                },
-                splitLabel = when (shown) {
-                    "lines" -> "Split across categories"
-                    "people" -> "Shared with people"
-                    else -> null
-                },
-                canSplit = canSplit || canShare,
-                noteSet = note.isNotEmpty(),
-                tagRow = { TagRow(api, tagsOf(tags), { tags = it.joinToString(", ") }, payee, paint) },
-                moreSet = repeat != Repeat.NEVER || postsOn != null || related != null || outside,
-                problem = problem,
-                saving = saving,
-                saveLabel = if (editId != null) "Save changes" else "Save ${kind.key}",
-                onClose = { onBack?.invoke() },
-                onKind = { setKind(it) },
-                onDate = { choosing = "date" },
-                onAmount = { amount = it },
-                onPick = { which ->
-                    picking = when (which) {
-                        "from" -> Picking.FROM
-                        "to" -> Picking.TO
-                        else -> Picking.CATEGORY
-                    }
-                },
-                onSwap = {
-                    val was = from
-                    from = to
-                    to = was
-                    category = null
-                },
-                onSplit = {
-                    if (shown == "one") mode = if (canSplit) "lines" else "people"
-                    panel = "more"
-                },
-                onPanel = { panel = it },
-                onSave = { save() },
-                fromCard = if (manyAccounts && severalSide == Picking.FROM) severalCard(fromSide(kind).title, paint) else null,
-                toCard = if (manyAccounts && severalSide == Picking.TO) severalCard(toSide(kind).title, paint) else null,
-                keypadAmount = typingRow?.takeIf { manyAccounts && it < several.lastIndex }?.let { several[it].amount } ?: amount,
-                onKeypad = { typed ->
-                    val row = typingRow?.takeIf { manyAccounts && it < several.lastIndex }
-                    if (row != null) several[row] = several[row].copy(amount = typed) else amount = typed
-                },
-                onAmountTap = { typingRow = null },
-            )
-            when (panel) {
-                "payee", "note", "tags" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
-                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        when (panel) {
-                            "payee" -> {
-                                FilledField(value = payee, onValueChange = {
-                                    payee = it
-                                    picked = false
-                                }, label = { Text("Payee or merchant") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                val chipPeople = if (canName) suggestions.people else emptyList()
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    suggestions.names.forEach { name ->
-                                        SuggestionChip(onClick = {
-                                            picked = true
-                                            payee = name
-                                            panel = null
-                                        }, label = { Text(name) })
-                                    }
-                                    chipPeople.forEach { p ->
-                                        SuggestionChip(onClick = {
-                                            picked = true
-                                            payee = p.name
-                                            person = p
-                                            panel = null
-                                        }, label = { Text("@" + p.name) })
-                                    }
+    // An entry's page takes its kind's colour (2026-12-13).
+    KindPage(kind) { paint ->
+        BoldEntryPage(
+            paint = paint,
+            kind = kind,
+            amount = amount,
+            payee = payee,
+            dateLabel = if (date == books.today) "Today" else dateChip(date, books.today),
+            books = books,
+            modifier = modifier,
+            from = optionOf(from, groups),
+            to = optionOf(to, groups),
+            fromGroup = app.finode.entry.groupOf(from, groups),
+            toGroup = app.finode.entry.groupOf(to, groups),
+            categorySide = when {
+                shown != "one" || !asksCategory -> null
+                kind == Kind.EXPENSE && !bareTo -> "to"
+                kind == Kind.INCOME && !bareFrom -> "from"
+                else -> null
+            },
+            splitLabel = when (shown) {
+                "lines" -> "Split across categories"
+                "people" -> "Shared with people"
+                else -> null
+            },
+            canSplit = canSplit || canShare,
+            noteSet = note.isNotEmpty(),
+            tagRow = { TagRow(api, tagsOf(tags), { tags = it.joinToString(", ") }, payee, paint) },
+            moreSet = postsOn != null || related != null || outside,
+            problem = problem,
+            saving = saving,
+            saveLabel = if (editId != null) "Save changes" else "Save ${kind.key}",
+            onClose = { onBack?.invoke() },
+            onKind = { setKind(it) },
+            onDate = { choosing = "date" },
+            onAmount = { amount = it },
+            onPick = { which ->
+                picking = when (which) {
+                    "from" -> Picking.FROM
+                    "to" -> Picking.TO
+                    else -> Picking.CATEGORY
+                }
+            },
+            onSwap = {
+                val was = from
+                from = to
+                to = was
+                category = null
+            },
+            onSplit = {
+                if (shown == "one") mode = if (canSplit) "lines" else "people"
+                panel = "more"
+            },
+            onPanel = { panel = it },
+            onSave = { save() },
+            fromCard = if (manyAccounts && severalSide == Picking.FROM) severalCard(fromSide(kind).title, paint) else null,
+            toCard = if (manyAccounts && severalSide == Picking.TO) severalCard(toSide(kind).title, paint) else null,
+            keypadAmount = typingRow?.takeIf { manyAccounts && it < several.lastIndex }?.let { several[it].amount } ?: amount,
+            onKeypad = { typed ->
+                val row = typingRow?.takeIf { manyAccounts && it < several.lastIndex }
+                if (row != null) several[row] = several[row].copy(amount = typed) else amount = typed
+            },
+            onAmountTap = { typingRow = null },
+        )
+        when (panel) {
+            "payee", "note", "tags" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (panel) {
+                        "payee" -> {
+                            FilledField(value = payee, onValueChange = {
+                                payee = it
+                                picked = false
+                            }, label = { Text("Payee or merchant") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            val chipPeople = if (canName) suggestions.people else emptyList()
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                suggestions.names.forEach { name ->
+                                    SuggestionChip(onClick = {
+                                        picked = true
+                                        payee = name
+                                        panel = null
+                                    }, label = { Text(name) })
+                                }
+                                chipPeople.forEach { p ->
+                                    SuggestionChip(onClick = {
+                                        picked = true
+                                        payee = p.name
+                                        person = p
+                                        panel = null
+                                    }, label = { Text("@" + p.name) })
                                 }
                             }
-                            "note" -> FilledField(value = note, onValueChange = { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-                            else -> FilledField(value = tags, onValueChange = { tags = it }, label = { Text("Tags, parted by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
-                        Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
+                        "note" -> FilledField(value = note, onValueChange = { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+                        else -> FilledField(value = tags, onValueChange = { tags = it }, label = { Text("Tags, parted by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
+                    Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
                 }
-                "more" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
-                    Column(
-                        Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        formFields(paint)
-                        Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
-                        Spacer(Modifier.height(16.dp))
-                    }
-                }
-                else -> {}
             }
+            "more" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
+                Column(
+                    Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    formFields()
+                    Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+            else -> {}
         }
     }
 
@@ -1155,7 +986,6 @@ private fun EntryEditor(
         val initial = when (which) {
             "posts" -> postsOn ?: date
             "row" -> tuningRow?.let { several.getOrNull(it)?.postsOn } ?: date
-            "end" -> endDate ?: date
             else -> date
         }
         val state = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(initial).toEpochDay() * DAY_MS)
@@ -1168,7 +998,6 @@ private fun EntryEditor(
                         when (which) {
                             "posts" -> postsOn = day
                             "row" -> tuningRow?.takeIf { it in several.indices }?.let { several[it] = several[it].copy(postsOn = if (day == date) null else day) }
-                            "end" -> endDate = day
                             else -> date = day
                         }
                     }

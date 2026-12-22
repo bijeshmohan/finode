@@ -140,7 +140,6 @@ struct EntryScreen: View {
         var out: [String] = []
         if let who = d.addedBy { out.append("Added by \(who)") }
         if let who = d.changedBy { out.append("Changed by \(who)") }
-        if d.row.recurring == true { out.append("Recorded by a recurring rule") }
         if let source = d.source { out.append("From \(source)") }
         return out
     }
@@ -257,7 +256,7 @@ struct TodoScreen: View {
             let (todo, coming) = pair
             List {
                 SectionHeading(text: "Needs you").pageBlock()
-                if todo.cardBills.isEmpty && todo.failingRules.isEmpty {
+                if todo.cardBills.isEmpty {
                     Text("Nothing needs you.").foregroundStyle(Tokens.muted).pageBlock()
                 }
                 ForEach(Array(todo.cardBills.enumerated()), id: \.element.id) { i, b in
@@ -269,7 +268,6 @@ struct TodoScreen: View {
                     }
                     .listCardRow(i, of: todo.cardBills.count)
                 }
-                ForEach(todo.failingRules) { r in ListRow(icon: nil, title: r.name, line: r.error).pageRow() }
                 SectionHeading(text: "Coming up this month").pageBlock()
                 if coming.days.isEmpty { Text("Nothing else this month.").foregroundStyle(Tokens.muted).pageBlock() }
                 ForEach(coming.days) { day in

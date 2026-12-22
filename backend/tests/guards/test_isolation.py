@@ -40,7 +40,6 @@ A_WORDS = [
     "Home Loan",
     "Employer",
     "Milk",
-    "Split rule",
     "Ada L",
     "Laptop",
     "A-Assistant",
@@ -76,7 +75,6 @@ LISTS = {
     ("GET", "/api/views/transaction-filters"),
     ("GET", "/api/views/home"),
     ("GET", "/api/views/entry-form"),
-    ("GET", "/api/views/recurring-form"),
     ("GET", "/api/views/accounts"),
     ("GET", "/api/views/categories"),
     ("GET", "/api/views/account-form"),
@@ -87,7 +85,6 @@ LISTS = {
     ("GET", "/api/views/to-file"),
     ("GET", "/api/views/to-sort"),
     ("GET", "/api/views/coming-up"),
-    ("GET", "/api/views/recurring"),
     ("GET", "/api/views/people"),
     ("GET", "/api/views/related-entries"),
     ("GET", "/api/accounts/"),
@@ -96,7 +93,6 @@ LISTS = {
     ("GET", "/api/backup"),
     ("GET", "/api/export"),
     ("GET", "/api/profile/"),
-    ("GET", "/api/recurring/"),
     ("GET", "/api/transactions/"),
     ("GET", "/api/transactions/payee-defaults"),
     ("GET", "/api/transactions/payee-suggestions"),
@@ -115,8 +111,6 @@ REFERENCES = {
     ("POST", "/api/contacts/"),
     ("POST", "/api/import"),
     ("PATCH", "/api/profile/"),
-    ("POST", "/api/recurring/"),
-    ("POST", "/api/recurring/form"),
     ("GET", "/api/views/opening-form"),
     ("POST", "/api/restore"),
     ("POST", "/api/transactions/"),
@@ -229,7 +223,6 @@ def world(client: TestClient, session, rich) -> World:
     w.roots = [a["id"] for a in doc["accounts"] if a["parent_id"] is None]
     w.tags = sorted({name for t in doc["transactions"] for name in t.get("tags", [])})
     w.transaction_ids = [t["id"] for t in doc["transactions"]] + [spare["id"]]
-    w.recurring_ids = [r["id"] for r in doc["recurring"]]
     w.contact_ids = [c["id"] for c in doc["contacts"]]
     w.expense_ids = [e["id"] for e in doc["shared_expenses"]]
     w.obligation_ids = [o["id"] for o in doc["obligations"]]
@@ -247,7 +240,6 @@ def world(client: TestClient, session, rich) -> World:
             *w.accounts.values(),
             *w.envelopes.values(),
             *w.transaction_ids,
-            *w.recurring_ids,
             *w.contact_ids,
             *w.expense_ids,
             *w.obligation_ids,
@@ -308,7 +300,6 @@ def candidates(world: World, name: str) -> list[str]:
         "envelope_id": list(world.envelopes.values()),
         "contact_id": world.contact_ids,
         "transaction_id": world.transaction_ids,
-        "recurring_id": world.recurring_ids,
         "token_id": [world.token_id],
         "grant_id": [world.grant_id],
         "name": world.tags,
@@ -317,22 +308,10 @@ def candidates(world: World, name: str) -> list[str]:
 
 def body_for(world: World, method: str, path: str) -> dict:
     """A valid-looking request, so a refusal comes from the ownership check and not from validation."""
-    mine, bills = world.b_mine["id"], world.b_bills["id"]
+    bills = world.b_bills["id"]
     bodies = {
         ("PATCH", "/api/accounts/{account_id}"): {"json": {"name": "hacked", "details": "hacked"}},
         ("PATCH", "/api/transactions/{transaction_id}"): {"json": {"payee": "hacked"}},
-        ("PUT", "/api/recurring/{recurring_id}/form"): {
-            "json": {
-                "start_date": "2999-01-01",
-                "rows": [
-                    {"choice": bills, "side": "debit", "amount": "5"},
-                    {"choice": mine, "side": "credit", "amount": "5"},
-                ],
-            }
-        },
-        ("PUT", "/api/recurring/{recurring_id}"): {
-            "json": {"from_account_id": mine, "to_account_id": bills, "amount": "1", "start_date": "2999-01-01"}
-        },
         ("POST", "/api/accounts/{account_id}/merge"): {"json": {"into": bills}},
         ("POST", "/api/categories/{category_id}/merge"): {"json": {"into": bills}},
         ("PATCH", "/api/categories/{category_id}"): {"json": {"name": "hacked"}},
@@ -403,7 +382,6 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
             "Opening balance",
             "Power",
         ]
-        assert client.get("/api/recurring/").json() == []
         assert [c["name"] for c in client.get("/api/contacts/", params={"include_archived": True}).json()] == [
             "Bea's friend"
         ]
@@ -413,7 +391,7 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
         assert client.get("/api/profile/").json()["first_name"] in (None, "")
         assert {l["name"] for l in month(client)["lines"]} <= {"Fun"}
         backup = client.get("/api/backup").json()
-        assert backup["recurring"] == [] and backup["allocations"] == [] and backup["envelope_moves"] == []
+        assert backup["allocations"] == [] and backup["envelope_moves"] == []
         assert {e["name"] for e in envelopes(client)["envelopes"]} <= {"Fun"}
         assert "Power" in json.dumps(backup) and not leaked(world, json.dumps(backup))
     assert seen == len(LISTS)
@@ -641,39 +619,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             "account under A's group (again)", "POST", "/api/accounts/", json={"name": "x", "parent_id": a["Banks"]}
         )
         refused(
-            "recurring on A's accounts",
-            "POST",
-            "/api/recurring/",
-            json={
-                "from_account_id": a["HDFC"],
-                "to_account_id": a["Groceries"],
-                "amount": "1",
-                "start_date": "2999-01-01",
-            },
-        )
-        refused(
-            "recurring split with A's",
-            "POST",
-            "/api/recurring/",
-            json={
-                "start_date": "2999-01-01",
-                "postings": [line({"id": a["Groceries"]}, "debit", "5"), line({"id": mine}, "credit", "5")],
-            },
-        )
-        for label, choice in (("account", a["HDFC"]), ("category", a["Groceries"])):
-            refused(
-                f"recurring form with A's {label}",
-                "POST",
-                "/api/recurring/form",
-                json={
-                    "start_date": "2999-01-01",
-                    "rows": [
-                        {"choice": choice, "side": "debit", "amount": "5"},
-                        {"choice": mine, "side": "credit", "amount": "5"},
-                    ],
-                },
-            )
-        refused(
             "opening form of A's person", "GET", "/api/views/opening-form", params={"contact_id": world.contact_ids[0]}
         )
         refused("API reopen A's account", "POST", f"/api/accounts/{a['HDFC']}/reopen")
@@ -789,7 +734,7 @@ async def test_b_s_assistant_cannot_reach_a(client: TestClient, session, world: 
 
         listed = json.dumps(payload(await c.call_tool("list_accounts", {})))
         assert not leaked(world, listed) and "Mine" in listed
-        for tool in ("get_overview", "check_books", "get_envelopes", "list_recurring"):
+        for tool in ("get_overview", "check_books", "get_envelopes"):
             assert not leaked(world, json.dumps(payload(await c.call_tool(tool, {})))), tool
         assert not leaked(world, json.dumps(payload(await c.call_tool("search_transactions", {}))))
         await fails("get_account", account="HDFC")
@@ -808,7 +753,6 @@ async def test_b_s_assistant_cannot_reach_a(client: TestClient, session, world: 
             to_account="Bills",
             envelopes=[{"envelope": world.envelopes["Treats"], "amount": "1"}],
         )
-        await fails("stop_recurring", recurring_id=world.recurring_ids[0])
         await fails("create_account", name="x", parent=a["Banks"])
     assert books_of(client, TEST_USER_ID) == before_a, "A's books were changed through an assistant"
 
@@ -842,7 +786,6 @@ def test_nothing_answers_without_a_sign_in(session, world: World):
                 for name in (
                     "account_id",
                     "transaction_id",
-                    "recurring_id",
                     "token_id",
                     "grant_id",
                     "category_id",

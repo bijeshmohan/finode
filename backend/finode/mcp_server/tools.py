@@ -25,7 +25,6 @@ from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
 from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
 from ..schemas.envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart, EnvelopeRead, EnvelopeSplitRead
-from ..schemas.recurring import RecurringCreate
 from ..schemas.transaction import (
     MAX_BATCH,
     PostingCreate,
@@ -100,12 +99,8 @@ finode is the user's personal double-entry ledger.
 - finode keeps everything in one currency, the user's own (shown by get_overview and list_accounts);
   there are no other currencies, shares or coins, and amounts are plain numbers in that currency.
 - Amounts are always positive; the from/to accounts (or debit/credit sides) give the direction.
-- Things that repeat (rent, salary, subscriptions) are recurring transactions: list_recurring shows
-  them, create_recurring sets one up (finode then records each occurrence by itself, so do not also
-  record the same payment by hand; give postings instead of from/to/amount for a split), stop_recurring
-  pauses one and skip_recurring_occurrence leaves out just the next occurrence.
 - A refund, reversal or cash-back can be linked to the earlier transaction with related_to (its id); it is a link
-  only and changes no amount. resume_recurring restarts a paused recurring transaction. Deleting a transaction is for good
+  only and changes no amount. Deleting a transaction is for good
   (finode keeps no history), so confirm with the user first.
 - Dates are YYYY-MM-DD; today's date is used when you leave the date out. Balances count entries
   up to today: an entry dated in the future shows once its day comes.
@@ -307,13 +302,6 @@ def _transaction_id(value: str) -> UUID:
         return UUID(value.strip())
     except ValueError:
         raise ToolError(f"'{value}' is not a transaction id: use the id from search_transactions!") from None
-
-
-def _recurring_id(value: str) -> UUID:
-    try:
-        return UUID(value.strip())
-    except ValueError:
-        raise ToolError(f"'{value}' is not a recurring transaction id: use the id from list_recurring!") from None
 
 
 # ---- reading ---------------------------------------------------------------------------------------
@@ -689,53 +677,6 @@ def spending_breakdown(
                 {"category": line.account.replace(" › ", ":"), "amount": text(line.amount)} for line in report.lines
             ],
         }
-
-
-@_tool_errors
-def list_recurring() -> dict[str, Any]:
-    """The user's recurring transactions (rent, salary, subscriptions): who pays whom, how often, and
-    when the next one is due."""
-    with services() as s:
-        index = _index(s)
-        rules = s.recurring.list()
-        return {
-            "recurring": [
-                {
-                    "id": str(r.id),
-                    **(
-                        {
-                            "postings": [
-                                {
-                                    "account": index.where(p.target, p.category_id)[0],
-                                    "side": p.side.value,
-                                    "amount": text(p.amount),
-                                }
-                                for p in r.postings
-                            ],
-                        }
-                        if r.postings
-                        else {
-                            "from": index.where(cast(UUID, r.from_account_id), r.category_id)[0],
-                            "to": index.where(cast(UUID, r.to_account_id), r.category_id)[0],
-                            "amount": text(r.amount),
-                        }
-                    ),
-                    "payee": r.payee,
-                    "note": r.comment,
-                    **({"tags": r.tags} if r.tags else {}),
-                    "every": f"{r.every} {r.frequency}" if r.every != 1 else r.frequency,
-                    "start_date": r.start_date.isoformat(),
-                    "end_date": r.end_date.isoformat() if r.end_date else None,
-                    "next_due": r.next_date.isoformat() if r.active else None,
-                    "status": "active" if r.active else "paused or ended",
-                    **({"problem": r.last_error} if r.last_error else {}),
-                }
-                for r in rules
-            ]
-        }
-
-
-# ---- writing ---------------------------------------------------------------------------------------
 
 
 @_tool_errors
@@ -1222,8 +1163,7 @@ def update_account(
 @_tool_errors
 def close_account(account: AccountRef) -> dict[str, Any]:
     """Close an account and everything inside it: nothing more can be posted to it and it leaves the pickers, but
-    its history stays and the user can reopen it. Refused while anything inside still holds money or a recurring
-    transaction still uses it. (A category is closed with close_category.)"""
+    its history stays and the user can reopen it. Refused while anything inside still holds money. (A category is closed with close_category.)"""
     with services() as s:
         entry = _index(s).find(account)
         s.accounts.close(entry.account.id)
@@ -1248,7 +1188,7 @@ def merge_accounts(
     dry_run: DryRun = False,
 ) -> dict[str, Any]:
     """Make one account part of another, e.g. two accounts that turned out to be the same bank account: all its
-    entries and recurring rules become the other's, its balance moves with them, and it is deleted. Both must be
+    entries become the other's, its balance moves with them, and it is deleted. Both must be
     plain accounts under the same top-level account. It cannot be undone, so call it with dry_run=true first, tell
     the user what would move, and only merge after their go-ahead. (Categories are merged with merge_categories.)"""
     with services() as s:
@@ -1263,140 +1203,10 @@ def merge_accounts(
             "into": done.into,
             "balance_moved": text(done.balance_moved),
             "entries_moved": done.entries_moved,
-            "recurring_rules_moved": done.recurring_rules_moved,
         }
         if done.merged:
             out["into_id"] = str(target.account.id)
         return out
-
-
-@_tool_errors
-def create_recurring(
-    amount: Annotated[
-        Amount | None,
-        Field(description="How much leaves the 'from' account each time (a simple rule; not with postings)"),
-    ] = None,
-    from_account: Annotated[AccountRef | None, Field(description="A simple rule: where the money comes from")] = None,
-    to_account: Annotated[AccountRef | None, Field(description="A simple rule: where it goes")] = None,
-    frequency: Annotated[
-        Literal["daily", "weekly", "monthly", "yearly"], Field(description="The unit between occurrences")
-    ] = "monthly",
-    every: Annotated[int, Field(ge=1, le=366, description="Every N units: 2 with weekly is fortnightly")] = 1,
-    start_date: Annotated[
-        date | None,
-        Field(description="First occurrence, YYYY-MM-DD; today when left out. Past dates are recorded right away"),
-    ] = None,
-    end_date: Annotated[date | None, Field(description="Last possible occurrence; none when left out")] = None,
-    payee: Annotated[str | None, Field(max_length=40)] = None,
-    note: Annotated[str | None, Field(max_length=200)] = None,
-    category: CategoryParam = None,
-    tags: TagsParam = None,
-    postings: Annotated[
-        list[PostingIn] | None,
-        Field(
-            min_length=2,
-            description="Instead of from, to and amount: a split over several accounts, like record_split (debits must equal credits)",
-        ),
-    ] = None,
-) -> dict[str, Any]:
-    """Set up a transaction that finode records by itself on a schedule (rent, salary, a subscription).
-    Give from_account, to_account and amount for a simple one, or postings for a split (a salary with
-    deductions, a bill over several categories). Check list_recurring first so you don't create a duplicate."""
-    with services() as s:
-        index = _index(s)
-        if postings:
-            if any(v is not None for v in (amount, from_account, to_account)):
-                raise ToolError("give either from_account, to_account and amount, or postings, not both!")
-            source = target = None
-            if category:
-                raise ToolError("with postings, name the category on each row, not on the rule!")
-            rows = _postings(postings, _places(s))
-            shape: dict[str, Any] = {
-                "postings": [
-                    {"account_id": r.account_id, "side": r.side, "amount": r.amount, "category_id": r.category_id}
-                    for r in rows
-                ]
-            }
-        else:
-            if amount is None or from_account is None or to_account is None:
-                raise ToolError("give from_account, to_account and amount, or postings!")
-            places = _places(s)
-            source, target = places.find(from_account), places.find(to_account)
-            shape = {
-                "from_account_id": source.account,
-                "to_account_id": target.account,
-                "amount": amount,
-                "category_id": _category_id(places, category) or target.category or source.category,
-            }
-        created = s.recurring.create(
-            RecurringCreate(
-                **shape,
-                payee=payee,
-                comment=note,
-                tags=tags or [],
-                frequency=frequency,
-                every=every,
-                start_date=start_date or _today(),
-                end_date=end_date,
-            )
-        )
-        s.recurring.process_due()
-        rule = s.recurring.read(created.id)
-        if rule is None:
-            raise ToolError("the recurring transaction was not saved")
-        what = (
-            {"from": source.path, "to": target.path, "amount": text(rule.amount)}
-            if source is not None and target is not None
-            else {
-                "postings": [
-                    {"account": index.where(p.target, p.category_id)[0], "side": p.side.value, "amount": text(p.amount)}
-                    for p in rule.postings
-                ]
-            }
-        )
-        return {
-            "created": {
-                "id": str(rule.id),
-                **what,
-                **({"tags": rule.tags} if rule.tags else {}),
-                "every": f"{rule.every} {rule.frequency}" if rule.every != 1 else rule.frequency,
-                "next_due": rule.next_date.isoformat() if rule.active else None,
-            }
-        }
-
-
-@_tool_errors
-def stop_recurring(
-    recurring_id: Annotated[str, Field(description="The id from list_recurring")],
-) -> dict[str, Any]:
-    """Pause a recurring transaction: nothing more is recorded until the user resumes it in finode.
-    What it already recorded is kept."""
-    with services() as s:
-        recurring_uuid = _recurring_id(recurring_id)
-        rule = s.recurring.set_active(recurring_uuid, False)
-        if rule is None:
-            raise ToolError("no recurring transaction has that id!")
-        return {"paused": str(rule.id)}
-
-
-@_tool_errors
-def skip_recurring_occurrence(
-    recurring_id: Annotated[str, Field(description="The id from list_recurring")],
-) -> dict[str, Any]:
-    """Leave out the next occurrence of a running recurring transaction (a month without the subscription):
-    nothing is recorded for it and the rule carries on with the one after. Only when the user asks."""
-    with services() as s:
-        recurring_uuid = _recurring_id(recurring_id)
-        before = s.recurring.read(recurring_uuid)
-        if before is None:
-            raise ToolError("no recurring transaction has that id!")
-        rule = s.recurring.skip_next(recurring_uuid)
-        if rule is None:
-            raise ToolError("no recurring transaction has that id!")
-        return {
-            "skipped": before.next_date.isoformat(),
-            "next_due": rule.next_date.isoformat() if rule.active else None,
-        }
 
 
 def _today() -> date:
@@ -1657,20 +1467,6 @@ def check_books(as_of: str | None = None) -> dict[str, Any]:
         }
 
 
-@_tool_errors
-def resume_recurring(
-    recurring_id: Annotated[str, Field(description="The id from list_recurring")],
-) -> dict[str, Any]:
-    """Resume a paused recurring transaction. What fell due while it was paused is not recorded late; it carries on
-    from the next occurrence."""
-    with services() as s:
-        recurring_uuid = _recurring_id(recurring_id)
-        rule = s.recurring.set_active(recurring_uuid, True)
-        if rule is None:
-            raise ToolError("no recurring transaction has that id!")
-        return {"resumed": str(rule.id), "next_due": rule.next_date.isoformat() if rule.active else None}
-
-
 # Changing accounts: only on a connection allowed to manage them (the others list these tools but they refuse).
 @_tool_errors
 def rename_tag(
@@ -1804,10 +1600,10 @@ def reopen_category(category: Annotated[str, Field(description="The category's p
 @_tool_errors
 def merge_categories(
     category: Annotated[str, Field(description="The category to fold away (path or id)")],
-    into: Annotated[str, Field(description="The category that takes its entries and rules (path or id)")],
+    into: Annotated[str, Field(description="The category that takes its entries (path or id)")],
     dry_run: DryRun = False,
 ) -> dict[str, Any]:
-    """Make one category part of another of the same kind: its entries and recurring rules become the other's and it
+    """Make one category part of another of the same kind: its entries become the other's and it
     goes (a category is an account: this is an account merge). With dry_run=true nothing changes and the answer says what would move."""
     with services() as s:
         index = _categories(s)
@@ -1821,7 +1617,6 @@ def merge_categories(
             "into": target.name,
             "entries_moved": result.entries_moved,
             "plan_months_moved": result.plan_months_moved,
-            "recurring_rules_moved": result.recurring_rules_moved,
         }
 
 
@@ -1854,7 +1649,6 @@ READ_TOOLS = [
     check_balance,
     get_card_bill,
     spending_breakdown,
-    list_recurring,
     check_books,
     get_envelopes,
     get_envelope,
@@ -1867,10 +1661,6 @@ WRITE_TOOLS = [
     (delete_transaction, DESTRUCTIVE),
     (create_account, WRITE),
     (create_category, WRITE),
-    (create_recurring, WRITE),
-    (stop_recurring, IDEMPOTENT_WRITE),
-    (skip_recurring_occurrence, WRITE),
-    (resume_recurring, IDEMPOTENT_WRITE),
     (fill_envelope, WRITE),
     (move_envelope_money, WRITE),
     (create_envelope, WRITE),

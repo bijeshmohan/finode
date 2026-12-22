@@ -10,7 +10,7 @@ from finode.clock import local_today
 from finode.services.home import greeting
 from finode.services.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
-from tests.books import fill, into, leg, new_envelope, post_account, split
+from tests.books import fill, leg, new_envelope, post_account, split
 from tests.guards.test_isolation import B_USER, signed_in_as
 from tests.svc import services
 
@@ -82,7 +82,7 @@ def test_rows_say_what_the_list_says(client, session, books):
         expected.kind,
         "597.00",
     )
-    assert row["is_system"] is False and row["recurring"] is False
+    assert row["is_system"] is False
 
 
 def test_upcoming_is_apart_from_the_list(client, books):
@@ -160,24 +160,6 @@ def test_details_of_someone_elses_entry_are_not_found(client, books):
     with signed_in_as(B_USER):
         assert client.get(f"/api/views/transactions/{made['id']}").status_code == 404
     assert client.get("/api/views/transactions/00000000-0000-4000-8000-0000000000aa").status_code == 404
-
-
-def test_recurring_falls_due_before_the_list(client, books):
-    yesterday = TODAY - timedelta(days=1)
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": books["bank"]["id"],
-            **into(client, books["food"]),
-            "amount": "7",
-            "frequency": "monthly",
-            "start_date": yesterday.isoformat(),
-            "payee": "Gym",
-        },
-    )
-    assert rule.status_code == 201, rule.text
-    month = yesterday.strftime("%Y-%m")
-    assert "Gym" in payees_of(view(client, month=month))
 
 
 # ---- Home ----------------------------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@ from finode.config import settings
 from finode.ratelimit import AttemptLimiter
 from finode.routers import auth as auth_router
 from tests.auth.test_api_auth import APP, SIGN_UP, signup_on  # noqa: F401  (a fixture used by name)
-from tests.books import into, leg, post_account
+from tests.books import leg, post_account
 
 # ---- the counter ----------------------------------------------------------------------------------------------
 
@@ -149,25 +149,12 @@ def test_transactions_are_limited_in_total(client, two_accounts, monkeypatch):
     assert refused.status_code == 400 and "limit of 2 transactions" in refused.json()["detail"]
 
 
-def test_new_transactions_a_day_are_limited_but_not_recurring_ones(client, two_accounts, monkeypatch):
+def test_new_transactions_a_day_are_limited(client, two_accounts, monkeypatch):
     a, b = two_accounts
     monkeypatch.setattr(settings, "max_transactions_per_day", 2)
     assert make_tx(client, b, a).status_code == 201 and make_tx(client, b, a).status_code == 201
     refused = make_tx(client, b, a)
     assert refused.status_code == 400 and "new transactions a day" in refused.json()["detail"]
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": a["id"],
-            **into(client, b),
-            "amount": "1",
-            "frequency": "daily",
-            "start_date": "2026-09-01",
-        },
-    )
-    assert rule.status_code == 201
-    made = [t for t in client.get("/api/transactions/").json() if t.get("created_via") == "recurring"]
-    assert len(made) > 5, "a rule catching up is not a person typing"
 
 
 def test_a_transaction_cannot_have_endless_rows(client, two_accounts, monkeypatch):

@@ -88,7 +88,6 @@ describe("TransactionList", () => {
         rows={[
           row({
             id: "a",
-            recurring: true,
             line: [
               { text: "Groceries", joint: "", icon: null },
               { text: "HDFC Card (+1)", joint: " · ", icon: "credit-card" },
@@ -101,7 +100,6 @@ describe("TransactionList", () => {
     const entry = await screen.findByRole("button", { name: /Swiggy/ });
     expect(entry).toHaveTextContent("Groceries · HDFC Card (+1)");
     expect(entry).not.toHaveTextContent("→");
-    expect(entry).not.toHaveTextContent("Recurring");
     expect(entry.querySelectorAll("[data-icon]")).toHaveLength(2); // the tile's icon and the card's
     expect(entry.querySelector('[data-icon="credit-card"]')).not.toBeNull();
   });

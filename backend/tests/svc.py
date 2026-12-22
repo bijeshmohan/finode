@@ -6,12 +6,10 @@ from types import SimpleNamespace
 from finode.repositories import AccountRepository, ProfileRepository, TransactionRepository
 from finode.repositories.category import CategoryRepository
 from finode.repositories.envelope import EnvelopeRepository
-from finode.repositories.recurring import RecurringRepository
 from finode.services.account import AccountService
 from finode.services.budget import BudgetService
 from finode.services.category import CategoryService
 from finode.services.envelope import EnvelopeService
-from finode.services.recurring import RecurringService
 from finode.services.report import ReportService
 from finode.services.transaction import TransactionService
 
@@ -32,9 +30,6 @@ def services(session, user=TEST_USER_ID, origin="api"):
         categories=CategoryService(accounts),
         budget=BudgetService(EnvelopeRepository(session, user)),
         envelopes=EnvelopeService(accounts, tr, EnvelopeRepository(session, user)),
-        recurring=RecurringService(
-            RecurringRepository(session, user), accounts, TransactionService(tr, ar, pr, origin="recurring")
-        ),
     )
 
 

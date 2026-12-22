@@ -84,8 +84,6 @@ that it is **its own thing**, no longer a spending category.
 - **Editing an entry** keeps its envelope split while it still fits. If an edit makes the outflow smaller than the
   split, the save is refused with a message ("the envelopes hold 1,000 but 800 leaves the budget"); the edit screen
   shows the split to fix in the same step. An entry that no longer leaves the budget drops its split.
-- **Recurring rules** carry their categories (as postings, already) and an optional envelope split, written onto
-  each entry they record.
 - Envelope balance = fills and moves in − moves out − envelope spends (+ refunds named to it). Unallocated = the
   budget accounts' balance − the sum of envelope balances. Home's "Left in envelopes" is unchanged.
 

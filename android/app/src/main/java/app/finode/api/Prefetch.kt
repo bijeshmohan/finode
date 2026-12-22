@@ -54,7 +54,6 @@ object Prefetch {
             envelopeIds.forEach { id -> reads += { quietly { api.envelope(id) } } }
             reads += { quietly { api.todo() } }
             reads += { quietly { api.comingUp() } }
-            reads += { quietly { api.recurring() } }
             reads += { quietly { api.tags() } }
             reads += { quietly { api.profile() } }
             // An entry hardly changes once saved: only those the phone has no copy of yet (opening one reads it again).

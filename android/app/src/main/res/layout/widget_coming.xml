@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Coming up (widget/Widgets.kt): up to three bills and repeats before the month ends, soonest first. -->
+<!-- Coming up (widget/Widgets.kt): up to three payments before the month ends, soonest first. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"

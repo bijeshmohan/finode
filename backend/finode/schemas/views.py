@@ -16,7 +16,6 @@ from .envelope import EnvelopeLine, EnvelopeSplitRead
 from .report import NetWorthLine
 from .shared_expense import ExpensePreview
 from .shared_income import IncomePreview
-from .todo import TodoRule
 from .transaction import RelatedRef
 
 Kind = Literal["expense", "income", "transfer"]
@@ -45,7 +44,6 @@ class RowRead(BaseModel):
     # One account's opening balance: several on one day fold into one row.
     is_opening: bool
     related: RelatedRef | None
-    recurring: bool
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
     # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
@@ -193,7 +191,7 @@ class PaceRead(BaseModel):
 
 
 class SoonRowRead(BaseModel):
-    """One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill (`bill`)."""
+    """One row of Next 7 days: an entry dated ahead or a card's bill (`bill`)."""
 
     date: Date
     title: str
@@ -618,7 +616,6 @@ class TodoBill(BaseModel):
 class TodoView(BaseModel):
     count: int
     card_bills: list[TodoBill]
-    failing_rules: list[TodoRule]
 
 
 class ComingRowRead(BaseModel):
@@ -628,9 +625,8 @@ class ComingRowRead(BaseModel):
     income: bool
     # Spending ("−"), earning ("+") or a move between accounts (no sign).
     kind: Kind
-    # A rule's occurrence (not recorded yet) or an entry dated ahead: one of the two.
-    recurring_id: UUID | None
-    transaction_id: UUID | None
+    # The entry dated ahead.
+    transaction_id: UUID
     # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
     icon: str
     # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
@@ -649,61 +645,6 @@ class ComingUpView(BaseModel):
     count: int
     total: Decimal | None
     days: list[ComingDayRead]
-
-
-class RuleRowRead(BaseModel):
-    id: UUID
-    # The payee, else the name of where the money goes.
-    title: str
-    amount: Decimal
-    # "Every month", "Every 2 weeks"
-    schedule: str
-    status: Literal["active", "paused", "ended", "error"]
-    next_date: Date
-    last_error: str | None
-
-
-class RecurringView(BaseModel):
-    # Active rules and those that could not be recorded.
-    live: list[RuleRowRead]
-    # Paused and ended ones.
-    stopped: list[RuleRowRead]
-
-
-class FrequencyChoice(BaseModel):
-    # "monthly"
-    value: str
-    # "month": one of them ("Every month", "Every 2 months")
-    name: str
-
-
-class RecurringFormView(BaseModel):
-    """Where the recurring form starts: the rule's rows as the Add screen shows them (no posting day, no people), its
-    schedule, and for a rule being edited where it stands."""
-
-    editing: bool
-    kind: Literal["expense", "income", "transfer", "other"]
-    total: Decimal | None
-    payee: str
-    comment: str
-    tags: list[str]
-    from_rows: list[FormRow]
-    to_rows: list[FormRow]
-    groups: list[PickGroupRead]
-    account_types: list[AccountTypeOption]
-    frequency: str
-    every: int
-    start_date: Date
-    end_date: Date | None
-    frequencies: list[FrequencyChoice]
-    # A rule being edited:
-    status: Literal["active", "paused", "ended", "error"] | None = None
-    schedule: str | None = None
-    active: bool | None = None
-    next_date: Date | None = None
-    last_date: Date | None = None
-    skipped_date: Date | None = None
-    last_error: str | None = None
 
 
 # ---- People ---------------------------------------------------------------------------------------------------------

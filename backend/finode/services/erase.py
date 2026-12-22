@@ -37,7 +37,7 @@ class EraseService:
         return removed
 
     def erase_books(self) -> dict[str, int]:
-        """Accounts, transactions, budget, recurring rules and the audit trail."""
+        """Accounts, transactions, budget and the audit trail."""
         removed = self._erase(KEPT_WITH_THE_BOOKS)
         return removed
 

@@ -61,6 +61,6 @@ describe("the tab's title", () => {
     const untitled = leaves(routes)
       .filter((route) => !(route.handle as RouteHandle | undefined)?.title)
       .map((route) => route.path);
-    expect(untitled).toEqual(["/login", "/signup", "/", "/recurring/:recurringId"]);
+    expect(untitled).toEqual(["/login", "/signup", "/"]);
   });
 });

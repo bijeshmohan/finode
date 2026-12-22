@@ -133,7 +133,7 @@ struct ComingUpWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Coming up")
-        .description("Bills and repeats due before the month ends.")
+        .description("Bills and payments due before the month ends.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

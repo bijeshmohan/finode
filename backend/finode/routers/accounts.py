@@ -82,7 +82,7 @@ def update_account(account_id: UUID, data: AccountUpdate, accounts: Accounts):
 
 @router.delete("/{account_id}", status_code=204)
 def delete_account(account_id: UUID, accounts: Accounts):
-    """Delete an account for good; refused when it has entries, sub-accounts or a recurring rule (close it instead)."""
+    """Delete an account for good; refused when it has entries, or sub-accounts (close it instead)."""
     try:
         account = accounts.delete(account_id)
     except AccountInUseError as e:
@@ -110,7 +110,7 @@ def _closing(action: Callable[[UUID], Any], account_id: UUID):
 @router.post("/{account_id}/close", response_model=AccountRead, status_code=200)
 def close_account(account_id: UUID, accounts: Accounts):
     """Close an account (and everything inside it): its history stays, nothing more can be posted to it.
-    Refused while it holds a balance or a recurring transaction still uses it."""
+    Refused while it holds a balance."""
     return _closing(accounts.close, account_id)
 
 
@@ -122,7 +122,7 @@ def reopen_account(account_id: UUID, accounts: Accounts):
 
 @router.post("/{account_id}/merge", response_model=MergeResult, status_code=200)
 def merge_account(account_id: UUID, data: MergeRequest, accounts: Accounts, dry_run: bool = False):
-    """Make this account part of another (`into`): its entries, recurring rules and shared bills become the
+    """Make this account part of another (`into`): its entries and shared bills become the
     other's and it is deleted, all or nothing. Both must be plain accounts of the same top-level account
     (this one without sub-accounts, the other open and able to take entries). Refused when an entry or rule has both on
     opposite sides, or only one is part of the budget. With `dry_run=true` nothing changes and the answer says what

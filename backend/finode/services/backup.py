@@ -1,7 +1,7 @@
 """A complete backup of what a user has recorded, and restoring it into an empty ledger.
 
 The ledger and CSV exports carry accounts and transactions; this one also carries everything
-around them (settings, budget plan, recurring rules, account flags such as
+around them (settings, budget plan, account flags such as
 "part of the budget" and "closed"), so it can rebuild the whole book. Left out on purpose: access tokens and
 connected apps (secrets and sign-ins to set up again) and the audit history (it describes the old rows).
 Restoring creates everything with new ids, all or nothing in one database transaction.
@@ -29,7 +29,6 @@ from ..models.contact import (
     SharedExpense,
 )
 from ..models.envelope import Envelope
-from ..models.recurring import RecurringTransaction
 from ..models.transaction import PostingSide
 from ..repositories import (
     AccountRepository,
@@ -41,7 +40,6 @@ from ..repositories import (
 from ..repositories.contact import ContactRepository
 from ..repositories.envelope import EnvelopeRepository, NewFill
 from ..repositories.obligation import ObligationRepository
-from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..repositories.transaction import NewEntry
 from ..schemas.account import AccountBase, AccountType, BillRounding
@@ -62,8 +60,6 @@ from ..schemas.backup import (
     BackupPartyTransaction,
     BackupPosting,
     BackupProfile,
-    BackupRecurring,
-    BackupRecurringPosting,
     BackupSettlement,
     BackupShare,
     BackupSharedExpense,
@@ -96,13 +92,11 @@ class BackupService:
         ar: AccountRepository,
         tr: TransactionRepository,
         pr: ProfileRepository,
-        rr: RecurringRepository,
     ):
         self.accounts = accounts
         self.ar = ar
         self.tr = tr
         self.pr = pr
-        self.rr = rr
         self.books = BookRepository(tr.db, tr.uid)
         self.cr = CategoryRepository(tr.db, tr.uid)
         self.er = EnvelopeRepository(tr.db, tr.uid)
@@ -144,7 +138,6 @@ class BackupService:
         postings: dict[UUID, list] = {}
         for p in sorted(self.tr.all_postings(), key=lambda p: (p.side != PostingSide.DEBIT, p.created)):
             postings.setdefault(p.transaction_id, []).append(p)
-        recurring_rows = self.rr.postings()
         tags = self.tr.all_tag_map()
         split: dict[UUID, list[BackupEnvelopePart]] = {}
         # The budget's moves are written as the person made them: the fills and moves, and each entry's split. Unallocated,
@@ -202,8 +195,6 @@ class BackupService:
                     comment=t.comment,
                     created_via=t.created_via,
                     updated_via=t.updated_via,
-                    recurring_id=t.recurring_id,
-                    recurring_date=t.recurring_date,
                     related_id=t.related_id,
                     tags=tags.get(t.id, []),
                     source=t.source,
@@ -222,37 +213,6 @@ class BackupService:
                     envelopes=split.get(t.id, []),
                 )
                 for t in sorted(self.tr.list(), key=lambda t: (t.date, t.created))
-            ],
-            recurring=[
-                BackupRecurring(
-                    id=r.id,
-                    from_account=book(r.from_account_id)[0] if r.from_account_id else None,
-                    to_account=book(r.to_account_id)[0] if r.to_account_id else None,
-                    amount=r.amount,
-                    category=next((book(a)[1] for a in (r.to_account_id, r.from_account_id) if a and book(a)[1]), None),
-                    postings=[
-                        BackupRecurringPosting(
-                            account=book(p.account_id)[0],
-                            side=PostingSide(p.side),
-                            amount=p.amount,
-                            category=book(p.account_id)[1],
-                        )
-                        for p in recurring_rows.get(r.id, [])
-                    ],
-                    payee=r.payee,
-                    comment=r.comment,
-                    tags=list(r.tags or []),
-                    frequency=r.frequency,
-                    every=r.every,
-                    start_date=r.start_date,
-                    end_date=r.end_date,
-                    next_date=r.next_date,
-                    last_date=r.last_date,
-                    skipped_date=r.skipped_date,
-                    active=r.active,
-                    last_error=r.last_error,
-                )
-                for r in self.rr.list()
             ],
             # The monthly plan is gone (2026-12-19): its rows are envelope fills now. Kept empty for older readers.
             allocations=[],
@@ -365,7 +325,6 @@ class BackupService:
             not own
             and not any(c.system_key is None for c in self.cr.list())
             and not self.tr.account_ids_with_postings()
-            and not self.rr.list()
             and not self.er.fills()
             and not self.er.envelopes()
         )
@@ -387,8 +346,8 @@ class BackupService:
             return summary
         if not self.can_restore():
             summary.errors = [
-                "a backup can only be restored into an empty ledger: you already have accounts, transactions, "
-                "recurring transactions or a budget."
+                "a backup can only be restored into an empty ledger: you already have accounts, transactions "
+                "or a budget."
             ]
             return summary
         if file.version < 3:  # tags used to be #words in the note: they become tags, as in the migration
@@ -414,7 +373,7 @@ class BackupService:
         summary.contacts = len(file.contacts)
         summary.shared_expenses = len(file.shared_expenses)
         summary.transactions = len(file.transactions)
-        summary.recurring = len(file.recurring)
+        summary.recurring_left_out = len(file.recurring)
         summary.allocations = len(self._spending_plan(file))
         summary.envelopes = len(file.envelopes)
         summary.envelope_moves = len(file.envelope_moves)
@@ -446,7 +405,7 @@ class BackupService:
     def _upgrade(file: BackupFile) -> None:
         """A file from before version 5 kept categories as Income and Expenses accounts (with the same ids). Make them
         categories: the accounts go, a line on one posts to Expenses or Income with the category on it, and the
-        rules and plan rows (which already named the category by that id) follow."""
+        plan rows (which already named the category by that id) follow."""
         if file.version >= 5 or file.categories:
             return
         by_id = {a.id: a for a in file.accounts}
@@ -485,14 +444,6 @@ class BackupService:
 
         for t in file.transactions:
             for p in t.postings:
-                placed = place(p.account, p.category)
-                p.account, p.category = cast(UUID, placed[0]), placed[1]
-        for r in file.recurring:
-            r.from_account, from_category = place(r.from_account, None)
-            r.to_account, to_category = place(r.to_account, None)
-            if from_category or to_category:
-                r.category = r.category or to_category or from_category
-            for p in r.postings:
                 placed = place(p.account, p.category)
                 p.account, p.category = cast(UUID, placed[0]), placed[1]
 
@@ -562,7 +513,6 @@ class BackupService:
         self._check_categories(file, accounts, errors)
         self._check_contacts(file, accounts, errors)
         self._check_party(file, errors)
-        rules = {r.id for r in file.recurring}
         references: set[tuple[str, str]] = set()
         for t in file.transactions:
             label = f"the transaction of {t.date} ({t.payee or 'no payee'})"
@@ -587,24 +537,8 @@ class BackupService:
             credit = sum((p.amount for p in t.postings if p.side == PostingSide.CREDIT), Decimal(0))
             if debit != credit:
                 errors.append(f"{label} does not balance (debits {debit:f}, credits {credit:f}).")
-            if t.recurring_id is not None and t.recurring_id not in rules:
-                errors.append(f"{label} points to a recurring rule that is not in the file.")
             if len(errors) > 20:
                 break
-        for r in file.recurring:
-            used = [r.from_account, r.to_account, *(p.account for p in r.postings)]
-            if any(a is not None and a not in postable for a in used):
-                errors.append(f"a recurring transaction ({r.payee or r.id}) uses an account that is not in the file.")
-            if (
-                r.received_amount is not None
-                or other(r.currency)
-                or any(p.value is not None and p.value != p.amount for p in r.postings)
-            ):
-                errors.append(f"a recurring transaction ({r.payee or r.id}) converts between currencies.")
-            if not r.postings and None in (r.from_account, r.to_account, r.amount):
-                errors.append(
-                    f"a recurring transaction ({r.payee or r.id}) has neither from, to and amount nor postings."
-                )
         envelope_ids = {e.id for e in file.envelopes}
         if len(envelope_ids) != len(file.envelopes):
             errors.append("two envelopes in the file have the same id.")
@@ -755,10 +689,6 @@ class BackupService:
         lines: list[tuple[str, UUID | None, UUID | None]] = [
             (f"the transaction of {t.date}", p.account, p.category) for t in file.transactions for p in t.postings
         ]
-        for r in file.recurring:
-            lines += [(f"a recurring transaction ({r.payee or r.id})", p.account, p.category) for p in r.postings]
-            if r.category is not None:
-                lines.append((f"a recurring transaction ({r.payee or r.id})", None, r.category))
         for label, account, category in lines:
             if category is None:
                 continue
@@ -777,10 +707,8 @@ class BackupService:
 
     @staticmethod
     def _categories_in_use(file: BackupFile) -> set[UUID]:
-        """Every category the file's lines, rules, budget rows and shared expenses name."""
+        """Every category the file's lines, budget rows and shared expenses name."""
         used = {p.category for t in file.transactions for p in t.postings if p.category}
-        used |= {r.category for r in file.recurring if r.category}
-        used |= {p.category for r in file.recurring for p in r.postings if p.category}
         used |= {a.category_id for a in file.allocations}
         used |= {e.category for e in file.shared_expenses if e.category}
         return used
@@ -996,41 +924,6 @@ class BackupService:
                 cats[c.id] = made_category.id
             db.flush()
 
-            rules: dict[UUID, UUID] = {}
-            for r in file.recurring:
-                category = cats.get(r.category) if r.category else None
-                rule = RecurringTransaction(
-                    user_id=self.rr.uid,
-                    from_account_id=self.cr.target(ids.get(r.from_account), category) if r.from_account else None,
-                    to_account_id=self.cr.target(ids.get(r.to_account), category) if r.to_account else None,
-                    amount=r.amount,
-                    payee=r.payee,
-                    comment=r.comment,
-                    tags=clean_names(r.tags, older=True),
-                    frequency=r.frequency,
-                    every=r.every,
-                    start_date=r.start_date,
-                    end_date=r.end_date,
-                    next_date=r.next_date,
-                    last_date=r.last_date,
-                    skipped_date=r.skipped_date,
-                    active=r.active,
-                    last_error=r.last_error,
-                )
-                self.rr.add(rule)
-                self.rr.set_postings(
-                    rule.id,
-                    [
-                        {
-                            "account_id": self.cr.target(ids[p.account], cats.get(p.category) if p.category else None),
-                            "side": p.side.value,
-                            "amount": p.amount,
-                        }
-                        for p in r.postings
-                    ],
-                )
-                rules[r.id] = rule.id
-
             # The envelopes first: the entries name the ones they were spent from.
             envs: dict[UUID, UUID] = {}
             for e in file.envelopes:
@@ -1075,9 +968,6 @@ class BackupService:
                         ),
                         created_via=t.created_via,
                         updated_via=t.updated_via,
-                        recurring=(rules[t.recurring_id], t.recurring_date)
-                        if t.recurring_id and t.recurring_date
-                        else None,
                         parts=[(envs[part.envelope], part.amount) for part in t.envelopes],
                     )
                     for t in file.transactions
@@ -1156,7 +1046,7 @@ class BackupService:
             # The old files' built-in groups (the four types, Investments, Loans), by key: their accounts move straight
             # under the roots with that type, or are retired.
             keys = {ids[a.id]: a.system_key for a in file.accounts if a.system_key and a.id in ids}
-            conversion = CashFlowConversion(self.accounts, self.tr, self.rr, CategoryService(self.accounts))
+            conversion = CashFlowConversion(self.accounts, self.tr, CategoryService(self.accounts))
             conversion.apply(conversion.plan(keys, retire_ids=outside, group_ids=groups), commit=False)
             if file.version < 9:  # an older file's split, from its category lines as the envelopes read them then
                 db.flush()

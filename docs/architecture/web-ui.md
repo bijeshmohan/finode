@@ -9,7 +9,7 @@ finode's one UI is **the finode app**: React + TypeScript, built with Vite, in `
 | Routes, the session, the layout, toasts, the offline banner | `frontend/src/app/` (`router.tsx`, `session.tsx`, `Layout.tsx`, `Offline.tsx`) |
 | The API client | `frontend/src/api/` (`schema.d.ts` generated from `openapi.json`; `client.ts`, `useApi()`; `messages.ts`) |
 | The shared parts | `frontend/src/components/` (`Row`, `Tile`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows) |
-| One folder per area | `frontend/src/features/` (`home`, `transactions`, `entry`, `accounts`, `categories`, `budget`, `todo`, `people`, `recurring`, `tags`, `settings`, `consent`, `auth`) |
+| One folder per area | `frontend/src/features/` (`home`, `transactions`, `entry`, `accounts`, `categories`, `budget`, `todo`, `people`, `tags`, `settings`, `consent`, `auth`) |
 | Writing amounts and days | `frontend/src/lib/` (`money.ts`, `amount.ts`, `dates.ts`, `split.ts`) |
 | Colours, the base look, the font | `frontend/src/styles/` (`tokens.css`, `base.css`, `fonts/`) |
 | What each screen shows | the server: `backend/finode/routers/views.py` (`/api/views/…`) built by `backend/finode/services/*_view.py` and `transaction_rows.py` |
@@ -24,7 +24,6 @@ flowchart LR
     Budget --> Coming["/budget/coming-up"]
     Accounts["/accounts"] --> Acc["/accounts/{id}"]
     Cats["/categories"] --> Cat["/categories/{id}"]
-    Settings["/settings"] --> Rec["/recurring"]
     Settings --> People["/people"]
     Settings --> Tags["/tags"]
     Settings --> Ass["/profile/assistants"]
