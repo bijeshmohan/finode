@@ -68,6 +68,11 @@ words and comes back here; one envelope's page has a "…" menu in the top bar w
 month** (the category's page). The monthly Budgets page and Move money are gone (2026-12-19): `/budget`,
 `/budget/move` and the old group addresses open Envelopes.
 
+**Merge into…** (2026-12-22, the "…" menu on every app, when there is another open envelope): a sheet to pick the envelope
+that stays, then what each holds and what the one that stays will hold (a dry run on the server), what moves, and one
+button, "Merge into Groceries". The web then shows the envelope that stayed; the phones go back to the list
+(`MergeSheet.tsx`, `EnvelopeMergeSheet`).
+
 On iOS (`UI/Envelopes.swift`) the same pages in the Envelopes tab, with + (New envelope) and the bell (Coming up) in
 the bar, and one envelope's "…" menu holding Edit envelope, Spending by month and Delete envelope (Android the same); Fill, Move
 and Cover are form sheets (From and To pickers, an amount), the register sits in day cards. The old Budgets screen, its

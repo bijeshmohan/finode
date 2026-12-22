@@ -158,7 +158,7 @@ async def test_assistants_merge_only_when_allowed(session, client, books):
     spend(client, books, books["swiggy"], "30")
     args = {"category": "Swiggy", "into": "Zomato"}
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, name="Claude", scope="write")) as c:
-        with pytest.raises(ToolFailed, match="not manage accounts, categories or tags"):
+        with pytest.raises(ToolFailed, match="not manage accounts, categories, envelopes or tags"):
             payload(await c.call_tool("merge_categories", args))
     assert client.get(f"/api/categories/{books['swiggy']['id']}").status_code == 200
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, name="Boss", scope="manage")) as c:

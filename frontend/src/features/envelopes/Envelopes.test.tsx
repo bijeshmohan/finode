@@ -78,6 +78,58 @@ describe("the Envelopes page", () => {
   });
 });
 
+describe("merging an envelope into another", () => {
+  it("shows what the one that stays will hold, then merges and opens it", async () => {
+    const result = {
+      dry_run: true,
+      merged: false,
+      source: "Food",
+      into: "Toys",
+      balance_moved: "2758.40",
+      into_balance: "-2403.00",
+      balance_after: "355.40",
+      entries_moved: 1,
+      fills_moved: 2,
+      moves_dropped: 0,
+    };
+    const page = (envelope: object, others: object[]) => ({
+      envelope,
+      filled_this_month: "0.00",
+      spent_this_month: "0.00",
+      moved_out_this_month: "0.00",
+      closed: false,
+      others,
+      lines: [],
+    });
+    const toys = row({ envelope_id: TOYS, name: "Toys", balance: "-2403.00", short: true });
+    const { fetch } = renderApp(`/envelopes/${FOOD}`, {
+      ...SIGNED_IN,
+      ...INR,
+      [`/api/views/envelope/${FOOD}`]: [200, page(row({}), [toys])],
+      [`/api/views/envelope/${TOYS}`]: [200, page(toys, [])],
+      [`/api/envelopes/${FOOD}/merge`]: [200, result],
+    });
+    const calls = () =>
+      fetch.mock.calls.map(([r]) => new URL(r.url)).filter((url) => url.pathname === `/api/envelopes/${FOOD}/merge`);
+    await userEvent.click(await screen.findByLabelText("More actions"));
+    await userEvent.click(screen.getByRole("button", { name: "Merge into…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Merge Food" });
+    expect(within(dialog).getByRole("button", { name: "Merge" })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Into: Choose an envelope" }));
+    const picker = await screen.findByRole("dialog", { name: "Merge into" });
+    await userEvent.click(within(picker).getByRole("button", { name: /Toys/ }));
+    expect(await screen.findByText("₹355.40")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Toys takes over 1 entry and 2 fills and moves from Food, and Food is deleted/),
+    ).toBeVisible();
+    expect(calls().map((url) => url.search)).toEqual(["?dry_run=true"]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Merge into Toys" }));
+    expect(await screen.findByText("Food merged into Toys")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Toys" })).toBeInTheDocument();
+    expect(calls().map((url) => url.search)).toEqual(["?dry_run=true", ""]);
+  });
+});
+
 describe("one envelope's page", () => {
   it("shows its balance and register with what was left after each line", async () => {
     renderApp(`/envelopes/${FOOD}`, {

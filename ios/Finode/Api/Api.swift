@@ -266,6 +266,12 @@ actor Api {
     func envelopeInfo(_ id: String) async throws -> EnvelopeInfo { try await call(url("/api/envelopes/\(id)")) }
     func newEnvelope(_ body: NewEnvelope) async throws { try await write("/api/envelopes/", body) }
     func updateEnvelope(_ id: String, _ change: CategoryUpdate) async throws { try await write("/api/envelopes/\(id)", change, method: "PATCH") }
+    /// Makes an envelope part of another; `dryRun` changes nothing and says what would move.
+    @discardableResult
+    func mergeEnvelope(_ id: String, into: String, dryRun: Bool = false) async throws -> EnvelopeMerge {
+        try await call(url("/api/envelopes/\(id)/merge", ["dry_run": dryRun ? "true" : nil]), method: "POST",
+                       body: try Api.encoder.encode(EnvelopeMergeBody(into: into)))
+    }
     func deleteEnvelope(_ id: String) async throws -> EnvelopeDeleted { try await call(url("/api/envelopes/\(id)"), method: "DELETE") }
     func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
     /// The categories of one kind: `expense` (spending) or `income` (earning).

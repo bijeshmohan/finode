@@ -185,6 +185,24 @@ class EnvelopeDeleteResult(BaseModel):
     envelope: EnvelopeInfo
 
 
+class EnvelopeMergeResult(BaseModel):
+    """What merging one envelope into another did (or, for a dry run, would do)."""
+
+    dry_run: bool
+    merged: bool
+    source: str
+    into: str
+    # What the merged envelope holds today, what the other holds, and what the other holds with both.
+    balance_moved: Decimal = Money
+    into_balance: Decimal = Money
+    balance_after: Decimal = Money
+    # Entries split across the merged envelope, and its fills and moves, that become the other's. Moves between the
+    # two cancel out and go.
+    entries_moved: int
+    fills_moved: int
+    moves_dropped: int
+
+
 class EnvelopePart(BaseModel):
     """Part of an entry's money that crossed the budget's edge, from (or back into) one envelope."""
 

@@ -24,7 +24,14 @@ from ..schemas import AccountCreate, AccountUpdate
 from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
 from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
-from ..schemas.envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart, EnvelopeRead, EnvelopeSplitRead
+from ..schemas.envelope import (
+    EnvelopeCreate,
+    EnvelopeMoveCreate,
+    EnvelopePart,
+    EnvelopeRead,
+    EnvelopeSplitRead,
+    EnvelopeUpdate,
+)
 from ..schemas.transaction import (
     MAX_BATCH,
     PostingCreate,
@@ -111,8 +118,9 @@ finode is the user's personal double-entry ledger.
   which envelopes paid, together at most what left; left out, the entry waits to be filed and lowers Unallocated.
   set_envelope_split changes an entry's split later. get_envelopes shows each envelope and Unallocated (money in the
   budget's accounts not in any envelope yet), get_envelope one envelope's register, fill_envelope puts money in from
-  Unallocated, move_envelope_money moves it between envelopes or back, and create_envelope adds one. These never change
-  the ledger. Never put in more than is Unallocated unless asked.
+  Unallocated, move_envelope_money moves it between envelopes or back, and create_envelope adds one. update_envelope
+  renames one (or changes its note or icon) and merge_envelopes makes one part of another; both need access to manage
+  accounts. None of these change the ledger. Never put in more than is Unallocated unless asked.
 - check_books confirms that debits equal credits in every transaction and overall; use it when the
   user doubts their numbers.
 - Changes you make are marked in finode as made by this assistant. Confirm with the user before
@@ -1227,9 +1235,10 @@ def monthly_review(month: Annotated[str | None, Field(description="YYYY-MM; this
 
 
 def _envelope(s: Services, name: str, *, open_only: bool = True) -> Envelope:
-    """The envelope a budget tool names (capitals aside)."""
+    """The envelope a budget tool names (capitals aside), or gives by its id."""
     wanted = name.strip().casefold()
-    found = [e for e in s.envelopes.er.envelopes() if e.name.casefold() == wanted]
+    every = s.envelopes.er.envelopes()
+    found = [e for e in every if e.name.casefold() == wanted] or [e for e in every if str(e.id) == wanted]
     if not found:
         names = ", ".join(e.name for e in s.envelopes.er.envelopes() if e.closed_on is None) or "none yet"
         raise ToolError(f"no envelope is called '{name}' (your envelopes: {names})!")
@@ -1620,7 +1629,68 @@ def merge_categories(
         }
 
 
+@_tool_errors
+def update_envelope(
+    envelope: Annotated[str, Field(description="The envelope's name or id")],
+    name: Annotated[str | None, Field(max_length=40, description="New name")] = None,
+    details: Annotated[str | None, Field(max_length=200, description="New note; an empty string clears it")] = None,
+    icon: Annotated[str | None, Field(max_length=40, description="New icon, a name from list_category_icons")] = None,
+) -> dict[str, Any]:
+    """Rename an envelope, or change its note or its icon. Its id, its balance and its history stay as they are."""
+    with services() as s:
+        found = _envelope(s, envelope, open_only=False)
+        fields: dict[str, Any] = {}
+        if name is not None:
+            fields["name"] = name
+        if details is not None:
+            fields["details"] = details.strip() or None
+        if icon is not None:
+            fields["icon"] = _icon(icon)
+        if not fields:
+            raise ToolError("nothing to change: give name, details or icon!")
+        done = s.envelopes.update(found.id, EnvelopeUpdate(**fields))
+        return {
+            "updated": {
+                "envelope_id": str(done.id),
+                "envelope": done.name,
+                "icon": done.icon,
+                **({"details": done.details} if done.details else {}),
+            }
+        }
+
+
+@_tool_errors
+def merge_envelopes(
+    envelope: Annotated[str, Field(description="The envelope to fold away (name or id); it is deleted afterwards")],
+    into: Annotated[str, Field(description="The envelope that takes over everything (name or id)")],
+    dry_run: DryRun = False,
+) -> dict[str, Any]:
+    """Make one envelope part of another: its balance (a shortfall too), fills, moves and spending become the other's,
+    which keeps its name and icon, and it is deleted. Moves between the two cancel out and go. Nothing changes in the
+    books or in Unallocated. It cannot be undone, so call it with dry_run=true first, tell the user what would move and
+    the new balance, and only merge after their go-ahead."""
+    with services() as s:
+        source = _envelope(s, envelope, open_only=False)
+        target = _envelope(s, into)
+        target_id = str(target.id)
+        done = s.envelopes.merge(source.id, target.id, dry_run)
+        return {
+            "dry_run": done.dry_run,
+            "merged": done.merged,
+            "from": done.source,
+            "into": done.into,
+            "into_id": target_id,
+            "balance_moved": text(done.balance_moved),
+            "balance_after": text(done.balance_after),
+            "entries_moved": done.entries_moved,
+            "fills_and_moves_moved": done.fills_moved,
+            "moves_between_them_removed": done.moves_dropped,
+        }
+
+
 MANAGE_TOOLS: list[tuple[Callable, ToolAnnotations]] = [
+    (update_envelope, IDEMPOTENT_WRITE),
+    (merge_envelopes, DESTRUCTIVE),
     (update_category, IDEMPOTENT_WRITE),
     (close_category, IDEMPOTENT_WRITE),
     (reopen_category, IDEMPOTENT_WRITE),
@@ -1673,19 +1743,19 @@ READ_ONLY_MESSAGE = (
     "Profile > AI assistants (Change access), and then you can try again."
 )
 NO_MANAGE_MESSAGE = (
-    "This connection may record and change transactions but not manage accounts, categories or tags, so nothing was changed. The user "
+    "This connection may record and change transactions but not manage accounts, categories, envelopes or tags, so nothing was changed. The user "
     "can allow it in finode under Profile > AI assistants (Change access, read, write & manage accounts), and then "
     "you can try again."
 )
 NO_MANAGE_NOTE = (
-    "\nThis connection can change transactions but not manage accounts, categories or tags: the tools that rename, "
+    "\nThis connection can change transactions but not manage accounts, categories, envelopes or tags: the tools that rename, "
     "move, close, reopen or merge them, or delete a tag, are listed but always refuse (except a merge with "
     "dry_run=true, which only checks). If the user asks for that, say so and tell them to allow it in finode under "
     "Profile > AI assistants.\n"
 )
 MANAGE_NOTE = (
-    "\nThis connection may also change accounts, categories and tags (rename, move, close, reopen and merge them, and "
-    "delete a tag), but never delete an account or a category. These changes affect how the user's whole history is "
+    "\nThis connection may also change accounts, categories, envelopes and tags (rename, move, close, reopen and merge them, and "
+    "delete a tag), but never delete an account, a category or an envelope. These changes affect how the user's whole history is "
     "organised: say what you will do and get the user's go-ahead first, and use dry_run where a tool has it.\n"
 )
 READ_ONLY_NOTE = (
@@ -1733,7 +1803,7 @@ def build_server(access: str = TokenScope.WRITE) -> MCPServer:
             why = (
                 "this connection is read-only"
                 if access == TokenScope.READ
-                else "this connection may not manage accounts, categories or tags"
+                else "this connection may not manage accounts, categories, envelopes or tags"
             )
             server.add_tool(_refused(fn, refused, why), annotations=annotations)
     server.prompt()(monthly_review)

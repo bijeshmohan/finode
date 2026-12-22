@@ -25,6 +25,7 @@ from ..schemas.envelope import (
     EnvelopeInfo,
     EnvelopeLast,
     EnvelopeLine,
+    EnvelopeMergeResult,
     EnvelopeMoveCreate,
     EnvelopeMoveRead,
     EnvelopePart,
@@ -372,6 +373,41 @@ class EnvelopeService:
         self.er.delete_envelope(envelope)
         self.er.db.commit()
         return "deleted", before
+
+    def merge(self, source: UUID, target: UUID, dry_run: bool = False) -> EnvelopeMergeResult:
+        """Make one envelope part of another: its balance (a short one's shortfall too), fills, moves and spending become
+        the other's, which keeps its own name, icon, colour and note, and it is deleted. Unallocated and the books do
+        not change. All or nothing, and it cannot be undone."""
+        origin, into = self._envelope(source), self._envelope(target)
+        if source == target:
+            raise EnvelopeError("an envelope cannot be merged into itself!")
+        if into.closed_on is not None:
+            raise EnvelopeError(f"'{into.name}' is closed: reopen it first!")
+        balances = self.er.balances(local_today())
+        fills = [{f.from_id, f.to_id} for f in self.er.fills() if source in (f.from_id, f.to_id)]
+        between = sum(1 for sides in fills if target in sides)
+        result = EnvelopeMergeResult(
+            dry_run=dry_run,
+            merged=not dry_run,
+            source=origin.name,
+            into=into.name,
+            balance_moved=balances[source],
+            into_balance=balances[target],
+            balance_after=balances[source] + balances[target],
+            entries_moved=len({t for t, envelope_id, _, _ in self.er.spend_rows() if envelope_id == source}),
+            fills_moved=len(fills) - between,
+            moves_dropped=between,
+        )
+        if dry_run:
+            return result
+        try:
+            self.er.merge(source, target)
+            self.er.delete_envelope(origin)
+            self.er.db.commit()
+        except Exception:
+            self.er.db.rollback()
+            raise
+        return result
 
     # ---- an entry's split ------------------------------------------------------------------------
 

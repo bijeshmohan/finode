@@ -1195,6 +1195,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/envelopes/{envelope_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Envelope
+         * @description Make this envelope part of another (`into`, an envelope id): its balance, fills, moves and spending become the
+         *     other's, and this one goes for good. `dry_run=true` changes nothing and tells what would move.
+         */
+        post: operations["merge_envelope_api_envelopes__envelope_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/envelopes/{envelope_id}/reopen": {
         parameters: {
             query?: never;
@@ -3640,6 +3661,32 @@ export interface components {
             payee?: string | null;
             /** Transaction Id */
             transaction_id?: string | null;
+        };
+        /**
+         * EnvelopeMergeResult
+         * @description What merging one envelope into another did (or, for a dry run, would do).
+         */
+        EnvelopeMergeResult: {
+            /** Balance After */
+            balance_after: string;
+            /** Balance Moved */
+            balance_moved: string;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Entries Moved */
+            entries_moved: number;
+            /** Fills Moved */
+            fills_moved: number;
+            /** Into */
+            into: string;
+            /** Into Balance */
+            into_balance: string;
+            /** Merged */
+            merged: boolean;
+            /** Moves Dropped */
+            moves_dropped: number;
+            /** Source */
+            source: string;
         };
         /**
          * EnvelopeMoveCreate
@@ -8119,6 +8166,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_envelope_api_envelopes__envelope_id__merge_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMergeResult"];
                 };
             };
             /** @description Validation Error */

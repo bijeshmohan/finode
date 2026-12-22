@@ -303,6 +303,7 @@ def body_for(world: World, method: str, path: str) -> dict:
         ("PATCH", "/api/transactions/{transaction_id}"): {"json": {"payee": "hacked"}},
         ("POST", "/api/accounts/{account_id}/merge"): {"json": {"into": bills}},
         ("POST", "/api/categories/{category_id}/merge"): {"json": {"into": bills}},
+        ("POST", "/api/envelopes/{envelope_id}/merge"): {"json": {"into": world.b_envelope}},
         ("PATCH", "/api/categories/{category_id}"): {"json": {"name": "hacked"}},
         ("POST", "/api/transactions/{transaction_id}/categorise"): {"json": {"category_id": bills}},
         ("PATCH", "/api/contacts/{contact_id}"): {"json": {"name": "hacked"}},
@@ -605,6 +606,7 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             "/api/envelopes/moves",
             json={"from_envelope_id": treats, "to_envelope_id": b_envelope, "amount": "1", "allow_short": True},
         )
+        refused("merge into A's envelope", "POST", f"/api/envelopes/{b_envelope}/merge", json={"into": treats})
         refused("fill A's envelopes", "POST", "/api/envelopes/fill", json={"fills": {treats: "1"}})
         refused(
             "spend from A's envelope",
@@ -701,6 +703,8 @@ async def test_b_s_assistant_cannot_reach_a(client: TestClient, session, world: 
         await fails("record_transaction", amount="1", from_account=a["HDFC"], to_account="Bills")
         await fails("record_transaction", amount="1", from_account="Mine", to_account=a["Groceries"])
         await fails("fill_envelope", envelope=world.envelopes["Treats"], amount="5")
+        await fails("update_envelope", envelope=world.envelopes["Treats"], name="hacked")
+        await fails("merge_envelopes", envelope="Fun", into=world.envelopes["Treats"])
         await fails("set_envelope_split", transaction_id=world.transaction_ids[0], envelopes=[])
         await fails(
             "record_transaction",

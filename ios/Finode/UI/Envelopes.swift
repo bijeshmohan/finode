@@ -212,6 +212,8 @@ struct EnvelopeScreen: View {
     @State private var moving: Moving?
     @State private var editing = false
     @State private var asking = false
+    @State private var merging = false
+    @State private var merged = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -264,6 +266,14 @@ struct EnvelopeScreen: View {
                                   groups: pots(unallocatedBalance: nil, [me] + v.others),
                                   from: m.from, to: m.to, amount: m.amount, done: { reread += 1; changed() })
             }
+            // Once merged this envelope is gone: the page closes after the sheet has.
+            .sheet(isPresented: $merging, onDismiss: {
+                guard merged else { return }
+                changed()
+                dismiss()
+            }) {
+                EnvelopeMergeSheet(api: api, books: books, envelope: me, others: v.others, done: { merged = true })
+            }
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -273,6 +283,7 @@ struct EnvelopeScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Edit envelope", systemImage: "pencil") { editing = true }
+                    Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
                     Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -389,6 +400,66 @@ struct EnvelopeMoveSheet: View {
             short = true
             throw ApiError(message: "Tap Move anyway to take it all the same.")
         }
+    }
+}
+
+/// Merging an envelope into another: the one that stays is picked, the server says what it will hold (a dry run), then
+/// it is done.
+struct EnvelopeMergeSheet: View {
+    let api: Api
+    let books: Books
+    let envelope: EnvelopeRowRead
+    let others: [EnvelopeRowRead]
+    let done: () -> Void
+    @State private var into: String?
+    @State private var preview: EnvelopeMerge?
+    @State private var problem: String?
+
+    private var groups: [PickGroup] {
+        [PickGroup(title: "Envelopes", options: others.map {
+            PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance, icon: $0.icon, tint: $0.tint)
+        })]
+    }
+
+    var body: some View {
+        ActionSheet {
+            ActionForm(title: "Merge \(envelope.name)", button: preview.map { "Merge into \($0.into)" } ?? "Merge", check: {
+                if others.isEmpty { return "There is no other envelope to merge into" }
+                if into == nil { return "Choose the envelope to keep" }
+                return preview == nil ? "Wait for what will move" : nil
+            }, save: save, done: done) {
+                Section {
+                    PickRow(title: "Into", groups: groups, books: books, selection: $into)
+                } footer: {
+                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                }
+                if let preview {
+                    Section {
+                        LabeledContent(preview.source, value: balanceText(preview.balanceMoved, books))
+                        LabeledContent(preview.into, value: balanceText(preview.intoBalance, books))
+                        LabeledContent("\(preview.into) after merging", value: balanceText(preview.balanceAfter, books))
+                    } footer: {
+                        Text(preview.says)
+                    }
+                }
+            }
+        }
+        .task(id: into) {
+            preview = nil
+            problem = nil
+            guard let into else { return }
+            do {
+                let found = try await api.mergeEnvelope(envelope.envelopeId, into: into, dryRun: true)
+                if !Task.isCancelled { preview = found }
+            } catch {
+                if !Task.isCancelled { problem = error.localizedDescription }
+            }
+        }
+    }
+
+    private func save() async throws {
+        guard let into else { return }
+        try await api.mergeEnvelope(envelope.envelopeId, into: into)
     }
 }
 

@@ -12,6 +12,8 @@ from decimal import Decimal
 from typing import NamedTuple
 from uuid import UUID
 
+from sqlalchemy import delete, update
+from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, select
 
 from ..clock import LAST_DAY
@@ -126,6 +128,36 @@ class EnvelopeRepository:
         """Whether anything was ever put in, moved or spent from the envelope."""
         statement = select(Leg.id).where(Leg.user_id == self.uid, Leg.envelope_id == envelope_id)
         return self.db.exec(statement).first() is not None
+
+    def merge(self, source: UUID, target: UUID) -> None:
+        """Every leg of one envelope becomes the other's. A move may have one leg for each envelope, so where it has both
+        they are added up: an entry split across the two spent the sum from the one that stays, and a move of the
+        person's between the two says nothing any more and goes. Nothing is committed."""
+        ours, theirs = aliased(Leg), aliased(Leg)
+        both = self.db.exec(
+            select(ours.move_id, ours.id, theirs.id, ours.amount + theirs.amount)
+            .join(theirs, theirs.move_id == ours.move_id)
+            .where(
+                ours.user_id == self.uid,
+                theirs.user_id == self.uid,
+                ours.envelope_id == source,
+                theirs.envelope_id == target,
+            )
+        ).all()
+        gone = [leg_id for _, leg_id, _, _ in both]
+        for _, _, kept_id, total in both:
+            if total == 0:
+                gone.append(kept_id)
+            else:
+                self.db.exec(update(Leg).where(Leg.user_id == self.uid, Leg.id == kept_id).values(amount=total))
+        if gone:
+            self.db.exec(delete(Leg).where(Leg.user_id == self.uid, col(Leg.id).in_(gone)))
+        self.db.exec(update(Leg).where(Leg.user_id == self.uid, Leg.envelope_id == source).values(envelope_id=target))
+        emptied = [move_id for move_id, _, _, total in both if total == 0]
+        if emptied:
+            left = select(Leg.id).where(Leg.user_id == self.uid, Leg.move_id == Move.id).exists()
+            self.db.exec(delete(Move).where(Move.user_id == self.uid, col(Move.id).in_(emptied), ~left))
+        self.db.expire_all()  # the bulk statements above changed rows the session may hold
 
     # ---- reading the ledger ----------------------------------------------------------------------
 

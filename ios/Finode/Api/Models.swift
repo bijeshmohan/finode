@@ -1074,6 +1074,31 @@ struct EnvelopeFillBody: Encodable {
     let fills: [String: String]
 }
 
+/// The envelope that takes over another.
+struct EnvelopeMergeBody: Encodable {
+    let into: String
+}
+
+/// What merging an envelope into another did or, asked first (a dry run), would do.
+struct EnvelopeMerge: Decodable, Equatable {
+    let source: String
+    let into: String
+    /// What the merged envelope holds, what the other holds, and what the other holds with both.
+    let balanceMoved: String
+    let intoBalance: String
+    let balanceAfter: String
+    let entriesMoved: Int
+    let fillsMoved: Int
+
+    /// What happens, before it is done.
+    var says: String {
+        let entries = entriesMoved == 1 ? "1 entry" : "\(entriesMoved) entries"
+        let fills = fillsMoved == 1 ? "1 fill or move" : "\(fillsMoved) fills and moves"
+        return "\(into) takes over \(entries) and \(fills) from \(source), and \(source) is deleted. "
+            + "Unallocated and your accounts stay as they are. This can’t be undone."
+    }
+}
+
 /// Deleting an envelope: `deleted` when it was never used, else `closed`.
 struct EnvelopeDeleted: Decodable {
     let outcome: String

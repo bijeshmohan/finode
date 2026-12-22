@@ -56,6 +56,16 @@ final class EnvelopesTests: XCTestCase {
         XCTAssertEqual(json["allow_short"] as? Bool, true)
     }
 
+    func testAMergeSaysWhatWillMove() throws {
+        let json = #"""
+        {"dry_run": true, "merged": false, "source": "Snacks", "into": "Food", "balance_moved": "-200.00",
+         "into_balance": "500.00", "balance_after": "300.00", "entries_moved": 1, "fills_moved": 3, "moves_dropped": 1}
+        """#
+        let m = try Api.decoder.decode(EnvelopeMerge.self, from: Data(json.utf8))
+        XCTAssertEqual(m.balanceAfter, "300.00")
+        XCTAssertTrue(m.says.hasPrefix("Food takes over 1 entry and 3 fills and moves from Snacks, and Snacks is deleted."))
+    }
+
     func testAnEntrysPartsRead() throws {
         let json = #"""
         {"transaction_id": "t1", "kind": "expense", "total": "1000.00", "split": "600.00", "left": "400.00",

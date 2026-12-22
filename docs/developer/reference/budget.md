@@ -42,6 +42,14 @@ test. While there is none, Unallocated and the envelopes together hold exactly w
 A backup (still version 10) carries the person's fills and moves (`envelope_moves`, an empty side for Unallocated) and
 each entry's split; the rest follows from those on restore. The API and the assistants kept their shape.
 
+**Merging two envelopes** (2026-12-22, `EnvelopeService.merge`, `EnvelopeRepository.merge`;
+`POST /api/envelopes/{envelope_id}/merge`, the assistants' `merge_envelopes`): the legs of the one that goes become the
+other's, and it is deleted. A move that has a leg in both gets one with the sum (an entry split across the two); a
+person's move between the two would say nothing and goes. So balances on every day add up, a shortfall carries over, and
+Unallocated, the entries and their categories do not change. The one that stays keeps its name, icon, colour and note.
+A closed envelope may be folded away but not merged into. `dry_run=true` answers what would move: every app shows it
+before the person confirms. Tests: `tests/budget/test_merge_envelopes.py`.
+
 ## A month read through the envelopes (2026-12-19)
 
 Classic envelopes ([envelopes.md](../envelopes.md), the owner's choice 2026-12-17) are the budget, apart from categories

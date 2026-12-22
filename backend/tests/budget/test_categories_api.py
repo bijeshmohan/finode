@@ -155,7 +155,7 @@ async def test_making_a_category_needs_write_and_changing_one_needs_manage(sessi
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="write")) as c:
         made = (await call(c, "create_category", name="Dining", kind="expense", icon="utensils"))["created"]
         assert made["name"] == "Dining" and made["kind"] == "expense"
-        with pytest.raises(ToolFailed, match="not manage accounts, categories or tags"):
+        with pytest.raises(ToolFailed, match="not manage accounts, categories, envelopes or tags"):
             await call(c, "update_category", category="Dining", name="Eating out")
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, name="Manager", scope="manage")) as c:
         assert (await call(c, "update_category", category="Dining", name="Eating out"))["updated"][

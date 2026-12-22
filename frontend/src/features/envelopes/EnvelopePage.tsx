@@ -20,6 +20,7 @@ import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
+import { MergeSheet } from "./MergeSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
 import { type EnvelopeLine, type EnvelopeView, useEnvelope } from "./queries";
 
@@ -153,17 +154,41 @@ function Body({ view }: { view: EnvelopeView }) {
   );
 }
 
-/** The envelope's menu: edit it (name, icon, colour, note; deleting is on that form). */
-function EnvelopeMenu({ envelopeId }: { envelopeId: string }) {
+/** The envelope's menu: edit it (name, icon, colour, note; deleting is on that form), or merge it into another. */
+function EnvelopeMenu({ view }: { view: EnvelopeView }) {
   const [open, setOpen] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const envelopeId = view.envelope.envelope_id;
   const back = encodeURIComponent(`/envelopes/${envelopeId}`);
   return (
-    <Menu open={open} onToggle={setOpen}>
-      <Link to={`/envelopes/${envelopeId}/edit?back=${back}`}>
-        <Icon name="edit" />
-        Edit envelope
-      </Link>
-    </Menu>
+    <>
+      <Menu open={open} onToggle={setOpen}>
+        <Link to={`/envelopes/${envelopeId}/edit?back=${back}`}>
+          <Icon name="edit" />
+          Edit envelope
+        </Link>
+        {view.others.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setMerging(true);
+            }}
+          >
+            <Icon name="swap" />
+            Merge into…
+          </button>
+        )}
+      </Menu>
+      <MergeSheet
+        open={merging}
+        onClose={() => {
+          setMerging(false);
+        }}
+        envelope={view.envelope}
+        others={view.others}
+      />
+    </>
   );
 }
 
@@ -180,12 +205,12 @@ export function EnvelopePage() {
       </InBar>
       {query.data && (
         <InBarActions>
-          <EnvelopeMenu envelopeId={envelopeId} />
+          <EnvelopeMenu key={envelopeId} view={query.data} />
         </InBarActions>
       )}
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
       {!query.data && !query.isError && <Skeleton />}
-      {query.data && <Body view={query.data} />}
+      {query.data && <Body key={envelopeId} view={query.data} />}
     </>
   );
 }
