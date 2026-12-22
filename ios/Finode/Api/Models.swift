@@ -524,7 +524,6 @@ struct PersonRow: Decodable, Identifiable {
 struct PeopleView: Decodable {
     let label: String
     let difference: String
-    let waiting: Int
     let rows: [PersonRow]
     /// Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
     let show: String
@@ -548,23 +547,11 @@ struct ActivityRow: Decodable, Identifiable {
     var id: String { transactionId }
 }
 
-struct LinkState: Decodable { let state: String; var expiresAt: String? = nil }
-
-struct Proposal: Decodable, Identifiable {
-    let id: String
-    let fromName: String
-    let description: String
-    let share: String
-    let paid: String
-}
-
 struct PersonView: Decodable {
     let id: String
     let name: String
     let net: String
-    let link: LinkState?
     let activity: [ActivityRow]
-    let waiting: [Proposal]
     var phone: String? = nil
     var email: String? = nil
     var notes: String? = nil
@@ -605,8 +592,6 @@ struct PersonEntryView: Decodable {
     let notes: [String]
     let canEdit: Bool
     let canReverse: Bool
-    /// A bill shared with this person alone, while linked: can_send or sent.
-    var send: String? = nil
 }
 
 /// A person's details; on a new person, what they already owed (`opening`). Blank details are cleared.
@@ -662,30 +647,7 @@ struct Forgive: Encodable {
     var outside: Bool = false
 }
 
-/// A new one-time invite: `path` is the address to send, on finode's own address.
-struct InviteRead: Decodable { let token: String; let path: String; let expiresAt: String }
-
-struct Unlink: Encodable { let block: Bool }
-
-struct ProposalSend: Encodable { let transactionId: String }
-
 struct ContactDeleted: Decodable { let outcome: String }
-
-/// An invite someone sent you: who, until when, and your own people it could be linked with.
-struct InviteView: Decodable {
-    let inviterName: String
-    let expiresAt: String
-    let people: [PersonRef]
-}
-
-struct InviteToken: Encodable { let token: String }
-
-/// Linking the sender with one of your people (`contactId`) or a new one (`name`): exactly one.
-struct InviteAnswer: Encodable {
-    let token: String
-    var contactId: String? = nil
-    var name: String? = nil
-}
 
 struct TodoBill: Decodable, Identifiable {
     let accountId: String
@@ -947,16 +909,6 @@ struct NewCategory: Encodable {
     var tint: String? = nil
     var details: String? = nil
 }
-
-struct ProposalFormView: Decodable {
-    let proposal: Proposal
-    let categories: [PickGroup]
-    let accounts: [PickGroup]
-}
-
-struct AcceptBill: Encodable { let proposalId: String; let categoryId: String; let accountId: String? }
-
-struct DeclineBill: Encodable { let proposalId: String }
 
 struct Settle: Encodable { let direction: String; let amount: String; let accountId: String }
 

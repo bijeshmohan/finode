@@ -21,17 +21,9 @@ import rows from "../../components/Rows.module.css";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { positive, sameAmount } from "../../lib/split";
-import { BillRow } from "./BillPages";
 import { EntrySheet } from "./EntrySheet";
 import styles from "./People.module.css";
-import {
-  type LinkAction,
-  type PersonAction,
-  type PersonView,
-  useLinkAction,
-  usePerson,
-  usePersonAction,
-} from "./queries";
+import { type PersonAction, type PersonView, usePerson, usePersonAction } from "./queries";
 import { useTabTitle } from "../../app/title";
 
 const SAID = {
@@ -40,17 +32,9 @@ const SAID = {
   restored: "Person restored",
 } as const;
 
-const LINK_SAID: Record<LinkAction, string> = {
-  cancel: "Invite stopped",
-  unlink: "Unlinked",
-  "unlink-block": "Unlinked and blocked",
-  unblock: "Block lifted",
-};
-
 function PersonMenu({ view, onError }: { view: PersonView; onError: (message: string | null) => void }) {
   const [open, setOpen] = useState<HeroOpen>(null);
   const act = usePersonAction(view.id);
-  const link = useLinkAction(view.id);
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
@@ -72,23 +56,9 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
       },
     });
   };
-  const runLink = (action: LinkAction) => {
-    onError(null);
-    link.mutate(action, {
-      onSuccess: () => {
-        toast(LINK_SAID[action]);
-        setOpen(null);
-      },
-      onError: (e) => {
-        setOpen(null);
-        onError(messageOf(e));
-      },
-    });
-  };
   const owesInside = !sameAmount(view.receivable, "0") || !sameAmount(view.payable, "0");
   const owesOutside = !sameAmount(view.receivable_outside, "0") || !sameAmount(view.payable_outside, "0");
   const owes = owesInside || owesOutside;
-  const state = view.link.state;
   return (
     <Menu
       open={open === "menu"}
@@ -118,45 +88,6 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
           {!sameAmount(view.receivable_outside, "0") ? `Forgive ${view.name}` : `${view.name} let you off`} (outside the
           budget)
         </Link>
-      )}
-      {!view.archived && (state === "none" || state === "invited") && (
-        <Link to={`/people/${view.id}/invite`}>
-          <Icon name="link" />
-          {state === "invited" ? "Invite sent" : "Invite to finode"}
-        </Link>
-      )}
-      {state === "linked" && (
-        <>
-          <MenuNote>Unlinking ends the link for both of you. What you did together stays.</MenuNote>
-          <button
-            type="button"
-            onClick={() => {
-              runLink("unlink");
-            }}
-          >
-            Unlink
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!window.confirm(`Unlink and block ${view.name}? They can't link with you again until you lift it.`))
-                return;
-              runLink("unlink-block");
-            }}
-          >
-            Unlink and block
-          </button>
-        </>
-      )}
-      {state === "blocked" && (
-        <button
-          type="button"
-          onClick={() => {
-            runLink("unblock");
-          }}
-        >
-          Lift the block
-        </button>
       )}
       {view.archived ? (
         <button
@@ -244,7 +175,6 @@ export function PersonPage() {
               <h1>
                 {view.name}
                 {view.archived && <span className={look.badge}>archived</span>}
-                {view.link.state === "linked" && <span className={look.badge}>on finode</span>}
               </h1>
             </div>
             {details && <p className={look.sub}>{details}</p>}
@@ -284,19 +214,6 @@ export function PersonPage() {
             </Link>
           )}
         </div>
-      )}
-
-      {view.waiting.length > 0 && (
-        <>
-          <div className={look.sectionHead}>
-            <h2>Shared with you</h2>
-          </div>
-          <div className={rows.tile} data-list-card="">
-            {view.waiting.map((b) => (
-              <BillRow key={b.id} bill={b} />
-            ))}
-          </div>
-        </>
       )}
 
       {view.open.length > 0 && (

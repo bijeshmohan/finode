@@ -313,28 +313,6 @@ actor Api {
         let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
                                       body: try Api.encoder.encode(NoBody()))
     }
-    /// A new one-time invite for a person to link with you on finode (it replaces their open one).
-    func makeInvite(_ contactId: String) async throws -> InviteRead {
-        try await call(url("/api/contacts/\(contactId)/invite"), method: "POST", body: try Api.encoder.encode(NoBody()))
-    }
-    func cancelInvite(_ contactId: String) async throws {
-        let _: Empty = try await call(url("/api/contacts/\(contactId)/invite"), method: "DELETE")
-    }
-    func unlink(_ contactId: String, block: Bool) async throws { try await write("/api/contacts/\(contactId)/unlink", Unlink(block: block)) }
-    func unblock(_ contactId: String) async throws { try await write("/api/contacts/\(contactId)/unblock", NoBody()) }
-    /// What an invite someone sent you shows; the token travels in the body, so it stays out of the server's logs.
-    func openInvite(_ token: String) async throws -> InviteView {
-        try await call(url("/api/invites/open"), method: "POST", body: try Api.encoder.encode(InviteToken(token: token)))
-    }
-    func acceptInvite(_ answer: InviteAnswer) async throws { try await write("/api/invites/accept", answer) }
-    /// Says no, quietly: the sender sees their invite run out as usual.
-    func declineInvite(_ token: String) async throws {
-        let _: Empty = try await call(url("/api/invites/decline"), method: "POST", body: try Api.encoder.encode(InviteToken(token: token)))
-    }
-    /// Sends a bill shared with this person alone to them on finode, to accept into their own books.
-    func sendBill(_ contactId: String, _ transactionId: String) async throws {
-        try await write("/api/contacts/\(contactId)/proposals", ProposalSend(transactionId: transactionId))
-    }
     func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
     func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
     func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }
@@ -401,13 +379,6 @@ actor Api {
     func reopenCategory(_ id: String) async throws { try await write("/api/categories/\(id)/reopen", NoBody()) }
     func newAccount(_ body: NewAccount) async throws { try await write("/api/accounts/", body) }
     func newCategory(_ body: NewCategory) async throws { try await write("/api/categories/", body) }
-
-    func proposalForm(_ id: String) async throws -> ProposalFormView {
-        try await call(url("/api/views/proposal-form", ["proposal_id": id]))
-    }
-
-    func acceptBill(_ body: AcceptBill) async throws { try await write("/api/proposals/accept", body) }
-    func declineBill(_ id: String) async throws { try await write("/api/proposals/decline", DeclineBill(proposalId: id)) }
 
     /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
     func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {

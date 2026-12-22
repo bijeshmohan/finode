@@ -2,6 +2,24 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Linking with people who use finode (2026-12-22, put off for the first release)
+
+At the owner's request, to keep Contacts small: it helps only once friends use finode too. Gone: the tables
+`contact_invites`, `contact_links`, `contact_blocks` and `contact_proposals` (migration `c8e1a3b5d7f0`, which deletes
+them for good: a downgrade makes them again, empty), `services/contact_link.py` and `contact_proposal.py`,
+`/api/invites/…`, `/api/proposals/…`, `/api/views/proposal-form`, a contact's `link`, `invite`, `unlink`, `unblock` and
+`proposals` routes, `link`, `waiting` and `send` on the People views, `FINODE_MAX_INVITES_PER_DAY`,
+`FINODE_INVITE_DAYS` and `FINODE_MAX_PROPOSALS_PER_DAY`, and on every app Invite to finode, Unlink, Shared with you and
+Send to X.
+
+What stays: contacts, splits, loans and settling up; and every bill accepted from someone, as an ordinary shared expense.
+
+**If it comes back, keep the rules agreed on 2026-12-02 to 05:** a link is made only by invite and accept, with a
+one-time token the owner sends themselves (only its hash kept; finode sends nothing); nobody can look up who is on
+finode; a shared bill reaches a linked person only as a proposal they accept into their own books, with their own
+category and account; declining is quiet; unlinking and blocking are per contact; invites and proposals are capped per
+day. The code as it was is in the git history before this change.
+
 ## Recurring transactions (2026-12-22, for the first release)
 
 At the owner's request, to keep the first release small. Gone: the rules (`recurring_transactions`,

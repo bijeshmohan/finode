@@ -9,7 +9,6 @@ from pydantic import BaseModel
 
 from .account import AccountMonth, AccountType, CardBill, CardCycle
 from .category import CategoryKindName, CategorySplitRead
-from .contact_link import LinkStatus, ProposalRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
 from .envelope import EnvelopeLine, EnvelopeSplitRead
@@ -680,8 +679,6 @@ class PeopleView(BaseModel):
     # What the head says: "Owed to you", "You owe" or "Everything is settled".
     label: str
     rows: list[PersonRowRead]
-    # Shared bills linked people sent you, waiting for your answer.
-    waiting: int
 
 
 class OpenRowRead(BaseModel):
@@ -735,10 +732,6 @@ class PersonView(BaseModel):
     activity: list[ActivityRowRead]
     # How many older entries are not listed.
     more_activity: int
-    # Whether they are linked with you on finode, invited, or blocked.
-    link: LinkStatus
-    # Shared bills they sent you on finode, waiting for your answer, oldest first.
-    waiting: list[ProposalRead]
 
 
 class PersonEntryView(BaseModel):
@@ -751,17 +744,6 @@ class PersonEntryView(BaseModel):
     # An opening balance can be edited; everything but an evened-out entry can be reversed.
     can_edit: bool
     can_reverse: bool
-    # A bill shared with this person alone, while linked: it can be sent to them (`can_send`) or was (`sent`).
-    send: Literal["can_send", "sent"] | None = None
-
-
-class ProposalFormView(BaseModel):
-    """Where accepting a shared bill starts: the bill in your terms, your Expense categories, and (only when you paid
-    some of it) your accounts to say which one."""
-
-    proposal: ProposalRead
-    categories: list[PickGroupRead]
-    accounts: list[PickGroupRead]
 
 
 class ForgiveFormView(BaseModel):

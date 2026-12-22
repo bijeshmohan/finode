@@ -557,7 +557,6 @@ data class PersonRow(val id: String, val name: String, val net: String, val sub:
 data class PeopleView(
     val label: String,
     val difference: String,
-    val waiting: Int = 0,
     val rows: List<PersonRow> = emptyList(),
     // Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
     val show: String = "all",
@@ -583,27 +582,11 @@ data class ActivityRow(
 )
 
 @Serializable
-data class LinkState(val state: String, @SerialName("expires_at") val expiresAt: String? = null)
-
-@Serializable
-data class Proposal(
-    val id: String,
-    val description: String,
-    val share: String,
-    val paid: String = "0",
-    val owed: String = "0",
-    val date: String,
-    @SerialName("from_name") val fromName: String,
-)
-
-@Serializable
 data class PersonView(
     val id: String,
     val name: String,
     val net: String,
-    val link: LinkState? = null,
     val activity: List<ActivityRow> = emptyList(),
-    val waiting: List<Proposal> = emptyList(),
     val phone: String? = null,
     val email: String? = null,
     val notes: String? = null,
@@ -645,8 +628,6 @@ data class PersonEntryView(
     val notes: List<String> = emptyList(),
     @SerialName("can_edit") val canEdit: Boolean = false,
     @SerialName("can_reverse") val canReverse: Boolean = false,
-    // A bill shared with this person alone, while linked: can_send or sent.
-    val send: String? = null,
 )
 
 /** A person's details; on a new person, what they already owed (`opening`). Blank details are cleared. */
@@ -707,33 +688,8 @@ data class Forgive(
     val outside: Boolean = false,
 )
 
-/** A new one-time invite: `path` is the address to send, on finode's own address. */
-@Serializable
-data class InviteRead(val token: String, val path: String, @SerialName("expires_at") val expiresAt: String)
-
-@Serializable
-data class Unlink(val block: Boolean)
-
-@Serializable
-data class ProposalSend(@SerialName("transaction_id") val transactionId: String)
-
 @Serializable
 data class ContactDeleted(val outcome: String)
-
-/** An invite someone sent you: who, until when, and your own people it could be linked with. */
-@Serializable
-data class InviteView(
-    @SerialName("inviter_name") val inviterName: String,
-    @SerialName("expires_at") val expiresAt: String,
-    val people: List<PersonRef> = emptyList(),
-)
-
-@Serializable
-data class InviteToken(val token: String)
-
-/** Linking the sender with one of your people (`contact_id`) or a new one (`name`): exactly one. */
-@Serializable
-data class InviteAnswer(val token: String, @SerialName("contact_id") val contactId: String? = null, val name: String? = null)
 
 @Serializable
 data class TodoBill(@SerialName("account_id") val accountId: String, val name: String, val bill: String, @SerialName("due_date") val dueDate: String, @SerialName("days_to_due") val daysToDue: Int)
@@ -972,19 +928,6 @@ data class NewCategory(
     val tint: String? = null,
     val details: String? = null,
 )
-
-@Serializable
-data class ProposalFormView(val proposal: Proposal, val categories: List<PickGroup> = emptyList(), val accounts: List<PickGroup> = emptyList())
-
-@Serializable
-data class AcceptBill(
-    @SerialName("proposal_id") val proposalId: String,
-    @SerialName("category_id") val categoryId: String,
-    @SerialName("account_id") val accountId: String? = null,
-)
-
-@Serializable
-data class DeclineBill(@SerialName("proposal_id") val proposalId: String)
 
 @Serializable
 data class Settle(val direction: String, val amount: String, @SerialName("account_id") val accountId: String)

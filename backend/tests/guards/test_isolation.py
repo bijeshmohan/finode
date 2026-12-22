@@ -101,7 +101,6 @@ LISTS = {
     ("GET", "/api/transactions/payees"),
     ("GET", "/api/tags/"),
     ("GET", "/api/tags/suggestions"),
-    ("GET", "/api/proposals"),
 }
 
 # Routes that take A's ids or names inside the request: refused (see `test_b_cannot_use_a_s_things_in_requests`).
@@ -121,14 +120,6 @@ REFERENCES = {
     ("POST", "/api/envelopes/fill"),
     ("POST", "/api/envelopes/moves"),
     ("POST", "/api/envelopes/"),  # names only: a name like A's is B's own envelope
-    # an invite's token is the one way across: holding it lets anyone see and answer that invite, nothing else
-    ("POST", "/api/invites/open"),
-    ("POST", "/api/invites/accept"),
-    ("POST", "/api/invites/decline"),
-    # a bill sent to someone is answered by them alone, found by its id among those addressed to them
-    ("POST", "/api/proposals/accept"),
-    ("POST", "/api/proposals/decline"),
-    ("GET", "/api/views/proposal-form"),
 }
 
 
@@ -232,8 +223,6 @@ def world(client: TestClient, session, rich) -> World:
     w.move_id = client.post(
         "/api/envelopes/moves", json={"to_envelope_id": w.envelopes["Treats"], "amount": "5"}
     ).json()["id"]
-    made = [client.post(f"/api/contacts/{c}/invite") for c in w.contact_ids]
-    w.invite_token = next(m.json()["token"] for m in made if m.status_code == 201)
     w.markers = A_WORDS + [
         str(i)
         for i in (
@@ -466,27 +455,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             json={"direction": "receivable", "amount": "1", "category_id": a["Groceries"]},
         )
         refused("forgive form of A's person", "GET", f"/api/views/people/{world.contact_ids[0]}/forgive")
-        refused(
-            "linking A's contact through an invite",
-            "POST",
-            "/api/invites/accept",
-            json={"token": world.invite_token, "contact_id": world.contact_ids[0]},
-        )
-        refused("opening a made-up invite", "POST", "/api/invites/open", json={"token": "x" * 43})
-        refused("the form of a bill sent to nobody", "GET", "/api/views/proposal-form", params={"proposal_id": MISSING})
-        refused(
-            "accepting a bill not sent to B",
-            "POST",
-            "/api/proposals/accept",
-            json={"proposal_id": MISSING, "category_id": bills},
-        )
-        refused("declining a bill not sent to B", "POST", "/api/proposals/decline", json={"proposal_id": MISSING})
-        refused(
-            "sending A's entry as a bill",
-            "POST",
-            f"/api/contacts/{world.b_contact['id']}/proposals",
-            json={"transaction_id": world.transaction_ids[0]},
-        )
         refused(
             "a settlement of A's contact",
             "POST",

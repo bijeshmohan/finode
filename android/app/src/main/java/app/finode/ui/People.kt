@@ -1,6 +1,5 @@
 package app.finode.ui
 
-import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,18 +24,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ContactWrite
-import app.finode.api.InviteAnswer
-import app.finode.api.InviteView
-import app.finode.api.PickGroup
-import app.finode.api.PickOption
-import app.finode.entry.inviteToken
 import app.finode.api.Forgive
 import app.finode.api.ForgiveFormView
 import app.finode.api.OpeningBalance
@@ -69,15 +61,12 @@ private fun isZero(value: String) = value.none { it in '1'..'9' }
 fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var show by rememberSaveable { mutableStateOf("all") }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var invited by rememberSaveable { mutableStateOf(false) }
     if (adding) PersonFormSheet(api, books, null, { adding = false }, done)
-    if (invited) AcceptInviteSheet(api, books, { invited = false }, done)
     Loaded(changes, show, load = { api.people(show) }, modifier = modifier) { v: PeopleView ->
         val t = LocalTokens.current
         PageList(modifier) {
             item {
                 PageTitle("People", onBack = onBack) {
-                    ActionButton("link", "Open an invite someone sent you") { invited = true }
                     ActionButton("plus", "Add a person") { adding = true }
                 }
             }
@@ -86,13 +75,6 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                     HeroCard {
                         Text(v.label, color = t.muted, fontSize = 15.sp)
                         HeroFigure(withCurrency(formatMoney(v.difference, books.grouping), books.currency))
-                        if (v.waiting > 0) {
-                            Text(
-                                "${v.waiting} ${if (v.waiting == 1) "bill" else "bills"} from linked people to accept. Open the person to answer.",
-                                color = t.muted,
-                                fontSize = 13.sp,
-                            )
-                        }
                     }
                 }
             }
@@ -133,13 +115,12 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
     }
 }
 
-/** A person: who owes whom as the hero, the short-hands to record with them, bills waiting, what is open, what was
- * done together (each opens its sheet), and the menu. */
+/** A person: who owes whom as the hero, the short-hands to record with them, what is open, what was done together
+ * (each opens its sheet), and the menu. */
 @Composable
 fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var settling by rememberSaveable { mutableStateOf(false) }
-    var accepting by rememberSaveable { mutableStateOf<String?>(null) }
-    // The sheet open now: edit, opening (or "opening/<entry>"), forgive, invite, or "entry/<id>".
+    // The sheet open now: edit, opening (or "opening/<entry>"), forgive, or "entry/<id>".
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf<String?>(null) }
@@ -149,9 +130,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
         val owesInside = !isZero(v.receivable) || !isZero(v.payable)
         val owesOutside = !isZero(v.receivableOutside) || !isZero(v.payableOutside)
         val owes = owesInside || owesOutside
-        val state = v.link?.state ?: "none"
         if (settling) SettleUpSheet(api, books, v, { settling = false }, done)
-        v.waiting.firstOrNull { it.id == accepting }?.let { p -> AcceptBillSheet(api, books, p, { accepting = null }, done) }
         val close = { sheet = null }
         when (val s = sheet) {
             null -> Unit
@@ -159,7 +138,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             "opening" -> OpeningSheet(api, books, v.id, null, close, done)
             "forgive" -> ForgiveSheet(api, books, v.id, false, close, done)
             "forgive-outside" -> ForgiveSheet(api, books, v.id, true, close, done)
-            "invite" -> InviteSheet(api, books, v, close, done)
             else -> when {
                 s.startsWith("opening/") -> OpeningSheet(api, books, v.id, s.removePrefix("opening/"), close, done)
                 s.startsWith("entry/") -> PersonEntrySheet(api, books, v.id, s.removePrefix("entry/"), close, open, done) { sheet = "opening/$it" }
@@ -171,7 +149,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
         }
         PageList(modifier) {
             item {
-                val badges = listOfNotNull(if (v.archived) "archived" else null, if (state == "linked") "on finode" else null)
+                val badges = listOfNotNull(if (v.archived) "archived" else null)
                 val details = listOfNotNull(v.phone, v.email).joinToString(" · ")
                 PageTitle(v.name, sub = (badges + listOfNotNull(details.ifEmpty { null })).joinToString(" · ").ifEmpty { null }, onBack = onBack) {
                     Box {
@@ -193,14 +171,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                                     sheet = "forgive-outside"
                                 }
                             }
-                            if (!v.archived && (state == "none" || state == "invited")) {
-                                item(if (state == "invited") "Invite sent" else "Invite to finode") { sheet = "invite" }
-                            }
-                            if (state == "linked") {
-                                item("Unlink") { act("Unlinked") { api.unlink(v.id, false) } }
-                                item("Unlink and block", danger = true) { asking = "block" }
-                            }
-                            if (state == "blocked") item("Lift the block") { act("Block lifted") { api.unblock(v.id) } }
                             if (v.archived) {
                                 item("Restore ${v.name}") { act("Person restored") { api.personAction(v.id, "restore") } }
                             } else if (!owes) {
@@ -237,12 +207,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                                 fontSize = 13.sp,
                             )
                         }
-                        if (state == "linked") {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FinIcon("link", size = 16.dp, tint = t.muted)
-                                Text("Linked · ${v.name} uses finode", color = t.muted, fontSize = 13.sp)
-                            }
-                        }
                     }
                 }
             }
@@ -260,21 +224,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                             emptyList()
                         }
                     ConnectedButtons(buttons, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
-                }
-            }
-            if (v.waiting.isNotEmpty()) {
-                item { SectionHeading("Shared with you", Modifier.padding(horizontal = 16.dp)) }
-                itemsIndexed(v.waiting, key = { _, x -> x.id }) { i, p ->
-                    Box(Modifier.listCardPiece(i, v.waiting.size)) {
-                        ListRow(
-                            "user",
-                            p.description,
-                            "Your share · tap to accept",
-                            withCurrency(formatMoney(p.share, books.grouping), books.currency),
-                            onClick = { accepting = p.id },
-                            inCard = true,
-                        )
-                    }
                 }
             }
             if (v.open.isNotEmpty()) {
@@ -338,18 +287,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                             onBack()
                         }
                     }) { Text("Remove", color = t.danger) }
-                },
-                dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } },
-            )
-            "block" -> AlertDialog(
-                onDismissRequest = { asking = null },
-                title = { Text("Unlink and block ${v.name}?") },
-                text = { Text("They can't link with you again until you lift it. What you did together stays.") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        asking = null
-                        act("Unlinked and blocked") { api.unlink(v.id, true) }
-                    }) { Text("Unlink and block", color = t.danger) }
                 },
                 dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } },
             )
@@ -510,53 +447,7 @@ private fun ForgiveFields(api: Api, books: Books, contactId: String, form: Forgi
     }
 }
 
-/** A one-time link for a person to link with you on finode: made here, sent by you, good once and for a week. */
-@Composable
-private fun InviteSheet(api: Api, books: Books, person: PersonView, onDismiss: () -> Unit, done: Done) {
-    val t = LocalTokens.current
-    val context = LocalContext.current
-    var address by rememberSaveable { mutableStateOf<String?>(null) }
-    val saving = rememberSaving()
-    ActionSheet("Invite ${person.name}", onDismiss) {
-        Text(
-            "If ${person.name} uses finode, link your contact with them: later you can send them a shared bill to accept. Their books stay " +
-                "theirs and yours stay yours. You send the link yourself; it works once and only for a week.",
-            color = t.muted,
-            fontSize = 14.sp,
-        )
-        val link = address
-        if (link != null) {
-            Text(link, color = t.text, fontSize = 14.sp)
-            SaveButton("Send the link", saving) {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Link up with me on finode, ${person.name}: $link")
-                }
-                context.startActivity(Intent.createChooser(send, "Send the link"))
-            }
-        } else {
-            if (person.link?.state == "invited") {
-                val until = person.link.expiresAt?.take(10)?.let { "; it holds until " + dateChip(it, books.today) } ?: ""
-                Text("You invited ${person.name} already$until. A new link replaces that one.", color = t.muted, fontSize = 13.sp)
-            }
-            SaveButton("Make a link", saving) {
-                saving.run { address = api.web(api.makeInvite(person.id).path) }
-            }
-            if (person.link?.state == "invited") {
-                TextButton(onClick = {
-                    saving.run {
-                        api.cancelInvite(person.id)
-                        onDismiss()
-                        done("Invite stopped")
-                    }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Stop the invite", color = t.danger) }
-            }
-        }
-    }
-}
-
-/** One entry with a person: its lines, and what can be done with it (edit an opening balance, send a shared bill to a
- * linked person, reverse it), or open it whole. */
+/** One entry with a person: its lines, and what can be done with it (edit an opening balance, reverse it), or open it whole. */
 @Composable
 private fun PersonEntrySheet(
     api: Api,
@@ -582,18 +473,8 @@ private fun PersonEntrySheet(
                     open("entry/${e.transactionId}")
                 })
                 if (e.canEdit) add(GroupButton("Edit") { onEditOpening(e.transactionId) })
-                if (e.send == "can_send") {
-                    add(GroupButton("Send the bill", primary = true) {
-                        saving.run {
-                            api.sendBill(contactId, e.transactionId)
-                            onDismiss()
-                            done("Bill sent")
-                        }
-                    })
-                }
             }
             ConnectedButtons(buttons)
-            if (e.send == "sent") Text("Sent to them on finode.", color = t.muted, fontSize = 13.sp)
             saving.problem?.let { Text(it, color = t.danger) }
             if (e.canReverse) {
                 TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Reverse", color = t.danger) }
@@ -617,80 +498,6 @@ private fun PersonEntrySheet(
                 )
             }
         }
-    }
-}
-
-/** An invite someone sent you: paste their link, then link them with one of your people or a new one, or say no
- * (quietly: they only see their invite run out). Nothing in either person's books changes. */
-@Composable
-private fun AcceptInviteSheet(api: Api, books: Books, onDismiss: () -> Unit, done: Done) {
-    val t = LocalTokens.current
-    var pasted by rememberSaveable { mutableStateOf("") }
-    var token by rememberSaveable { mutableStateOf<String?>(null) }
-    var invite by remember { mutableStateOf<InviteView?>(null) }
-    var existing by rememberSaveable { mutableStateOf(true) }
-    var contactId by rememberSaveable { mutableStateOf<String?>(null) }
-    var name by rememberSaveable { mutableStateOf("") }
-    val saving = rememberSaving()
-    ActionSheet("Open an invite", onDismiss) {
-        val v = invite
-        val tk = token
-        if (v == null || tk == null) {
-            Text("Paste the link someone sent you to link up on finode.", color = t.muted, fontSize = 14.sp)
-            FilledField(pasted, { pasted = it }, label = { Text("Invite link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SaveButton("Open", saving) {
-                val found = inviteToken(pasted)
-                if (found == null) {
-                    saving.problem = "Paste the whole link"
-                    return@SaveButton
-                }
-                saving.run {
-                    val opened = api.openInvite(found)
-                    token = found
-                    invite = opened
-                    existing = opened.people.isNotEmpty()
-                    name = opened.inviterName.take(30)
-                }
-            }
-            return@ActionSheet
-        }
-        val who = v.inviterName
-        Text("$who invited you", color = t.text, fontSize = 18.sp)
-        Text(
-            "Link $who with one of your people on finode, so the two of you can send each other shared bills to accept. Your books " +
-                "stay yours: $who sees nothing in them. The invite holds until " + dateChip(v.expiresAt.take(10), books.today) + ".",
-            color = t.muted,
-            fontSize = 14.sp,
-        )
-        if (v.people.isNotEmpty()) {
-            KindToggle(listOf("yes" to "In your people", "no" to "A new person"), if (existing) "yes" else "no") { existing = it == "yes" }
-        }
-        if (existing && v.people.isNotEmpty()) {
-            val groups = listOf(PickGroup("People", v.people.map { PickOption(it.id, it.name) }))
-            PickField("Person", groups, contactId, books) { contactId = it }
-        } else {
-            FilledField(name, { name = it.take(30) }, label = { Text("Name in your people") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        }
-        SaveButton("Link", saving) {
-            val useExisting = existing && v.people.isNotEmpty()
-            val chosen = contactId
-            when {
-                useExisting && chosen == null -> saving.problem = "Choose who $who is in your people"
-                !useExisting && name.isBlank() -> saving.problem = "Enter a name"
-                else -> saving.run {
-                    api.acceptInvite(if (useExisting) InviteAnswer(tk, contactId = chosen) else InviteAnswer(tk, name = name.trim()))
-                    onDismiss()
-                    done("Linked with $who")
-                }
-            }
-        }
-        TextButton(onClick = {
-            saving.run {
-                api.declineInvite(tk)
-                onDismiss()
-                done("Invite declined")
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("No, thanks") }
     }
 }
 

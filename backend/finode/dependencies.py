@@ -31,8 +31,6 @@ from .services.backup import BackupService
 from .services.categorise import CategoriseService
 from .services.category import CategoryService
 from .services.contact import ContactService
-from .services.contact_link import LinkService
-from .services.contact_proposal import ProposalService
 from .services.contact_summary import ContactSummaryService
 from .services.entry import EntryService
 from .services.envelope import EnvelopeService
@@ -98,10 +96,6 @@ def get_category_service(accounts: AccountService = Depends(get_account_service)
 
 def get_contact_service(accounts: AccountService = Depends(get_account_service)) -> ContactService:
     return ContactService(accounts)
-
-
-def get_link_service(contacts: ContactService = Depends(get_contact_service)) -> LinkService:
-    return LinkService(contacts)
 
 
 def get_obligation_repository(
@@ -287,19 +281,10 @@ def get_categorise_service(
     return CategoriseService(transactions, categories)
 
 
-def get_proposal_service(
-    links: LinkService = Depends(get_link_service),
-    expenses: ExpenseSharingService = Depends(get_expense_sharing_service),
-) -> ProposalService:
-    return ProposalService(links, expenses)
-
-
 Accounts = Annotated[AccountService, Depends(get_account_service)]
 Categories = Annotated[CategoryService, Depends(get_category_service)]
 ContactSummaries = Annotated[ContactSummaryService, Depends(get_contact_summary_service)]
 Contacts = Annotated[ContactService, Depends(get_contact_service)]
-Links = Annotated[LinkService, Depends(get_link_service)]
-Proposals = Annotated[ProposalService, Depends(get_proposal_service)]
 Obligations = Annotated[ObligationService, Depends(get_obligation_service)]
 Settlements = Annotated[SettlementService, Depends(get_settlement_service)]
 SharedExpenses = Annotated[ExpenseSharingService, Depends(get_expense_sharing_service)]
