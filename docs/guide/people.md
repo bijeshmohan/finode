@@ -39,7 +39,7 @@ Under **Expense**, **Income** and **Transfer** there is a second switch: **Simpl
 
 - **Simple** is the accounts and categories for the whole amount: one on each side, or several that add up to it, for example two categories. Typing less than the amount in a row adds the next one by itself.
 - **Split** shares the amount with people.
-  - **Expense:** a bill you share. Choose the category and the account you paid from, choose **Equally**, **Amounts**, **%** or **Shares**, then tap **Add people** and tick the people who share it (the list has a search; tap the cross on a row to take someone out). Only the people you added are shown. A box next to each person takes their amount, percentage or weight. If someone else paid some of it, open **Someone else paid some of it**: it lists only the people in the bill. Under the form you see each share, your own share (the only part your budget sees) and who owes whom.
+  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **Split** and tick the people who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each person takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page the split is one row; tap it to change it.
   - **Income:** money that came in, part of it not yours (rent you collect for a co-owner). Choose the category it is earned under and the account it was paid into, tap **Add people** to choose them, and type each person's part in the box next to their name. Only the rest is your income; the parts you hold for people are money you owe them. If someone else received some of it for you, open **Someone else received some of it for you**: they now owe you that amount. A person is on one side only.
 
 A transfer has no such switch: people are simply listed with your accounts on it (see above).
@@ -55,13 +55,15 @@ An entry you already recorded can change between the two: open it, choose anothe
 - **%** (they must make 100),
 - **Shares** (weights: 2 and 1 means two thirds and one third).
 
-The bill must be fully paid for before it can be recorded. Pennies that don't divide evenly go to the first people, so the shares always add up exactly.
+The accounts you paid from must add up to the bill. Pennies that don't divide evenly go to the first people, so the shares always add up exactly.
 
-If a friend paid for you and you hadn't paid anything, nothing leaves your accounts, but your share counts against your budget on the day of the bill. Paying them back later is a transfer: it doesn't count again.
+The entry's page shows your share and who still owes you. **Categories** and **Envelopes** there split only your share: tap **Split** beside either one.
+
+If a friend paid the bill, record nothing that day. When you pay them back, record that as an ordinary expense.
 
 ## When you owe each other
 
-Nobody is ever owed both ways. If you lend someone money while you owe them, or a bill they paid makes you owe them while they owe you, finode evens the two out at once: the smaller side is cleared in full and the same amount of the larger, oldest first. It shows in **Activity** as *Evened out*. None of your own accounts or budgets change, and it goes by itself if you reverse one of the entries it settled.
+Nobody is ever owed both ways. If you lend someone money while you owe them, or share a bill you paid with someone you owe, finode evens the two out at once: the smaller side is cleared in full and the same amount of the larger, oldest first. It shows in **Activity** as *Evened out*. None of your own accounts or budgets change, and it goes by itself if you reverse one of the entries it settled.
 
 ## Undoing
 

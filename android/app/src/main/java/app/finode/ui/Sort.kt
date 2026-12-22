@@ -130,8 +130,10 @@ enum class SplitWhat { CATEGORIES, ENVELOPES }
 /** An entry's two parts on its page: Categories (what the money was for) and Envelopes (which part of the budget
  * paid), each with its rows, what is left, and Split. */
 fun LazyListScope.entryParts(d: TransactionDetails, books: Books, split: (SplitWhat) -> Unit) {
+    // A bill shared with people splits only your share of it: "Categories · your ₹1,000".
+    val yours = d.sharedWith?.let { " · your " + plain(it.yourShare, books) }.orEmpty()
     d.categories?.takeIf { it.kind != "none" }?.let { c ->
-        item(key = "categories-head") { PartHeading("Categories", if (c.editable) ({ split(SplitWhat.CATEGORIES) }) else null) }
+        item(key = "categories-head") { PartHeading("Categories$yours", if (c.editable) ({ split(SplitWhat.CATEGORIES) }) else null) }
         val count = c.parts.size + if (isZero(c.left)) 0 else 1
         itemsIndexed(c.parts, key = { _, p -> "category-${p.categoryId}" }) { i, p ->
             Box(Modifier.listCardPiece(i, count)) {
@@ -152,7 +154,7 @@ fun LazyListScope.entryParts(d: TransactionDetails, books: Books, split: (SplitW
         }
     }
     d.envelopes?.takeIf { it.direction != "none" }?.let { e ->
-        item(key = "envelopes-head") { PartHeading("Envelopes") { split(SplitWhat.ENVELOPES) } }
+        item(key = "envelopes-head") { PartHeading("Envelopes$yours") { split(SplitWhat.ENVELOPES) } }
         val count = e.parts.size + if (isZero(e.left)) 0 else 1
         itemsIndexed(e.parts, key = { _, p -> "envelope-${p.envelopeId}" }) { i, p ->
             Box(Modifier.listCardPiece(i, count)) {

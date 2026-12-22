@@ -119,7 +119,8 @@ class Request(SQLModel, table=True):
 
 
 class Split(TimestampMixin, table=True):
-    """An expense split with contacts. A draft is only the plan; confirming it records one ledger entry (`transaction_id`)
+    """A bill the owner paid, split with contacts. What it was paid from and what the owner's share was for are the entry's own
+    lines. A draft is only the plan; confirming it records one ledger entry (`transaction_id`)
     and the obligations it leaves. Cancelling removes it all."""
 
     __tablename__ = "splits"
@@ -138,8 +139,6 @@ class Split(TimestampMixin, table=True):
     description: str = Field(max_length=40)
     date: date_type
     total_amount: Decimal = Field(sa_type=Amount())
-    # The Expense category (an account under Expenses) the owner's own share goes on; none leaves it on the root.
-    category_id: UUID | None = Field(default=None, foreign_key="accounts.id")
     split_method: str = Field(max_length=10)
     status: str = Field(default="draft", max_length=9)
 
@@ -174,32 +173,4 @@ class Share(SQLModel, table=True):
     share_amount: Decimal = Field(sa_type=Amount())
     # The percentage, the weight or the amount the share was worked out from (none for an equal split).
     share_value: Decimal | None = Field(default=None, sa_type=Amount())
-    created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
-
-
-class Payment(SQLModel, table=True):
-    """What one participant paid towards the expense. The owner's payments name the account they left (one row each); a
-    contact's payment is one row and moves nothing in the owner's accounts."""
-
-    __tablename__ = "payments"
-    __table_args__ = (
-        CheckConstraint(
-            "(is_self AND contact_id IS NULL AND account_id IS NOT NULL) "
-            "OR (NOT is_self AND contact_id IS NOT NULL AND account_id IS NULL)",
-            name="ck_payments_participant",
-        ),
-        CheckConstraint("amount > 0", name="ck_payments_amount"),
-        UniqueConstraint("split_id", "contact_id", name="uq_payments_contact"),
-        UniqueConstraint("split_id", "account_id", name="uq_payments_account"),
-        Index("ix_payments_user", "user_id"),
-        Index("ix_payments_split", "split_id"),
-    )
-
-    id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(foreign_key="auth.users.id")
-    split_id: UUID = Field(foreign_key="splits.id")
-    contact_id: UUID | None = Field(default=None, foreign_key="contacts.id")
-    is_self: bool = Field(default=False)
-    account_id: UUID | None = Field(default=None, foreign_key="accounts.id")
-    amount: Decimal = Field(sa_type=Amount())
     created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))

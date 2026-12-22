@@ -102,15 +102,16 @@ export function withKindChosen<S extends LinesState>(now: S, tapped: Kind, group
 }
 
 /** The rows as the server takes them, or what is missing ("Enter the amount.", "every posting needs an account!",
- * "amount is required!"). */
+ * "amount is required!"). `sides`: only those (a bill shared with people says only what it was paid from). */
 export function linesBody(
   state: LinesState,
   places: number,
+  sides: readonly Side[] = ["credit", "debit"],
 ): { rows: EntryRow[]; problem?: undefined } | { rows?: undefined; problem: string } {
   const amount = tidyAmount(state.total, places).replace(/,/g, "");
   if (!amount || !/^-?\d+(\.\d+)?$/.test(amount)) return { problem: "Enter the amount." };
   const rows: EntryRow[] = [];
-  for (const s of ["credit", "debit"] as const) {
+  for (const s of sides) {
     const before = rows.length;
     for (const [index, r] of state[s].entries()) {
       const typed = amountOf(state[s], index, state.total, places);
@@ -150,7 +151,7 @@ interface LinesProps<S extends LinesState> {
   accountTypes: AccountTypeOption[];
   /** Whether the amount takes the focus at once. */
   autoFocus?: boolean;
-  /** The sides are not drawn (the Add screen's Split records the bill instead). */
+  /** The sides are not drawn (an income's Split says both itself). */
   hideSides?: boolean;
   /** The screen brings its own keypad for the amount. */
   keypad?: boolean;

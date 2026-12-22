@@ -171,6 +171,8 @@ internal fun BoldEntryPage(
     onSplit: () -> Unit,
     onPanel: (String) -> Unit,
     onSave: () -> Unit,
+    /** Who shares the bill, on one row in place of the Split chip (2026-12-22). */
+    splitCard: (@Composable () -> Unit)? = null,
     /** Several accounts on one side (2026-12-15): their card stands in for that side's tile. */
     fromCard: (@Composable () -> Unit)? = null,
     toCard: (@Composable () -> Unit)? = null,
@@ -265,6 +267,7 @@ internal fun BoldEntryPage(
                 Kind.EXPENSE -> {
                     if (fromCard != null) fromCard() else EntryTile(fromTitle, from, fromGroup, paint, tile) { onPick("from") }
                     when {
+                        splitCard != null -> splitCard()
                         splitLabel != null -> MoreTile(splitLabel, paint, tile) { onPanel("more") }
                         categorySide == "to" -> CategoryTile(to, paint, tile, "Category") { onPick("to") }
                     }
@@ -300,7 +303,7 @@ internal fun BoldEntryPage(
                 }
             }
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canSplit) PageChip("Split", "user", splitLabel != null, paint, onSplit)
+                if (canSplit && splitCard == null) PageChip("Split", "user", splitLabel != null, paint, onSplit)
                 PageChip("Note", "list", noteSet, paint) { onPanel("note") }
                 PageChip("More", "more", moreSet, paint) { onPanel("more") }
             }
@@ -470,7 +473,29 @@ private fun CategoryTile(option: app.finode.api.PickOption?, paint: KindPaint, f
     }
 }
 
-/** A split or a shared bill: the tile says so and opens More, where it is set. */
+/** Who shares the bill, on one row: "Split with Asha and Ravi", what is yours and what they owe you. A tap changes it. */
+@Composable
+internal fun BillSplitTile(names: String, says: String?, paint: KindPaint, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(paint.ink.copy(alpha = 0.14f))
+            .clickable(onClickLabel = "Change the split", onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FinIcon("user", size = 20.dp, tint = paint.ink)
+        Column(Modifier.weight(1f)) {
+            Text("Split with $names", color = paint.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (says != null) Text(says, color = paint.ink.copy(alpha = 0.78f), fontSize = 13.sp)
+        }
+        FinIcon("chevron-right", size = 18.dp, tint = paint.ink)
+    }
+}
+
+/** A split across categories or a shared income: the tile says so and opens More, where it is set. */
 @Composable
 private fun MoreTile(text: String, paint: KindPaint, fill: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Row(
@@ -502,7 +527,7 @@ private fun PageChip(label: String, icon: String, on: Boolean, paint: KindPaint,
 
 /** The keypad of rounded tonal keys (Material 3 Expressive), on the page's colour. */
 @Composable
-private fun TonalKeypad(amount: String, paint: KindPaint, onChange: (String) -> Unit) {
+internal fun TonalKeypad(amount: String, paint: KindPaint, onChange: (String) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

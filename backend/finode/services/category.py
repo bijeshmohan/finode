@@ -15,7 +15,6 @@ from ..limits import ensure_room
 from ..models.transaction import PostingSide
 from ..repositories import CategoryRepository
 from ..repositories.category import Category
-from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.account import RegisterEntry
 from ..schemas.category import (
     CategoryCreate,
@@ -144,11 +143,7 @@ class CategoryService:
         return self._read(category_id)
 
     def _unused(self, category: Category) -> bool:
-        return not (
-            self.cr.used_by_lines(category.id)
-            or SharedExpenseRepository(self.db, self.uid).uses_category(category.id)
-            or category.system_key is not None
-        )
+        return not (self.cr.used_by_lines(category.id) or category.system_key is not None)
 
     def delete(self, category_id: UUID) -> CategoryDeleteResult:
         """Remove an unused category for good; one with history (lines, categories
@@ -188,7 +183,6 @@ class CategoryService:
             return result
         try:
             self.tr.relabel_category(source, target, self.origin)
-            SharedExpenseRepository(self.db, self.uid).repoint_category(source, target)
             self.cr.delete(origin.id)
             self.db.commit()
         except Exception:

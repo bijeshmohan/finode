@@ -271,7 +271,6 @@ def canonical(doc: dict) -> dict:
                 e["split_method"],
                 e["total_amount"],
                 tuple(sorted((s["is_self"], s["share_amount"], s["share_value"]) for s in e["shares"])),
-                tuple(sorted((c["is_self"], c["amount"]) for c in e["contributions"])),
             )
             for e in doc["shared_expenses"]
         ),

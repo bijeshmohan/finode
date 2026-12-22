@@ -27,7 +27,6 @@ from ..category_icons import DEFAULT as DEFAULT_ICON
 from ..models.account import Account
 from ..models.transaction import Posting, PostingSide
 from ..repositories import TransactionRepository
-from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.cash_flow import AccountMove, ConversionPlan, ConversionResult, EntryChange
 from ..schemas.category import CategoryRead
 from .account import AccountService
@@ -55,7 +54,6 @@ class _Work:
     retargets: list[tuple[UUID, Target, CategoryRef | None]] = field(default_factory=list)
     deletes: list[UUID] = field(default_factory=list)
     accounts_to_delete: list[UUID] = field(default_factory=list)
-    retired_accounts: list[UUID] = field(default_factory=list)  # the investment and loan accounts among them
     new_categories: dict[tuple[str, str], str] = field(default_factory=dict)  # (name in one form, kind) → name
     reopen: set[UUID] = field(default_factory=set)
 
@@ -258,7 +256,6 @@ class CashFlowConversion:
 
         for a in sorted((by_id[i] for i in retired), key=depth, reverse=True):
             work.accounts_to_delete.append(a.id)
-            work.retired_accounts.append(a.id)
             plan.retired.append(AccountMove(account_id=a.id, path=path(a), becomes="deleted"))
         for a in groups:
             work.accounts_to_delete.append(a.id)
@@ -307,10 +304,6 @@ class CashFlowConversion:
             self.tr.delete(transaction_id)
         result.deleted = len(work.deletes)
 
-        # A shared bill a retired account paid towards: the money now comes from Income (Borrowed or Redeemed).
-        bills = SharedExpenseRepository(self.ar.db, self.ar.uid)
-        for account_id in work.retired_accounts:
-            bills.repoint_account(account_id, work.roots["Income"])
         for account_id in work.accounts_to_delete:
             self.ar.delete(account_id)
         result.accounts_deleted = len(work.accounts_to_delete)

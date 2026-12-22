@@ -37,9 +37,17 @@ def balanced(session) -> bool:
     return services(session).reports.trial_balance().balanced
 
 
-def bill(places, total="900", **share) -> EntryForm:
-    data = {"kind": "expense", "category_id": places["food"], "account_id": places["bank"], "people": []} | share
-    return EntryForm(kind="expense", payee="Dinner", total=Decimal(total), share=ExpenseShare(**data))
+def rows(places, amount) -> list[EntryRow]:
+    return [
+        EntryRow(choice=places["bank"], side=PostingSide.CREDIT, amount=Decimal(amount)),
+        EntryRow(choice=places["food"], side=PostingSide.DEBIT, amount=Decimal(amount)),
+    ]
+
+
+def bill(places, total="900", paid_from=True, **share) -> EntryForm:
+    data = {"kind": "expense", "people": []} | share
+    lines = rows(places, total) if paid_from else []
+    return EntryForm(kind="expense", payee="Dinner", total=Decimal(total), rows=lines, share=ExpenseShare(**data))
 
 
 def test_an_equal_split_owes_each_their_part(client, session, places):
@@ -50,17 +58,9 @@ def test_an_equal_split_owes_each_their_part(client, session, places):
     assert balanced(session)
 
 
-def test_a_blank_self_paid_is_what_the_others_did_not_pay(client, session, places):
-    entries(session).create(
-        bill(places, "1000", self_paid=Decimal(0), people=[PersonShare(contact_id=places["alice"], paid=Decimal(1000))])
-    )
-    assert owed(client, places["alice"]) == ("0.00", "500.00")
-    assert balanced(session)
-
-
 def test_choose_the_account_you_paid_from(session, places):
     with pytest.raises(ValueError, match="choose the account you paid from!"):
-        entries(session).create(bill(places, account_id=None, people=[PersonShare(contact_id=places["alice"])]))
+        entries(session).create(bill(places, paid_from=False, people=[PersonShare(contact_id=places["alice"])]))
 
 
 def test_income_part_theirs(client, session, places):
@@ -136,7 +136,7 @@ def test_a_failed_share_edit_leaves_the_bill_as_it_was(client, session, places):
     with pytest.raises(ValueError, match="choose the account you paid from!"):
         entries(session).update(
             shared.transaction_id,
-            bill(places, "600", account_id=None, people=[PersonShare(contact_id=places["alice"])]),
+            bill(places, "600", paid_from=False, people=[PersonShare(contact_id=places["alice"])]),
         )
     assert owed(client, places["alice"]) == ("450.00", "0.00")
     assert balanced(session)
@@ -149,14 +149,12 @@ def test_the_start_values_of_a_bill(session, places):
             "1000",
             method="percentage",
             self_value=Decimal(60),
-            self_paid=Decimal(400),
-            people=[PersonShare(contact_id=places["alice"], value=Decimal(40), paid=Decimal(600))],
+            people=[PersonShare(contact_id=places["alice"], value=Decimal(40))],
         )
     )
     start = expense_start(entries(session).expenses.of_entry(shared.transaction_id), None)
-    assert start.method == "percentage" and start.self_value == Decimal(60) and start.self_paid == Decimal(400)
-    assert start.category_id == places["food"] and start.account_id == places["bank"]
-    assert [(p.contact_id, p.value, p.paid) for p in start.people] == [(places["alice"], Decimal(40), Decimal(600))]
+    assert start.method == "percentage" and start.self_value == Decimal(60)
+    assert [(p.contact_id, p.value) for p in start.people] == [(places["alice"], Decimal(40))]
 
 
 def test_blank_start_values(places):

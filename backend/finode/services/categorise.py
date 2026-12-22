@@ -3,7 +3,8 @@ two steps, so an expense or an income may be saved with no category. Its line th
 (`TransactionRepository._line_categories`), and Budgets lists it here to be filed later, one tap each.
 
 What is waiting: a line labelled with the built-in Uncategorised (spending or earning) of an entry no contact's activity
-is built on (a shared bill keeps the category its record says). Money kept outside the budget has no category at all and
+is built on, a bill shared with people aside: the owner's own share of it is an expense like any other, so it waits, is
+filed and is split across categories here too (2026-12-22). Money kept outside the budget has no category at all and
 never waits."""
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ SHOWN = 50  # how many waiting entries the sheet goes through at a time (newest 
 SUGGESTED = 2  # the categories offered first, from how the payee was filed before
 
 UNCATEGORISED_PREFIX = "uncategorised."
+# What a person's activity may be built on and still be categorised here: a bill the owner paid and shared.
+SHARED_BILL = ("expense",)
 
 
 def waiting_categories(categories: list[CategoryRead]) -> dict[UUID, CategoryKindName]:
@@ -73,7 +76,7 @@ class CategoriseService:
             normal = PostingSide.DEBIT if kind == "expense" else PostingSide.CREDIT
             amounts = by_entry.setdefault(line.transaction_id, {})
             amounts[kind] = amounts.get(kind, Decimal("0.00")) + (line.amount if line.side == normal else -line.amount)
-        for owned in self.tr.contact_owned(list(by_entry)):
+        for owned in self.tr.contact_owned(list(by_entry), but=SHARED_BILL):
             by_entry.pop(owned, None)
         return kinds, by_entry
 
@@ -138,7 +141,7 @@ class CategoriseService:
     def file(self, transaction_id: UUID, category_id: UUID) -> None:
         """Give an entry's waiting lines of the category's kind that category. Refused: an entry that is not the
         person's or waits for nothing of that kind, a category that is closed or built in, and an entry a contact's
-        activity is built on (its record says the category)."""
+        activity is built on (other than a bill they share)."""
         category = self.categories.read(category_id)
         if category is None:
             raise ValueError("category not found")
@@ -157,8 +160,8 @@ class CategoriseService:
                 other = "an income" if "income" in waits else "an expense"
                 raise ValueError(f"this entry waits for {other} category: '{category.name}' is not one!")
             raise ValueError("this entry has nothing waiting for a category!")
-        if self.tr.owned_by_contacts(transaction_id):
-            raise ValueError("this entry belongs to a person's bill or loan: change it from their page!")
+        if self.tr.owned_by_contacts(transaction_id, but=SHARED_BILL):
+            raise ValueError("this entry belongs to a person's income or loan: change it from their page!")
         self.tr.relabel_lines(transaction_id, lines, category_id, self.categories.origin)
         self.categories.db.commit()
 
@@ -186,7 +189,7 @@ class CategoriseService:
         reason = None
         if len(kinds) > 1 or any(p.side != normal for p in lines):
             reason = "This entry mixes money in and out: change its categories on Edit."
-        elif self.tr.owned_by_contacts(transaction_id):
+        elif self.tr.owned_by_contacts(transaction_id, but=SHARED_BILL):
             reason = "This is part of what you did with a person: change it from their page."
         amounts: dict[UUID, Decimal] = {}
         for p in lines:

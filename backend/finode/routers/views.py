@@ -268,12 +268,13 @@ def transaction_view(
     categories: Categories,
     transactions: Transactions,
     contacts: Contacts,
+    expenses: SharedExpenses,
     categorise: Categorise,
     envelopes: Envelopes,
 ):
     """One entry as its details sheet shows it, with its two parts (2026-12-20): how its expense or income is split
     across categories, and how the money that crossed the budget's edge is split across envelopes."""
-    found = transaction_details(transaction_id, transactions, contacts, _index(accounts, categories))
+    found = transaction_details(transaction_id, transactions, contacts, expenses, _index(accounts, categories))
     if found is None:
         raise HTTPException(status_code=404, detail="transaction not found")
     t = found.row.transaction
@@ -292,6 +293,7 @@ def transaction_view(
         person=PersonRef(id=found.person_id, name=found.person_name) if found.person_id and found.person_name else None,
         loan_like=found.loan_like,
         with_names=found.with_names,
+        shared_with=found.shared_with,
         source=t.source,
         source_url=t.source_url,
         external_id=t.external_id,
@@ -507,7 +509,9 @@ def entry_share_preview(ask: SharePreviewAsk, contacts: Contacts, expenses: Shar
     people = {c.id for c in contacts.people()} if contacts.has_people() else set()
     try:
         if isinstance(ask.share, ExpenseShare):
-            return SharePreview(kind="expense", expense=expenses.preview(expense_create(form, ask.share, people)))
+            return SharePreview(
+                kind="expense", expense=expenses.preview(expense_create(form, ask.share, people, saving=False))
+            )
         return SharePreview(kind="income", income=incomes.preview(income_create(form, ask.share, people)))
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=validation_message(e)) from None

@@ -1,7 +1,7 @@
 """Persistence for transactions and postings, always filtered by the user's id."""
 
 import builtins
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -183,15 +183,15 @@ class TransactionRepository:
         transaction = self.db.exec(statement).first()
         return transaction
 
-    def owned_by_contacts(self, transaction_id: UUID) -> bool:
-        """Whether a contact's activity (a loan, a shared expense, a settlement) is built on this entry. A gift is an
-        ordinary entry that only names the person, so it is not."""
+    def owned_by_contacts(self, transaction_id: UUID, but: Collection[str] = ()) -> bool:
+        """Whether a contact's activity (a loan, a shared expense, a settlement) is built on this entry, leaving out the
+        purposes in `but`. A gift is an ordinary entry that only names the person, so it is not."""
         return (
             self.db.exec(
                 select(Dealing.id).where(
                     Dealing.user_id == self.uid,
                     Dealing.transaction_id == transaction_id,
-                    Dealing.purpose != "gift",
+                    col(Dealing.purpose).not_in(["gift", *but]),
                 )
             ).first()
             is not None
@@ -676,7 +676,7 @@ class TransactionRepository:
             ).all()
         )
 
-    def contact_owned(self, transaction_ids: builtins.list[UUID]) -> set[UUID]:
+    def contact_owned(self, transaction_ids: builtins.list[UUID], but: Collection[str] = ()) -> set[UUID]:
         """Which of these entries a contact's activity is built on (as `owned_by_contacts`, one query for many)."""
         if not transaction_ids:
             return set()
@@ -685,7 +685,7 @@ class TransactionRepository:
                 select(Dealing.transaction_id).where(
                     Dealing.user_id == self.uid,
                     col(Dealing.transaction_id).in_(transaction_ids),
-                    Dealing.purpose != "gift",
+                    col(Dealing.purpose).not_in(["gift", *but]),
                 )
             ).all()
         )

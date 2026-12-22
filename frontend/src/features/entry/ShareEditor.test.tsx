@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -38,31 +38,47 @@ async function bodySent(fetch: ReturnType<typeof renderInApp>["fetch"]) {
   return (await call[0].clone().json()) as Record<string, unknown>;
 }
 
-describe("Split: a bill shared with people", () => {
-  it("the rows carry over into the editor", async () => {
-    await screenWith();
-    await userEvent.type(screen.getByLabelText("Amount"), "900");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
-    expect(screen.getByRole("button", { name: /^You paid from/ })).toHaveTextContent("Bank");
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Food");
-    expect(screen.queryByRole("button", { name: /^Spent on/ })).not.toBeInTheDocument();
-  });
+const PREVIEW: Answers = {
+  "/api/views/entry-share-preview": [
+    200,
+    {
+      kind: "expense",
+      income: null,
+      expense: {
+        shares: [
+          { is_self: true, contact_id: null, name: "You", share_amount: "450.00" },
+          { is_self: false, contact_id: ids.ada, name: "Ada", share_amount: "450.00" },
+        ],
+        user_share: "450.00",
+        others_owe: "450.00",
+        owed: [{ contact_id: ids.ada, name: "Ada", direction: "receivable", amount: "450.00" }],
+      },
+    },
+  ],
+};
 
-  it("a removed person's values are not sent", async () => {
-    const { fetch } = await screenWith();
+async function openSplit() {
+  await userEvent.click(screen.getByRole("button", { name: /^Split/ }));
+  return within(await screen.findByRole("dialog", { name: /^Split/ }));
+}
+
+describe("Split: a bill you paid, shared with people", () => {
+  it("the page keeps what it was paid from, and one row says who shares it", async () => {
+    const { fetch } = await screenWith(view({ people: PEOPLE }), { ...SAVED, ...PREVIEW });
     await userEvent.type(screen.getByLabelText("Amount"), "900");
     await choose("Paid from", "Bank");
     await choose("Spent on", "Food");
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
-    await addPeople("Ada", "Bob");
-    await userEvent.click(screen.getByRole("radio", { name: "Amounts" }));
-    await userEvent.type(screen.getByLabelText("Your share value"), "300");
-    await userEvent.type(screen.getByLabelText("Ada's share value"), "300");
-    await userEvent.type(screen.getByLabelText("Bob's share value"), "300");
-    await userEvent.click(screen.getByRole("button", { name: "Remove Bob" }));
-    expect(screen.queryByLabelText("Bob's share value")).not.toBeInTheDocument();
+    const sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    expect(await sheet.findByText("Ada owes you", {}, { timeout: 2000 })).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: "Done" }));
+    const row = screen.getByRole("button", { name: /^Split with Ada/ });
+    await waitFor(() => {
+      expect(row).toHaveTextContent(/Split with Ada You ₹?450 · they owe you ₹?450/);
+    });
+    expect(screen.queryByRole("button", { name: "Split" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Bank");
+    expect(screen.queryByRole("button", { name: /^Spent on/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
@@ -70,73 +86,92 @@ describe("Split: a bill shared with people", () => {
     expect(await bodySent(fetch)).toMatchObject({
       kind: "expense",
       total: "900.00",
-      rows: [],
-      share: {
-        kind: "expense",
-        category_id: ids.food,
-        account_id: ids.bank,
-        method: "exact",
-        self_value: "300",
-        self_paid: null,
-        people: [{ contact_id: ids.ada, value: "300", paid: null }],
-      },
-    });
-  });
-
-  it("the preview shows the server's words", async () => {
-    await screenWith(view({ people: PEOPLE }), {
-      ...SAVED,
-      "/api/views/entry-share-preview": [
-        200,
-        {
-          kind: "expense",
-          income: null,
-          expense: {
-            shares: [
-              { name: "You", share_amount: "450.00" },
-              { name: "Ada", share_amount: "450.00" },
-            ],
-            user_share: "450.00",
-            owed: [{ contact_id: ids.ada, name: "Ada", direction: "receivable", amount: "450.00" }],
-            unfunded: "0",
-          },
-        },
+      rows: [
+        { choice: ids.bank, side: "credit", amount: "900.00" },
+        { choice: ids.food, side: "debit", amount: "900.00" },
       ],
+      share: { kind: "expense", method: "equal", self_value: null, people: [{ contact_id: ids.ada, value: null }] },
     });
-    await userEvent.type(screen.getByLabelText("Amount"), "900");
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
-    await addPeople("Ada");
-    expect(await screen.findByText("Ada owes you", {}, { timeout: 2000 })).toBeInTheDocument();
-    expect(screen.getByText("After this")).toBeInTheDocument();
   });
 
-  it("a refused preview says why", async () => {
+  it("an amount each: an unticked person's is not sent", async () => {
+    const { fetch } = await screenWith();
+    await userEvent.type(screen.getByLabelText("Amount"), "900");
+    await choose("Paid from", "Bank");
+    const sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Bob" }));
+    await userEvent.click(sheet.getByRole("radio", { name: "Amounts" }));
+    await userEvent.type(sheet.getByLabelText("Your share value"), "600");
+    await userEvent.type(sheet.getByLabelText("Ada's share value"), "300");
+    await userEvent.type(sheet.getByLabelText("Bob's share value"), "100");
+    await userEvent.click(sheet.getByRole("button", { name: "Bob" }));
+    expect(sheet.queryByLabelText("Bob's share value")).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => {
+      expect(calledPaths(fetch)).toContain("/api/entries");
+    });
+    expect(await bodySent(fetch)).toMatchObject({
+      share: { method: "exact", self_value: "600", people: [{ contact_id: ids.ada, value: "300" }] },
+    });
+  });
+
+  it("closing the sheet changes nothing, and unticking everyone stops the split", async () => {
+    await screenWith();
+    let sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: "Split" })).toBeInTheDocument();
+    sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Done" }));
+    sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Don't split" }));
+    expect(screen.getByRole("button", { name: "Split" })).toBeInTheDocument();
+  });
+
+  it("a split that does not add up says why, in the sheet", async () => {
     await screenWith(view({ people: PEOPLE }), {
       ...SAVED,
-      "/api/views/entry-share-preview": [400, { detail: "choose the account you paid from!" }],
+      "/api/views/entry-share-preview": [400, { detail: "the percentages add up to 90, not 100!" }],
     });
     await userEvent.type(screen.getByLabelText("Amount"), "900");
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
-    await addPeople("Ada");
-    expect(await screen.findByText("choose the account you paid from!", {}, { timeout: 2000 })).toBeInTheDocument();
+    const sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    expect(await sheet.findByText("the percentages add up to 90, not 100!", {}, { timeout: 2000 })).toBeInTheDocument();
   });
 
-  it("a transfer goes back to Simple and Expense comes back with the people", async () => {
+  it("the account it was paid from is still asked for", async () => {
     await screenWith();
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
-    await addPeople("Ada");
+    await userEvent.type(screen.getByLabelText("Amount"), "900");
+    const sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("every posting needs an account!");
+  });
+
+  it("a transfer has no split and Expense comes back with the people", async () => {
+    await screenWith();
+    const sheet = await openSplit();
+    await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Done" }));
     await pickKind("Transfer");
-    expect(screen.queryByRole("button", { name: "Split" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Split/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^From/ })).toBeInTheDocument();
     await pickKind("Expense");
-    expect(screen.getByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
-    expect(screen.getByRole("button", { name: "Remove Ada" })).toBeInTheDocument();
+    const again = await openSplit();
+    expect(again.getByRole("button", { name: "Ada" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("with no people it asks to add one", async () => {
     await screenWith(view());
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
+    await openSplit();
     expect(screen.getByText("Add the people you share costs with first.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add a person" })).toHaveAttribute("href", "/people/new");
   });

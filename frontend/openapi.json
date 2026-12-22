@@ -3205,51 +3205,6 @@
         "title": "ContactUpdate",
         "type": "object"
       },
-      "ContributionRead": {
-        "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "contact_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Id"
-          },
-          "is_self": {
-            "title": "Is Self",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "is_self",
-          "contact_id",
-          "account_id",
-          "amount"
-        ],
-        "title": "ContributionRead",
-        "type": "object"
-      },
       "CurrencyRead": {
         "properties": {
           "code": {
@@ -4577,25 +4532,6 @@
       },
       "ExpensePreview": {
         "properties": {
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "contributions": {
-            "items": {
-              "$ref": "#/components/schemas/ContributionRead"
-            },
-            "title": "Contributions",
-            "type": "array"
-          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -4605,17 +4541,10 @@
             "title": "Description",
             "type": "string"
           },
-          "funded": {
+          "others_owe": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Funded",
+            "title": "Others Owe",
             "type": "string"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/finode__schemas__shared_expense__LineRead"
-            },
-            "title": "Lines",
-            "type": "array"
           },
           "owed": {
             "items": {
@@ -4646,16 +4575,6 @@
             "title": "Total Amount",
             "type": "string"
           },
-          "unfunded": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Unfunded",
-            "type": "string"
-          },
-          "user_paid": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "User Paid",
-            "type": "string"
-          },
           "user_share": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "User Share",
@@ -4666,47 +4585,18 @@
           "description",
           "total_amount",
           "date",
-          "category_id",
           "split_method",
           "user_share",
-          "user_paid",
-          "funded",
-          "unfunded",
           "shares",
-          "contributions",
-          "lines",
-          "owed"
+          "owed",
+          "others_owe"
         ],
         "title": "ExpensePreview",
         "type": "object"
       },
       "ExpenseShare-Input": {
-        "description": "A bill shared with people, as the Split form describes it. The server works out the shares and what is owed.",
+        "description": "A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each\nowes you. The accounts it was paid from are the form's rows.",
         "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
           "kind": {
             "const": "expense",
             "default": "expense",
@@ -4731,21 +4621,6 @@
             "title": "People",
             "type": "array"
           },
-          "self_paid": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Self Paid"
-          },
           "self_value": {
             "anyOf": [
               {
@@ -4766,32 +4641,8 @@
         "type": "object"
       },
       "ExpenseShare-Output": {
-        "description": "A bill shared with people, as the Split form describes it. The server works out the shares and what is owed.",
+        "description": "A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each\nowes you. The accounts it was paid from are the form's rows.",
         "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
           "kind": {
             "const": "expense",
             "default": "expense",
@@ -4815,18 +4666,6 @@
             },
             "title": "People",
             "type": "array"
-          },
-          "self_paid": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Self Paid"
           },
           "self_value": {
             "anyOf": [
@@ -5853,6 +5692,39 @@
         "title": "LinePartRead",
         "type": "object"
       },
+      "LineRead": {
+        "description": "One side's line in a transaction's details.",
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "posted_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted On"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "posted_on"
+        ],
+        "title": "LineRead",
+        "type": "object"
+      },
       "MergeRequest": {
         "properties": {
           "into": {
@@ -6680,21 +6552,6 @@
             "title": "Contact Id",
             "type": "string"
           },
-          "paid": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paid"
-          },
           "value": {
             "anyOf": [
               {
@@ -6724,18 +6581,6 @@
             "format": "uuid",
             "title": "Contact Id",
             "type": "string"
-          },
-          "paid": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paid"
           },
           "value": {
             "anyOf": [
@@ -8173,6 +8018,89 @@
         "title": "SharePreviewAsk",
         "type": "object"
       },
+      "SharedPersonRead": {
+        "description": "A contact a bill was shared with, and how it stands between you now.",
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "receivable",
+              "payable"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outstanding": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outstanding",
+            "type": "string"
+          },
+          "settled_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled On"
+          },
+          "share": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Share",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "name",
+          "share",
+          "direction",
+          "outstanding",
+          "settled_on"
+        ],
+        "title": "SharedPersonRead",
+        "type": "object"
+      },
+      "SharedWithRead": {
+        "description": "Who a bill was shared with, for the entry's own page.",
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SharedPersonRead"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "still_owed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Still Owed",
+            "type": "string"
+          },
+          "your_share": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Your Share",
+            "type": "string"
+          }
+        },
+        "required": [
+          "your_share",
+          "still_owed",
+          "people"
+        ],
+        "title": "SharedWithRead",
+        "type": "object"
+      },
       "ShowChoice": {
         "properties": {
           "key": {
@@ -8917,7 +8845,7 @@
           },
           "from_lines": {
             "items": {
-              "$ref": "#/components/schemas/finode__schemas__views__LineRead"
+              "$ref": "#/components/schemas/LineRead"
             },
             "title": "From Lines",
             "type": "array"
@@ -8956,6 +8884,16 @@
           "row": {
             "$ref": "#/components/schemas/RowRead"
           },
+          "shared_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedWithRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "anyOf": [
               {
@@ -8991,7 +8929,7 @@
           },
           "to_lines": {
             "items": {
-              "$ref": "#/components/schemas/finode__schemas__views__LineRead"
+              "$ref": "#/components/schemas/LineRead"
             },
             "title": "To Lines",
             "type": "array"
@@ -9017,6 +8955,7 @@
           "person",
           "loan_like",
           "with_names",
+          "shared_with",
           "source",
           "source_url",
           "external_id",
@@ -9956,44 +9895,6 @@
         "title": "WorthRead",
         "type": "object"
       },
-      "finode__schemas__shared_expense__LineRead": {
-        "description": "One line of the ledger entry that confirming will record (or recorded).",
-        "properties": {
-          "account_id": {
-            "format": "uuid",
-            "title": "Account Id",
-            "type": "string"
-          },
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "side": {
-            "$ref": "#/components/schemas/PostingSide"
-          }
-        },
-        "required": [
-          "account_id",
-          "category_id",
-          "side",
-          "amount"
-        ],
-        "title": "LineRead",
-        "type": "object"
-      },
       "finode__schemas__shared_expense__ShareRead": {
         "properties": {
           "contact_id": {
@@ -10008,22 +9909,12 @@
             ],
             "title": "Contact Id"
           },
-          "contributed": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Contributed",
-            "type": "string"
-          },
           "is_self": {
             "title": "Is Self",
             "type": "boolean"
           },
           "name": {
             "title": "Name",
-            "type": "string"
-          },
-          "net": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Net",
             "type": "string"
           },
           "share_amount": {
@@ -10049,44 +9940,9 @@
           "contact_id",
           "name",
           "share_amount",
-          "share_value",
-          "contributed",
-          "net"
+          "share_value"
         ],
         "title": "ShareRead",
-        "type": "object"
-      },
-      "finode__schemas__views__LineRead": {
-        "description": "One side's line in a transaction's details.",
-        "properties": {
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "posted_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Posted On"
-          }
-        },
-        "required": [
-          "name",
-          "amount",
-          "posted_on"
-        ],
-        "title": "LineRead",
         "type": "object"
       },
       "finode__schemas__views__ShareRead": {
@@ -15284,7 +15140,7 @@
         ]
       },
       "put": {
-        "description": "Split an entry's expense or income across categories of its kind, each with an amount, together at most the\nwhole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are\nuntouched. 404: no such entry or category of yours; 400: a transfer, a person's entry, the wrong kind, too much.",
+        "description": "Split an entry's expense or income across categories of its kind, each with an amount, together at most the\nwhole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are\nuntouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a person, the wrong kind, too much.",
         "operationId": "set_entry_categories_api_transactions__transaction_id__categories_put",
         "parameters": [
           {

@@ -10,7 +10,7 @@ from alembic import command
 from alembic.config import Config
 
 from finode.config import settings
-from finode.models.contact import Dealing, Obligation, Payment, Request, Settlement, Share, Split
+from finode.models.contact import Dealing, Obligation, Request, Settlement, Share
 
 BEFORE = "c8e1a3b5d7f0"
 AFTER = "d2f4b6c8e0a3"
@@ -97,7 +97,7 @@ def test_the_contacts_tables_keep_every_row_under_their_new_names(tmp_path, monk
     assert names >= set(TABLES.values()) and not names & set(TABLES)
     assert _rows(engine, TABLES.values()) == rows
     inspector = sa.inspect(engine)
-    for model in (Dealing, Obligation, Settlement, Request, Split, Share, Payment):
+    for model in (Dealing, Obligation, Settlement, Request, Share):  # `splits` and `payments` have changed since
         table = sa.inspect(model).local_table
         assert {c["name"] for c in inspector.get_columns(table.name)} == {c.name for c in table.columns}
         named = {i["name"] for i in inspector.get_indexes(table.name) if not i.get("duplicates_constraint")}

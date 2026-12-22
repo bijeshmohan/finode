@@ -1595,7 +1595,7 @@ export interface paths {
          * Set Entry Categories
          * @description Split an entry's expense or income across categories of its kind, each with an amount, together at most the
          *     whole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are
-         *     untouched. 404: no such entry or category of yours; 400: a transfer, a person's entry, the wrong kind, too much.
+         *     untouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a person, the wrong kind, too much.
          */
         put: operations["set_entry_categories_api_transactions__transaction_id__categories_put"];
         post?: never;
@@ -3384,17 +3384,6 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
-        /** ContributionRead */
-        ContributionRead: {
-            /** Account Id */
-            account_id: string | null;
-            /** Amount */
-            amount: string;
-            /** Contact Id */
-            contact_id: string | null;
-            /** Is Self */
-            is_self: boolean;
-        };
         /** CurrencyRead */
         CurrencyRead: {
             /** Code */
@@ -3855,10 +3844,6 @@ export interface components {
         };
         /** ExpensePreview */
         ExpensePreview: {
-            /** Category Id */
-            category_id: string | null;
-            /** Contributions */
-            contributions: components["schemas"]["ContributionRead"][];
             /**
              * Date
              * Format: date
@@ -3866,10 +3851,8 @@ export interface components {
             date: string;
             /** Description */
             description: string;
-            /** Funded */
-            funded: string;
-            /** Lines */
-            lines: components["schemas"]["finode__schemas__shared_expense__LineRead"][];
+            /** Others Owe */
+            others_owe: string;
             /** Owed */
             owed: components["schemas"]["OwedRead"][];
             /** Shares */
@@ -3881,22 +3864,15 @@ export interface components {
             split_method: "equal" | "exact" | "percentage" | "shares";
             /** Total Amount */
             total_amount: string;
-            /** Unfunded */
-            unfunded: string;
-            /** User Paid */
-            user_paid: string;
             /** User Share */
             user_share: string;
         };
         /**
          * ExpenseShare
-         * @description A bill shared with people, as the Split form describes it. The server works out the shares and what is owed.
+         * @description A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each
+         *     owes you. The accounts it was paid from are the form's rows.
          */
         "ExpenseShare-Input": {
-            /** Account Id */
-            account_id?: string | null;
-            /** Category Id */
-            category_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -3910,20 +3886,15 @@ export interface components {
             method: "equal" | "exact" | "percentage" | "shares";
             /** People */
             people?: components["schemas"]["PersonShare-Input"][];
-            /** Self Paid */
-            self_paid?: number | string | null;
             /** Self Value */
             self_value?: number | string | null;
         };
         /**
          * ExpenseShare
-         * @description A bill shared with people, as the Split form describes it. The server works out the shares and what is owed.
+         * @description A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each
+         *     owes you. The accounts it was paid from are the form's rows.
          */
         "ExpenseShare-Output": {
-            /** Account Id */
-            account_id?: string | null;
-            /** Category Id */
-            category_id?: string | null;
             /**
              * Kind
              * @default expense
@@ -3938,8 +3909,6 @@ export interface components {
             method: "equal" | "exact" | "percentage" | "shares";
             /** People */
             people?: components["schemas"]["PersonShare-Output"][];
-            /** Self Paid */
-            self_paid?: string | null;
             /** Self Value */
             self_value?: string | null;
         };
@@ -4330,6 +4299,18 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * LineRead
+         * @description One side's line in a transaction's details.
+         */
+        LineRead: {
+            /** Amount */
+            amount: string;
+            /** Name */
+            name: string;
+            /** Posted On */
+            posted_on: string | null;
+        };
         /** MergeRequest */
         MergeRequest: {
             /**
@@ -4689,8 +4670,6 @@ export interface components {
              * Format: uuid
              */
             contact_id: string;
-            /** Paid */
-            paid?: number | string | null;
             /** Value */
             value?: number | string | null;
         };
@@ -4704,8 +4683,6 @@ export interface components {
              * Format: uuid
              */
             contact_id: string;
-            /** Paid */
-            paid?: string | null;
             /** Value */
             value?: string | null;
         };
@@ -5257,6 +5234,42 @@ export interface components {
             /** Total */
             total: number | string;
         };
+        /**
+         * SharedPersonRead
+         * @description A contact a bill was shared with, and how it stands between you now.
+         */
+        SharedPersonRead: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "receivable" | "payable";
+            /** Name */
+            name: string;
+            /** Outstanding */
+            outstanding: string;
+            /** Settled On */
+            settled_on: string | null;
+            /** Share */
+            share: string;
+        };
+        /**
+         * SharedWithRead
+         * @description Who a bill was shared with, for the entry's own page.
+         */
+        SharedWithRead: {
+            /** People */
+            people: components["schemas"]["SharedPersonRead"][];
+            /** Still Owed */
+            still_owed: string;
+            /** Your Share */
+            your_share: string;
+        };
         /** ShowChoice */
         ShowChoice: {
             /** Key */
@@ -5564,7 +5577,7 @@ export interface components {
             /** From Label */
             from_label: string;
             /** From Lines */
-            from_lines: components["schemas"]["finode__schemas__views__LineRead"][];
+            from_lines: components["schemas"]["LineRead"][];
             /** Loan Like */
             loan_like: boolean;
             person: components["schemas"]["PersonRef"] | null;
@@ -5572,6 +5585,7 @@ export interface components {
             related: components["schemas"]["RowRead"][];
             related_to: components["schemas"]["RowRead"] | null;
             row: components["schemas"]["RowRead"];
+            shared_with: components["schemas"]["SharedWithRead"] | null;
             /** Source */
             source: string | null;
             /** Source Url */
@@ -5581,7 +5595,7 @@ export interface components {
             /** To Label */
             to_label: string;
             /** To Lines */
-            to_lines: components["schemas"]["finode__schemas__views__LineRead"][];
+            to_lines: components["schemas"]["LineRead"][];
             /** With Names */
             with_names: string[];
         };
@@ -5893,50 +5907,18 @@ export interface components {
             /** Total */
             total: string;
         };
-        /**
-         * LineRead
-         * @description One line of the ledger entry that confirming will record (or recorded).
-         */
-        finode__schemas__shared_expense__LineRead: {
-            /**
-             * Account Id
-             * Format: uuid
-             */
-            account_id: string;
-            /** Amount */
-            amount: string;
-            /** Category Id */
-            category_id: string | null;
-            side: components["schemas"]["PostingSide"];
-        };
         /** ShareRead */
         finode__schemas__shared_expense__ShareRead: {
             /** Contact Id */
             contact_id: string | null;
-            /** Contributed */
-            contributed: string;
             /** Is Self */
             is_self: boolean;
             /** Name */
             name: string;
-            /** Net */
-            net: string;
             /** Share Amount */
             share_amount: string;
             /** Share Value */
             share_value: string | null;
-        };
-        /**
-         * LineRead
-         * @description One side's line in a transaction's details.
-         */
-        finode__schemas__views__LineRead: {
-            /** Amount */
-            amount: string;
-            /** Name */
-            name: string;
-            /** Posted On */
-            posted_on: string | null;
         };
         /**
          * ShareRead

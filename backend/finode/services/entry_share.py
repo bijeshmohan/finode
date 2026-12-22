@@ -1,14 +1,15 @@
 """A bill or an income shared with people, as the Add screen's Split describes it (/api/entries), turned into what the sharing services record, and back into the form's starting values for an edit.
 
-The rules are the form's: a box left empty is not given. Your own payment on a bill is whatever the others did not
-pay; what landed in your account from an income is whatever the people did not receive for you."""
+The rules are the form's: a box left empty is not given. A bill was paid by you, from the accounts of the form's rows;
+what landed in your account from an income is whatever the people did not receive for you."""
 
 from collections.abc import Set
 from decimal import Decimal
 from uuid import UUID
 
+from ..models.transaction import PostingSide
 from ..schemas.entry import EntryForm, ExpenseShare, IncomePart, IncomeShare, PersonShare
-from ..schemas.shared_expense import ContributionIn, ParticipantIn, PaymentIn, SharedExpenseCreate, SharedExpenseRead
+from ..schemas.shared_expense import ParticipantIn, PaymentIn, SharedExpenseCreate, SharedExpenseRead, SpentIn
 from ..schemas.shared_income import IncomeDepositIn, IncomePartIn, SharedIncomeCreate, SharedIncomeRead
 from .contact_errors import ContactNotFoundError
 
@@ -29,33 +30,41 @@ def _dated(form: EntryForm) -> dict:
     return {"date": form.date} if form.date else {}
 
 
-def expense_create(form: EntryForm, share: ExpenseShare, people: Set[UUID]) -> SharedExpenseCreate:
-    """The shared bill the form describes. `people` are the person's own contacts."""
+def _paid_from(form: EntryForm) -> list[PaymentIn]:
+    """The accounts a bill was paid from: the form's From rows."""
+    rows = [r for r in form.rows if r.side == PostingSide.CREDIT]
+    payments = [
+        PaymentIn(account_id=r.choice, amount=r.amount, posted_on=r.posted_on) for r in rows if r.choice is not None
+    ]
+    if not payments or len(payments) != len(rows):
+        raise ValueError("choose the account you paid from!")
+    return payments
+
+
+def expense_create(
+    form: EntryForm, share: ExpenseShare, people: Set[UUID], *, saving: bool = True
+) -> SharedExpenseCreate:
+    """The shared bill the form describes. `people` are the person's own contacts. A preview (`saving` false) needs no
+    account."""
     _check_people([p.contact_id for p in share.people], people)
     total = _total(form)
+    if not share.people:
+        raise ValueError("choose who shares it!")
     valued = share.method != "equal"
     participants = [ParticipantIn(is_self=True, value=share.self_value if valued else None)] + [
         ParticipantIn(contact_id=p.contact_id, value=p.value if valued else None) for p in share.people
     ]
-    contributions = [
-        ContributionIn(contact_id=p.contact_id, amount=p.paid)
-        for p in share.people
-        if p.paid is not None and p.paid > 0
-    ]
-    mine = share.self_paid
-    if mine is None:
-        mine = total - sum((c.amount for c in contributions), Decimal(0))
-    if mine > 0 and not share.account_id:
-        raise ValueError("choose the account you paid from!")
-    payments = [PaymentIn(account_id=share.account_id, amount=mine)] if mine > 0 and share.account_id else []
     return SharedExpenseCreate(
         description=(form.payee or "").strip() or "Shared bill",
         total_amount=total,
-        category_id=share.category_id,
         split_method=share.method,
         participants=participants,
-        contributions=contributions,
-        payments=payments,
+        payments=_paid_from(form) if saving else [],
+        spent=[
+            SpentIn(category_id=r.choice, amount=r.amount)
+            for r in form.rows
+            if r.side == PostingSide.DEBIT and r.amount > 0
+        ],
         **_dated(form),
     )
 
@@ -96,20 +105,14 @@ def expense_start(bill: SharedExpenseRead | None, with_id: UUID | None = None) -
         return ExpenseShare(people=[PersonShare(contact_id=with_id)] if with_id else [])
     valued = bill.split_method != "equal"
     shares = {s.contact_id: s for s in bill.shares}
-    paid = {c.contact_id: c.amount for c in bill.contributions if not c.is_self}
     mine = shares.get(None)
     return ExpenseShare(
-        category_id=bill.category_id,
-        account_id=next((c.account_id for c in bill.contributions if c.is_self), None),
         method=bill.split_method,
         self_value=mine.share_value if valued and mine else None,
-        # Said only when someone else paid too: otherwise it is simply the rest.
-        self_paid=sum((c.amount for c in bill.contributions if c.is_self), Decimal(0)) if paid else None,
         people=[
             PersonShare(
                 contact_id=contact_id,
                 value=s.share_value if valued else None,
-                paid=paid.get(contact_id),
             )
             for contact_id, s in shares.items()
             if contact_id is not None

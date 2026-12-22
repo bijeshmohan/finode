@@ -189,7 +189,9 @@ def edit_start(
             bill = expenses.of_entry(transaction_id)
         if purposes == {"income"}:
             shared_income = incomes.read(transaction_id)
-        if bill is None and shared_income is None and not purposes <= {"loan", "borrowing"}:
+        # A bill a friend paid part of (recorded before 2026-12-22) is not one the form can say: their page reverses it.
+        by_others = bill is not None and bill.paid_by_others
+        if by_others or (bill is None and shared_income is None and not purposes <= {"loan", "borrowing"}):
             return EditStart(
                 kind="other",
                 total="",
@@ -226,7 +228,12 @@ def edit_start(
             "income",
             shared_income,
         )
-    if start.mode == "split":
+    if bill is not None:  # the accounts you paid from, and your own share on its categories: people are in the share
+        theirs = set(person_of)
+        start.to_rows = form_rows(
+            [p for p in transaction.postings if p.account_id not in theirs], PostingSide.DEBIT, roots=roots
+        )
+    elif shared_income is not None:
         start.from_rows, start.to_rows = form_rows([], PostingSide.CREDIT), form_rows([], PostingSide.DEBIT)
     named = transfers.gift_of(transaction_id)
     start.payee_person = contacts.get(named) if named else None

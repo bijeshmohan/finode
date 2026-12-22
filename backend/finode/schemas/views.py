@@ -13,7 +13,7 @@ from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
 from .envelope import EnvelopeLine, EnvelopeSplitRead
 from .report import NetWorthLine
-from .shared_expense import ExpensePreview
+from .shared_expense import ExpensePreview, SharedWithRead
 from .shared_income import IncomePreview
 from .transaction import RelatedRef
 
@@ -144,6 +144,9 @@ class TransactionDetails(BaseModel):
     # A loan, a borrowing or a bill shared with people: edited here too. Otherwise the person's page looks after it.
     loan_like: bool
     with_names: list[str]
+    # Who a bill you paid was shared with, and what each still owes you; null for anything else. The categories and the
+    # envelopes below then split only your own share.
+    shared_with: SharedWithRead | None
     source: str | None
     source_url: str | None
     external_id: str | None

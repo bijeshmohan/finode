@@ -200,7 +200,7 @@ def entry_categories(transaction_id: UUID, categorise: Categorise):
 def set_entry_categories(transaction_id: UUID, data: CategorySplitWrite, categorise: Categorise):
     """Split an entry's expense or income across categories of its kind, each with an amount, together at most the
     whole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are
-    untouched. 404: no such entry or category of yours; 400: a transfer, a person's entry, the wrong kind, too much."""
+    untouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a person, the wrong kind, too much."""
     try:
         return categorise.set_split(transaction_id, data.parts)
     except LookupError as e:

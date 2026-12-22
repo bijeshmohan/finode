@@ -1,0 +1,216 @@
+// Who shares a bill you paid, and how (2026-12-22): a sheet over the Add screen. You are always in it; tick the others.
+// It says only that: what the bill was paid from is the page's own "Paid from", and what your share was for is said
+// later on the entry's page. Every figure is the server's (the share preview). Done keeps it, closing leaves it as it was.
+import { useState } from "react";
+
+import { messageOf } from "../../api/messages";
+import { useSignedMoney } from "../../app/currency";
+import { Sheet } from "../../components/Sheet";
+import { positive } from "../../lib/split";
+import { type EntryFormView, type SharePreviewAsk, useSharePreview } from "./queries";
+import { expenseBody, type ExpenseShareState, type Method } from "./share";
+import { NoPeople } from "./ShareEditor";
+import styles from "./SplitSheet.module.css";
+import parts from "./ShareEditor.module.css";
+
+const METHODS: [Method, string][] = [
+  ["equal", "Equally"],
+  ["exact", "Amounts"],
+  ["percentage", "%"],
+  ["shares", "Shares"],
+];
+
+/** "Asha", "Asha and Ravi", "Asha, Ravi and Meera". */
+export function namesOf(names: string[]): string {
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
+}
+
+/** What the server is asked while the bill has an amount and someone to share it with. */
+export function askOf(total: string, share: ExpenseShareState): SharePreviewAsk | null {
+  return positive(total) && share.people.length > 0 ? { total, payee: "", share: expenseBody(share) } : null;
+}
+
+interface SplitSheetProps {
+  share: ExpenseShareState;
+  people: EntryFormView["people"];
+  /** The bill, as plain digits; empty while none is typed. */
+  total: string;
+  onDone: (share: ExpenseShareState) => void;
+  onClose: () => void;
+}
+
+export function SplitSheet({ share: start, people, total, onDone, onClose }: SplitSheetProps) {
+  const cash = useSignedMoney();
+  const [share, setShare] = useState(start);
+  const ask = askOf(total, share);
+  const preview = useSharePreview(ask);
+  const money = (value: string) => cash(value, "");
+  // A figure is shown only for the people it was worked out for.
+  const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
+  const partOf = (contactId: string | null) =>
+    bill?.shares.find((s) => (contactId === null ? s.is_self : s.contact_id === contactId))?.share_amount;
+  const valued = share.method !== "equal";
+  const names = people.filter((p) => share.people.some((q) => q.contactId === p.id)).map((p) => p.name);
+
+  const toggle = (id: string) => {
+    setShare((now) => ({
+      ...now,
+      people: now.people.some((p) => p.contactId === id)
+        ? now.people.filter((p) => p.contactId !== id)
+        : [...now.people, { contactId: id, value: "" }],
+    }));
+  };
+
+  /** A person's figure at the end of their row: the box their share is typed in, or what it comes to. */
+  const figure = (contactId: string | null, label: string, value: string, onChange: (value: string) => void) => {
+    const part = partOf(contactId);
+    return (
+      <>
+        {valued && share.method !== "exact" && part && <span className={styles.part}>{money(part)}</span>}
+        {valued ? (
+          <input
+            className={parts.value}
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={label}
+            value={value}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+          />
+        ) : (
+          part && <span className={styles.amount}>{money(part)}</span>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <Sheet open onClose={onClose} title={positive(total) ? `Split ${money(total)}` : "Split"}>
+      {people.length === 0 ? (
+        <NoPeople what="costs" />
+      ) : (
+        <div className={styles.sheet}>
+          <fieldset className={parts.plain}>
+            <legend className="sr-only">How it is split</legend>
+            <div className={parts.seg}>
+              {METHODS.map(([key, name]) => (
+                <label key={key}>
+                  <input
+                    type="radio"
+                    name="split_method"
+                    checked={share.method === key}
+                    onChange={() => {
+                      // What was typed means something else now (₹300 is not 300%).
+                      setShare((now) => ({
+                        ...now,
+                        method: key,
+                        selfValue: "",
+                        people: now.people.map((p) => ({ ...p, value: "" })),
+                      }));
+                    }}
+                  />
+                  <span>{name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <ul className={styles.people}>
+            <li className={styles.person}>
+              <span className={styles.you}>
+                <span className={`${styles.tick} ${styles.always}`} aria-hidden="true" />
+                You
+              </span>
+              {figure(null, "Your share value", share.selfValue, (selfValue) => {
+                setShare((now) => ({ ...now, selfValue }));
+              })}
+            </li>
+            {people.map((p) => {
+              const mine = share.people.find((q) => q.contactId === p.id);
+              return (
+                <li key={p.id} className={styles.person}>
+                  <button
+                    type="button"
+                    className={styles.pick}
+                    aria-pressed={mine !== undefined}
+                    onClick={() => {
+                      toggle(p.id);
+                    }}
+                  >
+                    <span className={styles.tick} aria-hidden="true" />
+                    {p.name}
+                  </button>
+                  {mine &&
+                    figure(p.id, `${p.name}'s share value`, mine.value, (value) => {
+                      setShare((now) => ({
+                        ...now,
+                        people: now.people.map((q) => (q.contactId === p.id ? { ...q, value } : q)),
+                      }));
+                    })}
+                </li>
+              );
+            })}
+          </ul>
+          <div className={styles.result} aria-live="polite">
+            {bill && (
+              <>
+                <p>
+                  <span>Your share</span>
+                  <b>{money(bill.user_share)}</b>
+                </p>
+                <p>
+                  <span>{`${namesOf(names)} ${names.length === 1 ? "owes" : "owe"} you`}</span>
+                  <b>{money(bill.others_owe)}</b>
+                </p>
+              </>
+            )}
+            {ask !== null && preview.isError && <p>{messageOf(preview.error)}</p>}
+          </div>
+          <button
+            type="button"
+            className={parts.done}
+            onClick={() => {
+              onDone(share);
+            }}
+          >
+            {share.people.length === 0 && start.people.length > 0 ? "Don't split" : "Done"}
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** The split on the Add screen: one row that says who and how much, and opens the sheet to change it. */
+export function SplitRow({
+  share,
+  people,
+  total,
+  onOpen,
+}: {
+  share: ExpenseShareState;
+  people: EntryFormView["people"];
+  total: string;
+  onOpen: () => void;
+}) {
+  const cash = useSignedMoney();
+  const ask = askOf(total, share);
+  const preview = useSharePreview(ask);
+  const names = people.filter((p) => share.people.some((q) => q.contactId === p.id)).map((p) => p.name);
+  const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
+  const says = bill
+    ? `You ${cash(bill.user_share, "")} · they owe you ${cash(bill.others_owe, "")}`
+    : ask !== null && preview.isError
+      ? messageOf(preview.error)
+      : "";
+  return (
+    <button type="button" className={styles.row} aria-haspopup="dialog" onClick={onOpen}>
+      <span className={styles.rowName}>{`Split with ${namesOf(names)}`}</span>{" "}
+      <span className={styles.rowSays} aria-live="polite">
+        {says}
+      </span>
+    </button>
+  );
+}

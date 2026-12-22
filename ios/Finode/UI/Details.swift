@@ -50,6 +50,9 @@ struct EntryScreen: View {
                     HeroFigure(text: signedMoney(d.row.amount, books.grouping, books.currency, sign(ofKind: d.row.kind)),
                                color: d.row.kind == "income" ? Tokens.positive : Tokens.text)
                     Text(friendlyDate(d.row.date, today: books.today)).font(.footnote).foregroundStyle(Tokens.muted)
+                    if let shared = d.sharedWith {
+                        Text(stillOwed(shared, money: money)).font(.footnote).foregroundStyle(Tokens.muted)
+                    }
                 }
                 .pageBlock()
                 HStack {
@@ -68,11 +71,12 @@ struct EntryScreen: View {
                         ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
                     }
                 } header: { SectionHeading(text: d.toLabel) }
+                if let shared = d.sharedWith { splitWith(shared) }
                 EntryParts(details: d, books: books) { splitting = $0 }
-                if let names = d.withNames, !names.isEmpty {
+                if d.sharedWith == nil, let names = d.withNames, !names.isEmpty {
                     Text("With " + names.joined(separator: ", ")).foregroundStyle(Tokens.muted).pageBlock()
                 }
-                if let p = d.person {
+                if d.sharedWith == nil, let p = d.person {
                     NavigationLink(value: Page.person(p.id)) { Text("Open \(p.name)'s page") }.pageRow()
                 }
                 if let r = d.relatedTo {
@@ -133,6 +137,20 @@ struct EntryScreen: View {
                 changed()
             }
         }
+    }
+
+    private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
+
+    /// Who a bill was shared with: each person's share, and whether it has been paid back. A row opens their page.
+    private func splitWith(_ shared: SharedWith) -> some View {
+        Section {
+            ForEach(Array(shared.people.enumerated()), id: \.element.id) { i, p in
+                NavigationLink(value: Page.person(p.contactId)) {
+                    ListRow(icon: "user", title: p.name, line: standing(p, today: books.today, money: money), figure: money(p.share))
+                }
+                .listCardRow(i, of: shared.people.count)
+            }
+        } header: { SectionHeading(text: "Split with") }
     }
 
     /// Who added or changed it, and where it came from.
