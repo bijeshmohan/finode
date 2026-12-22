@@ -4,9 +4,11 @@ import json
 from uuid import UUID
 
 import pytest
+from sqlmodel import select
 
 from finode.auth.identity import CurrentUser, require_authenticated_user
 from finode.main import app
+from finode.models.book import Book
 from finode.schemas.backup import BackupFile
 from tests.books import fill, into, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
@@ -356,6 +358,7 @@ def test_the_backup_has_everything(client, rich):
         "version",
         "exported_at",
         "profile",
+        "book",
         "accounts",
         "categories",
         "contacts",
@@ -826,3 +829,25 @@ def test_v8_unknown_icon_is_refused(client, rich):
     assert response.status_code == 400
     assert "Groceries" in response.text and "'rocket' is not one of finode's category icons" in response.text
     assert set(icons) <= {"Uncategorised"}, "nothing was restored (the roots read as Uncategorised)"
+
+
+def test_the_backup_carries_the_books_name_and_an_older_file_keeps_the_persons_own(client, session, rich):
+    def book_of(user_id: UUID) -> Book:
+        return session.exec(select(Book).where(Book.user_id == user_id)).one()
+
+    mine = book_of(TEST_USER_ID)
+    mine.name = "Household"
+    session.add(mine)
+    session.commit()
+    file = client.get("/api/backup").json()
+    assert file["book"] == {"name": "Household"}
+    for user, data, name in (
+        (UUID(int=21), file, "Household"),
+        (UUID(int=22), {k: v for k, v in file.items() if k != "book"}, "My book"),
+    ):
+        app.dependency_overrides[require_authenticated_user] = lambda user=user: CurrentUser(
+            id=user, email="x@example.com", claims={}
+        )
+        done = client.post("/api/restore", files={"file": ("b.json", json.dumps(data), "application/json")})
+        assert done.status_code == 200, done.text
+        assert book_of(user).name == name

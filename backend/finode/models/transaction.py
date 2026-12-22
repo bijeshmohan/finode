@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from pydantic import field_validator
-from sqlalchemy import CheckConstraint, Index, text
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, text
 from sqlalchemy.orm import column_property
 from sqlmodel import Field, col
 
@@ -35,10 +35,13 @@ class Transaction(TimestampMixin, table=True):
             sqlite_where=text("external_id IS NOT NULL"),
             postgresql_where=text("external_id IS NOT NULL"),
         ),
+        ForeignKeyConstraint(["book_id", "user_id"], ["books.id", "books.user_id"], name="fk_transactions_book"),
+        UniqueConstraint("id", "book_id", name="uq_transactions_id_book"),  # what a posting's key points at
     )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     user_id: UUID = Field(index=True, foreign_key="auth.users.id")
+    book_id: UUID = Field(index=True)
     date: Date = Field(default_factory=local_today)
     payee: str | None = Field(default=None, max_length=40)
     comment: str | None = Field(default=None, max_length=200)
@@ -65,10 +68,20 @@ class Posting(TimestampMixin, table=True):
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_postings_amount_positive"),
         CheckConstraint("side IN ('DEBIT', 'CREDIT')", name="ck_postings_side"),
+        # A line, its entry and its account are in one book.
+        ForeignKeyConstraint(
+            ["transaction_id", "book_id"],
+            ["transactions.id", "transactions.book_id"],
+            name="fk_postings_transaction_book",
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "book_id"], ["accounts.id", "accounts.book_id"], name="fk_postings_account_book"
+        ),
     )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     user_id: UUID = Field(index=True, foreign_key="auth.users.id")
+    book_id: UUID
     transaction_id: UUID = Field(index=True, foreign_key="transactions.id")
     account_id: UUID = Field(index=True, foreign_key="accounts.id")
     side: PostingSide

@@ -21,6 +21,7 @@ from ..models.transaction import Posting, PostingSide, Transaction
 from ..models.utils import without_nul
 from ..schemas.transaction import PostingCreate, RelatedRef, TransactionCreate, TransactionUpdate
 from ..tags import clean_tag
+from .book import BookRepository
 from .cache import remember, remembered
 from .category import CategoryRepository
 from .contact_link import LinkRepository
@@ -62,11 +63,16 @@ class TransactionRepository:
         batch, an import and a restore cost the same few round trips for ten entries as for ten thousand."""
         # Before anything is written: the account list the checks read is still remembered, so this asks nothing more.
         targets = self._line_accounts([entry.data.postings for entry in entries])
+        book_id = BookRepository(self.db, self.uid).current_id()
         made: builtins.list[Transaction] = []
         for entry in entries:
             fields = entry.data.model_dump(exclude={"postings", "tags", "envelopes"})
             transaction = Transaction(
-                **fields, user_id=self.uid, created_via=entry.created_via, updated_via=entry.updated_via
+                **fields,
+                user_id=self.uid,
+                book_id=book_id,
+                created_via=entry.created_via,
+                updated_via=entry.updated_via,
             )
             if entry.recurring is not None:
                 transaction.recurring_id, transaction.recurring_date = entry.recurring
@@ -76,7 +82,15 @@ class TransactionRepository:
         for entry, transaction, lines in zip(entries, made, targets, strict=True):
             for posting, account_id in zip(entry.data.postings, lines, strict=True):
                 values = posting.model_dump(exclude={"category_id", "account_id"})
-                self.db.add(Posting(**values, account_id=account_id, transaction_id=transaction.id, user_id=self.uid))
+                self.db.add(
+                    Posting(
+                        **values,
+                        account_id=account_id,
+                        transaction_id=transaction.id,
+                        user_id=self.uid,
+                        book_id=transaction.book_id,
+                    )
+                )
         self.db.flush()
         self._tag_new({transaction.id: entry.data.tags for entry, transaction in zip(entries, made, strict=True)})
         return made
@@ -853,7 +867,15 @@ class TransactionRepository:
         for data, old, account_id in zip(postings, taken, targets, strict=True):
             if old is None:
                 values = data.model_dump(exclude={"category_id", "account_id"})
-                self.db.add(Posting(**values, account_id=account_id, transaction_id=transaction.id, user_id=self.uid))
+                self.db.add(
+                    Posting(
+                        **values,
+                        account_id=account_id,
+                        transaction_id=transaction.id,
+                        user_id=self.uid,
+                        book_id=transaction.book_id,
+                    )
+                )
             else:
                 old.account_id, old.side, old.amount, old.posted_on = (
                     account_id,

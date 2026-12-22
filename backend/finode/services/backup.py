@@ -31,7 +31,13 @@ from ..models.contact import (
 from ..models.envelope import Envelope, EnvelopeMove, EnvelopeSpend
 from ..models.recurring import RecurringTransaction
 from ..models.transaction import PostingSide
-from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
+from ..repositories import (
+    AccountRepository,
+    BookRepository,
+    CategoryRepository,
+    ProfileRepository,
+    TransactionRepository,
+)
 from ..repositories.contact import ContactRepository
 from ..repositories.envelope import EnvelopeRepository
 from ..repositories.obligation import ObligationRepository
@@ -44,6 +50,7 @@ from ..schemas.backup import (
     READS,
     VERSION,
     BackupAccount,
+    BackupBook,
     BackupCategory,
     BackupContact,
     BackupContribution,
@@ -96,6 +103,7 @@ class BackupService:
         self.tr = tr
         self.pr = pr
         self.rr = rr
+        self.books = BookRepository(tr.db, tr.uid)
         self.cr = CategoryRepository(tr.db, tr.uid)
         self.er = EnvelopeRepository(tr.db, tr.uid)
         self.contacts = ContactRepository(tr.db, tr.uid)
@@ -107,6 +115,7 @@ class BackupService:
     def export(self) -> dict:
         profile = self.pr.get_or_create()
         every = self.accounts.ensure_roots()
+        own_book = self.books.read()  # made with the roots
         # A type's parent (Assets › Cash) is finode's, not the person's: the file leaves it out and names each account's
         # root as its parent, as files have since version 7; a restore puts the account back under its type's parent.
         parents = {a.id: a.parent_id for a in every if a.system_key is not None}
@@ -152,6 +161,7 @@ class BackupService:
                 default_currency=profile.currency,
                 account_type_order=type_order(profile.account_type_order),
             ),
+            book=BackupBook(name=own_book.name) if own_book is not None else None,
             accounts=[
                 BackupAccount(
                     id=a.id,
@@ -879,6 +889,10 @@ class BackupService:
             self.accounts.reset_defaults()
 
             every = self.accounts.ensure_roots()
+            own_book = self.books.read()
+            if file.book is not None and own_book is not None:
+                own_book.name = file.book.name
+                db.add(own_book)
             roots = {a.name: a for a in every if a.parent_id is None}
             type_parents = {a.system_key: a.id for a in every if a.system_key is not None}
             by_old = {a.id: a for a in file.accounts}

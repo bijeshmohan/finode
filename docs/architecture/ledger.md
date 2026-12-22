@@ -2,6 +2,8 @@
 
 finode is a **double-entry** bookkeeping system. Every amount that moves is recorded as a transaction made of postings, and a transaction only exists if its debits equal its credits.
 
+A person's ledger is kept in a **book** (`books`), one each for now: accounts and transactions belong to it, and the database refuses a posting whose transaction and account are in different books.
+
 ## Accounts are a tree
 
 Each person has five system **root accounts**: `Assets`, `Liabilities`, `Equity`, `Income`, `Expenses`. They are created on first use (`AccountService._ensure_roots`) and cannot be renamed, moved or deleted. Every other account has a `parent_id`, so the type of an account is simply its root ancestor; nothing else stores a type.

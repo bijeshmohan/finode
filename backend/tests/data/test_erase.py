@@ -10,6 +10,7 @@ from finode.auth.session import ACCESS_COOKIE, AuthUnavailableError
 from finode.config import settings
 from finode.models.account import Account
 from finode.models.api_token import ApiToken
+from finode.models.book import Book
 from finode.models.contact import Contact, ContactAccount
 from finode.models.oauth_grant import OAuthGrant
 from finode.models.profile import Profile
@@ -60,7 +61,7 @@ def test_erasing_the_books_empties_them_and_keeps_the_person(client, session, bo
         "contacts",
         "contact_accounts",
     } <= set(removed)
-    for model in (Account, Transaction, Posting, Tag, TransactionTag, Contact, ContactAccount):
+    for model in (Book, Account, Transaction, Posting, Tag, TransactionTag, Contact, ContactAccount):
         assert rows(session, model) == [], model
     # What belongs to the person, not the books, stays.
     [profile] = rows(session, Profile)
@@ -69,10 +70,19 @@ def test_erasing_the_books_empties_them_and_keeps_the_person(client, session, bo
     assert books_of(client, B_USER) == before_b, "nobody else's books were touched"
 
 
+def test_after_erasing_a_new_book_is_made_with_the_roots(client, session, both):
+    [old] = [b.id for b in rows(session, Book)]
+    EraseService(session, TEST_USER_ID).erase_books()
+    client.get("/api/accounts/")
+    [new] = [b.id for b in rows(session, Book)]
+    assert new != old and {a.book_id for a in rows(session, Account)} == {new}
+
+
 def test_deleting_everything_leaves_nothing_of_the_person(client, session, both):
     before_b = books_of(client, B_USER)
     EraseService(session, TEST_USER_ID).erase_everything()
     for model in (
+        Book,
         Account,
         Transaction,
         Posting,

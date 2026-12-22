@@ -119,7 +119,15 @@ class CategoryRepository:
         root = self.roots().get(kind)
         if root is None:
             raise ValueError(f"no root for {kind} categories!")
-        account = Account(user_id=self.uid, name=name, parent_id=root, icon=icon, tint=tint, details=details)
+        account = Account(
+            user_id=self.uid,
+            book_id=self.ar.book_id(),
+            name=name,
+            parent_id=root,
+            icon=icon,
+            tint=tint,
+            details=details,
+        )
         self.db.add(account)
         self.db.flush()
         return account

@@ -2,12 +2,22 @@
 
 Accounts, transactions, postings and the rules around them: integrity, dates, currency, the account types, cards, recurring rules, related entries and tags. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Books
+
+The ledger is four tables (the owner's rule, 2026-12-22): a **book** (`books`: `id`, `user_id`, `name`) holds accounts and transactions, and a posting is in the book of its entry and its account.
+
+- **One each for now** (the owner's choice, 2026-12-22): a person's book ("My book") is made with their roots by `AccountService._ensure_roots`, and `uq_books_user` keeps it to one. Nothing in the apps, the API or the assistants shows it.
+- **Writing:** `BookRepository.current_id` gives the book new rows go in; the account list brings it along, so an entry pays no query for it. A line takes its entry's `book_id`.
+- **What the database holds:** `accounts`, `transactions` and `postings` each have a `book_id` that is never empty. Two-column foreign keys refuse an account or entry in somebody else's book (`fk_accounts_book`, `fk_transactions_book`), a parent in another book (`fk_accounts_parent_book`) and a line whose entry or account is in another book (`fk_postings_transaction_book`, `fk_postings_account_book`). SQLite, in dev and tests, does not check foreign keys; Postgres does. A root's name and a type's parent are unique per book.
+- **Before a second book is possible:** every read is still filtered by `user_id`, so two books would add up into one. Filter reads by book first, decide whether envelopes, contacts, tags, recurring rules, source references and the currency belong to a book or to the person (today all are the person's), and only then drop `uq_books_user`.
+- **Migration `e2a4c6b8d0f3`** gives everyone who has recorded anything a book and puts everything of theirs in it; it refuses to run if a line or a parent points at another person's row. A backup carries the book's name (`book`, absent in older files); Erase my books removes the book too, and the next visit makes a new one.
+
 ## Double-entry ledger
 
 `backend/finode/models/account.py` defines accounts as a tree. Each user has five system
 root accounts (`Assets`, `Liabilities`, `Equity`, `Income`, `Expenses`),
 created lazily on first access by `AccountService._ensure_roots` (a partial
-unique index on `(user, name)` where `parent_id IS NULL` keeps this race-safe).
+unique index on `(book_id, name)` where `parent_id IS NULL` keeps this race-safe).
 There is no stored type: an account's type is its root ancestor, and all
 non-root accounts require a `parent_id`. Roots cannot be renamed, moved, or
 deleted. An Expense or Income **category** is an account one level under the `Expenses` or `Income` root (since 2026-12-20, migration `d1f3b5a7c9e2`; see [categories-and-envelopes.md](../categories-and-envelopes.md)); a line on the root itself waits to be categorised.

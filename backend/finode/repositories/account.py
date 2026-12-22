@@ -9,6 +9,7 @@ from sqlmodel import Session, col, func, select
 from ..models.account import Account
 from ..models.contact import ContactAccount
 from ..schemas.account import AccountBase, AccountUpdate
+from .book import BookRepository
 from .cache import remember, remembered
 
 
@@ -29,10 +30,15 @@ class AccountRepository:
             **values,
             pinned=pinned,
             user_id=self.uid,
+            book_id=self.book_id(),
         )
         self.db.add(account)
         self.db.flush()
         return account
+
+    def book_id(self) -> UUID:
+        """The book new accounts go in."""
+        return BookRepository(self.db, self.uid).current_id()
 
     def count(self) -> int:
         return self.db.exec(select(func.count()).select_from(Account).where(Account.user_id == self.uid)).one()
@@ -57,6 +63,8 @@ class AccountRepository:
         def load() -> builtins.list[Account]:
             rows = self.db.exec(statement).all()
             remember(self.db, ("contact_accounts", self.uid), frozenset(c for _, c in rows if c is not None))
+            if rows:  # and so does the book they are all in (BookRepository.current_id)
+                remember(self.db, ("book", self.uid), rows[0][0].book_id)
             return [account for account, _ in rows]
 
         return list(remembered(self.db, ("accounts", self.uid), load))
