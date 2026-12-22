@@ -23,9 +23,7 @@ class PostingSide(StrEnum):
 
 class Transaction(TimestampMixin, table=True):
     __tablename__ = "transactions"
-    # A recurring rule records each of its occurrences once, even if two workers race to do it.
     __table_args__ = (
-        Index("uq_transactions_recurring", "recurring_id", "recurring_date", unique=True),
         Index(
             "uq_transactions_reference",
             "user_id",
@@ -49,9 +47,6 @@ class Transaction(TimestampMixin, table=True):
     # "mcp:<token name>" for an AI assistant. None for entries made before this was recorded.
     created_via: str | None = Field(default=None, max_length=60)
     updated_via: str | None = Field(default=None, max_length=60)
-    # Set when a recurring rule recorded it: the rule and the occurrence it stands for.
-    recurring_id: UUID | None = Field(default=None, foreign_key="recurring_transactions.id", index=True)
-    recurring_date: Date | None = Field(default=None)
     # The earlier entry this one belongs with (a refund, a reversal, a cash-back…): just a link, no meaning yet.
     related_id: UUID | None = Field(default=None, foreign_key="transactions.id", index=True)
     # Where the entry came from outside finode (a bank, a mail, a UPI app): a short kind ("gmail", "upi"), the

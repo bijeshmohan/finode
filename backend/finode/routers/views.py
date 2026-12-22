@@ -27,7 +27,6 @@ from ..dependencies import (
     Obligations,
     Profiles,
     Proposals,
-    Recurring,
     Reports,
     SharedExpenses,
     SharedIncomes,
@@ -71,7 +70,6 @@ from ..schemas.views import (
     FilterSummary,
     ForgiveFormView,
     FormRow,
-    FrequencyChoice,
     GlanceRead,
     HomeView,
     InsightRead,
@@ -89,11 +87,8 @@ from ..schemas.views import (
     PickGroupRead,
     PickOptionRead,
     ProposalFormView,
-    RecurringFormView,
-    RecurringView,
     RegisterRowRead,
     RowRead,
-    RuleRowRead,
     SharePreview,
     SharePreviewAsk,
     ShareRead,
@@ -148,10 +143,6 @@ from ..services.pickers import (
     people_group,
     posting_groups,
 )
-from ..services.recurring_form import FREQUENCIES, form_start
-from ..services.recurring_view import RuleRow, rule_rows
-from ..services.recurring_view import status as rule_status
-from ..services.schedule import describe
 from ..services.transaction_rows import (
     PAGE_SIZE,
     AccountIndex,
@@ -198,7 +189,6 @@ def row_read(row: TransactionRow) -> RowRead:
         is_system=row.is_system,
         is_opening=row.is_opening,
         related=row.related,
-        recurring=row.recurring,
         icon=row.icon,
         tint=row.tint,
     )
@@ -217,7 +207,6 @@ def transactions_view(
     accounts: Accounts,
     categories: Categories,
     transactions: Transactions,
-    recurring: Recurring,
     month: str = "",
     account: str = "",
     category: str = "",
@@ -231,7 +220,6 @@ def transactions_view(
     """A page of one month's entries for the Transactions screen, newest first up to today (a day is never split between
     pages: the next page starts at `offset + len(rows)`). With an account, category, merchant or tag filter, `summary`
     adds up everything that matches; on the first page of the current month, `upcoming` lists what is dated ahead."""
-    recurring.catch_up()  # record what has fallen due before the list is read
     today = local_today()
     filters = ListFilters(account, category, merchant, tag, q, kind)
     found = month_list(
@@ -324,7 +312,6 @@ def home(
     categories: Categories,
     reports: Reports,
     transactions: Transactions,
-    recurring: Recurring,
     budget: Budget,
     profiles: Profiles,
     coming: ComingUp,
@@ -332,7 +319,6 @@ def home(
 ):
     """Home for a month (`YYYY-MM`, never ahead): a greeting, the budget at a glance and a new person's first steps
     while some are left. The month's entries are the list's (`/views/transactions`), so every page of them refreshes together."""
-    recurring.catch_up()  # record what has fallen due before Home is read
     found = home_view(parse_month(month, local_today()), accounts, categories, reports, transactions, budget, coming)
     g = found.glance
     return HomeView(
@@ -804,7 +790,7 @@ def to_categorise_view(accounts: Accounts, categories: Categories, categorise: C
     )
 
 
-# ---- the to-do bell, Coming up, Recurring --------------------------------------------------------------------------
+# ---- the to-do bell, Coming up --------------------------------------------------------------------------
 
 
 @router.get("/todo", response_model=TodoView)
@@ -824,15 +810,14 @@ def todo_view(todo: Todo):
             )
             for b in found.card_bills
         ],
-        failing_rules=found.failing_rules,
     )
 
 
 @router.get("/coming-up", response_model=ComingUpView)
 def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories, through: date | None = None):
     """What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`
-    (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and the `recurring_id` of a rule or the
-    `transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one."""
+    (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and its
+    `transaction_id`; a day's `total` when every row goes one way and there is more than one."""
     try:
         found = coming_days(service, accounts, categories, through)
     except BudgetError as e:
@@ -852,7 +837,6 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
                         amount=r.item.amount,
                         income=r.item.income,
                         kind=r.kind,
-                        recurring_id=r.item.recurring_id,
                         transaction_id=r.item.transaction_id,
                         icon=r.icon,
                         tint=r.tint,
@@ -862,77 +846,6 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
             )
             for d in found.days
         ],
-    )
-
-
-def _rule_row(row: RuleRow) -> RuleRowRead:
-    return RuleRowRead(
-        id=row.rule.id,
-        title=row.rule.payee or row.to_name,
-        amount=row.amount,
-        schedule=row.schedule,
-        status=row.status,
-        next_date=row.rule.next_date,
-        last_error=row.rule.last_error,
-    )
-
-
-@router.get("/recurring", response_model=RecurringView)
-def recurring_view(recurring: Recurring, accounts: Accounts, categories: Categories):
-    """The Recurring list (what has fallen due is recorded first): the `live` rules (active, or `error` when the last
-    one could not be recorded) and the `stopped` ones (`paused`, `ended`), each with its `title`, `amount` (a split:
-    what leaves), `schedule` in words, `next_date` and `last_error`."""
-    found = rule_rows(recurring, accounts, categories)
-    return RecurringView(live=[_rule_row(r) for r in found.live], stopped=[_rule_row(r) for r in found.stopped])
-
-
-@router.get("/recurring-form", response_model=RecurringFormView)
-def recurring_form_view(
-    accounts: Accounts, categories: Categories, recurring: Recurring, recurring_id: UUID | None = None
-):
-    """Where the recurring form starts: blank (an expense, every month, starting today) or a rule's (`recurring_id`)
-    rows as the Add screen shows them, its schedule and, when editing, where it stands (`status`, `schedule`,
-    `next_date`, `last_date`, `skipped_date`, `last_error`). The pickers offer what the Add screen's do, without
-    People: a rule never records with a person."""
-    rule = None
-    if recurring_id is not None:
-        rule = recurring.read(recurring_id)
-        if rule is None:
-            raise HTTPException(status_code=404, detail="recurring transaction not found")
-    start = form_start(recurring, accounts, rule)
-    tree = build_tree(accounts.list())
-    used = {p.account_id for p in rule.postings if p.account_id} if rule else set()
-    if rule is not None:
-        used |= {a for a in (rule.from_account_id, rule.to_account_id) if a}
-    used_categories = {c for c in ([rule.category_id] + [p.category_id for p in rule.postings]) if c} if rule else set()
-    return RecurringFormView(
-        editing=rule is not None,
-        kind=start.kind if start.kind in ("expense", "income", "transfer") else "other",
-        total=start.total if start.total != "" else None,
-        payee=rule.payee or "" if rule else "",
-        comment=rule.comment or "" if rule else "",
-        tags=rule.tags if rule else [],
-        from_rows=_form_rows(start.from_rows),
-        to_rows=_form_rows(start.to_rows),
-        groups=_pick_groups(
-            (
-                *posting_groups(tree, used, accounts.type_order()),
-                *category_groups(categories.list(include_closed=True), used_categories),
-            )
-        ),
-        account_types=_account_types(),
-        frequency=rule.frequency if rule else "monthly",
-        every=rule.every if rule else 1,
-        start_date=rule.start_date if rule else local_today(),
-        end_date=rule.end_date if rule else None,
-        frequencies=[FrequencyChoice(value=v, name=n) for v, n in FREQUENCIES],
-        status=rule_status(rule) if rule else None,
-        schedule=describe(rule.frequency, rule.every) if rule else None,
-        active=rule.active if rule else None,
-        next_date=rule.next_date if rule else None,
-        last_date=rule.last_date if rule else None,
-        skipped_date=rule.skipped_date if rule else None,
-        last_error=rule.last_error if rule else None,
     )
 
 

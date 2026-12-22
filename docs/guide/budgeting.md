@@ -34,8 +34,8 @@ You have ₹50,000 in your bank account, and no envelopes filled yet.
 - **Add envelope** is at the bottom of the Envelopes page.
 - Spending you recorded without an envelope waits in **N entries to categorise** at the top of the page. Until you file it, it comes out of Unallocated.
 - **Moving money** never changes Unallocated. Taking more out of an envelope than it holds asks first.
-- Envelopes are counted **as of today**: payments dated later, and the ones a recurring rule will record, are not in them until their day. **Coming up** lists them.
-- What needs a decision is under the **bell** at the top of every page: recurring transactions that could not be recorded, and credit card bills due within 5 days or overdue.
+- Envelopes are counted **as of today**: payments dated later are not in them until their day. **Coming up** lists them.
+- What needs a decision is under the **bell** at the top of every page: credit card bills due within 5 days or overdue.
 
 ### Credit cards, loans and investments
 

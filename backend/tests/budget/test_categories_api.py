@@ -134,7 +134,7 @@ async def call(c, tool, **args):
 
 
 @pytest.mark.anyio
-async def test_a_split_row_may_name_only_a_category_and_a_rule_may_carry_one(session, client, books):
+async def test_a_split_row_may_name_only_a_category(session, client, books):
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="write")) as c:
         saved = (
             await call(
@@ -148,9 +148,6 @@ async def test_a_split_row_may_name_only_a_category_and_a_rule_may_carry_one(ses
             )
         )["recorded"]
         assert {p.get("category") for p in saved["postings"]} == {"Groceries", "EMI", None}
-        rule = (await call(c, "create_recurring", amount="500", from_account="Bank", to_account="EMI"))["created"]
-        assert rule["id"]
-        assert client.get("/api/recurring/").json()[0]["category_id"] == books["emi"]["id"]
 
 
 @pytest.mark.anyio
@@ -189,26 +186,6 @@ def test_a_category_id_works_where_an_account_goes(client, books):
     assert books["groceries"]["id"] in {p["category_id"] for p in made.json()["postings"]}
     found = client.get("/api/transactions/", params={"account_id": books["groceries"]["id"]})
     assert found.status_code == 200 and len(found.json()) == 1
-
-
-def test_a_recurring_row_may_name_only_its_category(client, books):
-    expenses = next(a["id"] for a in client.get("/api/accounts/").json() if a["name"] == "Expenses")
-    made = client.post(
-        "/api/recurring/",
-        json={
-            "postings": [
-                {"category_id": books["groceries"]["id"], "side": "debit", "amount": "9"},
-                {"account_id": books["bank"]["id"], "side": "credit", "amount": "9"},
-            ],
-            "start_date": "2999-01-01",
-        },
-    )
-    assert made.status_code == 201, made.text
-    rows = made.json()["postings"]
-    assert {(r["account_id"], r["category_id"]) for r in rows} == {
-        (expenses, books["groceries"]["id"]),
-        (books["bank"]["id"], None),
-    }
 
 
 # Ported from test_web_quick_account.py (the old Add screen's quick-add sheet), step 10: the app's quick-add uses these

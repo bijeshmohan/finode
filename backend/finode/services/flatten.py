@@ -1,6 +1,6 @@
 """Flattening the categories of an older file (a backup or a ledger journal from when a category could hold others).
 
-Every subcategory becomes a category of its own. A group with nothing of its own (no lines, budget rows, recurring
+Every subcategory becomes a category of its own. A group with nothing of its own (no lines, budget rows,
 rules or rows, shared expenses: `has_own`) goes; one with something of its own stays as a category. When two names
 now clash within a kind, each clashing subcategory takes its old group's name in front ("Household Maintenance"), cut
 to the 40 characters a name may have, and a number after that if the name is still taken ("Household Maintenance 2").

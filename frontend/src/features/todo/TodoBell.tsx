@@ -1,5 +1,5 @@
-// The to-do bell: a count in the top bar and the sidebar, and a sheet of what needs a decision (a card bill due, a
-// recurring rule that could not be recorded), each item with its fix. What counts is the server's (services/todo.py).
+// The to-do bell: a count in the top bar and the sidebar, and a sheet of what needs a decision (a card bill due), each
+// with its fix. What counts is the server's (services/todo.py).
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -47,15 +47,6 @@ function Items({ view, onLeave }: { view: TodoView; onLeave: () => void }) {
                 onClick={onLeave}
               >
                 Pay bill
-              </Link>
-            </div>
-          ))}
-          {view.failing_rules.map((r) => (
-            <div key={r.recurring_id} className={styles.item}>
-              <strong>{r.name} could not be recorded</strong>
-              <p>{r.error}</p>
-              <Link className={styles.secondary} to={`/recurring/${r.recurring_id}/edit`} onClick={onLeave}>
-                Open rule
               </Link>
             </div>
           ))}

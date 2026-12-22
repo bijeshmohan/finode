@@ -27,7 +27,6 @@ from ..category_icons import DEFAULT as DEFAULT_ICON
 from ..models.account import Account
 from ..models.transaction import Posting, PostingSide
 from ..repositories import TransactionRepository
-from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.cash_flow import AccountMove, ConversionPlan, ConversionResult, EntryChange
 from ..schemas.category import CategoryRead
@@ -55,8 +54,6 @@ class _Work:
     places: list[tuple[UUID, str, str]] = field(default_factory=list)  # account, type key, name
     retargets: list[tuple[UUID, Target, CategoryRef | None]] = field(default_factory=list)
     deletes: list[UUID] = field(default_factory=list)
-    rules: list[tuple[UUID, dict[UUID, tuple[Target, CategoryRef | None]]]] = field(default_factory=list)
-    ends: list[UUID] = field(default_factory=list)
     accounts_to_delete: list[UUID] = field(default_factory=list)
     retired_accounts: list[UUID] = field(default_factory=list)  # the investment and loan accounts among them
     new_categories: dict[tuple[str, str], str] = field(default_factory=dict)  # (name in one form, kind) → name
@@ -64,13 +61,10 @@ class _Work:
 
 
 class CashFlowConversion:
-    def __init__(
-        self, accounts: AccountService, tr: TransactionRepository, rr: RecurringRepository, categories: CategoryService
-    ):
+    def __init__(self, accounts: AccountService, tr: TransactionRepository, categories: CategoryService):
         self.accounts = accounts
         self.ar = accounts.ar
         self.tr = tr
-        self.rr = rr
         self.categories = categories
 
     def plan(
@@ -258,39 +252,6 @@ class CashFlowConversion:
             change.summary = f"{head}: {describe(proposed)}"
             plan.rewritten.append(change)
 
-        rows = self.rr.postings()
-        for rule in self.rr.list():
-            rule_rows = rows.get(rule.id, [])
-            named = {rule.from_account_id, rule.to_account_id, *(r.account_id for r in rule_rows)} - {None}
-            if not named & retired.keys():
-                continue
-            change = EntryChange(recurring_id=rule.id, summary=f"Recurring {rule.payee or 'rule'}")
-            # Every retired account the rule names is replaced (so the account can go), whether or not the rule lives on.
-            mapping: dict[UUID, tuple[Target, CategoryRef | None]] = {}
-            if rule.from_account_id is not None or rule.to_account_id is not None:
-                lives = (rule.to_account_id if rule.from_account_id in retired else rule.from_account_id) in kept
-                if rule.to_account_id in retired:
-                    ref, _ = label(rule.category_id, True, by_id[rule.to_account_id])
-                    mapping[rule.to_account_id] = ("Expenses", ref)
-                if rule.from_account_id in retired and rule.from_account_id not in mapping:
-                    ref, _ = label(rule.category_id, False, by_id[rule.from_account_id])
-                    mapping[rule.from_account_id] = ("Income", ref)
-            else:
-                lives = any(r.account_id in kept for r in rule_rows)
-                for r in rule_rows:
-                    if r.account_id in retired and r.account_id not in mapping:
-                        money_in = r.side == PostingSide.DEBIT
-                        ref, _ = label(r.category_id, money_in, by_id[r.account_id])
-                        mapping[r.account_id] = (where(money_in), ref)
-            work.rules.append((rule.id, mapping))
-            if not lives:
-                work.ends.append(rule.id)
-                change.summary += ": ended"
-                plan.deleted.append(change)
-                continue
-            change.summary += ": " + ", ".join(f"{by_id[a].name} → {t}" for a, (t, _) in mapping.items())
-            plan.rewritten.append(change)
-
         # What goes: retired accounts and a person's own groups, the deepest first.
         def depth(a: Account) -> int:
             return path(a).count(":")
@@ -345,13 +306,6 @@ class CashFlowConversion:
         for transaction_id in work.deletes:
             self.tr.delete(transaction_id)
         result.deleted = len(work.deletes)
-
-        for recurring_id, mapping in work.rules:
-            self.rr.retarget(recurring_id, {a: category(ref) or targets[t] for a, (t, ref) in mapping.items()})
-        result.recurring_rewritten = len(work.rules)
-        for recurring_id in work.ends:
-            self.rr.end(recurring_id)
-        result.recurring_ended = len(work.ends)
 
         # A shared bill a retired account paid towards: the money now comes from Income (Borrowed or Redeemed).
         bills = SharedExpenseRepository(self.ar.db, self.ar.uid)

@@ -92,14 +92,14 @@ describe("the Categories page", () => {
     const { fetch } = renderApp("/categories", {
       ...SIGNED_IN,
       "/api/views/categories": [200, categories()],
-      [`/api/categories/${ids.rent}/delete`]: [400, { detail: "Rent is used by a recurring rule" }],
+      [`/api/categories/${ids.rent}/delete`]: [400, { detail: "Rent could not be deleted" }],
     });
     await userEvent.click(await screen.findByRole("button", { name: /Rent/ }));
     const sheet = await screen.findByRole("dialog", { name: "Rent" });
     await userEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
     expect(calledPaths(fetch)).not.toContain(`/api/categories/${ids.rent}/delete`);
     await userEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
-    expect(await within(sheet).findByRole("alert")).toHaveTextContent("Rent is used by a recurring rule");
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent("Rent could not be deleted");
   });
 
   it("the built-in Uncategorised has no Delete", async () => {

@@ -11,7 +11,6 @@ from .repositories import (
     AccountRepository,
     EnvelopeRepository,
     ProfileRepository,
-    RecurringRepository,
     TransactionRepository,
 )
 from .repositories.api_token import ApiTokenRepository
@@ -24,7 +23,6 @@ from .services import (
     ComingUpService,
     DataService,
     ProfileService,
-    RecurringService,
     ReportService,
     TransactionService,
 )
@@ -202,14 +200,12 @@ def get_erase_service(
 
 
 def get_backup_service(
-    db: Session = Depends(get_db_session),
-    user: CurrentUser = Depends(require_authenticated_user),
     accounts: AccountService = Depends(get_account_service),
     ar: AccountRepository = Depends(get_account_repository),
     tr: TransactionRepository = Depends(get_transaction_repository),
     pr: ProfileRepository = Depends(get_profile_repository),
 ) -> BackupService:
-    return BackupService(accounts, ar, tr, pr, RecurringRepository(db, user.id))
+    return BackupService(accounts, ar, tr, pr)
 
 
 def get_transaction_service(
@@ -220,20 +216,6 @@ def get_transaction_service(
 ) -> TransactionService:
     origin = origin_of(request)
     return TransactionService(tr, ar, pr, origin=origin)
-
-
-def get_recurring_service(
-    db: Session = Depends(get_db_session),
-    user: CurrentUser = Depends(require_authenticated_user),
-    accounts: AccountService = Depends(get_account_service),
-    tr: TransactionRepository = Depends(get_transaction_repository),
-    ar: AccountRepository = Depends(get_account_repository),
-    pr: ProfileRepository = Depends(get_profile_repository),
-) -> RecurringService:
-    # What a rule records is marked as made by the rule, not by whoever happened to open the page.
-    return RecurringService(
-        RecurringRepository(db, user.id), accounts, TransactionService(tr, ar, pr, origin="recurring")
-    )
 
 
 def get_report_service(
@@ -262,16 +244,14 @@ def get_envelope_service(
 def get_coming_up_service(
     accounts: AccountService = Depends(get_account_service),
     transactions: TransactionService = Depends(get_transaction_service),
-    recurring: RecurringService = Depends(get_recurring_service),
 ) -> ComingUpService:
-    return ComingUpService(accounts, transactions, recurring)
+    return ComingUpService(accounts, transactions)
 
 
 def get_todo_service(
-    recurring: RecurringService = Depends(get_recurring_service),
     accounts: AccountService = Depends(get_account_service),
 ) -> TodoService:
-    return TodoService(recurring, accounts)
+    return TodoService(accounts)
 
 
 def get_api_token_service(
@@ -330,7 +310,6 @@ Data = Annotated[DataService, Depends(get_data_service)]
 Backup = Annotated[BackupService, Depends(get_backup_service)]
 Erase = Annotated[EraseService, Depends(get_erase_service)]
 Profiles = Annotated[ProfileService, Depends(get_profile_service)]
-Recurring = Annotated[RecurringService, Depends(get_recurring_service)]
 Reports = Annotated[ReportService, Depends(get_report_service)]
 Budget = Annotated[BudgetService, Depends(get_budget_service)]
 Envelopes = Annotated[EnvelopeService, Depends(get_envelope_service)]

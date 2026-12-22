@@ -29,8 +29,6 @@ import { ConsentPage } from "../features/consent/ConsentPage";
 import { AssistantsPage } from "../features/settings/AssistantsPage";
 import { DataPage } from "../features/settings/DataPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
-import { RecurringForm, RuleAddress } from "../features/recurring/RecurringForm";
-import { RecurringPage } from "../features/recurring/RecurringPage";
 import { TagsPage } from "../features/tags/TagsPage";
 import { Forgot } from "../features/auth/Forgot";
 import { Reset } from "../features/auth/Reset";
@@ -118,14 +116,6 @@ export const routes: RouteObject[] = [
                 element: <OpeningForm />,
                 handle: { title: "Edit opening balance" },
               },
-              { path: "/recurring", element: <RecurringPage />, handle: { title: "Recurring" } },
-              { path: "/recurring/new", element: <RecurringForm />, handle: { title: "New recurring transaction" } },
-              {
-                path: "/recurring/:recurringId/edit",
-                element: <RecurringForm />,
-                handle: { title: "Edit recurring transaction" },
-              },
-              { path: "/recurring/:recurringId", element: <RuleAddress /> },
               // A group's page went with the groups of categories (2026-11-23): old links land on Envelopes.
               { path: "/categories", element: <CategoriesPage />, handle: { title: "Categories" } },
               { path: "/categories/new", element: <CategoryForm />, handle: { title: "Add category" } },

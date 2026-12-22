@@ -110,7 +110,7 @@ struct AccountScreen: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("It goes for good. An account with entries or a recurring rule can't be deleted: close it instead.")
+                Text("It goes for good. An account with entries can't be deleted: close it instead.")
             }
         }
         .navigationBarTitleDisplayMode(.large)

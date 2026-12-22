@@ -4,7 +4,7 @@ import pytest
 
 from finode.clock import local_today
 from finode.repositories.category import CategoryRepository
-from tests.books import fill, into, new_envelope, post_account
+from tests.books import fill, new_envelope, post_account
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
@@ -51,17 +51,6 @@ def balance(client, a):
 def test_everything_moves_and_the_category_goes(client, books):
     one = spend(client, books, books["swiggy"], "30")
     spend(client, books, books["zomato"], "20", on="2026-10-11")
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": books["bank"]["id"],
-            **into(client, books["swiggy"]),
-            "amount": "5",
-            "frequency": "monthly",
-            "start_date": "2999-01-01",
-            "payee": "Sub",
-        },
-    ).json()
     fill(client, new_envelope(client, "Eating out")["id"], "100", "2026-10-01")
     ready_before = unallocated(client)
 
@@ -69,13 +58,12 @@ def test_everything_moves_and_the_category_goes(client, books):
     assert done.status_code == 200, done.text
     result = done.json()
     assert (result["source"], result["into"]) == ("Swiggy", "Zomato")
-    assert (result["entries_moved"], result["plan_months_moved"], result["recurring_rules_moved"]) == (1, 0, 1)
+    assert (result["entries_moved"], result["plan_months_moved"]) == (1, 0)
     assert result["balance_moved"] == "30.00" and result["merged"] is True
 
     assert client.get(f"/api/categories/{books['swiggy']['id']}").status_code == 404
     moved = client.get(f"/api/transactions/{one['id']}").json()
     assert books["zomato"]["id"] in {p["category_id"] for p in moved["postings"]}
-    assert client.get(f"/api/recurring/{rule['id']}").json()["category_id"] == books["zomato"]["id"]
     assert unallocated(client) == ready_before, "envelopes are apart from categories"
     assert balanced(client) is True
 

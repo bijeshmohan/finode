@@ -146,8 +146,6 @@ class BackupTransaction(BaseModel):
     currency: str | None = Field(default=None, exclude=True)
     created_via: str | None = None
     updated_via: str | None = None
-    recurring_id: UUID | None = None
-    recurring_date: Day | None = None
     related_id: UUID | None = None
     # The entry's tags. A file before version 3 has none: its notes carry #words, which a restore turns into tags.
     tags: list[str] = Field(default_factory=list)
@@ -157,38 +155,6 @@ class BackupTransaction(BaseModel):
     postings: list[BackupPosting]
     # Version 9: its envelope split.
     envelopes: list[BackupEnvelopePart] = Field(default_factory=list)
-
-
-class BackupRecurringPosting(BaseModel):
-    account: UUID
-    side: PostingSide
-    amount: Decimal
-    category: UUID | None = None
-    value: Decimal | None = Field(default=None, exclude=True)
-
-
-class BackupRecurring(BaseModel):
-    id: UUID
-    from_account: UUID | None = None
-    to_account: UUID | None = None
-    amount: Decimal | None = None
-    category: UUID | None = None
-    received_amount: Decimal | None = Field(default=None, exclude=True)
-    currency: str | None = Field(default=None, exclude=True)
-    postings: list[BackupRecurringPosting] = []
-    payee: str | None = None
-    comment: str | None = None
-    # The tags every entry the rule records gets (a file from before has none).
-    tags: list[str] = []
-    frequency: str
-    every: int = 1
-    start_date: Day
-    end_date: Day | None = None
-    next_date: Day
-    last_date: Day | None = None
-    skipped_date: Day | None = None
-    active: bool = True
-    last_error: str | None = None
 
 
 class BackupAllocation(BaseModel):
@@ -298,7 +264,8 @@ class BackupFile(BaseModel):
     settlements: list[BackupSettlement] = []
     shared_expenses: list[BackupSharedExpense] = []
     transactions: list[BackupTransaction] = []
-    recurring: list[BackupRecurring] = []
+    # Rules of files from before 2026-12-22, which finode no longer keeps: a restore leaves them out and says how many.
+    recurring: list[dict] = Field(default=[], exclude=True)
     allocations: list[BackupAllocation] = []
     envelopes: list[BackupEnvelope] = []
     envelope_moves: list[BackupEnvelopeMove] = []
@@ -313,7 +280,8 @@ class RestoreSummary(BaseModel):
     contacts: int = 0
     shared_expenses: int = 0
     transactions: int = 0
-    recurring: int = 0
+    # Recurring rules in an older file, not restored (finode no longer has them).
+    recurring_left_out: int = 0
     allocations: int = 0
     envelopes: int = 0
     envelope_moves: int = 0

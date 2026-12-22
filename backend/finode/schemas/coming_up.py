@@ -1,4 +1,4 @@
-"""What is coming up: entries dated ahead and the occurrences recurring rules will record, in one list."""
+"""What is coming up: entries dated ahead."""
 
 from decimal import Decimal
 from uuid import UUID
@@ -9,7 +9,7 @@ from .day import Day
 
 
 class ComingUpLine(BaseModel):
-    """One side of an entry or occurrence: an account, and the category when the account is Expenses or Income."""
+    """One side of an entry: an account, and the category when the account is Expenses or Income."""
 
     account_id: UUID
     category_id: UUID | None = None
@@ -23,9 +23,8 @@ class ComingUpItem(BaseModel):
     # What goes out (the debit side added up); for an income entry, what comes in.
     amount: Decimal
     income: bool = False
-    # An entry already recorded (dated ahead), or a rule that will record it on its day.
-    transaction_id: UUID | None = None
-    recurring_id: UUID | None = None
+    # The entry, dated ahead.
+    transaction_id: UUID
     debits: list[ComingUpLine]
     credits: list[ComingUpLine]
 

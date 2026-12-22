@@ -9,11 +9,9 @@ from types import SimpleNamespace
 import pytest
 
 from finode.repositories import AccountRepository, ProfileRepository, TransactionRepository
-from finode.repositories.recurring import RecurringRepository
 from finode.schemas.account import AccountBase
 from finode.schemas.category import CategoryCreate
 from finode.schemas.contact import ContactCreate
-from finode.schemas.recurring import RecurringCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
 from finode.services.account_types import in_budget
 from finode.services.cash_flow import CashFlowConversion, ConversionRefused
@@ -35,9 +33,7 @@ def _entry(s, day, payee, *lines):
 
 def _conversion(session, user=TEST_USER_ID):
     s = services(session, user)
-    return CashFlowConversion(
-        s.accounts, TransactionRepository(session, user), RecurringRepository(session, user), s.categories
-    )
+    return CashFlowConversion(s.accounts, TransactionRepository(session, user), s.categories)
 
 
 def _build(session, user=TEST_USER_ID):
@@ -106,15 +102,6 @@ def _build(session, user=TEST_USER_ID):
                 _line(None, "debit", "500", dining.id),
                 _line(asha.receivable_account_id, "debit", "500"),
             ],
-        )
-    )
-    s.recurring.create(
-        RecurringCreate(
-            from_account_id=hdfc.id,
-            to_account_id=fund.id,
-            amount=Decimal("10000"),
-            payee="SIP",
-            start_date=date(2026, 12, 10),
         )
     )
     session.commit()
@@ -263,19 +250,6 @@ def test_kept_accounts_sit_under_their_types_parents(books):
     holder = by_id[asha.parent_id] if asha.parent_id else None
     assert holder is not None and holder.parent_id == parents["assets.contacts"] and asha.type == "assets.contacts", (
         "a person's account stays under Contacts"
-    )
-
-
-def test_recurring_simple_form_is_rewritten(books):
-    books.put_old_sbi_in_budget()
-    _convert(books)
-    (rule,) = books.s.recurring.list()
-    by_id = {a.id: a for a in books.s.accounts.ar.list()}
-    cats = {c.id: c.name for c in books.s.categories.list()}
-    assert (by_id[rule.from_account_id].name, by_id[rule.to_account_id].name, cats[rule.category_id]) == (
-        "HDFC",
-        "Expenses",
-        "Axis Bluechip",
     )
 
 

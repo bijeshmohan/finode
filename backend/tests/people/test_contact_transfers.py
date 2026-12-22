@@ -127,17 +127,6 @@ def test_a_contacts_accounts_cannot_be_used_on_the_ordinary_screens(client, bank
         400,
         422,
     )
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": bank["id"],
-            "to_account_id": alice["receivable_account_id"],
-            "amount": "5",
-            "frequency": "monthly",
-            "start_date": "2999-01-01",
-        },
-    )
-    assert rule.status_code == 400
 
 
 def test_an_entry_a_contact_owns_is_not_edited_or_deleted_on_the_ordinary_screens(client, bank, alice):

@@ -284,7 +284,7 @@ private struct NetWorthSheet: View {
 }
 
 /// A category's sheet, as on the web: its icon, name, kind and note, then Edit, its entries and Delete (asked first; one
-/// with entries or a rule is closed instead). The built-in Uncategorised has no Delete.
+/// with entries is closed instead). The built-in Uncategorised has no Delete.
 private struct CategorySheet: View {
     let api: Api
     let books: Books
@@ -347,7 +347,7 @@ private struct CategorySheet: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("An unused category goes for good. One with entries or a recurring rule is closed instead; Restore brings it back.")
+            Text("An unused category goes for good. One with entries is closed instead; Restore brings it back.")
         }
     }
 }

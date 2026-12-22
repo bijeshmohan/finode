@@ -1,31 +1,4 @@
-/* The Add screen's rows, shared with the recurring form: the kinds, the
-   amount, the two sides with their rows, the swap. */
-.kinds {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  background: var(--surface-2);
-  border-radius: 999px;
-}
-.kinds button {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 2.25rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: 500;
-  cursor: pointer;
-}
-.kinds button[aria-pressed="true"] {
-  color: var(--accent);
-  font-weight: 600;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
+/* The Add screen's rows: the amount, the two sides with their rows, the swap. */
 .total {
   display: flex;
   justify-content: center;

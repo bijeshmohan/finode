@@ -65,7 +65,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Account
-         * @description Delete an account for good; refused when it has entries, sub-accounts or a recurring rule (close it instead).
+         * @description Delete an account for good; refused when it has entries, or sub-accounts (close it instead).
          */
         delete: operations["delete_account_api_accounts__account_id__delete"];
         options?: never;
@@ -133,7 +133,7 @@ export interface paths {
         /**
          * Close Account
          * @description Close an account (and everything inside it): its history stays, nothing more can be posted to it.
-         *     Refused while it holds a balance or a recurring transaction still uses it.
+         *     Refused while it holds a balance.
          */
         post: operations["close_account_api_accounts__account_id__close_post"];
         delete?: never;
@@ -153,7 +153,7 @@ export interface paths {
         put?: never;
         /**
          * Merge Account
-         * @description Make this account part of another (`into`): its entries, recurring rules and shared bills become the
+         * @description Make this account part of another (`into`): its entries and shared bills become the
          *     other's and it is deleted, all or nothing. Both must be plain accounts of the same top-level account
          *     (this one without sub-accounts, the other open and able to take entries). Refused when an entry or rule has both on
          *     opposite sides, or only one is part of the budget. With `dry_run=true` nothing changes and the answer says what
@@ -523,7 +523,7 @@ export interface paths {
         };
         /**
          * Backup
-         * @description A complete backup: settings, accounts, transactions, recurring rules and the budget.
+         * @description A complete backup: settings, accounts, transactions and the budget.
          */
         get: operations["backup_api_backup_get"];
         put?: never;
@@ -611,8 +611,8 @@ export interface paths {
         put?: never;
         /**
          * Delete Category
-         * @description Remove an unused category for good. One with history (entries, labelled lines, sub-categories or a recurring
-         *     rule) is closed instead, and the answer says which happened.
+         * @description Remove an unused category for good. One with history (entries, labelled lines or
+         *     sub-categories) is closed instead, and the answer says which happened.
          */
         post: operations["delete_category_api_categories__category_id__delete_post"];
         delete?: never;
@@ -632,8 +632,8 @@ export interface paths {
         put?: never;
         /**
          * Merge Category
-         * @description Fold this category into another (`into`, a category id): its entries, labelled lines, planned amounts and
-         *     recurring rules become the other's, and this one goes. Same rules as merging accounts; `dry_run=true` only tells
+         * @description Fold this category into another (`into`, a category id): its entries, labelled lines and
+         *     planned amounts become the other's, and this one goes. Same rules as merging accounts; `dry_run=true` only tells
          *     what would move.
          */
         post: operations["merge_category_api_categories__category_id__merge_post"];
@@ -1564,160 +1564,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recurring/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Recurring
-         * @description Every recurring rule (due occurrences are recorded first).
-         */
-        get: operations["list_recurring_api_recurring__get"];
-        put?: never;
-        /**
-         * Create Recurring
-         * @description Create a rule: a simple one (from/to/amount) or a split (`postings`), on a schedule.
-         */
-        post: operations["create_recurring_api_recurring__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recurring/form": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Recurring From Form
-         * @description Create a rule from the recurring form's rows (the Add screen's: `choice`, `side`, `amount`, `category_id`; no
-         *     `posted_on`). A start date in the past is recorded straight away.
-         */
-        post: operations["create_recurring_from_form_api_recurring_form_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recurring/{recurring_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Recurring
-         * @description One recurring rule.
-         */
-        get: operations["read_recurring_api_recurring__recurring_id__get"];
-        /**
-         * Update Recurring
-         * @description Replace a rule's details; it continues after the last recorded or skipped day.
-         */
-        put: operations["update_recurring_api_recurring__recurring_id__put"];
-        post?: never;
-        /**
-         * Delete Recurring
-         * @description Delete a rule; the transactions it recorded are kept.
-         */
-        delete: operations["delete_recurring_api_recurring__recurring_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recurring/{recurring_id}/form": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Recurring From Form
-         * @description Replace a rule with what the recurring form's rows say; it continues after the last recorded or skipped day.
-         */
-        put: operations["update_recurring_from_form_api_recurring__recurring_id__form_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recurring/{recurring_id}/pause": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Pause Recurring
-         * @description Stop recording a rule until it is resumed. What it already recorded is kept.
-         */
-        post: operations["pause_recurring_api_recurring__recurring_id__pause_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recurring/{recurring_id}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resume Recurring
-         * @description Start a paused rule again. What fell due while it was paused is skipped, not recorded late. An ended rule cannot
-         *     be resumed until its end date changes (400, saying so).
-         */
-        post: operations["resume_recurring_api_recurring__recurring_id__resume_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recurring/{recurring_id}/skip": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Skip Recurring
-         * @description Leave the next occurrence out (nothing is recorded for it); the rule carries on with the one after.
-         */
-        post: operations["skip_recurring_api_recurring__recurring_id__skip_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/restore": {
         parameters: {
             query?: never;
@@ -2204,8 +2050,8 @@ export interface paths {
         /**
          * Coming Up View
          * @description What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`
-         *     (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and the `recurring_id` of a rule or the
-         *     `transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one.
+         *     (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and its
+         *     `transaction_id`; a day's `total` when every row goes one way and there is more than one.
          */
         get: operations["coming_up_view_api_views_coming_up_get"];
         put?: never;
@@ -2446,51 +2292,6 @@ export interface paths {
          *     Cash and Credit accounts when you paid some of it (to say which). 404 for one that is not waiting for you.
          */
         get: operations["proposal_form_view_api_views_proposal_form_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/recurring": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Recurring View
-         * @description The Recurring list (what has fallen due is recorded first): the `live` rules (active, or `error` when the last
-         *     one could not be recorded) and the `stopped` ones (`paused`, `ended`), each with its `title`, `amount` (a split:
-         *     what leaves), `schedule` in words, `next_date` and `last_error`.
-         */
-        get: operations["recurring_view_api_views_recurring_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/recurring-form": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Recurring Form View
-         * @description Where the recurring form starts: blank (an expense, every month, starting today) or a rule's (`recurring_id`)
-         *     rows as the Add screen shows them, its schedule and, when editing, where it stands (`status`, `schedule`,
-         *     `next_date`, `last_date`, `skipped_date`, `last_error`). The pickers offer what the Add screen's do, without
-         *     People: a rule never records with a person.
-         */
-        get: operations["recurring_form_view_api_views_recurring_form_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3417,8 +3218,6 @@ export interface components {
             merged: boolean;
             /** Plan Months Moved */
             plan_months_moved: number;
-            /** Recurring Rules Moved */
-            recurring_rules_moved: number;
             /** Source */
             source: string;
         };
@@ -3635,14 +3434,15 @@ export interface components {
             kind: "expense" | "income" | "transfer";
             /** Line */
             line: components["schemas"]["LinePartRead"][];
-            /** Recurring Id */
-            recurring_id: string | null;
             /** Tint */
             tint?: string | null;
             /** Title */
             title: string;
-            /** Transaction Id */
-            transaction_id: string | null;
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
         };
         /** ComingUpView */
         ComingUpView: {
@@ -4511,13 +4311,6 @@ export interface components {
             /** Posted On */
             posted_on: string | null;
         };
-        /** FrequencyChoice */
-        FrequencyChoice: {
-            /** Name */
-            name: string;
-            /** Value */
-            value: string;
-        };
         /**
          * GlanceRead
          * @description Home's budget at a glance for the month.
@@ -4882,8 +4675,6 @@ export interface components {
             into: string;
             /** Merged */
             merged: boolean;
-            /** Recurring Rules Moved */
-            recurring_rules_moved: number;
             /** Source */
             source: string;
         };
@@ -5522,283 +5313,6 @@ export interface components {
              */
             state: "sent";
         };
-        /** RecurringCreate */
-        RecurringCreate: {
-            /** Amount */
-            amount?: number | string | null;
-            /** Category Id */
-            category_id?: string | null;
-            /** Comment */
-            comment?: string | null;
-            /** End Date */
-            end_date?: string | null;
-            /**
-             * Every
-             * @default 1
-             */
-            every: number;
-            /**
-             * Frequency
-             * @default monthly
-             * @enum {string}
-             */
-            frequency: "daily" | "weekly" | "monthly" | "yearly";
-            /** From Account Id */
-            from_account_id?: string | null;
-            /** Payee */
-            payee?: string | null;
-            /**
-             * Postings
-             * @default []
-             */
-            postings: components["schemas"]["RecurringPostingData-Input"][];
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date?: string;
-            /** Tags */
-            tags?: string[];
-            /** To Account Id */
-            to_account_id?: string | null;
-        };
-        /**
-         * RecurringForm
-         * @description A rule as the recurring form says it, in the Add screen's rows: a category row posts on Expenses or Income with
-         *     it. One account on each side with the same amount is saved as a plain rule, anything else as a split.
-         */
-        RecurringForm: {
-            /**
-             * Comment
-             * @default
-             */
-            comment: string;
-            /** End Date */
-            end_date?: string | null;
-            /**
-             * Every
-             * @default 1
-             */
-            every: number;
-            /**
-             * Frequency
-             * @default monthly
-             * @enum {string}
-             */
-            frequency: "daily" | "weekly" | "monthly" | "yearly";
-            /**
-             * Payee
-             * @default
-             */
-            payee: string;
-            /** Rows */
-            rows: components["schemas"]["EntryRow"][];
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date?: string;
-            /** Tags */
-            tags?: string[];
-        };
-        /**
-         * RecurringFormView
-         * @description Where the recurring form starts: the rule's rows as the Add screen shows them (no posting day, no people), its
-         *     schedule, and for a rule being edited where it stands.
-         */
-        RecurringFormView: {
-            /** Account Types */
-            account_types: components["schemas"]["AccountTypeOption"][];
-            /** Active */
-            active?: boolean | null;
-            /** Comment */
-            comment: string;
-            /** Editing */
-            editing: boolean;
-            /** End Date */
-            end_date: string | null;
-            /** Every */
-            every: number;
-            /** Frequencies */
-            frequencies: components["schemas"]["FrequencyChoice"][];
-            /** Frequency */
-            frequency: string;
-            /** From Rows */
-            from_rows: components["schemas"]["FormRow"][];
-            /** Groups */
-            groups: components["schemas"]["PickGroupRead"][];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "expense" | "income" | "transfer" | "other";
-            /** Last Date */
-            last_date?: string | null;
-            /** Last Error */
-            last_error?: string | null;
-            /** Next Date */
-            next_date?: string | null;
-            /** Payee */
-            payee: string;
-            /** Schedule */
-            schedule?: string | null;
-            /** Skipped Date */
-            skipped_date?: string | null;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-            /** Status */
-            status?: ("active" | "paused" | "ended" | "error") | null;
-            /** Tags */
-            tags: string[];
-            /** To Rows */
-            to_rows: components["schemas"]["FormRow"][];
-            /** Total */
-            total: string | null;
-        };
-        /**
-         * RecurringPostingData
-         * @description One row of a split rule, like a transaction's posting.
-         */
-        "RecurringPostingData-Input": {
-            /** Account Id */
-            account_id?: string | null;
-            /** Amount */
-            amount: number | string;
-            /** Category Id */
-            category_id?: string | null;
-            side: components["schemas"]["PostingSide"];
-        };
-        /**
-         * RecurringPostingData
-         * @description One row of a split rule, like a transaction's posting.
-         */
-        "RecurringPostingData-Output": {
-            /** Account Id */
-            account_id?: string | null;
-            /** Amount */
-            amount: string;
-            /** Category Id */
-            category_id?: string | null;
-            side: components["schemas"]["PostingSide"];
-        };
-        /** RecurringRead */
-        RecurringRead: {
-            /** Active */
-            active: boolean;
-            /** Amount */
-            amount?: string | null;
-            /** Category Id */
-            category_id?: string | null;
-            /** Comment */
-            comment?: string | null;
-            /**
-             * Created
-             * Format: date-time
-             */
-            created: string;
-            /** End Date */
-            end_date?: string | null;
-            /**
-             * Every
-             * @default 1
-             */
-            every: number;
-            /**
-             * Frequency
-             * @default monthly
-             * @enum {string}
-             */
-            frequency: "daily" | "weekly" | "monthly" | "yearly";
-            /** From Account Id */
-            from_account_id?: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Last Date */
-            last_date?: string | null;
-            /** Last Error */
-            last_error?: string | null;
-            /**
-             * Next Date
-             * Format: date
-             */
-            next_date: string;
-            /** Payee */
-            payee?: string | null;
-            /**
-             * Postings
-             * @default []
-             */
-            postings: components["schemas"]["RecurringPostingData-Output"][];
-            /** Skipped Date */
-            skipped_date?: string | null;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date?: string;
-            /** Tags */
-            tags?: string[];
-            /** To Account Id */
-            to_account_id?: string | null;
-            /**
-             * Updated
-             * Format: date-time
-             */
-            updated: string;
-        };
-        /** RecurringUpdate */
-        RecurringUpdate: {
-            /** Amount */
-            amount?: number | string | null;
-            /** Category Id */
-            category_id?: string | null;
-            /** Comment */
-            comment?: string | null;
-            /** End Date */
-            end_date?: string | null;
-            /**
-             * Every
-             * @default 1
-             */
-            every: number;
-            /**
-             * Frequency
-             * @default monthly
-             * @enum {string}
-             */
-            frequency: "daily" | "weekly" | "monthly" | "yearly";
-            /** From Account Id */
-            from_account_id?: string | null;
-            /** Payee */
-            payee?: string | null;
-            /**
-             * Postings
-             * @default []
-             */
-            postings: components["schemas"]["RecurringPostingData-Input"][];
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date?: string;
-            /** Tags */
-            tags?: string[];
-            /** To Account Id */
-            to_account_id?: string | null;
-        };
-        /** RecurringView */
-        RecurringView: {
-            /** Live */
-            live: components["schemas"]["RuleRowRead"][];
-            /** Stopped */
-            stopped: components["schemas"]["RuleRowRead"][];
-        };
         /** RegisterEntry */
         RegisterEntry: {
             /**
@@ -5953,10 +5467,10 @@ export interface components {
             /** Errors */
             errors?: string[];
             /**
-             * Recurring
+             * Recurring Left Out
              * @default 0
              */
-            recurring: number;
+            recurring_left_out: number;
             /**
              * Shared Expenses
              * @default 0
@@ -6013,37 +5527,9 @@ export interface components {
             kind: "expense" | "income" | "transfer";
             /** Line */
             line: components["schemas"]["LinePartRead"][];
-            /** Recurring */
-            recurring: boolean;
             related: components["schemas"]["RelatedRef"] | null;
             /** Tint */
             tint?: string | null;
-            /** Title */
-            title: string;
-        };
-        /** RuleRowRead */
-        RuleRowRead: {
-            /** Amount */
-            amount: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Last Error */
-            last_error: string | null;
-            /**
-             * Next Date
-             * Format: date
-             */
-            next_date: string;
-            /** Schedule */
-            schedule: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "active" | "paused" | "ended" | "error";
             /** Title */
             title: string;
         };
@@ -6259,7 +5745,7 @@ export interface components {
         };
         /**
          * SoonRowRead
-         * @description One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill (`bill`).
+         * @description One row of Next 7 days: an entry dated ahead or a card's bill (`bill`).
          */
         SoonRowRead: {
             /** Account Id */
@@ -6409,29 +5895,12 @@ export interface components {
             /** Name */
             name: string;
         };
-        /**
-         * TodoRule
-         * @description A running recurring rule that could not be recorded (its account can no longer be posted to, say).
-         */
-        TodoRule: {
-            /** Error */
-            error: string;
-            /** Name */
-            name: string;
-            /**
-             * Recurring Id
-             * Format: uuid
-             */
-            recurring_id: string;
-        };
         /** TodoView */
         TodoView: {
             /** Card Bills */
             card_bills: components["schemas"]["TodoBill"][];
             /** Count */
             count: number;
-            /** Failing Rules */
-            failing_rules: components["schemas"]["TodoRule"][];
         };
         /**
          * TokenPair
@@ -6610,8 +6079,6 @@ export interface components {
             payee?: string | null;
             /** Postings */
             postings: components["schemas"]["PostingRead"][];
-            /** Recurring Id */
-            recurring_id?: string | null;
             /** Related Id */
             related_id?: string | null;
             /** Source */
@@ -9772,315 +9239,6 @@ export interface operations {
             };
         };
     };
-    list_recurring_api_recurring__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"][];
-                };
-            };
-        };
-    };
-    create_recurring_api_recurring__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecurringCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_recurring_from_form_api_recurring_form_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecurringForm"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_recurring_api_recurring__recurring_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_recurring_api_recurring__recurring_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecurringUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_recurring_api_recurring__recurring_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_recurring_from_form_api_recurring__recurring_id__form_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecurringForm"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    pause_recurring_api_recurring__recurring_id__pause_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resume_recurring_api_recurring__recurring_id__resume_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    skip_recurring_api_recurring__recurring_id__skip_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recurring_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     restore_api_restore_post: {
         parameters: {
             query?: {
@@ -11330,57 +10488,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalFormView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    recurring_view_api_views_recurring_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringView"];
-                };
-            };
-        };
-    };
-    recurring_form_view_api_views_recurring_form_get: {
-        parameters: {
-            query?: {
-                recurring_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringFormView"];
                 };
             };
             /** @description Validation Error */

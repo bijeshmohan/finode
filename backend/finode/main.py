@@ -6,7 +6,6 @@ from fastapi import FastAPI, Request
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.routing import Route
 
-from . import recurring_runner
 from .auth.session import refreshed_cookies_middleware
 from .config import settings
 from .framing import NoFraming
@@ -22,7 +21,6 @@ from .routers import (
     envelopes,
     links,
     profile,
-    recurring,
     settlements,
     tags,
     transactions,
@@ -33,7 +31,7 @@ from .routers import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    async with mcp_transport.lifespan(), recurring_runner.lifespan():
+    async with mcp_transport.lifespan():
         yield
 
 
@@ -64,7 +62,6 @@ for api_router in (
     transfers,
     settlements,
     envelopes,
-    recurring,
     transactions,
     tags,
     data,

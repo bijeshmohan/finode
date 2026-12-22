@@ -10,7 +10,7 @@ from finode.auth.identity import CurrentUser, require_authenticated_user
 from finode.main import app
 from finode.models.book import Book
 from finode.schemas.backup import BackupFile
-from tests.books import fill, into, leg, new_envelope, post_account, split
+from tests.books import fill, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
 from tests.people.sharing import sharing
 from tests.svc import balanced
@@ -96,30 +96,14 @@ def rich(client, root_accounts):
     )
 
     client.post(
-        "/api/recurring/",
+        "/api/transactions/",
         json={
-            "from_account_id": bank["id"],
-            **into(client, groceries),
-            "amount": "500",
-            "frequency": "monthly",
-            "start_date": "2026-07-01",
+            "date": "2026-07-01",
             "payee": "Milk",
             "tags": ["milk-run", "weekly-shop"],
+            "postings": [line(groceries, "debit", "500"), line(bank, "credit", "500")],
         },
     )
-    client.post(
-        "/api/recurring/",
-        json={
-            "postings": [line(groceries, "debit", "60"), line(food, "debit", "40"), line(bank, "credit", "100")],
-            "frequency": "weekly",
-            "start_date": "2999-01-01",
-            "payee": "Split rule",
-        },
-    )
-    recurring_id = next(r["id"] for r in client.get("/api/recurring/").json() if r["payee"] == "Split rule")
-    assert (
-        client.post(f"/api/recurring/{recurring_id}/skip").status_code == 200
-    )  # a skipped occurrence is part of the rule's state
     alice = client.post("/api/contacts/", json={"name": "Alice", "email": "a@example.com", "notes": "friend"}).json()
     bob = client.post("/api/contacts/", json={"name": "Bob"}).json()
     assert client.post(f"/api/contacts/{bob['id']}/archive").status_code == 200
@@ -230,7 +214,6 @@ def canonical(doc: dict) -> dict:
             + c["name"]
         )
     envelopes = {e["id"]: e["name"] for e in doc["envelopes"]}
-    rules = {r["id"]: (r["payee"], r["frequency"]) for r in doc["recurring"]}
     entries = {t["id"]: (t["date"], t["payee"], t["comment"]) for t in doc["transactions"]}
     return {
         "profile": doc["profile"],
@@ -254,8 +237,6 @@ def canonical(doc: dict) -> dict:
                 t["payee"],
                 t["comment"],
                 t["created_via"],
-                rules.get(t["recurring_id"]),
-                t["recurring_date"],
                 entries.get(t["related_id"]),
                 (t["source"], t["external_id"], t["source_url"]),
                 tuple(t["tags"]),
@@ -264,23 +245,6 @@ def canonical(doc: dict) -> dict:
             )
             for t in doc["transactions"]
         ],
-        "recurring": sorted(
-            (
-                r["payee"],
-                paths.get(r["from_account"]),
-                paths.get(r["to_account"]),
-                r["amount"],
-                sorted((paths[p["account"]], p["side"], p["amount"], paths.get(p["category"])) for p in r["postings"]),
-                tuple(r["tags"]),
-                r["frequency"],
-                r["start_date"],
-                r["next_date"],
-                r["last_date"],
-                r["skipped_date"],
-                r["active"],
-            )
-            for r in doc["recurring"]
-        ),
         "allocations": sorted((a["month"], paths[a["category_id"]], a["amount"]) for a in doc["allocations"]),
         "envelopes": sorted(
             (e["name"], e["details"], e["icon"], e["tint"], e["closed_on"] is not None) for e in doc["envelopes"]
@@ -348,8 +312,6 @@ def test_the_backup_has_everything(client, rich):
     assert {"Groceries", "EMI"} <= {c["name"] for c in doc["categories"]} and "Groceries" not in names
     assert any(a["closed_on"] for a in doc["accounts"])
     assert not any("on_budget" in a or "new_accounts_in_budget" in a for a in doc["accounts"]), "no budget flag"
-    assert len(doc["recurring"]) == 2 and any(r["postings"] for r in doc["recurring"])
-    assert any(t["recurring_id"] for t in doc["transactions"]), "recorded occurrences keep their rule"
     assert doc["allocations"] == [] and len(doc["envelope_moves"]) == 4, "the plan is fills now (2026-12-19)"
     assert {e["name"] for e in doc["envelopes"]} == {"Shop", "Home", "Spare"}, "envelopes stand apart (2026-12-19)"
     assert sum(len(t["envelopes"]) for t in doc["transactions"]) == 4
@@ -367,7 +329,6 @@ def test_the_backup_has_everything(client, rich):
         "settlements",
         "shared_expenses",
         "transactions",
-        "recurring",
         "allocations",
         "envelopes",
         "envelope_moves",
@@ -577,10 +538,6 @@ def as_version_1(doc: dict) -> dict:
         t["currency"] = "INR"
         for p in t["postings"]:
             p["value"] = p["amount"]
-    for r in old["recurring"]:
-        r["currency"] = None
-        for p in r["postings"]:
-            p["value"] = None
     return old
 
 
@@ -597,6 +554,27 @@ def test_an_old_single_currency_backup_still_restores(client, rich):
     response = restore_as_other(client, as_version_1(doc))
     assert response.status_code == 200, response.text
     assert response.json()["transactions"] == len(doc["transactions"])
+
+
+def test_an_older_backups_recurring_rules_are_left_out_and_counted(client, rich):
+    """finode kept recurring transactions until 2026-12-22: a file from before restores, without them."""
+    doc = client.get("/api/backup").json()
+    old = json.loads(json.dumps(doc))
+    bank = next(a["id"] for a in old["accounts"] if a["name"] == "HDFC")
+    rule = {"id": MISSING_ID, "from_account": bank, "to_account": None, "amount": "5", "frequency": "monthly"}
+    old["recurring"] = [rule]
+    for t in old["transactions"]:
+        t["recurring_id"], t["recurring_date"] = None, None
+    old["transactions"][0]["recurring_id"], old["transactions"][0]["recurring_date"] = MISSING_ID, "2026-07-01"
+    done = restore_as_other(client, old)
+    assert done.status_code == 200, done.text
+    assert done.json()["errors"] == [] and done.json()["recurring_left_out"] == 1
+    try:
+        as_user(OTHER)
+        assert canonical(client.get("/api/backup").json()) == canonical(doc), "every entry came, the recorded one too"
+        assert balanced(client)
+    finally:
+        as_user(TEST_USER_ID)
 
 
 def test_an_old_backup_with_own_assets_or_prices_is_refused_and_explained(client, rich):
@@ -618,23 +596,19 @@ def test_an_old_backup_in_another_currency_is_refused_and_explained(client, rich
 
 def test_a_backup_carries_tags_and_a_restore_makes_them(client, rich):
     doc = client.get("/api/backup").json()
-    tagged = [t for t in doc["transactions"] if t["tags"] and not t["recurring_id"]]
+    tagged = [t for t in doc["transactions"] if t["tags"] and t["payee"] != "Milk"]
     assert tagged and sorted(tagged[0]["tags"]) == ["food", "weekly-shop"]
-    assert [r["tags"] for r in doc["recurring"] if r["payee"] == "Milk"] == [["milk-run", "weekly-shop"]]
     try:
         as_user(OTHER)
         preview = client.post(
             "/api/restore", params={"dry_run": "true"}, files={"file": ("b.json", json.dumps(doc), "application/json")}
         )
-        assert preview.json()["tags"] == 3  # the entries' tags and the rule's ("milk-run" comes from its entries)
+        assert preview.json()["tags"] == 3
         assert (
             client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")}).status_code
             == 200
         )
         assert sorted(t["tag"] for t in client.get("/api/tags/").json()) == ["food", "milk-run", "weekly-shop"]
-        assert [r["tags"] for r in client.get("/api/recurring/").json() if r["payee"] == "Milk"] == [
-            ["milk-run", "weekly-shop"]
-        ]
     finally:
         as_user(TEST_USER_ID)
 

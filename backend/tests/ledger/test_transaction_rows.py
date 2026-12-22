@@ -42,7 +42,6 @@ def test_a_row_names_itself_as_the_list_does(client, session, root_accounts):
     )
     opened = row_of(session, opening["id"])
     assert opened.is_system and opened.sub == "Bank", "the system account and the stock note say nothing"
-    assert not opened.recurring
 
 
 def _entry(**given):

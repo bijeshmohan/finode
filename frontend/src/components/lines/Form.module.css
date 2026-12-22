@@ -1,5 +1,4 @@
-/* The Add screen's form look (.form-actions, .danger-zone, the payee and its chips, the
-   meta row, the note and the tags), shared with the recurring form. The rows have their own (Lines.module.css). */
+/* The Add screen's form look (the payee and its chips, the note and the tags). The rows have their own (Lines.module.css). */
 .form {
   display: flex;
   flex-direction: column;
@@ -123,15 +122,6 @@
   font: inherit;
   cursor: pointer;
 }
-.metaRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.metaRow > .chipNote {
-  flex: 1 1 100%;
-}
 .metaChip {
   position: relative;
   display: inline-flex;
@@ -210,36 +200,6 @@
 .tick {
   color: var(--accent);
   font-weight: 600;
-}
-.tagsBox {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-}
-.noteField {
-  position: relative;
-}
-.noteField input {
-  padding-right: var(--space-12);
-}
-.hash {
-  position: absolute;
-  top: 50%;
-  right: 0.5rem;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-body);
-  font-weight: 600;
-  cursor: pointer;
 }
 .tagsLine {
   display: flex;

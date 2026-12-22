@@ -49,8 +49,8 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 **View all** on Home (or the sidebar) opens the full list, grouped by day.
 
 - The **month** at the top right picks the month: tap it, choose the year and then the month. **Back to this month** returns to the current one. Entries dated ahead wait in the *upcoming* card on the current month.
-- **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill. Recurring transactions are in Settings › Your data.
-- **Tap a row** (on this page, Home, and on an account's or a category's own page) to see its details in a sheet: the accounts (*Paid from* and *Spent on* for an expense), the note (only when there is one), the entries related to it, a quiet line above the buttons when an assistant added it (*Added by Claude*, with a small square-headed robot) or a recurring rule did (*Recurring*; nothing is said for what you entered yourself), the **Edit** button, two round icon buttons (**Repeat** and **Related**, named for screen readers and as a hover tip) and **Delete**.
+- **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill.
+- **Tap a row** (on this page, Home, and on an account's or a category's own page) to see its details in a sheet: the accounts (*Paid from* and *Spent on* for an expense), the note (only when there is one), the entries related to it, a quiet line above the buttons when an assistant added it (*Added by Claude*, with a small square-headed robot); nothing is said for what you entered yourself), the **Edit** button, two round icon buttons (**Repeat** and **Related**, named for screen readers and as a hover tip) and **Delete**.
 
 <img src="img/transaction-sheet.png" alt="A transaction's details sheet with Edit, Repeat, Related and Delete" width="300">
 - A month starts with its newest 25 entries (a day is never cut in two); **Show 25 more** at the bottom of the list adds the next ones in place, with how many are left beside it, until the whole month is on the page. **Home** does the same, starting with the newest 8 and adding 10 at a time.
@@ -69,6 +69,6 @@ Open a row and tap **Edit**.  **Delete** asks first, then removes the entry for 
 - Ordinary spending shows no minus sign, so a long list is not a column of signs. Income is `+` and green. Transfers are plain.
 - A real negative (an overdrawn account, an overspent category, a debt) keeps its `−` and red.
 - In **INR** amounts are grouped the Indian way (`12,34,567.00`), with `₹` in front of large figures. Other currencies are grouped in thousands.
-- Text coloured **blue** under a row (*Recurring*, *Added by Claude*) was added automatically.
+- Text coloured **blue** under a row (*Added by Claude*) was added automatically.
 
-> The details sheet keeps to what you came for (accounts, note, tags). **More** opens the related entries, where an entry came from and, for an assistant's or a recurring rule's work, who added or changed it.
+> The details sheet keeps to what you came for (accounts, note, tags). **More** opens the related entries, where an entry came from and, for an assistant's work, who added or changed it.

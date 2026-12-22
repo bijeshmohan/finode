@@ -236,7 +236,6 @@ class MergeResult(BaseModel):
     # What the merged account held, now held by the other.
     balance_moved: Decimal
     entries_moved: int
-    recurring_rules_moved: int
 
 
 class BalanceCheck(BaseModel):

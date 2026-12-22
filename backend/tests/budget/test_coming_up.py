@@ -1,15 +1,21 @@
-"""What is coming up: entries dated ahead and the occurrences rules will record are one list; the budget is as of today."""
+"""What is coming up: the entries dated ahead, soonest first; the budget is as of today."""
 
 from datetime import date
 
 import pytest
 
 from finode.services.budget import BudgetError
-from tests.books import leg
-from tests.budget.test_recurring import accounts, rule  # noqa: F401  (fixtures and helpers)
+from tests.books import leg, post_account
 from tests.svc import envelopes, month, plain, services, signed_in
 
 FAKE_TODAY = date(2999, 11, 2)
+
+
+@pytest.fixture
+def accounts(client, root_accounts):
+    bank = post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "10000"}).json()
+    rent = post_account(client, {"name": "Rent", "parent_id": root_accounts["Expenses"]}).json()
+    return {"bank": bank["id"], "rent": rent["id"], "expenses": root_accounts["Expenses"]}
 
 
 def entry(client, accounts, on, payee="Shop", amount="100", **extra):
@@ -33,7 +39,7 @@ def coming_up(client):
 
     session, user = signed_in(client)
     s = services(session, user)
-    return ComingUpService(s.accounts, s.transactions, s.recurring)
+    return ComingUpService(s.accounts, s.transactions)
 
 
 def coming(client, through=None):
@@ -42,15 +48,15 @@ def coming(client, through=None):
 
 @pytest.fixture
 def fake_today(monkeypatch):
-    """A day far ahead, so nothing real is due: the entries and rules here are all dated after it."""
+    """A day far ahead, so nothing real is due: the entries here are all dated after it."""
     monkeypatch.setattr("finode.services.coming_up.local_today", lambda: FAKE_TODAY)
     monkeypatch.setattr("finode.services.budget.local_today", lambda: FAKE_TODAY)
     return FAKE_TODAY
 
 
-def test_an_entry_dated_ahead_and_a_rule_are_one_list_soonest_first(client, accounts, fake_today):
+def test_entries_dated_ahead_are_listed_soonest_first(client, accounts, fake_today):
     entry(client, accounts, "2999-11-14", payee="Landlord Two", amount="30")
-    rule(client, accounts, start_date="2999-11-10", payee="Landlord", amount="1500")
+    entry(client, accounts, "2999-11-10", payee="Landlord", amount="1500")
     entry(client, accounts, "2999-11-03", payee="Cab", amount="70")
     found = coming(client, through="2999-11-30")
     assert [(i["date"], i["payee"], i["amount"]) for i in found["items"]] == [
@@ -58,9 +64,7 @@ def test_an_entry_dated_ahead_and_a_rule_are_one_list_soonest_first(client, acco
         ("2999-11-10", "Landlord", "1500.00"),
         ("2999-11-14", "Landlord Two", "30.00"),
     ]
-    cab, landlord, _ = found["items"]
-    assert cab["transaction_id"] and cab["recurring_id"] is None, "recorded: an entry"
-    assert landlord["recurring_id"] and landlord["transaction_id"] is None, "a rule: not recorded yet"
+    assert all(i["transaction_id"] for i in found["items"]), "each opens its entry"
     assert found["count"] == 3 and found["total"] == "1600.00"
     assert found["through"] == "2999-11-30"
 
@@ -71,43 +75,6 @@ def test_it_ends_at_the_end_of_this_month_unless_asked(client, accounts, fake_to
     assert [i["payee"] for i in coming(client)["items"]] == ["This month"]
     assert coming(client)["through"] == "2999-11-30"
     assert [i["payee"] for i in coming(client, through="2999-12-31")["items"]] == ["This month", "Next month"]
-
-
-def test_a_monthly_rule_shows_once_and_a_weekly_one_each_time_it_falls_due(client, accounts, fake_today):
-    rule(client, accounts, start_date="2999-11-05", payee="Rent")
-    rule(client, accounts, start_date="2999-11-03", frequency="weekly", payee="Weekly", amount="10")
-    days = [(i["date"], i["payee"]) for i in coming(client)["items"]]
-    assert days == [
-        ("2999-11-03", "Weekly"),
-        ("2999-11-05", "Rent"),
-        ("2999-11-10", "Weekly"),
-        ("2999-11-17", "Weekly"),
-        ("2999-11-24", "Weekly"),
-    ]
-
-
-def test_a_rule_that_is_behind_shows_on_the_days_it_falls_due_not_tomorrow(client, accounts, fake_today):
-    """An occurrence that fell due and is not recorded yet (the catch-up has not run, or a problem holds it) is not
-    coming up: the next ones are, on the rule's own days."""
-    rule(client, accounts, start_date="2999-10-28", payee="Rent")
-    rule(client, accounts, start_date="2999-10-20", frequency="weekly", payee="Weekly", amount="10")
-    assert [(i["date"], i["payee"]) for i in coming(client)["items"]] == [
-        ("2999-11-03", "Weekly"),
-        ("2999-11-10", "Weekly"),
-        ("2999-11-17", "Weekly"),
-        ("2999-11-24", "Weekly"),
-        ("2999-11-28", "Rent"),
-    ]
-
-
-def test_a_paused_or_ended_rule_is_not_coming_up(client, accounts, fake_today):
-    paused = rule(client, accounts, start_date="2999-11-05", payee="Paused")
-    assert client.post(f"/api/recurring/{paused['id']}/pause").status_code == 200
-    rule(client, accounts, start_date="2999-11-05", end_date="2999-11-06", frequency="daily", payee="Short", amount="5")
-    assert [(i["date"], i["payee"]) for i in coming(client)["items"]] == [
-        ("2999-11-05", "Short"),
-        ("2999-11-06", "Short"),
-    ]
 
 
 def test_money_in_is_marked_and_a_mixed_list_has_no_total(client, accounts, root_accounts, fake_today):
@@ -155,8 +122,7 @@ def test_the_list_counts_them_and_says_what_they_come_to(client, accounts, fake_
     entry(client, accounts, "2999-11-10", payee="Cab", amount="70")
     one = client.get("/api/views/coming-up", params={"through": "2999-11-30"}).json()
     assert one["count"] == 1
-    rule(client, accounts, start_date="2999-11-12", payee="Landlord", amount="1500")
+    entry(client, accounts, "2999-11-12", payee="Landlord", amount="1500")
     seen = client.get("/api/views/coming-up", params={"through": "2999-11-30"}).json()
-    assert (seen["count"], seen["total"]) == (2, "1570.00"), "the entry and the rule, both going out"
-    marked = {r["title"]: r["recurring_id"] is not None for d in seen["days"] for r in d["rows"]}
-    assert marked == {"Cab": False, "Landlord": True}, "only the rule repeats"
+    assert (seen["count"], seen["total"]) == (2, "1570.00"), "both going out"
+    assert [r["title"] for d in seen["days"] for r in d["rows"]] == ["Cab", "Landlord"]

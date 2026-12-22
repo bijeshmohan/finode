@@ -57,7 +57,7 @@ private enum class SettingSheet { NAME, CURRENCY, LOOK, ORDER }
 private data class Incoming(val restore: Boolean, val name: String, val bytes: ByteArray, val summary: List<String>, val errors: List<String>)
 
 /**
- * Settings, as on the web: the person (name), preferences (currency, look, order of account types), recurring and
+ * Settings, as on the web: the person (name), preferences (currency, look, order of account types),
  * tags, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
  * delete my account), which opens in the browser.
  */
@@ -129,8 +129,7 @@ fun SettingsScreen(
                 SettingRow("accounts", "Order of account types", "", first = false, last = true) { sheet = SettingSheet.ORDER }
             }
             Group(Modifier.padding(top = 12.dp)) {
-                SettingRow("repeat", "Recurring", "", first = true, last = false) { open("recurring") }
-                SettingRow("tag", "Tags", "", first = false, last = true) { open("tags") }
+                SettingRow("tag", "Tags", "", first = true, last = true) { open("tags") }
             }
             LockSetting()
             BillReminderSetting()
@@ -326,9 +325,10 @@ private fun importLines(s: app.finode.api.ImportSummary): List<String> = buildLi
     s.warnings.forEach { add(it) }
 }
 
-private fun restoreLines(s: app.finode.api.RestoreSummary): List<String> = listOf(
+private fun restoreLines(s: app.finode.api.RestoreSummary): List<String> = listOfNotNull(
     "${s.accounts} accounts, ${s.categories} categories, ${s.contacts} people",
-    "${s.transactions} entries, ${s.recurring} recurring, ${s.tags} tags" + (s.dateFrom?.let { ", from $it" } ?: ""),
+    "${s.transactions} entries, ${s.tags} tags" + (s.dateFrom?.let { ", from $it" } ?: ""),
+    if (s.recurringLeftOut > 0) "${s.recurringLeftOut} recurring left out: finode no longer keeps them" else null,
 )
 
 private fun readFile(context: Context, uri: Uri): Pair<String, ByteArray> {

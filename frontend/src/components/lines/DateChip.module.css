@@ -31,10 +31,3 @@
   cursor: pointer;
   font-size: var(--text-input);
 }
-.prefix {
-  color: var(--muted);
-  font-weight: 400;
-}
-.empty {
-  color: var(--muted);
-}

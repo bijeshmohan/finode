@@ -495,38 +495,12 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         post("/api/contacts/$contactId/settlements", body, Settle.serializer(), JsonElement.serializer())
     }
 
-    // ---- recurring
-
-    suspend fun recurring(): RecurringView = get("/api/views/recurring", RecurringView.serializer())
-
-    suspend fun saveRecurring(form: RecurringForm) {
-        post("/api/recurring/form", form, RecurringForm.serializer(), JsonElement.serializer())
-    }
-
-    /** A blank recurring form, or a rule's ([recurringId]) as the form shows it. */
-    suspend fun recurringForm(recurringId: String? = null): RecurringFormView =
-        get("/api/views/recurring-form", RecurringFormView.serializer(), mapOf("recurring_id" to recurringId))
-
-    /** Changes a rule into what the form now says; what it already recorded stays. */
-    suspend fun updateRecurring(id: String, form: RecurringForm) {
-        put("/api/recurring/$id/form", form, RecurringForm.serializer(), JsonElement.serializer())
-    }
-
     /** The chips under the payee: names that match what is typed, or after an "@" people (`only` people: just them). */
     suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = get(
         "/api/transactions/payee-suggestions",
         PayeeSuggestions.serializer(),
         mapOf("payee" to payee, "only" to if (peopleOnly) "people" else null),
     )
-
-    /** `pause`, `resume` or `skip` (leave the next one out). */
-    suspend fun ruleAction(id: String, action: String) {
-        val empty = "{}".toRequestBody(jsonType)
-        call(Request.Builder().url(url("/api/recurring/$id/$action")).post(empty).build(), client, JsonElement.serializer())
-    }
-
-    /** Deletes a rule; what it already recorded stays. */
-    suspend fun deleteRule(id: String) = send(Request.Builder().url(url("/api/recurring/$id")).delete().build())
 
     // ---- settings
 

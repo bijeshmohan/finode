@@ -281,7 +281,6 @@ class TransactionService:
             comment=transaction.comment,
             created_via=transaction.created_via,
             updated_via=transaction.updated_via,
-            recurring_id=transaction.recurring_id,
             related_id=transaction.related_id,
             source=transaction.source,
             external_id=transaction.external_id,
@@ -345,14 +344,14 @@ class TransactionService:
 
     def _check_limits(self) -> None:
         ensure_room(self.tr.count(), settings.max_transactions, "transactions")
-        if settings.max_transactions_per_day and self.origin not in ("recurring", "import"):
+        if settings.max_transactions_per_day and self.origin != "import":
             midnight = local_midnight_utc()
-            made = self.tr.count_since(midnight, leaving_out=("recurring", "import"))
+            made = self.tr.count_since(midnight, leaving_out=("import",))
             ensure_room(made, settings.max_transactions_per_day, "new transactions a day")
 
     def recorded_today(self) -> int:
-        """New transactions today, counted as the daily limit counts them (not recurring rules or imports)."""
-        return self.tr.count_since(local_midnight_utc(), leaving_out=("recurring", "import"))
+        """New transactions today, counted as the daily limit counts them (not imports)."""
+        return self.tr.count_since(local_midnight_utc(), leaving_out=("import",))
 
     def count(self) -> int:
         return self.tr.count()
@@ -456,7 +455,7 @@ class TransactionService:
             try:
                 self._check_tags(sorted({name for number in fresh for name in items[number - 1].tags}))
                 ensure_room(self.tr.count(), settings.max_transactions, "transactions", adding=new)
-                if settings.max_transactions_per_day and self.origin not in ("recurring", "import"):
+                if settings.max_transactions_per_day and self.origin != "import":
                     ensure_room(
                         self.recorded_today(), settings.max_transactions_per_day, "new transactions a day", adding=new
                     )
@@ -535,9 +534,7 @@ class TransactionService:
             postings=_as_lines(existing.postings),
         )
 
-    def create_once(
-        self, data: TransactionCreate, recurring: tuple[UUID, date] | None = None
-    ) -> tuple[TransactionRead, bool]:
+    def create_once(self, data: TransactionCreate) -> tuple[TransactionRead, bool]:
         """Record an entry, or, when its source and reference are already recorded with the same date and rows,
         return that entry and change nothing. The flag is True when a new entry was made. The same reference with
         different content is an error (the reference is for one entry)."""
@@ -546,15 +543,13 @@ class TransactionService:
             if self._same_as(data, existing):
                 return existing, False
             raise DuplicateReferenceError(_different_content(data, existing.id))
-        return self.create(data, recurring), True
+        return self.create(data), True
 
-    def create(
-        self, data: TransactionCreate, recurring: tuple[UUID, date] | None = None, *, commit: bool = True
-    ) -> TransactionRead:
+    def create(self, data: TransactionCreate, *, commit: bool = True) -> TransactionRead:
         """Record an entry. `commit=False` leaves the commit to the caller (a workflow that saves more with it)."""
         self._check_new(data)
         parts = self._check_split(data.postings, data.envelopes) if data.envelopes else []
-        transaction = self.tr.create(data, self.origin, recurring, parts)
+        transaction = self.tr.create(data, self.origin, parts)
         if commit:
             self.tr.db.commit()
             self.tr.db.refresh(transaction)

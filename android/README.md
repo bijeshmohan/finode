@@ -44,13 +44,13 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
   way: the saved session and profile open the tabs, and the server's replace them.
 - **Reading ahead.** Online (on start, on coming back to the front on iOS), the app reads the main pages side by side
   (the Add screen's choices, Home, Transactions, Budgets, Accounts, both Categories tabs, People), then, at most every
-  15 minutes, every account's, category's and person's page, To-do, Coming up, Recurring, Tags, and each recent entry
+  15 minutes, every account's, category's and person's page, To-do, Coming up, Tags, and each recent entry
   the phone has no copy of, four at a time. After any change it reads the main pages again. The copies are the
   server's own answers: no money rule runs on the phone. The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
 - **Adding.** A new entry saved offline waits on the phone with its own key (a UUID) and is listed under "Waiting to
   sync" on Home and Transactions; the offline bar counts them. Balances and budgets do not include it until it is sent.
-  Changing or deleting an entry, a repeat or a recurring rule, and every other action, need the network.
+  Changing or deleting an entry, and every other action, need the network.
 - **Syncing.** When the network returns (and on start, and on coming back to the front on iOS; Android also sends
   from a WorkManager job while the app is closed) the entries go oldest first to `POST /api/entries` with the key as
   `Idempotency-Key`, so a send whose answer was lost is never recorded twice. One the server refuses (a category rule,
@@ -73,7 +73,7 @@ line up (`ui/Theme.kt`).
 ## Widgets and shortcuts
 
 Two home screen widgets (`widget/Widgets.kt`, plain `RemoteViews`, no extra library): **Left to spend** (the label,
-the month, the figure, the month's bar; tapping opens Budgets) and **Coming up** (the next three bills and repeats
+the month, the figure, the month's bar; tapping opens Budgets) and **Coming up** (the next three payments
 before the month ends; tapping opens Transactions). They draw a snapshot the app saves, already worded, at the start and
 after every change (`WidgetFeed.refresh`), so they never call the server themselves; signing out clears it. A long
 press on the icon offers New transaction, Transactions and Budgets (`res/xml/shortcuts.xml`; `MainActivity` hands the

@@ -73,7 +73,7 @@ class Pace:
 
 @dataclass
 class SoonRow:
-    """One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill to pay."""
+    """One row of Next 7 days: an entry dated ahead or a card's bill to pay."""
 
     date: date
     title: str
@@ -369,8 +369,8 @@ def _soon(
     categories: CategoryService,
     all_accounts: list[AccountRead],
 ) -> Soon:
-    """What leaves or reaches the accounts from tomorrow to a week from today (entries dated ahead and the times
-    recurring rules will record), and card bills due by then or overdue, with what the Cash accounts will hold after."""
+    """What leaves or reaches the accounts from tomorrow to a week from today (entries
+    dated ahead), and card bills due by then or overdue, with what the Cash accounts will hold after."""
     cash_ids = {a.id for a in all_accounts if a.type == "assets.cash"}
     cash_now = sum((a.balance for a in all_accounts if a.id in cash_ids), ZERO)
     found = coming_days(coming, accounts, categories, today + timedelta(days=SOON_DAYS))

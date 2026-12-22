@@ -5,7 +5,7 @@ import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 import type { ComingUpView } from "./queries";
 
 const INR: Answers = { "/api/profile/": [200, { default_currency: "INR" }] };
-const RULE = "00000000-0000-4000-8000-000000000201";
+const RENT = "00000000-0000-4000-8000-000000000201";
 const ENTRY = "00000000-0000-4000-8000-000000000202";
 const PAY = "00000000-0000-4000-8000-000000000203";
 
@@ -29,8 +29,7 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
             income: false,
             kind: "expense",
             icon: "tag",
-            recurring_id: RULE,
-            transaction_id: null,
+            transaction_id: RENT,
           },
           {
             title: "Cab",
@@ -42,7 +41,6 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
             income: false,
             kind: "expense",
             icon: "tag",
-            recurring_id: null,
             transaction_id: ENTRY,
           },
         ],
@@ -61,7 +59,6 @@ function coming(over: Partial<ComingUpView> = {}): ComingUpView {
             income: true,
             kind: "income",
             icon: "tag",
-            recurring_id: null,
             transaction_id: PAY,
           },
         ],
@@ -96,12 +93,11 @@ describe("Coming up", () => {
     const first = (await screen.findByText("Sat, 14 Nov")).closest("section");
     if (!first) throw new Error("no day");
     expect(within(first).getByText("1,600")).toBeInTheDocument();
-    const rule = within(first).getByRole("link", { name: /Landlord/ });
-    expect(rule).toHaveAttribute("href", `/recurring/${RULE}/edit`);
-    // Two lines, no "Repeats" under them: the account (its type's icon beside it), then the category.
-    expect(rule).toHaveTextContent("Bank · Rent");
-    expect(rule).not.toHaveTextContent("Repeats");
-    expect(rule.querySelector('[data-icon="landmark"]')).not.toBeNull();
+    const rent = within(first).getByRole("link", { name: /Landlord/ });
+    expect(rent).toHaveAttribute("href", `/transactions/${RENT}/edit?back=/budget/coming-up`);
+    // Two lines: the account (its type's icon beside it), then the category.
+    expect(rent).toHaveTextContent("Bank · Rent");
+    expect(rent.querySelector('[data-icon="landmark"]')).not.toBeNull();
     expect(within(first).getByRole("link", { name: /Cab/ })).toHaveAttribute(
       "href",
       `/transactions/${ENTRY}/edit?back=/budget/coming-up`,
@@ -110,7 +106,7 @@ describe("Coming up", () => {
     if (!later) throw new Error("no day");
     const pay = within(later).getByRole("link", { name: /Work/ });
     expect(pay).toHaveTextContent("+₹500");
-    expect(rule).toHaveTextContent("−₹1,500");
+    expect(rent).toHaveTextContent("−₹1,500");
     expect(pay).toHaveTextContent("Bank · Salary");
   });
 

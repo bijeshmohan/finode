@@ -1,23 +1,10 @@
-"""The two postings of a plain money-moves-from-here-to-there transaction, shared by recurring
-rules and the assistants."""
+"""Which line of a plain money-moves-from-here-to-there entry a category goes on."""
 
-from decimal import Decimal
 from uuid import UUID
 
 from ..models.account import Account
-from ..models.transaction import PostingSide
 from ..schemas.transaction import PostingCreate
 from .account_types import in_budget
-
-
-def simple_postings(paid: Decimal, from_id: UUID, to_id: UUID) -> list[PostingCreate]:
-    """The two postings of a money-moves-from-here-to-there transaction."""
-    if from_id == to_id:
-        raise ValueError("the from and to accounts must differ!")
-    return [
-        PostingCreate(account_id=to_id, side=PostingSide.DEBIT, amount=paid),
-        PostingCreate(account_id=from_id, side=PostingSide.CREDIT, amount=paid),
-    ]
 
 
 def label_simple(accounts: dict[UUID, Account], postings: list[PostingCreate], category: UUID) -> None:

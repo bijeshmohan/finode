@@ -1,5 +1,5 @@
 """Every read-only assistant tool, called against a ledger that uses every feature (cards in the budget, loans outside it,
-people, shared bills, split entries, tags, a recurring rule, a plan for last month and this one).
+people, shared bills, split entries, tags, a plan for last month and this one).
 
 A tool's answer is built from many branches that only run when the books have the matching thing (a card, a loan, a
 contact). A rename that misses one of them fails there, so this test runs them all and fails for a read tool it has no
@@ -97,16 +97,6 @@ def ledger(client, root_accounts):
         },
     )
     assert rented.status_code == 201, rented.text
-    rule = client.post(
-        "/api/recurring/",
-        json={
-            "postings": [leg(groceries, "debit", "60"), leg(dining, "debit", "40"), leg(bank, "credit", "100")],
-            "frequency": "weekly",
-            "start_date": (TODAY + timedelta(days=30)).isoformat(),
-            "payee": "Split rule",
-        },
-    )
-    assert rule.status_code == 201, rule.text
     return {"bank": bank, "fund": fund, "card": card, "loan": loan, "alice": alice, "entry": rented.json()}
 
 
@@ -130,7 +120,6 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
         ],
         "get_card_bill": [{"account": card["id"]}, {"account": loan["id"]}],
         "spending_breakdown": [{}, {"kind": "income"}],
-        "list_recurring": [{}],
         "check_books": [{}],
         "get_envelopes": [{}, {"as_of": THIS_MONTH.isoformat()}],
         "get_envelope": [{"envelope": "Groceries"}, {"envelope": "Groceries", "limit": 1}],

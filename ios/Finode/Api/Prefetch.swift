@@ -48,7 +48,6 @@ final class Prefetch {
         for id in ((main.3?.short ?? []) + (main.3?.rows ?? [])).map(\.envelopeId) { reads.append { _ = try? await api.envelope(id) } }
         reads.append { _ = try? await api.todo() }
         reads.append { _ = try? await api.comingUp() }
-        reads.append { _ = try? await api.recurring() }
         reads.append { _ = try? await api.tags() }
         reads.append { _ = try? await api.profile() }
         // An entry hardly changes once saved: only those the phone has no copy of yet (opening one reads it again).

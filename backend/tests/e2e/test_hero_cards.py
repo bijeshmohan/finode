@@ -105,7 +105,7 @@ def test_home_has_its_hero_and_a_card_for_each_tile(signed_in_page: Page, filled
     assert [c.split(" ")[0] for c in cards[1:]] == ["Next", "Where", "Net"], cards
 
 
-@pytest.mark.parametrize("path", ["/transactions", "/categories", "/recurring", "/tags"])
+@pytest.mark.parametrize("path", ["/transactions", "/categories", "/tags"])
 def test_a_page_with_no_hero_has_no_card(signed_in_page: Page, filled, path: str):
     page = signed_in_page
     page.goto(path)

@@ -103,7 +103,7 @@ def test_the_bell_sits_where_the_web_page_puts_it(signed_in_page: Page, api: Api
 
 @pytest.fixture
 def ahead(books, api: Api):
-    """Two payments later this month: an entry and, from the rule's own start, an occurrence. Skipped near the month's end."""
+    """Two payments later this month: entries dated ahead. Skipped near the month's end."""
     today = local_today()
     last = calendar.monthrange(today.year, today.month)[1]
     if today.day >= last - 1:
@@ -115,14 +115,10 @@ def ahead(books, api: Api):
         postings=[leg(books["food"], "debit", "70"), leg(books["checking"], "credit", "70")],
     )
     api.post(
-        "/recurring/",
+        "/transactions/",
         payee="Landlord",
-        from_account_id=books["checking"]["id"],
-        to_account_id=books["roots"]["Expenses"],
-        category_id=books["rent"]["id"],
-        amount="1500",
-        frequency="monthly",
-        start_date=str(today + timedelta(days=2)),
+        date=str(today + timedelta(days=2)),
+        postings=[leg(books["rent"], "debit", "1500"), leg(books["checking"], "credit", "1500")],
     )
 
 
@@ -141,9 +137,8 @@ def test_coming_up_opens_from_home_and_lists_what_is_ahead(signed_in_page: Page,
     cab = page.locator("main").get_by_role("link", name=re.compile("^Cab"))
     expect(cab).to_be_visible()
     landlord = page.locator("main").get_by_role("link", name=re.compile("^Landlord"))
-    # One line (day cards, 2026-12-13): its icon shows the category and the entry the account; no "Repeats".
+    # One line (day cards, 2026-12-13): its icon shows the category and the entry the account.
     expect(landlord).not_to_contain_text("Checking")
-    expect(landlord).not_to_contain_text("Repeats")
     expect(landlord.locator('[data-icon-glyph] [data-icon="house"], [data-icon-glyph] svg')).not_to_have_count(0)
     cab.click()
     page.wait_for_url(re.compile(r"/transactions/.+/edit\?back=/budget/coming-up"))

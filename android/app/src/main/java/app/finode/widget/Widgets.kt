@@ -140,7 +140,7 @@ class LeftToSpendWidget : AppWidgetProvider() {
     }
 }
 
-/** Coming up: the next three bills and repeats before the month ends. Tapping opens Transactions. */
+/** Coming up: the next three payments before the month ends. Tapping opens Transactions. */
 class ComingUpWidget : AppWidgetProvider() {
     private val rows = listOf(
         Triple(R.id.widget_row1_title, R.id.widget_row1_day, R.id.widget_row1_amount) to R.id.widget_row1,

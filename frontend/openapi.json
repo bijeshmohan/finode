@@ -2044,10 +2044,6 @@
             "title": "Plan Months Moved",
             "type": "integer"
           },
-          "recurring_rules_moved": {
-            "title": "Recurring Rules Moved",
-            "type": "integer"
-          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -2060,7 +2056,6 @@
           "into",
           "balance_moved",
           "entries_moved",
-          "recurring_rules_moved",
           "plan_months_moved"
         ],
         "title": "CategoryMergeResult",
@@ -2632,18 +2627,6 @@
             "title": "Line",
             "type": "array"
           },
-          "recurring_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recurring Id"
-          },
           "tint": {
             "anyOf": [
               {
@@ -2660,16 +2643,9 @@
             "type": "string"
           },
           "transaction_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transaction Id"
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
           }
         },
         "required": [
@@ -2678,7 +2654,6 @@
           "amount",
           "income",
           "kind",
-          "recurring_id",
           "transaction_id",
           "icon"
         ],
@@ -5147,24 +5122,6 @@
         "title": "FormRow",
         "type": "object"
       },
-      "FrequencyChoice": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "value": {
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value",
-          "name"
-        ],
-        "title": "FrequencyChoice",
-        "type": "object"
-      },
       "GlanceRead": {
         "description": "Home's budget at a glance for the month.",
         "properties": {
@@ -6081,10 +6038,6 @@
             "title": "Merged",
             "type": "boolean"
           },
-          "recurring_rules_moved": {
-            "title": "Recurring Rules Moved",
-            "type": "integer"
-          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -6096,8 +6049,7 @@
           "source",
           "into",
           "balance_moved",
-          "entries_moved",
-          "recurring_rules_moved"
+          "entries_moved"
         ],
         "title": "MergeResult",
         "type": "object"
@@ -7700,860 +7652,6 @@
         "title": "ProposalSent",
         "type": "object"
       },
-      "RecurringCreate": {
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "comment": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Comment"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "every": {
-            "default": 1,
-            "maximum": 366.0,
-            "minimum": 1.0,
-            "title": "Every",
-            "type": "integer"
-          },
-          "frequency": {
-            "default": "monthly",
-            "enum": [
-              "daily",
-              "weekly",
-              "monthly",
-              "yearly"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "from_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "From Account Id"
-          },
-          "payee": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payee"
-          },
-          "postings": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/RecurringPostingData-Input"
-            },
-            "title": "Postings",
-            "type": "array"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tags",
-            "type": "array"
-          },
-          "to_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "To Account Id"
-          }
-        },
-        "title": "RecurringCreate",
-        "type": "object"
-      },
-      "RecurringForm": {
-        "description": "A rule as the recurring form says it, in the Add screen's rows: a category row posts on Expenses or Income with\nit. One account on each side with the same amount is saved as a plain rule, anything else as a split.",
-        "properties": {
-          "comment": {
-            "default": "",
-            "title": "Comment",
-            "type": "string"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "every": {
-            "default": 1,
-            "maximum": 366.0,
-            "minimum": 1.0,
-            "title": "Every",
-            "type": "integer"
-          },
-          "frequency": {
-            "default": "monthly",
-            "enum": [
-              "daily",
-              "weekly",
-              "monthly",
-              "yearly"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "payee": {
-            "default": "",
-            "title": "Payee",
-            "type": "string"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/EntryRow"
-            },
-            "title": "Rows",
-            "type": "array"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tags",
-            "type": "array"
-          }
-        },
-        "required": [
-          "rows"
-        ],
-        "title": "RecurringForm",
-        "type": "object"
-      },
-      "RecurringFormView": {
-        "description": "Where the recurring form starts: the rule's rows as the Add screen shows them (no posting day, no people), its\nschedule, and for a rule being edited where it stands.",
-        "properties": {
-          "account_types": {
-            "items": {
-              "$ref": "#/components/schemas/AccountTypeOption"
-            },
-            "title": "Account Types",
-            "type": "array"
-          },
-          "active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active"
-          },
-          "comment": {
-            "title": "Comment",
-            "type": "string"
-          },
-          "editing": {
-            "title": "Editing",
-            "type": "boolean"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "every": {
-            "title": "Every",
-            "type": "integer"
-          },
-          "frequencies": {
-            "items": {
-              "$ref": "#/components/schemas/FrequencyChoice"
-            },
-            "title": "Frequencies",
-            "type": "array"
-          },
-          "frequency": {
-            "title": "Frequency",
-            "type": "string"
-          },
-          "from_rows": {
-            "items": {
-              "$ref": "#/components/schemas/FormRow"
-            },
-            "title": "From Rows",
-            "type": "array"
-          },
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/PickGroupRead"
-            },
-            "title": "Groups",
-            "type": "array"
-          },
-          "kind": {
-            "enum": [
-              "expense",
-              "income",
-              "transfer",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "last_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Date"
-          },
-          "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error"
-          },
-          "next_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Date"
-          },
-          "payee": {
-            "title": "Payee",
-            "type": "string"
-          },
-          "schedule": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Schedule"
-          },
-          "skipped_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Skipped Date"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "active",
-                  "paused",
-                  "ended",
-                  "error"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tags",
-            "type": "array"
-          },
-          "to_rows": {
-            "items": {
-              "$ref": "#/components/schemas/FormRow"
-            },
-            "title": "To Rows",
-            "type": "array"
-          },
-          "total": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total"
-          }
-        },
-        "required": [
-          "editing",
-          "kind",
-          "total",
-          "payee",
-          "comment",
-          "tags",
-          "from_rows",
-          "to_rows",
-          "groups",
-          "account_types",
-          "frequency",
-          "every",
-          "start_date",
-          "end_date",
-          "frequencies"
-        ],
-        "title": "RecurringFormView",
-        "type": "object"
-      },
-      "RecurringPostingData-Input": {
-        "description": "One row of a split rule, like a transaction's posting.",
-        "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
-                "type": "string"
-              }
-            ],
-            "title": "Amount"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "side": {
-            "$ref": "#/components/schemas/PostingSide"
-          }
-        },
-        "required": [
-          "side",
-          "amount"
-        ],
-        "title": "RecurringPostingData",
-        "type": "object"
-      },
-      "RecurringPostingData-Output": {
-        "description": "One row of a split rule, like a transaction's posting.",
-        "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
-            "title": "Amount",
-            "type": "string"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "side": {
-            "$ref": "#/components/schemas/PostingSide"
-          }
-        },
-        "required": [
-          "side",
-          "amount"
-        ],
-        "title": "RecurringPostingData",
-        "type": "object"
-      },
-      "RecurringRead": {
-        "properties": {
-          "active": {
-            "title": "Active",
-            "type": "boolean"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "comment": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Comment"
-          },
-          "created": {
-            "format": "date-time",
-            "title": "Created",
-            "type": "string"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "every": {
-            "default": 1,
-            "maximum": 366.0,
-            "minimum": 1.0,
-            "title": "Every",
-            "type": "integer"
-          },
-          "frequency": {
-            "default": "monthly",
-            "enum": [
-              "daily",
-              "weekly",
-              "monthly",
-              "yearly"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "from_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "From Account Id"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "last_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Date"
-          },
-          "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error"
-          },
-          "next_date": {
-            "format": "date",
-            "title": "Next Date",
-            "type": "string"
-          },
-          "payee": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payee"
-          },
-          "postings": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/RecurringPostingData-Output"
-            },
-            "title": "Postings",
-            "type": "array"
-          },
-          "skipped_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Skipped Date"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tags",
-            "type": "array"
-          },
-          "to_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "To Account Id"
-          },
-          "updated": {
-            "format": "date-time",
-            "title": "Updated",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "next_date",
-          "active",
-          "created",
-          "updated"
-        ],
-        "title": "RecurringRead",
-        "type": "object"
-      },
-      "RecurringUpdate": {
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "comment": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Comment"
-          },
-          "end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Date"
-          },
-          "every": {
-            "default": 1,
-            "maximum": 366.0,
-            "minimum": 1.0,
-            "title": "Every",
-            "type": "integer"
-          },
-          "frequency": {
-            "default": "monthly",
-            "enum": [
-              "daily",
-              "weekly",
-              "monthly",
-              "yearly"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "from_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "From Account Id"
-          },
-          "payee": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payee"
-          },
-          "postings": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/RecurringPostingData-Input"
-            },
-            "title": "Postings",
-            "type": "array"
-          },
-          "start_date": {
-            "format": "date",
-            "title": "Start Date",
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tags",
-            "type": "array"
-          },
-          "to_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "To Account Id"
-          }
-        },
-        "title": "RecurringUpdate",
-        "type": "object"
-      },
-      "RecurringView": {
-        "properties": {
-          "live": {
-            "items": {
-              "$ref": "#/components/schemas/RuleRowRead"
-            },
-            "title": "Live",
-            "type": "array"
-          },
-          "stopped": {
-            "items": {
-              "$ref": "#/components/schemas/RuleRowRead"
-            },
-            "title": "Stopped",
-            "type": "array"
-          }
-        },
-        "required": [
-          "live",
-          "stopped"
-        ],
-        "title": "RecurringView",
-        "type": "object"
-      },
       "RegisterEntry": {
         "properties": {
           "accounts": {
@@ -8874,9 +7972,9 @@
             "title": "Errors",
             "type": "array"
           },
-          "recurring": {
+          "recurring_left_out": {
             "default": 0,
-            "title": "Recurring",
+            "title": "Recurring Left Out",
             "type": "integer"
           },
           "shared_expenses": {
@@ -8963,10 +8061,6 @@
             "title": "Line",
             "type": "array"
           },
-          "recurring": {
-            "title": "Recurring",
-            "type": "boolean"
-          },
           "related": {
             "anyOf": [
               {
@@ -9003,69 +8097,9 @@
           "is_system",
           "is_opening",
           "related",
-          "recurring",
           "icon"
         ],
         "title": "RowRead",
-        "type": "object"
-      },
-      "RuleRowRead": {
-        "properties": {
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error"
-          },
-          "next_date": {
-            "format": "date",
-            "title": "Next Date",
-            "type": "string"
-          },
-          "schedule": {
-            "title": "Schedule",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "active",
-              "paused",
-              "ended",
-              "error"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "amount",
-          "schedule",
-          "status",
-          "next_date",
-          "last_error"
-        ],
-        "title": "RuleRowRead",
         "type": "object"
       },
       "SessionRead": {
@@ -9616,7 +8650,7 @@
         "type": "object"
       },
       "SoonRowRead": {
-        "description": "One row of Next 7 days: an entry dated ahead, a recurring rule's next time, or a card's bill (`bill`).",
+        "description": "One row of Next 7 days: an entry dated ahead or a card's bill (`bill`).",
         "properties": {
           "account_id": {
             "anyOf": [
@@ -9961,31 +8995,6 @@
         "title": "TodoBill",
         "type": "object"
       },
-      "TodoRule": {
-        "description": "A running recurring rule that could not be recorded (its account can no longer be posted to, say).",
-        "properties": {
-          "error": {
-            "title": "Error",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "recurring_id": {
-            "format": "uuid",
-            "title": "Recurring Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recurring_id",
-          "name",
-          "error"
-        ],
-        "title": "TodoRule",
-        "type": "object"
-      },
       "TodoView": {
         "properties": {
           "card_bills": {
@@ -9998,19 +9007,11 @@
           "count": {
             "title": "Count",
             "type": "integer"
-          },
-          "failing_rules": {
-            "items": {
-              "$ref": "#/components/schemas/TodoRule"
-            },
-            "title": "Failing Rules",
-            "type": "array"
           }
         },
         "required": [
           "count",
-          "card_bills",
-          "failing_rules"
+          "card_bills"
         ],
         "title": "TodoView",
         "type": "object"
@@ -10595,18 +9596,6 @@
             },
             "title": "Postings",
             "type": "array"
-          },
-          "recurring_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recurring Id"
           },
           "related_id": {
             "anyOf": [
@@ -11709,7 +10698,7 @@
     },
     "/api/accounts/{account_id}": {
       "delete": {
-        "description": "Delete an account for good; refused when it has entries, sub-accounts or a recurring rule (close it instead).",
+        "description": "Delete an account for good; refused when it has entries, or sub-accounts (close it instead).",
         "operationId": "delete_account_api_accounts__account_id__delete",
         "parameters": [
           {
@@ -12016,7 +11005,7 @@
     },
     "/api/accounts/{account_id}/close": {
       "post": {
-        "description": "Close an account (and everything inside it): its history stays, nothing more can be posted to it.\nRefused while it holds a balance or a recurring transaction still uses it.",
+        "description": "Close an account (and everything inside it): its history stays, nothing more can be posted to it.\nRefused while it holds a balance.",
         "operationId": "close_account_api_accounts__account_id__close_post",
         "parameters": [
           {
@@ -12065,7 +11054,7 @@
     },
     "/api/accounts/{account_id}/merge": {
       "post": {
-        "description": "Make this account part of another (`into`): its entries, recurring rules and shared bills become the\nother's and it is deleted, all or nothing. Both must be plain accounts of the same top-level account\n(this one without sub-accounts, the other open and able to take entries). Refused when an entry or rule has both on\nopposite sides, or only one is part of the budget. With `dry_run=true` nothing changes and the answer says what\nwould move.",
+        "description": "Make this account part of another (`into`): its entries and shared bills become the\nother's and it is deleted, all or nothing. Both must be plain accounts of the same top-level account\n(this one without sub-accounts, the other open and able to take entries). Refused when an entry or rule has both on\nopposite sides, or only one is part of the budget. With `dry_run=true` nothing changes and the answer says what\nwould move.",
         "operationId": "merge_account_api_accounts__account_id__merge_post",
         "parameters": [
           {
@@ -12895,7 +11884,7 @@
     },
     "/api/backup": {
       "get": {
-        "description": "A complete backup: settings, accounts, transactions, recurring rules and the budget.",
+        "description": "A complete backup: settings, accounts, transactions and the budget.",
         "operationId": "backup_api_backup_get",
         "responses": {
           "200": {
@@ -13192,7 +12181,7 @@
     },
     "/api/categories/{category_id}/delete": {
       "post": {
-        "description": "Remove an unused category for good. One with history (entries, labelled lines, sub-categories or a recurring\nrule) is closed instead, and the answer says which happened.",
+        "description": "Remove an unused category for good. One with history (entries, labelled lines or\nsub-categories) is closed instead, and the answer says which happened.",
         "operationId": "delete_category_api_categories__category_id__delete_post",
         "parameters": [
           {
@@ -13241,7 +12230,7 @@
     },
     "/api/categories/{category_id}/merge": {
       "post": {
-        "description": "Fold this category into another (`into`, a category id): its entries, labelled lines, planned amounts and\nrecurring rules become the other's, and this one goes. Same rules as merging accounts; `dry_run=true` only tells\nwhat would move.",
+        "description": "Fold this category into another (`into`, a category id): its entries, labelled lines and\nplanned amounts become the other's, and this one goes. Same rules as merging accounts; `dry_run=true` only tells\nwhat would move.",
         "operationId": "merge_category_api_categories__category_id__merge_post",
         "parameters": [
           {
@@ -16224,481 +15213,6 @@
         ]
       }
     },
-    "/api/recurring/": {
-      "get": {
-        "description": "Every recurring rule (due occurrences are recorded first).",
-        "operationId": "list_recurring_api_recurring__get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RecurringRead"
-                  },
-                  "title": "Response List Recurring Api Recurring  Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Recurring",
-        "tags": [
-          "recurring"
-        ]
-      },
-      "post": {
-        "description": "Create a rule: a simple one (from/to/amount) or a split (`postings`), on a schedule.",
-        "operationId": "create_recurring_api_recurring__post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecurringCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Recurring",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
-    "/api/recurring/form": {
-      "post": {
-        "description": "Create a rule from the recurring form's rows (the Add screen's: `choice`, `side`, `amount`, `category_id`; no\n`posted_on`). A start date in the past is recorded straight away.",
-        "operationId": "create_recurring_from_form_api_recurring_form_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecurringForm"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Recurring From Form",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
-    "/api/recurring/{recurring_id}": {
-      "delete": {
-        "description": "Delete a rule; the transactions it recorded are kept.",
-        "operationId": "delete_recurring_api_recurring__recurring_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Recurring",
-        "tags": [
-          "recurring"
-        ]
-      },
-      "get": {
-        "description": "One recurring rule.",
-        "operationId": "read_recurring_api_recurring__recurring_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Read Recurring",
-        "tags": [
-          "recurring"
-        ]
-      },
-      "put": {
-        "description": "Replace a rule's details; it continues after the last recorded or skipped day.",
-        "operationId": "update_recurring_api_recurring__recurring_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecurringUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Recurring",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
-    "/api/recurring/{recurring_id}/form": {
-      "put": {
-        "description": "Replace a rule with what the recurring form's rows say; it continues after the last recorded or skipped day.",
-        "operationId": "update_recurring_from_form_api_recurring__recurring_id__form_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecurringForm"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Recurring From Form",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
-    "/api/recurring/{recurring_id}/pause": {
-      "post": {
-        "description": "Stop recording a rule until it is resumed. What it already recorded is kept.",
-        "operationId": "pause_recurring_api_recurring__recurring_id__pause_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Pause Recurring",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
-    "/api/recurring/{recurring_id}/resume": {
-      "post": {
-        "description": "Start a paused rule again. What fell due while it was paused is skipped, not recorded late. An ended rule cannot\nbe resumed until its end date changes (400, saying so).",
-        "operationId": "resume_recurring_api_recurring__recurring_id__resume_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Resume Recurring",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
-    "/api/recurring/{recurring_id}/skip": {
-      "post": {
-        "description": "Leave the next occurrence out (nothing is recorded for it); the rule carries on with the one after.",
-        "operationId": "skip_recurring_api_recurring__recurring_id__skip_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recurring_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recurring Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Skip Recurring",
-        "tags": [
-          "recurring"
-        ]
-      }
-    },
     "/api/restore": {
       "post": {
         "description": "Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen).",
@@ -18404,7 +16918,7 @@
     },
     "/api/views/coming-up": {
       "get": {
-        "description": "What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`\n(where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and the `recurring_id` of a rule or the\n`transaction_id` of an entry dated ahead; a day's `total` when every row goes one way and there is more than one.",
+        "description": "What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`\n(where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and its\n`transaction_id`; a day's `total` when every row goes one way and there is more than one.",
         "operationId": "coming_up_view_api_views_coming_up_get",
         "parameters": [
           {
@@ -19154,89 +17668,6 @@
           }
         ],
         "summary": "Proposal Form View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/recurring": {
-      "get": {
-        "description": "The Recurring list (what has fallen due is recorded first): the `live` rules (active, or `error` when the last\none could not be recorded) and the `stopped` ones (`paused`, `ended`), each with its `title`, `amount` (a split:\nwhat leaves), `schedule` in words, `next_date` and `last_error`.",
-        "operationId": "recurring_view_api_views_recurring_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Recurring View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/recurring-form": {
-      "get": {
-        "description": "Where the recurring form starts: blank (an expense, every month, starting today) or a rule's (`recurring_id`)\nrows as the Add screen shows them, its schedule and, when editing, where it stands (`status`, `schedule`,\n`next_date`, `last_date`, `skipped_date`, `last_error`). The pickers offer what the Add screen's do, without\nPeople: a rule never records with a person.",
-        "operationId": "recurring_form_view_api_views_recurring_form_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "recurring_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Recurring Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecurringFormView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Recurring Form View",
         "tags": [
           "views"
         ]

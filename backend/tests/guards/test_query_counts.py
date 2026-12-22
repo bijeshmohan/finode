@@ -29,11 +29,12 @@ CEILING = {
     # Transactions reads + the categories (their names for the rows) + the tags of the rows shown (one query, whatever
     # the number of rows).
     "/api/views/transactions": 12,
-    # + the categories (their own table) and what the month spent by category; + Next 7 days (entries dated ahead, the
-    # recurring rules, the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles); + the
+    # + the categories (their own table) and what the month spent by category; + Next 7 days (entries dated ahead and
+    # the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles); + the
     # envelopes' own table and the entries' splits across them (2026-12-19: envelopes apart from categories).
-    # The envelope figures come from the budget's own ledger alone (2026-12-22), 18 from 21.
-    "/api/views/home": 18,
+    # The envelope figures come from the budget's own ledger alone (2026-12-22), 18 from 21; 17 since the
+    # recurring rules went the same day.
+    "/api/views/home": 17,
     # Accounts: nothing is said under an account since 2026-12-15, so neither the day of each account's last entry nor
     # the cards' bills are read.
     "/api/views/accounts": 3,
@@ -46,8 +47,7 @@ CEILING = {
 ONE_ACCOUNT_CEILING = {"view": 8, "list": 14}
 PEOPLE_CEILING = {"list": 7, "one": 15}
 ONE_CATEGORY_CEILING = 10
-SCHEDULE_CEILING = {"todo": 8, "coming up": 7, "recurring": 7}
-RECURRING_FORM_CEILING = {"new": 4, "edit": 6}
+SCHEDULE_CEILING = {"todo": 2, "coming up": 4}
 # With entries waiting for a category: Envelopes reads what waits and which of them a person's bill owns (+2); the sheet
 # reads the entries, their postings and tags, the payees' past categories and how much each category is used.
 WAITING_CEILING = {"envelopes": 9, "to-categorise": 11}
@@ -312,7 +312,6 @@ def _selects(session, client, method: str, url: str, **kwargs) -> int:
 
 
 def test_closing_a_category_group_does_not_read_once_per_category_inside_it(client, root_accounts, session):
-    """Closing checks that no running recurring transaction records into the group: asked once for all of it."""
 
     def close(group: str, members: int) -> int:
         parent = category(client, group)
@@ -322,39 +321,6 @@ def test_closing_a_category_group_does_not_read_once_per_category_inside_it(clie
 
     few, many = close("Old trips", 2), close("Old hobbies", 9)
     assert many <= few, f"closing reads more as the group holds more categories: {few} -> {many}"
-
-
-def test_merging_accounts_does_not_read_once_per_recurring_transaction(client, root_accounts, session):
-    """A merge checks no rule would end up with one account on both sides: the rules' rows are read together."""
-    food = category(client, "Food")
-    keep = post_account(client, {"name": "Keep", "parent_id": root_accounts["Assets"]}).json()
-
-    def merge(name: str, rules: int) -> int:
-        source = post_account(client, {"name": name, "parent_id": root_accounts["Assets"]}).json()
-        for i in range(rules):
-            made = client.post(
-                "/api/recurring/",
-                json={
-                    "postings": [
-                        {
-                            "account_id": root_accounts["Expenses"],
-                            "category_id": food["id"],
-                            "side": "debit",
-                            "amount": "10",
-                        },
-                        {"account_id": source["id"], "side": "credit", "amount": "10"},
-                    ],
-                    "frequency": "monthly",
-                    "start_date": "2999-01-01",
-                    "payee": f"{name} {i}",
-                },
-            )
-            assert made.status_code == 201, made.text
-        return _selects(session, client, "POST", f"/api/accounts/{source['id']}/merge", json={"into": keep["id"]})
-
-    few, many = merge("Spare", 1), merge("Older", 8)
-    assert many <= few, f"a merge reads more as there are more recurring transactions: {few} -> {many}"
-    assert len(client.get("/api/recurring/").json()) == 9, "every rule came along"
 
 
 def test_the_to_do_does_not_read_once_per_card(client, root_accounts, session):
@@ -657,49 +623,15 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
         assert len(computed) == times, f"{page} worked out the budget {len(computed)} times"
 
 
-def test_the_bell_coming_up_and_recurring_views_do_not_grow_either(client, root_accounts, count_queries):
+def test_the_bell_and_coming_up_views_do_not_grow_either(client, root_accounts, count_queries):
     grow(client, root_accounts, accounts=6, transactions=6)
-    bank = post_account(client, {"name": "Rules bank", "parent_id": root_accounts["Assets"]}).json()
-    rent = category(client, "Rules rent")
-    for day in ("2026-01-01", "2999-01-01"):
-        body = {
-            "from_account_id": bank["id"],
-            "to_account_id": root_accounts["Expenses"],
-            "category_id": rent["id"],
-            "amount": "10",
-            "frequency": "monthly",
-            "start_date": day,
-        }
-        assert client.post("/api/recurring/", json=body).status_code == 201
-    views = {"todo": "/api/views/todo", "coming up": "/api/views/coming-up", "recurring": "/api/views/recurring"}
+    views = {"todo": "/api/views/todo", "coming up": "/api/views/coming-up"}
     first = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
     grow(client, root_accounts, accounts=6, transactions=60, start=6)
     second = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
     for kind in views:
         assert second[kind] <= first[kind] + 2, f"{kind}: {first[kind]} -> {second[kind]} as the books grew"
         assert second[kind] <= SCHEDULE_CEILING[kind], (kind, second[kind])
-
-
-def test_the_recurring_form_view_does_not_grow_either(client, root_accounts, count_queries):
-    grow(client, root_accounts, accounts=6, transactions=6)
-    bank = post_account(client, {"name": "Form bank", "parent_id": root_accounts["Assets"]}).json()
-    rent = category(client, "Form rent")
-    body = {
-        "from_account_id": bank["id"],
-        "to_account_id": root_accounts["Expenses"],
-        "category_id": rent["id"],
-        "amount": "10",
-        "frequency": "monthly",
-        "start_date": "2999-01-01",
-    }
-    rule = client.post("/api/recurring/", json=body).json()
-    views = {"new": "/api/views/recurring-form", "edit": f"/api/views/recurring-form?recurring_id={rule['id']}"}
-    first = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
-    grow(client, root_accounts, accounts=6, transactions=60, start=6)
-    second = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
-    for kind in views:
-        assert second[kind] <= first[kind] + 2, f"{kind}: {first[kind]} -> {second[kind]} as the books grew"
-        assert second[kind] <= RECURRING_FORM_CEILING[kind], (kind, second[kind])
 
 
 def _waiting(client, bank_id: str, n: int, payee: str = "Shop") -> None:

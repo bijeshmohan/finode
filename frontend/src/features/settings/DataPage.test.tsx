@@ -26,7 +26,7 @@ const RESTORABLE = {
   contacts: 0,
   shared_expenses: 0,
   transactions: 20,
-  recurring: 2,
+  recurring_left_out: 2,
   allocations: 3,
   tags: 1,
   date_from: "2026-01-01",
@@ -197,7 +197,7 @@ describe("Your data", () => {
     expect(
       screen.getByText("4 accounts, 1 category, 20 transactions from 1 Jan 2026 to 1 Feb 2026"),
     ).toBeInTheDocument();
-    expect(screen.getByText("2 recurring transactions")).toBeInTheDocument();
+    expect(screen.getByText("2 recurring transactions left out: finode no longer keeps them")).toBeInTheDocument();
     expect(screen.getByText("1 tag")).toBeInTheDocument();
     expect(screen.getByText("Budget: 3 assigned amounts")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Restore everything" }));

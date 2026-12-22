@@ -212,7 +212,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             AlertDialog(
                 onDismissRequest = { asking = false },
                 title = { Text("Delete ${v.name}?") },
-                text = { Text("It goes for good. An account with entries or a recurring rule can't be deleted: close it instead.") },
+                text = { Text("It goes for good. An account with entries can't be deleted: close it instead.") },
                 confirmButton = {
                     TextButton(onClick = {
                         asking = false

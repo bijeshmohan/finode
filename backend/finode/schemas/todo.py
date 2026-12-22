@@ -1,18 +1,10 @@
-"""What the to-do bell lists: failing recurring rules and card bills due."""
+"""What the to-do bell lists: card bills due."""
 
 from datetime import date as Date
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
-
-
-class TodoRule(BaseModel):
-    """A running recurring rule that could not be recorded (its account can no longer be posted to, say)."""
-
-    recurring_id: UUID
-    name: str
-    error: str
 
 
 class TodoCard(BaseModel):
@@ -30,8 +22,6 @@ class TodoCard(BaseModel):
 class TodoRead(BaseModel):
     """What needs a decision now. Nothing is stored: each item is a fact about the books and goes when it is fixed."""
 
-    failing_rules: list[TodoRule] = []
     # Bills due within a few days or overdue (one each).
     card_bills: list[TodoCard] = []
-    # The payments count as one thing; each account, rule and bill is one.
     count: int = 0

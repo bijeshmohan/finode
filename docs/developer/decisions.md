@@ -32,7 +32,7 @@ The decisions that look odd until you know the reason. Each entry says what was 
 
 ## The transaction service is the only writer
 
-**Decision.** The web form, the JSON API, imports, recurring rules and assistants all create transactions through `TransactionService`.
+**Decision.** The web form, the JSON API, imports and assistants all create transactions through `TransactionService`.
 **Why.** Balancing, ownership of accounts, closed accounts and limits then exist once. The exceptions (imports and restores fill an empty ledger through repositories) are documented and tested.
 
 ## No history

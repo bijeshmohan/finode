@@ -99,7 +99,12 @@ function RestoreReady({ summary }: { summary: RestoreSummary }) {
             summary.date_to &&
             ` from ${fullDate(summary.date_from)} to ${fullDate(summary.date_to)}`}
         </li>
-        {summary.recurring > 0 && <li>{many(summary.recurring, "recurring transaction", "recurring transactions")}</li>}
+        {summary.recurring_left_out > 0 && (
+          <li>
+            {many(summary.recurring_left_out, "recurring transaction", "recurring transactions")} left out: finode no
+            longer keeps them
+          </li>
+        )}
         {summary.tags > 0 && <li>{many(summary.tags, "tag", "tags")}</li>}
         {summary.allocations > 0 && <li>Budget: {many(summary.allocations, "assigned amount", "assigned amounts")}</li>}
       </ul>

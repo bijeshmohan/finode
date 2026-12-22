@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from finode.models.transaction import Posting, PostingSide
-from tests.books import into, leg
+from tests.books import leg
 from tests.svc import report
 
 
@@ -270,20 +270,3 @@ def test_an_import_balances(client, root_accounts):
     result = trial(client)
     assert result["balanced"], result["problems"]
     assert result["debit"] == result["credit"] == "1040.00"
-
-
-def test_recurring_occurrences_balance(client, root_accounts, account, expense_account):
-    response = client.post(
-        "/api/recurring/",
-        json={
-            "from_account_id": account["id"],
-            **into(client, expense_account),
-            "amount": "9",
-            "frequency": "monthly",
-            "start_date": (date.today() - timedelta(days=70)).isoformat(),
-        },
-    )
-    assert response.status_code == 201, response.text
-    client.get("/api/recurring/")
-    result = trial(client)
-    assert result["balanced"] and result["debit"] != "0.00", result

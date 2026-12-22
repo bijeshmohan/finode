@@ -89,7 +89,7 @@ def read_backup(file: UploadFile | None) -> dict:
 
 @router.get("/backup")
 def backup(backup: Backup):
-    """A complete backup: settings, accounts, transactions, recurring rules and the budget."""
+    """A complete backup: settings, accounts, transactions and the budget."""
     return backup_response(backup)
 
 

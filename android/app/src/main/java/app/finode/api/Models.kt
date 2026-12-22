@@ -107,7 +107,7 @@ data class HomePace(
     @SerialName("versus_last") val versusLast: String,
 )
 
-/** A row of Next 7 days: an entry dated ahead, a rule's next time, or a card's bill. */
+/** A row of Next 7 days: an entry dated ahead or a card's bill. */
 @Serializable
 data class HomeSoonRow(
     val date: String,
@@ -737,10 +737,7 @@ data class InviteAnswer(val token: String, @SerialName("contact_id") val contact
 data class TodoBill(@SerialName("account_id") val accountId: String, val name: String, val bill: String, @SerialName("due_date") val dueDate: String, @SerialName("days_to_due") val daysToDue: Int)
 
 @Serializable
-data class TodoRule(val name: String, val error: String)
-
-@Serializable
-data class TodoView(@SerialName("card_bills") val cardBills: List<TodoBill> = emptyList(), @SerialName("failing_rules") val failingRules: List<TodoRule> = emptyList(), val count: Int = 0)
+data class TodoView(@SerialName("card_bills") val cardBills: List<TodoBill> = emptyList(), val count: Int = 0)
 
 @Serializable
 data class ComingRow(
@@ -772,7 +769,6 @@ data class DetailRow(
     val date: String,
     val icon: String = "",
     val line: List<LinePart> = emptyList(),
-    val recurring: Boolean = false,
 )
 
 @Serializable
@@ -991,79 +987,6 @@ data class DeclineBill(@SerialName("proposal_id") val proposalId: String)
 @Serializable
 data class Settle(val direction: String, val amount: String, @SerialName("account_id") val accountId: String)
 
-// ---- recurring
-
-@Serializable
-data class RuleRow(
-    val id: String,
-    val title: String,
-    val amount: String,
-    val schedule: String,
-    val status: String,
-    @SerialName("next_date") val nextDate: String,
-    @SerialName("last_error") val lastError: String? = null,
-)
-
-@Serializable
-data class RecurringView(val live: List<RuleRow> = emptyList(), val stopped: List<RuleRow> = emptyList())
-
-/** A rule made from the Add screen's rows: `frequency` daily, weekly, monthly or yearly, from `start_date`. */
-@Serializable
-data class RecurringForm(
-    val payee: String = "",
-    val comment: String = "",
-    val tags: List<String> = emptyList(),
-    val rows: List<EntryRow>,
-    val frequency: String,
-    val every: Int = 1,
-    @SerialName("start_date") val startDate: String,
-    @SerialName("end_date") val endDate: String? = null,
-)
-
-/** One of the schedules a rule can have: `value` monthly, `name` "month" ("Every month", "Every 2 months"). */
-@Serializable
-data class FrequencyChoice(val value: String, val name: String)
-
-/** Where the recurring form starts: a blank rule (an expense, monthly, from today) or a rule's rows and schedule, and
- * for a rule being edited where it stands. */
-@Serializable
-data class RecurringFormView(
-    val editing: Boolean = false,
-    val kind: String = "expense",
-    val total: String? = null,
-    val payee: String = "",
-    val comment: String = "",
-    val tags: List<String> = emptyList(),
-    @SerialName("from_rows") val fromRows: List<FormRow> = emptyList(),
-    @SerialName("to_rows") val toRows: List<FormRow> = emptyList(),
-    val groups: List<PickGroup> = emptyList(),
-    val frequency: String = "monthly",
-    val every: Int = 1,
-    @SerialName("start_date") val startDate: String,
-    @SerialName("end_date") val endDate: String? = null,
-    val frequencies: List<FrequencyChoice> = emptyList(),
-    val status: String? = null,
-    val schedule: String? = null,
-    @SerialName("next_date") val nextDate: String? = null,
-    @SerialName("last_date") val lastDate: String? = null,
-    @SerialName("skipped_date") val skippedDate: String? = null,
-    @SerialName("last_error") val lastError: String? = null,
-) {
-    /** The rule's rows as the Add screen starts from them. */
-    fun asEntryForm() = EntryFormView(
-        date = startDate,
-        groups = groups,
-        editing = editing,
-        kind = kind,
-        total = total,
-        payee = payee,
-        comment = comment,
-        tags = tags,
-        fromRows = fromRows,
-        toRows = toRows,
-    )
-}
-
 // ---- tags
 
 @Serializable
@@ -1092,7 +1015,7 @@ data class RestoreSummary(
     val categories: Int = 0,
     val contacts: Int = 0,
     val transactions: Int = 0,
-    val recurring: Int = 0,
+    @SerialName("recurring_left_out") val recurringLeftOut: Int = 0,
     val tags: Int = 0,
     @SerialName("date_from") val dateFrom: String? = null,
 )
