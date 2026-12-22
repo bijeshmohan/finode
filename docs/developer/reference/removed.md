@@ -2,6 +2,14 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Bills a friend paid (2026-12-22)
+
+At the owner's request ("Drop it, only bills I paid"): a shared bill is one you paid, from one or more of your accounts.
+Gone: the tables `payments` and the column `splits.category_id` (migration `e3a5c7d9f1b4`; a downgrade works both out
+again from the entries), "Someone else paid some of it" on every app, `self_paid` and `paid` on a bill's `share`, and debts
+between friends passing through your books. A friend's bill is recorded when you pay them back, as an ordinary expense.
+Bills recorded before keep their entries and what is owed. A shared income still says who received some of it for you.
+
 ## Linking with people who use finode (2026-12-22, put off for the first release)
 
 At the owner's request, to keep Contacts small: it helps only once friends use finode too. Gone: the tables

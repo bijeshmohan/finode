@@ -1,4 +1,4 @@
-"""What the API takes and returns for an expense split with contacts: who shares it, who paid, what it records."""
+"""What the API takes and returns for an expense split with contacts: who shares it, what you paid, what each owes."""
 
 from datetime import date as Date
 from decimal import Decimal
@@ -8,7 +8,6 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..clock import local_today
-from ..models.transaction import PostingSide
 from .day import Day
 from .transaction import _tidy_payee
 
@@ -37,34 +36,36 @@ class ParticipantIn(BaseModel):
         return self
 
 
-class ContributionIn(BaseModel):
-    """What a contact paid towards the bill (your own payments go in `payments`)."""
-
-    contact_id: UUID
-    amount: Decimal = Field(decimal_places=8, max_digits=24)
-
-    _positive = field_validator("amount")(_positive)
-
-
 class PaymentIn(BaseModel):
     """What you paid, from which of your accounts."""
 
     account_id: UUID
     amount: Decimal = Field(decimal_places=8, max_digits=24)
+    # The day the account posts it, when it is not the entry's own.
+    posted_on: Day | None = None
 
     _positive = field_validator("amount")(_positive)
 
 
-class _ExpenseFields(BaseModel):
+class SpentIn(BaseModel):
+    """A category of your own share. The amounts only say the proportions, so they need not add up to the share."""
+
+    category_id: UUID | None = None  # none: waits on Expenses
+    amount: Decimal = Field(decimal_places=8, max_digits=24)
+
+    _positive = field_validator("amount")(_positive)
+
+
+class SharedExpenseCreate(BaseModel):
     description: str = Field(max_length=40)
     total_amount: Decimal = Field(decimal_places=8, max_digits=24)
     date: Day = Field(default_factory=local_today)
-    # What your own share is spent under; none means Uncategorised.
-    category_id: UUID | None = None
     split_method: SplitMethod = "equal"
     participants: list[ParticipantIn] = Field(min_length=2)
-    contributions: list[ContributionIn] = Field(default_factory=list)
+    # The accounts you paid the whole bill from.
     payments: list[PaymentIn] = Field(default_factory=list)
+    # What your own share was for; empty: what the entry already says, else it waits to be categorised.
+    spent: list[SpentIn] = Field(default_factory=list)
 
     @field_validator("description")
     @classmethod
@@ -77,10 +78,6 @@ class _ExpenseFields(BaseModel):
     _positive = field_validator("total_amount")(_positive)
 
 
-class SharedExpenseCreate(_ExpenseFields):
-    pass
-
-
 class ShareRead(BaseModel):
     is_self: bool
     contact_id: UUID | None
@@ -88,25 +85,6 @@ class ShareRead(BaseModel):
     share_amount: Decimal
     # The percentage, weight or amount the share was worked out from.
     share_value: Decimal | None
-    contributed: Decimal
-    # contributed less share: above zero they paid more than their share, below zero less.
-    net: Decimal
-
-
-class ContributionRead(BaseModel):
-    is_self: bool
-    contact_id: UUID | None
-    account_id: UUID | None
-    amount: Decimal
-
-
-class LineRead(BaseModel):
-    """One line of the ledger entry that confirming will record (or recorded)."""
-
-    account_id: UUID
-    category_id: UUID | None
-    side: PostingSide
-    amount: Decimal
 
 
 class OwedRead(BaseModel):
@@ -120,19 +98,36 @@ class ExpensePreview(BaseModel):
     description: str
     total_amount: Decimal
     date: Date
-    category_id: UUID | None
     split_method: SplitMethod
     # What your own share comes to: the only part that counts against your budget.
     user_share: Decimal
-    user_paid: Decimal
-    # What is paid in all, and what is still unpaid (confirming needs this to be zero).
-    funded: Decimal
-    unfunded: Decimal
     shares: list[ShareRead]
-    contributions: list[ContributionRead]
-    # The ledger lines it will make (empty while the bill is not fully paid for) and what is left owed either way.
-    lines: list[LineRead]
+    # What each contact owes you for it, and in all.
     owed: list[OwedRead]
+    others_owe: Decimal
+
+
+class SharedPersonRead(BaseModel):
+    """A contact a bill was shared with, and how it stands between you now."""
+
+    contact_id: UUID
+    name: str
+    share: Decimal
+    # receivable: they owe you for it; payable: you owe them (a bill recorded before 2026-12-22 that they paid).
+    direction: Literal["receivable", "payable"]
+    # What is still owed on this bill.
+    outstanding: Decimal
+    # The day the last of it was paid back (or evened out); none while something is owed, or when nothing ever was.
+    settled_on: Date | None
+
+
+class SharedWithRead(BaseModel):
+    """Who a bill was shared with, for the entry's own page."""
+
+    your_share: Decimal
+    # What they still owe you for it, together.
+    still_owed: Decimal
+    people: list[SharedPersonRead]
 
 
 class SharedExpenseRead(ExpensePreview):
@@ -140,3 +135,5 @@ class SharedExpenseRead(ExpensePreview):
     status: ExpenseStatus
     # The ledger entry, once confirmed.
     transaction_id: UUID | None
+    # A contact paid some of it (a bill recorded before 2026-12-22, when that could be said): read and reversed, not edited.
+    paid_by_others: bool = False

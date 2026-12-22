@@ -30,21 +30,15 @@ class PersonShare(BaseModel):
     contact_id: UUID
     # Their share, for a split by amounts, percentages or shares (none for an equal split).
     value: Decimal | None = None
-    # What they paid of the bill.
-    paid: Decimal | None = None
 
 
 class ExpenseShare(BaseModel):
-    """A bill shared with people, as the Split form describes it. The server works out the shares and what is owed."""
+    """A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each
+    owes you. The accounts it was paid from are the form's rows."""
 
     kind: Literal["expense"] = "expense"
-    category_id: UUID | None = None
-    # The account you paid from.
-    account_id: UUID | None = None
     method: Literal["equal", "exact", "percentage", "shares"] = "equal"
     self_value: Decimal | None = None
-    # What you paid; none is whatever the others did not.
-    self_paid: Decimal | None = None
     people: list[PersonShare] = Field(default_factory=list)
 
     def person(self, contact_id: UUID) -> PersonShare | None:
@@ -88,7 +82,9 @@ class EntryForm(BaseModel):
     # Money lent to or borrowed from a person, kept outside the budget (their Outside account). The person's row then
     # carries a category when the money comes from or goes into a Cash or Credit account (Lent; Borrowed).
     outside: bool = False
-    # A bill or an income shared with people (the form's Split): its amount, and how it is shared. It has no rows.
+    # A bill or an income shared with people (the form's Split): its amount, and how it is shared. A bill's rows on the
+    # From side are the accounts it was paid from; rows on the To side, if any, are the categories of your own share. An
+    # income has no rows.
     total: Decimal | None = None
     share: Share | None = None
 

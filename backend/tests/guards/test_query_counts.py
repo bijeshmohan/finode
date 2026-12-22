@@ -229,16 +229,7 @@ def test_paying_back_several_bills_at_once_does_not_read_once_per_bill(client, r
     def pay_back(person: str, bills: int) -> int:
         who = client.post("/api/contacts/", json={"name": person}).json()["id"]
         for _ in range(bills):
-            made = sharing(client).record(
-                {
-                    "description": "Dinner",
-                    "total_amount": "60",
-                    "category_id": dining["id"],
-                    "participants": [{"is_self": True}, {"contact_id": who}],
-                    "contributions": [{"contact_id": who, "amount": "60"}],
-                },
-            )
-            assert made.status_code == 201, made.text
+            sharing(client).old_bill(contact_id=who, total="60", paid="60", category_id=dining["id"])
         reads.clear()
         event.listen(session.get_bind(), "before_cursor_execute", note)
         paid = client.post(
@@ -251,7 +242,7 @@ def test_paying_back_several_bills_at_once_does_not_read_once_per_bill(client, r
 
     few, many = pay_back("Alice", 2), pay_back("Bob", 10)
     assert many <= few + 1, f"a payment reads more as it clears more bills: {few} -> {many}"
-    assert float(month(client)["activity"]) == 360, "every share paid back reached the budget"
+    assert float(month(client, "2026-10-05")["activity"]) == 360, "every share paid back reached the budget"
 
 
 def test_closing_a_group_does_not_read_once_per_account_inside_it(client, root_accounts, session):
@@ -513,8 +504,7 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
 
 
 def test_a_backup_does_not_read_once_per_shared_bill(client, root_accounts, session):
-    """The backup lists every shared bill with its shares and who paid: all the shares come in one read and all the
-    payments in another."""
+    """The backup lists every shared bill with its shares, which all come in one read."""
     bank = post_account(client, {"name": "HDFC", "parent_id": root_accounts["Assets"]}).json()
     dining = category(client, "Dining")
     friend = client.post("/api/contacts/", json={"name": "Alice"}).json()
@@ -537,13 +527,13 @@ def test_a_backup_does_not_read_once_per_shared_bill(client, root_accounts, sess
     many = _selects(session, client, "GET", "/api/backup")
     assert many <= few, f"a backup reads more as there are more shared bills: {few} -> {many}"
     bills = client.get("/api/backup").json()["shared_expenses"]
-    assert len(bills) == 7 and all(len(b["shares"]) == 2 and len(b["contributions"]) == 1 for b in bills)
+    assert len(bills) == 7 and all(len(b["shares"]) == 2 for b in bills)
 
 
 # The Add screen's other views, for the finode app, with what each asks today and one to spare. Editing a bill shared
-# with people reads the entry, who it was made with (people, their accounts), the bill with its shares and payments,
+# with people reads the entry, who it was made with (people, their accounts), the bill with its shares and what is owed,
 # the gift and related entry, then the picker groups; the related picker reads the newest entries and their names; the
-# Split's preview reads the people, the accounts and the category it names. None of them asks per row or per person.
+# Split's preview reads the people and the currency. None of them asks per row or per person.
 SHARE_CEILING = {"edit": 16, "related": 7, "preview": 7}
 
 
@@ -555,12 +545,11 @@ def test_the_add_screens_other_views_do_not_grow_with_the_books(client, root_acc
         body = {
             "kind": "expense",
             "total": "900",
-            "share": {
-                "kind": "expense",
-                "category_id": food["id"],
-                "account_id": bank["id"],
-                "people": [{"contact_id": ada["id"]}],
-            },
+            "rows": [
+                {"choice": bank["id"], "side": "credit", "amount": "900"},
+                {"choice": food["id"], "side": "debit", "amount": "900"},
+            ],
+            "share": {"kind": "expense", "people": [{"contact_id": ada["id"]}]},
         }
         saved = client.post("/api/entries", json=body)
         assert saved.status_code == 201, saved.text

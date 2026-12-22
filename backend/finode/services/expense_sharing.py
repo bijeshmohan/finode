@@ -1,37 +1,42 @@
-"""Expenses shared with contacts.
+"""Bills the owner paid and shares with contacts.
 
-An expense (who shares it, how, and who paid what) is saved and recorded as one ordinary ledger entry:
+A bill (who shares it and how) is saved and recorded as one ordinary ledger entry:
 
-- your own share is spent (a debit to Expenses under the expense's category), so only that counts against your budget;
-- what you paid leaves the accounts you name (credits);
-- each contact is settled against their own payment: one who paid less than their share owes you (debit Assets:Cash:Contacts:X
-  for the difference), one who paid more is owed (credit Liabilities:Credit:Contacts:X). A contact's payment never touches your accounts.
+- the owner's own share is spent (a debit to Expenses, on its categories), so only that counts against their budget;
+- the whole bill leaves the accounts it was paid from (credits, one per account);
+- each contact owes the owner their share (debit Assets:Cash:Contacts:X), as an obligation of that one contact.
 
-Every difference becomes an obligation of that one contact; nobody owes a third contact. The entry balances because the
-shares and the payments both add up to the total, which recording insists on. Drafts (saved, not yet recorded) were
-only reachable through the old `/api/shared-expenses` routes, removed 2026-12-19; an older one may still be in the
-books, and `cancel` removes it."""
+**The owner always paid** (their choice, 2026-12-22): what a friend paid is the friend's to record, and paying them back
+is an ordinary expense. So who paid is not kept apart: the accounts and the categories are the entry's own lines. A bill
+recorded before that may have been paid by a friend in part; what is owed on it says so (`_paid_by_others`), and it is
+read and reversed like any other but not edited.
+
+Drafts (saved, not yet recorded) were only reachable through the old `/api/shared-expenses` routes, removed 2026-12-19;
+an older one may still be in the books, and `cancel` removes it."""
 
 import builtins
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from ..models.contact import Payment, Share, Split
+from ..models.contact import Share, Split
 from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
+from ..schemas.day import Day
 from ..schemas.shared_expense import (
-    ContributionRead,
     ExpensePreview,
-    LineRead,
     OwedRead,
     SharedExpenseCreate,
     SharedExpenseRead,
+    SharedPersonRead,
+    SharedWithRead,
     ShareRead,
+    SpentIn,
+    SplitMethod,
 )
 from ..schemas.transaction import PostingCreate, TransactionCreate, TransactionUpdate
-from .contact import PAYABLE, RECEIVABLE, ContactService
+from .contact import RECEIVABLE, ContactService
 from .contact_errors import (
     DuplicateRequestError,
     InvalidExpenseAllocationError,
@@ -40,10 +45,11 @@ from .contact_errors import (
     SharedExpenseNotFoundError,
 )
 from .netting import NettingService
+from .obligation import outstanding
 from .splits import split
 from .transaction import TransactionService, decimal_places
 
-ZERO = Decimal(0)
+ZERO = Decimal("0.00")
 
 
 @dataclass
@@ -52,22 +58,15 @@ class _Person:
     name: str
     share: Decimal
     value: Decimal | None
-    paid: Decimal = ZERO
-
-    @property
-    def net(self) -> Decimal:
-        return self.paid - self.share
 
 
 @dataclass
 class _Plan:
     description: str
     total: Decimal
-    date: object
-    category_id: UUID | None
-    method: str
+    date: Day
+    method: SplitMethod
     people: list[_Person]
-    payments: list[tuple[UUID, Decimal]]  # the owner's payments: (account, amount)
 
 
 class ExpenseSharingService:
@@ -92,50 +91,38 @@ class ExpenseSharingService:
         return next(p for p in plan.people if p.contact_id is None)
 
     def _plan(self, data: SharedExpenseCreate) -> _Plan:
-        """Check a request and work the shares out. Raises what is wrong; funding is not checked here (recording
-        checks it)."""
+        """Check who shares the bill and work the shares out. Raises what is wrong; the accounts it was paid from are
+        checked by `_lines`, so a preview needs none."""
         places = self.transactions.currency().decimals
         if decimal_places(data.total_amount) > places:
             raise InvalidExpenseAllocationError(f"amounts can have at most {places} decimal places!")
-        if data.category_id is not None:
-            found = next((c for c in self.transactions.cr.list() if c.id == data.category_id), None)
-            if found is None or found.kind != "expense":
-                raise InvalidExpenseAllocationError("the category must be one of your expense categories!")
-            if found.closed_on is not None:
-                raise InvalidExpenseAllocationError(f"category '{found.name}' is closed: reopen it to use it!")
         owners = [p for p in data.participants if p.is_self]
         if len(owners) != 1:
             raise InvalidExpenseAllocationError("you (is_self) must be one of the participants, once!")
         ids = [p.contact_id for p in data.participants if p.contact_id is not None]
         if len(set(ids)) != len(ids):
             raise InvalidExpenseAllocationError("a contact is listed twice!")
-        names = {c.id: c.name for c in self.contacts.cr.list()}
         for contact_id in ids:
             self.contacts.active(contact_id)
+        names = {c.id: c.name for c in self.contacts.cr.list()}
         values = [p.value for p in data.participants]
         shares = split(data.total_amount, data.split_method, values, places)
         people = [
             _Person(
                 contact_id=p.contact_id,
-                name="You" if p.is_self else names[p.contact_id],  # pyrefly: ignore[bad-index]  # checked active above
+                name="You" if p.contact_id is None else names[p.contact_id],
                 share=share,
                 value=p.value if data.split_method != "equal" else None,
             )
             for p, share in zip(data.participants, shares, strict=True)
         ]
-        by_contact = {p.contact_id: p for p in people}
-        seen: set[UUID] = set()
-        for paid in data.contributions:
-            if paid.contact_id not in by_contact:
-                raise InvalidExpenseContributionError("a contact who paid must be one of the participants!")
-            if paid.contact_id in seen:
-                raise InvalidExpenseContributionError("a contact is listed twice among the payments!")
-            if decimal_places(paid.amount) > places:
-                raise InvalidExpenseContributionError(f"amounts can have at most {places} decimal places!")
-            seen.add(paid.contact_id)
-            by_contact[paid.contact_id].paid = paid.amount
+        return _Plan(data.description, data.total_amount, data.date, data.split_method, people)
+
+    def _paid_lines(self, data: SharedExpenseCreate) -> builtins.list[PostingCreate]:
+        """What left each of the owner's accounts: together, the whole bill."""
+        places = self.transactions.currency().decimals
         accounts: set[UUID] = set()
-        payments: list[tuple[UUID, Decimal]] = []
+        lines = []
         for payment in data.payments:
             account_id = self.contacts.own_account(payment.account_id)
             if account_id in accounts:
@@ -143,65 +130,83 @@ class ExpenseSharingService:
             if decimal_places(payment.amount) > places:
                 raise InvalidExpenseContributionError(f"amounts can have at most {places} decimal places!")
             accounts.add(account_id)
-            payments.append((account_id, payment.amount))
-        by_contact[None].paid = sum((amount for _, amount in payments), ZERO)
-        return _Plan(
-            data.description, data.total_amount, data.date, data.category_id, data.split_method, people, payments
-        )
-
-    def _lines(self, plan: _Plan) -> builtins.list[PostingCreate]:
-        """The ledger lines (see the module note); they balance because shares and payments both add up to the total."""
-        roots = self.contacts.accounts.ar.root_ids()
-        owner = self._owner(plan)
-        lines: list[PostingCreate] = []
-        if owner.share > 0:
             lines.append(
                 PostingCreate(
-                    account_id=roots["Expenses"],
-                    side=PostingSide.DEBIT,
-                    amount=owner.share,
-                    category_id=plan.category_id,
+                    account_id=account_id,
+                    side=PostingSide.CREDIT,
+                    amount=payment.amount,
+                    posted_on=payment.posted_on,
                 )
             )
-        lines += [
-            PostingCreate(account_id=account_id, side=PostingSide.CREDIT, amount=amount)
-            for account_id, amount in plan.payments
-        ]
-        for person in plan.people:
-            if person.contact_id is None or person.net == 0:
-                continue
-            ids = self.contacts.account_ids(person.contact_id)
-            if person.net < 0:  # paid less than their share: they owe the owner
-                lines.append(PostingCreate(account_id=ids[RECEIVABLE], side=PostingSide.DEBIT, amount=-person.net))
-            else:  # paid more: the owner owes them
-                lines.append(PostingCreate(account_id=ids[PAYABLE], side=PostingSide.CREDIT, amount=person.net))
+        paid = sum((line.amount for line in lines), ZERO)
+        if paid != data.total_amount:
+            raise InvalidExpenseContributionError(
+                f"the accounts add up to {paid:f}, not the bill's {data.total_amount:f}: say what each one paid!"
+            )
         return lines
 
-    def _describe(self, plan: _Plan) -> ExpensePreview:
-        owner = self._owner(plan)
-        funded = sum((p.paid for p in plan.people), ZERO)
-        unfunded = plan.total - funded
-        lines = self._lines(plan) if unfunded == 0 and plan.total > 0 else []
-        owed = [
-            OwedRead(
-                contact_id=p.contact_id,
-                name=p.name,
-                direction="receivable" if p.net < 0 else "payable",
-                amount=abs(p.net),
-            )
-            for p in plan.people
-            if p.contact_id is not None and p.net != 0
+    def _check_spent(self, spent: builtins.list[SpentIn]) -> None:
+        known = {c.id: c for c in self.transactions.cr.list()}
+        for part in spent:
+            if part.category_id is None:
+                continue
+            found = known.get(part.category_id)
+            if found is None or found.kind != "expense":
+                raise InvalidExpenseAllocationError("the category must be one of your expense categories!")
+            if found.closed_on is not None:
+                raise InvalidExpenseAllocationError(f"category '{found.name}' is closed: reopen it to use it!")
+
+    def _spent_lines(self, share: Decimal, spent: builtins.list[SpentIn]) -> builtins.list[PostingCreate]:
+        """The owner's share on the categories of `spent`, in the proportions given there: a category's part follows
+        when the share changes. With none it waits on Expenses to be categorised."""
+        if share == 0:
+            return []
+        root = self.contacts.accounts.ar.root_ids()["Expenses"]
+        parts = spent or [SpentIn(category_id=None, amount=share)]
+        amounts = split(share, "shares", [p.amount for p in parts], self.transactions.currency().decimals)
+        return [
+            PostingCreate(account_id=root, side=PostingSide.DEBIT, amount=amount, category_id=part.category_id)
+            for part, amount in zip(parts, amounts, strict=True)
+            if amount > 0
         ]
+
+    def _spent_now(self, transaction_id: UUID) -> builtins.list[SpentIn]:
+        """What an entry's expense is on today, so that sharing it, or changing how it is shared, keeps its
+        categories."""
+        root = self.contacts.accounts.ar.root_ids()["Expenses"]
+        entry = self.transactions.read(transaction_id)
+        return [
+            SpentIn(category_id=p.category_id, amount=p.amount)
+            for p in (entry.postings if entry else [])
+            if p.side == PostingSide.DEBIT and p.account_id == root
+        ]
+
+    def _lines(
+        self, plan: _Plan, data: SharedExpenseCreate, spent: builtins.list[SpentIn]
+    ) -> builtins.list[PostingCreate]:
+        """The ledger lines (see the module note); they balance because the shares and the accounts both add up to the
+        bill."""
+        lines = self._spent_lines(self._owner(plan).share, spent) + self._paid_lines(data)
+        for person in plan.people:
+            if person.contact_id is not None and person.share > 0:
+                account_id = self.contacts.account_ids(person.contact_id)[RECEIVABLE]
+                lines.append(PostingCreate(account_id=account_id, side=PostingSide.DEBIT, amount=person.share))
+        return lines
+
+    def _describe(self, plan: _Plan, owed: builtins.list[OwedRead] | None = None) -> ExpensePreview:
+        """The plan as it is read. `owed` is what a stored bill left owed; by default each contact owes their share."""
+        if owed is None:
+            owed = [
+                OwedRead(contact_id=p.contact_id, name=p.name, direction="receivable", amount=p.share)
+                for p in plan.people
+                if p.contact_id is not None and p.share > 0
+            ]
         return ExpensePreview(
             description=plan.description,
             total_amount=plan.total,
-            date=plan.date,  # pyrefly: ignore[bad-argument-type]  # always a day
-            category_id=plan.category_id,
-            split_method=plan.method,  # pyrefly: ignore[bad-argument-type]  # checked by the schema
-            user_share=owner.share,
-            user_paid=owner.paid,
-            funded=funded,
-            unfunded=unfunded,
+            date=plan.date,
+            split_method=plan.method,
+            user_share=self._owner(plan).share,
             shares=[
                 ShareRead(
                     is_self=p.contact_id is None,
@@ -209,24 +214,11 @@ class ExpenseSharingService:
                     name=p.name,
                     share_amount=p.share,
                     share_value=p.value,
-                    contributed=p.paid,
-                    net=p.net,
                 )
                 for p in plan.people
             ],
-            contributions=[
-                *(ContributionRead(is_self=True, contact_id=None, account_id=a, amount=m) for a, m in plan.payments),
-                *(
-                    ContributionRead(is_self=False, contact_id=p.contact_id, account_id=None, amount=p.paid)
-                    for p in plan.people
-                    if p.contact_id is not None and p.paid > 0
-                ),
-            ],
-            lines=[
-                LineRead(account_id=line.target, category_id=line.category_id, side=line.side, amount=line.amount)
-                for line in lines
-            ],
             owed=owed,
+            others_owe=sum((o.amount for o in owed if o.direction == "receivable"), ZERO),
         )
 
     def preview(self, data: SharedExpenseCreate) -> ExpensePreview:
@@ -235,8 +227,16 @@ class ExpenseSharingService:
 
     # ---- storing the plan ---------------------------------------------------------------------------
 
-    def _store(self, expense: Split, plan: _Plan) -> None:
-        self.er.clear_children(expense.id)
+    def _store(self, plan: _Plan) -> Split:
+        expense = self.er.add(
+            Split(
+                user_id=self.er.uid,
+                description=plan.description,
+                date=plan.date,
+                total_amount=plan.total,
+                split_method=plan.method,
+            )
+        )
         for person in plan.people:
             self.db.add(
                 Share(
@@ -248,26 +248,8 @@ class ExpenseSharingService:
                     share_value=person.value,
                 )
             )
-            if person.contact_id is not None and person.paid > 0:
-                self.db.add(
-                    Payment(
-                        user_id=self.er.uid,
-                        split_id=expense.id,
-                        contact_id=person.contact_id,
-                        amount=person.paid,
-                    )
-                )
-        for account_id, amount in plan.payments:
-            self.db.add(
-                Payment(
-                    user_id=self.er.uid,
-                    split_id=expense.id,
-                    is_self=True,
-                    account_id=account_id,
-                    amount=amount,
-                )
-            )
         self.db.flush()
+        return expense
 
     def _get(self, expense_id: UUID, lock: bool = False) -> Split:
         expense = self.er.read(expense_id, lock=lock)
@@ -275,58 +257,80 @@ class ExpenseSharingService:
             raise SharedExpenseNotFoundError
         return expense
 
-    def _read(
-        self,
-        expense: Split,
-        shares: builtins.list[Share] | None = None,
-        paid: builtins.list[Payment] | None = None,
-    ) -> SharedExpenseRead:
-        preview = self._describe(self._plan_of(expense, shares, paid))
+    @staticmethod
+    def _paid_by_others(plan: _Plan, owed: builtins.list[OwedRead]) -> bool:
+        """Whether a contact paid towards the bill (one recorded before 2026-12-22): they then owe less than their
+        share, or are owed."""
+        owes = {o.contact_id: o.amount for o in owed if o.direction == "receivable"}
+        return any(p.share != owes.get(p.contact_id, ZERO) for p in plan.people if p.contact_id is not None)
+
+    def _read(self, expense: Split) -> SharedExpenseRead:
+        """A stored bill, with the shares as they were worked out then (not worked out again)."""
+        names = {c.id: c.name for c in self.contacts.cr.list()}
+        plan = _Plan(
+            description=expense.description,
+            total=expense.total_amount,
+            date=expense.date,
+            method=expense.split_method,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
+            people=[
+                _Person(
+                    contact_id=s.contact_id,
+                    name="You" if s.contact_id is None else names[s.contact_id],
+                    share=s.share_amount,
+                    value=s.share_value,
+                )
+                for s in self.er.shares(expense.id)
+            ],
+        )
+        entry_id = expense.transaction_id
+        owed = [
+            OwedRead(
+                contact_id=o.contact_id,
+                name=names[o.contact_id],
+                direction=o.direction,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
+                amount=o.original_amount,
+            )
+            for o in (self.ob.obligations(source_transaction_id=entry_id) if entry_id else [])
+        ]
         return SharedExpenseRead(
-            **preview.model_dump(),
+            **self._describe(plan, owed).model_dump(),
             id=expense.id,
             status=expense.status,  # pyrefly: ignore[bad-argument-type]  # a database CHECK limits it
-            transaction_id=expense.transaction_id,
-        )
-
-    def _plan_of(
-        self,
-        expense: Split,
-        shares: builtins.list[Share] | None = None,
-        paid: builtins.list[Payment] | None = None,
-    ) -> _Plan:
-        """The stored plan, with the shares as they were worked out then (not worked out again). `shares` and `paid` are
-        the expense's rows when the caller already read them (a list reads them for every expense at once)."""
-        names = {c.id: c.name for c in self.contacts.cr.list()}
-        people = [
-            _Person(
-                contact_id=s.contact_id,
-                name="You" if s.is_self else names[s.contact_id],  # pyrefly: ignore[bad-index]
-                share=s.share_amount,
-                value=s.share_value,
-            )
-            for s in (self.er.shares(expense.id) if shares is None else shares)
-        ]
-        by_contact = {p.contact_id: p for p in people}
-        payments = []
-        for c in self.er.contributions(expense.id) if paid is None else paid:
-            by_contact[c.contact_id].paid += c.amount
-            if c.is_self:
-                payments.append((c.account_id, c.amount))
-        return _Plan(
-            expense.description,
-            expense.total_amount,
-            expense.date,
-            expense.category_id,
-            expense.split_method,
-            people,
-            payments,  # pyrefly: ignore[bad-argument-type]  # own payments always name an account
+            transaction_id=entry_id,
+            paid_by_others=entry_id is not None and self._paid_by_others(plan, owed),
         )
 
     def of_entry(self, transaction_id: UUID) -> SharedExpenseRead | None:
         """The shared expense a ledger entry was made by, if one was."""
         found = self.er.by_transaction(transaction_id)
         return self._read(found) if found is not None else None
+
+    def shared_with(self, bill: SharedExpenseRead) -> SharedWithRead:
+        """Who shares a recorded bill and what each still owes on it, with the day it was paid back."""
+        obligations = {o.contact_id: o for o in self.ob.obligations(source_transaction_id=bill.transaction_id)}
+        settled = self.ob.settled([o.id for o in obligations.values()])
+        paid_back = self.ob.settled_days([o.id for o in obligations.values()])
+        people = []
+        for share in bill.shares:
+            if share.contact_id is None:
+                continue
+            owed = obligations.get(share.contact_id)
+            left = outstanding(owed, settled.get(owed.id, ZERO)) if owed else ZERO
+            people.append(
+                SharedPersonRead(
+                    contact_id=share.contact_id,
+                    name=share.name,
+                    share=share.share_amount,
+                    direction="payable" if owed and owed.direction == "payable" else "receivable",
+                    outstanding=left,
+                    settled_on=paid_back.get(owed.id) if owed and left <= 0 else None,
+                )
+            )
+        return SharedWithRead(
+            your_share=bill.user_share,
+            still_owed=sum((p.outstanding for p in people if p.direction == "receivable"), ZERO),
+            people=people,
+        )
 
     # ---- writing -----------------------------------------------------------------------------------
 
@@ -343,19 +347,11 @@ class ExpenseSharingService:
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, data)
         plan = self._plan(data)
+        self._check_spent(data.spent)
+        lines = self._lines(plan, data, data.spent)
         try:
-            expense = self.er.add(
-                Split(
-                    user_id=self.er.uid,
-                    description=plan.description,
-                    date=plan.date,  # pyrefly: ignore[bad-argument-type]
-                    total_amount=plan.total,
-                    category_id=plan.category_id,
-                    split_method=plan.method,
-                )
-            )
-            self._store(expense, plan)
-            self._confirm(expense, key, comment, tags=tags, related_id=related_id)
+            expense = self._store(plan)
+            self._confirm(expense, plan, lines, key, comment, tags=tags, related_id=related_id)
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -374,6 +370,8 @@ class ExpenseSharingService:
     def _confirm(
         self,
         expense: Split,
+        plan: _Plan,
+        lines: builtins.list[PostingCreate],
         key: str | None,
         comment: str | None = None,
         onto: UUID | None = None,
@@ -382,21 +380,6 @@ class ExpenseSharingService:
     ) -> None:
         """Record the ledger entry and everything about it (the caller commits). With `onto`, an entry that already exists
         becomes the bill, in place (it keeps its id; tags and related link are the ones given)."""
-        plan = self._plan_of(expense)
-        for person in plan.people:
-            if person.contact_id is not None:
-                self.contacts.active(person.contact_id)
-        for account_id, _ in plan.payments:
-            self.contacts.own_account(account_id)
-        described = self._describe(plan)
-        if described.unfunded != 0:
-            raise InvalidExpenseContributionError(
-                f"the payments add up to {described.funded:f}, not the total {plan.total:f}: "
-                "say who paid the rest before confirming!"
-            )
-        lines = self._lines(plan)
-        if len(lines) < 2:
-            raise InvalidExpenseAllocationError("nothing is owed and nothing is spent: there is no entry to record!")
         if onto is None:
             entry = self.transactions.create(
                 TransactionCreate(
@@ -410,33 +393,26 @@ class ExpenseSharingService:
                 commit=False,
             )
         else:
-            changed = self.transactions.update(
-                onto,
-                TransactionUpdate(
-                    date=expense.date,
-                    payee=expense.description,
-                    comment=comment,
-                    postings=lines,
-                    tags=tags or [],
-                    related_id=related_id,
-                ),
-                commit=False,
+            changes = TransactionUpdate(
+                date=expense.date,
+                payee=expense.description,
+                comment=comment,
+                postings=lines,
+                tags=tags or [],
+                related_id=related_id,
             )
+            if (envelopes := self.transactions.shrunk_split(onto, lines)) is not None:
+                changes.envelopes = envelopes
+            changed = self.transactions.update(onto, changes, commit=False)
             if changed is None:
                 raise SharedExpenseNotFoundError
             entry = changed
         for person in plan.people:
             if person.contact_id is None:
                 continue
-            self.ob.add_party(person.contact_id, entry.id, "expense", "received" if person.net > 0 else "sent")
-            if person.net != 0:
-                self.ob.add_obligation(
-                    person.contact_id,
-                    entry.id,
-                    "shared_expense",
-                    "receivable" if person.net < 0 else "payable",
-                    abs(person.net),
-                )
+            self.ob.add_party(person.contact_id, entry.id, "expense", "sent")
+            if person.share > 0:
+                self.ob.add_obligation(person.contact_id, entry.id, "shared_expense", "receivable", person.share)
         expense.transaction_id, expense.status = entry.id, "confirmed"
         self.db.add(expense)
         if key:
@@ -445,7 +421,7 @@ class ExpenseSharingService:
         self.netting.even_out(p.contact_id for p in plan.people if p.contact_id is not None)
 
     def detach(self, transaction_id: UUID) -> bool:
-        """Before a bill shared with people is edited into something else: its shares, payments, activity rows and
+        """Before a bill shared with people is edited into something else: its shares, activity rows and
         obligations go (the caller then saves the new lines and rolls everything back if that fails). False for an entry
         that is not one; refused once anything was settled against what it left owed."""
         expense = self.er.by_transaction(transaction_id)
@@ -469,23 +445,15 @@ class ExpenseSharingService:
         related_id: UUID | None,
     ) -> SharedExpenseRead:
         """Make an existing entry a bill shared with people, in place: it keeps its id, tags and related link, its lines
-        become the shared bill's, and the shares, payments and obligations are made. An entry that already is a shared bill
+        become the shared bill's (its categories kept, unless `data.spent` names others, and its envelopes, both cut down to the owner's share), and the shares and obligations are made. An entry that already is a shared bill
         is re-recorded with the new rows (until something was paid back)."""
         plan = self._plan(data)
+        self._check_spent(data.spent)
+        lines = self._lines(plan, data, data.spent or self._spent_now(transaction_id))
         try:
             self.detach(transaction_id)
-            expense = self.er.add(
-                Split(
-                    user_id=self.er.uid,
-                    description=plan.description,
-                    date=plan.date,  # pyrefly: ignore[bad-argument-type]
-                    total_amount=plan.total,
-                    category_id=plan.category_id,
-                    split_method=plan.method,
-                )
-            )
-            self._store(expense, plan)
-            self._confirm(expense, None, comment, onto=transaction_id, tags=tags, related_id=related_id)
+            expense = self._store(plan)
+            self._confirm(expense, plan, lines, None, comment, onto=transaction_id, tags=tags, related_id=related_id)
             self.db.commit()
         except Exception:
             self.db.rollback()

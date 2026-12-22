@@ -225,25 +225,19 @@ class BackupShare(BaseModel):
     share_value: Decimal | None = None
 
 
-class BackupContribution(BaseModel):
-    contact: UUID | None = None
-    is_self: bool = False
-    account: UUID | None = None
-    amount: Decimal
-
-
 class BackupSharedExpense(BaseModel):
+    """A bill shared with people. A file from before 2026-12-22 also says its category and who paid (`category`,
+    `contributions`): not read, since the entry's own lines and what is owed say both."""
+
     id: UUID
     # The entry, once confirmed; a draft has none.
     transaction: UUID | None = None
     description: str
     date: Day
     total_amount: Decimal
-    category: UUID | None = None
     split_method: str
     status: str
     shares: list[BackupShare] = []
-    contributions: list[BackupContribution] = []
 
 
 class BackupFile(BaseModel):

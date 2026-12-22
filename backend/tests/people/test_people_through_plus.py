@@ -132,27 +132,19 @@ def test_with_nothing_owed_money_to_or_from_a_person_is_a_loan_or_a_borrowing(cl
 
 
 def shared_dinner(client, bank, alice, total="900", paid_by_alice="900"):
-    """A bill Alice paid: you owe Alice your share."""
+    """A bill Alice paid, from before 2026-12-22: you owe Alice your share."""
     dining = next((c for c in client.get("/api/categories/").json() if c["name"] == "Dining"), None) or category(
         client, "Dining"
     )
-    return sharing(client).record(
-        {
-            "description": "Dinner",
-            "total_amount": total,
-            "date": "2026-10-05",
-            "category_id": dining["id"],
-            "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
-            "contributions": [{"contact_id": alice["id"], "amount": paid_by_alice}],
-        },
+    return sharing(client).old_bill(
+        contact_id=alice["id"], total=total, paid=paid_by_alice, category_id=dining["id"], account_id=bank["id"]
     )
 
 
 def test_a_bill_a_friend_paid_is_evened_out_against_what_they_owe_you(client, bank):
     alice = person(client)
     lend(client, alice, bank, "1000")
-    made = shared_dinner(client, bank, alice)
-    assert made.status_code == 201, made.text
+    shared_dinner(client, bank, alice)
     assert owed(client, alice) == (550, 0), "you owed Alice 450 for the dinner: it came off the 1,000"
     assert activity(client, alice, "netoff") == 1
     assert balanced(client)
@@ -164,7 +156,7 @@ def test_a_bill_a_friend_paid_is_evened_out_against_what_they_owe_you(client, ba
 def test_undoing_one_side_takes_the_evening_out_with_it(client, bank):
     alice = person(client)
     loan = lend(client, alice, bank, "1000")
-    bill = shared_dinner(client, bank, alice).json()
+    bill = shared_dinner(client, bank, alice)
     assert owed(client, alice) == (550, 0)
     cancelled = sharing(client).cancel(bill["id"])
     assert cancelled.status_code == 204, cancelled.text

@@ -98,6 +98,9 @@ struct EntryParts: View {
     let books: Books
     let split: (SplitWhat) -> Void
 
+    /// A bill shared with people splits only your share of it: "Categories · your ₹1,000".
+    private var yours: String { details.sharedWith.map { " · your " + plain($0.yourShare, books) } ?? "" }
+
     var body: some View {
         if let c = details.categories, c.kind != "none" {
             Section {
@@ -113,7 +116,7 @@ struct EntryParts: View {
                     Text(reason).font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
                 }
             } header: {
-                PartHeading(title: "Categories", action: c.editable ? { split(.categories) } : nil)
+                PartHeading(title: "Categories" + yours, action: c.editable ? { split(.categories) } : nil)
             }
         }
         if let e = details.envelopes, e.direction != "none" {
@@ -128,7 +131,7 @@ struct EntryParts: View {
                         .listCardRow(e.parts.count, of: e.parts.count + 1)
                 }
             } header: {
-                PartHeading(title: "Envelopes", action: { split(.envelopes) })
+                PartHeading(title: "Envelopes" + yours, action: { split(.envelopes) })
             }
         }
     }

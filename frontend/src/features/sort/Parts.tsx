@@ -21,6 +21,8 @@ export type Splitting = "categories" | "envelopes";
 interface PartsProps {
   categories: CategorySplit;
   envelopes: EnvelopeSplit;
+  /** On a bill shared with people: your own share, the only part the two split. */
+  yours?: string | null;
   onSplit: (what: Splitting) => void;
 }
 
@@ -60,13 +62,15 @@ function Rest({ label, amount }: { label: string; amount: string }) {
   );
 }
 
-export function Parts({ categories: c, envelopes: e, onSplit }: PartsProps) {
+export function Parts({ categories: c, envelopes: e, yours = null, onSplit }: PartsProps) {
+  const cash = useSignedMoney();
+  const of = yours === null ? "" : ` · your ${cash(yours, "")}`;
   return (
     <>
       {c.kind !== "none" && (
         <section className={styles.part} aria-label="Categories">
           <div className={styles.partHead}>
-            <h3>Categories</h3>
+            <h3>Categories{of}</h3>
             {c.editable && (
               <button
                 type="button"
@@ -91,7 +95,7 @@ export function Parts({ categories: c, envelopes: e, onSplit }: PartsProps) {
       {e.direction !== "none" && (
         <section className={styles.part} aria-label="Envelopes">
           <div className={styles.partHead}>
-            <h3>Envelopes</h3>
+            <h3>Envelopes{of}</h3>
             <button
               type="button"
               className={styles.link}

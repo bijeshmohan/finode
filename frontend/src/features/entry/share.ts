@@ -1,6 +1,6 @@
 // The Split of the Add screen as the person types it: amounts stay as typed
-// strings, and what is sent is only what was typed for the people ticked. The server works out every share, what is
-// owed and "you paid whatever the others did not" (services/entry_share.py).
+// strings, and what is sent is only what was typed for the people ticked. The server works out every share and what is
+// owed (services/entry_share.py).
 import { type Grouping, groupAmount } from "../../lib/amount";
 import { ACCOUNT_GROUPS } from "../../components/lines/kinds";
 import type { PickGroup } from "../../components/lines/queries";
@@ -11,15 +11,11 @@ export type Method = "equal" | "exact" | "percentage" | "shares";
 export interface ExpensePerson {
   contactId: string;
   value: string;
-  paid: string;
 }
 
 export interface ExpenseShareState {
-  categoryId: string | null;
-  accountId: string | null;
   method: Method;
   selfValue: string;
-  selfPaid: string;
   people: ExpensePerson[];
 }
 
@@ -40,15 +36,11 @@ const typed = (value: string | null | undefined, grouping: Grouping) =>
 
 export function startExpense(share: EntryFormView["expense_share"], grouping: Grouping): ExpenseShareState {
   return {
-    categoryId: share.category_id ?? null,
-    accountId: share.account_id ?? null,
     method: share.method,
     selfValue: typed(share.self_value, grouping),
-    selfPaid: typed(share.self_paid, grouping),
     people: (share.people ?? []).map((p) => ({
       contactId: p.contact_id,
       value: typed(p.value, grouping),
-      paid: typed(p.paid, grouping),
     })),
   };
 }
@@ -76,15 +68,11 @@ export function expenseBody(share: ExpenseShareState): NonNullable<EntryBody["sh
   const valued = share.method !== "equal";
   return {
     kind: "expense",
-    category_id: share.categoryId,
-    account_id: share.accountId,
     method: share.method,
     self_value: valued ? sent(share.selfValue) : null,
-    self_paid: sent(share.selfPaid),
     people: share.people.map((p) => ({
       contact_id: p.contactId,
       value: valued ? sent(p.value) : null,
-      paid: sent(p.paid),
     })),
   };
 }
@@ -108,21 +96,8 @@ function inGroups(id: string | null, groups: PickGroup[], titles: string[]): boo
 
 const MONEY = ACCOUNT_GROUPS;
 
-/** What the rows already say carries over to the Split, once: the account and the category, when the
- * Split has none yet. */
-export function carryExpense(
-  share: ExpenseShareState,
-  paidFrom: string | null,
-  spentOn: string | null,
-  groups: PickGroup[],
-): ExpenseShareState {
-  return {
-    ...share,
-    accountId: share.accountId ?? (inGroups(paidFrom, groups, MONEY) ? paidFrom : null),
-    categoryId: share.categoryId ?? (inGroups(spentOn, groups, ["Expenses"]) ? spentOn : null),
-  };
-}
-
+/** What the rows already say carries over to an income's Split, once: the account and the category, when the Split has
+ * none yet. */
 export function carryIncome(
   share: IncomeShareState,
   earnedFrom: string | null,

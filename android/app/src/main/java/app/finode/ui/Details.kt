@@ -40,6 +40,8 @@ import app.finode.api.PeopleView
 import app.finode.api.RegisterRow
 import app.finode.api.TodoView
 import app.finode.api.TransactionDetails
+import app.finode.entry.standing
+import app.finode.entry.stillOwed
 import app.finode.money.Sign
 import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
@@ -90,6 +92,7 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     Loaded(id, reread, load = { api.entry(id) }, modifier = modifier) { d: TransactionDetails ->
         val t = LocalTokens.current
         val row = d.row
+        val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
         splitting?.let { what -> SplitSheet(api, books, what, d, { splitting = null }) { reread++ } }
         PageList(modifier) {
             item {
@@ -110,6 +113,7 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
                             if (row.kind == "income") t.positive else t.text,
                         )
                         Text(friendlyDate(row.date, books.today), color = t.muted, fontSize = 13.sp)
+                        d.sharedWith?.let { Text(stillOwed(it, money), color = t.muted, fontSize = 13.sp) }
                     }
                 }
             }
@@ -127,11 +131,20 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
             item { SectionHeading(d.toLabel, Modifier.padding(horizontal = 16.dp)) }
             items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
+            // Who a bill was shared with: each person's share, and whether it has been paid back.
+            d.sharedWith?.let { shared ->
+                item(key = "split-with") { SectionHeading("Split with", Modifier.padding(horizontal = 20.dp)) }
+                itemsIndexed(shared.people, key = { _, p -> "with-" + p.contactId }) { i, p ->
+                    Box(Modifier.listCardPiece(i, shared.people.size)) {
+                        ListRow("user", p.name, standing(p, books.today, money), money(p.share), onClick = { open("person/${p.contactId}") }, inCard = true)
+                    }
+                }
+            }
             entryParts(d, books) { splitting = it }
-            if (d.withNames.isNotEmpty()) {
+            if (d.sharedWith == null && d.withNames.isNotEmpty()) {
                 item { Text("With " + d.withNames.joinToString(", "), color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
-            d.person?.let { p ->
+            d.person?.takeIf { d.sharedWith == null }?.let { p ->
                 item {
                     TextButton(onClick = { open("person/${p.id}") }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Open ${p.name}'s page") }
                 }

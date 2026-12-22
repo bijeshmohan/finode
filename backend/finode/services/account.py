@@ -19,7 +19,6 @@ from ..limits import ensure_room
 from ..models import Account
 from ..models.transaction import Posting, PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
-from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas import AccountCreate, AccountRead, AccountUpdate, RegisterEntry
 from ..schemas.account import (
     AccountBase,
@@ -759,7 +758,6 @@ class AccountService:
             return result
         try:
             self.tr.repoint_account(source_id, target_id, self.ar.origin)
-            SharedExpenseRepository(self.ar.db, self.ar.uid).repoint_account(source_id, target_id)
             self.delete(source_id)  # commits
         except Exception:
             self.ar.db.rollback()
@@ -1168,8 +1166,6 @@ class AccountService:
             raise AccountInUseError("account has sub-accounts")
         if self.tr.postings_for_account(account_id):
             raise AccountInUseError("account has postings")
-        if SharedExpenseRepository(self.ar.db, self.ar.uid).uses_account(account_id):
-            raise AccountInUseError("account is used by a shared expense")
 
         account_read = self._to_read(account, all_accounts)
         deleted = self.ar.delete(account_id)

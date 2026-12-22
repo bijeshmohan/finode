@@ -52,13 +52,13 @@ def reverse(client, who, transaction_id):
 
 def entry_body(form: dict) -> dict:
     """The Add screen's body for what the old form posted: rows (account, side, amount), or with mode=split the Split's
-    total and how it is shared (with_<id>, value_<id>, paid_<id>; for income theirs_<id>, got_<id>)."""
+    total and how it is shared (with_<id>, value_<id>; for income theirs_<id>, got_<id>)."""
     body: dict = {k: form[k] for k in ("date", "payee", "comment", "payee_contact") if k in form}
     body["kind"] = form.get("kind", "other")
     body["tags"] = form.get("tags", [])
     if form.get("mode") == "split" and form.get("kind") != "transfer":
         body["total"] = form["total"]
-        ids = {k.split("_", 1)[1] for k in form if k.startswith(("with_", "value_", "paid_", "theirs_", "got_"))}
+        ids = {k.split("_", 1)[1] for k in form if k.startswith(("with_", "value_", "theirs_", "got_"))}
         ids -= {"self"}
         if form.get("kind") == "income":
             body["share"] = {
@@ -74,17 +74,18 @@ def entry_body(form: dict) -> dict:
             body["kind"] = "expense"
             body["share"] = {
                 "kind": "expense",
-                "category_id": form.get("category_id"),
-                "account_id": form.get("account_id"),
                 "method": form.get("split_method", "equal"),
                 "self_value": form.get("value_self"),
-                "self_paid": form.get("paid_self"),
                 "people": [
-                    {"contact_id": i, "value": form.get(f"value_{i}"), "paid": form.get(f"paid_{i}")}
-                    for i in sorted(ids)
-                    if f"with_{i}" in form
+                    {"contact_id": i, "value": form.get(f"value_{i}")} for i in sorted(ids) if f"with_{i}" in form
                 ],
             }
+            sides = (("account_id", "credit"), ("category_id", "debit"))
+            body["rows"] = [
+                {"choice": form[k], "side": side, "amount": form.get("paid", form["total"])}
+                for k, side in sides
+                if form.get(k)
+            ]
         return body
     body["rows"] = [
         {"choice": c, "side": s, "amount": a}
@@ -516,28 +517,15 @@ def test_the_other_ways_to_split(client, bank):
     assert float(contact(client, alice)["receivable"]) == 95
 
 
-def test_a_friend_paid_part_or_all_of_it(client, bank):
-    alice, bob = person(client), person(client, "Bob")
-    dining = category(client, "Dining")
-    assert (
-        save(
-            client, people_form(bank, dining, [alice, bob], **{f"paid_{alice['id']}": "1500", "paid_self": "0"})
-        ).status_code
-        in OK
-    )
-    assert (float(contact(client, alice)["payable"]), float(contact(client, bob)["receivable"])) == (1000, 500)
-    assert balance(client) == 10000
-
-
 def test_the_rules_of_a_bill_with_people(client, bank):
     alice = person(client)
     dining = category(client, "Dining")
     nobody = save(client, people_form(bank, dining, []))
-    assert nobody.status_code == 400 and "at least 2" in nobody.text
+    assert nobody.status_code == 400 and "who shares it" in nobody.text
     no_account = save(client, {k: v for k, v in people_form(bank, dining, [alice]).items() if k != "account_id"})
     assert no_account.status_code == 400 and "account" in no_account.text
-    short = save(client, people_form(bank, dining, [alice], paid_self="400"))
-    assert short.status_code == 400 and "not the total" in short.text
+    short = save(client, people_form(bank, dining, [alice], paid="400"))
+    assert short.status_code == 400 and "not the bill's" in short.text
     assert sharing(client).all() == []
     assert save(client, people_form(bank, dining, [alice])).status_code in OK
 
@@ -577,7 +565,8 @@ def test_the_edit_screen_of_a_shared_bill_opens_on_its_split_as_entered(client, 
     form = view(client, "entry-form", transaction_id=entry["id"])
     share = form["expense_share"]
     assert form["mode"] == "split" and share["method"] == "equal"
-    assert (share["category_id"], share["account_id"]) == (misc["id"], bank["id"])
+    assert [(r["choice"], float(r["amount"])) for r in form["from_rows"]] == [(bank["id"], 3000)]
+    assert [(r["choice"], float(r["amount"])) for r in form["to_rows"]] == [(misc["id"], 1000)], "your own share"
     assert {p["contact_id"] for p in share["people"]} == {alice["id"], bob["id"]}
     assert sorted(view(client, f"transactions/{entry['id']}")["with_names"]) == ["Alice", "Bob"]
 
@@ -631,7 +620,7 @@ def test_nothing_changes_once_a_share_was_paid_back_or_when_the_edit_fails(clien
     alice, bob = person(client), person(client, "Bob")
     entry, misc = converted(client, bank, [alice, bob])
     broken = save(
-        client, people_form(bank, misc, [alice, bob], total="3000", paid_self="100", date="2026-10-09"), entry["id"]
+        client, people_form(bank, misc, [alice, bob], total="3000", paid="100", date="2026-10-09"), entry["id"]
     )
     assert broken.status_code == 400
     assert float(contact(client, bob)["receivable"]) == 1000, "a failed edit leaves the bill as it was"

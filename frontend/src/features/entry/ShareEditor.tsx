@@ -1,6 +1,6 @@
-// The Split of the Add screen: who a bill is shared with and how, who paid;
-// or which part of an income is theirs and who received some of it for you. Only what is typed for the people ticked
-// is sent; the server works out the rest and its preview shows it (SharePreview).
+// The Split of an income on the Add screen: which part of it is theirs and who received some of it for you. Only what is
+// typed for the people ticked is sent; the server works out the rest and its preview shows it (SharePreview). A bill you
+// paid has a sheet of its own (SplitSheet).
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
@@ -10,15 +10,8 @@ import { PeopleSheet } from "./PeopleSheet";
 import { Picker } from "../../components/lines/Picker";
 import type { PickGroup } from "../../components/lines/queries";
 import type { EntryFormView } from "./queries";
-import type { ExpensePerson, ExpenseShareState, IncomePerson, IncomeShareState, Method } from "./share";
+import type { IncomePerson, IncomeShareState } from "./share";
 import styles from "./ShareEditor.module.css";
-
-const METHODS: [Method, string][] = [
-  ["equal", "Equally"],
-  ["exact", "Amounts"],
-  ["percentage", "%"],
-  ["shares", "Shares"],
-];
 
 function only(groups: PickGroup[], titles: string[]): PickGroup[] {
   return groups.filter((g) => titles.includes(g.title));
@@ -68,7 +61,7 @@ function FieldPick({ label, empty, value, groups, clearable = false, onChange }:
   );
 }
 
-function NoPeople({ what }: { what: string }) {
+export function NoPeople({ what }: { what: string }) {
   return (
     <div className={styles.empty}>
       <p>Add the people you share {what} with first.</p>
@@ -182,133 +175,6 @@ function Value({ label, value, onChange }: { label: string; value: string; onCha
         onChange(event.target.value);
       }}
     />
-  );
-}
-
-interface ExpenseProps {
-  share: ExpenseShareState;
-  people: EntryFormView["people"];
-  groups: PickGroup[];
-  onChange: (share: ExpenseShareState) => void;
-}
-
-export function ExpenseShareEditor({ share, people, groups, onChange }: ExpenseProps) {
-  if (people.length === 0) return <NoPeople what="costs" />;
-  const set = (next: Partial<ExpenseShareState>) => {
-    onChange({ ...share, ...next });
-  };
-  const valued = share.method !== "equal";
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "";
-  return (
-    <div className={styles.editor}>
-      <FieldPick
-        label="Category"
-        empty="Uncategorised"
-        clearable
-        value={share.categoryId}
-        groups={only(groups, ["Expenses"])}
-        onChange={(categoryId) => {
-          set({ categoryId });
-        }}
-      />
-      <FieldPick
-        label="You paid from"
-        empty="Choose…"
-        value={share.accountId}
-        groups={only(groups, ACCOUNT_GROUPS)}
-        onChange={(accountId) => {
-          set({ accountId });
-        }}
-      />
-      <fieldset className={styles.plain}>
-        <legend className={styles.legend}>Split</legend>
-        <div className={styles.seg}>
-          {METHODS.map(([key, name]) => (
-            <label key={key}>
-              <input
-                type="radio"
-                name="split_method"
-                checked={share.method === key}
-                onChange={() => {
-                  set({ method: key });
-                }}
-              />
-              <span>{name}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <PeopleList<ExpensePerson>
-        people={people}
-        chosen={share.people}
-        make={(contactId) => ({ contactId, value: "", paid: "" })}
-        onChange={(chosen) => {
-          set({ people: chosen });
-        }}
-        before={
-          <div className={styles.shareRow}>
-            <span className={styles.name}>You</span>
-            {valued && (
-              <Value
-                label="Your share value"
-                value={share.selfValue}
-                onChange={(selfValue) => {
-                  set({ selfValue });
-                }}
-              />
-            )}
-          </div>
-        }
-      >
-        {(person, name, change) =>
-          valued && (
-            <Value
-              label={`${name}'s share value`}
-              value={person.value}
-              onChange={(value) => {
-                change({ value });
-              }}
-            />
-          )
-        }
-      </PeopleList>
-      <Extra title="Someone else paid some of it" startOpen={share.people.some((p) => p.paid !== "")}>
-        <label className={styles.paid}>
-          <span>
-            You paid <span className={styles.muted}>(blank: whatever the others did not)</span>
-          </span>
-          <input
-            className={styles.value}
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            value={share.selfPaid}
-            onChange={(event) => {
-              set({ selfPaid: event.target.value });
-            }}
-          />
-        </label>
-        {share.people.map((p) => (
-          <label key={p.contactId} className={styles.paid}>
-            {nameOf(p.contactId)} paid
-            <input
-              className={styles.value}
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              value={p.paid}
-              onChange={(event) => {
-                set({
-                  people: share.people.map((q) =>
-                    q.contactId === p.contactId ? { ...q, paid: event.target.value } : q,
-                  ),
-                });
-              }}
-            />
-          </label>
-        ))}
-      </Extra>
-    </div>
   );
 }
 

@@ -24,7 +24,6 @@ from ..limits import LimitReached, ensure_room
 from ..models.account import Account
 from ..models.contact import (
     Contact,
-    Payment,
     Share,
     Split,
 )
@@ -51,7 +50,6 @@ from ..schemas.backup import (
     BackupBook,
     BackupCategory,
     BackupContact,
-    BackupContribution,
     BackupEnvelope,
     BackupEnvelopeMove,
     BackupEnvelopePart,
@@ -256,7 +254,7 @@ class BackupService:
         obligations = self.obligations.obligations()
         expenses = self.expenses.list()
         ids = [e.id for e in expenses]
-        shares, paid = self.expenses.shares_for(ids), self.expenses.contributions_for(ids)  # two reads for them all
+        shares = self.expenses.shares_for(ids)  # one read for them all
         return {
             "party_transactions": [
                 BackupPartyTransaction(
@@ -287,7 +285,6 @@ class BackupService:
                     description=e.description,
                     date=e.date,
                     total_amount=e.total_amount,
-                    category=e.category_id,
                     split_method=e.split_method,
                     status=e.status,
                     shares=[
@@ -298,12 +295,6 @@ class BackupService:
                             share_value=s.share_value,
                         )
                         for s in shares[e.id]
-                    ],
-                    contributions=[
-                        BackupContribution(
-                            contact=c.contact_id, is_self=c.is_self, account=c.account_id, amount=c.amount
-                        )
-                        for c in paid[e.id]
                     ],
                 )
                 for e in expenses
@@ -606,8 +597,6 @@ class BackupService:
             return
         contacts = {c.id for c in file.contacts}
         entries = {t.id for t in file.transactions}
-        accounts = {a.id for a in file.accounts}
-        categories = {c.id for c in file.categories}
         owed = {o.id: o for o in file.obligations}
         for r in file.party_transactions:
             if r.contact not in contacts or r.transaction not in entries:
@@ -631,19 +620,11 @@ class BackupService:
             return
         for e in file.shared_expenses:
             people = [(s.contact, s.is_self) for s in e.shares]
-            paid = [(c.contact, c.is_self, c.account) for c in e.contributions]
             if (
                 (e.status == "confirmed") != (e.transaction is not None)
                 or (e.transaction is not None and e.transaction not in entries)
-                or (e.category is not None and e.category not in categories)
                 or any((c is None) != self_ or (c is not None and c not in contacts) for c, self_ in people)
                 or len(set(people)) != len(people)
-                or any(
-                    (c is None) != self_
-                    or (account is None) == self_
-                    or (account is not None and account not in accounts)
-                    for c, self_, account in paid
-                )
             ):
                 errors.append(f"the shared expense '{e.description}' is not sound.")
                 return
@@ -709,7 +690,6 @@ class BackupService:
         """Every category the file's lines, budget rows and shared expenses name."""
         used = {p.category for t in file.transactions for p in t.postings if p.category}
         used |= {a.category_id for a in file.allocations}
-        used |= {e.category for e in file.shared_expenses if e.category}
         return used
 
     def _split_from_categories(self, envelope_of: dict[UUID, UUID]) -> None:
@@ -750,8 +730,6 @@ class BackupService:
         file: BackupFile,
         contact_ids: dict[UUID, UUID],
         made: dict[UUID, UUID],
-        ids: dict[UUID, UUID],
-        cats: dict[UUID, UUID],
     ) -> None:
         """What contacts did, on the new ids (their entries have just been made)."""
         db = self.tr.db
@@ -772,7 +750,6 @@ class BackupService:
                     description=e.description,
                     date=e.date,
                     total_amount=e.total_amount,
-                    category_id=cats.get(e.category) if e.category else None,
                     split_method=e.split_method,
                     status=e.status,
                 )
@@ -786,17 +763,6 @@ class BackupService:
                         is_self=s.is_self,
                         share_amount=s.share_amount,
                         share_value=s.share_value,
-                    )
-                )
-            for c in e.contributions:
-                db.add(
-                    Payment(
-                        user_id=self.expenses.uid,
-                        split_id=expense.id,
-                        contact_id=contact_ids[c.contact] if c.contact else None,
-                        is_self=c.is_self,
-                        account_id=ids[c.account] if c.account else None,
-                        amount=c.amount,
                     )
                 )
         db.flush()
@@ -1010,7 +976,7 @@ class BackupService:
                     for move in file.envelope_moves
                 ]
             )
-            self._apply_party(file, contact_ids, made, ids, cats)
+            self._apply_party(file, contact_ids, made)
             # A file made before the four types: its investments and loans, own groups and accounts outside the budget
             # become today's books by the same conversion a person's books went through (deciding what it cannot ask).
             db.flush()

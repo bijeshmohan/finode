@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { useGrouping } from "../../app/currency";
+import { useGrouping, useSignedMoney } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Icon } from "../../components/Icon";
 import { Sheet } from "../../components/Sheet";
 import { friendlyDate, shortDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
+import { SharedWith, stillOwed } from "./SharedWith";
 import { Parts, type Splitting, SplitPanel } from "../sort/Parts";
 import { type Details, type Row, useDeleteTransaction, useTransactionDetails } from "./queries";
 import styles from "./TransactionSheet.module.css";
@@ -101,6 +102,7 @@ function Content({
 }) {
   const today = useToday();
   const grouping = useGrouping();
+  const cash = useSignedMoney();
   const remove = useDeleteTransaction();
   const location = useLocation();
   const [splitting, setSplitting] = useState<Splitting | null>(null);
@@ -144,6 +146,7 @@ function Content({
           {formatMoney(row.amount, grouping)}
         </div>
       </div>
+      {d.shared_with && <p className={styles.muted}>{stillOwed(d.shared_with, (amount) => cash(amount, ""))}</p>}
 
       <dl className={styles.facts}>
         <div>
@@ -178,7 +181,13 @@ function Content({
         )}
       </dl>
 
-      <Parts categories={d.categories} envelopes={d.envelopes} onSplit={setSplitting} />
+      {d.shared_with && <SharedWith shared={d.shared_with} today={today} />}
+      <Parts
+        categories={d.categories}
+        envelopes={d.envelopes}
+        yours={d.shared_with?.your_share ?? null}
+        onSplit={setSplitting}
+      />
 
       {hasMore && (
         <details className={styles.extra}>

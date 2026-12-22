@@ -22,11 +22,8 @@ export function view(overrides: Partial<EntryFormView> = {}): EntryFormView {
     people: [],
     expense_share: {
       kind: "expense",
-      category_id: null,
-      account_id: null,
       method: "equal",
       self_value: null,
-      self_paid: null,
       people: [],
     },
     income_share: { kind: "income", category_id: null, account_id: null, people: [] },

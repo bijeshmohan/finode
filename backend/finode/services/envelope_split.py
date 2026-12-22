@@ -24,6 +24,7 @@ from ..models.transaction import PostingSide
 from ..repositories.envelope import EnvelopeRepository
 from ..schemas.envelope import EnvelopePart
 from .account_types import in_budget
+from .splits import split
 
 ZERO = Decimal(0)
 
@@ -111,6 +112,21 @@ class EnvelopeSplit:
                 "budget now: change the envelope split too!"
             )
         return False
+
+    def shrunk(self, transaction_id: UUID, postings: Sequence[_Line]) -> list[EnvelopePart] | None:
+        """An entry's split cut down in proportion to what crosses now, when that is less than the envelopes hold:
+        sharing a bill leaves only the owner's share to pay for. None when the split still fits (or there is none)."""
+        spends = self.er.spends_of([transaction_id]).get(transaction_id, [])
+        flow = self.flow(postings)
+        held = sum((amount for _, amount in spends), ZERO)
+        if flow == 0 or (flow < 0) != (held > 0) or abs(held) <= abs(flow):
+            return None
+        amounts = split(abs(flow), "shares", [abs(amount) for _, amount in spends], self.places)
+        return [
+            EnvelopePart(envelope_id=envelope_id, amount=amount)
+            for (envelope_id, _), amount in zip(spends, amounts, strict=True)
+            if amount > 0
+        ]
 
 
 def spends_from_categories(

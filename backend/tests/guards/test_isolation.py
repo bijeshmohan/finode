@@ -423,19 +423,29 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             f"/api/contacts/{world.contact_ids[0]}/transfers",
             json={"direction": "sent", "purpose": "loan", "amount": "5", "account_id": mine},
         )
-        split = {"kind": "expense", "account_id": mine, "people": [{"contact_id": world.b_contact["id"]}]}
-        for label, share in (
-            ("A's contact", {**split, "people": [{"contact_id": world.contact_ids[0]}]}),
-            ("A's account", {**split, "account_id": a["HDFC"]}),
-            ("A's category", {**split, "category_id": a["Groceries"]}),
+
+        def bill(contact=None, account=None, category=None) -> dict:
+            rows = [{"choice": account or mine, "side": "credit", "amount": "10"}]
+            if category:
+                rows.append({"choice": category, "side": "debit", "amount": "10"})
+            people = [{"contact_id": contact or world.b_contact["id"]}]
+            return {
+                "kind": "expense",
+                "total": "10",
+                "date": "2026-11-01",
+                "rows": rows,
+                "share": {"kind": "expense", "people": people},
+            }
+
+        for label, body in (
+            ("A's contact", bill(contact=world.contact_ids[0])),
+            ("A's account", bill(account=a["HDFC"])),
+            ("A's category", bill(category=a["Groceries"])),
         ):
-            for url in ("/api/views/entry-share-preview", "/api/entries"):
-                refused(
-                    f"a Split with {label} ({url})",
-                    "POST",
-                    url,
-                    json={"kind": "expense", "total": "10", "share": share},
-                )
+            refused(f"a bill shared with {label}", "POST", "/api/entries", json=body)
+        # The preview takes neither accounts nor categories: only who shares the bill.
+        theirs = bill(contact=world.contact_ids[0])
+        refused("a Split with A's contact", "POST", "/api/views/entry-share-preview", json=theirs)
         refused(
             "a settlement from A's account",
             "POST",
@@ -472,26 +482,6 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
                 "allocation_method": "manual",
                 "allocations": [{"obligation_id": world.obligation_ids[0], "amount": "5"}],
             },
-        )
-        b_category = next(c["id"] for c in client.get("/api/categories/").json())
-
-        def bill(**share) -> dict:
-            parts = {"kind": "expense", "category_id": b_category, "account_id": mine}
-            people = [{"contact_id": world.b_contact["id"]}]
-            return {
-                "kind": "expense",
-                "total": "10",
-                "date": "2026-11-01",
-                "share": {**parts, "people": people, **share},
-            }
-
-        refused("a bill paid from A's account", "POST", "/api/entries", json=bill(account_id=a["HDFC"]))
-        refused("a bill under A's category", "POST", "/api/entries", json=bill(category_id=a["Groceries"]))
-        refused(
-            "a bill shared with A's contact",
-            "POST",
-            "/api/entries",
-            json=bill(people=[{"contact_id": world.contact_ids[0]}]),
         )
         own_entry = next(t["id"] for t in client.get("/api/transactions/").json() if t["payee"] == "Power")
 

@@ -17,11 +17,13 @@ from ..models.transaction import PostingSide
 from ..schemas import AccountRead
 from ..schemas.account import RegisterEntry
 from ..schemas.category import CategoryRead
+from ..schemas.shared_expense import SharedWithRead
 from ..schemas.transaction import PostingBase, RelatedRef, TransactionRead
 from ..tags import clean_tag
 from .account_tree import build_tree, person_labels, without_contacts
 from .account_types import type_icon
 from .contact import ContactService
+from .expense_sharing import ExpenseSharingService
 from .row_icon import IconLine, row_icon, row_tint
 from .transaction import TransactionService
 
@@ -519,6 +521,8 @@ class Details:
     person_name: str | None
     loan_like: bool
     with_names: list[str]
+    # Who a bill was shared with and what each still owes; none for anything else.
+    shared_with: SharedWithRead | None
     added_by: str | None
     changed_by: str | None
 
@@ -532,7 +536,11 @@ def _assistant(origin: str | None) -> str | None:
 
 
 def transaction_details(
-    transaction_id: UUID, transactions: TransactionService, contacts: ContactService, index: AccountIndex
+    transaction_id: UUID,
+    transactions: TransactionService,
+    contacts: ContactService,
+    expenses: ExpenseSharingService,
+    index: AccountIndex,
 ) -> Details | None:
     """What the details sheet shows about one entry; None when it is not the person's."""
     transaction = transactions.read(transaction_id)
@@ -543,7 +551,11 @@ def transaction_details(
     with_person = contacts.read(party[0].contact_id) if party else None
     purposes = {r.purpose for r in party}
     # A loan, a borrowing or a bill shared with people is edited here too; the rest of what people made is on their page.
-    loan_like = bool(party) and (purposes <= {"loan", "borrowing"} or purposes in ({"expense"}, {"income"}))
+    # Not a bill a friend paid part of (recorded before 2026-12-22): the form cannot say that any more.
+    bill = expenses.of_entry(transaction_id) if purposes == {"expense"} else None
+    loan_like = bool(party) and (
+        purposes <= {"loan", "borrowing"} or purposes == {"income"} or (bill is not None and not bill.paid_by_others)
+    )
     names = {c.id: c.name for c in contacts.people()}
     row = to_row(transaction, index)
 
@@ -569,6 +581,7 @@ def transaction_details(
         person_name=with_person.name if with_person else None,
         loan_like=loan_like,
         with_names=sorted({names[r.contact_id] for r in party if r.contact_id in names}),
+        shared_with=expenses.shared_with(bill) if bill is not None else None,
         added_by=_assistant(made) if by_agent and made else None,
         changed_by=_assistant(changed) if by_agent and changed and changed != made else None,
     )

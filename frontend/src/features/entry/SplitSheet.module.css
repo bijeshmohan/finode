@@ -1,0 +1,128 @@
+/* The Split sheet of a bill you paid, and the row it leaves on the Add screen. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.people {
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+}
+.person + .person {
+  border-top: 1px solid var(--border);
+}
+.you,
+.pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+}
+.pick {
+  cursor: pointer;
+}
+.tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 1.5px solid var(--faint);
+  border-radius: 50%;
+}
+.pick[aria-pressed="true"] .tick,
+.tick.always {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.tick.always {
+  border-color: var(--muted);
+  background: var(--muted);
+}
+.pick[aria-pressed="true"] .tick::after,
+.tick.always::after {
+  content: "";
+  width: 0.3rem;
+  height: 0.6rem;
+  border: solid var(--surface);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-15%) rotate(45deg);
+}
+.amount,
+.part {
+  flex: none;
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+}
+.amount {
+  font-weight: 600;
+}
+.part {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.result {
+  min-height: 3rem;
+  color: var(--muted);
+}
+.result p {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-0-5) var(--space-1);
+}
+.result b {
+  color: var(--text);
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+}
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0-5);
+  width: 100%;
+  min-height: 3.5rem;
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-2) var(--space-3-5);
+  border: 0;
+  border-radius: 1.4rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rowName {
+  font-weight: 600;
+}
+.rowSays {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.rowSays:empty {
+  display: none;
+}

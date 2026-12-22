@@ -82,9 +82,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import app.finode.api.SharePreview
-import app.finode.entry.Method
+import app.finode.entry.BillSplit
 import app.finode.entry.ShareDraft
-import app.finode.entry.shareDraft
+import app.finode.entry.billShare
+import app.finode.entry.incomeShare
+import app.finode.entry.namesOf
+import app.finode.entry.paidFrom
+import app.finode.money.withCurrency
 import app.finode.api.PickOption
 import app.finode.api.SharePreviewAsk
 import app.finode.entry.SplitLine
@@ -238,21 +242,21 @@ private fun EntryEditor(
     var choosing by remember { mutableStateOf<String?>(null) }
     // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
     var making by remember { mutableStateOf<String?>(null) }
-    // One category, a split across several ("lines"), or a bill shared equally with people ("people").
-    var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else if (sharedWith != null) "people" else "one") }
+    // One category, a split across several ("lines"), or an income shared with people ("people").
+    var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else "one") }
     val lines = remember {
         val first = start?.lines.orEmpty()
         mutableStateListOf(*(first + List((2 - first.size).coerceAtLeast(0)) { SplitLine() }).toTypedArray())
     }
-    var people by remember { mutableStateOf(listOfNotNull(sharedWith)) }
+    var people by remember { mutableStateOf(emptyList<String>()) }
+    // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
+    var bill by remember { mutableStateOf(BillSplit(people = listOfNotNull(sharedWith))) }
+    var splittingBill by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<SharePreview?>(null) }
-    var method by rememberSaveable { mutableStateOf(Method.EQUAL) }
     val values = remember { mutableStateMapOf<String, String>() }
-    var mine by rememberSaveable { mutableStateOf("") }
-    // Who paid some of a bill (or received some of an income for you), and what you paid of a bill.
-    val paid = remember { mutableStateMapOf<String, String>() }
-    var selfPaid by rememberSaveable { mutableStateOf("") }
-    var othersPaid by rememberSaveable { mutableStateOf(false) }
+    // Who received some of an income for you.
+    val received = remember { mutableStateMapOf<String, String>() }
+    var othersReceived by rememberSaveable { mutableStateOf(false) }
     var previewNote by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -282,16 +286,21 @@ private fun EntryEditor(
     val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
     val manyAccounts = several.size > 1 && severalSide != null
     val canSplit = kind == Kind.EXPENSE && !bareTo && asksCategory
-    val canShare = peopleGroup != null && !manyAccounts && ((kind == Kind.EXPENSE && !bareTo) || (kind == Kind.INCOME && !bareFrom))
+    val canShare = peopleGroup != null && (kind == Kind.EXPENSE || (kind == Kind.INCOME && !bareFrom && !manyAccounts))
     val shown = when {
         mode == "lines" && canSplit -> "lines"
-        mode == "people" && canShare -> "people"
+        canShare && (if (kind == Kind.EXPENSE) bill.people.isNotEmpty() else mode == "people") -> "people"
         else -> "one"
     }
-    val draftShare = shareDraft(kind, amount, from, to, people, method, values.toMap(), mine, paid.toMap(), if (othersPaid) selfPaid else "")
+    val sharesBill = shown == "people" && kind == Kind.EXPENSE
+    val draftShare = if (kind == Kind.EXPENSE) {
+        billShare(amount, bill)
+    } else {
+        incomeShare(amount, from, to, people, values.toMap(), if (othersReceived) received.toMap() else emptyMap())
+    }
     val canName = shown == "one" && kind != Kind.TRANSFER
     val postingAccount = if (kind == Kind.INCOME) to else from
-    val canSelect = editId == null && shown == "one"
+    val canSelect = editId == null && (shown == "one" || sharesBill)
 
     // The account sides (not the category) take several accounts.
     fun accountSide(which: Picking) = when (kind) {
@@ -355,7 +364,7 @@ private fun EntryEditor(
     }
 
     // What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
-    LaunchedEffect(shown, draftShare) {
+    LaunchedEffect(shown, draftShare, amount) {
         preview = null
         previewNote = null
         val ready = draftShare as? ShareDraft.Ready
@@ -373,6 +382,19 @@ private fun EntryEditor(
             when (val d = draftShare) {
                 is ShareDraft.Missing -> problem = d.what
                 is ShareDraft.Ready -> {
+                    // A bill's rows are the accounts it was paid from.
+                    val rows = if (!sharesBill) {
+                        emptyList()
+                    } else {
+                        val names = { id: String -> optionOf(id, groups)?.label ?: "an account" }
+                        when (val accounts = paidFrom(amount, from, if (manyAccounts) several.toList() else emptyList(), names)) {
+                            is Draft.Missing -> {
+                                problem = accounts.what
+                                return
+                            }
+                            is Draft.Ready -> if (manyAccounts) accounts.rows else withPostingDay(accounts.rows, postingAccount, postsOn, date)
+                        }
+                    }
                     problem = null
                     saving = true
                     scope.launch {
@@ -381,6 +403,7 @@ private fun EntryEditor(
                             date = date,
                             payee = payee.trim().ifEmpty { null },
                             comment = note.trim().ifEmpty { null },
+                            rows = rows,
                             tags = tagsOf(tags),
                             relatedId = related?.id,
                             total = amount,
@@ -514,7 +537,8 @@ private fun EntryEditor(
         val fromHere = !bareFrom && !(kind == Kind.INCOME && !asksCategory) && !(manyAccounts && severalSide == Picking.FROM)
         val toHere = !bareTo && shown != "lines" && !(kind == Kind.EXPENSE && !asksCategory) && !(manyAccounts && severalSide == Picking.TO)
         if (fromHere) ChoiceField(fromSpec.title, optionOf(from, groups)?.label, empty = if (kind == Kind.INCOME) "Optional" else "Choose") { picking = Picking.FROM }
-        if (canSplit || canShare) {
+        // A bill is shared from its own sheet (Split on the page); this is a split category or a shared income.
+        if (canSplit || (canShare && kind == Kind.INCOME)) {
             val modes = listOf("one" to "One") +
                 (if (canSplit) listOf("lines" to "Split") else emptyList()) +
                 (if (canShare) listOf("people" to "Share") else emptyList())
@@ -551,66 +575,23 @@ private fun EntryEditor(
                 )
             }
         }
-        if (shown == "people" && peopleGroup != null) {
+        if (shown == "people" && kind == Kind.INCOME && peopleGroup != null) {
             PeopleField(peopleGroup.options, people, books) { people = it }
-            if (kind == Kind.EXPENSE) {
-                KindToggle(Method.entries.map { it.key to it.label }, method.key) { key -> method = Method.entries.first { it.key == key } }
-            }
-            val asking = if (kind == Kind.INCOME) "Their part" else if (method == Method.EQUAL) null else method.hint
-            if (asking != null) {
-                val names = peopleGroup.options.associate { it.id to it.label }
-                val label = when {
-                    kind == Kind.INCOME -> "Amount"
-                    method == Method.PERCENTAGE -> "Percent"
-                    method == Method.SHARES -> "Shares"
-                    else -> "Amount"
-                }
-                if (kind == Kind.EXPENSE) {
-                    ShareValueField("You", mine, label) { mine = it }
-                }
-                people.forEach { id -> ShareValueField(names[id] ?: "", values[id] ?: "", label) { values[id] = it } }
-                Text(if (kind == Kind.INCOME) "Each person's part of the income" else asking, color = t.muted, fontSize = 13.sp)
-            }
+            val names = peopleGroup.options.associate { it.id to it.label }
+            people.forEach { id -> ShareValueField(names[id] ?: "", values[id] ?: "", "Amount") { values[id] = it } }
             if (people.isNotEmpty()) {
-                val names = peopleGroup.options.associate { it.id to it.label }
-                val title = if (kind == Kind.INCOME) "Someone else received some of it for you" else "Someone else paid some of it"
-                Row(Modifier.fillMaxWidth().clickable { othersPaid = !othersPaid }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = othersPaid, onCheckedChange = null)
+                Text("Each person's part of the income", color = t.muted, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth().clickable { othersReceived = !othersReceived }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = othersReceived, onCheckedChange = null)
                     Spacer(Modifier.width(12.dp))
-                    Text(title, color = t.text, fontSize = 15.sp)
+                    Text("Someone else received some of it for you", color = t.text, fontSize = 15.sp)
                 }
-                if (othersPaid) {
-                    if (kind == Kind.EXPENSE) ShareValueField("You paid", selfPaid, "Amount") { selfPaid = it }
-                    people.forEach { id ->
-                        ShareValueField((names[id] ?: "") + if (kind == Kind.INCOME) " received" else " paid", paid[id] ?: "", "Amount") { paid[id] = it }
-                    }
-                    if (kind == Kind.EXPENSE) Text("Leave yours blank: whatever the others did not pay.", color = t.muted, fontSize = 13.sp)
+                if (othersReceived) {
+                    people.forEach { id -> ShareValueField((names[id] ?: "") + " received", received[id] ?: "", "Amount") { received[id] = it } }
                 }
             }
-            val p = preview
-            val expense = p?.expense
-            val income = p?.income
+            val income = preview?.income
             when {
-                expense != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    expense.shares.forEach { s -> PreviewLine(if (s.isSelf) "Your share" else s.name, s.shareAmount, s.isSelf, books) }
-                    Text("After this", color = t.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                    PreviewLine("Your share (what your budget sees)", expense.userShare, true, books)
-                    expense.owed.forEach { o ->
-                        PreviewLine(o.name + if (o.direction == "receivable") " owes you" else " is owed by you", o.amount, false, books)
-                    }
-                    val unfunded = expense.unfunded.trimEnd('0').trimEnd('.')
-                    if (unfunded != "" && unfunded != "0" && unfunded != "-0") {
-                        Text(
-                            if (unfunded.startsWith("-")) {
-                                "The payments are " + formatMoney(unfunded.removePrefix("-"), books.grouping) + " more than the bill."
-                            } else {
-                                formatMoney(unfunded, books.grouping) + " of the bill has no payer yet. Say who paid the rest."
-                            },
-                            color = t.danger,
-                            fontSize = 13.sp,
-                        )
-                    }
-                }
                 income != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     PreviewLine("Your income", income.yourIncome, true, books)
                     income.theirs.forEach { part -> PreviewLine(part.name + " (you hold it for them)", part.amount, false, books) }
@@ -618,11 +599,7 @@ private fun EntryEditor(
                 }
                 previewNote != null -> Text(previewNote ?: "", color = t.muted, fontSize = 13.sp)
                 draftShare is ShareDraft.Missing && people.isNotEmpty() -> Text(draftShare.what, color = t.muted, fontSize = 13.sp)
-                else -> Text(
-                    if (kind == Kind.INCOME) "Share an income you received with the people you choose." else "Share the bill with the people you choose.",
-                    color = t.muted,
-                    fontSize = 13.sp,
-                )
+                else -> Text("Share an income you received with the people you choose.", color = t.muted, fontSize = 13.sp)
             }
         }
         if ((bareTo || bareFrom) && asksCategory) {
@@ -644,7 +621,7 @@ private fun EntryEditor(
             )
         }
         ChoiceField("Date", dateChip(date, books.today)) { choosing = "date" }
-        if (shown != "people" && postingAccount != null && !manyAccounts) {
+        if ((shown != "people" || sharesBill) && postingAccount != null && !manyAccounts) {
             val posts = postsOn
             if (posts == null || posts == date) {
                 TextButton(onClick = { choosing = "posts" }) { Text("The account posts it on another day") }
@@ -767,7 +744,19 @@ private fun EntryEditor(
                 to = was
                 category = null
             },
-            onSplit = {
+            splitCard = if (!sharesBill) null else ({
+                val names = peopleGroup?.options.orEmpty().filter { it.id in bill.people }.map { it.label }
+                val money = { value: String -> withCurrency(formatMoney(value, books.grouping), books.currency) }
+                // What is yours and what they owe you, or what the split still asks for.
+                val says = preview?.expense?.let { "You ${money(it.userShare)} · they owe you ${money(it.othersOwe)}" }
+                    ?: previewNote ?: (draftShare as? ShareDraft.Missing)?.what
+                BillSplitTile(namesOf(names), says, paint) { splittingBill = true }
+            }),
+            onSplit = split@{
+                if (kind == Kind.EXPENSE && canShare) {
+                    splittingBill = true
+                    return@split
+                }
                 if (shown == "one") mode = if (canSplit) "lines" else "people"
                 panel = "more"
             },
@@ -827,6 +816,13 @@ private fun EntryEditor(
                 }
             }
             else -> {}
+        }
+    }
+
+    if (splittingBill && peopleGroup != null) {
+        BillSplitSheet(api, books, peopleGroup.options, amount, date, bill, onDismiss = { splittingBill = false }) {
+            bill = it
+            splittingBill = false
         }
     }
 

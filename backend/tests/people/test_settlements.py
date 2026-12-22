@@ -289,17 +289,8 @@ def test_unknown_archived_and_foreign_things(client, bank, alice, root_accounts)
 
 def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(client, bank, alice):
     food = category(client, "Dining")
-    made = sharing(client).record(
-        {
-            "description": "Dinner",
-            "total_amount": "600",
-            "category_id": food["id"],
-            "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
-            "contributions": [{"contact_id": alice["id"], "amount": "600"}],
-        },
-    )
-    assert made.status_code == 201, made.text
-    spent = lambda: float(month(client)["activity"])
+    sharing(client).old_bill(contact_id=alice["id"], total="600", paid="600", category_id=food["id"])
+    spent = lambda: float(month(client, "2026-10-05")["activity"])
     assert spent() == 300, "what you owe Alice is inside the budget: your share counts on the day"
     ready = float(unallocated(client))
     paid = settle(client, alice, bank, "300", direction="sent")
@@ -312,19 +303,11 @@ def test_a_bill_a_friend_paid_counts_on_its_day_and_paying_back_is_a_transfer(cl
 
 def test_paying_back_a_share_the_budget_already_saw_is_not_counted_twice(client, bank, alice):
     food = category(client, "Dining")
-    made = sharing(client).record(
-        {
-            "description": "Dinner",
-            "total_amount": "600",
-            "category_id": food["id"],
-            "participants": [{"is_self": True}, {"contact_id": alice["id"]}],
-            "payments": [{"account_id": bank["id"], "amount": "400"}],
-            "contributions": [{"contact_id": alice["id"], "amount": "200"}],
-        },
+    sharing(client).old_bill(
+        contact_id=alice["id"], total="600", paid="200", category_id=food["id"], account_id=bank["id"]
     )
-    assert made.status_code == 201, made.text
     assert balance(client, alice["receivable_account_id"]) == 100, "you paid 400 for a 300 share"
-    activity = lambda: float(month(client)["activity"])
+    activity = lambda: float(month(client, "2026-10-05")["activity"])
     assert activity() == 300
     settle(client, alice, bank, "100")
     assert activity() == 300

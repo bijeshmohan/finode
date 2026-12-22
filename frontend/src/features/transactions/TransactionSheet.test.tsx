@@ -23,6 +23,43 @@ describe("TransactionSheet", () => {
     vi.restoreAllMocks();
   });
 
+  it("says who a bill was shared with and splits only your share", async () => {
+    sheet({
+      [PATH]: [
+        200,
+        details({
+          shared_with: {
+            your_share: "1000.00",
+            still_owed: "1000.00",
+            people: [
+              {
+                contact_id: "a",
+                name: "Asha",
+                share: "1000.00",
+                direction: "receivable",
+                outstanding: "1000.00",
+                settled_on: null,
+              },
+              {
+                contact_id: "r",
+                name: "Ravi",
+                share: "1000.00",
+                direction: "receivable",
+                outstanding: "0.00",
+                settled_on: "2026-11-10",
+              },
+            ],
+          },
+        }),
+      ],
+    });
+    expect(await screen.findByText(/^Your share is .*1,000\. Asha still owes you .*1,000\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Asha\s*Owes you/ })).toHaveAttribute("href", "/people/a");
+    expect(screen.getByRole("link", { name: /Ravi/ })).toHaveTextContent(/Paid you back · /);
+    expect(screen.getByRole("heading", { name: /^Categories · your .*1,000$/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Envelopes · your .*1,000$/ })).toBeInTheDocument();
+  });
+
   it("shows a split's lines with their amounts", async () => {
     sheet({
       [PATH]: [

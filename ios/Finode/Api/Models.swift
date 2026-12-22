@@ -280,7 +280,8 @@ struct EntryForm: Encodable {
     var relatedId: String? = nil
     /// The person an expense or an income names after "@": a gift to or from them, nothing owed.
     var payeeContact: String? = nil
-    /// A bill shared with people: its amount and how it is shared, with no rows.
+    /// Shared with people: its amount and how it is shared. A bill's rows are the accounts it was paid from; an income
+    /// has none.
     var total: String? = nil
     var share: Share? = nil
     /// A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
@@ -288,42 +289,37 @@ struct EntryForm: Encodable {
     var outside: Bool = false
 }
 
-/// A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part).
+/// A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part, `received`:
+/// what they received of it for you).
 struct SharePerson: Encodable, Equatable {
     let contactId: String
     var value: String? = nil
     var theirs: String? = nil
-    /// What they paid of a bill, or received of an income for you.
-    var paid: String? = nil
     var received: String? = nil
 }
 
-/// A bill (`kind` expense: you paid all of it from `accountId`, shared by `method`) or an income (`kind` income: all of
-/// it paid into `accountId`, part of it theirs) shared with people.
+/// A bill (`kind` expense: you paid all of it, from the accounts in the entry's rows, shared by `method`) or an income
+/// (`kind` income, from `categoryId`: all of it paid into `accountId`, part of it theirs) shared with people.
 struct Share: Encodable, Equatable {
     let kind: String
-    let categoryId: String
-    let accountId: String
+    var categoryId: String? = nil
+    var accountId: String? = nil
     var method: String? = nil
     var selfValue: String? = nil
-    /// What you paid of a bill; none is whatever the others did not.
-    var selfPaid: String? = nil
     let people: [SharePerson]
 }
 
 struct SharePreviewAsk: Encodable { let total: String; let date: String; let payee: String; let share: Share }
 
-struct ShareLine: Decodable { let isSelf: Bool; let name: String; let shareAmount: String }
+/// One share of a bill: yours (`contactId` nil) or a person's.
+struct ShareLine: Decodable { let isSelf: Bool; var contactId: String? = nil; let name: String; let shareAmount: String }
 
 struct ExpensePreview: Decodable {
     let userShare: String
     let shares: [ShareLine]
-    var owed: [OwedLine] = []
-    /// What of the bill no one has paid yet (negative when the payments are more than the bill).
-    var unfunded: String = "0"
+    /// What the others owe you for it, together.
+    let othersOwe: String
 }
-
-struct OwedLine: Decodable { let name: String; let direction: String; let amount: String }
 
 struct IncomePart: Decodable { let name: String; let amount: String }
 
@@ -718,6 +714,27 @@ struct TransactionDetails: Decodable {
     /// Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid).
     var categories: CategorySplit? = nil
     var envelopes: EnvelopeSplit? = nil
+    /// A bill shared with people (2026-12-22): your share, and what each of them still owes. Its categories and envelopes
+    /// split only your share.
+    var sharedWith: SharedWith? = nil
+}
+
+struct SharedWith: Decodable {
+    let yourShare: String
+    let stillOwed: String
+    let people: [SharedPerson]
+}
+
+struct SharedPerson: Decodable, Identifiable {
+    let contactId: String
+    let name: String
+    let share: String
+    /// "receivable" (they owe you) or "payable".
+    let direction: String
+    let outstanding: String
+    /// The day the last of it was paid back, once nothing is owed.
+    var settledOn: String? = nil
+    var id: String { contactId }
 }
 
 /// How an entry's expense or income is split across categories; `left` still waits on the root. `kind` "none": a

@@ -24,7 +24,6 @@ import { PayeeField } from "../../components/lines/PayeeField";
 import type { PickGroup } from "../../components/lines/queries";
 import { Related } from "./RelatedPicker";
 import {
-  carryExpense,
   carryIncome,
   expenseBody,
   type ExpenseShareState,
@@ -33,9 +32,10 @@ import {
   startExpense,
   startIncome,
 } from "./share";
-import { ExpenseShareEditor, IncomeShareEditor } from "./ShareEditor";
+import { IncomeShareEditor } from "./ShareEditor";
 import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
+import { SplitRow, SplitSheet } from "./SplitSheet";
 import bold from "./EntryPage.module.css";
 import { type Key, Keypad, wantsKeypad } from "./Keypad";
 import { TagRow } from "./TagRow";
@@ -120,6 +120,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const [asking, setAsking] = useState(false);
   const [keypad] = useState(wantsKeypad);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [splitting, setSplitting] = useState(false);
   const person =
     state.kind === "transfer" &&
     withPerson(
@@ -148,6 +149,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   };
 
   const split = state.mode === "split" && shareable(state.kind);
+  // A bill keeps the page's own rows, for what it was paid from; who shares it is one row that opens a sheet.
+  const bill = split && state.kind === "expense";
+  const amount = positive(state.total) ? tidyAmount(state.total, places).replace(/,/g, "") : "";
 
   const press = (key: Key) => {
     update((now) => {
@@ -164,7 +168,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         ...now,
         mode,
         payeePerson: null,
-        expenseShare: carryExpense(now.expenseShare, firstChoice(now.credit), firstChoice(now.debit), groups),
         incomeShare: carryIncome(now.incomeShare, firstChoice(now.credit), firstChoice(now.debit), groups),
       };
     });
@@ -173,12 +176,25 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const shareOf = (now: EntryState) =>
     now.kind === "income" ? incomeBody(now.incomeShare) : expenseBody(now.expenseShare);
 
+  /** A shared bill's rows: the accounts it was paid from, and the category when this form is where it was chosen (one
+   * already shared keeps the categories its entry has). */
+  const billRows = () => {
+    const paid = linesBody(state, places, ["credit"]);
+    if (paid.rows === undefined || form.mode === "split" || firstChoice(state.debit) === null) return paid;
+    const spent = linesBody(state, places, ["debit"]);
+    return spent.rows === undefined ? spent : { rows: [...paid.rows, ...spent.rows] };
+  };
+
   const send = () => {
     setProblem(null);
     if (split) {
-      const amount = tidyAmount(state.total, places).replace(/,/g, "");
-      if (!amount || !/^-?\d+(\.\d+)?$/.test(amount)) {
+      if (!amount) {
         setProblem("Enter the amount.");
+        return;
+      }
+      const lines = bill ? billRows() : { rows: [] };
+      if (lines.rows === undefined) {
+        setProblem(lines.problem);
         return;
       }
       const body: EntryBody = {
@@ -189,7 +205,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         tags: state.tags,
         related_id: state.related?.id ?? null,
         payee_contact: null,
-        rows: [],
+        rows: lines.rows,
         outside: false,
         total: amount,
         share: shareOf(state),
@@ -278,10 +294,10 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           groups={groups}
           accountTypes={form.account_types}
           autoFocus={!editing && onComputer()}
-          hideSides={split}
+          hideSides={split && !bill}
           // Recording and categorising are two steps (2026-12-15, the owner's choice): a new entry asks for no category;
-          // editing one still shows it, which is where a category is changed.
-          noCategories={!(categories ?? editing)}
+          // editing one still shows it, which is where a category is changed. A shared bill's are split on its page.
+          noCategories={bill || !(categories ?? editing)}
           keypad={keypad}
           afterTotal={
             <div className={bold.payee}>
@@ -302,15 +318,26 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           }
           below={
             <>
+              {bill && (
+                <SplitRow
+                  share={state.expenseShare}
+                  people={form.people}
+                  total={amount}
+                  onOpen={() => {
+                    setSplitting(true);
+                  }}
+                />
+              )}
               {/* Split and Note, and the related entry; the tags have their row above the keypad. */}
               <div className={bold.chips}>
-                {shareable(state.kind) && (
+                {shareable(state.kind) && !bill && (
                   <button
                     type="button"
                     className={bold.chip}
                     aria-pressed={split}
                     onClick={() => {
-                      chooseMode(split ? "simple" : "split");
+                      if (state.kind === "expense") setSplitting(true);
+                      else chooseMode(split ? "simple" : "split");
                     }}
                   >
                     <Icon name="user" />
@@ -384,16 +411,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                 </>
               )}
 
-              {split && state.kind === "expense" && (
-                <ExpenseShareEditor
-                  share={state.expenseShare}
-                  people={form.people}
-                  groups={groups}
-                  onChange={(expenseShare) => {
-                    change({ expenseShare });
-                  }}
-                />
-              )}
               {split && state.kind === "income" && (
                 <IncomeShareEditor
                   share={state.incomeShare}
@@ -404,12 +421,12 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                   }}
                 />
               )}
-              {split && form.people.length > 0 && (
+              {split && !bill && form.people.length > 0 && (
                 <SharePreview
                   ask={
-                    positive(state.total)
+                    amount
                       ? {
-                          total: tidyAmount(state.total, places).replace(/,/g, ""),
+                          total: amount,
                           date: state.date,
                           payee: state.payee,
                           share: shareOf(state),
@@ -471,6 +488,22 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             Delete transaction
           </button>
         </section>
+      )}
+
+      {splitting && (
+        <SplitSheet
+          share={state.expenseShare}
+          people={form.people}
+          total={amount}
+          onDone={(expenseShare) => {
+            change({ expenseShare });
+            chooseMode(expenseShare.people.length > 0 ? "split" : "simple");
+            setSplitting(false);
+          }}
+          onClose={() => {
+            setSplitting(false);
+          }}
+        />
       )}
 
       <KindSheet

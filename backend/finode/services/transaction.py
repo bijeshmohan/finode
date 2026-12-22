@@ -142,6 +142,10 @@ class TransactionService:
         except EnvelopeError as e:
             raise InvalidPostingError(str(e)) from None
 
+    def shrunk_split(self, transaction_id: UUID, postings: Sequence[Any]) -> builtins.list[EnvelopePart] | None:
+        """The entry's envelope split cut down to what leaves the budget with these lines; None when it still fits."""
+        return self._split().shrunk(transaction_id, postings)
+
     def currency(self) -> Currency:
         if self._currency is None:
             self._currency = find_currency(self.pr.currency())

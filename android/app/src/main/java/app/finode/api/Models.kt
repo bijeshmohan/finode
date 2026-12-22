@@ -288,7 +288,8 @@ data class EntryForm(
     @SerialName("related_id") val relatedId: String? = null,
     // The person an expense or an income names after "@": a gift to or from them, nothing owed.
     @SerialName("payee_contact") val payeeContact: String? = null,
-    // A bill shared with people: its amount and how it is shared, with no rows.
+    // Shared with people: its amount and how it is shared. A bill's rows are the accounts it was paid from; an income
+    // has none.
     val total: String? = null,
     val share: Share? = null,
     // A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
@@ -296,48 +297,47 @@ data class EntryForm(
     val outside: Boolean = false,
 )
 
-/** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part). */
+/** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part, `received`:
+ * what they received of it for you). */
 @Serializable
 data class SharePerson(
     @SerialName("contact_id") val contactId: String,
     val value: String? = null,
     val theirs: String? = null,
-    // What they paid of a bill, or received of an income for you.
-    val paid: String? = null,
     val received: String? = null,
 )
 
-/** A bill (`kind` expense: you paid all of it from `account_id`, shared by `method`) or an income (`kind` income: all
- * of it paid into `account_id`, part of it theirs) shared with people. */
+/** A bill (`kind` expense: you paid all of it, from the accounts in the entry's rows, shared by `method`) or an income
+ * (`kind` income, from `category_id`: all of it paid into `account_id`, part of it theirs) shared with people. */
 @Serializable
 data class Share(
     val kind: String,
-    @SerialName("category_id") val categoryId: String,
-    @SerialName("account_id") val accountId: String,
+    @SerialName("category_id") val categoryId: String? = null,
+    @SerialName("account_id") val accountId: String? = null,
     val method: String? = null,
     @SerialName("self_value") val selfValue: String? = null,
-    // What you paid of a bill; none is whatever the others did not.
-    @SerialName("self_paid") val selfPaid: String? = null,
     val people: List<SharePerson>,
 )
 
 @Serializable
 data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: Share)
 
+/** One share of a bill: yours ([contactId] null) or a person's. */
 @Serializable
-data class ShareLine(@SerialName("is_self") val isSelf: Boolean, val name: String, @SerialName("share_amount") val shareAmount: String)
+data class ShareLine(
+    @SerialName("is_self") val isSelf: Boolean,
+    @SerialName("contact_id") val contactId: String? = null,
+    val name: String,
+    @SerialName("share_amount") val shareAmount: String,
+)
 
 @Serializable
 data class ExpensePreview(
     @SerialName("user_share") val userShare: String,
     val shares: List<ShareLine> = emptyList(),
-    val owed: List<OwedLine> = emptyList(),
-    // What of the bill no one has paid yet (negative when the payments are more than the bill).
-    val unfunded: String = "0",
+    // What the others owe you for it, together.
+    @SerialName("others_owe") val othersOwe: String,
 )
-
-@Serializable
-data class OwedLine(val name: String, val direction: String, val amount: String)
 
 @Serializable
 data class IncomePart(val name: String, val amount: String)
@@ -748,6 +748,28 @@ data class TransactionDetails(
     /** Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid). */
     val categories: CategorySplit? = null,
     val envelopes: EnvelopeSplit? = null,
+    /** A bill shared with people (2026-12-22): your share, and what each of them still owes. Its categories and
+     * envelopes split only your share. */
+    @SerialName("shared_with") val sharedWith: SharedWith? = null,
+)
+
+@Serializable
+data class SharedWith(
+    @SerialName("your_share") val yourShare: String,
+    @SerialName("still_owed") val stillOwed: String,
+    val people: List<SharedPerson> = emptyList(),
+)
+
+/** A person on a shared bill: [direction] "receivable" (they owe you) or "payable", and the day the last of it was paid
+ * back, once nothing is owed. */
+@Serializable
+data class SharedPerson(
+    @SerialName("contact_id") val contactId: String,
+    val name: String,
+    val share: String,
+    val direction: String,
+    val outstanding: String,
+    @SerialName("settled_on") val settledOn: String? = null,
 )
 
 /** How an entry's expense or income is split across categories; [left] still waits on the root. Kind "none": a

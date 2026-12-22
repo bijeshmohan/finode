@@ -112,6 +112,18 @@ class ObligationRepository:
         rows = self.db.exec(statement.group_by(Settlement.obligation_id)).all()
         return {obligation_id: Decimal(total) for obligation_id, total in rows}
 
+    def settled_days(self, obligation_ids: builtins.list[UUID]) -> dict[UUID, date]:
+        """The day of the latest settlement against each of these obligations."""
+        if not obligation_ids:
+            return {}
+        rows = self.db.exec(
+            select(Settlement.obligation_id, func.max(Transaction.date))
+            .join(Transaction, col(Transaction.id) == col(Settlement.settlement_transaction_id))
+            .where(Settlement.user_id == self.uid, col(Settlement.obligation_id).in_(obligation_ids))
+            .group_by(col(Settlement.obligation_id))
+        ).all()
+        return dict(rows)
+
     def any_settled(self, obligations: builtins.list[Obligation]) -> bool:
         """Whether anything has been cleared against any of these obligations."""
         return bool(obligations) and any(self.settled([o.id for o in obligations]).values())
