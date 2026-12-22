@@ -22,9 +22,9 @@ class SummaryRead(BaseModel):
 
 
 class NetWorthLine(BaseModel):
-    # The parent it sums: a type (assets.cash…) or a person's accounts (assets.contacts, liabilities.contacts).
+    # The parent it sums: a type (assets.cash…), people's accounts of it included.
     key: str
-    # Cash, Reserve, People owe you, Credit, Loan, You owe people.
+    # Cash, Reserve, Credit, Loan.
     name: str
     # What the accounts under it hold, or (`owed`) owe: an owed amount is taken off.
     amount: Decimal

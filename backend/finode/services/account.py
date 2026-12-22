@@ -36,12 +36,9 @@ from ..schemas.account import (
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate
 from . import cards
 from .account_types import (
-    CONTACT_KEYS,
-    CONTACT_ROOTS,
+    CONTACT_PARENT_KEYS,
+    CONTACT_PARENTS,
     CONTACTS_NAME,
-    INSIDE_NAME,
-    OUTSIDE_NAME,
-    PERSON_KEYS,
     TYPE_KEYS,
     TYPE_NAMES,
     TYPE_ROOTS,
@@ -129,8 +126,8 @@ class AccountService:
 
     @staticmethod
     def is_type_parent(account: Account | AccountRead) -> bool:
-        """A type's own parent account (Assets › Cash, Liabilities › Credit, either Contacts): finode makes it and keeps
-        it."""
+        """A type's own parent account (Assets › Cash, Liabilities › Credit) or the Contacts under it: finode makes it
+        and keeps it."""
         return account.system_key is not None
 
     @staticmethod
@@ -146,7 +143,7 @@ class AccountService:
         return parent is not None and parent.name == "Equity" and parent.parent_id is None
 
     def _refuse_contact(self, account: Account, what: str) -> None:
-        """A person's accounts (Assets:Contacts:X and what it holds, the same under Liabilities) belong to a contact: they
+        """A person's accounts (Assets:Cash:Contacts:X, the same under the other types) belong to a contact: they
         follow the contact, never the accounts screens."""
         if account.id in self.ar.contact_account_ids():
             raise SystemAccountError(
@@ -154,7 +151,7 @@ class AccountService:
             )
 
     def rename_contact_account(self, account_id: UUID, name: str) -> None:
-        """Give the account named after a person their new name (the contact's service calls this; the caller commits).
+        """Give one of the accounts named after a person their new name (the contact's service calls this; the caller commits).
         Names are unique among people, so no other account is checked."""
         if self.ar.read(account_id) is None:
             raise ValueError("account not found!")
@@ -197,20 +194,18 @@ class AccountService:
                 self.ar.db.rollback()
             all_accounts = self.ar.list()
             roots = {a.name: a for a in all_accounts if a.parent_id is None}
-        # Each type's own parent account, under its root (a unique partial index on the key keeps it to one), and the two
-        # Contacts parents that hold a person's accounts.
+        # Each type's own parent account, under its root (a unique partial index on the key keeps it to one).
         have = {a.system_key for a in all_accounts if a.system_key is not None}
-        wanted = [key for key in (*TYPE_KEYS, *CONTACT_KEYS) if key not in have]
+        wanted = [key for key in TYPE_KEYS if key not in have]
         if not wanted:
             return all_accounts
-        details = {"assets.contacts": "What people owe you", "liabilities.contacts": "What you owe people"}
         book_id = roots["Assets"].book_id
         for key in wanted:
             self.ar.db.add(
                 Account(
-                    name=TYPE_NAMES.get(key, CONTACTS_NAME),
-                    details=details.get(key, f"Your {TYPE_NAMES.get(key)} accounts"),
-                    parent_id=roots[TYPE_ROOTS.get(key) or CONTACT_ROOTS[key]].id,
+                    name=TYPE_NAMES[key],
+                    details=f"Your {TYPE_NAMES[key]} accounts",
+                    parent_id=roots[TYPE_ROOTS[key]].id,
                     system_key=key,
                     user_id=self.ar.uid,
                     book_id=book_id,
@@ -345,14 +340,15 @@ class AccountService:
             balance=balance,
             type=cast(AccountType | None, type_key(account)),
             system_key=cast(
-                AccountKey | None, account.system_key if account.system_key in (*TYPE_KEYS, *CONTACT_KEYS) else None
+                AccountKey | None,
+                account.system_key if account.system_key in (*TYPE_KEYS, *CONTACT_PARENT_KEYS) else None,
             ),
             closed_on=account.closed_on,
             statement_day=account.statement_day,
             due_day=account.due_day,
             bill_rounding=cast(BillRounding, account.bill_rounding),
             pinned=account.pinned,
-            contact_account=account.id in self.ar.contact_account_ids(),
+            contact_account=account.contact_id is not None,
             created=account.created,
             updated=account.updated,
         )
@@ -501,18 +497,18 @@ class AccountService:
         named after the person (whose names are unique among people) and never by a name alone."""
         by_id = {a.id: a for a in all_accounts}
         parent = by_id.get(parent_id) if parent_id is not None else None
-        if parent is None or parent.system_key in CONTACT_KEYS:
+        if parent is None:
             return
-        people = self.ar.contact_account_ids()
         root = self.root_name(parent, by_id)
         wanted = name.casefold()
+        if parent.system_key in TYPE_KEYS and wanted == CONTACTS_NAME.casefold():
+            raise ValueError(f"'{CONTACTS_NAME}' is where finode keeps people's accounts: pick another name!")
         for other in all_accounts:
             if (
                 other.id != exclude
                 and other.parent_id is not None
                 and other.system_key is None
-                and other.id not in people
-                and other.type not in PERSON_KEYS
+                and other.contact_id is None
                 and other.name.casefold() == wanted
                 and self.root_name(other, by_id) == root
             ):
@@ -536,25 +532,24 @@ class AccountService:
             AccountBase(**fields, parent_id=parent.id, type=account.type), account.balance, all_accounts, commit
         )
 
-    def create_contact_accounts(self, name: str) -> dict[str, UUID]:
-        """A person's accounts, by role (the caller links them to the contact and commits): under Assets › Contacts and
-        Liabilities › Contacts an account named after them (`assets`, `liabilities`) holding `Inside` (inside the
-        budget: `receivable`, `payable`) and `Outside` (outside it: `receivable_outside`, `payable_outside`)."""
+    def create_contact_accounts(self, contact_id: UUID, name: str) -> dict[str, UUID]:
+        """A person's accounts, by type (the caller commits): one of each, named after them, under that type's Contacts
+        (made with the first person)."""
         all_accounts = self._ensure_roots()
         made: dict[str, UUID] = {}
-        for key, outside_key, roles in (
-            ("assets.contacts", "assets.contacts.outside", ("assets", "receivable", "receivable_outside")),
-            ("liabilities.contacts", "liabilities.contacts.outside", ("liabilities", "payable", "payable_outside")),
-        ):
-            parent = self.type_parent(all_accounts, key)
-            person = self.ar.create(AccountBase(name=name, parent_id=parent.id))
-            made[roles[0]] = person.id
-            for leaf_name, leaf_key, role in ((INSIDE_NAME, key, roles[1]), (OUTSIDE_NAME, outside_key, roles[2])):
-                leaf = self.ar.create(AccountBase(name=leaf_name, parent_id=person.id))
-                leaf.type = leaf_key
-                self.ar.db.add(leaf)
-                made[role] = leaf.id
-            self.ar.db.flush()
+        for key, parent_key in CONTACT_PARENTS.items():
+            parent = next((a for a in all_accounts if a.system_key == parent_key), None)
+            if parent is None:
+                parent = self.ar.create(
+                    AccountBase(
+                        name=CONTACTS_NAME,
+                        details="What people owe you" if TYPE_ROOTS[key] == "Assets" else "What you owe people",
+                        parent_id=self.type_parent(all_accounts, key).id,
+                        system_key=cast(AccountKey, parent_key),
+                    )
+                )
+            account = AccountBase(name=name, parent_id=parent.id, type=cast(AccountType, key))
+            made[key] = self.ar.create(account, contact_id=contact_id).id
         return made
 
     def _create(

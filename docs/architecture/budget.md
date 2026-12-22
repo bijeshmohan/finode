@@ -19,7 +19,7 @@ Balances are **derived on demand** from the legs, never stored. An entry's move 
 
 `services/envelope.py` (`EnvelopeService`), counted to today (or any day):
 
-- **Cash**: money in the budget's accounts (Cash, people's Inside accounts, less what is owed on Credit).
+- **Cash**: money in the budget's accounts (Cash less what is owed on Credit, people's accounts under them included).
 - **An envelope's balance**: every fill and move into it, less moves out and take-backs, less what was spent from it, since budgeting started. Below zero it is **short**, and it stays short until money is moved in: there is no monthly reset.
 - **In envelopes**: all the balances together, short ones counting below zero.
 - **Unallocated**: its own envelope's balance, always equal to cash − in envelopes.

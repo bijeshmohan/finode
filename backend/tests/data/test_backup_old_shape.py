@@ -182,13 +182,15 @@ def test_a_version_6_file_restores_flat(client, rich):
         accounts = client.get("/api/accounts/").json()
         roots = {a["id"] for a in accounts if a["parent_id"] is None}
         parents = {a["id"] for a in accounts if a["system_key"]}
-        people = {a["id"] for a in accounts if a["contact_account"]}
+        key_of = {a["id"]: a["system_key"] for a in accounts if a["system_key"]}
         assert all(
-            a["parent_id"] in (parents | people if a["contact_account"] else parents if a["type"] else roots)
+            key_of[a["parent_id"]] == a["type"] + (".contacts" if a["contact_account"] else "")
+            if a["type"]
+            else a["parent_id"] in roots | parents
             for a in accounts
             if a["parent_id"]
-        ), "a typed account under its type, a person's under Contacts, anything else under its root"
-        assert {a["name"]: a["type"] for a in accounts if a["type"]} == types, (
+        ), "a typed account under its type, a person's under that type's Contacts"
+        assert {a["name"]: a["type"] for a in accounts if a["type"] and not a["contact_account"]} == types, (
             "a version 6 file's investments and loans become categories, as they always have"
         )
         assert {a["name"] for a in accounts if a["closed_on"]} == closed, "a closed account stays closed"

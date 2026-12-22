@@ -71,8 +71,9 @@ class ContactRead(ContactBase):
     name: str
     archived: bool
     archived_at: datetime | None
-    # The ledger accounts behind the contact, inside the budget: Assets:Contacts:X:Inside (they owe you) and
-    # Liabilities:Contacts:X:Inside (you owe them); and outside it (a large loan): the two `Outside` accounts.
+    # The ledger accounts behind the contact, inside the budget: Assets:Cash:Contacts:X (they owe you) and
+    # Liabilities:Credit:Contacts:X (you owe them); and outside it (a large loan): the same under Reserve
+    # and Loan.
     receivable_account_id: UUID
     payable_account_id: UUID
     receivable_outside_account_id: UUID
@@ -114,7 +115,7 @@ class TransferCreate(BaseModel):
     # takes one only outside the budget, when the money crosses its edge (from or into a Cash or Credit account): what it
     # was for going out (Lent), where it came from coming in (Borrowed).
     category_id: UUID | None = None
-    # A loan or borrowing kept outside the budget (on the person's Outside account), such as a large loan to family.
+    # A loan or borrowing kept outside the budget (on the person's Reserve or Loan account), such as a large loan to family.
     outside: bool = False
 
     @field_validator("amount")
@@ -232,7 +233,7 @@ class ObligationRead(BaseModel):
     source_transaction_id: UUID
     source_type: ObligationSource
     direction: ObligationDirection
-    # Owed outside the budget (on the person's Outside account) rather than inside it.
+    # Owed outside the budget (on the person's Reserve or Loan account) rather than inside it.
     outside: bool = False
     # What the entry was called ("Dinner", "Personal loan") and when it happened.
     description: str | None
@@ -346,7 +347,7 @@ class ActivityRead(BaseModel):
     # A transfer or settlement: what moved. A shared expense: the contact's share of it.
     amount: Decimal
     description: str | None
-    # Done with what is owed outside the budget (the person's Outside accounts).
+    # Done with what is owed outside the budget (the person's Reserve or Loan accounts).
     outside: bool = False
 
 

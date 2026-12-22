@@ -21,7 +21,7 @@ from ..schemas.transaction import PostingBase, RelatedRef, TransactionRead
 from ..tags import clean_tag
 from .account_tree import build_tree, person_labels, without_contacts
 from .account_types import type_icon
-from .contact import ContactService, person_name
+from .contact import ContactService
 from .row_icon import IconLine, row_icon, row_tint
 from .transaction import TransactionService
 
@@ -128,7 +128,7 @@ class AccountIndex:
     opening: UUID | None = None
     # Each typed account's type icon: a transfer shows the receiving account's.
     types: dict[UUID, str] = field(default_factory=dict)
-    # The person behind each of the people's accounts (named after them; "Due from Anu" in older books).
+    # The person behind each of the people's accounts.
     people: dict[UUID, str] = field(default_factory=dict)
 
     @classmethod
@@ -145,7 +145,7 @@ class AccountIndex:
             frozenset(a.id for a in accounts if a.contact_account),
             next((a.id for a in accounts if a.name == OPENING_BALANCES and roots.get(a.id) == "Equity"), None),
             {a.id: icon for a in accounts if (icon := type_icon(a))},
-            {**{a.id: person_name(a.name) for a in accounts if a.contact_account}, **people},
+            people,
         )
 
     def icon(self, lines: list[IconLine], into: list[UUID]) -> str:

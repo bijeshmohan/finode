@@ -63,7 +63,7 @@ that it is **its own thing**, no longer a spending category.
 
 - **New table `envelopes`**: `id`, `user_id`, `name` (unique per person, capitals aside), `icon`, `colour`,
   `details`, `closed_on`. `envelope_moves` points at it (`from_envelope_id`, `to_envelope_id`; null = Unallocated).
-- **The budget's edge.** The budget's accounts are Cash, Credit and a person's Inside accounts. An entry's
+- **The budget's edge.** The budget's accounts are Cash and Credit, people's accounts under them included. An entry's
   **budget outflow** is what left them in that entry: the sum of their credits minus their debits, when positive.
   Moves wholly inside (paying the card from the bank) have none. Spending on a card is an outflow, as cash is.
 - **New table `envelope_spends`** (name to settle when built): `id`, `user_id`, `transaction_id`, `envelope_id`,
@@ -73,7 +73,7 @@ that it is **its own thing**, no longer a spending category.
   - A SIP of 5,000 from HDFC into a fund: Savings 5,000 (no category: it is a transfer).
   - A hospital bill of 1,00,000, 20,000 from HDFC and 80,000 from a fixed deposit: `Expenses:Medical` 1,00,000;
     budget outflow 20,000, split into envelopes (Health 20,000).
-  - A shared dinner of 1,000 paid from HDFC, 500 owed by Asha (her Inside account is in the budget): outflow 500.
+  - A shared dinner of 1,000 paid from HDFC, 500 owed by Asha (her account under Cash is in the budget): outflow 500.
 - **Money coming into the budget** (salary, a refund, money redeemed from a fund) raises **Unallocated**. A refund
   may instead name the envelopes it goes back to (the same table, the entry's **budget inflow** as the limit): the
   owner's default to confirm; by default a refund lands in Unallocated.

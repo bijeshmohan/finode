@@ -657,6 +657,11 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
     assert alice["email"] == "a@example.com" and alice["archived_at"] is None and bob["archived_at"] is None
     names = {a["id"]: a["name"] for a in doc["accounts"]}
     assert names[alice["receivable_account"]] == "Alice" == names[alice["payable_account"]]
+    assert names[alice["receivable_outside_account"]] == "Alice (outside)", "every file calls them the same"
+    people = {alice[k] for k in alice if k.endswith("_account")}
+    written = [a for a in doc["accounts"] if a["id"] in people]
+    roots = {a["id"] for a in doc["accounts"] if a["parent_id"] is None}
+    assert len(written) == 4 and all(a["type"] is None and a["parent_id"] in roots for a in written)
     try:
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
@@ -664,7 +669,7 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
         restored = {c["name"]: c for c in client.get("/api/contacts/", params={"include_archived": True}).json()}
         assert not restored["Bob"]["archived"] and not restored["Alice"]["archived"]
         due = client.get(f"/api/accounts/{restored['Alice']['receivable_account_id']}").json()
-        assert due["name"] == "Inside" and float(due["balance"]) == 140, (
+        assert due["name"] == "Alice" and float(due["balance"]) == 140, (
             "the debt came back with its account (what was evened out stays so, and her 40 of the trip)"
         )
         assert client.patch(f"/api/accounts/{due['id']}", json={"name": "x"}).status_code == 400, "still the contact's"

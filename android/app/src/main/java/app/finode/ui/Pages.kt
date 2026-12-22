@@ -181,8 +181,26 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     }
                 }
                 val cards = kind.cards.filter { showClosed || !it.closed }
+                // What people owe you (or you owe them) counts in the total: one last row that opens People, so the rows
+                // add up (the owner's choice, 2026-12-22).
+                val people = kind.people?.takeUnless { signOf(it) == Sign.NONE }
+                val rows = cards.size + if (people == null) 0 else 1
                 itemsIndexed(cards, key = { _, x -> x.id }) { i, card ->
-                    Box(Modifier.listCardPiece(i, cards.size)) { AccountRow(card, books) { open("account/${card.id}") } }
+                    Box(Modifier.listCardPiece(i, rows)) { AccountRow(card, books) { open("account/${card.id}") } }
+                }
+                if (people != null) {
+                    item(key = "people-${kind.type}") {
+                        Box(Modifier.listCardPiece(cards.size, rows)) {
+                            ListRow(
+                                icon = null,
+                                title = "People",
+                                line = null,
+                                figure = signedMoney(people, books.grouping, books.currency, owedSign(people, kind.owed)),
+                                onClick = { open("people") },
+                                inCard = true,
+                            )
+                        }
+                    }
                 }
             }
             if (v.hasClosed) {

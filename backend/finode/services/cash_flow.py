@@ -31,7 +31,7 @@ from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.cash_flow import AccountMove, ConversionPlan, ConversionResult, EntryChange
 from ..schemas.category import CategoryRead
 from .account import AccountService
-from .account_types import CONTACT_KEYS, RETIRED_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, current_key, type_key
+from .account_types import CONTACT_PARENT_KEYS, RETIRED_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, current_key, type_key
 from .category import CategoryService
 
 LOAN_INCOME = "Borrowed"
@@ -87,8 +87,8 @@ class CashFlowConversion:
         # Each type's own parent (Assets › Cash): finode's, never converted; a kept account of the type goes under it.
         type_parents = {a.system_key: a.id for a in accounts if a.system_key in TYPE_KEYS}
         contacts = self.ar.contact_account_ids()
-        # A person's accounts, the type parents and the two Contacts parents are not groups or leaves.
-        skip = contacts | frozenset(a.id for a in accounts if a.system_key in (*TYPE_KEYS, *CONTACT_KEYS))
+        # A person's accounts, the type parents and the Contacts under them are not groups or leaves.
+        skip = contacts | frozenset(a.id for a in accounts if a.system_key in (*TYPE_KEYS, *CONTACT_PARENT_KEYS))
         children: dict[UUID, builtins.list[Account]] = defaultdict(builtins.list)
         for a in accounts:
             if a.parent_id is not None:

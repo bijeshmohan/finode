@@ -19,8 +19,7 @@ erDiagram
     MOVES ||--|{ LEGS : has
     ENVELOPES ||--o{ LEGS : receives
     TRANSACTIONS ||--o| MOVES : "crosses the budget's edge as"
-    CONTACTS ||--o{ CONTACT_ACCOUNTS : has
-    ACCOUNTS ||--o| CONTACT_ACCOUNTS : "is"
+    CONTACTS ||--o{ ACCOUNTS : "owes and is owed on"
     PROFILES ||--o{ API_TOKENS : has
     PROFILES ||--o{ OAUTH_GRANTS : has
 ```
@@ -29,11 +28,11 @@ erDiagram
 |---|---|
 | `profiles` | one row per person: names and currency. Per-person settings are typed columns here, not a key-value store. |
 | `books` | the book a person's ledger is kept in, one each for now; accounts, transactions and postings carry its `book_id` |
-| `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, pinned, a card's bill days, note) |
+| `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, `contact_id` on a person's, pinned, a card's bill days, note) |
 | `transactions`, `postings` | the ledger (see [The ledger](ledger.md)) |
 | `envelopes`, `moves`, `legs` | the budget's own ledger, in the same book: envelopes, money moving between them, and what each movement did to each envelope (see [The budget](budget.md)) |
 | `tags`, `transaction_tags` | a person's tags and the entries that carry them |
-| `contacts`, `contact_accounts` | the people in the ledger and the accounts that say what is owed (see [People](../developer/reference/people.md)) |
+| `contacts` | the people in the ledger; the accounts that say what is owed carry their id, `accounts.contact_id` (see [People](../developer/reference/people.md)) |
 | `api_tokens`, `oauth_grants` | assistant access (see [MCP and authentication](mcp-and-auth.md)) |
 
 The `users` model in `models/auth.py` only mirrors Supabase's `auth.users` so foreign keys can point at it; Supabase owns that table.

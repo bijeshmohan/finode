@@ -30,10 +30,8 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
     net_worth_lines: [
       { key: "assets.cash", name: "Cash", amount: "5000.00", owed: false },
       { key: "assets.investment", name: "Reserve", amount: "50000.00", owed: false },
-      { key: "assets.contacts", name: "People owe you", amount: "0.00", owed: false },
       { key: "liabilities.cards", name: "Credit", amount: "300.00", owed: true },
       { key: "liabilities.loan", name: "Loan", amount: "0.00", owed: true },
-      { key: "liabilities.contacts", name: "You owe people", amount: "0.00", owed: true },
     ],
     in_accounts: "5000.00",
     owed_on_cards: "300.00",
@@ -48,6 +46,7 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
         in_budget: true,
         total: "5000.00",
         owed: false,
+        people: "0.00",
         all_closed: false,
         cards: [card(), card({ id: ids.old, name: "Old Savings", balance: "0.00", closed: true })],
       },
@@ -58,6 +57,7 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
         in_budget: true,
         total: "300.00",
         owed: true,
+        people: "0.00",
         all_closed: false,
         cards: [
           card({

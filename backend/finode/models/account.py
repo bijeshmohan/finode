@@ -10,10 +10,10 @@ from sqlmodel import Field
 
 from .utils import TimestampMixin
 
-# The types whose money is budgeted (Cash, Credit and a person's Inside accounts); the others are recorded and count
-# towards what a person owns, never the budget. What crosses this edge is what the budget ledger records
+# The types whose money is budgeted (Cash and Credit, a person's accounts of those types included); the others are recorded
+# and count towards what a person owns, never the budget. What crosses this edge is what the budget ledger records
 # (models/envelope.py). services/account_types.py has the rest about types.
-BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards", "assets.contacts", "liabilities.contacts"})
+BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards"})
 
 
 class Account(TimestampMixin, table=True):
@@ -27,12 +27,21 @@ class Account(TimestampMixin, table=True):
             sqlite_where=text("parent_id IS NULL"),
             postgresql_where=text("parent_id IS NULL"),
         ),
-        # Which type an account is (services/account_types.py TYPE_KEYS, and CONTACT_KEYS for a person's two accounts);
-        # NULL for a root, a type's parent and Opening Balances.
+        # Which type an account is (services/account_types.py TYPE_KEYS); NULL for a root, a type's parent, a category
+        # and Opening Balances.
         CheckConstraint(
-            "type IS NULL OR type IN ('assets.cash', 'liabilities.cards', 'assets.investment', 'liabilities.loan', "
-            "'assets.contacts', 'liabilities.contacts', 'assets.contacts.outside', 'liabilities.contacts.outside')",
+            "type IS NULL OR type IN ('assets.cash', 'liabilities.cards', 'assets.investment', 'liabilities.loan')",
             name="ck_accounts_type",
+        ),
+        # A person has one account of each type (their type says what it stands for: services/contact.py).
+        CheckConstraint("contact_id IS NULL OR type IS NOT NULL", name="ck_accounts_contact_has_type"),
+        Index(
+            "uq_accounts_contact_type",
+            "contact_id",
+            "type",
+            unique=True,
+            sqlite_where=text("contact_id IS NOT NULL"),
+            postgresql_where=text("contact_id IS NOT NULL"),
         ),
         # One parent account of each type per book (services/account_types.py; AccountService.type_parents).
         Index(
@@ -70,12 +79,14 @@ class Account(TimestampMixin, table=True):
     # How the bank rounds the bill: "none" (to the paisa), "nearest" or "up" (to a whole unit of the currency).
     bill_rounding: str = Field(default="none", max_length=8, sa_column_kwargs={"server_default": "none"})
     # The account's type: assets.cash (Cash), liabilities.cards (Credit), assets.investment (Reserve) or
-    # liabilities.loan (Loan); assets.contacts / liabilities.contacts for a person's accounts inside the budget and
-    # assets.contacts.outside / liabilities.contacts.outside for those outside it (under Contacts › the person). Every
-    # account with a type sits under that type's parent; Cash, Credit and a person's accounts are part of the budget,
-    # Reserve and Loan are not (services/account_types.in_budget).
+    # liabilities.loan (Loan). Every account with a type sits under that type's parent (a person's one level further
+    # down, under its Contacts); Cash and Credit are part of the budget, Reserve and Loan are not
+    # (services/account_types.in_budget).
     type: str | None = Field(default=None, max_length=40)
-    # Set on a type's own parent account (its type key): finode makes it; it cannot be renamed, closed, deleted, merged
+    # The person this account stands for (Assets › Cash › Contacts › Anu: what Anu owes you), or none for an account of
+    # the owner's own. It follows the contact: only the contact services post to it, rename it or remove it.
+    contact_id: UUID | None = Field(default=None, foreign_key="contacts.id", nullable=True)
+    # Set on a type's own parent account (its type key) and on the Contacts under it (`<type key>.contacts`): finode makes it; it cannot be renamed, closed, deleted, merged
     # or posted to, and its balance is the sum of the accounts under it.
     system_key: str | None = Field(default=None, max_length=40)
     # Whether the person pinned this account: the Accounts page lists pinned ones again in a row at its top.

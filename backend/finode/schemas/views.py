@@ -391,6 +391,9 @@ class KindRow(BaseModel):
     total: Decimal
     # A liability's total reads "owed".
     owed: bool
+    # The part of `total` on people's accounts of this type (what they owe you, or you owe them): shown as one row,
+    # People, when it is not zero (the owner's choice, 2026-12-22).
+    people: Decimal
     # Every account in it is closed: the row shows only with the closed accounts.
     all_closed: bool
     cards: list[AccountCard]
@@ -404,7 +407,7 @@ class AccountsView(BaseModel):
     in_accounts: Decimal
     owed_on_cards: Decimal
     # The key under net worth (2026-12-14): the budget's accounts (Cash less Credit), drawn blue, and Reserve less Loan,
-    # drawn grey. People's accounts are in neither.
+    # drawn grey. People's accounts count with their type.
     in_budget: Decimal
     outside_budget: Decimal
     pinned: list[AccountCard]

@@ -5,7 +5,6 @@ from .book import Book
 from .category import CategoryKind
 from .contact import (
     Contact,
-    ContactAccount,
     ContactRequest,
     ExpenseContribution,
     ExpenseShare,
@@ -28,7 +27,6 @@ __all__ = [
     "Book",
     "CategoryKind",
     "Contact",
-    "ContactAccount",
     "ContactBlock",
     "ContactInvite",
     "ContactLink",

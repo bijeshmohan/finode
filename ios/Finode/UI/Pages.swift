@@ -111,8 +111,19 @@ struct AccountsScreen: View {
                     }
                     .pageBlock()
                     let cards = kind.cards.filter { showClosed || !$0.closed }
+                    // What people owe you (or you owe them) counts in the total: one last row that opens People, so the
+                    // rows add up (the owner's choice, 2026-12-22).
+                    let people = kind.people.flatMap { sign(of: $0) == .none ? nil : $0 }
+                    let rows = cards.count + (people == nil ? 0 : 1)
                     ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
-                        accountRow(card).listCardRow(i, of: cards.count, tiled: false)
+                        accountRow(card).listCardRow(i, of: rows, tiled: false)
+                    }
+                    if let people {
+                        NavigationLink(value: Page.people) {
+                            ListRow(icon: nil, title: "People", line: nil,
+                                    figure: signedMoney(people, books.grouping, books.currency, owedSign(people, owed: kind.owed)))
+                        }
+                        .listCardRow(cards.count, of: rows, tiled: false)
                     }
                 }
                 if v.hasClosed {

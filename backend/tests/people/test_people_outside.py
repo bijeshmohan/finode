@@ -1,5 +1,5 @@
-"""Money with a person kept outside the budget (2026-12-08): each person has an Outside account under Assets and under
-Liabilities next to the Inside ones. A large loan to or from them stays out of Unallocated; money that crosses the
+"""Money with a person kept outside the budget (2026-12-08): each person has an account under Reserve and
+one under Loan next to those under Cash and Credit. A large loan to or from them stays out of Unallocated; money that crosses the
 budget's edge (from or into a Cash or Credit account) carries a category, as with a Reserve or a Loan; evening out never
 crosses the edge."""
 

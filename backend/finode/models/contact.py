@@ -12,8 +12,8 @@ from .utils import Amount, TimestampMixin, utc_now
 
 
 class Contact(TimestampMixin, table=True):
-    """A person the owner has money dealings with. Not an account: the ledger side is the two accounts in
-    `contact_accounts`. Archiving hides a contact and keeps everything it did."""
+    """A person the owner has money dealings with. Not an account: the ledger side is the accounts that
+    carry their id (`accounts.contact_id`), one of each type. Archiving hides a contact and keeps everything it did."""
 
     __tablename__ = "contacts"
 
@@ -24,31 +24,6 @@ class Contact(TimestampMixin, table=True):
     phone: str | None = Field(default=None, max_length=30)
     notes: str | None = Field(default=None, max_length=500)
     archived_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
-
-
-class ContactAccount(SQLModel, table=True):
-    """The ledger accounts that stand for a contact. Under Assets › Contacts and Liabilities › Contacts the person has an
-    account named after them (role `assets` / `liabilities`: it holds no entries of its own) that holds two: `Inside`,
-    inside the budget (`receivable`: the contact owes the owner; `payable`: the owner owes the contact), and `Outside`,
-    outside it (`receivable_outside`, `payable_outside`)."""
-
-    __tablename__ = "contact_accounts"
-    __table_args__ = (
-        UniqueConstraint("contact_id", "role", name="uq_contact_accounts_contact_role"),
-        UniqueConstraint("account_id", name="uq_contact_accounts_account"),
-        CheckConstraint(
-            "role IN ('receivable', 'payable', 'receivable_outside', 'payable_outside', 'assets', 'liabilities')",
-            name="ck_contact_accounts_role",
-        ),
-        Index("ix_contact_accounts_user", "user_id"),
-    )
-
-    id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(foreign_key="auth.users.id")
-    contact_id: UUID = Field(foreign_key="contacts.id")
-    account_id: UUID = Field(foreign_key="accounts.id")
-    role: str = Field(max_length=20)
-    created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
 
 
 class PartyTransaction(SQLModel, table=True):
@@ -100,7 +75,7 @@ class PartyObligation(SQLModel, table=True):
     source_transaction_id: UUID = Field(foreign_key="transactions.id")
     source_type: str = Field(max_length=14)
     direction: str = Field(max_length=10)
-    # Whether it is owed outside the budget (on the person's Outside account) rather than inside it.
+    # Whether it is owed outside the budget (on the person's Reserve or Loan account) rather than inside it.
     outside: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
     original_amount: Decimal = Field(sa_type=Amount())
     created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))

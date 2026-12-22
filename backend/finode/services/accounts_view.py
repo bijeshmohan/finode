@@ -13,7 +13,7 @@ from uuid import UUID
 from ..schemas.account import AccountMonth, CardBill, CardCycle, RegisterEntry
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
-from .account_types import MONEY_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
+from .account_types import BUDGET_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
 from .net_worth import NetWorth, net_worth
 from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
@@ -29,6 +29,9 @@ class Kind:
     items: list[Node]
     total: Decimal
     type: str
+    # The part of the total on people's accounts of this type (what they owe you, or you owe them): one line of its own,
+    # since the accounts themselves are on the People pages.
+    people: Decimal = Decimal("0.00")
 
     @property
     def owed(self) -> bool:
@@ -37,7 +40,7 @@ class Kind:
     @property
     def all_closed(self) -> bool:
         """A kind whose accounts are all closed hides whole until closed ones are shown."""
-        return bool(self.items) and all(n.closed for n in self.items)
+        return bool(self.items) and all(n.closed for n in self.items) and self.people == 0
 
 
 def find(roots: list[Node], account_id: UUID) -> Node | None:
@@ -59,13 +62,15 @@ def load(accounts: AccountService, account_id: UUID) -> tuple[list[Node], Node]:
 
 def kinds(roots: list[Node], order: list[str] | None = None) -> list[Kind]:
     """The accounts as the page lists them: a row per type in the person's order (an empty one too), its total what
-    its accounts hold (or, for Credit, owe)."""
+    its accounts hold (or, for Credit, owe), people's accounts of the type included (the owner's choice, 2026-12-22)."""
     typed = [n for r in roots for n in r.walk() if n.account.type in TYPE_KEYS]
+    totals = {n.account.system_key: n.account.balance for r in roots for n in r.walk() if n.account.system_key}
     rows = []
     for key in order or list(TYPE_KEYS):
-        items = [n for n in typed if n.account.type == key]
-        total = sum((n.account.balance for n in items), Decimal("0.00"))
-        rows.append(Kind(TYPE_NAMES[key], TYPE_ROOTS[key], items, total, key))
+        items = [n for n in typed if n.account.type == key and not n.account.contact_account]
+        total = totals.get(key, Decimal("0.00"))
+        people = total - sum((n.account.balance for n in items), Decimal("0.00"))
+        rows.append(Kind(TYPE_NAMES[key], TYPE_ROOTS[key], items, total, key, people))
     return rows
 
 
@@ -83,12 +88,12 @@ class AccountsPage:
     pinned: list[Node]
     # Whether any account is closed: "Load more" then shows them.
     has_closed: bool
-    # The hero card: what the Cash accounts hold, and what is owed on the cards, apart (never one net figure). Only
+    # The hero card: what the Cash accounts hold, and what is owed on Credit, apart (never one net figure). Only
     # the budget's types: Reserve and Loan are listed below it, not in it.
     in_accounts: Decimal
     owed_on_cards: Decimal
     # The two halves of the figure, under it as a key (2026-12-14): what the budget's accounts come to (Cash less
-    # Credit) and what Reserve and Loan come to (put aside less still to repay). People's accounts are in neither.
+    # Credit) and what Reserve and Loan come to (put aside less still to repay). People's accounts count with their type.
     in_budget: Decimal
     outside_budget: Decimal
     # The page's figure: every account at what was paid, Reserve, Loan and people's included, and its sum.
@@ -102,9 +107,9 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
     shown = [r for r in roots if r.account.name in ("Assets", "Liabilities")]
     leaves = [n for r in shown for n in r.walk() if n.depth > 0 and not n.is_group]
     rows = kinds(shown, accounts.type_order())
-    in_accounts = sum((k.total for k in rows if not k.owed and k.type in MONEY_KEYS), Decimal("0.00"))
-    owed_on_cards = sum((k.total for k in rows if k.owed and k.type in MONEY_KEYS), Decimal("0.00"))
-    outside = sum((-k.total if k.owed else k.total for k in rows if k.type not in MONEY_KEYS), Decimal("0.00"))
+    in_accounts = sum((k.total for k in rows if not k.owed and k.type in BUDGET_KEYS), Decimal("0.00"))
+    owed_on_cards = sum((k.total for k in rows if k.owed and k.type in BUDGET_KEYS), Decimal("0.00"))
+    outside = sum((-k.total if k.owed else k.total for k in rows if k.type not in BUDGET_KEYS), Decimal("0.00"))
     return AccountsPage(
         kinds=rows,
         pinned=[n for k in rows for n in k.items if n.account.pinned and not n.closed],
@@ -157,7 +162,7 @@ class AccountPage:
     def new_transaction_url(self) -> str | None:
         """The "+" in the bar starts an entry for this account and comes back here (a group, a closed account: none)."""
         account = self.node.account
-        if not self.node.postable or account.closed_on:
+        if not self.node.postable or account.closed_on or account.contact_account:
             return None
         return f"/transactions/new?account={account.id}&back=/accounts/{account.id}"
 
@@ -194,7 +199,9 @@ def account_page(
             both = accounts.bill_and_cycle(account_id, today, cycle)
             if both is not None:
                 bill, shown_cycle = both
-        can_set_days = node.account.statement_day is None and not node.account.closed_on
+        can_set_days = (
+            node.account.statement_day is None and not node.account.closed_on and not node.account.contact_account
+        )
     span = (shown_cycle.start, shown_cycle.end) if shown_cycle else None
     by_month = node.kind == "user" and not node.is_group and type_key(node.account) in MONTH_TYPES
     if by_month:
@@ -293,6 +300,6 @@ def edit_account_form(accounts: AccountService, account_id: UUID) -> AccountForm
     """The form for an account the person made; it keeps its type. LookupError for one that is not theirs or not theirs to
     edit (a type itself, a root, Opening Balances, a person's account)."""
     _, node = load(accounts, account_id)
-    if node.kind != "user" or node.account.type is None:
+    if node.kind != "user" or node.account.type is None or node.account.contact_account:
         raise LookupError("account not found")
     return AccountForm(node=node, type=node.account.type, types=[])
