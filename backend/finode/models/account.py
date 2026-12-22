@@ -5,7 +5,7 @@ from datetime import date as Date
 from uuid import UUID, uuid4
 
 from pydantic import field_validator
-from sqlalchemy import CheckConstraint, Index, false, text
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, false, text
 from sqlmodel import Field
 
 from .utils import TimestampMixin
@@ -15,8 +15,8 @@ class Account(TimestampMixin, table=True):
     __tablename__ = "accounts"
     __table_args__ = (
         Index(
-            "uq_accounts_user_root_name",
-            "user_id",
+            "uq_accounts_book_root_name",
+            "book_id",
             "name",
             unique=True,
             sqlite_where=text("parent_id IS NULL"),
@@ -29,15 +29,21 @@ class Account(TimestampMixin, table=True):
             "'assets.contacts', 'liabilities.contacts', 'assets.contacts.outside', 'liabilities.contacts.outside')",
             name="ck_accounts_type",
         ),
-        # One parent account of each type per person (services/account_types.py; AccountService.type_parents).
+        # One parent account of each type per book (services/account_types.py; AccountService.type_parents).
         Index(
-            "uq_accounts_user_system_key",
-            "user_id",
+            "uq_accounts_book_system_key",
+            "book_id",
             "system_key",
             unique=True,
             sqlite_where=text("system_key IS NOT NULL"),
             postgresql_where=text("system_key IS NOT NULL"),
         ),
+        # A book and its accounts belong to the same person, and an account's parent is in the same book.
+        ForeignKeyConstraint(["book_id", "user_id"], ["books.id", "books.user_id"], name="fk_accounts_book"),
+        ForeignKeyConstraint(
+            ["parent_id", "book_id"], ["accounts.id", "accounts.book_id"], name="fk_accounts_parent_book"
+        ),
+        UniqueConstraint("id", "book_id", name="uq_accounts_id_book"),  # what those keys point at
         # A card's bill days (see services/cards.py): 1 to 31, both or neither.
         CheckConstraint("statement_day IS NULL OR statement_day BETWEEN 1 AND 31", name="ck_accounts_statement_day"),
         CheckConstraint("due_day IS NULL OR due_day BETWEEN 1 AND 31", name="ck_accounts_due_day"),
@@ -47,6 +53,7 @@ class Account(TimestampMixin, table=True):
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     user_id: UUID = Field(index=True, foreign_key="auth.users.id")
+    book_id: UUID = Field(index=True)
     name: str = Field(max_length=40)
     details: str | None = Field(default=None, max_length=200)
     parent_id: UUID | None = Field(default=None, foreign_key="accounts.id", nullable=True)

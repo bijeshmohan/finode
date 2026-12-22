@@ -6,7 +6,9 @@ Production uses **Supabase Postgres**; tests use an in-memory SQLite database pe
 
 ```mermaid
 erDiagram
-    PROFILES ||--o{ ACCOUNTS : owns
+    PROFILES ||--o| BOOKS : "keeps (one for now)"
+    BOOKS ||--o{ ACCOUNTS : holds
+    BOOKS ||--o{ TRANSACTIONS : holds
     ACCOUNTS ||--o{ ACCOUNTS : "parent_id"
     ACCOUNTS ||--o{ POSTINGS : receives
     TRANSACTIONS ||--|{ POSTINGS : has
@@ -20,6 +22,7 @@ erDiagram
 | Table | Holds |
 |---|---|
 | `profiles` | one row per person: names and currency. Per-person settings are typed columns here, not a key-value store. |
+| `books` | the book a person's ledger is kept in, one each for now; accounts, transactions and postings carry its `book_id` |
 | `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, pinned, a card's bill days, note) |
 | `transactions`, `postings` | the ledger (see [The ledger](ledger.md)) |
 | `envelope_moves` | fills and moves between envelopes (see [The budget](budget.md)) |

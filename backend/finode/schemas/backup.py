@@ -31,6 +31,12 @@ class BackupProfile(BaseModel):
     account_type_order: list[str] | None = None
 
 
+class BackupBook(BaseModel):
+    """The book the accounts and entries are kept in (everyone has one)."""
+
+    name: str = Field(min_length=1, max_length=40)
+
+
 class BackupAccount(BaseModel):
     id: UUID
     parent_id: UUID | None = None
@@ -282,6 +288,8 @@ class BackupFile(BaseModel):
     # Version 1 only: own assets and prices, which finode no longer keeps (a file that has any is refused).
     commodities: list[dict] = Field(default=[], exclude=True)
     prices: list[dict] = Field(default=[], exclude=True)
+    # Files from before 2026-12-22 name no book: a restore keeps the person's own.
+    book: BackupBook | None = None
     accounts: list[BackupAccount]
     categories: list[BackupCategory] = []
     contacts: list[BackupContact] = []

@@ -171,25 +171,28 @@ class AccountService:
         return self._ensure_roots()
 
     def _ensure_roots(self) -> builtins.list[Account]:
-        """Return all accounts, lazily provisioning the user's system roots.
+        """Return all accounts, lazily provisioning the user's book and its system roots.
 
-        Only the first request of a new user writes. A unique partial index on
-        root names makes concurrent provisioning safe: the loser rolls back and
+        Only the first request of a new user writes. A unique index on the book's
+        owner and a partial one on root names make concurrent provisioning safe: the loser rolls back and
         re-reads the roots created by the winner.
         """
         all_accounts = self.ar.list()
         roots = {a.name: a for a in all_accounts if a.parent_id is None}
         missing = [name for name in ROOT_ACCOUNT_NAMES if name not in roots]
         if missing:
-            for name in missing:
-                roots[name] = Account(
-                    name=name,
-                    details=f"System root account for {name}",
-                    parent_id=None,
-                    user_id=self.ar.uid,
-                )
-                self.ar.db.add(roots[name])
             try:
+                book_id = self.ar.book_id()  # a new person's book is made here
+                for name in missing:
+                    self.ar.db.add(
+                        Account(
+                            name=name,
+                            details=f"System root account for {name}",
+                            parent_id=None,
+                            user_id=self.ar.uid,
+                            book_id=book_id,
+                        )
+                    )
                 self.ar.db.commit()
             except IntegrityError:
                 self.ar.db.rollback()
@@ -202,6 +205,7 @@ class AccountService:
         if not wanted:
             return all_accounts
         details = {"assets.contacts": "What people owe you", "liabilities.contacts": "What you owe people"}
+        book_id = roots["Assets"].book_id
         for key in wanted:
             self.ar.db.add(
                 Account(
@@ -210,6 +214,7 @@ class AccountService:
                     parent_id=roots[TYPE_ROOTS.get(key) or CONTACT_ROOTS[key]].id,
                     system_key=key,
                     user_id=self.ar.uid,
+                    book_id=book_id,
                 )
             )
         try:
