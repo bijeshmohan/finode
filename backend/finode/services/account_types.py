@@ -17,6 +17,7 @@ accounts with the contact (2026-12-08, the owner's choice: a large loan to or fr
 from typing import Protocol
 
 from ..category_icons import CARD, CASH
+from ..models.account import BUDGET_KEYS
 
 TYPE_KEYS: tuple[str, ...] = ("assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan")
 TYPE_NAMES: dict[str, str] = {
@@ -35,9 +36,8 @@ OUTSIDE_CONTACT_KEYS: tuple[str, ...] = ("assets.contacts.outside", "liabilities
 PERSON_KEYS: frozenset[str] = frozenset({*CONTACT_KEYS, *OUTSIDE_CONTACT_KEYS})
 # What a person's two accounts under their name are called.
 INSIDE_NAME, OUTSIDE_NAME = "Inside", "Outside"
-# The types whose money is budgeted; the others are recorded and count towards what a person owns, never the budget.
-# A person's accounts are budgeted too: what a friend paid for you is spending on the day, settling up a transfer.
-BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards", *CONTACT_KEYS})
+# (The types whose money is budgeted, `BUDGET_KEYS`, are the model's: the budget ledger is written from them too. A
+# person's accounts are budgeted: what a friend paid for you is spending on the day, settling up a transfer.)
 # The money a person holds or owes on their own accounts (cash on hand), people's accounts left out.
 MONEY_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards"})
 # Each type's icon (drawn from the app's category-icons.json; tests/guards/test_category_icon_set.py checks it is there).

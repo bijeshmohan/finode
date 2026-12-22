@@ -1,5 +1,7 @@
 # Categories as accounts, envelopes apart (agreed 2026-12-19, being built)
 
+> **Since 2026-12-22 (migration `f3b5d7c9e1a4`):** `envelope_moves` and `envelope_spends` below are now `moves` and `legs`, the budget's own ledger in the person's book ([reference/budget.md](reference/budget.md)). The rules on this page hold.
+
 **Status: agreed with the owner; step 2 (envelopes apart, server and the web's envelope pages) built 2026-12-19;
 step 3 (categories as accounts on the server) built 2026-12-20.**
 This page is the target. Until a step below is marked done, the

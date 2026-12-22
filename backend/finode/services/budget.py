@@ -1,6 +1,6 @@
 """A month seen through the envelopes (docs/developer/envelopes.md): what was put into each envelope that month, what was
-spent from it and what is in it at the month's end, read from the stored fills, moves and envelope spends for Home.
-What is in no envelope (Unallocated) is worked out by services/envelope.py. Nothing here changes anything."""
+spent from it and what is in it at the month's end, read from the budget ledger's moves for Home. Balances now, and
+Unallocated, are services/envelope.py. Nothing here changes anything."""
 
 import calendar
 from datetime import date, timedelta
@@ -10,11 +10,8 @@ from uuid import UUID
 from ..clock import FIRST_DAY, LAST_DAY, local_today
 from ..models.account import Account
 from ..models.transaction import PostingSide
-from ..repositories import TransactionRepository
 from ..repositories.envelope import EnvelopeRepository
 from ..schemas.budget import BudgetLine, BudgetRead
-from .account import AccountService
-from .account_types import in_budget as budgeted
 from .account_types import outside_type
 
 ZERO = Decimal("0.00")
@@ -83,7 +80,7 @@ UNFILED = UUID(int=0)
 
 
 class BudgetService:
-    """A month of the envelopes, worked out from the stored fills, moves and envelope spends.
+    """A month of the envelopes, worked out from the budget ledger's moves.
 
     - *assigned* to an envelope in a month is what was put into it that month: fills and moves in, less moves out and
       what was taken back.
@@ -97,9 +94,7 @@ class BudgetService:
     Categories play no part (the owner's rule, 2026-12-19). The figures count entries up to the month's last day.
     """
 
-    def __init__(self, accounts: AccountService, tr: TransactionRepository, er: EnvelopeRepository):
-        self.accounts = accounts
-        self.tr = tr
+    def __init__(self, er: EnvelopeRepository):
         self.er = er
 
     def view(self, month: date | None = None) -> BudgetRead:
@@ -114,7 +109,7 @@ class BudgetService:
 
     def started(self) -> bool:
         """Whether money was ever put in an envelope."""
-        return bool(self.er.list())
+        return bool(self.er.fills())
 
     def _compute(self, month: date | None) -> tuple[BudgetRead, dict[UUID, dict[date, Decimal]]]:
         month = month_start(month)
@@ -129,38 +124,25 @@ class BudgetService:
         put: dict[UUID, dict[date, Decimal]] = {}
         spent: dict[UUID, dict[date, Decimal]] = {}
         daily: dict[UUID, dict[date, Decimal]] = {}
-        for move in self.er.list():
-            if move.date > through:
-                continue
+        for move in self.er.fills(through):
             key = first_of_month(move.date)
-            if move.to_envelope_id in envelopes:
-                months = put.setdefault(move.to_envelope_id, {})
+            if move.to_id in envelopes:
+                months = put.setdefault(move.to_id, {})
                 months[key] = months.get(key, ZERO) + move.amount
-            if move.from_envelope_id in envelopes:
-                months = put.setdefault(move.from_envelope_id, {})
+            if move.from_id in envelopes:
+                months = put.setdefault(move.from_id, {})
                 months[key] = months.get(key, ZERO) - move.amount
-        split: dict[UUID, Decimal] = {}
-        for transaction_id, envelope_id, amount, when in self.er.spend_rows(through):
-            split[transaction_id] = split.get(transaction_id, ZERO) + amount
-            if envelope_id not in envelopes:
-                continue
+        for _, envelope_id, amount, when in self.er.spend_rows(through):
             months = spent.setdefault(envelope_id, {})
             months[first_of_month(when)] = months.get(first_of_month(when), ZERO) + amount
             if when >= previous:
                 days = daily.setdefault(envelope_id, {})
                 days[when] = days.get(when, ZERO) + amount
 
-        # What left the budget in no envelope: each entry's outflow less its split.
-        in_budget = {a.id for a in self.accounts.ar.list() if budgeted(a)}
-        flows: dict[UUID, tuple[Decimal, date]] = {}
-        for p in self.tr.posting_rows(through):
-            if p.account_id in in_budget and p.date >= previous:
-                flow, _ = flows.get(p.transaction_id, (ZERO, p.date))
-                flows[p.transaction_id] = (flow + (p.amount if p.side == PostingSide.DEBIT else -p.amount), p.date)
+        # What left the budget in no envelope: what came out of Unallocated for it.
         unfiled = ZERO
-        for transaction_id, (flow, when) in flows.items():
-            left = -flow - split.get(transaction_id, ZERO)
-            if flow < 0 and left > 0:
+        for left, when in self.er.unfiled(through).values():
+            if when >= previous:
                 days = daily.setdefault(UNFILED, {})
                 days[when] = days.get(when, ZERO) + left
                 if when >= month:

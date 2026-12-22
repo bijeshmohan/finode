@@ -1,7 +1,7 @@
 """Persistence for transactions and postings, always filtered by the user's id."""
 
 import builtins
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -12,19 +12,19 @@ from sqlalchemy import and_, not_, or_, update
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, func, select
 
+from ..clock import LAST_DAY
 from ..models.account import Account
 from ..models.contact import ContactRequest, PartyTransaction
-from ..models.envelope import EnvelopeSpend
 from ..models.recurring import RecurringTransaction
 from ..models.tag import Tag, TransactionTag
 from ..models.transaction import Posting, PostingSide, Transaction
 from ..models.utils import without_nul
 from ..schemas.transaction import PostingCreate, RelatedRef, TransactionCreate, TransactionUpdate
 from ..tags import clean_tag
-from .book import BookRepository
 from .cache import remember, remembered
 from .category import CategoryRepository
 from .contact_link import LinkRepository
+from .envelope import EntryMove, EnvelopeRepository, Parts
 
 # What the application writes itself (an opening balance, an adjustment): not a merchant to filter by.
 SYSTEM_PAYEES = ("Opening balance", "Balance adjustment")
@@ -39,31 +39,55 @@ class NewEntry:
     created_via: str | None = None
     updated_via: str | None = None
     recurring: tuple[UUID, date] | None = None
+    # How its money that crossed the budget's edge is split across envelopes, checked (services/envelope_split.py).
+    parts: Parts = ()
+
+
+def _signed(side: PostingSide, amount: Decimal) -> Decimal:
+    return amount if side == PostingSide.DEBIT else -amount
 
 
 class TransactionRepository:
     def __init__(self, db: Session, uid: UUID):
         self.db = db
         self.uid = uid
+        self.er = EnvelopeRepository(db, uid)
 
     def create(
         self,
         data: TransactionCreate,
         origin: str | None = None,
         recurring: tuple[UUID, date] | None = None,
+        parts: Parts = (),
     ) -> Transaction:
-        return self.write([NewEntry(data, origin, origin, recurring)])[0]
+        return self.write([NewEntry(data, origin, origin, recurring, parts)])[0]
 
-    def create_many(self, items: Sequence[TransactionCreate], origin: str | None = None) -> builtins.list[Transaction]:
-        """Several entries written together."""
-        return self.write([NewEntry(data, origin, origin) for data in items])
+    def create_many(
+        self,
+        items: Sequence[TransactionCreate],
+        origin: str | None = None,
+        parts: Sequence[Parts] | None = None,
+    ) -> builtins.list[Transaction]:
+        """Several entries written together, each with its envelope split when `parts` has one for each."""
+        splits: Sequence[Parts] = parts if parts is not None else [()] * len(items)
+        return self.write(
+            [NewEntry(data, origin, origin, parts=split) for data, split in zip(items, splits, strict=True)]
+        )
 
     def write(self, entries: Sequence[NewEntry]) -> builtins.list[Transaction]:
         """The entries go in one insert, their lines in another and their tags in a third, however many there are: a
-        batch, an import and a restore cost the same few round trips for ten entries as for ten thousand."""
+        batch, an import and a restore cost the same few round trips for ten entries as for ten thousand. What they
+        moved across the budget's edge goes in the budget ledger with them (its moves and legs, one insert each)."""
         # Before anything is written: the account list the checks read is still remembered, so this asks nothing more.
         targets = self._line_accounts([entry.data.postings for entry in entries])
-        book_id = BookRepository(self.db, self.uid).current_id()
+        ledger = self.er.ledger()
+        book_id = ledger.book_id
+        flows = self._flows(
+            [
+                [(account_id, p.side, p.amount) for p, account_id in zip(entry.data.postings, lines, strict=True)]
+                for entry, lines in zip(entries, targets, strict=True)
+            ]
+        )
         made: builtins.list[Transaction] = []
         for entry in entries:
             fields = entry.data.model_dump(exclude={"postings", "tags", "envelopes"})
@@ -92,8 +116,54 @@ class TransactionRepository:
                     )
                 )
         self.db.flush()
+        self.er.post_entries(
+            (
+                EntryMove(transaction.id, transaction.date, flow, entry.parts)
+                for entry, transaction, flow in zip(entries, made, flows, strict=True)
+            ),
+            ledger,
+        )
         self._tag_new({transaction.id: entry.data.tags for entry, transaction in zip(entries, made, strict=True)})
         return made
+
+    # ---- the budget ledger -----------------------------------------------------------------------
+
+    def _flows(self, entries: Sequence[Sequence[tuple[UUID, PostingSide, Decimal]]]) -> builtins.list[Decimal]:
+        """What each entry's lines (account, side, amount) moved across the budget's edge: below zero money left the
+        budget, above zero it came in (services/envelope_split.py says it in words)."""
+        budget = self.er.budget_accounts()
+        return [sum((_signed(s, a) for account, s, a in lines if account in budget), Decimal(0)) for lines in entries]
+
+    def repost(self, transaction_id: UUID, parts: Parts | None = None) -> None:
+        """Make an entry's move in the budget ledger what its lines and its day say now, with this envelope split (the
+        one it has when none is given). Nothing is committed."""
+        transaction = self.read(transaction_id)
+        if transaction is None:
+            return
+        if parts is None:
+            parts = self.er.spends_of([transaction_id]).get(transaction_id, [])
+        flow = self._flows([[(p.account_id, p.side, p.amount) for p in self.postings(transaction_id)]])[0]
+        self.er.repost_entries([EntryMove(transaction_id, transaction.date, flow, parts)])
+
+    def entry_moves(self, splits: Mapping[UUID, Parts] | None = None) -> builtins.list[EntryMove]:
+        """What the budget ledger should say of every entry, with the splits it has (or the ones given instead)."""
+        if splits is None:
+            kept: dict[UUID, builtins.list[tuple[UUID, Decimal]]] = {}
+            for transaction_id, envelope_id, amount, _ in self.er.spend_rows():
+                kept.setdefault(transaction_id, []).append((envelope_id, amount))
+            splits = kept
+        days: dict[UUID, date] = {}
+        lines: dict[UUID, builtins.list[tuple[UUID, PostingSide, Decimal]]] = {}
+        for row in self.posting_rows(LAST_DAY):
+            days[row.transaction_id] = row.date
+            lines.setdefault(row.transaction_id, []).append((row.account_id, row.side, row.amount))
+        flows = self._flows(builtins.list(lines.values()))
+        return [EntryMove(t, days[t], flow, splits.get(t, ())) for t, flow in zip(lines, flows, strict=True)]
+
+    def repost_all(self, splits: Mapping[UUID, Parts] | None = None) -> None:
+        """Bring the whole budget ledger in step with the books, after lines or accounts were changed in bulk (an older
+        backup converted on restore). Nothing is committed."""
+        self.er.repost_entries(self.er.out_of_step(self.entry_moves(splits)))
 
     def _line_accounts(self, entries: Sequence[Sequence[PostingCreate]]) -> builtins.list[builtins.list[UUID]]:
         """The account each line of each entry posts to. A category is an account (2026-12-19): a line that names one
@@ -508,7 +578,8 @@ class TransactionRepository:
         return grouped
 
     def retarget_posting(self, posting_id: UUID, account_id: UUID) -> None:
-        """Point one line at another account (the cash-flow conversion). Nothing is committed."""
+        """Point one line at another account (the cash-flow conversion, which calls `repost_all` when it is done).
+        Nothing is committed."""
         self.db.exec(
             update(Posting).where(Posting.user_id == self.uid, Posting.id == posting_id).values(account_id=account_id)
         )
@@ -711,7 +782,8 @@ class TransactionRepository:
         origin: str | None,
     ) -> builtins.list[UUID]:
         """Move every posting from one account to another (a merge; a category merge too, since a category is an
-        account). Each entry it touches records who did it (`updated_via`). Returns the entries that moved. Nothing
+        account). Each entry it touches records who did it (`updated_via`). Returns the entries that moved. The two
+        are on the same side of the budget's edge (AccountService.merge), so no move in the budget changes. Nothing
         is committed."""
         transaction_ids = self.transactions_touching(source)
         if not transaction_ids:
@@ -811,7 +883,10 @@ class TransactionRepository:
         transaction_id: UUID,
         data: TransactionUpdate,
         origin: str | None = None,
+        parts: Parts | None = None,
     ) -> Transaction | None:
+        """Change an entry, and its move in the budget ledger with it. `parts` is its new envelope split; without one
+        it keeps the one it has."""
         transaction = self.read(transaction_id)
         if not transaction:
             return None
@@ -829,6 +904,8 @@ class TransactionRepository:
 
         self.db.add(transaction)
         self.db.flush()
+        if data.postings is not None or "date" in fields or parts is not None:
+            self.repost(transaction_id, parts)
         return transaction
 
     def replace_lines(self, transaction_id: UUID, postings: Iterable[PostingCreate], origin: str | None) -> None:
@@ -841,6 +918,7 @@ class TransactionRepository:
         transaction.updated_via = origin
         self.db.add(transaction)
         self.db.flush()
+        self.repost(transaction_id)
         self.db.expire_all()
 
     def _replace_postings(self, transaction: Transaction, postings: Iterable[PostingCreate]) -> None:
@@ -908,12 +986,7 @@ class TransactionRepository:
         ).all():
             self.db.delete(request)
         LinkRepository(self.db, self.uid).withdraw(transaction_id)  # a bill sent from it to a linked person
-        for spend in self.db.exec(  # its envelope split: the money goes back to the envelopes
-            select(EnvelopeSpend).where(
-                EnvelopeSpend.user_id == self.uid, EnvelopeSpend.transaction_id == transaction_id
-            )
-        ).all():
-            self.db.delete(spend)
+        self.er.unpost_entries([transaction_id])  # its move in the budget: the money goes back to the envelopes
         self.set_tags(transaction_id, [])
         self.db.delete(transaction)
         self.db.flush()

@@ -2,21 +2,59 @@
 
 A month read through the envelopes, categories, Coming up and the to-do bell. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## The budget ledger (2026-12-22)
+
+The budget is a ledger of its own, in the same book as the accounts (the owner's rule; migration `f3b5d7c9e1a4`,
+models in `models/envelope.py`):
+
+| Books | Budget | One row is |
+|---|---|---|
+| `accounts` | `envelopes` | an envelope |
+| `transactions` | `moves` | money moving between envelopes on a day (`date`, `note`, and `transaction_id` when an entry caused it) |
+| `postings` | `legs` | what the move did to one envelope: `amount` above zero reached it, below zero left it |
+
+A move's legs add up to zero, and an envelope's balance is the sum of its legs. There is no debit or credit side: every
+envelope is the same kind of thing. All three carry `book_id`, and the database refuses a leg whose move and envelope
+are in different books, a second leg for an envelope in a move and a second move for an entry.
+
+**finode's own envelopes** (`envelopes.system_key`, `SYSTEM_ENVELOPES`) are made with every book
+(`BookRepository._create`): **Unallocated** holds what is in no other envelope and is the one the person sees;
+**Inflow** and **Outflow** stand for everything outside the budget and are never shown. None is listed with the
+person's, and to every route and tool they do not exist (404), so nobody can rename, close, delete, fill or spend from
+them. An envelope of one's own cannot be called Unallocated.
+
+| What happens | Legs |
+|---|---|
+| Salary of 88,000 | Inflow −88,000, Unallocated +88,000 |
+| Fill Groceries | Unallocated −10,000, Groceries +10,000 |
+| Spend 1,000, 700 of it from Groceries | Groceries −700, Unallocated −300, Outflow +1,000 |
+| Refund of 200 to Groceries | Inflow −200, Groceries +200 |
+| A SIP of 5,000 from its envelope | SIP −5,000, Outflow +5,000 |
+| Pay the card from the bank | none: nothing crossed the budget's edge |
+
+**The two ledgers stay in step** because one place writes both: `TransactionRepository` writes, changes and deletes an
+entry's move with its lines (`write`, `update`, `replace_lines`, `delete`, over `EnvelopeRepository.post_entries`), so
+the apps, imports, recurring rules, people's bills and assistants cannot forget it. A restore that converts an older
+file changes lines and account types in bulk and then calls `repost_all`. `EnvelopeService.out_of_step` names any entry
+whose move says something else; `check_books` reports it (`budget_agrees`), and `tests/conftest.py` asks it after every
+test. While there is none, Unallocated and the envelopes together hold exactly what the budget's accounts do.
+
+A backup (still version 10) carries the person's fills and moves (`envelope_moves`, an empty side for Unallocated) and
+each entry's split; the rest follows from those on restore. The API and the assistants kept their shape.
+
 ## A month read through the envelopes (2026-12-19)
 
-Classic envelopes ([envelopes.md](../envelopes.md), the owner's choice 2026-12-17) are the budget: an envelope is its
-own record outside the ledger (`envelopes`, apart from categories since 2026-12-19, [categories-and-envelopes.md](../categories-and-envelopes.md)),
-filled and moved between on dated days (`envelope_moves`, `services/envelope.py`), with Unallocated the money in the
-budget's accounts that is in no envelope. Balances carry on for ever: nothing resets on the 1st, and a short envelope
-stays short until money is moved in.
+Classic envelopes ([envelopes.md](../envelopes.md), the owner's choice 2026-12-17) are the budget, apart from categories
+since 2026-12-19 ([categories-and-envelopes.md](../categories-and-envelopes.md)). Balances carry on for ever: nothing
+resets on the 1st, and a short envelope stays short until money is moved in (`services/envelope.py`).
 
-**An entry's split** (`envelope_spends`, `services/envelope_split.py`): an entry's budget flow is what its budget
+**An entry's split** (its move's legs on the person's envelopes, `services/envelope_split.py`): an entry's budget flow is what its budget
 accounts (every Cash and Credit account and every person's Inside account, `account_types.in_budget`) gained or lost
 together. Money that left the budget is split across envelopes by amount, when it is recorded or later, together at
 most what left; money that came in (a refund) may name the envelopes it gives back to. A split is never derived from
 the categories: a category says what the money was for, an envelope where it came from. Editing an entry keeps its
 split while it fits, drops it when the entry no longer crosses the budget's edge or crosses it the other way, and
-refuses an edit that leaves the split too big. What left the budget and is in no envelope lowers Unallocated and waits
+refuses an edit that leaves the split too big. What left the budget and is in no envelope comes out of Unallocated and waits
 on `/views/to-file` (counted from the first fill).
 
 `services/budget.py` (`BudgetService`) reads one month of them, for Home (Left in envelopes, the bar, the pace and

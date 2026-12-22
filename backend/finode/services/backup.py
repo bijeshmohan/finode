@@ -28,7 +28,7 @@ from ..models.contact import (
     ExpenseShare,
     SharedExpense,
 )
-from ..models.envelope import Envelope, EnvelopeMove, EnvelopeSpend
+from ..models.envelope import Envelope
 from ..models.recurring import RecurringTransaction
 from ..models.transaction import PostingSide
 from ..repositories import (
@@ -39,7 +39,7 @@ from ..repositories import (
     TransactionRepository,
 )
 from ..repositories.contact import ContactRepository
-from ..repositories.envelope import EnvelopeRepository
+from ..repositories.envelope import EnvelopeRepository, NewFill
 from ..repositories.obligation import ObligationRepository
 from ..repositories.recurring import RecurringRepository
 from ..repositories.shared_expense import SharedExpenseRepository
@@ -147,10 +147,10 @@ class BackupService:
         recurring_rows = self.rr.postings()
         tags = self.tr.all_tag_map()
         split: dict[UUID, list[BackupEnvelopePart]] = {}
-        for spend in self.er.all_spends():
-            split.setdefault(spend.transaction_id, []).append(
-                BackupEnvelopePart(envelope=spend.envelope_id, amount=spend.amount)
-            )
+        # The budget's moves are written as the person made them: the fills and moves, and each entry's split. Unallocated,
+        # Inflow and Outflow are finode's own, and what they say follows from those when the file is restored.
+        for transaction_id, envelope_id, amount, _ in self.er.spend_rows():
+            split.setdefault(transaction_id, []).append(BackupEnvelopePart(envelope=envelope_id, amount=amount))
         file = BackupFile(
             format=FORMAT,
             version=VERSION,
@@ -263,12 +263,12 @@ class BackupService:
             envelope_moves=[
                 BackupEnvelopeMove(
                     date=m.date,
-                    from_envelope_id=m.from_envelope_id,
-                    to_envelope_id=m.to_envelope_id,
+                    from_envelope_id=m.from_id,
+                    to_envelope_id=m.to_id,
                     amount=m.amount,
                     note=m.note,
                 )
-                for m in self.er.list()
+                for m in self.er.fills()
             ],
         )
         return file.model_dump(mode="json")
@@ -366,7 +366,7 @@ class BackupService:
             and not any(c.system_key is None for c in self.cr.list())
             and not self.tr.account_ids_with_postings()
             and not self.rr.list()
-            and not self.er.list()
+            and not self.er.fills()
             and not self.er.envelopes()
         )
 
@@ -788,17 +788,17 @@ class BackupService:
     def _split_from_categories(self, envelope_of: dict[UUID, UUID]) -> None:
         """Each restored entry's envelope split as the envelopes counted its category lines before 2026-12-19
         (services/envelope_split.spends_from_categories)."""
-        moves = self.er.list()
-        started = min((m.date for m in moves), default=None)
+        started = min((f.date for f in self.er.fills()), default=None)
         rows = self.tr.posting_rows(LAST_DAY)
         places = self.accounts.currency().decimals
-        found = spends_from_categories(list(rows), self.ar.list(), envelope_of, started, places)
-        self.er.add_spends(
-            [
-                EnvelopeSpend(user_id=self.er.uid, transaction_id=t, envelope_id=e, amount=amount)
-                for (t, e), amount in found.items()
-            ]
-        )
+        splits: dict[UUID, list[tuple[UUID, Decimal]]] = {}
+        for transaction_id, envelope_id, amount, _ in self.er.spend_rows():  # one the file already gave stays
+            splits.setdefault(transaction_id, []).append((envelope_id, amount))
+        for (transaction_id, envelope_id), amount in spends_from_categories(
+            list(rows), self.ar.list(), envelope_of, started, places
+        ).items():
+            splits.setdefault(transaction_id, []).append((envelope_id, amount))
+        self.tr.repost_all(splits)
 
     @staticmethod
     def _spending_plan(file: BackupFile) -> list:
@@ -1031,6 +1031,21 @@ class BackupService:
                 )
                 rules[r.id] = rule.id
 
+            # The envelopes first: the entries name the ones they were spent from.
+            envs: dict[UUID, UUID] = {}
+            for e in file.envelopes:
+                envs[e.id] = self.er.add_envelope(
+                    Envelope(
+                        user_id=self.er.uid,
+                        book_id=self.er.book_id(),
+                        name=e.name,
+                        details=e.details,
+                        icon=e.icon if e.icon in CHOOSABLE_ICONS else DEFAULT_ICON,
+                        tint=e.tint if e.tint in TINTS else None,
+                        closed_on=e.closed_on,
+                    )
+                ).id
+
             # Every entry in one go (and its lines and tags in theirs): a backup of years is a few round trips.
             entries = self.tr.write(
                 [
@@ -1063,6 +1078,7 @@ class BackupService:
                         recurring=(rules[t.recurring_id], t.recurring_date)
                         if t.recurring_id and t.recurring_date
                         else None,
+                        parts=[(envs[part.envelope], part.amount) for part in t.envelopes],
                     )
                     for t in file.transactions
                 ]
@@ -1076,58 +1092,32 @@ class BackupService:
             # An older file's monthly plan becomes fills on the 1st of each month, as migration a8c0e2f4b6d9 turned the
             # books' own plan into fills (a negative row is a take-back; a later row for the same month and category
             # wins, as when they were assigned one after the other).
-            envs: dict[UUID, UUID] = {}
-            for e in file.envelopes:
-                envs[e.id] = self.er.add_envelope(
-                    Envelope(
-                        user_id=self.er.uid,
-                        name=e.name,
-                        details=e.details,
-                        icon=e.icon if e.icon in CHOOSABLE_ICONS else DEFAULT_ICON,
-                        tint=e.tint if e.tint in TINTS else None,
-                        closed_on=e.closed_on,
-                    )
-                ).id
             plan = {
                 (row.month, envs[row.category_id]): row.amount
                 for row in self._spending_plan(file)
                 if row.category_id in envs
             }
-            self.er.add_many(
+            self.er.add_fills(
                 [
-                    EnvelopeMove(
-                        user_id=self.er.uid,
-                        date=month,
-                        from_envelope_id=None if amount > 0 else envelope_id,
-                        to_envelope_id=envelope_id if amount > 0 else None,
-                        amount=abs(amount),
-                        note=PLAN_NOTE,
+                    NewFill(
+                        month,
+                        None if amount > 0 else envelope_id,
+                        envelope_id if amount > 0 else None,
+                        abs(amount),
+                        PLAN_NOTE,
                     )
                     for (month, envelope_id), amount in plan.items()
                     if amount != 0
                 ]
                 + [
-                    EnvelopeMove(
-                        user_id=self.er.uid,
-                        date=move.date,
-                        from_envelope_id=envs[move.from_envelope_id] if move.from_envelope_id else None,
-                        to_envelope_id=envs[move.to_envelope_id] if move.to_envelope_id else None,
-                        amount=move.amount,
-                        note=move.note,
+                    NewFill(
+                        move.date,
+                        envs[move.from_envelope_id] if move.from_envelope_id else None,
+                        envs[move.to_envelope_id] if move.to_envelope_id else None,
+                        move.amount,
+                        move.note,
                     )
                     for move in file.envelope_moves
-                ]
-            )
-            self.er.add_spends(
-                [
-                    EnvelopeSpend(
-                        user_id=self.er.uid,
-                        transaction_id=by_old_id[t.id].id,
-                        envelope_id=envs[part.envelope],
-                        amount=part.amount,
-                    )
-                    for t in file.transactions
-                    for part in t.envelopes
                 ]
             )
             self._apply_party(file, contact_ids, made, ids, cats)

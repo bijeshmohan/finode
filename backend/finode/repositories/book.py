@@ -1,10 +1,11 @@
-"""Persistence for the person's book (one each for now), always filtered by the user's id."""
+"""Persistence for the person's book (one each for now) and the envelopes finode makes with it, always filtered by the user's id."""
 
 from uuid import UUID
 
 from sqlmodel import Session, select
 
 from ..models.book import Book
+from ..models.envelope import SYSTEM_ENVELOPES, Envelope
 from .cache import remembered
 
 
@@ -30,5 +31,10 @@ class BookRepository:
     def _create(self) -> Book:
         book = Book(user_id=self.uid)
         self.db.add(book)
+        self.db.flush()
+        for key, name, icon, details in SYSTEM_ENVELOPES:  # the budget's own three, from the start
+            self.db.add(
+                Envelope(user_id=self.uid, book_id=book.id, name=name, icon=icon, details=details, system_key=key)
+            )
         self.db.flush()
         return book

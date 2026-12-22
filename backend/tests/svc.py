@@ -30,7 +30,7 @@ def services(session, user=TEST_USER_ID, origin="api"):
         transactions=TransactionService(tr, ar, pr, origin=origin),
         reports=ReportService(accounts, tr),
         categories=CategoryService(accounts),
-        budget=BudgetService(accounts, tr, EnvelopeRepository(session, user)),
+        budget=BudgetService(EnvelopeRepository(session, user)),
         envelopes=EnvelopeService(accounts, tr, EnvelopeRepository(session, user)),
         recurring=RecurringService(
             RecurringRepository(session, user), accounts, TransactionService(tr, ar, pr, origin="recurring")

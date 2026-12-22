@@ -1630,7 +1630,8 @@ def get_status() -> dict[str, Any]:
 
 @_tool_errors
 def check_books(as_of: str | None = None) -> dict[str, Any]:
-    """Check that the books are sound: debits equal credits in every transaction and overall.
+    """Check that the books are sound: debits equal credits in every transaction and overall, and the envelopes agree
+    with the accounts (budget_agrees: Unallocated and the envelopes hold what the budget's accounts do).
     Returns the trial balance (debits and credits per account) and any problems found.
     as_of: a day (YYYY-MM-DD), today by default."""
     try:
@@ -1639,10 +1640,13 @@ def check_books(as_of: str | None = None) -> dict[str, Any]:
         raise ToolError(f"'{as_of}' is not a date: use YYYY-MM-DD!") from None
     with services() as s:
         trial = s.reports.trial_balance(day)
+        apart = s.envelopes.out_of_step()
         return {
             "as_of": trial.as_of.isoformat(),
             "balanced": trial.balanced,
-            "problems": trial.problems,
+            "budget_agrees": not apart,
+            "problems": trial.problems
+            + [f"the envelopes do not follow transaction {transaction_id}" for transaction_id in apart],
             "currency": trial.currency,
             "total_debit": text(trial.debit),
             "total_credit": text(trial.credit),

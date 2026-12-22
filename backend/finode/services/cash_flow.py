@@ -360,6 +360,7 @@ class CashFlowConversion:
         for account_id in work.accounts_to_delete:
             self.ar.delete(account_id)
         result.accounts_deleted = len(work.accounts_to_delete)
+        self.tr.repost_all()  # accounts got their types and lines moved: what crossed the budget's edge is known now
         if commit:
             self.ar.db.commit()
         else:
