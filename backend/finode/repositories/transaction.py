@@ -14,7 +14,7 @@ from sqlmodel import Session, col, func, select
 
 from ..clock import LAST_DAY
 from ..models.account import Account
-from ..models.contact import ContactRequest, PartyTransaction
+from ..models.contact import Dealing, Request
 from ..models.tag import Tag, TransactionTag
 from ..models.transaction import Posting, PostingSide, Transaction
 from ..models.utils import without_nul
@@ -188,10 +188,10 @@ class TransactionRepository:
         ordinary entry that only names the person, so it is not."""
         return (
             self.db.exec(
-                select(PartyTransaction.id).where(
-                    PartyTransaction.user_id == self.uid,
-                    PartyTransaction.transaction_id == transaction_id,
-                    PartyTransaction.purpose != "gift",
+                select(Dealing.id).where(
+                    Dealing.user_id == self.uid,
+                    Dealing.transaction_id == transaction_id,
+                    Dealing.purpose != "gift",
                 )
             ).first()
             is not None
@@ -682,10 +682,10 @@ class TransactionRepository:
             return set()
         return set(
             self.db.exec(
-                select(PartyTransaction.transaction_id).where(
-                    PartyTransaction.user_id == self.uid,
-                    col(PartyTransaction.transaction_id).in_(transaction_ids),
-                    PartyTransaction.purpose != "gift",
+                select(Dealing.transaction_id).where(
+                    Dealing.user_id == self.uid,
+                    col(Dealing.transaction_id).in_(transaction_ids),
+                    Dealing.purpose != "gift",
                 )
             ).all()
         )
@@ -956,15 +956,11 @@ class TransactionRepository:
         for posting in self.postings(transaction_id):
             self.db.delete(posting)
         for link in self.db.exec(  # the person a gift named
-            select(PartyTransaction).where(
-                PartyTransaction.user_id == self.uid, PartyTransaction.transaction_id == transaction_id
-            )
+            select(Dealing).where(Dealing.user_id == self.uid, Dealing.transaction_id == transaction_id)
         ).all():
             self.db.delete(link)
         for request in self.db.exec(  # the key a phone saved it with (a later retry records it anew)
-            select(ContactRequest).where(
-                ContactRequest.user_id == self.uid, ContactRequest.transaction_id == transaction_id
-            )
+            select(Request).where(Request.user_id == self.uid, Request.transaction_id == transaction_id)
         ).all():
             self.db.delete(request)
         self.er.unpost_entries([transaction_id])  # its move in the budget: the money goes back to the envelopes

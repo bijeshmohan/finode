@@ -356,9 +356,9 @@ def test_a_type_that_does_not_fit_the_root_is_refused(books):
 def test_a_shared_bill_paid_from_a_retired_account_points_at_where_the_money_now_comes_from(books, session):
     from sqlmodel import select
 
-    from finode.models.contact import ExpenseContribution, SharedExpense
+    from finode.models.contact import Payment, Split
 
-    bill = SharedExpense(
+    bill = Split(
         user_id=TEST_USER_ID,
         description="Dinner",
         date=date(2026, 10, 14),
@@ -369,9 +369,9 @@ def test_a_shared_bill_paid_from_a_retired_account_points_at_where_the_money_now
     session.add(bill)
     session.flush()
     session.add(
-        ExpenseContribution(
+        Payment(
             user_id=TEST_USER_ID,
-            shared_expense_id=bill.id,
+            split_id=bill.id,
             is_self=True,
             account_id=books.ids.loan,
             amount=Decimal("1000"),
@@ -381,7 +381,7 @@ def test_a_shared_bill_paid_from_a_retired_account_points_at_where_the_money_now
     books.put_old_sbi_in_budget()
     _convert(books)
     session.expire_all()
-    paid_from = {c.account_id for c in session.exec(select(ExpenseContribution)).all()}
+    paid_from = {c.account_id for c in session.exec(select(Payment)).all()}
     accounts = {a.id: a for a in books.s.accounts.ar.list()}
     assert books.ids.loan not in paid_from and paid_from <= set(accounts), "no row names a deleted account"
     assert {accounts[a].name for a in paid_from} == {"Income"}, "the money came out of the loan: Borrowed, an income"

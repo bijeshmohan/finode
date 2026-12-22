@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from ..models.contact import ExpenseContribution, ExpenseShare, SharedExpense
+from ..models.contact import Payment, Share, Split
 from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
@@ -235,13 +235,13 @@ class ExpenseSharingService:
 
     # ---- storing the plan ---------------------------------------------------------------------------
 
-    def _store(self, expense: SharedExpense, plan: _Plan) -> None:
+    def _store(self, expense: Split, plan: _Plan) -> None:
         self.er.clear_children(expense.id)
         for person in plan.people:
             self.db.add(
-                ExpenseShare(
+                Share(
                     user_id=self.er.uid,
-                    shared_expense_id=expense.id,
+                    split_id=expense.id,
                     contact_id=person.contact_id,
                     is_self=person.contact_id is None,
                     share_amount=person.share,
@@ -250,18 +250,18 @@ class ExpenseSharingService:
             )
             if person.contact_id is not None and person.paid > 0:
                 self.db.add(
-                    ExpenseContribution(
+                    Payment(
                         user_id=self.er.uid,
-                        shared_expense_id=expense.id,
+                        split_id=expense.id,
                         contact_id=person.contact_id,
                         amount=person.paid,
                     )
                 )
         for account_id, amount in plan.payments:
             self.db.add(
-                ExpenseContribution(
+                Payment(
                     user_id=self.er.uid,
-                    shared_expense_id=expense.id,
+                    split_id=expense.id,
                     is_self=True,
                     account_id=account_id,
                     amount=amount,
@@ -269,7 +269,7 @@ class ExpenseSharingService:
             )
         self.db.flush()
 
-    def _get(self, expense_id: UUID, lock: bool = False) -> SharedExpense:
+    def _get(self, expense_id: UUID, lock: bool = False) -> Split:
         expense = self.er.read(expense_id, lock=lock)
         if expense is None:
             raise SharedExpenseNotFoundError
@@ -277,9 +277,9 @@ class ExpenseSharingService:
 
     def _read(
         self,
-        expense: SharedExpense,
-        shares: builtins.list[ExpenseShare] | None = None,
-        paid: builtins.list[ExpenseContribution] | None = None,
+        expense: Split,
+        shares: builtins.list[Share] | None = None,
+        paid: builtins.list[Payment] | None = None,
     ) -> SharedExpenseRead:
         preview = self._describe(self._plan_of(expense, shares, paid))
         return SharedExpenseRead(
@@ -291,9 +291,9 @@ class ExpenseSharingService:
 
     def _plan_of(
         self,
-        expense: SharedExpense,
-        shares: builtins.list[ExpenseShare] | None = None,
-        paid: builtins.list[ExpenseContribution] | None = None,
+        expense: Split,
+        shares: builtins.list[Share] | None = None,
+        paid: builtins.list[Payment] | None = None,
     ) -> _Plan:
         """The stored plan, with the shares as they were worked out then (not worked out again). `shares` and `paid` are
         the expense's rows when the caller already read them (a list reads them for every expense at once)."""
@@ -345,7 +345,7 @@ class ExpenseSharingService:
         plan = self._plan(data)
         try:
             expense = self.er.add(
-                SharedExpense(
+                Split(
                     user_id=self.er.uid,
                     description=plan.description,
                     date=plan.date,  # pyrefly: ignore[bad-argument-type]
@@ -373,7 +373,7 @@ class ExpenseSharingService:
 
     def _confirm(
         self,
-        expense: SharedExpense,
+        expense: Split,
         key: str | None,
         comment: str | None = None,
         onto: UUID | None = None,
@@ -475,7 +475,7 @@ class ExpenseSharingService:
         try:
             self.detach(transaction_id)
             expense = self.er.add(
-                SharedExpense(
+                Split(
                     user_id=self.er.uid,
                     description=plan.description,
                     date=plan.date,  # pyrefly: ignore[bad-argument-type]

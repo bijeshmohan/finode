@@ -24,7 +24,7 @@ from decimal import Decimal
 from typing import NoReturn
 from uuid import UUID
 
-from ..models.contact import ObligationSettlement, PartyObligation, PartyTransaction
+from ..models.contact import Dealing, Obligation, Settlement
 from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
@@ -55,7 +55,7 @@ EXCESS_USES = {"received": ("borrowing", "advance", "gift"), "sent": ("loan", "a
 
 @dataclass
 class _Allocation:
-    obligation: PartyObligation
+    obligation: Obligation
     before: Decimal
     amount: Decimal
 
@@ -355,24 +355,24 @@ class SettlementService:
 
     # ---- reading -----------------------------------------------------------------------------------
 
-    def _party(self, transaction_id: UUID, purposes: tuple[str, ...] = ("settlement",)) -> PartyTransaction:
+    def _party(self, transaction_id: UUID, purposes: tuple[str, ...] = ("settlement",)) -> Dealing:
         rows = [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose in purposes]
         if not rows:
             raise ObligationNotFoundError
         return rows[0]
 
     def _reads(
-        self, contact_id: UUID, pairs: builtins.list[tuple[TransactionRead, PartyTransaction]]
+        self, contact_id: UUID, pairs: builtins.list[tuple[TransactionRead, Dealing]]
     ) -> builtins.list[SettlementRead]:
         """Settlements with one contact, in the order given. Three queries however many there are: the contact's
         obligations, what was cleared against them, and the days of the other entries that cleared them."""
         owed = {o.id: o for o in self.ob.obligations(contact_id=contact_id)}
-        left_over: dict[UUID, PartyObligation] = {}  # what a settlement's excess left owed, by the settling entry
+        left_over: dict[UUID, Obligation] = {}  # what a settlement's excess left owed, by the settling entry
         for o in owed.values():
             left_over.setdefault(o.source_transaction_id, o)
         cleared = self.ob.settlements(obligation_ids=list(owed)) if owed else []
-        by_entry: dict[UUID, list[ObligationSettlement]] = {}
-        by_obligation: dict[UUID, list[ObligationSettlement]] = {}
+        by_entry: dict[UUID, list[Settlement]] = {}
+        by_obligation: dict[UUID, list[Settlement]] = {}
         for r in cleared:
             by_entry.setdefault(r.settlement_transaction_id, []).append(r)
             by_obligation.setdefault(r.obligation_id, []).append(r)
@@ -383,7 +383,7 @@ class SettlementService:
         if others:
             days |= {e.id: e.date for e in self.transactions.tr.read_many(list(others)).values()}
 
-        def read(entry: TransactionRead, party: PartyTransaction) -> SettlementRead:
+        def read(entry: TransactionRead, party: Dealing) -> SettlementRead:
             mine = PostingSide.DEBIT if party.direction == "received" else PostingSide.CREDIT
             total = sum((p.amount for p in entry.postings if p.side == mine), ZERO)
             rows = by_entry.get(entry.id, [])

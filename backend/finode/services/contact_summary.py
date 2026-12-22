@@ -4,7 +4,7 @@ from adding up the records of what was done; the records say how the balance cam
 from decimal import Decimal
 from uuid import UUID
 
-from ..models.contact import PartyTransaction
+from ..models.contact import Dealing
 from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
@@ -31,7 +31,7 @@ class ContactSummaryService:
         self.ob = ob
         self.expenses = expenses
 
-    def _activity(self, rows: list[PartyTransaction], contact_id: UUID) -> list[ActivityRead]:
+    def _activity(self, rows: list[Dealing], contact_id: UUID) -> list[ActivityRead]:
         entries = self.tr.read_many([r.transaction_id for r in rows])
         postings = self.tr.postings_for_transactions([r.transaction_id for r in rows])
         shares = self.expenses.shares_of_contact(contact_id)

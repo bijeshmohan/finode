@@ -15,7 +15,7 @@ from uuid import UUID
 
 from ..config import settings
 from ..limits import ensure_room
-from ..models.contact import Contact, PartyTransaction
+from ..models.contact import Contact, Dealing
 from ..models.utils import utc_now
 from ..repositories.contact import ContactRepository
 from ..repositories.obligation import ObligationRepository
@@ -148,7 +148,7 @@ class ContactService:
         """The contacts as they are kept, archived ones too, without what each owes (`list` works that out)."""
         return self.cr.list()
 
-    def made_of(self, transaction_id: UUID) -> builtins.list[PartyTransaction]:
+    def made_of(self, transaction_id: UUID) -> builtins.list[Dealing]:
         """What people made of an entry (a loan, a shared bill, a settlement…), one row per person. A gift only names the
         person, so it is left out: that entry is an ordinary one."""
         return [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose != "gift"]

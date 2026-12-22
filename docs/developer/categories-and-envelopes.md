@@ -145,7 +145,7 @@ back.
    `accounts` an `icon` and a `tint`, makes each category but the built-in Uncategorised an account one level under
    its root with the same id (kinds now `expense` / `income`), moves every labelled root line onto it, drops the
    labels on crossing lines (a crossing is a transfer now), checks every balance is unchanged, points
-   `shared_expenses.category_id` at `accounts` and drops `budget_categories`, `postings.category_id` and the recurring
+   `shared_expenses.category_id` (`splits` since) at `accounts` and drops `budget_categories`, `postings.category_id` and the recurring
    rules' and rows' category columns (it can be undone). A root's own lines are what waits: the roots read as the
    built-in Uncategorised (`system_key` `uncategorised.expense` / `.income`, id = the root's), which cannot be
    renamed, closed, merged or deleted. **The API keeps its shape for the apps until step 5**: a line still reads as
