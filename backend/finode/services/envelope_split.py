@@ -9,8 +9,9 @@ outside (interest added to a loan) has none.
 
 An entry with a flow may be split across envelopes, each part with an amount. Money that left is spent from the
 envelopes named (stored positive); money that came in lands in Unallocated unless the person names envelopes it goes
-back to (stored negative). The parts never add up to more than the flow. Nothing here touches categories: the two are
-unrelated (the owner's rule, 2026-12-19).
+back to (stored negative). The parts never add up to more than the flow. In the budget ledger they are the legs of the
+entry's move, with Outflow or Inflow on the other side and the rest from (or into) Unallocated
+(repositories/envelope.py). Nothing here touches categories: the two are unrelated (the owner's rule, 2026-12-19).
 """
 
 from collections.abc import Iterable, Sequence
@@ -20,7 +21,6 @@ from typing import Protocol
 from uuid import UUID
 
 from ..models.transaction import PostingSide
-from ..repositories import AccountRepository
 from ..repositories.envelope import EnvelopeRepository
 from ..schemas.envelope import EnvelopePart
 from .account_types import in_budget
@@ -56,20 +56,12 @@ def _money(amount: Decimal) -> str:
 
 
 class EnvelopeSplit:
-    def __init__(self, er: EnvelopeRepository, ar: AccountRepository, places: int):
+    def __init__(self, er: EnvelopeRepository, places: int):
         self.er = er
-        self.ar = ar
         self.places = places
 
-    def budget_accounts(self) -> set[UUID]:
-        return {a.id for a in self.ar.list() if in_budget(a)}
-
     def flow(self, postings: Iterable[_Line]) -> Decimal:
-        return budget_flow(postings, self.budget_accounts())
-
-    def save(self, transaction_id: UUID, postings: Sequence[_Line], parts: list[EnvelopePart]) -> None:
-        """Make the entry's envelope split the given parts ([] takes it off). Nothing is committed."""
-        self.er.set_spends(transaction_id, self.check(postings, parts))
+        return budget_flow(postings, self.er.budget_accounts())
 
     def check(self, postings: Sequence[_Line], parts: list[EnvelopePart]) -> list[tuple[UUID, Decimal]]:
         """The parts as they would be stored (signed), or a refusal: called before anything is written."""
@@ -109,7 +101,7 @@ class EnvelopeSplit:
         if not spends:
             return False
         flow = self.flow(postings)
-        total = sum((s.amount for s in spends), ZERO)
+        total = sum((amount for _, amount in spends), ZERO)
         if flow == 0 or (flow < 0) != (total > 0):
             return True
         if abs(total) > abs(flow):

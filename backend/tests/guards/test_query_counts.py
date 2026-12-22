@@ -32,11 +32,12 @@ CEILING = {
     # + the categories (their own table) and what the month spent by category; + Next 7 days (entries dated ahead, the
     # recurring rules, the cards' bills) and net worth at the end of last month (2026-12-13, Home's tiles); + the
     # envelopes' own table and the entries' splits across them (2026-12-19: envelopes apart from categories).
-    "/api/views/home": 21,
+    # The envelope figures come from the budget's own ledger alone (2026-12-22), 18 from 21.
+    "/api/views/home": 18,
     # Accounts: nothing is said under an account since 2026-12-15, so neither the day of each account's last entry nor
     # the cards' bills are read.
     "/api/views/accounts": 3,
-    "/api/views/envelopes": 7,  # + the fills and moves and what waits for a category
+    "/api/views/envelopes": 6,  # the envelopes, their moves and what waits for a category
     "/api/views/categories": 4,
 }
 
@@ -421,7 +422,8 @@ def test_recording_an_entry_does_not_read_once_per_tag(client, root_accounts, se
 
 # Recording an entry is what the app is used for most, and each read is a round trip of about 16 ms. Lower this when
 # it gets cheaper; raise it only with a reason.
-RECORD_CEILING = 7
+# 8 since 2026-12-22: finode's own envelopes, which the entry's move in the budget ledger is written with.
+RECORD_CEILING = 8
 
 
 def test_recording_a_plain_entry_stays_under_its_ceiling(client, root_accounts, session):

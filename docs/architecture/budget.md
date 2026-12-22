@@ -1,17 +1,19 @@
 # The budget
 
-finode uses **classic envelope budgeting** ([envelopes](../developer/envelopes.md), since 2026-12-19): each spending category is an envelope, an account outside the ledger whose balance carries forward. You fill envelopes from **Unallocated** (the money in your budget accounts that is in no envelope yet), move money between them, and spend from them. The budget sits **on top of the ledger without changing it**.
+finode uses **classic envelope budgeting** ([envelopes](../developer/envelopes.md), since 2026-12-19): each spending category is an envelope, kept in a ledger of the budget's own, whose balance carries forward. You fill envelopes from **Unallocated** (the money in your budget accounts that is in no envelope yet), move money between them, and spend from them. The budget sits **on top of the ledger without changing it**.
 
 ## What is stored, and what is not
 
-Only these things are stored:
+The budget is a small ledger in the same book as the accounts (since 2026-12-22):
 
 | Stored | Where |
 |---|---|
-| Fills and moves: money put into an envelope, moved between two, or taken back, each on its day | `envelope_moves` (user, date, from and to category, either empty for Unallocated, amount, note) |
+| The envelopes, with finode's own three in every book: Unallocated (shown), Inflow and Outflow (never shown) | `envelopes` |
+| Every movement of money between envelopes on a day: a fill, a move, a take-back, or what an entry took out of or brought into the budget (then it names the entry) | `moves` |
+| What a movement did to each envelope, adding up to zero | `legs` |
 | Which accounts are part of the budget | nothing: the type decides, Cash and Credit in, Reserve and Loan out (`account_types.in_budget`) |
 
-Everything else is **derived on demand** from postings and the fills and moves, so editing a transaction can never leave the budget stale.
+Balances are **derived on demand** from the legs, never stored. An entry's move is saved, changed and deleted together with the entry, so editing a transaction never leaves the budget stale; `check_books` and every test re-check that the two ledgers agree.
 
 ## The numbers
 
@@ -20,7 +22,7 @@ Everything else is **derived on demand** from postings and the fills and moves, 
 - **Cash**: money in the budget's accounts (Cash, people's Inside accounts, less what is owed on Credit).
 - **An envelope's balance**: every fill and move into it, less moves out and take-backs, less what was spent from it, since budgeting started. Below zero it is **short**, and it stays short until money is moved in: there is no monthly reset.
 - **In envelopes**: all the balances together, short ones counting below zero.
-- **Unallocated** = cash − in envelopes.
+- **Unallocated**: its own envelope's balance, always equal to cash − in envelopes.
 
 ```mermaid
 flowchart LR

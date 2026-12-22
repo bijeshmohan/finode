@@ -61,7 +61,7 @@ def services() -> Iterator[Services]:
             accounts=accounts,
             transactions=TransactionService(tr, ar, pr, origin=f"mcp:{owner.name}"),
             reports=ReportService(accounts, tr),
-            budget=BudgetService(accounts, tr, EnvelopeRepository(db, uid)),
+            budget=BudgetService(EnvelopeRepository(db, uid)),
             envelopes=EnvelopeService(accounts, tr, EnvelopeRepository(db, uid)),
             categories=CategoryService(accounts),
             recurring=RecurringService(

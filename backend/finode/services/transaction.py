@@ -17,7 +17,6 @@ from ..limits import ensure_room
 from ..models import Account
 from ..models.transaction import Posting, PostingSide, Transaction
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
-from ..repositories.envelope import EnvelopeRepository
 from ..schemas.envelope import EnvelopePart
 from ..schemas.transaction import (
     MAX_BATCH,
@@ -126,7 +125,7 @@ class TransactionService:
         self._currency: Currency | None = None
 
     def _split(self) -> EnvelopeSplit:
-        return EnvelopeSplit(EnvelopeRepository(self.tr.db, self.tr.uid), self.ar, self.currency().decimals)
+        return EnvelopeSplit(self.tr.er, self.currency().decimals)
 
     def _check_split(
         self, postings: Sequence[Any], parts: builtins.list[EnvelopePart]
@@ -484,11 +483,10 @@ class TransactionService:
             ]
             return BatchResult(dry_run=True, saved=False, created=0, already_recorded=len(items) - new, entries=entries)
         try:
-            written = [t.id for t in self.tr.create_many([items[number - 1] for number in fresh], self.origin)]
-            envelopes = EnvelopeRepository(self.tr.db, self.tr.uid)
-            for number, transaction_id in zip(fresh, written, strict=True):
-                if split[number - 1]:
-                    envelopes.set_spends(transaction_id, split[number - 1])
+            made = self.tr.create_many(
+                [items[number - 1] for number in fresh], self.origin, [split[number - 1] for number in fresh]
+            )
+            written = [t.id for t in made]
             self.tr.db.commit()
         except Exception:
             self.tr.db.rollback()
@@ -556,9 +554,7 @@ class TransactionService:
         """Record an entry. `commit=False` leaves the commit to the caller (a workflow that saves more with it)."""
         self._check_new(data)
         parts = self._check_split(data.postings, data.envelopes) if data.envelopes else []
-        transaction = self.tr.create(data, self.origin, recurring)
-        if parts:
-            EnvelopeRepository(self.tr.db, self.tr.uid).set_spends(transaction.id, parts)
+        transaction = self.tr.create(data, self.origin, recurring, parts)
         if commit:
             self.tr.db.commit()
             self.tr.db.refresh(transaction)
@@ -894,11 +890,9 @@ class TransactionService:
             parts = self._check_split(lines, data.envelopes)
         elif data.postings is not None and self._recheck_split(transaction_id, lines):
             parts = []
-        transaction = self.tr.update(transaction_id, data, self.origin)
+        transaction = self.tr.update(transaction_id, data, self.origin, parts)
         if not transaction:
             raise RuntimeError(f"failed to update transaction '{transaction_id}'!")
-        if parts is not None:
-            EnvelopeRepository(self.tr.db, self.tr.uid).set_spends(transaction_id, parts)
         if commit:
             self.tr.db.commit()
             self.tr.db.refresh(transaction)

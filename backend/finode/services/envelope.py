@@ -1,13 +1,14 @@
-"""Classic envelopes (docs/developer/envelopes.md, docs/developer/categories-and-envelopes.md): an envelope is an
-account outside the ledger, apart from categories (the owner's rule, 2026-12-19), with a balance that carries forward
-for ever. Money gets in by dated fills and moves (`envelope_moves`) and leaves when an entry that takes money out of
-the budget is split across envelopes (`envelope_spends`, services/envelope_split.py); Unallocated is what the budget's
-accounts hold beyond what is in the envelopes. Nothing here posts to the books.
+"""Envelopes: balances, registers, fills and moves (docs/developer/reference/budget.md). The budget is a ledger of its
+own (`envelopes`, `moves`, `legs`; repositories/envelope.py), apart from the books and from categories (the owner's
+rule, 2026-12-19). An envelope's balance is the sum of its legs and carries forward for ever. Money gets in by the
+person's dated fills and moves and leaves when an entry that takes money out of the budget is split across envelopes
+(services/envelope_split.py). Unallocated is finode's own envelope: what came in and is in no other yet. Nothing here
+posts to the books.
 
-Spending that is not (all) split across envelopes yet is in none: it lowers Unallocated and waits to be filed.
+Spending that is not (all) split across envelopes yet came out of Unallocated, and waits to be filed.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -15,10 +16,9 @@ from uuid import UUID
 from ..clock import local_today
 from ..config import settings
 from ..limits import ensure_room
-from ..models.envelope import Envelope, EnvelopeMove
-from ..models.transaction import PostingSide
+from ..models.envelope import INFLOW, OUTFLOW, UNALLOCATED, Envelope
 from ..repositories import TransactionRepository
-from ..repositories.envelope import EnvelopeRepository
+from ..repositories.envelope import EnvelopeRepository, Fill, NewFill
 from ..schemas.envelope import (
     EnvelopeCreate,
     EnvelopeDetailRead,
@@ -45,18 +45,6 @@ __all__ = ["ZERO", "EnvelopeError", "EnvelopeService"]
 
 
 @dataclass
-class _Fill:
-    """A fill or move as the envelopes count it."""
-
-    date: date
-    from_id: UUID | None
-    to_id: UUID | None
-    amount: Decimal
-    move_id: UUID | None = None
-    note: str | None = None
-
-
-@dataclass
 class _Spend:
     date: date
     envelope_id: UUID
@@ -65,15 +53,22 @@ class _Spend:
 
 
 @dataclass
-class _Books:
+class _Budget:
+    """The budget ledger up to a day."""
+
     as_of: date
-    cash: Decimal
-    fills: list[_Fill]
+    fills: list[Fill]
     spends: list[_Spend]
     started: date | None
-    envelopes: dict[UUID, Envelope] = field(default_factory=dict)
-    # Each entry's budget flow (below zero: money left the budget), and its date.
-    flows: dict[UUID, tuple[Decimal, date]] = field(default_factory=dict)
+    envelopes: dict[UUID, Envelope]
+    # What is in each envelope, finode's own three (`system`, by key) too.
+    balances: dict[UUID, Decimal]
+    system: dict[str, UUID]
+    # What of each entry's money that left the budget is in no envelope yet, since budgeting started.
+    waiting: dict[UUID, Decimal]
+
+    def in_system(self, key: str) -> Decimal:
+        return self.balances.get(self.system.get(key, UUID(int=0)), ZERO)
 
 
 class EnvelopeService:
@@ -87,66 +82,27 @@ class EnvelopeService:
     def _envelopes(self) -> dict[UUID, Envelope]:
         return {e.id: e for e in self.er.envelopes()}
 
-    def _fills(self, as_of: date) -> list[_Fill]:
-        fills = [
-            _Fill(m.date, m.from_envelope_id, m.to_envelope_id, m.amount, m.id, m.note)
-            for m in self.er.list()
-            if m.date <= as_of
-        ]
-        fills.sort(key=lambda f: f.date)
-        return fills
-
-    def _books(self, as_of: date | None) -> _Books:
+    def _budget(self, as_of: date | None) -> _Budget:
         as_of = as_of or local_today()
-        envelopes = self._envelopes()
-        fills = self._fills(as_of)
+        fills = self.er.fills(as_of)
         started = fills[0].date if fills else None
+        spends = [_Spend(when, e, t, amount) for t, e, amount, when in self.er.spend_rows(as_of)]
+        unfiled = self.er.unfiled(as_of) if started is not None else {}
+        return _Budget(
+            as_of=as_of,
+            fills=fills,
+            spends=spends,
+            started=started,
+            envelopes=self._envelopes(),
+            balances=self.er.balances(as_of),
+            system=self.er.system(),
+            waiting={t: left for t, (left, when) in unfiled.items() if started is not None and when >= started},
+        )
 
-        in_budget = {a.id for a in self.accounts.ar.list() if budgeted(a)}
-        cash = ZERO
-        flows: dict[UUID, tuple[Decimal, date]] = {}
-        for p in self.tr.posting_rows(as_of):
-            if p.account_id in in_budget:
-                signed = p.amount if p.side == PostingSide.DEBIT else -p.amount
-                cash += signed
-                flow, _ = flows.get(p.transaction_id, (ZERO, p.date))
-                flows[p.transaction_id] = (flow + signed, p.date)
-        spends = [
-            _Spend(when, envelope_id, transaction_id, amount)
-            for transaction_id, envelope_id, amount, when in self.er.spend_rows(as_of)
-            if envelope_id in envelopes
-        ]
-        spends.sort(key=lambda s: s.date)
-        return _Books(as_of, cash, fills, spends, started, envelopes, flows)
+    def _held(self, envelope_id: UUID, as_of: date) -> Decimal:
+        return self.er.balances(as_of)[envelope_id]
 
-    @staticmethod
-    def _waiting(b: _Books) -> dict[UUID, Decimal]:
-        """What of each entry's money that left the budget is in no envelope yet, since budgeting started."""
-        split: dict[UUID, Decimal] = {}
-        for s in b.spends:
-            split[s.transaction_id] = split.get(s.transaction_id, ZERO) + s.amount
-        waiting: dict[UUID, Decimal] = {}
-        if b.started is None:
-            return waiting
-        for transaction_id, (flow, when) in b.flows.items():
-            left = -flow - split.get(transaction_id, ZERO)
-            if flow < 0 and when >= b.started and left > 0:
-                waiting[transaction_id] = left
-        return waiting
-
-    @staticmethod
-    def _balances(b: _Books) -> dict[UUID, Decimal]:
-        balance = dict.fromkeys(b.envelopes, ZERO)
-        for f in b.fills:
-            if f.to_id in balance:
-                balance[f.to_id] += f.amount
-            if f.from_id in balance:
-                balance[f.from_id] -= f.amount
-        for s in b.spends:
-            balance[s.envelope_id] -= s.amount
-        return balance
-
-    def _read(self, envelope: Envelope, b: _Books, balance: Decimal) -> EnvelopeRead:
+    def _read(self, envelope: Envelope, b: _Budget, balance: Decimal) -> EnvelopeRead:
         fills = [f for f in b.fills if f.to_id == envelope.id and f.from_id is None]
         last_fill = fills[-1] if fills else None
         spends = [s for s in b.spends if s.envelope_id == envelope.id and s.amount > 0]
@@ -171,8 +127,8 @@ class EnvelopeService:
     def view(self, as_of: date | None = None) -> EnvelopesRead:
         """Every envelope with what is in it, and Unallocated. Short envelopes first (most short first), then the rest
         by balance, biggest first; a closed envelope only while something is in it."""
-        b = self._books(as_of)
-        balances = self._balances(b)
+        b = self._budget(as_of)
+        balances = {envelope_id: b.balances[envelope_id] for envelope_id in b.envelopes}
         rows = [
             self._read(e, b, balances[e.id]) for e in b.envelopes.values() if e.closed_on is None or balances[e.id] != 0
         ]
@@ -181,15 +137,15 @@ class EnvelopeService:
         return EnvelopesRead(
             as_of=b.as_of,
             currency=self.accounts.currency().code,
-            cash=b.cash,
+            cash=-(b.in_system(INFLOW) + b.in_system(OUTFLOW)),  # what came in less what left
             in_envelopes=in_envelopes,
-            unallocated=b.cash - in_envelopes,
+            unallocated=b.in_system(UNALLOCATED),
             short_total=-sum((v for v in balances.values() if v < 0), ZERO),
             started=b.started,
             envelopes=rows,
-            to_file=len(waiting := self._waiting(b)),
-            to_file_total=sum(waiting.values(), ZERO),
-            to_file_ids=list(waiting),
+            to_file=len(b.waiting),
+            to_file_total=sum(b.waiting.values(), ZERO),
+            to_file_ids=list(b.waiting),
         )
 
     def _envelope(self, envelope_id: UUID) -> Envelope:
@@ -201,7 +157,7 @@ class EnvelopeService:
     def detail(self, envelope_id: UUID, as_of: date | None = None) -> EnvelopeDetailRead:
         """One envelope and its register, newest first, with what was in it after each line."""
         envelope = self._envelope(envelope_id)
-        b = self._books(as_of)
+        b = self._budget(as_of)
         names = {e.id: e.name for e in b.envelopes.values()}
         mine = [s for s in b.spends if s.envelope_id == envelope.id]
         entries = self.tr.read_many(list({s.transaction_id for s in mine}))
@@ -225,7 +181,7 @@ class EnvelopeService:
                 kind=kind,
                 amount=f.amount if incoming else -f.amount,
                 balance=ZERO,
-                move_id=f.move_id,
+                move_id=f.id,
                 other_envelope_id=other,
                 other_name=names.get(other) if other else None,
                 note=f.note,
@@ -248,7 +204,7 @@ class EnvelopeService:
         for _, _, line in events:
             running += line.amount
             line.balance = running
-        balance = self._balances(b)[envelope.id]
+        balance = b.balances[envelope.id]
         return EnvelopeDetailRead(
             envelope=self._read(envelope, b, balance),
             currency=self.accounts.currency().code,
@@ -259,7 +215,7 @@ class EnvelopeService:
         return any(budgeted(a) for a in self.accounts.ar.list())
 
     def started(self) -> bool:
-        return bool(self.er.list())
+        return bool(self.er.fills())
 
     # ---- fills and moves -------------------------------------------------------------------------
 
@@ -274,7 +230,7 @@ class EnvelopeService:
         """Taking more out of an envelope than it holds on the day makes it short: only when asked to."""
         if envelope_id is None or allow_short:
             return
-        held = self._balances(self._books(max(when, local_today())))[envelope_id]
+        held = self._held(envelope_id, max(when, local_today()))
         if amount > held:
             name = self._envelope(envelope_id).name
             raise EnvelopeError(
@@ -282,12 +238,13 @@ class EnvelopeService:
                 "(say so to do it anyway)!"
             )
 
-    def _move_read(self, move: EnvelopeMove) -> EnvelopeMoveRead:
+    @staticmethod
+    def _move_read(move: Fill) -> EnvelopeMoveRead:
         return EnvelopeMoveRead(
             id=move.id,
             date=move.date,
-            from_envelope_id=move.from_envelope_id,
-            to_envelope_id=move.to_envelope_id,
+            from_envelope_id=move.from_id,
+            to_envelope_id=move.to_id,
             amount=move.amount,
             note=move.note,
         )
@@ -306,16 +263,7 @@ class EnvelopeService:
         self._check_amount(data.amount)
         when = data.date or local_today()
         self._check_room(data.from_envelope_id, data.amount, when, data.allow_short)
-        move = self.er.add(
-            EnvelopeMove(
-                user_id=self.er.uid,
-                date=when,
-                from_envelope_id=data.from_envelope_id,
-                to_envelope_id=data.to_envelope_id,
-                amount=data.amount,
-                note=data.note,
-            )
-        )
+        [move] = self.er.add_fills([NewFill(when, data.from_envelope_id, data.to_envelope_id, data.amount, data.note)])
         self.er.db.commit()
         return self._move_read(move)
 
@@ -330,10 +278,7 @@ class EnvelopeService:
             if envelope.closed_on is not None:
                 raise EnvelopeError(f"'{envelope.name}' is closed: reopen it to put money in!")
             self._check_amount(amount)
-        made = [
-            self.er.add(EnvelopeMove(user_id=self.er.uid, date=when, to_envelope_id=envelope_id, amount=amount))
-            for envelope_id, amount in wanted.items()
-        ]
+        made = self.er.add_fills(NewFill(when, None, envelope_id, amount) for envelope_id, amount in wanted.items())
         self.er.db.commit()
         return [self._move_read(m) for m in made]
 
@@ -355,6 +300,8 @@ class EnvelopeService:
 
     def _check_name_free(self, name: str, exclude: UUID | None = None) -> None:
         wanted = name.casefold()
+        if wanted == "unallocated":  # finode's own, shown to the person (Inflow and Outflow never are)
+            raise EnvelopeError("'Unallocated' is finode's own envelope: choose another name!")
         for other in self.er.envelopes():
             if other.id != exclude and other.name.casefold() == wanted:
                 raise EnvelopeError(f"you already have an envelope called '{other.name}'!")
@@ -366,7 +313,14 @@ class EnvelopeService:
             raise EnvelopeError(str(e)) from None
         self._check_name_free(data.name)
         made = self.er.add_envelope(
-            Envelope(user_id=self.er.uid, name=data.name, icon=data.icon, tint=data.tint, details=data.details)
+            Envelope(
+                user_id=self.er.uid,
+                book_id=self.er.book_id(),
+                name=data.name,
+                icon=data.icon,
+                tint=data.tint,
+                details=data.details,
+            )
         )
         self.er.db.commit()
         return self.info(made)
@@ -393,13 +347,9 @@ class EnvelopeService:
         envelope = self._envelope(envelope_id)
         if envelope.closed_on is None:
             today = local_today()
-            held = self._balances(self._books(today))[envelope_id]
+            held = self._held(envelope_id, today)
             if held > 0:
-                self.er.add(
-                    EnvelopeMove(
-                        user_id=self.er.uid, date=today, from_envelope_id=envelope_id, amount=held, note="Closed"
-                    )
-                )
+                self.er.add_fills([NewFill(today, envelope_id, None, held, "Closed")])
             envelope.closed_on = today
             self.er.save_envelope(envelope)
         self.er.db.commit()
@@ -426,7 +376,7 @@ class EnvelopeService:
     # ---- an entry's split ------------------------------------------------------------------------
 
     def _splitter(self) -> EnvelopeSplit:
-        return EnvelopeSplit(self.er, self.accounts.ar, self.accounts.currency().decimals)
+        return EnvelopeSplit(self.er, self.accounts.currency().decimals)
 
     def split(self, transaction_id: UUID) -> EnvelopeSplitRead:
         """How an entry's money that crossed the budget's edge is split across envelopes."""
@@ -437,14 +387,13 @@ class EnvelopeService:
         envelopes = self._envelopes()
         parts = [
             EnvelopePartRead(
-                envelope_id=s.envelope_id,
-                name=envelopes[s.envelope_id].name,
-                icon=envelopes[s.envelope_id].icon,
-                tint=envelopes[s.envelope_id].tint,
-                amount=abs(s.amount),
+                envelope_id=envelope_id,
+                name=envelopes[envelope_id].name,
+                icon=envelopes[envelope_id].icon,
+                tint=envelopes[envelope_id].tint,
+                amount=abs(amount),
             )
-            for s in self.er.spends_of([transaction_id]).get(transaction_id, [])
-            if s.envelope_id in envelopes
+            for envelope_id, amount in self.er.spends_of([transaction_id]).get(transaction_id, [])
         ]
         parts.sort(key=lambda p: (-p.amount, p.name.casefold()))
         held = sum((p.amount for p in parts), ZERO)
@@ -461,11 +410,19 @@ class EnvelopeService:
         """Make an entry's envelope split the given parts ([] takes it off), and save."""
         if self.tr.read(transaction_id) is None:
             raise EnvelopeError("transaction not found!")
-        self._splitter().save(transaction_id, self.tr.postings(transaction_id), parts)
+        self.tr.repost(transaction_id, self._splitter().check(self.tr.postings(transaction_id), parts))
         self.er.db.commit()
         return self.split(transaction_id)
 
     def waiting(self, as_of: date | None = None) -> dict[UUID, Decimal]:
         """Entries since budgeting started whose money left the budget and is not all in envelopes: what is left of
         each, by entry."""
-        return self._waiting(self._books(as_of))
+        return self._budget(as_of).waiting
+
+    # ---- the two ledgers -------------------------------------------------------------------------
+
+    def out_of_step(self) -> list[UUID]:
+        """The entries whose move in the budget does not say what the books say they moved across its edge (none, unless
+        something wrote entries around TransactionRepository). While there are none, Unallocated and the envelopes
+        together hold exactly what the budget's accounts do."""
+        return [e.transaction_id for e in self.er.out_of_step(self.tr.entry_moves())]

@@ -15,7 +15,7 @@ from .contact import (
     SharedExpense,
 )
 from .contact_link import ContactBlock, ContactInvite, ContactLink, ContactProposal
-from .envelope import Envelope, EnvelopeMove, EnvelopeSpend
+from .envelope import Envelope, Leg, Move
 from .oauth_grant import OAuthGrant
 from .profile import Profile
 from .recurring import RecurringPosting, RecurringTransaction
@@ -36,10 +36,10 @@ __all__ = [
     "ContactProposal",
     "ContactRequest",
     "Envelope",
-    "EnvelopeMove",
-    "EnvelopeSpend",
     "ExpenseContribution",
     "ExpenseShare",
+    "Leg",
+    "Move",
     "OAuthGrant",
     "ObligationSettlement",
     "PartyObligation",

@@ -1,14 +1,18 @@
 from collections.abc import Generator
+from decimal import Decimal
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session, SQLModel, create_engine
+from sqlalchemy import Engine
+from sqlmodel import Session, SQLModel, create_engine, select
 from sqlmodel.pool import StaticPool
 
 from finode.auth.identity import CookieSession, CurrentUser, require_authenticated_user, require_cookie_session
 from finode.dependencies import get_db_session
 from finode.main import app
+from finode.models import Book
+from finode.repositories import TransactionRepository
 
 from .books import category, post_account
 
@@ -79,6 +83,23 @@ def session() -> Generator[Session]:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         yield session
+    budget_follows_the_books(engine)
+
+
+def budget_follows_the_books(engine: Engine) -> None:
+    """After every test, whatever it did: each move's legs add up to zero, and each person's Unallocated and envelopes
+    hold exactly what the budget's accounts do, entry by entry (the two ledgers never drift apart)."""
+    with Session(engine) as session:
+        for owner in session.exec(select(Book.user_id)).all():
+            tr = TransactionRepository(session, owner)
+            apart = tr.er.out_of_step(tr.entry_moves())
+            assert not apart, f"the budget ledger does not follow {apart}"
+            entries = {p.transaction_id for p in tr.all_postings()}
+            totals: dict[UUID, Decimal] = {}
+            for leg in tr.er.legs():
+                totals[leg.move_id] = totals.get(leg.move_id, Decimal(0)) + leg.amount
+                assert leg.transaction_id is None or leg.transaction_id in entries, "a move outlived its entry"
+            assert not any(totals.values()), "a move's legs do not add up to zero"
 
 
 @pytest.fixture

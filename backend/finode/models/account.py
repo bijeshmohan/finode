@@ -10,6 +10,11 @@ from sqlmodel import Field
 
 from .utils import TimestampMixin
 
+# The types whose money is budgeted (Cash, Credit and a person's Inside accounts); the others are recorded and count
+# towards what a person owns, never the budget. What crosses this edge is what the budget ledger records
+# (models/envelope.py). services/account_types.py has the rest about types.
+BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards", "assets.contacts", "liabilities.contacts"})
+
 
 class Account(TimestampMixin, table=True):
     __tablename__ = "accounts"

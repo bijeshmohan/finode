@@ -167,3 +167,9 @@ The owner froze new features on 2026-10-14 and defined the MVP on 2026-10-18: co
 **Decision.** The ledger is four tables: `books`, `accounts`, `transactions`, `postings`. Everyone has one book for now, and `book_id` stands on all three of the others, postings included.
 **Why.** The owner wants books as the container of the ledger. A posting could find its book through its entry, but carrying it lets the database itself refuse a line whose entry and account are in different books, which no service check can promise.
 **Cost.** One more column on every row and two more keys checked on every line. Several books per person stay out until every read is filtered by book, which `uq_books_user` guards.
+
+## The budget is a ledger too (2026-12-22)
+
+**Decision.** The budget is kept like the books, in the same `books`: `envelopes` for accounts, `moves` for transactions, `legs` for postings (single-word names, the owner's choice). Every book starts with three envelopes of finode's own: Unallocated, and Inflow and Outflow, which are never shown. Legs are signed and add up to zero; an entry that crosses the budget's edge has one move, dated as it is.
+**Why.** Unallocated was the one envelope without a row, worked out as what was left over, and a fill and a spend were stored in two shapes. Now every change reads the same way, Unallocated has a history like any envelope, and the budget can be checked against the books instead of being defined by them. "Entries" and "lines" were not used because the code already says them for the books.
+**Cost.** What used to be derived is stored, so it could drift: one place writes both ledgers (`TransactionRepository`), and every test ends with a check that they agree. Saving an entry reads finode's envelopes (one more round trip) and writes two more inserts; envelope figures are read from the legs alone, without the postings.

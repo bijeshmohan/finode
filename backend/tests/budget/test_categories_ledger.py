@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import select
 
-from finode.models.envelope import EnvelopeMove
+from finode.models.envelope import Envelope, Leg, Move
 from finode.models.transaction import Posting
 from finode.repositories import AccountRepository
 from finode.repositories.category import CategoryRepository
@@ -216,8 +216,14 @@ def test_merging_two_expense_categories_moves_lines_and_labels_and_leaves_envelo
     food = UUID(books["food"]["id"])
     assert {p.category_id for p in session.exec(select(Posting)).all()} <= {food, None}
     assert lines(session, spent.json()["id"])[(food, "debit")] == food
-    row = session.exec(select(EnvelopeMove)).one()
-    assert (row.to_envelope_id, row.amount) == (UUID(envelope["id"]), Decimal("500")), "envelopes are apart"
+    legs = session.exec(
+        select(Envelope.name, Leg.amount)
+        .join(Leg, Leg.envelope_id == Envelope.id)
+        .join(Move, Move.id == Leg.move_id)
+        .where(Move.transaction_id == None)  # noqa: E711 (SQL's IS NULL)
+    ).all()
+    assert sorted(legs) == [("EMI", Decimal("500")), ("Unallocated", Decimal("-500"))], "envelopes are apart"
+    assert envelope["name"] == "EMI"
 
 
 # ---- the category service ----------------------------------------------------------------------

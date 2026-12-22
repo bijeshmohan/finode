@@ -244,12 +244,10 @@ def get_report_service(
 
 
 def get_budget_service(
-    accounts: AccountService = Depends(get_account_service),
-    tr: TransactionRepository = Depends(get_transaction_repository),
     db: Session = Depends(get_db_session),
     user: CurrentUser = Depends(require_authenticated_user),
 ) -> BudgetService:
-    return BudgetService(accounts, tr, EnvelopeRepository(db, user.id))
+    return BudgetService(EnvelopeRepository(db, user.id))
 
 
 def get_envelope_service(
