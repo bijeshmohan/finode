@@ -11,7 +11,7 @@ from finode.config import settings
 from finode.models.account import Account
 from finode.models.api_token import ApiToken
 from finode.models.book import Book
-from finode.models.contact import Contact, ContactAccount
+from finode.models.contact import Contact
 from finode.models.oauth_grant import OAuthGrant
 from finode.models.profile import Profile
 from finode.models.tag import Tag, TransactionTag
@@ -58,9 +58,8 @@ def test_erasing_the_books_empties_them_and_keeps_the_person(client, session, bo
         "tags",
         "transaction_tags",
         "contacts",
-        "contact_accounts",
     } <= set(removed)
-    for model in (Book, Account, Transaction, Posting, Tag, TransactionTag, Contact, ContactAccount):
+    for model in (Book, Account, Transaction, Posting, Tag, TransactionTag, Contact):
         assert rows(session, model) == [], model
     # What belongs to the person, not the books, stays.
     [profile] = rows(session, Profile)
@@ -88,7 +87,6 @@ def test_deleting_everything_leaves_nothing_of_the_person(client, session, both)
         Tag,
         TransactionTag,
         Contact,
-        ContactAccount,
         Profile,
         ApiToken,
         OAuthGrant,

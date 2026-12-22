@@ -353,6 +353,8 @@ struct KindRow: Decodable, Identifiable {
     var inBudget: Bool? = nil
     let total: String
     let owed: Bool
+    /// The part of the total on people's accounts of this type; nil in a copy saved before 2026-12-22.
+    var people: String? = nil
     let allClosed: Bool
     let cards: [AccountCard]
     var id: String { type }
@@ -371,7 +373,7 @@ struct AccountsView: Decodable {
     let hasClosed: Bool
 }
 
-/// A line of the sum behind net worth: Cash, Reserve, People owe you, less Credit, Loan, You owe people.
+/// A line of the sum behind net worth: Cash and Reserve, less Credit and Loan (people's accounts count with their type).
 struct NetWorthLine: Decodable, Identifiable {
     let key: String
     let name: String

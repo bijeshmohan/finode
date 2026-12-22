@@ -1,5 +1,5 @@
-"""Contacts: people with ledger accounts behind them, Assets › Contacts › X › Inside / Outside and the same under
-Liabilities."""
+"""Contacts: people with ledger accounts behind them, one of each type: Assets › Cash › Contacts › X, and so
+on."""
 
 import pytest
 
@@ -26,26 +26,27 @@ def account(client, account_id):
     return response.json()
 
 
-def test_a_contact_gets_its_two_accounts(client, root_accounts):
+PLACES = {
+    "receivable_account_id": "assets.cash",
+    "payable_account_id": "liabilities.cards",
+    "receivable_outside_account_id": "assets.investment",
+    "payable_outside_account_id": "liabilities.loan",
+}
+
+
+def test_a_contact_gets_an_account_of_each_type(client):
     alice = make(client, email=" a@example.com ", phone="", notes="college friend")
     assert alice["name"] == "Alice" and alice["email"] == "a@example.com" and alice["phone"] is None
     assert alice["archived"] is False
-    due_from, due_to = account(client, alice["receivable_account_id"]), account(client, alice["payable_account_id"])
-    out_from = account(client, alice["receivable_outside_account_id"])
-    out_to = account(client, alice["payable_outside_account_id"])
+    make(client, "Bob")
     parents = {a["system_key"]: a for a in client.get("/api/accounts/").json() if a["system_key"]}
-    assert due_from["name"] == "Inside" == due_to["name"], "Assets:Contacts:Alice:Inside and the same under Liabilities"
-    assert out_from["name"] == "Outside" == out_to["name"]
-    holder_from, holder_to = account(client, due_from["parent_id"]), account(client, due_to["parent_id"])
-    assert holder_from["name"] == "Alice" == holder_to["name"] and holder_from["contact_account"]
-    assert out_from["parent_id"] == holder_from["id"] and out_to["parent_id"] == holder_to["id"]
-    assert holder_from["parent_id"] == parents["assets.contacts"]["id"]
-    assert holder_to["parent_id"] == parents["liabilities.contacts"]["id"]
-    assert {parents[k]["parent_id"] for k in ("assets.contacts", "liabilities.contacts")} == {
-        root_accounts["Assets"],
-        root_accounts["Liabilities"],
-    }
-    assert due_from["type"] is None and due_to["type"] is None, "not one of the types a person picks"
+    assert len(parents) == 8, "each type and its Contacts, once however many people"
+    for field, key in PLACES.items():
+        own = account(client, alice[field])
+        assert (own["name"], own["type"], own["contact_account"]) == ("Alice", key, True)
+        assert own["parent_id"] == parents[f"{key}.contacts"]["id"], "Assets:Cash:Contacts:Alice"
+        assert parents[f"{key}.contacts"]["name"] == "Contacts"
+        assert parents[f"{key}.contacts"]["parent_id"] == parents[key]["id"]
 
 
 def test_names_are_unique_clean_and_short(client):
@@ -70,18 +71,16 @@ def test_list_get_and_update(client):
     assert client.patch(f"/api/contacts/{alice['id']}", json={"name": None}).status_code == 422
 
 
-def test_renaming_a_contact_renames_both_accounts(client):
+def test_renaming_a_contact_renames_their_accounts(client):
     alice = make(client)
     make(client, "Bob")
     assert client.patch(f"/api/contacts/{alice['id']}", json={"name": "Bob"}).status_code == 400
     renamed = client.patch(f"/api/contacts/{alice['id']}", json={"name": "Alicia"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Alicia"
-    for key in ("receivable_account_id", "payable_account_id", "receivable_outside_account_id"):
-        assert account(client, account(client, alice[key])["parent_id"])["name"] == "Alicia"
-    assert account(client, alice["receivable_account_id"])["name"] == "Inside"
+    assert {account(client, alice[key])["name"] for key in PLACES} == {"Alicia"}
 
 
-def test_the_two_accounts_cannot_be_changed_from_the_accounts_side(client, root_accounts):
+def test_their_accounts_cannot_be_changed_from_the_accounts_side(client, root_accounts):
     alice = make(client)
     due_from = alice["receivable_account_id"]
     other = post_account(client, {"name": "Wallet", "parent_id": root_accounts["Assets"]}).json()
@@ -90,7 +89,7 @@ def test_the_two_accounts_cannot_be_changed_from_the_accounts_side(client, root_
     assert client.delete(f"/api/accounts/{due_from}").status_code == 400
     assert client.post(f"/api/accounts/{other['id']}/merge", json={"into": due_from}).status_code == 400
     assert client.post(f"/api/accounts/{due_from}/merge", json={"into": other["id"]}).status_code == 400
-    assert account(client, due_from)["name"] == "Inside"
+    assert account(client, due_from)["name"] == "Alice"
     holder = account(client, due_from)["parent_id"]
     assert client.patch(f"/api/accounts/{holder}", json={"name": "Hacked"}).status_code == 400
     assert client.delete(f"/api/accounts/{holder}").status_code == 400

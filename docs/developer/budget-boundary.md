@@ -34,6 +34,8 @@ Income and Expenses stay the roots they are today, labelled by categories.
 
 ### Contacts
 
+> **Since 2026-12-22 (the owner's choice)** a person has an account of each type, under that type's own Contacts: `Assets › Cash › Contacts › Ravi`, `Liabilities › Credit › Contacts › Ravi`, and the same under Reserve and Loan. The type decides the budget, as for any account, and they count in its total. The rules below hold; the places they name are the older ones. See `reference/people.md`.
+
 - Each person has **two accounts**: `Assets › Contacts › Ravi` (Ravi owes you) and `Liabilities › Contacts › Ravi` (you owe Ravi). They replace "Due from Ravi" and "Due to Ravi". `Contacts` is a parent finode makes, not a type a person picks. On screen, say "Ravi owes you ₹200" or "You owe Ravi ₹200", not just "Ravi".
 - **Contact accounts are inside the budget**, like Credit. When a friend pays ₹500 for your dinner, the entry is `Liabilities › Contacts › Ravi → Expenses` with the category Dining, counted on the day. (Until 2026-12-05 they were outside the budget and the spending was counted when you paid back.)
 - **Settling up is a transfer** with no category. On a shared bill only your own share gets a category; the others' shares go to their contact accounts.

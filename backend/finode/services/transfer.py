@@ -3,8 +3,8 @@
 Every transfer is one ordinary ledger entry made through the transaction service, together with what the contact
 services keep about it (the activity row, the obligation it leaves, the idempotency key), saved in one commit.
 
-- sent loan or advance: debit Assets:Contacts:X:Inside, credit your account; X owes you (a receivable).
-- received borrowing or advance: debit your account, credit Liabilities:Contacts:X:Inside; you owe X (a payable).
+- sent loan or advance: debit Assets:Cash:Contacts:X, credit your account; X owes you (a receivable).
+- received borrowing or advance: debit your account, credit Liabilities:Credit:Contacts:X; you owe X (a payable).
 - gift: spending (sent) or income (received) under a category; nothing is owed.
 Nothing here is an expense or income at its principal value, so the budget only moves by the money in the accounts.
 
@@ -188,7 +188,7 @@ class TransferService:
 
     def opening_balance(self, contact_id: UUID, data: OpeningBalanceCreate, key: str | None = None) -> TransferRead:
         """What the person already owed before finode: against the system's Opening Balances account, so none of your own
-        accounts move. They owe you (debit Assets:Contacts:X:Inside) or you owe them (credit Liabilities:Contacts:X:Inside);
+        accounts move. They owe you (debit Assets:Cash:Contacts:X) or you owe them (credit Liabilities:Credit:Contacts:X);
         `outside` puts it on their Outside accounts instead, so it stays out of the budget."""
         if key and (found := self.ob.request(key)) is not None:
             same = self.read(found.transaction_id)

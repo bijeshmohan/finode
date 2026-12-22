@@ -45,6 +45,18 @@ describe("the Accounts page", () => {
     expect(hdfc).toHaveTextContent("HDFC+5,000");
   });
 
+  it("counts what people owe in a type's total, as one last row that opens People", async () => {
+    const view = accounts();
+    const [cash, ...rest] = view.kinds as [AccountsView["kinds"][number], ...AccountsView["kinds"]];
+    const kinds = [{ ...cash, people: "1500.00" }, ...rest];
+    renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, { ...view, kinds }] });
+    const section = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
+    const row = within(section).getAllByRole("link").at(-1);
+    expect(row).toHaveTextContent("People+1,500");
+    expect(row).toHaveAttribute("href", "/people");
+    expect(within(section).getAllByRole("link", { name: /^People/ })).toHaveLength(1);
+  });
+
   it("closed accounts show only after Load more", async () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     await screen.findByRole("heading", { name: "Cash" });
@@ -61,6 +73,7 @@ describe("the Accounts page", () => {
       ...first,
       name: "Credit",
       type: "liabilities.cards" as const,
+      people: "0.00",
       all_closed: true,
       cards: [card({ name: "Paytm", closed: true })],
     };
@@ -123,6 +136,5 @@ describe("the Accounts page", () => {
     expect(panel).toHaveTextContent("Reserve");
     expect(panel).toHaveTextContent("Credit");
     expect(panel).not.toHaveTextContent("Loan");
-    expect(panel).not.toHaveTextContent("People owe you");
   });
 });

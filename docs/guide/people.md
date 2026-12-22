@@ -4,7 +4,7 @@ Open **Settings › Your data › People** (or **People** in the sidebar on a wi
 
 ## Adding someone
 
-**Add person** asks for a name (up to 30 characters; two people can't share a name) and, if you like, a phone, email and note. Behind the scenes finode makes two accounts named after her, under **Contacts**: *Assets › Contacts › Alice* (what she owes you) and *Liabilities › Contacts › Alice* (what you owe her). They are part of your budget, like a credit card, but they never show on the Accounts page or in the pickers: you use them only through her page.
+**Add person** asks for a name (up to 30 characters; two people can't share a name) and, if you like, a phone, email and note. Behind the scenes finode makes accounts named after her: *Assets › Cash › Contacts › Alice* (what she owes you) and *Liabilities › Credit › Contacts › Alice* (what you owe her), part of your budget, and the same under Reserve and Loan for a large loan you keep outside it. They count in the totals on the Accounts page, on a line called **People**, but you use them only through her page.
 
 ## A person's page
 

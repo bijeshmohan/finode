@@ -61,9 +61,9 @@ finode is the user's personal double-entry ledger.
   envelopes. A category is just where money went, inside the budget or not: interest added to a Loan may go to
   Expenses:Interest. Envelopes are apart from categories: an entry whose money leaves the budget may be split across
   envelopes (envelopes=[{"envelope": "Food", "amount": "700"}]); what is in no envelope lowers Unallocated.
-  A person the user deals with has accounts under Contacts: Assets:Contacts:Asha:Inside (what Asha owes the user) and
-  Liabilities:Contacts:Asha:Inside (what the user owes Asha), part of the budget, and the same two named Outside for a
-  large loan kept outside the budget. Only the app's People screens write to them: never post to them.
+  A person the user deals with has accounts under Contacts: Assets:Cash:Contacts:Asha (what Asha owes the user) and
+  Liabilities:Credit:Contacts:Asha (what the user owes Asha), part of the budget, and the same under Assets:Reserve
+  and Liabilities:Loan for a large loan kept outside it. Only the app's People screens write to them: never post to them.
 - get_net_worth gives net worth: every account at what was paid, Reserve, Loan and people included.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.

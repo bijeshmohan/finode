@@ -30,15 +30,17 @@ BillRounding = Literal["none", "nearest", "up"]
 
 # The account types (services/account_types.py TYPE_KEYS).
 AccountType = Literal["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
-# What the books keep on an account: one of the types, or one of a person's two (services/account_types.CONTACT_KEYS),
-# which finode gives the accounts it makes with a contact and their Contacts parents.
+# What a parent finode makes is for: a type, or the Contacts under it that holds people's accounts
+# (services/account_types.CONTACT_PARENTS).
 AccountKey = Literal[
     "assets.cash",
     "liabilities.cards",
     "assets.investment",
     "liabilities.loan",
-    "assets.contacts",
-    "liabilities.contacts",
+    "assets.cash.contacts",
+    "liabilities.cards.contacts",
+    "assets.investment.contacts",
+    "liabilities.loan.contacts",
 ]
 
 
@@ -68,10 +70,10 @@ class AccountBase(AccountFields):
     """An account with its place: the root it sits under and its type (what the repository writes and a read returns)."""
 
     parent_id: UUID | None = None
-    # Which type it is (Cash, Credit, Reserve, Loan), or null for anything else: a root, a type's own parent, a
-    # person's account, Opening Balances. Every account with a type sits under that type's parent.
+    # Which type it is (Cash, Credit, Reserve, Loan), or null for anything else: a root, a type's own parent,
+    # Opening Balances. Every account with a type sits under that type's parent (a person's under its Contacts).
     type: AccountType | None = None
-    # Set on a type's own parent account (Assets › Cash, Liabilities › Credit, and the two Contacts): finode makes it,
+    # Set on a type's own parent account (Assets › Cash, Liabilities › Credit) and the Contacts under it: finode makes it,
     # nothing posts to it, and its balance is the sum of the accounts under it.
     system_key: AccountKey | None = None
 
@@ -94,7 +96,7 @@ class AccountRead(AccountBase):
     closed_on: Date | None = None
     # True when the person pinned the account: it is also listed in the Pinned row at the top of the Accounts page.
     pinned: bool = False
-    # True for a person's two accounts (under Contacts): they follow the contact and only its page uses them.
+    # True for a person's accounts (under a type's Contacts): they follow the contact and only its page uses them.
     contact_account: bool = False
     created: datetime
     updated: datetime

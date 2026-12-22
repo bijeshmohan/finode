@@ -1,6 +1,6 @@
 """Settling up with a contact: they pay back what they owe you, or you pay back what you owe them.
 
-A settlement is one ordinary ledger entry (money in or out of one of your accounts against Assets:Contacts:X or Liabilities:Contacts:X)
+A settlement is one ordinary ledger entry (money in or out of one of your accounts against Assets:Cash:Contacts:X or Liabilities:Credit:Contacts:X)
 plus the allocations that say which obligations it cleared and by how much. Money is cleared oldest first (`fifo`) or
 as the owner says (`manual`), never beyond what is owed: more than is owed is refused unless the owner says what the
 rest is (a new loan, borrowing or advance, or a gift), so no obligation ever goes negative.
@@ -8,9 +8,9 @@ rest is (a new loan, borrowing or advance, or a gift), so no obligation ever goe
 The owed figures are read again inside the transaction, under a row lock on the obligations, so two settlements of the
 same obligation queue up and the second sees what the first took.
 
-Budget: a person's Inside accounts are inside the budget, so settling up there is a transfer with no category. A bill a
+Budget: a person's Cash and Credit accounts are inside the budget, so settling up there is a transfer with no category. A bill a
 friend paid for you was spending on its own day (2026-12-05; before, it reached the budget only when paid back). What is
-owed outside the budget (`outside`, the person's Outside accounts) is settled apart: money from or into a Cash or Credit
+owed outside the budget (`outside`, the person's Reserve and Loan accounts) is settled apart: money from or into a Cash or Credit
 account crosses the budget's edge, a transfer that needs no category since 2026-12-19 (its envelopes tell the budget).
 
 Forgiving (`forgive`) lets a debt go instead: no money moves, the person's account is cleared against Expenses (what

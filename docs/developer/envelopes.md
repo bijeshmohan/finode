@@ -11,7 +11,7 @@ describes what is built today and is updated step by step.
 ## What an envelope is
 
 - **An envelope is an account outside the ledger.** It holds part of the money that really sits in the budget's
-  accounts (Cash, Credit and a person's Inside accounts). It has a **balance**, a page with a **register** (every line
+  accounts (Cash and Credit, people's accounts under them included). It has a **balance**, a page with a **register** (every line
   with the balance after it) and dated **fills and moves**. The books never post to it: nothing in `postings` changes.
 - **Envelopes replace spending categories** (the owner's choice, 2026-12-17): you spend from an envelope. Every app,
   form, list, assistant tool and message says "envelope" where it said a spending category; the Add screen's later
@@ -19,7 +19,7 @@ describes what is built today and is updated step by step.
   (earning categories), which are not envelopes: income raises the money in the budget's accounts and so lands in
   **Unallocated**. Under the hood an envelope is still a `budget_categories` row of kind spending (its id, icon,
   colour and every posting's `category_id` stay), so no entry is rewritten; only the words and screens change.
-- **Unallocated** = the budget accounts' balance (as `cash` today: Cash minus what is owed on Credit, people's Inside
+- **Unallocated** = the budget accounts' balance (as `cash` today: Cash minus what is owed on Credit, people's Cash and Credit
   accounts included) minus the sum of every envelope's balance. It is the money not in any envelope yet. It can go
   below zero (more put into envelopes than there is); the page then says "Over-allocated by X".
 

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from ..schemas import AccountRead
 from .account import AccountService
-from .account_types import CONTACT_KEYS, OUTSIDE_NAME, TYPE_KEYS
+from .account_types import CONTACT_PARENT_KEYS, TYPE_KEYS, outside_type
 
 ROOT_ORDER = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
 
@@ -39,7 +39,7 @@ class Node:
 
 
 def build_tree(accounts: list[AccountRead], order: list[str] | None = None) -> list[Node]:
-    """The accounts under their roots (root › type › account under Assets and Liabilities), the types in the person's
+    """The accounts under their roots (root › type › account under Assets and Liabilities, a person's one level further down), the types in the person's
     `order`, accounts by name."""
     nodes = {a.id: Node(a) for a in accounts}
     roots: list[Node] = []
@@ -70,11 +70,13 @@ def build_tree(accounts: list[AccountRead], order: list[str] | None = None) -> l
 
 
 def without_contacts(roots: list[Node]) -> list[Node]:
-    """The tree without a person's two accounts and the Contacts parents they sit under: they belong to the People pages,
-    not to the Accounts page or the pickers."""
+    """The tree without people's accounts and the Contacts parents they sit under: they belong to the People pages, not to
+    the Accounts page's lists or the pickers. The balance of the type above them still counts them."""
     for node in roots:
         node.children = [
-            c for c in node.children if not c.account.contact_account and c.account.system_key not in CONTACT_KEYS
+            c
+            for c in node.children
+            if not c.account.contact_account and c.account.system_key not in CONTACT_PARENT_KEYS
         ]
         without_contacts(node.children)
     return roots
@@ -86,16 +88,10 @@ def roots_by_id(accounts: AccountService) -> dict[UUID, str]:
 
 
 def person_labels(accounts: list[AccountRead]) -> tuple[dict[UUID, str], dict[UUID, str]]:
-    """For each of a person's accounts that holds entries (`Assets › Contacts › Anu › Inside`): the person it stands for
-    (Anu), and what to call the account where one is named (Anu; "Anu (outside the budget)" for an Outside one). Their
-    own names (Inside, Outside) say nothing on their own."""
-    by_id = {a.id: a for a in accounts}
-    people: dict[UUID, str] = {}
-    names: dict[UUID, str] = {}
-    for a in accounts:
-        parent = by_id.get(a.parent_id) if a.parent_id else None
-        if not a.contact_account or parent is None or not parent.contact_account:
-            continue
-        people[a.id] = parent.name
-        names[a.id] = f"{parent.name} (outside the budget)" if a.name == OUTSIDE_NAME else parent.name
+    """For each of the people's accounts (`Assets › Cash › Contacts › Anu`): the person it stands for (Anu), and what to
+    call the account where one is named (Anu; "Anu (outside the budget)" for a Reserve or Loan one)."""
+    people = {a.id: a.name for a in accounts if a.contact_account}
+    names = {
+        a.id: f"{a.name} (outside the budget)" if outside_type(a) else a.name for a in accounts if a.contact_account
+    }
     return people, names

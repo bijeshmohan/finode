@@ -53,11 +53,9 @@ def test_each_type_has_one_parent_under_its_root(s):
         "liabilities.cards": ("Credit", roots["Liabilities"], None),
         "assets.investment": ("Reserve", roots["Assets"], None),
         "liabilities.loan": ("Loan", roots["Liabilities"], None),
-        "assets.contacts": ("Contacts", roots["Assets"], None),
-        "liabilities.contacts": ("Contacts", roots["Liabilities"], None),
     }
     s.accounts.ensure_roots()
-    assert len(_parents(s)) == 6, "made once"
+    assert len(_parents(s)) == 4, "made once"
 
 
 def test_a_parents_balance_is_the_sum_of_its_accounts(s):
@@ -125,18 +123,21 @@ def test_type_and_budget_come_from_the_column(s):
         "liabilities.loan": False,
     }, "the type decides the budget: Reserve and Loan are outside it"
     people = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
-    owed = [a for a in people if a.name == "Inside"]
-    assert len(owed) == 2 and all(in_budget(a) and not type_key(a) for a in owed), (
-        "a person's Inside accounts are inside the budget, though not of a type a person picks"
-    )
-    outside = [a for a in people if a.name == "Outside"]
-    assert len(outside) == 2 and not any(in_budget(a) or type_key(a) for a in outside), (
-        "their Outside accounts are outside it"
-    )
+    assert {a.type for a in people} == set(TYPE_KEYS) and len(people) == 4, "one of each type"
+    assert {a.type for a in people if in_budget(a)} == {"assets.cash", "liabilities.cards"}, "by the same rule"
     parents = _parents(s)
-    holders = [by_id[a.parent_id] for a in owed if a.parent_id]
-    assert {h.name for h in holders} == {"Asha"}
-    assert {h.parent_id for h in holders} == {parents["assets.contacts"].id, parents["liabilities.contacts"].id}
+    for a in people:
+        holder = by_id[a.parent_id]
+        assert a.name == "Asha" and (holder.name, holder.system_key) == ("Contacts", f"{a.type}.contacts")
+        assert holder.parent_id == parents[a.type].id
+
+
+def test_contacts_is_not_a_name_for_an_account(s):
+    with pytest.raises(ValueError, match="where finode keeps people's accounts"):
+        _make(s, "contacts", "assets.cash")
+    hdfc = _make(s, "HDFC", "assets.cash")
+    with pytest.raises(ValueError, match="where finode keeps people's accounts"):
+        s.accounts.update(hdfc.id, AccountUpdate(name="Contacts"))
 
 
 def test_accounts_of_different_types_do_not_merge(s):

@@ -49,7 +49,7 @@ since 2026-12-19 ([categories-and-envelopes.md](../categories-and-envelopes.md))
 resets on the 1st, and a short envelope stays short until money is moved in (`services/envelope.py`).
 
 **An entry's split** (its move's legs on the person's envelopes, `services/envelope_split.py`): an entry's budget flow is what its budget
-accounts (every Cash and Credit account and every person's Inside account, `account_types.in_budget`) gained or lost
+accounts (every Cash and Credit account, people's included, `account_types.in_budget`) gained or lost
 together. Money that left the budget is split across envelopes by amount, when it is recorded or later, together at
 most what left; money that came in (a refund) may name the envelopes it gives back to. A split is never derived from
 the categories: a category says what the money was for, an envelope where it came from. Editing an entry keeps its
@@ -70,7 +70,7 @@ per-day figures, Watch, Where it went) and changes nothing:
 **Reserve and Loan** are outside the budget (step 3 of [the budget boundary](../budget-boundary.md)): an EMI, a SIP or
 a deposit into one leaves the budget (labelled by the category on its Reserve or Loan line, and split across envelopes
 like any other money that leaves), and money coming out of one into Cash or Credit carries an earning category
-(Borrowed, Redeemed) and raises Unallocated. A person's Inside accounts are inside
+(Borrowed, Redeemed) and raises Unallocated. A person's Cash and Credit accounts are inside
 the budget like Credit (step 4): a bill a friend paid counts on its own day, lending and settling up are transfers,
 what people owe you counts in Unallocated (what you owe them takes from it), and forgiving a debt is spending or
 earning under a category (the spending waits to be filed in an envelope).

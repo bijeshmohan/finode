@@ -69,9 +69,10 @@ from ..schemas.backup import (
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names, split_note
 from .account import OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import TYPE_NAMES, TYPE_ROOTS, type_key, type_order
+from .account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, outside_type, type_key, type_order
 from .cash_flow import CashFlowConversion
 from .category import CategoryService
+from .contact import ROLE_OF_TYPE
 from .envelope_split import spends_from_categories
 from .flatten import flat_category_names
 
@@ -113,20 +114,18 @@ class BackupService:
         # A type's parent (Assets › Cash) is finode's, not the person's: the file leaves it out and names each account's
         # root as its parent, as files have since version 7; a restore puts the account back under its type's parent.
         parents = {a.id: a.parent_id for a in every if a.system_key is not None}
-        # A person's accounts are written under their root, as files have always had them, and the account named after the
-        # person that holds them is left out: a restore makes them all again with the contact.
-        links = self.contacts.links()
-        holders = {k.account_id: k.role for k in links if k.role in ("assets", "liabilities")}
+        # A person's accounts are written under their root, as files have always had them: a restore makes them again with
+        # the contact.
         named = {c.id: c.name for c in self.contacts.list()}
         # each written under the person's name (what files have always called them)
         person_names = {
-            k.account_id: named[k.contact_id] + (" (outside)" if k.role.endswith("_outside") else "")
-            for k in links
-            if k.account_id not in holders
+            a.id: named[a.contact_id] + (" (outside)" if outside_type(a) else "")
+            for a in every
+            if a.contact_id is not None
         }
-        roots = {a.name: a.id for a in every if a.parent_id is None}
-        for holder, role in holders.items():
-            parents[holder] = roots[role.capitalize()]
+        root_of = {a.id: a.parent_id for a in every if a.system_key in TYPE_KEYS}
+        for parent, above in parents.items():  # a Contacts sits under its type: its people are written under the root
+            parents[parent] = root_of.get(above, above) if above is not None else None
         accounts = [a for a in every if a.id not in parents]
         # A category is an account, written apart in `categories` (version 10): a line on one names its root and it.
         leaves = {c.id for c in self.cr.list() if c.system_key is None}
@@ -166,7 +165,7 @@ class BackupService:
                     due_day=a.due_day,
                     bill_rounding=cast(BillRounding, a.bill_rounding),
                     # A person's account is written without its type (the file's contacts say whose it is).
-                    type=cast(AccountType | None, type_key(a)),
+                    type=cast(AccountType | None, type_key(a)) if a.contact_id is None else None,
                     pinned=a.pinned,
                 )
                 for a in accounts
@@ -234,7 +233,7 @@ class BackupService:
         return file.model_dump(mode="json")
 
     def _export_contacts(self) -> list[BackupContact]:
-        accounts = {(k.contact_id, k.role): k.account_id for k in self.contacts.links()}
+        accounts = {(a.contact_id, ROLE_OF_TYPE[a.type]): a.id for a in self.ar.list() if a.contact_id and a.type}
 
         return [
             BackupContact(
@@ -824,7 +823,7 @@ class BackupService:
             roots = {a.name: a for a in every if a.parent_id is None}
             type_parents = {a.system_key: a.id for a in every if a.system_key is not None}
             by_old = {a.id: a for a in file.accounts}
-            # A person's accounts are made again with the contact, under Contacts › the person (whatever an older file
+            # A person's accounts are made again with the contact, under each type's Contacts (whatever an older file
             # called them: "Due from Anu" straight under Assets), and the file's ones stand for them.
             people_roles = {
                 account: role
@@ -889,9 +888,10 @@ class BackupService:
                     )
                 )
                 contact_ids[c.id] = contact.id
-                made_for = self.accounts.create_contact_accounts(c.name)
-                for role, account_id in made_for.items():
-                    self.contacts.link(contact.id, account_id, role)
+                made_for = {
+                    ROLE_OF_TYPE[key]: account_id
+                    for key, account_id in self.accounts.create_contact_accounts(contact.id, c.name).items()
+                }
                 for old, role in (
                     (c.receivable_account, "receivable"),
                     (c.payable_account, "payable"),

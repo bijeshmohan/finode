@@ -1,6 +1,6 @@
 """Net worth: everything owned less everything owed, inside the budget or not, at what was paid. Read from the
-parents finode makes, so every account counts once: Cash, Reserve and what people owe you, less Credit, Loan and
-what you owe people."""
+parents finode makes, so every account counts once: Cash and Reserve less Credit and Loan, each
+with what people owe you or you owe them."""
 
 from tests.books import category, leg
 from tests.svc import report
@@ -32,12 +32,10 @@ def test_every_account_counts_at_what_was_paid(client):
     found = report(client, "net-worth")
     lines = {line["key"]: (line["name"], float(line["amount"]), line["owed"]) for line in found["lines"]}
     assert lines == {
-        "assets.cash": ("Cash", 8500, False),
+        "assets.cash": ("Cash", 10000, False),
         "assets.investment": ("Reserve", 50000, False),
-        "assets.contacts": ("People owe you", 1500, False),
         "liabilities.cards": ("Credit", 400, True),
         "liabilities.loan": ("Loan", 30000, True),
-        "liabilities.contacts": ("You owe people", 0, True),
     }
     assert float(found["assets"]) == 60000 and float(found["liabilities"]) == 30400
     assert float(found["net_worth"]) == 29600, "lending to Alice moved money, it did not lose any"
@@ -46,11 +44,17 @@ def test_every_account_counts_at_what_was_paid(client):
 
     view = client.get("/api/views/accounts").json()
     assert view["net_worth"] == found["net_worth"] and view["net_worth_lines"] == found["lines"]
+    kinds = {k["type"]: k for k in view["kinds"]}
+    cash = kinds["assets.cash"]
+    assert (float(cash["total"]), float(cash["people"])) == (10000, 1500), "what Alice owes counts in the Cash total"
+    assert [c["name"] for c in cash["cards"]] == ["HDFC"], "and is one figure, not an account in the list"
+    assert float(view["in_accounts"]) == 10000 and float(view["in_budget"]) == 9600
+    assert float(kinds["assets.investment"]["people"]) == 0
 
 
 def test_on_a_day_and_when_empty(client):
     empty = report(client, "net-worth")
-    assert float(empty["net_worth"]) == 0 and len(empty["lines"]) == 6 and empty["currency"]
+    assert float(empty["net_worth"]) == 0 and len(empty["lines"]) == 4 and empty["currency"]
     bank = account(client, "HDFC", "assets.cash")
     income = category(client, "Salary", kind="income")
     body = {"date": "2026-01-10", "postings": [leg(bank, "debit", "700"), leg(income, "credit", "700")]}

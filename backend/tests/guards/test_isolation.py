@@ -373,8 +373,6 @@ def test_b_sees_only_b_in_every_list_and_page(client: TestClient, session, world
             "Mine",
             "Opening Balances",
             "Bea's friend",
-            "Inside",
-            "Outside",
         }
         mine = {c["name"] for c in client.get("/api/categories/").json() if not c["system_key"]}
         assert mine == {"Bills"}, "only B's own (each root reads as Uncategorised)"

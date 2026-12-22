@@ -428,8 +428,10 @@
                   "liabilities.cards",
                   "assets.investment",
                   "liabilities.loan",
-                  "assets.contacts",
-                  "liabilities.contacts"
+                  "assets.cash.contacts",
+                  "liabilities.cards.contacts",
+                  "assets.investment.contacts",
+                  "liabilities.loan.contacts"
                 ],
                 "type": "string"
               },
@@ -5909,6 +5911,11 @@
             "title": "Owed",
             "type": "boolean"
           },
+          "people": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "People",
+            "type": "string"
+          },
           "total": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total",
@@ -5932,6 +5939,7 @@
           "in_budget",
           "total",
           "owed",
+          "people",
           "all_closed",
           "cards"
         ],
@@ -12429,7 +12437,7 @@
     },
     "/api/contacts/": {
       "get": {
-        "description": "Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the ledger\naccounts behind it, inside the budget (Assets:Contacts:X:Inside: they owe you, Liabilities:Contacts:X:Inside: you\nowe them) and outside it (the two `Outside` accounts), what each holds, and the day of the latest thing done with\nthem. `q` looks in name, email, phone and notes; `owing` keeps those who owe you\n(`receivable`) or whom you owe (`payable`).",
+        "description": "Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the ledger\naccounts behind it, inside the budget (Assets:Cash:Contacts:X: they owe you, Liabilities:Credit:Contacts:X: you\nowe them) and outside it (the same under Reserve and Loan), what each holds, and the day of the latest thing done with\nthem. `q` looks in name, email, phone and notes; `owing` keeps those who owe you\n(`receivable`) or whom you owe (`payable`).",
         "operationId": "list_contacts_api_contacts__get",
         "parameters": [
           {

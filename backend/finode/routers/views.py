@@ -116,7 +116,6 @@ from ..services import people_view as people_view_service
 from ..services.account_tree import Node, build_tree
 from ..services.account_types import (
     BUDGET_KEYS,
-    MONEY_KEYS,
     TYPE_ICONS,
     TYPE_KEYS,
     TYPE_NAMES,
@@ -578,6 +577,7 @@ def accounts_view(accounts: Accounts):
                 in_budget=k.type in BUDGET_KEYS,
                 total=k.total,
                 owed=k.owed,
+                people=k.people,
                 all_closed=k.all_closed,
                 cards=[_card(n) for n in k.items],
             )
@@ -627,7 +627,7 @@ def account_view(
         cards=[_card(n) for n in page.cards],
         can_pin=page.can_pin,
         pinned=account.pinned,
-        can_edit=node.kind == "user",
+        can_edit=node.kind == "user" and not account.contact_account,
         postable=node.postable,
         new_transaction_url=page.new_transaction_url,
         upcoming=[
@@ -970,7 +970,7 @@ def proposal_form_view(proposal_id: UUID, proposals: Proposals, accounts: Accoun
     spending = [g for g in category_groups(categories.list()) if g[0] == "Expenses"]
     paying = []
     if proposal.paid > 0:
-        in_budget = {TYPE_NAMES[key] for key in MONEY_KEYS}
+        in_budget = {TYPE_NAMES[key] for key in BUDGET_KEYS}
         tree = build_tree(accounts.list())
         paying = [g for g in posting_groups(tree, order=accounts.type_order()) if g[0] in in_budget]
     return ProposalFormView(proposal=proposal, categories=_pick_groups(spending), accounts=_pick_groups(paying))

@@ -4,8 +4,8 @@ An expense (who shares it, how, and who paid what) is saved and recorded as one 
 
 - your own share is spent (a debit to Expenses under the expense's category), so only that counts against your budget;
 - what you paid leaves the accounts you name (credits);
-- each contact is settled against their own payment: one who paid less than their share owes you (debit Assets:Contacts:X:Inside
-  for the difference), one who paid more is owed (credit Liabilities:Contacts:X:Inside). A contact's payment never touches your accounts.
+- each contact is settled against their own payment: one who paid less than their share owes you (debit Assets:Cash:Contacts:X
+  for the difference), one who paid more is owed (credit Liabilities:Credit:Contacts:X). A contact's payment never touches your accounts.
 
 Every difference becomes an obligation of that one contact; nobody owes a third contact. The entry balances because the
 shares and the payments both add up to the total, which recording insists on. Drafts (saved, not yet recorded) were

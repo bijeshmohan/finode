@@ -47,8 +47,9 @@ def test_an_export_imports_again_for_someone_else(client):
         as_user(TEST_USER_ID)
 
 
-def test_a_persons_accounts_are_not_imported(client):
-    text = "2026-01-02 Asha\n    Assets:Contacts:Asha  50.00\n    Equity:Opening Balances\n"
+@pytest.mark.parametrize("path", ["Assets:Contacts:Asha", "Assets:Cash:Contacts:Asha", "Assets:Cash:Contacts"])
+def test_a_persons_accounts_are_not_imported(client, path):
+    text = f"2026-01-02 Asha\n    {path}  50.00\n    Equity:Opening Balances\n"
     done = _import(client, text)
     assert done.status_code == 400 and "come back only with the person, by restoring a backup" in done.text
 

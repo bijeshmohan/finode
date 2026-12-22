@@ -7,7 +7,6 @@ from uuid import UUID
 from sqlmodel import Session, col, func, select
 
 from ..models.account import Account
-from ..models.contact import ContactAccount
 from ..schemas.account import AccountBase, AccountUpdate
 from .book import BookRepository
 from .cache import remember, remembered
@@ -24,11 +23,13 @@ class AccountRepository:
         self,
         data: AccountBase,
         pinned: bool = False,
+        contact_id: UUID | None = None,
     ) -> Account:
         values = data.model_dump()
         account = Account(
             **values,
             pinned=pinned,
+            contact_id=contact_id,
             user_id=self.uid,
             book_id=self.book_id(),
         )
@@ -53,19 +54,13 @@ class AccountRepository:
 
     def list(self) -> builtins.list[Account]:
         """Every account of the person, loaded once per session (see repositories/cache.py)."""
-        # The contact accounts come in the same query (the account service marks them), so no page pays for them apart.
-        statement = (
-            select(Account, ContactAccount.account_id)
-            .outerjoin(ContactAccount, col(ContactAccount.account_id) == col(Account.id))
-            .where(Account.user_id == self.uid)
-        )
+        statement = select(Account).where(Account.user_id == self.uid)
 
         def load() -> builtins.list[Account]:
             rows = self.db.exec(statement).all()
-            remember(self.db, ("contact_accounts", self.uid), frozenset(c for _, c in rows if c is not None))
-            if rows:  # and so does the book they are all in (BookRepository.current_id)
-                remember(self.db, ("book", self.uid), rows[0][0].book_id)
-            return [account for account, _ in rows]
+            if rows:  # the book they are all in comes along (BookRepository.current_id)
+                remember(self.db, ("book", self.uid), rows[0].book_id)
+            return list(rows)
 
         return list(remembered(self.db, ("accounts", self.uid), load))
 
@@ -131,7 +126,6 @@ class AccountRepository:
         return self.db.exec(statement).first() is not None
 
     def contact_account_ids(self) -> frozenset[UUID]:
-        """The accounts that stand for contacts (Assets:Contacts:X and its Inside and Outside, the same under
-        Liabilities), loaded once per session."""
-        statement = select(ContactAccount.account_id).where(ContactAccount.user_id == self.uid)
-        return frozenset(remembered(self.db, ("contact_accounts", self.uid), lambda: self.db.exec(statement).all()))
+        """The accounts that stand for contacts (Assets:Cash:Contacts:X and the same under the other types), from the
+        account list."""
+        return frozenset(a.id for a in self.list() if a.contact_id is not None)

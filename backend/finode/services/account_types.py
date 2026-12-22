@@ -8,11 +8,11 @@ Each type is also a parent account, made by finode under the type's root (`accou
 `Assets › Cash › HDFC`. A person's account of that type sits under it; the parent holds no entries of its own, and its
 balance is the sum of the accounts under it.
 
-A person's accounts sit under a parent of their own, `Contacts`, one under Assets and one under Liabilities
-(`CONTACT_KEYS`, the parents' key). Under each, the person has an account named after them that holds two: `Inside`
-(inside the budget, like Credit; its type is the parent's key) and `Outside` (outside it, like a Reserve or a Loan;
-`OUTSIDE_CONTACT_KEYS`): `Assets › Contacts › Ravi › Inside`. Contacts is not a type a person picks: finode makes those
-accounts with the contact (2026-12-08, the owner's choice: a large loan to or from a person stays out of the budget)."""
+A person has an account of each type too, named after them, under that type's own `Contacts` (`CONTACT_PARENTS`, the
+parents' keys): `Assets › Cash › Contacts › Ravi` (what Ravi owes you, inside the budget), `Liabilities › Credit › Contacts
+› Ravi` (what you owe Ravi), and the same under Reserve and Loan for a large, longer loan kept outside the budget. They
+are accounts of their type in every way (the owner's choice, 2026-12-22): the budget follows from the type and they count
+in its total. `accounts.contact_id` says whose they are; finode makes them with the contact."""
 
 from typing import Protocol
 
@@ -26,20 +26,10 @@ TYPE_NAMES: dict[str, str] = {
     "assets.investment": "Reserve",
     "liabilities.loan": "Loan",
 }
-# A person's accounts: what they owe you (under Assets › Contacts) and what you owe them (under Liabilities › Contacts).
-CONTACT_KEYS: tuple[str, ...] = ("assets.contacts", "liabilities.contacts")
+# The parent that holds people's accounts under each type (`accounts.system_key`), by the type's key.
 CONTACTS_NAME = "Contacts"
-CONTACT_ROOTS: dict[str, str] = {"assets.contacts": "Assets", "liabilities.contacts": "Liabilities"}
-# A person's accounts outside the budget (a large loan to or from them), next to the ones inside it.
-OUTSIDE_CONTACT_KEYS: tuple[str, ...] = ("assets.contacts.outside", "liabilities.contacts.outside")
-# Every key a person's own account carries as its type: inside the budget or outside it.
-PERSON_KEYS: frozenset[str] = frozenset({*CONTACT_KEYS, *OUTSIDE_CONTACT_KEYS})
-# What a person's two accounts under their name are called.
-INSIDE_NAME, OUTSIDE_NAME = "Inside", "Outside"
-# (The types whose money is budgeted, `BUDGET_KEYS`, are the model's: the budget ledger is written from them too. A
-# person's accounts are budgeted: what a friend paid for you is spending on the day, settling up a transfer.)
-# The money a person holds or owes on their own accounts (cash on hand), people's accounts left out.
-MONEY_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards"})
+CONTACT_PARENTS: dict[str, str] = {key: f"{key}.contacts" for key in TYPE_KEYS}
+CONTACT_PARENT_KEYS: frozenset[str] = frozenset(CONTACT_PARENTS.values())
 # Each type's icon (drawn from the app's category-icons.json; tests/guards/test_category_icon_set.py checks it is there).
 TYPE_ICONS: dict[str, str] = {
     "assets.cash": CASH,
@@ -73,26 +63,26 @@ class _Typed(Protocol):
 
 
 def type_key(account: _Typed) -> str | None:
-    """The account's type (`TYPE_KEYS`), or None for anything else: a root, a type's parent, Opening Balances, a
-    person's account."""
+    """The account's type (`TYPE_KEYS`), or None for anything else: a root, a type's parent, a category, Opening
+    Balances."""
     return account.type if account.type in TYPE_KEYS else None
 
 
 def type_icon(account: _Typed) -> str | None:
-    """The icon of the account's type, or None when it has none (a root, Opening Balances, a person's account)."""
+    """The icon of the account's type, or None when it has none (a root, a category, Opening Balances)."""
     key = type_key(account)
     return TYPE_ICONS[key] if key else None
 
 
 def in_budget(account: _Typed) -> bool:
-    """Whether the account's money is part of the budget: a Cash or Credit account and a person's account are, an
-    Reserve or Loan is not (nor a type's own parent, a root or Opening Balances)."""
+    """Whether the account's money is part of the budget: a Cash or Credit account is (a person's included), a Reserve or
+    Loan is not (nor a type's own parent, a root or Opening Balances)."""
     return account.type in BUDGET_KEYS
 
 
 def outside_type(account: _Typed) -> bool:
-    """A Reserve, a Loan or a person's account outside the budget: money crossing to or from it carries a category."""
-    return (account.type in TYPE_KEYS and account.type not in BUDGET_KEYS) or account.type in OUTSIDE_CONTACT_KEYS
+    """A Reserve or a Loan (a person's included): an account outside the budget."""
+    return account.type in TYPE_KEYS and account.type not in BUDGET_KEYS
 
 
 def type_order(saved: str | None) -> list[str]:

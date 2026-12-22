@@ -691,8 +691,8 @@ export interface paths {
         /**
          * List Contacts
          * @description Your contacts, by name or (`sort=balance`) by how much is outstanding, the biggest first. Each carries the ledger
-         *     accounts behind it, inside the budget (Assets:Contacts:X:Inside: they owe you, Liabilities:Contacts:X:Inside: you
-         *     owe them) and outside it (the two `Outside` accounts), what each holds, and the day of the latest thing done with
+         *     accounts behind it, inside the budget (Assets:Cash:Contacts:X: they owe you, Liabilities:Credit:Contacts:X: you
+         *     owe them) and outside it (the same under Reserve and Loan), what each holds, and the day of the latest thing done with
          *     them. `q` looks in name, email, phone and notes; `owing` keeps those who owe you
          *     (`receivable`) or whom you owe (`payable`).
          */
@@ -2618,7 +2618,7 @@ export interface components {
             /** Statement Day */
             statement_day?: number | null;
             /** System Key */
-            system_key?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan" | "assets.contacts" | "liabilities.contacts") | null;
+            system_key?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan" | "assets.cash.contacts" | "liabilities.cards.contacts" | "assets.investment.contacts" | "liabilities.loan.contacts") | null;
             /** Type */
             type?: ("assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan") | null;
             /**
@@ -4621,6 +4621,8 @@ export interface components {
             name: string;
             /** Owed */
             owed: boolean;
+            /** People */
+            people: string;
             /** Total */
             total: string;
             /**

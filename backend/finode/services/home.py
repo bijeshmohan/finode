@@ -192,7 +192,7 @@ def home_view(
     recent = list_rows(chunk, index, transactions)
     roots = {a.name: a.id for a in all_accounts if a.parent_id is None}
     system_ids = {a.id for a in all_accounts if AccountService.is_opening_balances(a, all_accounts)}
-    has_account = any(type_key(a) for a in all_accounts)
+    has_account = any(type_key(a) and not a.contact_account for a in all_accounts)
 
     # Opening balances are bookkeeping, not a transaction the person recorded.
     def recorded(rows: list[TransactionRow]) -> bool:
@@ -371,7 +371,8 @@ def _soon(
 ) -> Soon:
     """What leaves or reaches the accounts from tomorrow to a week from today (entries
     dated ahead), and card bills due by then or overdue, with what the Cash accounts will hold after."""
-    cash_ids = {a.id for a in all_accounts if a.type == "assets.cash"}
+    # Money to pay with: what a person owes you counts in the Cash total but cannot pay a bill, so it is left out here.
+    cash_ids = {a.id for a in all_accounts if a.type == "assets.cash" and not a.contact_account}
     cash_now = sum((a.balance for a in all_accounts if a.id in cash_ids), ZERO)
     found = coming_days(coming, accounts, categories, today + timedelta(days=SOON_DAYS))
     rows: list[SoonRow] = []

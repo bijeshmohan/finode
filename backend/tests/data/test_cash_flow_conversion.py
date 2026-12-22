@@ -13,7 +13,7 @@ from finode.schemas.account import AccountBase
 from finode.schemas.category import CategoryCreate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
-from finode.services.account_types import in_budget
+from finode.services.account_types import TYPE_KEYS, in_budget
 from finode.services.cash_flow import CashFlowConversion, ConversionRefused
 from finode.services.contact import ContactService
 from finode.services.transaction import TransactionService
@@ -244,11 +244,10 @@ def test_kept_accounts_sit_under_their_types_parents(books):
     }, "the type of the built-in group each sat in, or the one chosen"
     parents = {a.system_key: a.id for a in by_id.values() if a.system_key}
     assert {i: by_id[i].parent_id for i in kept} == {i: parents[by_id[i].type] for i in kept}
-    assert {by_id[p].parent_id for p in parents.values()} == {roots["Assets"], roots["Liabilities"]}
+    assert {by_id[parents[key]].parent_id for key in TYPE_KEYS} == {roots["Assets"], roots["Liabilities"]}
     assert all(in_budget(by_id[i]) for i in kept)
     asha = by_id[books.ids.asha.receivable_account_id]
-    holder = by_id[asha.parent_id] if asha.parent_id else None
-    assert holder is not None and holder.parent_id == parents["assets.contacts"] and asha.type == "assets.contacts", (
+    assert asha.parent_id == parents["assets.cash.contacts"] and asha.type == "assets.cash", (
         "a person's account stays under Contacts"
     )
 

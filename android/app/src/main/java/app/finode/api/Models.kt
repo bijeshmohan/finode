@@ -376,6 +376,8 @@ data class KindRow(
     @SerialName("in_budget") val inBudget: Boolean? = null,
     val total: String,
     val owed: Boolean = false,
+    /** The part of the total on people's accounts of this type; null in a copy saved before 2026-12-22. */
+    val people: String? = null,
     @SerialName("all_closed") val allClosed: Boolean = false,
     val cards: List<AccountCard> = emptyList(),
 )
@@ -394,7 +396,7 @@ data class AccountsView(
     @SerialName("has_closed") val hasClosed: Boolean = false,
 )
 
-/** A line of the sum behind net worth: Cash, Reserve, People owe you, less Credit, Loan, You owe people. */
+/** A line of the sum behind net worth: Cash and Reserve, less Credit and Loan (people's accounts count with their type). */
 @Serializable
 data class NetWorthLine(val key: String, val name: String, val amount: String, val owed: Boolean = false)
 
