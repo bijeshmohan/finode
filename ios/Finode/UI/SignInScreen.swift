@@ -37,7 +37,7 @@ struct SignInScreen: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     if options.testNotice {
-                        (Text("This is a test. ").bold() + Text("This is a test version run by a person, not a company. Your data is stored on a server I can technically access, but I won't look at it unless you ask me to help with a problem. Data may be reset. Nothing here is financial advice."))
+                        Text("\(Text("This is a test. ").bold())This is a test version run by a person, not a company. Your data is stored on a server I can technically access, but I won't look at it unless you ask me to help with a problem. Data may be reset. Nothing here is financial advice.")
                             .font(.subheadline)
                             .padding(14)
                             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
