@@ -6,6 +6,9 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  # The Xcode the project was last checked with: Xcode asks to "Update to recommended settings" while this is older
+  # than itself. Raising it changes no build setting.
+  xcodeVersion: "27.2"
 # The server's address, the signing team and the app's identifier: the defaults, then this Mac's own Local.xcconfig.
 # A value set below would win over both, so those three are set only there.
 configFiles:
