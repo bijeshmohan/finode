@@ -63,6 +63,19 @@ class EnvelopesTest {
     }
 
     @Test
+    fun aMergeSaysWhatWillMove() {
+        val m = json.decodeFromString(
+            EnvelopeMerge.serializer(),
+            """
+            {"dry_run": true, "merged": false, "source": "Snacks", "into": "Food", "balance_moved": "-200.00",
+             "into_balance": "500.00", "balance_after": "300.00", "entries_moved": 1, "fills_moved": 3, "moves_dropped": 1}
+            """,
+        )
+        assertEquals("300.00", m.balanceAfter)
+        assertEquals("Food takes over 1 entry and 3 fills and moves from Snacks, and Snacks is deleted.", m.says.substringBefore(" Unallocated"))
+    }
+
+    @Test
     fun anEntrysPartsRead() {
         val c = json.decodeFromString(
             CategorySplit.serializer(),

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.EnvelopeLine
+import app.finode.api.EnvelopeMerge
 import app.finode.api.EnvelopeMoveBody
 import app.finode.api.EnvelopeRowRead
 import app.finode.api.EnvelopeView
@@ -249,6 +250,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     var menu by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
+    var merging by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving()
     if (editing) EnvelopeFormSheet(api, { editing = false }, done, envelopeId = id)
     Loaded(id, changes, load = { api.envelope(id) }, modifier = modifier) { v: EnvelopeView ->
@@ -256,6 +258,13 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         val me = v.envelope
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others), { moving = null }, done)
+        }
+        if (merging) {
+            EnvelopeMergeSheet(api, books, me, v.others, { merging = false }) { said ->
+                merging = false
+                onBack() // this envelope is gone
+                done(said)
+            }
         }
         if (asking) {
             AlertDialog(
@@ -283,6 +292,9 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         ActionButton("more", "More") { menu = true }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Edit envelope") }, onClick = { menu = false; editing = true })
+                            if (v.others.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text("Merge into…") }, onClick = { menu = false; merging = true })
+                            }
                             DropdownMenuItem(text = { Text("Delete envelope", color = t.danger) }, onClick = { menu = false; asking = true })
                         }
                     }
@@ -403,6 +415,55 @@ private fun EnvelopeMoveSheet(api: Api, books: Books, start: Moving, groups: Lis
                 }
             }
         }
+    }
+}
+
+/** Merging an envelope into another: the one that stays is picked, the server says what it will hold (a dry run), then
+ * it is done. */
+@Composable
+private fun EnvelopeMergeSheet(
+    api: Api,
+    books: Books,
+    envelope: EnvelopeRowRead,
+    others: List<EnvelopeRowRead>,
+    onDismiss: () -> Unit,
+    merged: Done,
+) {
+    val t = LocalTokens.current
+    var into by rememberSaveable { mutableStateOf<String?>(null) }
+    val saving = rememberSaving()
+    val groups = listOf(
+        PickGroup("Envelopes", others.map { PickOption(it.envelopeId, it.name, balance = it.balance, icon = it.icon, tint = it.tint) }),
+    )
+    ActionSheet("Merge ${envelope.name}", onDismiss) {
+        PickField("Into", groups, into, books) { into = it; saving.problem = null }
+        val target = into
+        if (target != null) {
+            SheetData("envelope-merge-$target", load = { api.mergeEnvelope(envelope.envelopeId, target, dryRun = true) }) { m: EnvelopeMerge ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MergeLine(m.source, balanceText(m.balanceMoved, books))
+                    MergeLine(m.into, balanceText(m.intoBalance, books))
+                    HorizontalDivider(color = t.border)
+                    MergeLine("${m.into} after merging", balanceText(m.balanceAfter, books))
+                    Text(m.says, color = t.muted, fontSize = 14.sp)
+                    SaveButton("Merge into ${m.into}", saving) {
+                        saving.run {
+                            api.mergeEnvelope(envelope.envelopeId, target)
+                            merged("${m.source} merged into ${m.into}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MergeLine(name: String, figure: String) {
+    val t = LocalTokens.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(name, color = t.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(figure, color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
     }
 }
 

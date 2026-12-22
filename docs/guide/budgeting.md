@@ -30,7 +30,8 @@ You have ₹50,000 in your bank account, and no envelopes filled yet.
 
 - **Short** envelopes are listed first, each with **Cover**, which moves the shortfall in from Unallocated.
 - Every other envelope shows what it holds, its last fill or spend, and a bar for what is left of its last fill.
-- Tap an envelope to open its page: its balance, **Fill** and **Move**, and its register, every fill, move and spend with the balance after each, newest first. The **…** menu has Edit, Spending by month and Delete.
+- Tap an envelope to open its page: its balance, **Fill** and **Move**, and its register, every fill, move and spend with the balance after each, newest first. The **…** menu has Edit (rename it there, or change its icon, colour and note), Merge into… and Delete.
+- **Merge into…** makes an envelope part of another, say Snacks into Groceries. Groceries keeps its name and takes over what Snacks holds (or is short by) and its history, and Snacks is deleted. You see the new balance before you confirm; it can't be undone.
 - **Add envelope** is at the bottom of the Envelopes page.
 - Spending you recorded without an envelope waits in **N entries to categorise** at the top of the page. Until you file it, it comes out of Unallocated.
 - **Moving money** never changes Unallocated. Taking more out of an envelope than it holds asks first.

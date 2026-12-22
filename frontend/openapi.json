@@ -3977,6 +3977,68 @@
         "title": "EnvelopeLine",
         "type": "object"
       },
+      "EnvelopeMergeResult": {
+        "description": "What merging one envelope into another did (or, for a dry run, would do).",
+        "properties": {
+          "balance_after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance After",
+            "type": "string"
+          },
+          "balance_moved": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance Moved",
+            "type": "string"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "entries_moved": {
+            "title": "Entries Moved",
+            "type": "integer"
+          },
+          "fills_moved": {
+            "title": "Fills Moved",
+            "type": "integer"
+          },
+          "into": {
+            "title": "Into",
+            "type": "string"
+          },
+          "into_balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Into Balance",
+            "type": "string"
+          },
+          "merged": {
+            "title": "Merged",
+            "type": "boolean"
+          },
+          "moves_dropped": {
+            "title": "Moves Dropped",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dry_run",
+          "merged",
+          "source",
+          "into",
+          "balance_moved",
+          "into_balance",
+          "balance_after",
+          "entries_moved",
+          "fills_moved",
+          "moves_dropped"
+        ],
+        "title": "EnvelopeMergeResult",
+        "type": "object"
+      },
       "EnvelopeMoveCreate": {
         "description": "Put money in an envelope (from empty: Unallocated), move it between two, or take it back (to empty).",
         "properties": {
@@ -13699,6 +13761,75 @@
           }
         ],
         "summary": "Close Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
+    "/api/envelopes/{envelope_id}/merge": {
+      "post": {
+        "description": "Make this envelope part of another (`into`, an envelope id): its balance, fills, moves and spending become the\nother's, and this one goes for good. `dry_run=true` changes nothing and tells what would move.",
+        "operationId": "merge_envelope_api_envelopes__envelope_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeMergeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Merge Envelope",
         "tags": [
           "envelopes"
         ]

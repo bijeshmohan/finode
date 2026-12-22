@@ -177,6 +177,17 @@ def test_add_edit_close_and_delete_envelopes(client, books):
     assert client.get(f"/api/envelopes/{food}").status_code == 404
 
 
+def test_merge_an_envelope_into_another(client, books):
+    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
+    snacks = client.post("/api/envelopes/", json={"name": "Snacks", "icon": "utensils"}).json()["id"]
+    client.post("/api/envelopes/fill", json={"fills": {food: "100", snacks: "50"}})
+    preview = client.post(f"/api/envelopes/{snacks}/merge", params={"dry_run": True}, json={"into": food})
+    assert preview.status_code == 200 and preview.json()["balance_after"] == "150.00", preview.text
+    assert client.get(f"/api/envelopes/{snacks}").status_code == 200
+    assert client.post(f"/api/envelopes/{snacks}/merge", json={"into": food}).json()["merged"] is True
+    assert client.get(f"/api/envelopes/{snacks}").status_code == 404
+
+
 def test_fill_move_and_read_envelopes(client, books):
     food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
     rent = client.post("/api/envelopes/", json={"name": "Rent", "icon": "house"}).json()["id"]

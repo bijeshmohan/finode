@@ -869,6 +869,32 @@ data class EnvelopeInfo(
 @Serializable
 data class NewEnvelope(val name: String, val icon: String, val tint: String? = null, val details: String? = null)
 
+/** The envelope that takes over another. */
+@Serializable
+data class EnvelopeMergeBody(val into: String)
+
+/** What merging an envelope into another did or, asked first (a dry run), would do. */
+@Serializable
+data class EnvelopeMerge(
+    val source: String,
+    val into: String,
+    /** What the merged envelope holds, what the other holds, and what the other holds with both. */
+    @SerialName("balance_moved") val balanceMoved: String,
+    @SerialName("into_balance") val intoBalance: String,
+    @SerialName("balance_after") val balanceAfter: String,
+    @SerialName("entries_moved") val entriesMoved: Int = 0,
+    @SerialName("fills_moved") val fillsMoved: Int = 0,
+) {
+    /** What happens, before it is done. */
+    val says: String
+        get() {
+            val entries = if (entriesMoved == 1) "1 entry" else "$entriesMoved entries"
+            val fills = if (fillsMoved == 1) "1 fill or move" else "$fillsMoved fills and moves"
+            return "$into takes over $entries and $fills from $source, and $source is deleted. " +
+                "Unallocated and your accounts stay as they are. This can’t be undone."
+        }
+}
+
 @Serializable
 data class EnvelopeDeleted(val outcome: String)
 

@@ -56,3 +56,24 @@ def test_an_entry_on_an_envelope_page_opens_in_its_sheet(signed_in_page: Page, a
     expect(page.get_by_role("dialog").get_by_text("Market").first).to_be_visible()
     expect(page.get_by_text("Page not found")).to_have_count(0)
     assert re.search(r"/envelopes/[0-9a-f-]{36}\?open=", page.url)
+
+
+def test_an_envelope_is_merged_into_another(signed_in_page: Page, api: Api, books):
+    """Rent becomes part of Groceries: the sheet says what Groceries will hold, and its page opens afterwards."""
+    page = signed_in_page
+    shop, rent = books["groceries_envelope"]["id"], books["rent_envelope"]["id"]
+    api.post("/envelopes/fill", fills={shop: "1200", rent: "300"})
+    page.goto(f"/envelopes/{rent}")
+    page.get_by_label("More actions").click()
+    page.get_by_role("button", name="Merge into…").click()
+    sheet = page.get_by_role("dialog", name="Merge Rent")
+    sheet.get_by_role("button", name="Into: Choose an envelope").click()
+    page.get_by_role("dialog", name="Merge into").get_by_text("Groceries").click()
+    expect(sheet.get_by_text("₹1,500")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
+    sheet.get_by_role("button", name="Merge into Groceries").click()
+    page.wait_for_url(re.compile(f"/envelopes/{shop}$"))
+    expect(page.get_by_test_id("envelope-figure")).to_have_text("₹1,500")
+    page.goto("/envelopes")
+    expect(page.locator("main").get_by_role("link", name=re.compile("^Groceries"))).to_be_visible()
+    expect(page.locator("main").get_by_role("link", name=re.compile("^Rent"))).to_have_count(0)

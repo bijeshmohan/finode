@@ -72,6 +72,35 @@ function useRefresh() {
   };
 }
 
+/** What merging an envelope into another would do (a dry run: nothing changes), once the other is chosen. */
+export function useMergePreview(envelopeId: string, into: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...VIEWS, "envelope-merge", envelopeId, into],
+    queryFn: () =>
+      data(
+        api.POST("/api/envelopes/{envelope_id}/merge", {
+          params: { path: { envelope_id: envelopeId }, query: { dry_run: true } },
+          body: { into: into ?? "" },
+        }),
+      ),
+    enabled: into !== null,
+  });
+}
+
+/** Make an envelope part of another; it is gone afterwards, so what was read of it is not asked for again. */
+export function useMergeEnvelope() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, into }: { id: string; into: string }) =>
+      data(api.POST("/api/envelopes/{envelope_id}/merge", { params: { path: { envelope_id: id } }, body: { into } })),
+    onSuccess: async (_, { id }) => {
+      await queryClient.invalidateQueries({ queryKey: VIEWS, predicate: (query) => !query.queryKey.includes(id) });
+    },
+  });
+}
+
 /** Fill an envelope, move money between two, or take it back to Unallocated. */
 export function useMoveEnvelope() {
   const api = useApi();

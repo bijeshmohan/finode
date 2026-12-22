@@ -9,11 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Envelopes
+from ..schemas.account import MergeRequest
 from ..schemas.envelope import (
     EnvelopeCreate,
     EnvelopeDeleteResult,
     EnvelopeFillMany,
     EnvelopeInfo,
+    EnvelopeMergeResult,
     EnvelopeMoveCreate,
     EnvelopeMoveRead,
     EnvelopeSplitRead,
@@ -77,6 +79,13 @@ def close_envelope(envelope_id: UUID, envelopes: Envelopes):
 @router.post("/{envelope_id}/reopen", response_model=EnvelopeInfo)
 def reopen_envelope(envelope_id: UUID, envelopes: Envelopes):
     return _run(envelopes.reopen, envelope_id)
+
+
+@router.post("/{envelope_id}/merge", response_model=EnvelopeMergeResult)
+def merge_envelope(envelope_id: UUID, data: MergeRequest, envelopes: Envelopes, dry_run: bool = False):
+    """Make this envelope part of another (`into`, an envelope id): its balance, fills, moves and spending become the
+    other's, and this one goes for good. `dry_run=true` changes nothing and tells what would move."""
+    return _run(envelopes.merge, envelope_id, data.into, dry_run)
 
 
 @router.delete("/{envelope_id}", response_model=EnvelopeDeleteResult)

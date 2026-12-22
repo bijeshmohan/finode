@@ -197,9 +197,16 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         return call(Request.Builder().url(url(path)).put(payload).build(), client, read)
     }
 
-    private suspend fun <B, T> post(path: String, body: B, write: KSerializer<B>, read: KSerializer<T>, http: OkHttpClient = client): T {
+    private suspend fun <B, T> post(
+        path: String,
+        body: B,
+        write: KSerializer<B>,
+        read: KSerializer<T>,
+        http: OkHttpClient = client,
+        query: Map<String, String?> = emptyMap(),
+    ): T {
         val payload = json.encodeToString(write, body).toRequestBody(jsonType)
-        return call(Request.Builder().url(url(path)).post(payload).build(), http, read)
+        return call(Request.Builder().url(url(path, query)).post(payload).build(), http, read)
     }
 
     suspend fun signIn(email: String, password: String) {
@@ -300,6 +307,16 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         if (change.sendsTint) body["tint"] = change.tint?.let { JsonPrimitive(it) } ?: JsonNull
         patch("/api/envelopes/$id", JsonObject(body).toString())
     }
+
+    /** Makes an envelope part of another; [dryRun] changes nothing and says what would move. */
+    suspend fun mergeEnvelope(id: String, into: String, dryRun: Boolean = false): EnvelopeMerge =
+        post(
+            "/api/envelopes/$id/merge",
+            EnvelopeMergeBody(into),
+            EnvelopeMergeBody.serializer(),
+            EnvelopeMerge.serializer(),
+            query = mapOf("dry_run" to dryRun.toString()),
+        )
 
     suspend fun deleteEnvelope(id: String): EnvelopeDeleted =
         call(Request.Builder().url(url("/api/envelopes/$id")).delete().build(), client, EnvelopeDeleted.serializer())
