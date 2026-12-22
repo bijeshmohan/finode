@@ -71,8 +71,8 @@ import app.finode.money.withCurrency
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-// The actions a page offers, each in a bottom sheet: assign and move budget money, a new account or category, a bill
-// sent by a linked person, settling up. Every rule stays on the server: a sheet sends what was typed and shows the
+// The actions a page offers, each in a bottom sheet: assign and move budget money, a new account or category,
+// settling up. Every rule stays on the server: a sheet sends what was typed and shows the
 // server's refusal in its own words.
 
 /** Called after a save, with what to say in the snackbar; the pages then read the books again. */
