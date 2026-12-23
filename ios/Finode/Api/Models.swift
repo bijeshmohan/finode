@@ -169,7 +169,7 @@ struct FormRow: Decodable, Equatable {
     var postedOn: String? = nil
 }
 
-struct EntryRow: Encodable, Equatable {
+struct EntryRow: Codable, Equatable {
     /// An account or a category id; none for the one line of an entry that stays outside the budget (interest added
     /// to a loan), which posts to plain Expenses or Income.
     let choice: String?
@@ -180,7 +180,7 @@ struct EntryRow: Encodable, Equatable {
     var postedOn: String? = nil
 }
 
-struct EntryForm: Encodable {
+struct EntryForm: Codable, Equatable {
     let kind: String
     let date: String
     let payee: String?
@@ -199,9 +199,23 @@ struct EntryForm: Encodable {
     var outside: Bool = false
 }
 
+extension EntryForm {
+    /// Read back from the phone's own file: a field a later version adds must not make an older entry unreadable.
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            kind: try box.decode(String.self, forKey: .kind), date: try box.decode(String.self, forKey: .date),
+            payee: try box.decodeIfPresent(String.self, forKey: .payee), comment: try box.decodeIfPresent(String.self, forKey: .comment),
+            rows: try box.decodeIfPresent([EntryRow].self, forKey: .rows) ?? [], tags: try box.decodeIfPresent([String].self, forKey: .tags) ?? [],
+            relatedId: try box.decodeIfPresent(String.self, forKey: .relatedId), payeeContact: try box.decodeIfPresent(String.self, forKey: .payeeContact),
+            total: try box.decodeIfPresent(String.self, forKey: .total), share: try box.decodeIfPresent(Share.self, forKey: .share),
+            outside: try box.decodeIfPresent(Bool.self, forKey: .outside) ?? false)
+    }
+}
+
 /// A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part, `received`:
 /// what they received of it for you).
-struct SharePerson: Encodable, Equatable {
+struct SharePerson: Codable, Equatable {
     let contactId: String
     var value: String? = nil
     var theirs: String? = nil
@@ -210,7 +224,7 @@ struct SharePerson: Encodable, Equatable {
 
 /// A bill (`kind` expense: you paid all of it, from the accounts in the entry's rows, shared by `method`) or an income
 /// (`kind` income, from `categoryId`: all of it paid into `accountId`, part of it theirs) shared with people.
-struct Share: Encodable, Equatable {
+struct Share: Codable, Equatable {
     let kind: String
     var categoryId: String? = nil
     var accountId: String? = nil
@@ -695,7 +709,7 @@ struct CategorySplitBody: Encodable {
     let parts: [CategoryPartBody]
 }
 
-struct CategoryPartBody: Encodable {
+struct CategoryPartBody: Codable, Equatable {
     let categoryId: String
     let amount: String
 }
@@ -704,7 +718,7 @@ struct EnvelopeSplitBody: Encodable {
     let parts: [EnvelopePartBody]
 }
 
-struct EnvelopePartBody: Encodable {
+struct EnvelopePartBody: Codable, Equatable {
     let envelopeId: String
     let amount: String
 }

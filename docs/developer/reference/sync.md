@@ -74,7 +74,7 @@ A phone that works its pages out itself must come to the server's figures to the
 - A test fails when an answer changes. If the change is meant, `make worked-examples` writes the files again: read the difference, then commit it. The phones' own tests then fail until they agree.
 - The phones' tests (`WorkedPagesTest.kt`, `WorkedPagesTests.swift`) read the same files and compare every page they work out themselves; pages still read from the server are skipped there.
 
-- `changes.json` is the other direction: actions a phone can take, one after another on the `household` books, and what each did to the entry or the move it names, or why it was refused (`test_worked_changes.py`; the server makes them through `POST /api/sync`). A phone makes the same actions on its own rows and must come to the same, in the same words (`WorkedChangesTest.kt`).
+- `changes.json` is the other direction: actions a phone can take, one after another on the `household` books, and what each did to the entry or the move it names, or why it was refused (`test_worked_changes.py`; the server makes them through `POST /api/sync`). A phone makes the same actions on its own rows and must come to the same, in the same words (`WorkedChangesTest.kt`, `WorkedChangesTests.swift`).
 
 ## Changing what is synced
 

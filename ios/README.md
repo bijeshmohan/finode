@@ -69,7 +69,7 @@ out of `project.yml`. A long press on the icon offers New transaction, Transacti
 
 ## Offline and opening instantly
 
-The phone apps work without a network, the same way on both (here `Finode/Api/Offline.swift`, `Finode/Api/Prefetch.swift`):
+The phone apps work without a network, the same way on both (here `Finode/Api/Offline.swift`, `Finode/Api/Prefetch.swift`, `Finode/Api/BackgroundSend.swift`):
 
 - **The books on the phone.** Every page that shows the books (Envelopes and an envelope, To sort, Accounts and an
   account with its billing cycles and months, Categories and a category, Transactions and an entry, People and what was
@@ -80,29 +80,38 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   downloaded again (`docs/developer/reference/sync.md`). The rules are the server's, written again here, and
   `backend/tests/worked` holds both to the same answers: change one, change the other. Until the first download is
   done, or with a server that has no feed, these pages come from the server like the rest.
-- **Reading, saved first.** What the server still answers (the forms and their choices, Home, the profile; `GET` under `/api`) is kept on the phone, one file per address, in
+- **Reading, saved first.** What the server still answers (Home, the profile, the forms of an account, a category, an envelope and what is done with people; `GET` under `/api`) is kept on the phone, one file per address, in
   storage that is not backed up. A screen opens at once on that copy and takes the server's answer when it comes
   (online or not), so pages never wait on the network; placeholder shapes show only for a page the phone has no copy
-  of, and an error only when there is nothing to show. Forms whose fields start from what they read (an account's,
-  a category's, editing an entry, opening balance, forgive, move money, a bill sent to you) wait for the server, so
-  nothing is changed from an old copy; a new entry's Add screen opens on its saved choices. The app starts the same
+  of, and an error only when there is nothing to show. Forms the server answers whose fields start from what they read (an account's,
+  a category's, opening balance, forgive) wait for it, so nothing is changed from an old copy. The app starts the same
   way: the saved session and profile open the tabs, and the server's replace them.
 - **Reading ahead.** Online (on start, on coming back to the front, after any change), the app brings the books up to
-  date and reads what the server still answers: the Add screen's choices, Home (the widgets' figure) and the profile.
+  date and reads what the server still answers: Home (the widgets' figure) and the profile.
   While the phone has no copy of the books, it reads every page instead, the ones behind the main pages at most every
   15 minutes and four at a time.
   The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
-- **Adding.** A new entry saved offline waits on the phone with its own key (a UUID) and is listed under "Waiting to
-  sync" on Transactions; the offline bar counts them. Balances and budgets do not include it until it is sent.
-  Changing or deleting an entry, and every other action, need the network.
-- **Syncing.** When the network returns (and on start, and on coming back to the front on iOS; Android also sends
-  from a WorkManager job while the app is closed) the entries go oldest first to `POST /api/entries` with the key as
-  `Idempotency-Key`, so a send whose answer was lost is never recorded twice. One the server refuses (a category rule,
-  an account closed since) stays in the list with the server's reason, to try again or delete; it never holds up the
-  others. No network, a sign-in that needs renewing, or a busy server stops the run until the next time.
-- **Signing out** on purpose deletes the books, the saved screens and anything still waiting. Entries left by someone else are
-  dropped when another person signs in. Being offline never signs anyone out.
+- **Saving on the phone first.** Recording, changing, deleting and sorting an entry, and moving money between
+  envelopes, are done to the books on the phone at once, online or not (`Finode/Books/Changes.swift`), and every page shows them.
+  Each is an action that waits in the same SQLite file (`Finode/Books/Waiting.swift`) and goes to `POST /api/sync` with its own
+  key, oldest first, right away or when the network returns (`Finode/Api/BackgroundSend.swift` finishes as the app is left, and asks iOS for another go later). A
+  change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
+  them, so nothing flickers and nothing is counted twice. `backend/tests/worked/changes.json` holds what each action
+  does to what the server does.
+- **What a change is based on.** A form takes `Api.seen` before it reads the entry, and hands it back on saving: what
+  someone else did meanwhile is a clash, never written over unseen, even when a sync brought it in while the form was
+  open. The person's own earlier changes are not clashes.
+- **When the server won't.** A change that is refused, clashes, or whose entry was deleted elsewhere leaves the pages
+  (they show the server's books) and a bar over them asks: try again or discard; keep mine or the other; save it again
+  or leave it deleted. What was done after it to the same entry waits with it.
+- **Still the server's to do**: anything with a person on it, and adding or changing accounts, categories, envelopes,
+  tags and settings. What waits on the phone is sent first, so they are done in order. A *new* entry with a person
+  recorded offline waits in the older queue (`Finode/Api/Offline.swift`, `POST /api/entries` with an `Idempotency-Key`), listed
+  under "Waiting to sync" on Transactions.
+- **Signing out** on purpose deletes the books, the saved screens and anything still waiting; it asks first while
+  something has not reached the server. A sign-in that runs out keeps the books and what waits; they go when another
+  person signs in. Being offline never signs anyone out.
 
 The money rules (account types, the budget's edge, categories) are the server's: the app shows what the views say and
 the server refuses anything else.

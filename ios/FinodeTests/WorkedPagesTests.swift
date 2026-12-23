@@ -33,6 +33,11 @@ final class WorkedPagesTests: XCTestCase {
         }
     }
 
+    /// The categories a split can choose from, of all the server lists.
+    private func choices(_ answer: Any) -> [[String: Any]] {
+        (answer as! [[String: Any]]).filter { $0["system_key"] is NSNull }.map { one in one.merging(["label": one["name"]!]) { $1 } }
+    }
+
     /// False for a page the phone does not work out itself yet.
     private func page(_ pages: BookPages, _ path: String, _ answer: Any) throws -> Bool {
         let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
@@ -59,6 +64,10 @@ final class WorkedPagesTests: XCTestCase {
         case "/api/views/coming-up": try check(path, answer, pages.entries.comingUp())
         case "/api/views/todo": try check(path, answer, pages.entries.todo())
         case "/api/tags/": try check(path, answer, pages.entries.tags())
+        case "/api/views/entry-form":
+            try check(path, answer, pages.forms.entry(asked["transaction_id"], ask: asked.filter { $0.key != "transaction_id" }))
+        case "/api/categories/": try check(path, choices(answer), pages.forms.categories(asked["kind"]!))
+        case "/api/transactions/payee-suggestions": try check(path, answer, pages.forms.suggestions(asked["payee"] ?? "", peopleOnly: false))
         default: return try one(pages, parts[0], asked, path, answer)
         }
         return true
@@ -79,8 +88,8 @@ final class WorkedPagesTests: XCTestCase {
         case (let of, _) where of.hasPrefix("views/people/") && of.hasSuffix("/entries"):
             try check(path, answer, pages.people.entry(String(of.split(separator: "/")[2]), last))
         default:
-            // What the phone still asks the server for: Home (the widgets), the forms and their suggestions.
-            XCTAssert(["home", "to-file", "to-categorise", "payee-suggestions", "forgive", "entry-form", "categories"].contains(last), "\(path) is not compared")
+            // What the phone still asks the server for: Home (the widgets).
+            XCTAssert(["home", "to-file", "to-categorise", "forgive"].contains(last), "\(path) is not compared")
             return false
         }
         return true

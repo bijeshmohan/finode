@@ -12,7 +12,7 @@ struct PeoplePages {
     private static let shared: Set<String> = ["expense", "income"]
 
     /// What a person owes and is owed, inside the budget and outside it.
-    private struct Person {
+    struct Person {
         let contact: KeptContact
         let receivable: Decimal
         let payable: Decimal
@@ -25,7 +25,7 @@ struct PeoplePages {
         var archived: Bool { contact.archivedAt != nil }
     }
 
-    private func person(_ contact: KeptContact) -> Person {
+    func person(_ contact: KeptContact) -> Person {
         func held(_ type: String) -> Decimal {
             ledger.accounts.values.first { $0.contactId == contact.id && $0.type == type }.map { ledger.balance($0.id, PeoplePages.lastDay) } ?? 0
         }

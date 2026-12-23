@@ -11,8 +11,10 @@ struct ApiError: LocalizedError {
 
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
 /// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. The books are kept on
-/// the phone (`books`) and the Accounts and Transactions pages worked out from them; every other screen it reads is kept
-/// in `cache` and read from there while there is no network. Entries saved offline wait in `outbox`.
+/// the phone (`books`) and the pages worked out from them; the forms and Home, which the server still answers, are kept in
+/// `cache` and read from there while there is no network. What the person does to an entry or an envelope is done to the
+/// books on the phone and sent from there (`changes` shows what waits); what involves people, accounts, categories or
+/// envelopes themselves goes to the server at once, and new entries with people wait in `outbox` while there is no network.
 actor Api {
     private let base: URL
     private let tokens = TokenStore()
@@ -21,15 +23,23 @@ actor Api {
     private let onSignedOut: @Sendable () -> Void
     private let cache = ViewCache()
     /// The person's books on this phone, brought up to date from the server's change feed.
-    private lazy var books = Copy(shelf: SqliteShelf(file: offlineFolder("books").appendingPathComponent("books.db"))) { [weak self] epoch, after in
-        guard let self else { throw CancellationError() }
-        return try await self.changes(epoch, after)
-    }
+    private lazy var books = Copy(
+        shelf: SqliteShelf(file: offlineFolder("books").appendingPathComponent("books.db")), told: { [changes] in changes.show($0) },
+        fetch: { [weak self] epoch, after in
+            guard let self else { throw CancellationError() }
+            return try await self.changes(epoch, after)
+        },
+        send: { [weak self] change in
+            guard let self else { throw CancellationError() }
+            return try await self.deliver(change)
+        })
     nonisolated let outbox: Outbox
+    nonisolated let changes: Changes
 
-    init(base: URL, outbox: Outbox, onSignedOut: @escaping @Sendable () -> Void) {
+    init(base: URL, outbox: Outbox, changes: Changes, onSignedOut: @escaping @Sendable () -> Void) {
         self.base = base
         self.outbox = outbox
+        self.changes = changes
         self.onSignedOut = onSignedOut
     }
 
@@ -132,6 +142,8 @@ actor Api {
             guard let copy = cache.read(url.absoluteString) else { throw ApiError(message: "Not saved on this phone yet.", offline: true) }
             return (copy, true)
         }
+        // Something only the server does comes after what was done on the phone before it: it may be about the same entry.
+        if method != "GET", await !books.waiting.unsent.isEmpty { try await sendWaiting() }
         do {
             let data: Data
             do {
@@ -160,6 +172,57 @@ actor Api {
         return page
     }
 
+    /// Sends one change made on the phone.
+    private func deliver(_ change: SyncSend) async throws -> SyncSent {
+        let data = try await live(url("/api/sync"), method: "POST", body: try Api.encoder.encode(change), contentType: "application/json", headers: [:])
+        guard let answer = try? Api.decoder.decode(SyncSent.self, from: data) else {
+            throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
+        }
+        return answer
+    }
+
+    /// Sends what waits and reads what changed. False while something still waits to be sent.
+    @discardableResult
+    func sendWaiting() async throws -> Bool {
+        try await books.sync()
+        return await books.waiting.unsent.isEmpty
+    }
+
+    /// Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
+    /// phone has no books yet or no room to keep it, or a person is on the entry.
+    private func make(_ actions: [Action], seen: String? = nil) async throws -> Bool {
+        await books.belong(to: tokens.load().flatMap { Api.person(of: $0.accessToken) })
+        do {
+            return try await books.make(actions, seen: seen)
+        } catch let refusal as Refused where !refusal.needsServer {
+            throw ApiError(message: refusal.message, status: 400)
+        } catch {
+            return false
+        }
+    }
+
+    /// What the phone has of an entry right now, taken just before reading it to change it: a change says what it was made
+    /// from, so nothing done elsewhere meanwhile is written over unseen.
+    func seen(_ entryId: String) async -> String? { await books.seen(entryId) }
+
+    /// What a change made here says, for the person to decide on one that is stuck.
+    func said(_ change: Waiting) async -> Said? { await books.pages()?.forms.said(change.action) }
+
+    /// A change that is stuck: `again` sends it over what the server has, otherwise it is dropped.
+    func decide(_ change: Waiting, again: Bool) async throws {
+        if again { try await books.again(change.key) } else { try await books.giveUp(change.key) }
+    }
+
+    /// Whose token it is: the id in it, the same at every sign-in.
+    static func person(of token: String) -> String? {
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var text = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        text += String(repeating: "=", count: (4 - text.count % 4) % 4)
+        let claims = Data(base64Encoded: text).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return claims?["sub"] as? String
+    }
+
     /// Brings the books on the phone up to date; true when that changed them. The first time, downloads them all.
     @discardableResult
     func refreshBooks() async throws -> Bool {
@@ -173,7 +236,7 @@ actor Api {
 
     /// A page worked out from the books on the phone, up to date when the server can be reached; nil while the phone has
     /// no books yet (the server's page is read then). Straight from the phone under `SavedFirst`, and for the next part
-    /// of a list (`more`), which must come from the same books as the part before it.
+    /// of a list (`more`), which must come from the same books as the part before it, or what must not wait at all.
     private func local<T>(more: Bool = false, _ work: @Sendable (BookPages) -> T?) async throws -> T? {
         guard let kept = await books.pages() else { return nil }
         if more || SavedFirst.only { return work(kept) }
@@ -220,7 +283,7 @@ actor Api {
         guard let pair = try? Api.decoder.decode(TokenPair.self, from: data) else {
             throw ApiError(message: "Sign-in is currently unavailable. Please try again later.")
         }
-        await books.forget() // books left on the phone may be another person's
+        await books.signedIn(Api.person(of: pair.accessToken)) // books left on the phone may be another person's
         tokens.save(pair)
     }
 
@@ -241,7 +304,7 @@ actor Api {
             throw ApiError(message: "Sign-up is currently unavailable. Please try again later.")
         }
         guard let pair = answer.session else { return false }
-        await books.forget()
+        await books.signedIn(Api.person(of: pair.accessToken))
         tokens.save(pair)
         return true
     }
@@ -296,9 +359,20 @@ actor Api {
     }
     /// Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
     /// unless `allowShort`.
-    func moveEnvelopeMoney(_ body: EnvelopeMoveBody) async throws { try await write("/api/envelopes/moves", body) }
+    func moveEnvelopeMoney(_ body: EnvelopeMoveBody) async throws {
+        if try await make([await moving(body.amount, from: body.fromEnvelopeId, to: body.toEnvelopeId, allowShort: body.allowShort)]) { return }
+        try await write("/api/envelopes/moves", body)
+    }
+    /// Money moved between envelopes today.
+    private func moving(_ amount: String, from: String?, to: String?, allowShort: Bool = false) async -> Action {
+        let today = await books.pages()?.today.iso ?? Day(local: Date()).iso
+        return .move(id: newId(), move: MoveForm(date: today, fromEnvelopeId: from, toEnvelopeId: to, amount: amount, allowShort: allowShort))
+    }
     /// Fills several envelopes at once from Unallocated.
     func fillEnvelopes(_ fills: [String: String]) async throws {
+        var moves: [Action] = []
+        for (envelope, amount) in fills { moves.append(await moving(amount, from: nil, to: envelope)) }
+        if try await make(moves) { return }
         // The answer is the fills made, a list: read as such, nothing kept.
         let _: [Empty] = try await call(url("/api/envelopes/fill"), method: "POST", body: try Api.encoder.encode(EnvelopeFillBody(fills: fills)))
     }
@@ -309,19 +383,25 @@ actor Api {
         return try await call(url("/api/views/to-sort"))
     }
     /// An entry's whole category split; what the parts leave waits on its root.
-    func setEntryCategories(_ transactionId: String, _ parts: [SplitPart]) async throws {
+    func setEntryCategories(_ transactionId: String, _ parts: [SplitPart], seen: String? = nil) async throws {
+        let split = parts.map { CategoryPartBody(categoryId: $0.id, amount: $0.amount) }
+        if try await make([.categories(id: transactionId, basedOn: 0, parts: split)], seen: seen) { return }
         let _: Empty = try await call(url("/api/transactions/\(transactionId)/categories"), method: "PUT",
-                                      body: try Api.encoder.encode(CategorySplitBody(parts: parts.map { CategoryPartBody(categoryId: $0.id, amount: $0.amount) })))
+                                      body: try Api.encoder.encode(CategorySplitBody(parts: split)))
     }
     /// An entry's whole envelope split; what the parts leave is in no envelope.
-    func setEntryEnvelopes(_ transactionId: String, _ parts: [SplitPart]) async throws {
+    func setEntryEnvelopes(_ transactionId: String, _ parts: [SplitPart], seen: String? = nil) async throws {
+        let split = parts.map { EnvelopePartBody(envelopeId: $0.id, amount: $0.amount) }
+        if try await make([.envelopes(id: transactionId, basedOn: 0, parts: split)], seen: seen) { return }
         let _: Empty = try await call(url("/api/envelopes/entries/\(transactionId)"), method: "PUT",
-                                      body: try Api.encoder.encode(EnvelopeSplitBody(parts: parts.map { EnvelopePartBody(envelopeId: $0.id, amount: $0.amount) })))
+                                      body: try Api.encoder.encode(EnvelopeSplitBody(parts: split)))
     }
     /// The open categories of a kind (`expense` or `income`), for a split's choices.
-    func categoryChoices(_ kind: String) async throws -> [CategoryRead] {
+    func categoryChoices(_ kind: String) async throws -> [PickOption] {
+        if let choices = try await local({ $0.forms.categories(kind) }) { return choices }
         let all: [CategoryRead] = try await call(url("/api/categories/", ["kind": kind]))
         return all.filter { $0.systemKey == nil && $0.closedOn == nil }
+            .map { PickOption(id: $0.id, label: $0.name, balance: nil, icon: $0.icon, tint: $0.tint) }
     }
     /// An envelope's own fields, and adding, changing or removing one (envelopes are apart from categories).
     func envelopeInfo(_ id: String) async throws -> EnvelopeInfo { try await call(url("/api/envelopes/\(id)")) }
@@ -409,29 +489,40 @@ actor Api {
         return try await call(url("/api/views/transactions/\(id)"))
     }
 
+    /// An entry with what `seen` says of it, both of the same moment: what is done from its page is done to just that.
+    func entrySeen(_ id: String) async throws -> (seen: String?, details: TransactionDetails) {
+        let read = try await entry(id) // brings the books up to date first
+        guard let now = await books.look(at: id), let details = now.pages.entries.entry(id) else { return (nil, read) }
+        return (now.seen, details)
+    }
+
     /// Deletes an entry for good (finode keeps no history); the server answers with no body.
-    func deleteEntry(_ id: String) async throws {
+    func deleteEntry(_ id: String, seen: String? = nil) async throws {
+        if try await make([.delete(id: id, basedOn: 0)], seen: seen) { return }
         let _: Empty = try await call(url("/api/transactions/\(id)"), method: "DELETE")
     }
 
-    /// The Add screen's start: blank, or an entry to edit (`transactionId`).
     /// Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…).
     func entryForm(transactionId: String? = nil, ask: [String: String] = [:]) async throws -> EntryFormView {
+        if let form = try await local({ $0.forms.entry(transactionId, ask: ask) }) { return form }
         var query: [String: String?] = ask.mapValues { Optional($0) }
         query["transaction_id"] = transactionId
         return try await call(url("/api/views/entry-form", query))
     }
 
     /// Changes an entry into what the form now says, all of it or nothing.
-    func update(_ id: String, _ form: EntryForm) async throws -> EntrySaved {
-        try await call(url("/api/entries/\(id)"), method: "PUT", body: try Api.encoder.encode(form))
+    func update(_ id: String, _ form: EntryForm, seen: String? = nil) async throws {
+        if try await make([.change(id: id, basedOn: 0, form: form)], seen: seen) { return }
+        let _: EntrySaved = try await call(url("/api/entries/\(id)"), method: "PUT", body: try Api.encoder.encode(form))
     }
 
-    func save(_ form: EntryForm) async throws -> EntrySaved {
-        try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
+    /// Records a new entry, on the phone when it can.
+    func save(_ form: EntryForm) async throws {
+        if try await make([.record(id: newId(), form: form)]) { return }
+        let _: EntrySaved = try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
     }
 
-    /// The body the server is sent for a new entry, as an entry saved offline keeps it.
+    /// The body the server is sent for a new entry, as one with a person on it saved offline keeps it.
     nonisolated func body(_ form: EntryForm) throws -> Data { try Api.encoder.encode(form) }
 
     /// Sends an entry saved offline with its own key: sent again, the server answers with the entry it already has.
@@ -473,7 +564,8 @@ actor Api {
 
     /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
     func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {
-        try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": peopleOnly ? "people" : nil]))
+        if let chips = try await local(more: true, { $0.forms.suggestions(payee, peopleOnly: peopleOnly) }) { return chips }
+        return try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": peopleOnly ? "people" : nil]))
     }
 
     // MARK: Settings

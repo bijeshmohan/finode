@@ -1,0 +1,368 @@
+import XCTest
+@testable import Finode
+
+private let tea = "11111111-1111-4111-8111-111111111111"
+
+/// The way to the server: may fail before a change arrives, or after it was made.
+private final class Wire: @unchecked Sendable {
+    let server: Server
+    var cut = false
+    var loseAnswer = false
+    var sent: [SyncSend] = []
+    init(_ server: Server) { self.server = server }
+
+    func read(_ epoch: String?, _ after: Int) throws -> SyncPage {
+        if cut { throw ApiError(message: "no network", offline: true) }
+        return try server.answer(epoch, after)
+    }
+
+    func send(_ change: SyncSend) throws -> SyncSent {
+        if cut { throw ApiError(message: "no network", offline: true) }
+        // As it goes over the wire.
+        let answer = try server.take(try Api.decoder.decode(SyncSend.self, from: Api.encoder.encode(change)))
+        sent.append(change)
+        if loseAnswer { throw ApiError(message: "no answer", offline: true) }
+        return answer
+    }
+}
+
+private final class Phone {
+    let shelf = MemoryShelf()
+    let wire: Wire
+    var copy: Copy
+    var superseded = 0
+
+    init(_ server: Server) {
+        wire = Wire(server)
+        copy = Phone.open(shelf, wire)
+    }
+
+    private static func open(_ shelf: MemoryShelf, _ wire: Wire) -> Copy {
+        Copy(shelf: shelf, phoneDay: { CalendarDay("2026-09-10")! }, clock: { Date(timeIntervalSince1970: 1_788_000_000) },
+             fetch: { try wire.read($0, $1) }, send: { try wire.send($0) })
+    }
+
+    /// The app is closed and opened again.
+    func restart() async {
+        copy = Phone.open(shelf, wire)
+        _ = await copy.pages()
+    }
+
+    func make(_ actions: Action..., seen: String? = nil) async throws {
+        let made = try await copy.make(actions, seen: seen)
+        XCTAssertTrue(made)
+    }
+
+    func title(_ id: String) async -> String? { await copy.pages()?.entries.entry(id)?.row.title }
+    func waiting() async -> [Waiting] { await copy.waiting }
+    func stuck() async -> [Waiting] { await copy.waiting.stuck }
+
+    @discardableResult
+    func sync() async -> Bool { (try? await copy.sync()) != nil }
+
+    func told() async throws -> String {
+        let pages = await copy.pages()
+        var text = ""
+        dump(try XCTUnwrap(pages).accounts.accounts(), to: &text)
+        dump(try XCTUnwrap(pages).lists.transactions(), to: &text)
+        return text
+    }
+}
+
+/// The same numbers every time.
+private struct Dice: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+    mutating func upTo(_ n: Int) -> Int { Int.random(in: 0..<n, using: &self) }
+}
+
+/// What is done on a phone: there at once, sent once, and never lost or laid over someone else's change.
+final class CopyWaitingTests: XCTestCase {
+    private var server: Server!
+    private var rows: Rows!
+
+    override func setUpWithError() throws {
+        server = try Server()
+        rows = server.books()
+    }
+
+    private func phone() async -> Phone {
+        let phone = Phone(server)
+        await phone.sync()
+        return phone
+    }
+
+    private func account(_ name: String) -> String { rows.accounts.first { $0.name == name && $0.contactId == nil && $0.systemKey == nil }!.id }
+    private func envelope(_ name: String) -> String { rows.envelopes.first { $0.name == name }!.id }
+    private func payee(_ id: String) -> String? { server.books().entries.first { $0.id == id }?.payee }
+
+    private func spent(_ amount: String, _ payee: String = "Tea", from: String = "HDFC") -> EntryForm {
+        EntryForm(kind: "expense", date: "2026-09-10", payee: payee, comment: nil,
+                  rows: [EntryRow(choice: account("Food"), side: "debit", amount: amount), EntryRow(choice: account(from), side: "credit", amount: amount)])
+    }
+
+    private func into(_ name: String, _ amount: String) -> MoveForm { MoveForm(date: "2026-09-10", toEnvelopeId: envelope(name), amount: amount) }
+
+    func testAnEntryMadeWithNoNetworkIsThereAtOnceAndSurvivesTheAppClosing() async throws {
+        let phone = await phone()
+        phone.wire.cut = true
+        try await phone.make(.record(id: tea, form: spent("120")))
+        try await phone.make(.envelopes(id: tea, basedOn: 0, parts: [EnvelopePartBody(envelopeId: envelope("Shop"), amount: "100")]))
+        let failed = await phone.sync()
+        XCTAssertFalse(failed)
+        await phone.restart()
+        let title = await phone.title(tea), count = await phone.waiting().count
+        XCTAssertEqual(title, "Tea")
+        XCTAssertEqual(count, 2)
+        XCTAssertNil(payee(tea))
+
+        phone.wire.cut = false
+        await phone.sync()
+        let left = await phone.waiting()
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(phone.shelf.kept, [])
+        let mine = try await phone.told(), fresh = try await self.phone().told()
+        XCTAssertEqual(mine, fresh)
+        XCTAssertEqual(payee(tea), "Tea")
+    }
+
+    func testAChangeWhoseAnswerWasLostIsMadeOnce() async throws {
+        let phone = await phone()
+        phone.wire.loseAnswer = true
+        try await phone.make(.move(id: tea, move: into("Home", "10")))
+        await phone.sync()
+        phone.wire.loseAnswer = false
+        await phone.sync()
+        XCTAssertEqual(phone.wire.sent.count, 2)
+        XCTAssertEqual(server.receipts.count, 1)
+        XCTAssertEqual(server.books().moves.filter { $0.id == tea }.count, 1)
+    }
+
+    func testWhatTheRulesRefuseChangesNothing() async throws {
+        let phone = await phone()
+        do {
+            try await phone.make(.move(id: tea, move: into("Home", "10")), .move(id: newId(), move: into("Spare", "10")))
+            XCTFail("the envelope is closed")
+        } catch let refusal as Refused { XCTAssertTrue(refusal.message.contains("closed")) }
+        let left = await phone.waiting()
+        XCTAssertEqual(left, [])
+    }
+
+    func testAnEntryChangedElsewhereIsAClashAndThePersonPicks() async throws {
+        for mine in [true, false] {
+            let id = mine ? tea : newId()
+            let one = await phone(), two = await phone()
+            try await one.make(.record(id: id, form: spent("120")))
+            await one.sync()
+            await two.sync()
+            two.wire.cut = true
+            try await two.make(.change(id: id, basedOn: 0, form: spent("130", "Mine")))
+            try await two.make(.categories(id: id, basedOn: 0, parts: [CategoryPartBody(categoryId: account("Food"), amount: "50")]))
+            try await one.make(.change(id: id, basedOn: 0, form: spent("140", "Theirs")))
+            await one.sync()
+            two.wire.cut = false
+            await two.sync()
+            let stuck = await two.stuck(), title = await two.title(id), count = await two.waiting().count
+            XCTAssertEqual(stuck.map { $0.stuck?.why }, [.clash])
+            XCTAssertEqual(title, "Theirs")
+            XCTAssertEqual(count, 2, "what came after it waits with it")
+            if mine { try await two.copy.again(stuck[0].key) } else { try await two.copy.giveUp(stuck[0].key) }
+            await two.sync()
+            let left = await two.waiting()
+            XCTAssertEqual(left, [])
+            XCTAssertEqual(payee(id), mine ? "Mine" : "Theirs")
+        }
+    }
+
+    func testWhatArrivesWhileAFormIsOpenIsNotWrittenOverUnseen() async throws {
+        let one = await phone(), two = await phone()
+        try await two.make(.record(id: tea, form: spent("120")))
+        try await two.make(.change(id: tea, basedOn: 0, form: spent("121")))
+        let own = await two.copy.seen(tea)
+        await two.sync()
+        await two.sync()
+        try await two.make(.change(id: tea, basedOn: 0, form: spent("122", "Mine")), seen: own)
+        await two.sync()
+        let left = await two.waiting()
+        XCTAssertEqual(left, [], "one's own change is no clash")
+
+        let open = await two.copy.seen(tea)
+        await one.sync()
+        try await one.make(.change(id: tea, basedOn: 0, form: spent("140", "Theirs")))
+        await one.sync()
+        await two.sync()
+        try await two.make(.change(id: tea, basedOn: 0, form: spent("130", "Mine")), seen: open)
+        await two.sync()
+        let stuck = await two.stuck()
+        XCTAssertEqual(stuck.map { $0.stuck?.why }, [.clash])
+        XCTAssertEqual(payee(tea), "Theirs")
+        // Changing it again, now looking at theirs, takes the place of what was stuck.
+        try await two.make(.change(id: tea, basedOn: 0, form: spent("150", "Both")))
+        await two.sync()
+        XCTAssertEqual(payee(tea), "Both")
+    }
+
+    func testAnEntryDeletedElsewhereCanBeRecordedAgain() async throws {
+        let one = await phone(), two = await phone()
+        try await one.make(.record(id: tea, form: spent("120")))
+        await one.sync()
+        await two.sync()
+        try await one.make(.delete(id: tea, basedOn: 0))
+        await one.sync()
+        try await two.make(.change(id: tea, basedOn: 0, form: spent("130", "Mine")))
+        await two.sync()
+        let stuck = await two.stuck(), title = await two.title(tea)
+        XCTAssertEqual(stuck.map { $0.stuck?.why }, [.gone])
+        XCTAssertNil(title)
+        try await two.copy.again(stuck[0].key)
+        await two.sync()
+        XCTAssertEqual(payee(tea), "Mine")
+    }
+
+    func testErasedBooksKeepWhatWasRecordedHereAndAskAboutWhatWasChanged() async throws {
+        let phone = await phone()
+        let old = rows.entries.first { $0.payee == "DMart" }!.id
+        phone.wire.cut = true
+        try await phone.make(.record(id: tea, form: spent("120")), .change(id: tea, basedOn: 0, form: spent("121")))
+        try await phone.make(.change(id: old, basedOn: 0, form: spent("5000", from: "Visa")))
+        phone.wire.cut = false
+        server.epoch = "two"
+        await phone.sync()
+        let stuck = await phone.stuck()
+        XCTAssertEqual(stuck.map(\.action.id), [old])
+        await phone.sync()
+        XCTAssertEqual(server.books().lines.first { $0.transactionId == tea }?.amount, "121.00")
+    }
+
+    func testSigningInAgainKeepsWhatWaitsAndAnyoneElsesGoes() async throws {
+        let phone = await phone()
+        await phone.copy.signedIn("ada")
+        await phone.sync()
+        try await phone.make(.record(id: tea, form: spent("120")))
+        await phone.restart()
+        await phone.copy.signedIn("ada")
+        let title = await phone.title(tea)
+        XCTAssertEqual(title, "Tea")
+        await phone.copy.signedIn("grace")
+        let none = await phone.title(tea)
+        XCTAssertNil(none)
+        XCTAssertEqual(phone.shelf.kept, [])
+    }
+
+    func testAFileThatDoesNotOpenForAWhileLosesNothing() async throws {
+        let phone = await phone()
+        phone.wire.cut = true
+        try await phone.make(.record(id: tea, form: spent("120")))
+        phone.wire.cut = false
+        phone.shelf.shut = true
+        await phone.restart()
+        await phone.sync()
+        let none = await phone.copy.pages()
+        XCTAssertNil(none)
+        phone.shelf.shut = false
+        let title = await phone.title(tea)
+        XCTAssertEqual(title, "Tea")
+        await phone.sync()
+        XCTAssertEqual(payee(tea), "Tea")
+    }
+
+    func testACopyThrownAwayDoesNotTakeWhatWaitsWithIt() async throws {
+        let phone = await phone()
+        try await phone.make(.record(id: tea, form: spent("120")))
+        var kept = phone.shelf.stored!.rows
+        kept.remove(at: kept.firstIndex { $0.table == "postings" }!)
+        phone.shelf.stored = Stored(mark: phone.shelf.stored!.mark, rows: kept)
+        await phone.restart()
+        await phone.sync()
+        XCTAssertEqual(payee(tea), "Tea")
+        let mine = try await phone.told(), fresh = try await self.phone().told()
+        XCTAssertEqual(mine, fresh)
+    }
+
+    /// Two phones and the web on the same books, with the network coming and going and the apps closed in between: in the
+    /// end all three agree, every change was made at most once, and none went without the person being asked.
+    func testWhateverHappensTheBooksAgree() async throws {
+        for seed in 1...12 {
+            var dice = Dice(state: UInt64(seed))
+            let books = try Server()
+            let phones = [Phone(books), Phone(books)]
+            var entries: [String] = []
+            var made = 0, dropped = 0
+            func some() -> Action? {
+                let id = entries.randomElement(using: &dice)
+                let amount = "\(1 + dice.upTo(89)).\(10 + dice.upTo(89))"
+                let from = Bool.random(using: &dice) ? "HDFC" : "Visa"
+                switch dice.upTo(7) {
+                case 0, 1:
+                    entries.append(newId())
+                    return .record(id: entries.last!, form: spent(amount, "New \(made)", from: from))
+                case 2: return id.map { .change(id: $0, basedOn: 0, form: spent(amount, "Changed \(made)", from: from)) }
+                case 3: return id.map { .delete(id: $0, basedOn: 0) }
+                case 4: return id.map { .envelopes(id: $0, basedOn: 0, parts: [EnvelopePartBody(envelopeId: envelope("Shop"), amount: amount)]) }
+                case 5: return id.map { .categories(id: $0, basedOn: 0, parts: [CategoryPartBody(categoryId: account("Food"), amount: "1")]) }
+                default: return .move(id: newId(), move: into("Home", amount))
+                }
+            }
+            func giveUp(_ phone: Phone, _ one: Waiting) async throws {
+                let before = await phone.waiting().count
+                try await phone.copy.giveUp(one.key)
+                dropped += before - (await phone.waiting().count)
+            }
+            for _ in 0..<60 {
+                let phone = phones[dice.upTo(2)]
+                switch dice.upTo(8) {
+                case 0, 1, 2:
+                    guard let action = some() else { break }
+                    let before = await phone.waiting().count
+                    if (try? await phone.copy.make([action])) == true {
+                        made += 1
+                        phone.superseded += before + 1 - (await phone.waiting().count)
+                    }
+                case 3: if let action = some() { try? books.make(action) }
+                case 4: phone.wire.cut = Bool.random(using: &dice)
+                case 5: phone.wire.loseAnswer = dice.upTo(3) == 0
+                case 6: await phone.restart()
+                default: await phone.sync()
+                }
+                if let one = await phone.stuck().randomElement(using: &dice), dice.upTo(3) == 0 {
+                    var canAgain = one.stuck?.why != .gone
+                    if case .change = one.action { canAgain = true }
+                    if canAgain, Bool.random(using: &dice) { try await phone.copy.again(one.key) } else { try await giveUp(phone, one) }
+                }
+            }
+            for phone in phones {
+                (phone.wire.cut, phone.wire.loseAnswer) = (false, false)
+                for _ in 0..<20 {
+                    await phone.sync()
+                    if let one = await phone.stuck().first { try await giveUp(phone, one) }
+                }
+                let left = await phone.waiting()
+                XCTAssertEqual(left, [], "seed \(seed)")
+            }
+            for phone in phones { await phone.sync() }
+            let fresh = Phone(books)
+            await fresh.sync()
+            let expected = try await fresh.told()
+            var accounted = books.receipts.count + dropped
+            for phone in phones {
+                let told = try await phone.told()
+                XCTAssertEqual(told, expected, "seed \(seed)")
+                XCTAssertEqual(Set(phone.shelf.stored!.rows.map(\.body)), Set(fresh.shelf.stored!.rows.map(\.body)), "seed \(seed)")
+                // A delete of what was already deleted leaves no receipt.
+                let deletedBoth = phone.wire.sent.filter { change in
+                    if case .delete = change.action { return books.receipts[change.key] == nil }
+                    return false
+                }
+                accounted += phone.superseded + Set(deletedBoth.map(\.key)).count
+            }
+            XCTAssertGreaterThanOrEqual(accounted, made, "seed \(seed): a change went without a word")
+            XCTAssertLessThanOrEqual(books.receipts.count, made, "seed \(seed): something was made twice")
+        }
+    }
+}

@@ -100,10 +100,18 @@ struct Change {
     let deleted: [RowKey]
 }
 
-/// Where the copy is kept between launches. Used only by the `Copy` that owns it, one call at a time.
+/// Where the copy, and what was done on this phone and waits for the server, are kept between launches. Used only by the
+/// `Copy` that owns it, one call at a time.
 protocol Shelf: Sendable {
     func read() throws -> Stored?
-    func write(_ change: Change) throws
+    func waiting() throws -> [Waiting]
+    /// Whose books these are.
+    func owner() throws -> String?
+    func own(_ who: String?) throws
+    /// Writes both, or neither: a change of the copy (none: it stays as it is) and all that waits now.
+    func write(_ change: Change?, waiting: [Waiting]) throws
+    /// Drops the copy. What waits stays: the server does not have it yet.
+    func drop() throws
     func clear()
 }
 
@@ -117,19 +125,34 @@ struct BookPages: Sendable {
     var sorting: SortingPages { SortingPages(ledger: ledger, today: today, envelopePages: envelopes) }
     var people: PeoplePages { PeoplePages(ledger: ledger) }
     var entries: EntryPages { EntryPages(ledger: ledger, today: today, sorting: sorting) }
+    var forms: FormPages { FormPages(ledger: ledger, today: today, lists: lists, people: people, entries: entries) }
 }
 
 /// The phone's own copy of the person's books: kept on a shelf, in memory as a `Ledger`, and brought up to date from the
-/// server's change feed by `sync`. Pages are worked out from `pages` with no network. While a sync waits for the server
-/// the actor is free, so a page opens meanwhile.
+/// server's change feed by `sync`. Pages are worked out from `pages` with no network. What the person does is made here
+/// first (`make`) and waits its turn to be sent; until the server's rows come back with it, it is made again on top of
+/// whatever arrives. While a sync waits for the server the actor is free, so a page opens meanwhile.
 actor Copy {
     typealias Fetch = @Sendable (_ epoch: String?, _ after: Int) async throws -> SyncPage
 
-    /// The books at one revision.
-    private struct State {
-        let mark: Mark
+    typealias Send = @Sendable (SyncSend) async throws -> SyncSent
+
+    /// The server's books at one revision, and as the pages show them: with what waits made on top.
+    private final class State {
+        private(set) var mark: Mark
         let tables: Tables
-        let ledger: Ledger
+        let waiting: [Waiting]
+        private(set) lazy var shown: Rows = tables.rows.with(waiting)
+        private(set) lazy var ledger = Ledger(shown)
+
+        init(_ mark: Mark, _ tables: Tables, _ waiting: [Waiting]) {
+            self.mark = mark
+            self.tables = tables
+            self.waiting = waiting
+        }
+
+        /// The same books, further on: nothing in them changed.
+        func moved(to mark: Mark) { self.mark = mark }
     }
 
     private struct Place: Equatable {
@@ -140,18 +163,29 @@ actor Copy {
     /// A copy younger than this, with nothing saved since, needs no asking.
     private static let fresh: TimeInterval = 30
     /// A server without the feed, or one that is busy: the page is shown from what there is.
-    private static let serverCannot: Set<Int> = [404, 408, 429, 500, 502, 503, 504]
+    private static let serverCannot: Set<Int> = [404, 405, 408, 429, 500, 502, 503, 504]
+    /// What the server answers to a change it cannot make sense of (a date out of range, a tag it does not take).
+    private static let unreadable: Set<Int> = [400, 413, 422]
 
     private let shelf: Shelf
     private let phoneDay: @Sendable () -> CalendarDay
     private let clock: @Sendable () -> Date
     private let fetch: Fetch
+    private let send: Send
+    private let told: @Sendable ([Waiting]) -> Void
     private var opened = false
     private var state: State?
     private var running: Task<Void, Error>?
 
+    /// What was done on this phone and the copy has not come back with yet, oldest first.
+    private(set) var waiting: [Waiting] = [] {
+        didSet { if waiting != oldValue { told(waiting) } }
+    }
+    /// The revision each change made here came to, since the app started.
+    private var made: [String: Int] = [:]
+
     /// Goes up when the person signs out: a sync still under way then keeps nothing.
-    private var owner = 0
+    private var visit = 0
     /// The pages of a download that was cut off, to carry on from, and where it began.
     private var arrived: [SyncPage] = []
     private var arrivedFrom: Place?
@@ -163,11 +197,14 @@ actor Copy {
     private var distrusted = false
 
     init(shelf: Shelf, phoneDay: @escaping @Sendable () -> CalendarDay = { CalendarDay(Day(local: Date()).iso)! },
-         clock: @escaping @Sendable () -> Date = { Date() }, fetch: @escaping Fetch) {
+         clock: @escaping @Sendable () -> Date = { Date() }, told: @escaping @Sendable ([Waiting]) -> Void = { _ in },
+         fetch: @escaping Fetch, send: @escaping Send) {
         self.shelf = shelf
         self.phoneDay = phoneDay
         self.clock = clock
+        self.told = told
         self.fetch = fetch
+        self.send = send
     }
 
     /// Something was saved on the server from this phone: the next page waits for it to come back.
@@ -181,10 +218,14 @@ actor Copy {
 
     private func current() -> State? {
         if !opened {
+            // A file that does not open now (the phone was not unlocked since it started) may open later: what waits in
+            // it must not be taken for nothing and written over, so until then the phone has no books.
+            guard let kept = try? shelf.waiting() else { return nil }
             opened = true
+            waiting = kept
             // A copy that cannot be read is no copy: the next sync downloads the books again.
             if let stored = try? shelf.read(), let tables = try? Tables().with(stored.rows, without: []) {
-                state = State(mark: stored.mark, tables: tables, ledger: Ledger(tables.rows))
+                state = State(stored.mark, tables, kept)
             }
         }
         return state
@@ -197,6 +238,63 @@ actor Copy {
         return now.iso == mark.phoneDay ? told : max(told, now)
     }
 
+    /// What the pages show of an entry now, for `make` to know what a form opened on: the revision, and what was done to it
+    /// here since. Taken before the entry is read, so it can only be too old, never too new.
+    func seen(_ entryId: String) -> String? {
+        guard let mark = current()?.mark else { return nil }
+        return "\(mark.epoch) \(mark.revision) " + waiting.live.filter { $0.action.id == entryId }.map(\.key).joined(separator: ",")
+    }
+
+    /// The pages and what they show of one entry, both of the same moment.
+    func look(at entryId: String) -> (pages: BookPages, seen: String)? {
+        guard let pages = pages(), let seen = seen(entryId) else { return nil }
+        return (pages, seen)
+    }
+
+    /// The revision that what the person saw stands for. What came in from elsewhere while they typed does not count: they
+    /// have not seen it. Their own changes do.
+    private func basis(_ seen: String) -> Int {
+        let parts = seen.components(separatedBy: " ")
+        guard parts.count == 3, parts[0] == state?.mark.epoch, let revision = Int(parts[1]) else { return 0 }
+        return parts[2].components(separatedBy: ",").compactMap { made[$0] }.reduce(revision, max)
+    }
+
+    /// Does something to the books here and now, all of it or nothing, and keeps it to be sent. `seen` is what the person
+    /// was looking at when they began. What was stuck on the same entry goes: they did this looking at what the server
+    /// has. False while the phone has no books; throws `Refused` when the rules say no.
+    func make(_ actions: [Action], seen: String? = nil) throws -> Bool {
+        guard let from = current() else { return false }
+        let today = today(from.mark).iso
+        let now = clock()
+        let added = actions.enumerated().map { i, action in
+            Waiting(key: newId(), action: action.basedOn == nil ? action : action.based(on: basis(seen ?? self.seen(action.id) ?? "")),
+                    made: now.addingTimeInterval(Double(i) / 1000), today: today)
+        }
+        _ = try added.reduce(from.shown) { try $0.with($1.action, now: $1.made, today: today) }
+        try wait(actions.reduce(waiting) { $0.without($1.id) } + added)
+        return true
+    }
+
+    /// The person's choice on a change that is stuck: send it again, over what the server has.
+    func again(_ key: String) throws {
+        guard let from = current() else { return }
+        try wait(waiting.again(key, revision: from.mark.revision))
+    }
+
+    /// Their other choice: what they did is dropped, and what the server has stays.
+    func giveUp(_ key: String) throws {
+        guard let stuck = waiting.first(where: { $0.key == key && $0.stuck != nil }) else { return }
+        try wait(waiting.without(stuck.action.id))
+    }
+
+    /// Keeps what waits now and shows the books with it.
+    private func wait(_ next: [Waiting]) throws {
+        if next == waiting { return }
+        try shelf.write(nil, waiting: next)
+        state = state.map { State($0.mark, $0.tables, next) }
+        waiting = next
+    }
+
     /// Brings the copy up to date unless it just was. A server that cannot be reached, or has no feed, is no failure:
     /// the pages then come from what there is.
     func freshen() async throws {
@@ -207,11 +305,12 @@ actor Copy {
         }
     }
 
-    /// One sync at a time: another asked for meanwhile waits, then goes only if it is still needed.
+    /// Sends what waits, then reads what changed. One sync at a time: another asked for meanwhile waits, then goes only if
+    /// it is still needed.
     func sync(force: Bool = true) async throws {
         while let running { _ = await running.result }
-        let isFresh = state != nil && seen >= touched && clock().timeIntervalSince(syncedAt) < Copy.fresh
-        if distrusted || (!force && isFresh) { return }
+        let isFresh = current() != nil && seen >= touched && clock().timeIntervalSince(syncedAt) < Copy.fresh && waiting.unsent.isEmpty
+        if distrusted || !opened || (!force && isFresh) { return }
         let task = Task {
             defer { running = nil }
             try await bringUpToDate()
@@ -221,20 +320,41 @@ actor Copy {
     }
 
     private func bringUpToDate() async throws {
-        let from = current()
-        let whose = owner
+        let whose = visit
         let asked = touched
+        try await sendWaiting(whose)
+        guard whose == visit else { return }
+        let from = current()
         // A copy that does not come to the server's totals is thrown away and the books downloaded again.
         var good = try await bring(from, whose)
         if !good, from != nil { good = try await bring(nil, whose) }
-        guard whose == owner else { return }
+        guard whose == visit else { return }
         if !good {
             distrusted = true
             state = nil
-            shelf.clear()
+            try shelf.drop()
         }
         seen = asked
         syncedAt = clock()
+    }
+
+    /// Sends what waits, oldest first, each until it is answered: one whose answer was lost is sent again as it was.
+    private func sendWaiting(_ whose: Int) async throws {
+        while whose == visit, let epoch = current()?.mark.epoch, let next = waiting.unsent.first {
+            let answer: SyncSent
+            do {
+                answer = try await send(SyncSend(epoch: epoch, key: next.key, action: next.action))
+            } catch let error as ApiError where Copy.unreadable.contains(error.status) {
+                // Only a form the server cannot read is the change's own fault; the rest waits for a better moment.
+                answer = SyncSent(status: "refused", reason: error.message)
+            }
+            if answer.status == "reset" { return } // the books started anew: reading them says so too
+            guard whose == visit, let mark = state?.mark else { return }
+            let before = waiting
+            if answer.status == "done" { made[next.key] = answer.revision ?? 0 }
+            try wait(before.answered(next.key, answer).after(mark))
+            if waiting == before { return }
+        }
     }
 
     /// Reads what changed since `from` (everything, for none) and keeps it. False when the result is not what the
@@ -245,7 +365,7 @@ actor Copy {
         arrivedFrom = began
         while arrived.last?.more ?? true {
             let page = try await fetch(arrived.last?.epoch ?? began?.epoch, arrived.last?.revision ?? began?.revision ?? 0)
-            guard whose == owner else { return true }
+            guard whose == visit else { return true }
             // Another run of revisions began in between: what came before belongs to books that are gone.
             arrived = page.reset ? [page] : arrived + [page]
         }
@@ -259,11 +379,14 @@ actor Copy {
         let tables = try (old?.tables ?? Tables()).with(change.rows, without: change.deleted)
         if let totals = end.totals, !tables.come(to: totals) { return false }
         if mark == from?.mark { return true }
-        try shelf.write(change)
-        if let old, !changed {
-            state = State(mark: mark, tables: old.tables, ledger: old.ledger)
+        let startedAnew = from.map { $0.mark.epoch != mark.epoch } ?? false
+        let left = waiting.after(mark, startedAnew: startedAnew ? Set(tables.rows.entries.map(\.id)) : nil)
+        try shelf.write(change, waiting: left)
+        if old != nil, !changed, left == waiting, let state {
+            state.moved(to: mark)
         } else {
-            state = State(mark: mark, tables: tables, ledger: Ledger(tables.rows))
+            state = State(mark, tables, left)
+            waiting = left
         }
         return true
     }
@@ -288,14 +411,31 @@ actor Copy {
 
     /// Signing out: nothing of the person's stays.
     func forget() {
-        owner += 1
+        visit += 1
         opened = true
         state = nil
+        waiting = []
         arrived = []
         arrivedFrom = nil
         distrusted = false
         touched += 1
         shelf.clear()
+    }
+
+    /// Someone signed in (`who` is their id). Their own books, and what still waits to be sent, are kept from before the
+    /// sign-in ran out; anyone else's go.
+    func signedIn(_ who: String?) {
+        if who == nil || (try? shelf.owner()) != who { forget() }
+        try? shelf.own(who)
+        touched += 1
+    }
+
+    /// Says whose the books are, where a sign-in from before they were kept did not.
+    func belong(to who: String?) {
+        guard let who else { return }
+        do {
+            if try shelf.owner() == nil { try shelf.own(who) }
+        } catch {} // the file does not open now: asked again at the next change
     }
 }
 

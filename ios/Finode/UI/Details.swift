@@ -40,7 +40,8 @@ struct EntryScreen: View {
     private struct Starting: Identifiable { let id: String }
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.entry(id) }) { (d: TransactionDetails) in
+        Loaded(key: "\(id)-\(changes)", load: { try await api.entrySeen(id) }) { (read: (seen: String?, details: TransactionDetails)) in
+            let d = read.details
             List {
                 HeroCard {
                     HStack(spacing: 12) {
@@ -110,13 +111,13 @@ struct EntryScreen: View {
             }
             .pageList()
             .alert("Delete this entry?", isPresented: $asking) {
-                Button("Delete", role: .destructive) { delete() }
+                Button("Delete", role: .destructive) { delete(read.seen) }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("\(d.row.title), \(signedMoney(d.row.amount, books.grouping, books.currency, sign(ofKind: d.row.kind))) on \(shortDate(d.row.date, today: books.today)), is deleted for good. This can't be undone.")
             }
             .sheet(item: $splitting) { what in
-                SplitSheet(api: api, books: books, what: what, details: d, done: changed)
+                SplitSheet(api: api, books: books, what: what, details: d, seen: read.seen, done: changed)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -171,10 +172,10 @@ struct EntryScreen: View {
         }
     }
 
-    private func delete() {
+    private func delete(_ seen: String?) {
         Task {
             do {
-                try await api.deleteEntry(id)
+                try await api.deleteEntry(id, seen: seen)
                 changed()
                 dismiss()
             } catch {

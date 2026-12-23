@@ -2,11 +2,24 @@ import XCTest
 @testable import Finode
 
 /// A shelf that is only memory: written whole or not at all, like the file.
-private final class MemoryShelf: Shelf, @unchecked Sendable {
+final class MemoryShelf: Shelf, @unchecked Sendable {
+    struct Shut: Error {}
     var stored: Stored?
+    var kept: [Waiting] = []
+    var who: String?
+    var shut = false
     func read() -> Stored? { stored }
-    func clear() { stored = nil }
-    func write(_ change: Change) {
+    func waiting() throws -> [Waiting] {
+        if shut { throw Shut() }
+        return kept
+    }
+    func owner() -> String? { who }
+    func own(_ who: String?) { self.who = who }
+    func drop() { stored = nil }
+    func clear() { (stored, kept, who) = (nil, [], nil) }
+    func write(_ change: Change?, waiting: [Waiting]) {
+        kept = waiting
+        guard let change else { return }
         var rows: [RowKey: StoredRow] = [:]
         for row in (change.startOver ? [] : stored!.rows) + change.rows { rows[RowKey(table: row.table, key: row.key)] = row }
         for key in change.deleted { rows[key] = nil }
@@ -15,7 +28,7 @@ private final class MemoryShelf: Shelf, @unchecked Sendable {
 }
 
 /// The server's side of the feed over a worked example's rows, as docs/developer/reference/sync.md describes it.
-private final class Server: @unchecked Sendable {
+final class Server: @unchecked Sendable {
     var epoch = "one"
     var asked = 0
     var failAt = -1
@@ -68,10 +81,67 @@ private final class Server: @unchecked Sendable {
     }
 
     func copy(_ shelf: Shelf, before: @escaping @Sendable () async -> Void = {}) -> Copy {
-        Copy(shelf: shelf, phoneDay: { self.day }, clock: { self.now }) { epoch, after in
+        Copy(shelf: shelf, phoneDay: { self.day }, clock: { self.now }, fetch: { epoch, after in
             await before()
             return try self.answer(epoch, after)
+        }, send: { try self.take($0) })
+    }
+
+    // MARK: The changes phones send
+
+    /// What was made, by key: each once.
+    var receipts: [String: Int] = [:]
+
+    func books() -> Rows { try! Tables().with(rows.values.compactMap(\.row), without: []).rows }
+
+    /// The latest revision of the entry and what hangs on it; nil when it is not there.
+    private func revision(of id: String) -> Int? {
+        let key = id.replacingOccurrences(of: "-", with: "")
+        guard rows[RowKey(table: "transactions", key: key)]?.row != nil else { return nil }
+        let books = books()
+        let moves = Set(books.moves.filter { $0.transactionId == id }.map(\.id))
+        let on = books.lines.filter { $0.transactionId == id }.map(\.id) + moves + books.legs.filter { moves.contains($0.moveId) }.map(\.id)
+        let keys = Set(on.map { $0.replacingOccurrences(of: "-", with: "") } + [key])
+        return rows.filter { keys.contains($0.key.key) || $0.key.key.hasPrefix(key + ":") }.map(\.value.revision).max()
+    }
+
+    /// Makes a change as anyone may, through the web or a phone.
+    func make(_ action: Action) throws {
+        let before = books()
+        let after = try before.with(action, now: Date(timeIntervalSince1970: 1_789_000_000 + Double(latest)), today: "2026-09-10")
+        differ("tags", before.tags, after.tags)
+        differ("transactions", before.entries, after.entries)
+        differ("postings", before.lines, after.lines)
+        differ("transaction_tags", before.entryTags, after.entryTags)
+        differ("moves", before.moves, after.moves)
+        differ("legs", before.legs, after.legs)
+    }
+
+    private func differ<Kept: Encodable>(_ table: String, _ before: [Kept], _ after: [Kept]) {
+        func stored(_ all: [Kept]) -> [String: StoredRow] {
+            Dictionary(uniqueKeysWithValues: all.map { one in
+                let row = StoredRow(table: table, row: try! JSONSerialization.jsonObject(with: Api.encoder.encode(one)) as! [String: Any])!
+                return (row.key, row)
+            })
         }
+        let (old, new) = (stored(before), stored(after))
+        for (key, row) in old where new[key] == nil { delete(row) }
+        for (key, row) in new where old[key] != row { put(row) }
+    }
+
+    func take(_ change: SyncSend) throws -> SyncSent {
+        if change.epoch != epoch { return SyncSent(status: "reset") }
+        if let made = receipts[change.key] { return SyncSent(status: "done", revision: made) }
+        if let based = change.action.basedOn {
+            guard let now = revision(of: change.action.id) else {
+                if case .delete = change.action { return SyncSent(status: "done", revision: latest) }
+                return SyncSent(status: "gone", revision: latest)
+            }
+            if now > based { return SyncSent(status: "clash") }
+        }
+        do { try make(change.action) } catch let refusal as Refused { return SyncSent(status: "refused", reason: refusal.message) }
+        receipts[change.key] = latest
+        return SyncSent(status: "done", revision: latest)
     }
 }
 
@@ -236,16 +306,53 @@ final class CopyTests: XCTestCase {
         func row(_ id: String, _ body: String = "{\"name\":\"It's ₹\"}") -> StoredRow { StoredRow(table: "accounts", key: id, body: body) }
         func mark(_ revision: Int) -> Mark { Mark(epoch: "one", revision: revision, today: "2026-09-10", phoneDay: "2026-09-11") }
         XCTAssertNil(try SqliteShelf(file: file).read())
-        try SqliteShelf(file: file).write(Change(mark: mark(1), startOver: true, rows: [row("a"), row("b")], deleted: []))
+        try SqliteShelf(file: file).write(Change(mark: mark(1), startOver: true, rows: [row("a"), row("b")], deleted: []), waiting: [])
         try SqliteShelf(file: file).write(Change(mark: mark(2), startOver: false, rows: [row("a", "{}"), row("c")],
-                                                 deleted: [RowKey(table: "accounts", key: "b"), RowKey(table: "tags", key: "none")]))
+                                                 deleted: [RowKey(table: "accounts", key: "b"), RowKey(table: "tags", key: "none")]), waiting: [])
         let stored = try XCTUnwrap(SqliteShelf(file: file).read())
         XCTAssertEqual(stored.mark, mark(2))
         XCTAssertEqual(stored.rows.sorted { $0.key < $1.key }, [row("a", "{}"), row("c")])
         let shelf = SqliteShelf(file: file)
-        try shelf.write(Change(mark: mark(3), startOver: true, rows: [row("z")], deleted: []))
+        try shelf.write(Change(mark: mark(3), startOver: true, rows: [row("z")], deleted: []), waiting: [])
         XCTAssertEqual(try shelf.read()?.rows, [row("z")])
         shelf.clear()
+        XCTAssertNil(try shelf.read())
+    }
+
+    func testWhatWaitsIsWrittenWithTheCopyAndOutlivesIt() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/books.db")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let shelf = SqliteShelf(file: file)
+        let form = EntryForm(kind: "expense", date: "2026-09-10", payee: "It's ₹", comment: nil,
+                             rows: [EntryRow(choice: "food", side: "debit", amount: "10", postedOn: "2026-09-11")], tags: ["goa"], relatedId: "x")
+        let made = Date(timeIntervalSince1970: 1_789_000_000.123)
+        let waiting = [
+            Waiting(key: "one", action: .delete(id: "a", basedOn: 7), made: made, today: "2026-09-10", stuck: Stuck(why: .clash)),
+            Waiting(key: "two", action: .change(id: "b", basedOn: 8, form: form), made: made, today: "2026-09-10", saved: 9),
+            Waiting(key: "three", action: .move(id: "c", move: MoveForm(date: "2026-09-10", toEnvelopeId: "home", amount: "10")), made: made, today: "2026-09-10"),
+        ]
+        try shelf.own("ada")
+        let mark = Mark(epoch: "one", revision: 1, today: "2026-09-10", phoneDay: "2026-09-10")
+        try shelf.write(Change(mark: mark, startOver: true, rows: [StoredRow(table: "accounts", key: "a", body: "{}")], deleted: []), waiting: waiting)
+        XCTAssertEqual(try SqliteShelf(file: file).waiting(), waiting)
+        try shelf.drop()
+        XCTAssertNil(try SqliteShelf(file: file).read())
+        XCTAssertEqual(try SqliteShelf(file: file).waiting(), waiting)
+        try shelf.write(nil, waiting: Array(waiting.dropFirst()))
+        XCTAssertEqual(try SqliteShelf(file: file).waiting(), Array(waiting.dropFirst()))
+        XCTAssertEqual(try SqliteShelf(file: file).owner(), "ada")
+        shelf.clear()
+        XCTAssertEqual(try SqliteShelf(file: file).waiting(), [])
+        XCTAssertNil(try SqliteShelf(file: file).owner())
+    }
+
+    func testADamagedFileIsStartedAgain() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/books.db")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 7, count: 5000).write(to: file)
+        let shelf = SqliteShelf(file: file)
+        XCTAssertEqual(try shelf.waiting(), [])
         XCTAssertNil(try shelf.read())
     }
 }
