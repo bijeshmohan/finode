@@ -35,6 +35,16 @@ A row is its table's columns without `user_id`, `book_id` and `updated`. Amounts
 
 A row can come twice (it changed again between two pages): the later one wins, and a delete of a row the phone never had is nothing to do. `backend/tests/api/test_sync.py` has a small phone that follows exactly these rules through random histories and compares it with a fresh download.
 
+## Worked examples
+
+A phone that works its pages out itself must come to the server's figures to the last paisa, in Swift and in Kotlin. `backend/tests/worked/*.json` holds the three to the same answers: sets of books as `/api/sync` gives them, and what every page says of them.
+
+- Each file has `about`, `rows` (the books, by table, as a phone keeps them, without revisions), `totals`, and `days`: a day to take as today, and the `pages` read on it, each a `path` of the API and its `answer`. The later days read the same books when more of what is dated ahead has happened.
+- `new-person` is empty books, `cards` the billing cycles (a statement day some months lack, late posting, refunds, overpaying), `household` every feature, `many` half a year of entries with more than one page.
+- The books are written through the API by `tests/worked/books.py`, with the day, the moments and the ids fixed (`clock.py`), and `pages.py` lists the pages. **The server's test also rebuilds the books from `rows` alone and reads the pages again**, so a page that needs something the feed does not carry fails there, before a phone finds out.
+- A test fails when an answer changes. If the change is meant, `make worked-examples` writes the files again: read the difference, then commit it. The phones' own tests then fail until they agree.
+- The phones do not read them yet; that comes with their databases.
+
 ## Changing what is synced
 
 - **A new table or column**: add the table to `SYNCED`, and write a migration that installs its triggers (each migration carries its own copy) and lists the rows already there. A new column on a synced table reaches a phone only when its row next changes: when phones need it for old rows, the migration gives each person a new epoch.

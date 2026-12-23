@@ -412,7 +412,7 @@ class TransactionRepository:
         tags = {
             row.name: row for row in self.db.exec(select(Tag).where(Tag.user_id == self.uid, col(Tag.name).in_(names)))
         }
-        for name in names - tags.keys():
+        for name in sorted(names - tags.keys()):  # the same order on every run
             tags[name] = Tag(user_id=self.uid, name=name)
             self.db.add(tags[name])
         self.db.flush()
