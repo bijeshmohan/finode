@@ -2,7 +2,7 @@ import Foundation
 
 // Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
 // transaction-page/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
-// web's Slip.tsx and Android's Slip.kt do; UI/Slip.swift draws it.
+// web's Slip.tsx and Android's Slip.kt do; UI/SlipCard.swift draws it.
 
 /// What leads a row.
 enum SlipMark: Equatable {
@@ -84,8 +84,8 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
             mark = .tile("user", tint: nil)
             goal = .person(person)
         } else {
-            mark = line.icon.map { .account($0, inBudget: line.inBudget == true) } ?? .tile("user", tint: nil)
-            goal = line.icon == openingIcon ? nil : line.accountId.map { .account($0) }
+            mark = line.icon.map { SlipMark.account($0, inBudget: line.inBudget == true) } ?? .tile("user", tint: nil)
+            goal = line.icon == openingIcon ? nil : line.accountId.map { SlipGoal.account($0) }
         }
         return SlipItem(mark: mark, name: line.name, sub: line.postedOn.map { "on " + shortDate($0, today: today) },
                         amount: line.amount, goal: goal)

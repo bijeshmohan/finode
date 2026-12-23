@@ -141,7 +141,7 @@ struct SlipCard: View {
 
     /// The name with its few quiet words after it, wrapping as one line of text.
     private func name(_ item: SlipItem) -> Text {
-        let name = Text(item.name).fontWeight(item.missing ? .regular : .medium).foregroundStyle(item.missing ? Tokens.muted : Tokens.text)
+        let name: Text = Text(item.name).fontWeight(item.missing ? .regular : .medium).foregroundStyle(item.missing ? Tokens.muted : Tokens.text)
         guard let sub = item.sub else { return name }
         return Text("\(name)  \(Text(sub).font(.footnote).foregroundStyle(Tokens.muted))")
     }
