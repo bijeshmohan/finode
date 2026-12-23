@@ -24,7 +24,7 @@ The iOS and Android apps are to keep the person's books in a database on the pho
 | `deleted` | The keys of the rows that are gone, by table |
 | `totals` | On the last page: debits less credits per account and what each envelope holds, every date included |
 
-A row is its table's columns without `user_id`, `book_id` and `updated`. Amounts are strings. A page is read as the books stood at one moment (`REPEATABLE READ`).
+A row is its table's columns without `user_id`, `book_id` and `updated`. Amounts are strings; moments (`created`) are UTC to the microsecond, so they sort as text. A page is read as the books stood at one moment (`REPEATABLE READ`).
 
 **What a phone must do:**
 

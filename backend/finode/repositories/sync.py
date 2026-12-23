@@ -1,6 +1,7 @@
 """Reads the change feed: what changed in a person's synced rows after a revision."""
 
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -18,6 +19,15 @@ from ..models.transaction import Posting, PostingSide
 LEFT_OUT = {"user_id", "book_id", "updated"}
 # Keys asked for in one query: SQLite and Postgres both limit how many values a statement may carry.
 CHUNK = 500
+
+
+def _plain(value: Any) -> Any:
+    """A moment as text that sorts as it reads, in UTC and to the microsecond: a phone orders a day's entries by it, and
+    the databases hand moments back differently (SQLite without a zone)."""
+    if not isinstance(value, datetime):
+        return value
+    moment = value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 class SyncRepository:
@@ -65,7 +75,9 @@ class SyncRepository:
             match = key[0].in_([w[0] for w in wanted]) if len(key) == 1 else tuple_(*key).in_(wanted)
             for row in self.db.execute(select(*key, *kept).where(and_(table.c.user_id == self.uid, match))).all():
                 ids, values = row[: len(key)], row[len(key) :]
-                found[":".join(i.hex for i in ids)] = dict(zip((c.name for c in kept), values, strict=True))
+                found[":".join(i.hex for i in ids)] = dict(
+                    zip((c.name for c in kept), map(_plain, values), strict=True)
+                )
         return found
 
     def account_totals(self) -> dict[UUID, Decimal]:

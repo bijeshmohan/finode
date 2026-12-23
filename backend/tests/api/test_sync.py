@@ -1,6 +1,7 @@
 """The change feed (/api/sync): a phone that follows it has the same books as the server, whatever happened since."""
 
 import random
+import re
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -105,6 +106,13 @@ def test_a_new_person_starts_with_their_roots_and_settings(client):
 def test_the_rows_leave_out_whose_they_are(client, rich):
     text = client.get("/api/sync").text
     assert "user_id" not in text and "book_id" not in text and str(TEST_USER_ID) not in text
+
+
+def test_moments_read_the_same_whatever_the_database_and_sort_as_text(client, rich):
+    phone = Phone(client)
+    phone.pull()
+    made = [entry["created"] for entry in phone.tables["transactions"].values()]
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", moment) for moment in made)
 
 
 @pytest.mark.parametrize("seed", range(6))
