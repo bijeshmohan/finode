@@ -62,7 +62,8 @@ The answer is 200 with a `status`:
 - An entry counts as changed when the entry, a line, a tag, its gift or its envelopes changed. Changes to different entries never clash, and moves between envelopes never clash.
 - **A date is required**: "today" may be over when the change arrives.
 - **Nothing with a person on it**: a loan, a gift, a shared bill or income is refused and stays with the ordinary, online routes.
-- An account, category or envelope merged away or closed since is a refusal, with its reason.
+- **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason, and a change to an entry the merge itself moved is a `clash` like any other: the person's choice to have theirs follows the merge too.
+- An account, category or envelope closed or deleted since is a refusal, with its reason.
 
 ## Worked examples
 

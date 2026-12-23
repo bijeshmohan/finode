@@ -2,7 +2,8 @@
 per person, and for every row they keep, the revision that last changed or deleted it.
 
 Only the database's own triggers write those (models/sync_triggers.py), so no way of writing to the books, a bulk update
-or a script included, can go around them. `receipts` is the other way round: what the phones have sent."""
+or a script included, can go around them. `receipts` is the other way round: what the phones have sent; and `merges` is
+what the server needs to read a change made on a phone before it heard of a merge."""
 
 from datetime import datetime
 from uuid import UUID
@@ -50,3 +51,16 @@ class Receipt(SQLModel, table=True):
     # The latest revision once it was made: what the phone's next change to the same entry is based on.
     revision: int = Field(sa_type=BigInteger)
     created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+
+
+class Merge(SQLModel, table=True):
+    """Where an account, a category or an envelope went when it was merged into another: a change a phone made before it
+    heard of the merge still names the one that is gone. `into_id` is where it is now: when that one is merged too, the
+    row is moved on with it."""
+
+    __tablename__ = "merges"
+
+    # What was merged away, by the id it had.
+    id: UUID = Field(primary_key=True)
+    user_id: UUID = Field(foreign_key="auth.users.id", index=True)
+    into_id: UUID

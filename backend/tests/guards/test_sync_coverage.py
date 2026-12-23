@@ -15,6 +15,7 @@ NOT_SYNCED = {
     "books": "one each, named nowhere",
     "requests": "the server's memory of what it was already sent",
     "receipts": "the server's memory of what phones sent it",
+    "merges": "what the server needs to read a phone's older changes",
     "api_tokens": "assistants are managed on the web",
     "oauth_grants": "assistants are managed on the web",
     "sync_states": "the feed itself",

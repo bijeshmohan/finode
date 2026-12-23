@@ -23,6 +23,7 @@ from ..tags import clean_tag
 from .cache import remember, remembered
 from .category import CategoryRepository
 from .envelope import EntryMove, EnvelopeRepository, Parts
+from .merges import MergeRepository
 
 # What the application writes itself (an opening balance, an adjustment): not a merchant to filter by.
 SYSTEM_PAYEES = ("Opening balance", "Balance adjustment")
@@ -780,9 +781,10 @@ class TransactionRepository:
         origin: str | None,
     ) -> builtins.list[UUID]:
         """Move every posting from one account to another (a merge; a category merge too, since a category is an
-        account). Each entry it touches records who did it (`updated_via`). Returns the entries that moved. The two
-        are on the same side of the budget's edge (AccountService.merge), so no move in the budget changes. Nothing
-        is committed."""
+        account), and remember where it went. Each entry it touches records who did it (`updated_via`). Returns the
+        entries that moved. The two are on the same side of the budget's edge (AccountService.merge), so no move in the
+        budget changes. Nothing is committed."""
+        MergeRepository(self.db, self.uid).record(source, target)
         transaction_ids = self.transactions_touching(source)
         if not transaction_ids:
             return []
