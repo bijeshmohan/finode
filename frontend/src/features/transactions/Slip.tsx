@@ -1,0 +1,326 @@
+// Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
+// transaction-page/): when and what it was, its figure, then a group per fact with a quiet label at the left: the
+// accounts, Category, Envelope, With, Related, Tags, Note. A row says an amount only where it is not simply the whole.
+// Category and Envelope open their split editor when tapped; what is missing there says so and offers Choose.
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+import type { components } from "../../api/schema";
+import { useSignedMoney } from "../../app/currency";
+import { useToday } from "../../app/session";
+import { CategoryIcon, IconTile, iconTint } from "../../components/CategoryIcon";
+import { Figure } from "../../components/Figure";
+import { Icon } from "../../components/Icon";
+import { SignedAmount } from "../../components/SignedAmount";
+import { dateChip, shortDate } from "../../lib/dates";
+import type { Sign } from "../../lib/money";
+import { positive, sameAmount } from "../../lib/split";
+import type { Splitting } from "../sort/Parts";
+import type { Details, Row } from "./queries";
+import styles from "./Slip.module.css";
+
+type Line = Details["from_lines"][number];
+type Person = components["schemas"]["SharedWithRead"]["people"][number];
+
+const KINDS: Record<string, string> = { expense: "Expense", income: "Income", transfer: "Transfer" };
+const SIGNS: Record<string, Sign> = { expense: "−", income: "+" };
+/** The icon of the system account behind opening balances: it has no page of its own to open. */
+const OPENING = "flag";
+/** From this many rows the slip draws them closer together, so a long entry still fits a phone. */
+const LONG = 13;
+
+const size = (amount: string) => (amount.startsWith("-") ? amount.slice(1) : amount);
+
+/** One line of a group, before it is drawn. */
+interface Item {
+  key: string;
+  icon: ReactNode;
+  name: string;
+  sub?: string | undefined;
+  /** Shown when the group has several lines, or this one is not the entry's whole amount. */
+  amount?: string | undefined;
+  sign?: Sign;
+  to?: string | undefined;
+  onClick?: (() => void) | undefined;
+  /** Nothing chosen yet: a dashed tile and Choose. */
+  missing?: boolean;
+}
+
+function tile(icon: string, tint?: string | null): ReactNode {
+  return (
+    <IconTile tint={tint ?? iconTint(icon)}>
+      <CategoryIcon name={icon} size={20} />
+    </IconTile>
+  );
+}
+
+/** Every envelope has the same one: which envelope it is, its name says (envelopes have no icons of their own). */
+function envelopeTile(dashed = false): ReactNode {
+  return (
+    <IconTile dashed={dashed} tint="slate">
+      <Icon name="mail" />
+    </IconTile>
+  );
+}
+
+/** A person's icon in a tile, an account's bare: blue inside the budget, grey outside it. */
+function lineIcon(line: Line): ReactNode {
+  if (line.contact_id || !line.icon) return tile(line.icon ?? "user");
+  return (
+    <span className={`${styles.account} ${line.in_budget ? styles.inBudget : ""}`.trim()}>
+      <CategoryIcon name={line.icon} size={22} />
+    </span>
+  );
+}
+
+function accountItem(line: Line, today: string): Item {
+  let to: string | undefined;
+  if (line.contact_id) to = `/people/${line.contact_id}`;
+  else if (line.account_id && line.icon !== OPENING) to = `/accounts/${line.account_id}`;
+  return {
+    key: `${line.account_id ?? line.name}-${line.amount}`,
+    icon: lineIcon(line),
+    name: line.name,
+    sub: line.posted_on ? `on ${shortDate(line.posted_on, today)}` : undefined,
+    amount: line.amount,
+    to,
+  };
+}
+
+/** Where a person's share stands: owes you / owes you ₹500 / paid 10 Nov. */
+function standing(p: Person, today: string, money: (amount: string) => string): string {
+  if (positive(p.outstanding)) {
+    const word = p.direction === "payable" ? "you owe them" : "owes you";
+    return sameAmount(p.outstanding, p.share) ? word : `${word} ${money(p.outstanding)}`;
+  }
+  if (p.settled_on === null) return "nothing owed";
+  const day = shortDate(p.settled_on, today);
+  return p.direction === "payable" ? `you paid ${day}` : `paid ${day}`;
+}
+
+function ItemRow({ item, withAmount }: { item: Item; withAmount: boolean }) {
+  const inside = (
+    <>
+      {item.icon}
+      <span className={styles.main}>
+        <span className={item.missing ? styles.quiet : styles.name}>{item.name}</span>
+        {item.sub && <span className={styles.sub}>{item.sub}</span>}
+      </span>
+      {withAmount && item.amount !== undefined && (
+        <span className={`${styles.amount} ${item.sign === "+" ? styles.income : ""}`.trim()}>
+          <SignedAmount value={size(item.amount)} sign={item.sign ?? ""} />
+        </span>
+      )}
+      {item.missing && item.onClick && <span className={styles.choose}>Choose</span>}
+    </>
+  );
+  if (item.to)
+    return (
+      <Link className={styles.row} to={item.to}>
+        {inside}
+      </Link>
+    );
+  if (item.onClick)
+    return (
+      <button type="button" className={styles.row} onClick={item.onClick}>
+        {inside}
+      </button>
+    );
+  return <div className={styles.row}>{inside}</div>;
+}
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className={styles.group} aria-label={label}>
+      <h3 className={styles.label}>{label}</h3>
+      <div className={styles.rows}>{children}</div>
+    </section>
+  );
+}
+
+interface SlipProps {
+  details: Details;
+  onSplit: (what: Splitting) => void;
+  /** Open another entry (a related one). */
+  onOpen: (id: string) => void;
+  /** Edit and the "…" menu, at the right of the first line. */
+  actions: ReactNode;
+}
+
+export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
+  const today = useToday();
+  const cash = useSignedMoney();
+  const money = (amount: string) => cash(size(amount), amount.startsWith("-") ? "−" : "");
+  const { row, categories: c, envelopes: e } = d;
+  const month = row.date.slice(0, 7);
+
+  // A line without an account is a category's or what waits for one: the Category group says those.
+  const from = d.from_lines.filter((line) => line.account_id);
+  const to = d.to_lines.filter((line) => line.account_id);
+  const people = d.shared_with?.people ?? [];
+  const shared = new Set(people.map((p) => p.contact_id));
+  // On an expense the money's far side is what it was spent on, so a person there is one it was shared with.
+  const far = row.kind === "expense" ? to : row.kind === "income" ? from : [];
+  const alongside = far.filter((line) => line.contact_id && !shared.has(line.contact_id));
+  const accounts = (lines: Line[]) =>
+    lines.filter((line) => lines !== far || !line.contact_id).map((line) => accountItem(line, today));
+
+  const category: Item[] = c.parts.map((p) => ({
+    key: p.category_id,
+    icon: tile(p.icon, p.tint),
+    name: p.name,
+    amount: p.amount,
+    onClick: c.editable
+      ? () => {
+          onSplit("categories");
+        }
+      : undefined,
+  }));
+  if (positive(c.left))
+    category.push({
+      key: "left",
+      icon: (
+        <IconTile dashed>
+          <CategoryIcon name="circle-dashed" size={20} />
+        </IconTile>
+      ),
+      name: "None yet",
+      amount: c.left,
+      missing: true,
+      onClick: c.editable
+        ? () => {
+            onSplit("categories");
+          }
+        : undefined,
+    });
+
+  const split = () => {
+    onSplit("envelopes");
+  };
+  const envelope: Item[] = e.parts.map((p) => ({
+    key: p.envelope_id,
+    icon: envelopeTile(),
+    name: p.name,
+    sub: p.balance.startsWith("-") ? `${cash(size(p.balance), "")} short` : `${cash(p.balance, "")} left`,
+    amount: p.amount,
+    onClick: split,
+  }));
+  if (e.direction !== "none" && positive(e.left)) {
+    // Money coming in belongs in Unallocated, and so does an opening balance going out: neither is unfinished.
+    const settled = e.direction === "in" || row.is_opening;
+    envelope.push({
+      key: "left",
+      icon: envelopeTile(!settled),
+      name: settled ? "Unallocated" : "None yet",
+      amount: e.left,
+      missing: !settled,
+      onClick: split,
+    });
+  }
+  if (positive(e.dues)) envelope.push({ key: "dues", icon: envelopeTile(), name: "Credit Dues", amount: e.dues });
+
+  const related: Item[] = (d.related_to ? [d.related_to] : d.related).map((r: Row) => ({
+    key: r.id,
+    icon: tile(r.icon, r.tint),
+    name: r.title,
+    sub: shortDate(r.date, today),
+    amount: r.amount,
+    sign: SIGNS[r.kind] ?? "",
+    onClick: () => {
+      onOpen(r.id);
+    },
+  }));
+
+  const groups: { label: string; items: Item[]; always?: boolean }[] = [
+    { label: "From", items: accounts(from) },
+    { label: row.kind === "income" ? "Into" : "To", items: accounts(to) },
+    { label: "Category", items: category },
+    { label: "Envelope", items: envelope },
+    {
+      label: "With",
+      items: [
+        ...people.map((p) => ({
+          key: p.contact_id,
+          icon: tile("user"),
+          name: p.name,
+          sub: standing(p, today, money),
+          amount: p.share,
+          to: `/people/${p.contact_id}`,
+        })),
+        ...alongside.map((line) => accountItem(line, today)),
+      ],
+      always: true,
+    },
+    { label: "Related", items: related, always: true },
+  ].filter((group) => group.items.length > 0);
+  // Money in reads the other way round: where it went first, then where it came from.
+  if (row.kind === "income") groups.sort((a, b) => Number(b.label === "Into") - Number(a.label === "Into"));
+
+  const rowCount = groups.reduce((n, group) => n + group.items.length, 0) + (d.tags.length > 0 ? 1 : 0);
+  const by = [d.added_by && `added by ${d.added_by}`, d.changed_by && `changed by ${d.changed_by}`].filter(Boolean);
+
+  return (
+    <div className={styles.slip} data-long={rowCount >= LONG ? "" : undefined}>
+      <div className={styles.bar}>
+        <p className={styles.when}>
+          <span>{dateChip(row.date, today)}</span>
+          <span>
+            {KINDS[row.kind]}
+            {by.length > 0 && <span className={styles.by}>, {by.join(", ")}</span>}
+          </span>
+        </p>
+        {actions}
+      </div>
+      <h2 className={styles.title}>{row.title}</h2>
+      <p className={`${styles.figure} ${row.kind === "income" ? styles.income : ""}`.trim()}>
+        <Figure value={row.amount} sign={SIGNS[row.kind] ?? ""} />
+      </p>
+      {d.shared_with && <p className={styles.share}>Your share is {cash(d.shared_with.your_share, "")}</p>}
+
+      <div className={styles.groups}>
+        {groups.map(({ label, items, always = false }) => (
+          <Group key={label} label={label}>
+            {items.map((item) => (
+              <ItemRow
+                key={item.key}
+                item={item}
+                withAmount={always || items.length > 1 || !sameAmount(size(item.amount ?? ""), size(row.amount))}
+              />
+            ))}
+            {label === "Category" && !c.editable && c.reason && <p className={styles.reason}>{c.reason}</p>}
+          </Group>
+        ))}
+        {d.tags.length > 0 && (
+          <Group label="Tags">
+            <div className={styles.tags}>
+              {d.tags.map((tag) => (
+                <Link key={tag} to={`/transactions?month=${month}&tag=${encodeURIComponent(tag)}`}>
+                  <span>{tag}</span>
+                </Link>
+              ))}
+            </div>
+          </Group>
+        )}
+        {d.comment && (
+          <Group label="Note">
+            <p className={styles.text}>{d.comment}</p>
+          </Group>
+        )}
+        {d.source && (
+          <Group label="Source">
+            <p className={styles.text}>
+              {d.source_url ? (
+                <a href={d.source_url} target="_blank" rel="noopener noreferrer">
+                  {d.source}
+                </a>
+              ) : (
+                d.source
+              )}
+              {d.external_id && <span className={styles.sub}> {d.external_id}</span>}
+            </p>
+          </Group>
+        )}
+      </div>
+    </div>
+  );
+}

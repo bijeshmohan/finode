@@ -35,6 +35,14 @@ def sheet(page: Page):
     return page.get_by_role("dialog", name="Transaction details")
 
 
+def press_delete(page: Page):
+    """Delete waits in the sheet's "…" menu, which stays open when the question is answered no."""
+    delete = sheet(page).get_by_role("button", name="Delete")
+    if not delete.is_visible():
+        sheet(page).get_by_label("More actions").click()
+    delete.click()
+
+
 def test_tapping_a_row_opens_the_details_sheet(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     add(api, books, "Swiggy", "food", "card", "597")
@@ -42,8 +50,8 @@ def test_tapping_a_row_opens_the_details_sheet(signed_in_page: Page, books, api:
     row(page, "Swiggy").click()
     expect(sheet(page)).to_be_visible()
     expect(sheet(page)).to_contain_text("597")
-    expect(sheet(page)).not_to_contain_text("−597")
-    expect(sheet(page)).to_contain_text("Paid from")
+    expect(sheet(page)).to_contain_text("−₹597")
+    expect(sheet(page).get_by_role("region", name="From")).to_contain_text("Visa")
 
 
 def test_the_sheet_closes_with_escape_and_with_a_tap_outside(signed_in_page: Page, books, api: Api):
@@ -51,11 +59,11 @@ def test_the_sheet_closes_with_escape_and_with_a_tap_outside(signed_in_page: Pag
     add(api, books, "Swiggy", "food", "card")
     page.goto("/transactions")
     row(page, "Swiggy").click()
-    expect(sheet(page)).to_contain_text("Paid from")
+    expect(sheet(page).get_by_role("region", name="From")).to_be_visible()
     page.keyboard.press("Escape")
     expect(sheet(page)).to_be_hidden()
     row(page, "Swiggy").click()
-    expect(sheet(page)).to_contain_text("Paid from")
+    expect(sheet(page).get_by_role("region", name="From")).to_be_visible()
     page.wait_for_function("() => document.getAnimations().length === 0")
     page.mouse.click(20, 60)  # on the dimmed page behind it
     expect(sheet(page)).to_be_hidden()
@@ -68,11 +76,11 @@ def test_deleting_an_entry_asks_first_and_it_is_gone_for_good(signed_in_page: Pa
     row(page, "Swiggy").click()
     asked = []
     page.once("dialog", lambda d: (asked.append(d.message), d.dismiss()))
-    sheet(page).get_by_role("button", name="Delete").click()
+    press_delete(page)
     assert "cannot be undone" in asked[0]
     assert any(t["payee"] == "Swiggy" for t in api.get("/transactions/")), "dismissing deletes nothing"
     page.once("dialog", lambda d: d.accept())
-    sheet(page).get_by_role("button", name="Delete").click()
+    press_delete(page)
     expect(row(page, "Swiggy")).to_have_count(0)
     expect(page.get_by_role("status").filter(has_text="Transaction deleted")).to_be_visible()
     assert not any(t["payee"] == "Swiggy" for t in api.get("/transactions/"))
@@ -168,39 +176,50 @@ def test_deleting_after_show_more_leaves_no_duplicates(signed_in_page: Page, boo
     expect(page.get_by_role("button", name=re.compile(r"^Shop "))).to_have_count(30)
     row(page, "Shop 29").click()
     page.once("dialog", lambda d: d.accept())
-    sheet(page).get_by_role("button", name="Delete").click()
+    press_delete(page)
     expect(page.get_by_role("button", name=re.compile(r"^Shop "))).to_have_count(29)
     names = page.get_by_role("button", name=re.compile(r"^Shop ")).all_inner_texts()
     titles = [n.split("\n")[0] for n in names]
     assert len(titles) == len(set(titles)), "no entry twice"
 
 
-def test_the_sheets_extras_sit_behind_a_more_row_that_keeps_edit_clear(signed_in_page: Page, books, api: Api):
+def test_a_split_entry_with_everything_on_it_fits_a_phone_without_scrolling(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    # Tall enough for the whole sheet, its Categories and Envelopes included, so it has room to grow upwards.
-    page.set_viewport_size({"width": 390, "height": 1100})
-    first = add(api, books, "Swiggy", "food", "checking", "450")
-    api.post(
+    page.set_viewport_size({"width": 390, "height": 844})
+    first = add(api, books, "Big Bazaar", "food", "checking", "450")
+    entry = api.post(
         "/transactions/",
-        payee="Swiggy refund",
+        payee="Big Bazaar again",
+        comment="Monthly stock-up, new bedsheets",
+        tags=["family", "monthly"],
         related_id=first["id"],
         source="gmail",
         external_id="msg-1042",
-        postings=[leg(books["checking"], "debit", "120"), leg(books["food"], "credit", "120")],
+        postings=[
+            leg(books["food"], "debit", "600"),
+            leg(books["rent"], "debit", "400"),
+            leg(books["checking"], "credit", "1000"),
+        ],
     )
+    envelope = books["groceries_envelope"]["id"]
+    api.put(f"/envelopes/entries/{entry['id']}", parts=[{"envelope_id": envelope, "amount": "700"}])
     page.goto("/transactions")
-    open_row(page, "Swiggy refund")
-    more = sheet(page).locator("summary", has_text="More")
-    expect(more).to_be_visible()
-    edit = sheet(page).get_by_role("link", name="Edit")
-    more_box, edit_box = more.bounding_box(), edit.bounding_box()
-    assert more_box and edit_box
-    assert edit_box["y"] - (more_box["y"] + more_box["height"]) >= 20, "a tap meant for More cannot reach Edit"
-    before = edit_box["y"]
-    more.click()
-    expect(sheet(page).get_by_text("msg-1042")).to_be_visible()
-    after = edit.bounding_box()
-    assert after and abs(after["y"] - before) < 1, "the sheet grows upwards: Edit stays where it was"
+    open_row(page, "Big Bazaar again")
+    slip = sheet(page)
+    category = slip.get_by_role("region", name="Category")
+    expect(category.get_by_role("button")).to_have_count(2)
+    expect(category).to_contain_text("₹600")
+    expect(slip.get_by_role("region", name="Envelope")).to_contain_text("None yet₹300Choose")
+    expect(slip.get_by_role("region", name="Related")).to_contain_text("Big Bazaar")
+    expect(slip.get_by_role("region", name="Tags")).to_contain_text("monthly")
+    expect(slip.get_by_text("msg-1042")).to_be_visible()
+    fits = slip.evaluate("d => d.scrollHeight <= d.clientHeight && d.scrollWidth <= d.clientWidth")
+    assert fits, "everything is seen without scrolling"
+    for row_ in category.get_by_role("button").all():
+        box = row_.bounding_box()
+        assert box and box["height"] >= 44, "a row is a full tap target"
+    slip.get_by_role("region", name="Related").get_by_role("button").click()
+    expect(slip.get_by_role("heading", name="Big Bazaar", exact=True)).to_be_visible()
 
 
 def test_the_pill_opens_the_original_and_the_row_opens_its_own_sheet(signed_in_page: Page, books, api: Api):
@@ -293,7 +312,7 @@ def test_a_day_across_the_page_end_is_shown_whole_and_once(signed_in_page: Page,
     # Deleting an entry that arrived later reads every page again: one fewer, none twice.
     shops.last.click()
     page.once("dialog", lambda dialog: dialog.accept())
-    sheet(page).get_by_role("button", name="Delete").click()
+    press_delete(page)
     expect(shops).to_have_count(35)
     titles = [t.split("\n")[0] for t in shops.all_inner_texts()]
     assert len(set(titles)) == 35

@@ -213,6 +213,11 @@ class EnvelopeRepository:
         """What is owed on Credit accounts on a day, as the entries put it in Credit Dues (the person's moves aside)."""
         return sum((leg.amount for leg in self.credit_rows(date_to) if leg.transaction_id is not None), Decimal("0.00"))
 
+    def dues_paid(self, transaction_id: UUID) -> Decimal:
+        """What an entry took out of Credit Dues, whatever its day (zero when it put money in or left it alone)."""
+        moved = sum((leg.amount for leg in self.credit_rows() if leg.transaction_id == transaction_id), Decimal("0.00"))
+        return max(-moved, Decimal("0.00"))
+
     def unfiled(self, date_to: date = LAST_DAY) -> dict[UUID, tuple[Decimal, date]]:
         """The entries whose money left the budget and is not all in envelopes: what came out of Unallocated for each,
         and its day. The part against Opening Balances is left out: what an account already owed, or a balance put

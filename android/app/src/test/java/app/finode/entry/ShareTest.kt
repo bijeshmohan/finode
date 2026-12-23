@@ -4,7 +4,6 @@ import app.finode.api.EntryRow
 import app.finode.api.Share
 import app.finode.api.SharePerson
 import app.finode.api.SharedPerson
-import app.finode.api.SharedWith
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -65,12 +64,8 @@ class ShareTest {
     fun anEntrysPageSaysWhoStillOwesYou() {
         val asha = SharedPerson("a", "Asha", "1000", "receivable", "1000")
         val ravi = SharedPerson("r", "Ravi", "1000", "receivable", "0", "2026-12-24")
-        assertEquals(
-            "Your share is ₹1000. Asha still owes you ₹1000.",
-            stillOwed(SharedWith("1000", "1000", listOf(asha, ravi))) { "₹$it" },
-        )
-        assertEquals("Owes you", standing(asha, "2026-12-25") { it })
-        assertEquals("Paid you back · 24 Dec", standing(ravi, "2026-12-25") { it })
+        assertEquals("owes you", standing(asha, "2026-12-25") { it })
+        assertEquals("paid 24 Dec", standing(ravi, "2026-12-25") { it })
         assertEquals("Asha, Ravi and Meera", namesOf(listOf("Asha", "Ravi", "Meera")))
     }
 }

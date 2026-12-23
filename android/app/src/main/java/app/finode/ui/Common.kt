@@ -96,12 +96,12 @@ fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
 
 /** A big figure in the hero. */
 @Composable
-fun HeroFigure(text: String, color: Color = LocalTokens.current.text) {
+fun HeroFigure(text: String, color: Color = LocalTokens.current.text, size: Int = 46) {
     // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
     val lead = text.takeWhile { !it.isDigit() }
     val muted = LocalTokens.current.muted
     val figure = buildAnnotatedString {
-        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
+        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = (size * 0.61f).sp, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
         append(text.drop(lead.length))
     }
     // A new amount slides up into place as the old one leaves (2026-12-12). Android's "Remove animations" setting
@@ -119,11 +119,11 @@ fun HeroFigure(text: String, color: Color = LocalTokens.current.text) {
             shown,
             color = color,
             fontFamily = FigureFont,
-            fontSize = 46.sp,
+            fontSize = size.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.6).sp,
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 46.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = (size * 0.61f).sp, maxFontSize = size.sp),
         )
     }
 }
@@ -309,9 +309,12 @@ fun PageTitle(title: String, sub: String? = null, onBack: (() -> Unit)? = null, 
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(horizontal = 16.dp))
+        // A page whose card says what it is (an entry) has no title, and no empty line for one.
+        if (title.isNotEmpty()) {
+            Text(title, style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(horizontal = 16.dp))
+        }
         if (sub != null) Text(sub, color = t.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (title.isEmpty()) 4.dp else 12.dp))
     }
 }
 

@@ -3,11 +3,6 @@ package app.finode.entry
 import app.finode.api.EntryRow
 import app.finode.api.Share
 import app.finode.api.SharePerson
-import app.finode.api.SharedPerson
-import app.finode.api.SharedWith
-import app.finode.money.Sign
-import app.finode.money.shortDate
-import app.finode.money.signOf
 
 // A bill or an income shared with people, as the Add screen builds it. The server works out every share and what is
 // owed; this only says what is still missing before it is asked. A bill is always one you paid (2026-12-22): who else
@@ -103,24 +98,3 @@ fun incomeShare(
 /** "Asha", "Asha and Ravi", "Asha, Ravi and Meera". */
 fun namesOf(names: List<String>): String =
     if (names.size < 2) names.firstOrNull().orEmpty() else names.dropLast(1).joinToString(", ") + " and " + names.last()
-
-/** "Your share is ₹1,000. Asha still owes you ₹1,000." */
-fun stillOwed(shared: SharedWith, money: (String) -> String): String {
-    val owing = shared.people.filter { it.direction == "receivable" && signOf(it.outstanding) != Sign.NONE }
-    val yours = "Your share is ${money(shared.yourShare)}."
-    if (owing.isEmpty()) return yours
-    val who = if (owing.size == 1) "${owing.first().name} still owes" else "${owing.size} people still owe"
-    return "$yours $who you ${money(shared.stillOwed)}."
-}
-
-/** Where a person on a bill stands: "Owes you", "Paid you back · 24 Dec". A bill recorded before 2026-12-22 may be one
- * they paid part of: then you owe them. */
-fun standing(p: SharedPerson, today: String, money: (String) -> String): String {
-    val payable = p.direction == "payable"
-    if (signOf(p.outstanding) != Sign.NONE) {
-        val word = if (payable) "You owe them" else "Owes you"
-        return if (money(p.outstanding) == money(p.share)) word else "$word ${money(p.outstanding)}"
-    }
-    val day = p.settledOn ?: return "Nothing owed"
-    return (if (payable) "You paid them back · " else "Paid you back · ") + shortDate(day, today)
-}

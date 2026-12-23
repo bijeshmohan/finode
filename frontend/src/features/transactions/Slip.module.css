@@ -1,0 +1,179 @@
+/* One entry on a single slip: a head (day, title, figure) and a group per fact, its label in a quiet column. */
+.slip {
+  --tile: 1.875rem;
+  --tile-icon: 1.125rem;
+  --slip-row: var(--tap);
+}
+.slip[data-long] {
+  --tile: 1.625rem;
+  --tile-icon: 1rem;
+  --slip-row: 2.125rem;
+}
+.slip [data-icon-tile] svg {
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+}
+/* The bar's "…" menu opens under it (components/Menu). */
+.bar {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.when {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+/* Who added it, in the violet of what came by itself. */
+.by {
+  color: var(--auto);
+}
+.title {
+  margin: var(--space-1-5) 0 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.figure {
+  margin: 0;
+  overflow: clip; /* the rolling digits' hidden column (components/Digits) must not add room to scroll */
+  font-family: var(--font-figure);
+  font-size: 2.375em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.income {
+  color: var(--positive);
+}
+.share {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.groups {
+  margin-top: var(--space-3);
+}
+.group {
+  display: flex;
+  border-top: 1px solid var(--border);
+}
+.label {
+  flex: 0 0 4.25rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: var(--slip-row);
+}
+.rows {
+  flex: 1;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--slip-row);
+  margin: 0;
+  padding: var(--space-0-5) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  text-decoration: none;
+}
+button.row {
+  cursor: pointer;
+}
+.account {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  color: var(--tint-slate-ink);
+}
+.inBudget {
+  color: var(--tint-blue-ink);
+}
+.main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-1-5);
+  min-width: 0;
+}
+.name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.quiet {
+  color: var(--muted);
+}
+.sub {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.amount {
+  flex: none;
+  font-family: var(--font-figure);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.choose {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.reason {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1-5);
+}
+/* The link is as tall as a row, its chip is not. */
+.tags a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--slip-row);
+  color: var(--auto);
+  text-decoration: none;
+}
+.tags span {
+  padding: var(--space-0-5) var(--space-2-5);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.text {
+  margin: 0;
+  padding: var(--space-3) 0;
+  font-size: var(--text-base);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.slip[data-long] .text {
+  padding: var(--space-1-5) 0;
+}

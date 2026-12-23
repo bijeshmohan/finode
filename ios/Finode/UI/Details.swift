@@ -22,7 +22,7 @@ struct RegisterRowView: View {
 
 // MARK: - Entry
 
-/// One entry: its figure as the hero, where the money came from and went, the note and tags; Delete asks first.
+/// One entry: everything about it on one card (`SlipCard`), Edit and a menu with the rest above it; Delete asks first.
 struct EntryScreen: View {
     let api: Api
     let books: Books
@@ -42,74 +42,42 @@ struct EntryScreen: View {
     var body: some View {
         Loaded(key: "\(id)-\(changes)", load: { try await api.entrySeen(id) }) { (read: (seen: String?, details: TransactionDetails)) in
             let d = read.details
-            List {
-                HeroCard {
-                    HStack(spacing: 12) {
-                        IconTile(name: d.row.icon.isEmpty ? "circle-dashed" : d.row.icon, size: 48)
-                        Text(d.row.title).font(.title3.weight(.semibold)).foregroundStyle(Tokens.text)
-                    }
-                    HeroFigure(text: signedMoney(d.row.amount, books.grouping, books.currency, sign(ofKind: d.row.kind)),
-                               color: d.row.kind == "income" ? Tokens.positive : Tokens.text)
-                    Text(friendlyDate(d.row.date, today: books.today)).font(.footnote).foregroundStyle(Tokens.muted)
-                    if let shared = d.sharedWith {
-                        Text(stillOwed(shared, money: money)).font(.footnote).foregroundStyle(Tokens.muted)
-                    }
+            // A scroll view, not a list: the card's rows each lead somewhere of their own.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    SlipCard(details: d, books: books) { splitting = $0 }
+                    if let problem { Text(problem).foregroundStyle(Tokens.danger).padding(.horizontal, 4) }
                 }
-                .pageBlock()
-                HStack {
-                    Button("Repeat", systemImage: "repeat") { starting = Starting(id: "repeat") }
-                    Button("Related", systemImage: "link") { starting = Starting(id: "related") }
-                }
-                .buttonStyle(.glass)
-                .pageBlock()
-                Section {
-                    ForEach(Array(d.fromLines.enumerated()), id: \.offset) { _, line in
-                        ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
-                    }
-                } header: { SectionHeading(text: d.fromLabel) }
-                Section {
-                    ForEach(Array(d.toLines.enumerated()), id: \.offset) { _, line in
-                        ListRow(icon: nil, title: line.name, line: posts(line), figure: formatMoney(line.amount, books.grouping)).pageRow()
-                    }
-                } header: { SectionHeading(text: d.toLabel) }
-                if let shared = d.sharedWith { splitWith(shared) }
-                EntryParts(details: d, books: books) { splitting = $0 }
-                if d.sharedWith == nil, let names = d.withNames, !names.isEmpty {
-                    Text("With " + names.joined(separator: ", ")).foregroundStyle(Tokens.muted).pageBlock()
-                }
-                if d.sharedWith == nil, let p = d.person {
-                    NavigationLink(value: Page.person(p.id)) { Text("Open \(p.name)'s page") }.pageRow()
-                }
-                if let r = d.relatedTo {
-                    Section { relatedRow(r).dayCardRow(first: true, last: true) } header: { SectionHeading(text: "Related to") }
-                }
-                if let related = d.related, !related.isEmpty {
-                    Section {
-                        ForEach(Array(related.enumerated()), id: \.element.id) { i, r in
-                            relatedRow(r).dayCardRow(first: i == 0, last: i == related.count - 1)
-                        }
-                    } header: { SectionHeading(text: "Related entries") }
-                }
-                if let note = d.comment, !note.isEmpty {
-                    Section { Text(note).pageRow() } header: { SectionHeading(text: "Note") }
-                }
-                if !d.tags.isEmpty {
-                    Section { Text(d.tags.joined(separator: " · ")).pageRow() } header: { SectionHeading(text: "Tags") }
-                }
-                let more: [String] = moreLines(d)
-                if !more.isEmpty {
-                    Section {
-                        ForEach(more, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tokens.muted).pageRow() }
-                    } header: { SectionHeading(text: "More") }
-                }
-                if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
-                Button("Delete entry", role: .destructive) { asking = true }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity)
-                    .pageBlock()
+                .padding(.horizontal, 20)
+                .padding(.vertical, 4)
             }
-            .pageList()
+            .background(Tokens.bg)
+            .contentMargins(.bottom, 32, for: .scrollContent)
+            .toolbar {
+                // What was done with a person is changed and reversed from their page; only the bill itself is edited here.
+                if let p = d.person, d.loanLike != true {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink("Open \(p.name)", value: Page.person(p.id))
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Edit") { editing = true }
+                    }
+                    if d.person == nil {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Button("Repeat", systemImage: "repeat") { starting = Starting(id: "repeat") }
+                                Button("Related", systemImage: "link") { starting = Starting(id: "related") }
+                                Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                            }
+                            .accessibilityLabel("More")
+                        }
+                    }
+                }
+            }
             .alert("Delete this entry?", isPresented: $asking) {
                 Button("Delete", role: .destructive) { delete(read.seen) }
                 Button("Cancel", role: .cancel) {}
@@ -121,11 +89,6 @@ struct EntryScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") { editing = true }
-            }
-        }
         .sheet(isPresented: $editing) {
             AddScreen(api: api, books: books, editId: id) {
                 editing = false
@@ -137,38 +100,6 @@ struct EntryScreen: View {
                 starting = nil
                 changed()
             }
-        }
-    }
-
-    private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
-
-    /// Who a bill was shared with: each person's share, and whether it has been paid back. A row opens their page.
-    private func splitWith(_ shared: SharedWith) -> some View {
-        Section {
-            ForEach(Array(shared.people.enumerated()), id: \.element.id) { i, p in
-                NavigationLink(value: Page.person(p.contactId)) {
-                    ListRow(icon: "user", title: p.name, line: standing(p, today: books.today, money: money), figure: money(p.share))
-                }
-                .listCardRow(i, of: shared.people.count)
-            }
-        } header: { SectionHeading(text: "Split with") }
-    }
-
-    /// Who added or changed it, and where it came from.
-    private func moreLines(_ d: TransactionDetails) -> [String] {
-        var out: [String] = []
-        if let who = d.addedBy { out.append("Added by \(who)") }
-        if let who = d.changedBy { out.append("Changed by \(who)") }
-        if let source = d.source { out.append("From \(source)") }
-        return out
-    }
-
-    private func posts(_ line: DetailLine) -> String? { line.postedOn.map { "Posts " + shortDate($0, today: books.today) } }
-
-    private func relatedRow(_ r: DetailRow) -> some View {
-        NavigationLink(value: Page.entry(r.id)) {
-            ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title, line: shortDate(r.date, today: books.today),
-                    figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)), bare: true)
         }
     }
 

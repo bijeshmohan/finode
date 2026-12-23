@@ -203,6 +203,11 @@ struct EnvelopePages {
             others: reads().filter { !$0.closed && $0.row.envelopeId != envelopeId }.map(\.row), credit: finodes ? nil : credit())
     }
 
+    /// What an entry took out of Credit Dues, whatever its day (zero when it put money in or left it alone).
+    private func duesPaid(_ entryId: String) -> Decimal {
+        max(-ledger.legs.filter { $0.move.transactionId == entryId && $0.envelopeId == system["credit"] }.map(\.amount).total(), 0)
+    }
+
     /// How an entry's money that crossed the budget's edge is split across envelopes, whatever its day.
     func split(_ entryId: String) -> EnvelopeSplit {
         let flow = ledger.lines(of: entryId)
@@ -216,6 +221,7 @@ struct EnvelopePages {
         return EnvelopeSplit(
             direction: flow < 0 ? "out" : flow > 0 ? "in" : "none", flow: amountText(abs(flow)), split: amountText(split),
             left: amountText(abs(flow) - split),
-            parts: parts.map { EnvelopePart(envelopeId: $0.id, name: $0.name, amount: amountText($0.amount)) })
+            parts: parts.map { EnvelopePart(envelopeId: $0.id, name: $0.name, amount: amountText($0.amount), balance: amountText(balance($0.id))) },
+            dues: amountText(flow == 0 ? duesPaid(entryId) : 0))
     }
 }

@@ -120,6 +120,14 @@ class LineRead(BaseModel):
     name: str
     amount: Decimal
     posted_on: Date | None
+    # The account behind it and its mark: its type's icon, `user` for a person's, `flag` for Opening Balances. All three
+    # are null on a category's line, which the entry's Categories part says (2026-12-23).
+    account_id: UUID | None = None
+    icon: str | None = None
+    # The person whose account it is.
+    contact_id: UUID | None = None
+    # Whether its money is part of the budget (blue in the apps; grey when not).
+    in_budget: bool = False
 
 
 class PersonRef(BaseModel):

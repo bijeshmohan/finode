@@ -1,0 +1,204 @@
+package app.finode.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.finode.api.TransactionDetails
+import app.finode.entry.LONG_SLIP
+import app.finode.entry.SlipGoal
+import app.finode.entry.SlipItem
+import app.finode.entry.SlipMark
+import app.finode.entry.slipGroups
+import app.finode.entry.slipKind
+import app.finode.money.Sign
+import app.finode.money.dateChip
+import app.finode.money.formatMoney
+import app.finode.money.signOfKind
+import app.finode.money.signedMoney
+import app.finode.money.withCurrency
+
+/** Everything about one entry on a single card: when and what it was, its figure, then a group per fact
+ * (entry/Slip.kt). Category and Envelope open their split sheet when tapped. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat) -> Unit) {
+    val t = LocalTokens.current
+    val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
+    val groups = slipGroups(d, books.today, money)
+    val long = groups.sumOf { it.items.size } + (if (d.tags.isEmpty()) 0 else 1) >= LONG_SLIP
+    val height = if (long) 36.dp else 48.dp
+    HeroCard {
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(dateChip(d.row.date, books.today), color = t.muted, fontSize = 13.sp)
+                Text(slipKind(d), color = t.muted, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            }
+            Text(
+                d.row.title,
+                color = t.text,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 6.dp).semantics { heading() },
+            )
+            HeroFigure(
+                signedMoney(d.row.amount, books.grouping, books.currency, signOfKind(d.row.kind)),
+                if (d.row.kind == "income") t.positive else t.text,
+                size = 38,
+            )
+            d.sharedWith?.let { Text("Your share is ${money(it.yourShare)}", color = t.muted, fontSize = 13.sp) }
+            Column(Modifier.padding(top = 10.dp)) {
+                groups.forEach { group ->
+                    Fact(group.label, height) {
+                        group.items.forEach { SlipRow(it, books, height, open, split) }
+                        val reason = d.categories?.takeIf { group.label == "Category" && !it.editable }?.reason
+                        if (reason != null) Text(reason, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                }
+                if (d.tags.isNotEmpty()) {
+                    Fact("Tags", height) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            d.tags.forEach { tag ->
+                                Box(Modifier.heightIn(min = height).clickable { open("tag/$tag") }, contentAlignment = Alignment.Center) {
+                                    Pill(tag, FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                }
+                d.comment?.takeIf { it.isNotBlank() }?.let { Fact("Note", height) { Words(it, height) } }
+                d.source?.let { Fact("Source", height) { Words(it, height) } }
+            }
+        }
+    }
+}
+
+/** A group: a hairline, its label in the quiet column, its rows beside it. */
+@Composable
+private fun Fact(label: String, height: Dp, rows: @Composable ColumnScope.() -> Unit) {
+    val t = LocalTokens.current
+    // As wide as the longest label at the person's own text size.
+    val column = with(LocalDensity.current) { 68.sp.toDp() }
+    HorizontalDivider(color = t.border)
+    Row(Modifier.fillMaxWidth()) {
+        Box(Modifier.width(column).heightIn(min = height), contentAlignment = Alignment.CenterStart) {
+            Text(label, color = t.muted, fontSize = 13.sp)
+        }
+        Column(Modifier.weight(1f), content = rows)
+    }
+}
+
+@Composable
+private fun Words(text: String, height: Dp) {
+    Box(Modifier.heightIn(min = height).padding(vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
+        Text(text, color = LocalTokens.current.text, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun Pill(text: String, weight: FontWeight) {
+    val t = LocalTokens.current
+    Text(
+        text,
+        color = t.text,
+        fontSize = 13.sp,
+        fontWeight = weight,
+        maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(t.containerHigh).padding(horizontal = 12.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun SlipRow(item: SlipItem, books: Books, height: Dp, open: Open, split: (SplitWhat) -> Unit) {
+    val t = LocalTokens.current
+    val missing = item.mark is SlipMark.Missing
+    val tap: (() -> Unit)? = when (val goal = item.goal) {
+        is SlipGoal.Page -> ({ open(goal.route) })
+        SlipGoal.SplitCategories -> ({ split(SplitWhat.CATEGORIES) })
+        SlipGoal.SplitEnvelopes -> ({ split(SplitWhat.ENVELOPES) })
+        null -> null
+    }
+    Row(
+        Modifier.fillMaxWidth().then(if (tap != null) Modifier.clickable(onClick = tap) else Modifier).heightIn(min = height).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Mark(item.mark, if (height < 44.dp) 26.dp else 30.dp)
+        Text(
+            // The name with its few quiet words after it, wrapping as one line of text.
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = if (missing) t.muted else t.text, fontWeight = if (missing) FontWeight.Normal else FontWeight.Medium)) {
+                    append(item.name)
+                }
+                item.sub?.let { withStyle(SpanStyle(color = t.muted, fontSize = 13.sp)) { append("  $it") } }
+            },
+            fontSize = 15.sp,
+            modifier = Modifier.weight(1f),
+        )
+        item.amount?.let {
+            Text(
+                signedMoney(it, books.grouping, books.currency, item.sign),
+                color = if (item.sign == Sign.IN) t.positive else t.text,
+                fontFamily = FigureFont,
+                fontSize = 15.sp,
+                maxLines = 1,
+            )
+        }
+        if (missing && tap != null) Pill("Choose", FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Mark(mark: SlipMark, size: Dp) {
+    val t = LocalTokens.current
+    when (mark) {
+        is SlipMark.Tile -> IconTile(mark.icon, size, mark.tint)
+        is SlipMark.Account -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            FinIcon(mark.icon, size = 22.dp, tint = t.tints.getValue(if (mark.inBudget) "blue" else "slate").second)
+        }
+        SlipMark.Envelope -> IconTile("mail", size, "slate")
+        is SlipMark.Missing -> Box(Modifier.size(size).clip(CircleShape).dashedRing(t.faint), contentAlignment = Alignment.Center) {
+            FinIcon(if (mark.envelope) "mail" else "circle-dashed", size = size / 2, tint = t.muted)
+        }
+    }
+}
+
+/** A dashed circle just inside the edge: a place nothing has been chosen for. */
+private fun Modifier.dashedRing(color: Color): Modifier = drawBehind {
+    val line = 1.dp.toPx()
+    val dash = 3.dp.toPx()
+    drawCircle(color, radius = (size.minDimension - line) / 2, style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
+}

@@ -48,10 +48,8 @@ final class ShareTests: XCTestCase {
     func testAnEntrysPageSaysWhoStillOwesYou() {
         let asha = SharedPerson(contactId: "a", name: "Asha", share: "1000", direction: "receivable", outstanding: "1000")
         let ravi = SharedPerson(contactId: "r", name: "Ravi", share: "1000", direction: "receivable", outstanding: "0", settledOn: "2026-12-24")
-        let shared = SharedWith(yourShare: "1000", stillOwed: "1000", people: [asha, ravi])
-        XCTAssertEqual(stillOwed(shared, money: { "₹" + $0 }), "Your share is ₹1000. Asha still owes you ₹1000.")
-        XCTAssertEqual(standing(asha, today: "2026-12-25", money: { $0 }), "Owes you")
-        XCTAssertEqual(standing(ravi, today: "2026-12-25", money: { $0 }), "Paid you back · 24 Dec")
+        XCTAssertEqual(standing(asha, today: "2026-12-25", money: { $0 }), "owes you")
+        XCTAssertEqual(standing(ravi, today: "2026-12-25", money: { $0 }), "paid 24 Dec")
         XCTAssertEqual(namesOf(["Asha", "Ravi", "Meera"]), "Asha, Ravi and Meera")
     }
 }

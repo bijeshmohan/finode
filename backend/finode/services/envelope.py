@@ -515,11 +515,13 @@ class EnvelopeService:
         postings = self.tr.postings(transaction_id)
         flow = self._splitter().flow(postings)
         envelopes = self._envelopes()
+        balances = self.er.balances(local_today())
         parts = [
             EnvelopePartRead(
                 envelope_id=envelope_id,
                 name=envelopes[envelope_id].name,
                 amount=abs(amount),
+                balance=balances[envelope_id],
             )
             for envelope_id, amount in self.er.spends_of([transaction_id]).get(transaction_id, [])
         ]
@@ -532,6 +534,7 @@ class EnvelopeService:
             split=held,
             left=abs(flow) - held,
             parts=parts,
+            dues=self.er.dues_paid(transaction_id) if flow == 0 else ZERO,
         )
 
     def set_split(self, transaction_id: UUID, parts: list[EnvelopePart]) -> EnvelopeSplitRead:

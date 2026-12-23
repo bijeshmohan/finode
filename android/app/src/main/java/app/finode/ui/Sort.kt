@@ -3,12 +3,9 @@ package app.finode.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -44,7 +41,7 @@ import app.finode.money.signOf
 import app.finode.money.withCurrency
 
 // Sorting entries (2026-12-20): categories and envelopes are two unrelated things. An entry's expense or income is
-// split across zero or more categories (what is left waits on "No category yet"), and money that leaves the budget is
+// split across zero or more categories (what is left waits as "None yet"), and money that leaves the budget is
 // split across zero or more envelopes (what is left is in no envelope and lowers Unallocated). Both are set from the
 // entry's own page; To sort lists the entries that still need either.
 
@@ -94,63 +91,6 @@ private fun Badge(text: String) {
 
 /** Which split a sheet edits. */
 enum class SplitWhat { CATEGORIES, ENVELOPES }
-
-/** An entry's two parts on its page: Categories (what the money was for) and Envelopes (which part of the budget
- * paid), each with its rows, what is left, and Split. */
-fun LazyListScope.entryParts(d: TransactionDetails, books: Books, split: (SplitWhat) -> Unit) {
-    // A bill shared with people splits only your share of it: "Categories · your ₹1,000".
-    val yours = d.sharedWith?.let { " · your " + plain(it.yourShare, books) }.orEmpty()
-    d.categories?.takeIf { it.kind != "none" }?.let { c ->
-        item(key = "categories-head") { PartHeading("Categories$yours", if (c.editable) ({ split(SplitWhat.CATEGORIES) }) else null) }
-        val count = c.parts.size + if (isZero(c.left)) 0 else 1
-        itemsIndexed(c.parts, key = { _, p -> "category-${p.categoryId}" }) { i, p ->
-            Box(Modifier.listCardPiece(i, count)) {
-                ListRow(p.icon.ifEmpty { null }, p.name, null, plain(p.amount, books), tint = p.tint, inCard = true)
-            }
-        }
-        if (!isZero(c.left)) {
-            item(key = "category-left") {
-                Box(Modifier.listCardPiece(c.parts.size, count)) {
-                    ListRow("circle-dashed", "No category yet", null, plain(c.left, books), inCard = true)
-                }
-            }
-        }
-        if (!c.editable && c.reason != null) {
-            item(key = "category-reason") {
-                Text(c.reason, color = LocalTokens.current.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-            }
-        }
-    }
-    d.envelopes?.takeIf { it.direction != "none" }?.let { e ->
-        item(key = "envelopes-head") { PartHeading("Envelopes$yours") { split(SplitWhat.ENVELOPES) } }
-        val count = e.parts.size + if (isZero(e.left)) 0 else 1
-        itemsIndexed(e.parts, key = { _, p -> "envelope-${p.envelopeId}" }) { i, p ->
-            Box(Modifier.listCardPiece(i, count)) {
-                ListRow(null, p.name, null, plain(p.amount, books), inCard = true)
-            }
-        }
-        if (!isZero(e.left)) {
-            item(key = "envelope-left") {
-                Box(Modifier.listCardPiece(e.parts.size, count)) {
-                    ListRow(
-                        null,
-                        if (e.direction == "out") "Not in an envelope" else "Unallocated",
-                        null,
-                        plain(e.left, books),
-                        inCard = true,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PartHeading(title: String, action: (() -> Unit)?) {
-    SectionHeading(title, Modifier.padding(horizontal = 20.dp)) {
-        if (action != null) TextButton(onClick = action) { Text("Split") }
-    }
-}
 
 /** The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is
  * in envelopes", "₹400 with no category yet"). Saving sends the whole split; the server checks it. */

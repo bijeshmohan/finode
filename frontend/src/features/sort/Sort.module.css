@@ -1,34 +1,7 @@
-/* An entry's two parts on its details sheet, the split editor that replaces them while splitting, and the To sort
+/* The split editor that replaces an entry's details while splitting, and the To sort
    list (2026-12-20). */
 .part {
   margin: var(--space-5) 0 0;
-}
-.partHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0 0 var(--space-2);
-}
-.partHead h3 {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.rest {
-  color: var(--muted);
 }
 .note {
   margin: var(--space-2) 0 0;

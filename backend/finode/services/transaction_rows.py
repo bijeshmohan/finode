@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
 
-from ..category_icons import PERSON
+from ..category_icons import OPENING, PERSON
 from ..models.transaction import PostingSide
 from ..schemas import AccountRead
 from ..schemas.account import RegisterEntry
@@ -21,7 +21,7 @@ from ..schemas.shared_expense import SharedWithRead
 from ..schemas.transaction import PostingBase, RelatedRef, TransactionRead
 from ..tags import clean_tag
 from .account_tree import build_tree, person_labels, without_contacts
-from .account_types import type_icon
+from .account_types import in_budget, type_icon
 from .contact import ContactService
 from .expense_sharing import ExpenseSharingService
 from .row_icon import IconLine, row_icon, row_tint
@@ -132,6 +132,8 @@ class AccountIndex:
     types: dict[UUID, str] = field(default_factory=dict)
     # The person behind each of the people's accounts.
     people: dict[UUID, str] = field(default_factory=dict)
+    # The accounts inside the budget.
+    budget: frozenset[UUID] = frozenset()
 
     @classmethod
     def build(cls, accounts: list[AccountRead], categories: list[CategoryRead] | None = None) -> AccountIndex:
@@ -148,7 +150,14 @@ class AccountIndex:
             next((a.id for a in accounts if a.name == OPENING_BALANCES and roots.get(a.id) == "Equity"), None),
             {a.id: icon for a in accounts if (icon := type_icon(a))},
             people,
+            frozenset(a.id for a in accounts if in_budget(a)),
         )
+
+    def line_icon(self, account_id: UUID) -> str | None:
+        """The mark beside an account in an entry's own page: a person, Opening Balances or the account's type."""
+        if account_id in self.contacts:
+            return PERSON
+        return OPENING if account_id == self.opening else self.types.get(account_id)
 
     def icon(self, lines: list[IconLine], into: list[UUID]) -> str:
         """The icon a row of these lines leads with; `into` is the accounts on the debit side."""
@@ -506,6 +515,11 @@ class Line:
     name: str
     amount: Decimal
     posted_on: Date | None
+    # The account behind it, its mark, the person whose it is and whether it is in the budget; none for a category's line.
+    account_id: UUID | None = None
+    icon: str | None = None
+    contact_id: UUID | None = None
+    in_budget: bool = False
 
 
 @dataclass
@@ -558,13 +572,18 @@ def transaction_details(
     )
     names = {c.id: c.name for c in contacts.people()}
     row = to_row(transaction, index)
+    owners = contacts.person_by_account()
+
+    def line(entry: TransactionRead, p: PostingBase) -> Line:
+        said = Line(index.line_name(p), p.amount, p.posted_on if p.posted_on != entry.date else None)
+        if index.is_category(p):
+            return said
+        said.account_id, said.icon = p.account_id, index.line_icon(p.account_id)
+        said.contact_id, said.in_budget = owners.get(p.account_id), p.account_id in index.budget
+        return said
 
     def lines(entry: TransactionRead, side: PostingSide) -> list[Line]:
-        return [
-            Line(index.line_name(p), p.amount, p.posted_on if p.posted_on != entry.date else None)
-            for p in entry.postings
-            if p.side == side
-        ]
+        return [line(entry, p) for p in entry.postings if p.side == side]
 
     made, changed = transaction.created_via or "", transaction.updated_via or ""
     by_agent = made.startswith("mcp:") or changed.startswith("mcp:")
