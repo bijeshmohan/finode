@@ -123,11 +123,16 @@ class EnvelopesTest {
     }
 
     @Test
-    fun homesEnvelopeTilesRead() {
-        val w = json.decodeFromString(
-            HomeWatch.serializer(),
-            """{"envelope_id": "e1", "name": "Food", "icon": "utensils", "tint": null, "spent": "900.00", "of": "1000.00", "left": "100.00"}""",
+    fun theWidgetsFiguresRead() {
+        val v = json.decodeFromString(
+            HomeView.serializer(),
+            """
+            {"greeting": "Good morning", "month": "2026-12", "spent": "900.00", "watch": [], "steps": null,
+             "glance": {"has_budget": true, "left": "100.00", "spent": "900.00", "assigned": "1000.00", "of": "1000.00", "percent": 90, "pace": 74}}
+            """,
         )
-        assertEquals("e1", w.envelopeId)
+        assertEquals("2026-12", v.month)
+        assertEquals("100.00", v.glance.left)
+        assertEquals(true, v.glance.hasBudget)
     }
 }
