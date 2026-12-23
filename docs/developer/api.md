@@ -203,6 +203,7 @@ For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/sync` | What changed after revision `?after=` of `?epoch=`, a page at a time (`?limit=`, at most 2000 changes, or one revision if it is larger): rows, deleted keys, and on the last page the totals to check against. Everything when neither is given |
+| `POST` | `/sync` | Make one change the person made on their phone: `epoch`, the phone's own `key` for it, and the `action` (`do`: `record`, `change`, `delete`, `categories`, `envelopes` or `move`). The same key is made once. Answers 200 with a `status`: `done` (and the `revision`), `refused` (and the `reason`), `clash`, `gone` or `reset` |
 
 ## Views
 

@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms (the Add screen's choices, Forgive) and the widgets' Home still come from the server, and sending changes from a phone is not built yet.
+The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms (the Add screen's choices, Forgive) and the widgets' Home still come from the server. The server takes changes from a phone ("Sending changes" below); the apps do not send them this way yet.
 
 ## What the server records
 
@@ -34,6 +34,35 @@ A row is its table's columns without `user_id`, `book_id` and `updated`. Amounts
 4. Check its own sums against `totals`. A difference means its copy is wrong: ask again with no epoch, which downloads everything.
 
 A row can come twice (it changed again between two pages): the later one wins, and a delete of a row the phone never had is nothing to do. `backend/tests/api/test_sync.py` has a small phone that follows exactly these rules through random histories and compares it with a fresh download.
+
+## Sending changes: `POST /api/sync`
+
+One change a request, oldest first: `{epoch, key, action}`. An action is **what the person did, not the rows it made**, so it goes through the same services as everywhere else (`services/phone.py`).
+
+| `do` | |
+|---|---|
+| `record` | A new entry: `id` (the phone's choice) and the `form` of `/api/entries` |
+| `change`, `delete` | An entry: `id`, `based_on`, and for a change the whole `form` |
+| `categories`, `envelopes` | An entry's whole split: `id`, `based_on`, `parts` |
+| `move` | Filling an envelope or moving money between two: `id` (the phone's choice) and the `move` of `/api/envelopes/moves` |
+
+The answer is 200 with a `status`:
+
+| `status` | What the phone does |
+|---|---|
+| `done` | Drops it from its queue. `revision` is what its next change to the same entry is `based_on` |
+| `refused` | Shows `reason`. It is not remembered, so the same change may be sent again once what was wrong is put right |
+| `clash` | Someone changed the entry after `based_on`: downloads the change, shows both, and the person picks. To have their way it sends the change again, based on the revision it now has |
+| `gone` | The entry was deleted elsewhere: offers to record it again |
+| `reset` | The books were erased: downloads them again |
+
+- **`based_on` is the revision the phone's copy stood at when the person made the change**, or the `revision` answered to its own last change to that entry, whichever is later. Never move it forward because of a download: that is how someone else's change would be lost.
+- **Made once.** The change and its row in `receipts` are saved in one commit, so a change whose answer was lost is answered `done` again and not made twice, also when the entry was deleted since. `tests/api/test_phone_changes.py` holds every action to a single commit: a service that commits twice would leave a change without its receipt.
+- **One writer at a time.** The request locks the person's `sync_states` row before it reads anything, so what it checks is what it changes, and two phones cannot deadlock.
+- An entry counts as changed when the entry, a line, a tag, its gift or its envelopes changed. Changes to different entries never clash, and moves between envelopes never clash.
+- **A date is required**: "today" may be over when the change arrives.
+- **Nothing with a person on it**: a loan, a gift, a shared bill or income is refused and stays with the ordinary, online routes.
+- An account, category or envelope merged away or closed since is a refusal, with its reason.
 
 ## Worked examples
 

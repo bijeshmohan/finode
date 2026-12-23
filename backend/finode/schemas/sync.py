@@ -1,11 +1,15 @@
-"""The change feed as the phone apps read it."""
+"""The change feed as the phone apps read it, and the changes they send."""
 
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from .category import CategoryPart
+from .entry import EntryForm
+from .envelope import EnvelopeMoveCreate, EnvelopePart
 
 
 class SyncTotals(BaseModel):
@@ -35,3 +39,82 @@ class SyncPage(BaseModel):
     deleted: dict[str, list[str]]
     # On the last page only.
     totals: SyncTotals | None
+
+
+class Record(BaseModel):
+    """Record a new entry, under the id the phone gave it."""
+
+    do: Literal["record"]
+    id: UUID
+    form: EntryForm
+
+
+class Change(BaseModel):
+    """Make an entry what the form now says."""
+
+    do: Literal["change"]
+    id: UUID
+    based_on: int = Field(ge=0)
+    form: EntryForm
+
+
+class Delete(BaseModel):
+    do: Literal["delete"]
+    id: UUID
+    based_on: int = Field(ge=0)
+
+
+class SortCategories(BaseModel):
+    """Split an entry across categories (`PUT /api/transactions/{transaction_id}/categories`)."""
+
+    do: Literal["categories"]
+    id: UUID
+    based_on: int = Field(ge=0)
+    parts: list[CategoryPart]
+
+
+class SortEnvelopes(BaseModel):
+    """Split an entry across envelopes (`PUT /api/envelopes/entries/{transaction_id}`)."""
+
+    do: Literal["envelopes"]
+    id: UUID
+    based_on: int = Field(ge=0)
+    parts: list[EnvelopePart]
+
+
+class MoveMoney(BaseModel):
+    """Fill an envelope, or move money between two, under the id the phone gave the move."""
+
+    do: Literal["move"]
+    id: UUID
+    move: EnvelopeMoveCreate
+
+
+Action = Annotated[
+    Record | Change | Delete | SortCategories | SortEnvelopes | MoveMoney,
+    Field(discriminator="do"),
+]
+
+
+class SyncSend(BaseModel):
+    """One change the person made on the phone."""
+
+    # The run of revisions the phone's copy is of.
+    epoch: str = Field(max_length=32)
+    # The phone's own name for this change: sent again with the same one, it is made once.
+    key: str = Field(min_length=8, max_length=100)
+    action: Action
+
+
+class SyncSent(BaseModel):
+    """What became of it. Only `done` changed anything.
+
+    - `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.
+    - `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.
+    - `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.
+    - `gone`: the entry was deleted somewhere else.
+    - `reset`: the books were erased since: download them again."""
+
+    status: Literal["done", "refused", "clash", "gone", "reset"]
+    revision: int | None = None
+    reason: str | None = None

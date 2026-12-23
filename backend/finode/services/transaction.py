@@ -549,11 +549,14 @@ class TransactionService:
             raise DuplicateReferenceError(_different_content(data, existing.id))
         return self.create(data), True
 
-    def create(self, data: TransactionCreate, *, commit: bool = True) -> TransactionRead:
-        """Record an entry. `commit=False` leaves the commit to the caller (a workflow that saves more with it)."""
+    def create(
+        self, data: TransactionCreate, *, commit: bool = True, transaction_id: UUID | None = None
+    ) -> TransactionRead:
+        """Record an entry. `commit=False` leaves the commit to the caller (a workflow that saves more with it);
+        `transaction_id` is the id a phone already gave it."""
         self._check_new(data)
         parts = self._check_split(data.postings, data.envelopes) if data.envelopes else []
-        transaction = self.tr.create(data, self.origin, parts)
+        transaction = self.tr.create(data, self.origin, parts, transaction_id)
         if commit:
             self.tr.db.commit()
             self.tr.db.refresh(transaction)

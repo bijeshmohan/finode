@@ -173,6 +173,12 @@ class EntryService:
     def _people(self) -> set[UUID]:
         return {c.id for c in self.contacts.people()} if self.contacts.has_people() else set()
 
+    def with_people(self, form: EntryForm) -> bool:
+        """Whether the form names a person anywhere: a loan, a gift, a shared bill or income."""
+        if form.share is not None or form.payee_contact is not None:
+            return True
+        return bool(self._people() & {r.choice for r in form.rows})
+
     def _shared_id(self, transaction_id: UUID | None) -> UUID:
         if transaction_id is None:  # a confirmed bill always has its entry
             raise ValueError("the shared bill has no entry!")
@@ -232,10 +238,11 @@ class EntryService:
         )
         return EntrySaved(transaction_id=transaction_id, recorded="income-shared")
 
-    def create(self, form: EntryForm, key: str | None = None) -> EntrySaved:
+    def create(self, form: EntryForm, key: str | None = None, transaction_id: UUID | None = None) -> EntrySaved:
         """Record a new entry. Nothing is kept when any part of it is refused. `key` (the client's idempotency key, such
         as a phone sending what it saved while offline) is remembered with the entry, in the same commit: the same key
-        again answers with that entry instead of a second one."""
+        again answers with that entry instead of a second one. `transaction_id` is the id a phone gave an ordinary
+        entry it saved in its own books first (services/phone.py)."""
         if key and (found := self.transfers.ob.request(key)) is not None:
             return self._replay(found.transaction_id)
         people = self._people()
@@ -258,6 +265,7 @@ class EntryService:
                     tags=form.tags,
                 ),
                 commit=False,
+                transaction_id=transaction_id,
             )
             if gift is not None:
                 self.transfers.name_gift(entry.id, gift, way)

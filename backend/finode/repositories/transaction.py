@@ -17,7 +17,7 @@ from ..models.account import Account
 from ..models.contact import Dealing, Request
 from ..models.tag import Tag, TransactionTag
 from ..models.transaction import Posting, PostingSide, Transaction
-from ..models.utils import without_nul
+from ..models.utils import utc_now, without_nul
 from ..schemas.transaction import PostingCreate, RelatedRef, TransactionCreate, TransactionUpdate
 from ..tags import clean_tag
 from .cache import remember, remembered
@@ -38,6 +38,8 @@ class NewEntry:
     updated_via: str | None = None
     # How its money that crossed the budget's edge is split across envelopes, checked (services/envelope_split.py).
     parts: Parts = ()
+    # The id a phone gave it while it was offline.
+    id: UUID | None = None
 
 
 def _signed(side: PostingSide, amount: Decimal) -> Decimal:
@@ -55,8 +57,9 @@ class TransactionRepository:
         data: TransactionCreate,
         origin: str | None = None,
         parts: Parts = (),
+        transaction_id: UUID | None = None,
     ) -> Transaction:
-        return self.write([NewEntry(data, origin, origin, parts)])[0]
+        return self.write([NewEntry(data, origin, origin, parts, transaction_id)])[0]
 
     def create_many(
         self,
@@ -88,6 +91,7 @@ class TransactionRepository:
         for entry in entries:
             fields = entry.data.model_dump(exclude={"postings", "tags", "envelopes"})
             transaction = Transaction(
+                **({"id": entry.id} if entry.id else {}),
                 **fields,
                 user_id=self.uid,
                 book_id=book_id,
@@ -934,6 +938,10 @@ class TransactionRepository:
                         taken[index] = old
                         remaining.remove(old)
                         break
+        if (
+            remaining
+        ):  # a line that only goes leaves nothing in the feed that names its entry: the entry says it changed
+            transaction.updated = utc_now()
         for posting in remaining:
             self.db.delete(posting)
         for data, old, account_id in zip(postings, taken, targets, strict=True):

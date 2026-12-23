@@ -2527,6 +2527,37 @@
         "title": "CategoryView",
         "type": "object"
       },
+      "Change": {
+        "description": "Make an entry what the form now says.",
+        "properties": {
+          "based_on": {
+            "minimum": 0.0,
+            "title": "Based On",
+            "type": "integer"
+          },
+          "do": {
+            "const": "change",
+            "title": "Do",
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/EntryForm"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "based_on",
+          "form"
+        ],
+        "title": "Change",
+        "type": "object"
+      },
       "ClosedAccount": {
         "description": "An account that was closed: the outermost of its closed branch.",
         "properties": {
@@ -3332,6 +3363,32 @@
           "spent"
         ],
         "title": "DayTotal",
+        "type": "object"
+      },
+      "Delete": {
+        "properties": {
+          "based_on": {
+            "minimum": 0.0,
+            "title": "Based On",
+            "type": "integer"
+          },
+          "do": {
+            "const": "delete",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "based_on"
+        ],
+        "title": "Delete",
         "type": "object"
       },
       "EntryForm": {
@@ -5783,6 +5840,31 @@
         "title": "MergeResult",
         "type": "object"
       },
+      "MoveMoney": {
+        "description": "Fill an envelope, or move money between two, under the id the phone gave the move.",
+        "properties": {
+          "do": {
+            "const": "move",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "move": {
+            "$ref": "#/components/schemas/EnvelopeMoveCreate"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "move"
+        ],
+        "title": "MoveMoney",
+        "type": "object"
+      },
       "NetWorthLine": {
         "properties": {
           "amount": {
@@ -7133,6 +7215,31 @@
         "title": "ProfileUpdate",
         "type": "object"
       },
+      "Record": {
+        "description": "Record a new entry, under the id the phone gave it.",
+        "properties": {
+          "do": {
+            "const": "record",
+            "title": "Do",
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/EntryForm"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "form"
+        ],
+        "title": "Record",
+        "type": "object"
+      },
       "RegisterEntry": {
         "properties": {
           "accounts": {
@@ -8292,6 +8399,76 @@
         "title": "SoonRowRead",
         "type": "object"
       },
+      "SortCategories": {
+        "description": "Split an entry across categories (`PUT /api/transactions/{transaction_id}/categories`).",
+        "properties": {
+          "based_on": {
+            "minimum": 0.0,
+            "title": "Based On",
+            "type": "integer"
+          },
+          "do": {
+            "const": "categories",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "based_on",
+          "parts"
+        ],
+        "title": "SortCategories",
+        "type": "object"
+      },
+      "SortEnvelopes": {
+        "description": "Split an entry across envelopes (`PUT /api/envelopes/entries/{transaction_id}`).",
+        "properties": {
+          "based_on": {
+            "minimum": 0.0,
+            "title": "Based On",
+            "type": "integer"
+          },
+          "do": {
+            "const": "envelopes",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopePart"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "based_on",
+          "parts"
+        ],
+        "title": "SortEnvelopes",
+        "type": "object"
+      },
       "StepRead": {
         "description": "A first step for a new person; the app knows where each `key` leads.",
         "properties": {
@@ -8399,6 +8576,106 @@
           "totals"
         ],
         "title": "SyncPage",
+        "type": "object"
+      },
+      "SyncSend": {
+        "description": "One change the person made on the phone.",
+        "properties": {
+          "action": {
+            "discriminator": {
+              "mapping": {
+                "categories": "#/components/schemas/SortCategories",
+                "change": "#/components/schemas/Change",
+                "delete": "#/components/schemas/Delete",
+                "envelopes": "#/components/schemas/SortEnvelopes",
+                "move": "#/components/schemas/MoveMoney",
+                "record": "#/components/schemas/Record"
+              },
+              "propertyName": "do"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Record"
+              },
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "$ref": "#/components/schemas/Delete"
+              },
+              {
+                "$ref": "#/components/schemas/SortCategories"
+              },
+              {
+                "$ref": "#/components/schemas/SortEnvelopes"
+              },
+              {
+                "$ref": "#/components/schemas/MoveMoney"
+              }
+            ],
+            "title": "Action"
+          },
+          "epoch": {
+            "maxLength": 32,
+            "title": "Epoch",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "epoch",
+          "key",
+          "action"
+        ],
+        "title": "SyncSend",
+        "type": "object"
+      },
+      "SyncSent": {
+        "description": "What became of it. Only `done` changed anything.\n\n- `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.\n- `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.\n- `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.\n- `gone`: the entry was deleted somewhere else.\n- `reset`: the books were erased since: download them again.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "refused",
+              "clash",
+              "gone",
+              "reset"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SyncSent",
         "type": "object"
       },
       "SyncTotals": {
@@ -14423,6 +14700,51 @@
           }
         ],
         "summary": "Changes",
+        "tags": [
+          "sync"
+        ]
+      },
+      "post": {
+        "description": "Make one change the person made on their phone. Sent again with the same `key`, it is made once and answers the\nsame. The answer is 200 whatever became of it: `status` says whether it was made, refused, or overtaken.",
+        "operationId": "send_api_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send",
         "tags": [
           "sync"
         ]
