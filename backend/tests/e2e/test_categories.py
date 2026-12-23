@@ -42,7 +42,8 @@ def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet
     income = page.get_by_role("region", name="Income")
     expect(row(income, "Salary")).to_contain_text("From the office, on the 1st")
     expect(row(page, "Rent")).to_have_count(0)
-    expect(page.locator("main").get_by_role("link", name="envelopes")).to_have_attribute("href", "/envelopes")
+    # No explanation under the switch (the owner's choice, 2026-12-23).
+    expect(page.locator("main").get_by_role("paragraph")).to_have_count(0)
     names = income.locator("[data-icon-tile] + span > span:first-child").all_text_contents()
     assert names == sorted(names, key=str.lower), names
     page.get_by_role("radio", name="Expense").click()

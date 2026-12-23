@@ -32,7 +32,8 @@ describe("the Categories page", () => {
       "/categories/new?root=income&back=%2Fcategories",
     );
     expect(screen.queryByRole("link", { name: "Add expense category" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "envelopes" })).toHaveAttribute("href", "/envelopes");
+    // No explanation under the switch (the owner's choice, 2026-12-23).
+    expect(screen.queryByText(/What money came in as/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Expense" }));
     expect(await screen.findByRole("link", { name: "Add expense category" })).toHaveAttribute(
       "href",

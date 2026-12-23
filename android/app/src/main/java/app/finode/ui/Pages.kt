@@ -302,7 +302,7 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             avatar()
         })
         val kinds = listOf("income" to "Income", "expense" to "Expense")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
             kinds.forEachIndexed { i, (key, label) ->
                 SegmentedButton(
                     selected = tab == key,
@@ -314,12 +314,6 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
         Loaded(tab, changes, load = { api.categories(tab) }) { v: CategoriesView ->
             val t = LocalTokens.current
             PageList(Modifier) {
-                item {
-                    Text(
-                        "What money came in as and went out on. Which part of your budget paid is in your envelopes.",
-                        color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
                 if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
                 itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
                     Box(Modifier.listCardPiece(i, v.rows.size)) {
