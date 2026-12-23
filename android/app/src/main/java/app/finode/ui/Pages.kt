@@ -296,33 +296,36 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
     var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
     if (adding) NewCategorySheet(api, tab, { adding = false }, done)
     chosen?.let { c -> CategorySheet(api, c, tab, { chosen = null }, open, done) }
-    Column(modifier.fillMaxSize()) {
-        PageTitle("Categories", actions = {
-            ActionButton("plus", "New category") { adding = true }
-            avatar()
-        })
-        val kinds = listOf("income" to "Income", "expense" to "Expense")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
-            kinds.forEachIndexed { i, (key, label) ->
-                SegmentedButton(
-                    selected = tab == key,
-                    onClick = { tab = key },
-                    shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
-                ) { Text(label) }
+    val kinds = listOf("income" to "Income", "expense" to "Expense")
+    Loaded(tab, changes, load = { api.categories(tab) }, modifier = modifier) { v: CategoriesView ->
+        val t = LocalTokens.current
+        // The title and the switch are in the list, so they scroll away with it as on the other pages (2026-12-23).
+        PageList(modifier) {
+            item {
+                PageTitle("Categories", actions = {
+                    ActionButton("plus", "New category") { adding = true }
+                    avatar()
+                })
             }
-        }
-        Loaded(tab, changes, load = { api.categories(tab) }) { v: CategoriesView ->
-            val t = LocalTokens.current
-            PageList(Modifier) {
-                if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-                itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
-                    Box(Modifier.listCardPiece(i, v.rows.size)) {
-                        ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
+            item {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+                    kinds.forEachIndexed { i, (key, label) ->
+                        SegmentedButton(
+                            selected = tab == key,
+                            onClick = { tab = key },
+                            shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
+                        ) { Text(label) }
                     }
                 }
-                item {
-                    TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add $tab category") }
+            }
+            if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+            itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
+                Box(Modifier.listCardPiece(i, v.rows.size)) {
+                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
                 }
+            }
+            item {
+                TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add $tab category") }
             }
         }
     }

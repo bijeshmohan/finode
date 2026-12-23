@@ -135,7 +135,7 @@ struct AccountsScreen: View {
             .pageList()
         }
         .navigationTitle("Accounts")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New account")
@@ -224,36 +224,33 @@ struct CategoriesScreen: View {
     @State private var chosen: CategoryRowRead?
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Kind of category", selection: $tab) {
-                Text("Income").tag("income")
-                Text("Expense").tag("expense")
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
-            Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
-                List {
-                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                        Button { chosen = c } label: {
-                            ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
-                        }
-                        .buttonStyle(.plain)
-                        .listCardRow(i, of: v.rows.count)
-                    }
-                    Button { adding = true } label: {
-                        Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
-                    }
-                    .pageBlock()
+        Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
+            List {
+                // In the list, not over it: the big title follows the page's scroll only when the list fills the page.
+                Picker("Kind of category", selection: $tab) {
+                    Text("Income").tag("income")
+                    Text("Expense").tag("expense")
                 }
-                .pageList()
+                .pickerStyle(.segmented)
+                .padding(.vertical, 4)
+                .pageBlock()
+                if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
+                ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                    Button { chosen = c } label: {
+                        ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+                    }
+                    .buttonStyle(.plain)
+                    .listCardRow(i, of: v.rows.count)
+                }
+                Button { adding = true } label: {
+                    Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
+                }
+                .pageBlock()
             }
+            .pageList()
         }
-        .background(Tokens.bg)
         .navigationTitle("Categories")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")

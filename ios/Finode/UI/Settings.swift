@@ -143,7 +143,7 @@ struct SettingsScreen: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .sheet(item: $outgoing) { file in ShareSheet(items: [file.url]) }
         .sheet(item: $incoming) { file in
             IncomingSheet(api: api, file: file) { message in

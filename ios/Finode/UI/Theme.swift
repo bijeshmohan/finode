@@ -196,6 +196,17 @@ extension View {
             .navigationLinkIndicatorVisibility(.hidden)
     }
 
+    /// A page's big title: it moves up into the bar as the page scrolls, small and at the left on every page (the
+    /// owner's choice, 2026-12-23). Left alone, iOS centres a title when it fits between the bar's buttons and puts it
+    /// at the left when it does not, so it differed from page to page. Before iOS 27.2 it still does.
+    @ViewBuilder func bigTitle() -> some View {
+        if #available(iOS 27.2, *) {
+            self.navigationBarTitleDisplayMode(.large).toolbarTitleAlignment(.leading)
+        } else {
+            self.navigationBarTitleDisplayMode(.large)
+        }
+    }
+
     /// A row of a plain list: the paper behind it, the page's margins, a hairline under it.
     func pageRow() -> some View {
         self.listRowBackground(Tokens.bg)

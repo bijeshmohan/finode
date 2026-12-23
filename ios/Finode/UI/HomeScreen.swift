@@ -37,7 +37,7 @@ struct HomeScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { open(.todo) } label: { Image(systemName: "bell") }.accessibilityLabel("To-do")
