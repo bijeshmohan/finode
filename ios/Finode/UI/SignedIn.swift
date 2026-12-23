@@ -178,6 +178,11 @@ private struct Tabs: View {
             await outbox.sync(api: api)
             await Prefetch.shared.run(api, everything: true)
         }
+        // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
+        .task(id: phase == .active) {
+            guard phase == .active, await api.hasBooks() else { return }
+            if (try? await api.refreshBooks()) == true { changes += 1 }
+        }
         // An entry the server now has: the lists read the books again.
         .onChange(of: outbox.items.count) { before, now in
             if now < before { changes += 1 }

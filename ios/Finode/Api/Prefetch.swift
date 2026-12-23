@@ -2,8 +2,8 @@ import Foundation
 
 /// Keeps a copy of every page on the phone, read in the background, so a page opens at once on its copy and only
 /// freshens when the server answers (2026-12-13: the apps should feel instant). The copies are the server's own
-/// answers, kept by `Api` as it reads them: nothing is worked out on the phone. Failures are left alone: it is only
-/// a head start.
+/// answers, kept by `Api` as it reads them. The books themselves are brought up to date first: the pages worked out from
+/// them need no copy. Failures are left alone: it is only a head start.
 @MainActor
 final class Prefetch {
     static let shared = Prefetch()
@@ -21,6 +21,7 @@ final class Prefetch {
     func run(_ api: Api, everything: Bool) async {
 
         // The main pages, the Add screen's choices first: what a person opens first.
+        async let books = quietly { try await api.refreshBooks() }
         async let form = quietly { try await api.entryForm() }
         async let home = quietly { try await api.home() }
         async let list = quietly { try await api.transactions() }
@@ -29,6 +30,7 @@ final class Prefetch {
         async let spending = quietly { try await api.categories(tab: "expense") }
         async let earning = quietly { try await api.categories(tab: "income") }
         async let people = quietly { try await api.people() }
+        _ = await books
         let main = await (form, home, list, budget, accounts, spending, earning, people)
 
         guard everything, !running else { return }
@@ -42,7 +44,7 @@ final class Prefetch {
         let accountIds = (main.4?.kinds ?? []).flatMap { $0.cards.map(\.id) }
         let categoryIds = ((main.5?.rows ?? []) + (main.6?.rows ?? [])).map(\.id)
         let personIds = (main.7?.rows ?? []).map(\.id)
-        for id in accountIds { reads.append { _ = try? await api.account(id) } }
+        if await !api.hasBooks() { for id in accountIds { reads.append { _ = try? await api.account(id) } } }
         for id in categoryIds { reads.append { _ = try? await api.category(id) } }
         for id in personIds { reads.append { _ = try? await api.person(id) } }
         for id in ((main.3?.short ?? []) + (main.3?.rows ?? [])).map(\.envelopeId) { reads.append { _ = try? await api.envelope(id) } }

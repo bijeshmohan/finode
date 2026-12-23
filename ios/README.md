@@ -51,6 +51,7 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 | `Finode/Api/` | The API client (URLSession, Codable), renewing the sign-in on a 401 |
 | `Finode/Auth/TokenStore.swift` | The session in the Keychain, this device only |
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
+| `Finode/Books/` | The person's books on the phone and the pages worked out from them (see Offline) |
 | `Finode/Entry/Kinds.swift` | What each kind of entry offers, and which line carries a category |
 | `Finode/UI/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |
 | `Shared/WidgetSnapshot.swift` | What the widgets show, saved by the app (`UI/WidgetFeed.swift`) in the app group |

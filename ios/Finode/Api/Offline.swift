@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the app keeps what it saves for offline use: Application Support, left out of iCloud and device backups.
-private func offlineFolder(_ name: String) -> URL {
+func offlineFolder(_ name: String) -> URL {
     var folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("finode", isDirectory: true)
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
