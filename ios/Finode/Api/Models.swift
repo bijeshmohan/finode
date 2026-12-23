@@ -1002,6 +1002,8 @@ struct EnvelopesView: Decodable {
     let hasBudgetAccounts: Bool
     let short: [EnvelopeRowRead]
     let rows: [EnvelopeRowRead]
+    /// finode's own Credit Dues: what is owed on Credit accounts. None without a Credit account.
+    var credit: EnvelopeRowRead? = nil
     /// Entries to sort (2026-12-20): not all in envelopes, or with a part on no category.
     var toSort: Int? = nil
     /// What of their money that left the budget is in no envelope.
@@ -1031,6 +1033,8 @@ struct EnvelopeLine: Decodable, Equatable {
         case "move_in": return "Moved from \(other)"
         case "move_out": return "Moved to \(other)"
         case "refund": return payee ?? note ?? "Refund"
+        case "reserved": return payee ?? note ?? "Spent on credit"
+        case "repaid": return payee ?? note ?? "Repaid"
         default: return payee ?? note ?? "Spent"
         }
     }
@@ -1044,6 +1048,8 @@ struct EnvelopeView: Decodable {
     let spentThisMonth: String
     let movedOutThisMonth: String
     let closed: Bool
+    /// finode's own (Credit Dues): only looked at, never filled, moved from, renamed, merged or deleted.
+    var system: Bool? = nil
     let lines: [EnvelopeLine]
     let others: [EnvelopeRowRead]
 }

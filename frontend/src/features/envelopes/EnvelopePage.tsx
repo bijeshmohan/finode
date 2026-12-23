@@ -19,6 +19,7 @@ import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
+import { creditLine } from "./credit";
 import { MergeSheet } from "./MergeSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
 import { type EnvelopeLine, type EnvelopeView, useEnvelope } from "./queries";
@@ -36,6 +37,10 @@ function title(line: EnvelopeLine): string {
       return `Moved to ${other}`;
     case "refund":
       return line.payee ?? line.note ?? "Refund";
+    case "reserved":
+      return line.payee ?? line.note ?? "Spent on credit";
+    case "repaid":
+      return line.payee ?? line.note ?? "Repaid";
     default:
       return line.payee ?? line.note ?? "Spent";
   }
@@ -60,21 +65,23 @@ function Body({ view }: { view: EnvelopeView }) {
     if (last?.day === line.date) last.lines.push(line);
     else days.push({ day: line.date, lines: [line] });
   }
-  const facts = [
-    `Filled ${money(view.filled_this_month)} this month`,
-    `spent ${money(view.spent_this_month)}`,
-    ...(view.moved_out_this_month !== "0.00" ? [`moved out ${money(view.moved_out_this_month)}`] : []),
-  ];
+  const facts = view.system
+    ? [`Kept ${money(view.filled_this_month)} this month`, `repaid ${money(view.spent_this_month)}`]
+    : [
+        `Filled ${money(view.filled_this_month)} this month`,
+        `spent ${money(view.spent_this_month)}`,
+        ...(view.moved_out_this_month !== "0.00" ? [`moved out ${money(view.moved_out_this_month)}`] : []),
+      ];
   return (
     <>
       <div className={look.hero}>
         <h1 className={look.title}>{me.name}</h1>
-        <span className={look.heroNote}>In this envelope</span>
+        <span className={look.heroNote}>{view.system ? creditLine(me.balance) : "In this envelope"}</span>
         <span className={look.figure} data-testid="envelope-figure">
           <Figure value={me.balance} />
         </span>
         <span className={look.heroNote}>{facts.join(" · ")}</span>
-        {!view.closed && (
+        {!view.closed && !view.system && (
           <div className={styles.actions}>
             <button
               type="button"
@@ -199,7 +206,7 @@ export function EnvelopePage() {
           Envelopes
         </Link>
       </InBar>
-      {query.data && (
+      {query.data && !query.data.system && (
         <InBarActions>
           <EnvelopeMenu key={envelopeId} view={query.data} />
         </InBarActions>

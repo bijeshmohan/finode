@@ -77,3 +77,36 @@ def test_an_envelope_is_merged_into_another(signed_in_page: Page, api: Api, book
     page.goto("/envelopes")
     expect(page.locator("main").get_by_role("link", name=re.compile("^Groceries"))).to_be_visible()
     expect(page.locator("main").get_by_role("link", name=re.compile("^Rent"))).to_have_count(0)
+
+
+def test_card_spending_is_kept_in_credit_dues_until_the_bill_is_paid(signed_in_page: Page, api: Api, books):
+    """Spending on a card moves its money to Credit Dues by itself; its page is only looked at."""
+    page = signed_in_page
+    shop = books["groceries_envelope"]["id"]
+    api.post("/envelopes/fill", fills={shop: "1200"})
+    api.post(
+        "/transactions/",
+        payee="Market",
+        postings=[leg(books["food"], "debit", "400"), leg(books["card"], "credit", "400")],
+        envelopes=[{"envelope_id": shop, "amount": "400"}],
+    )
+    page.goto("/envelopes")
+    row = page.locator("main").get_by_role("link", name=re.compile("^Credit Dues"))
+    expect(row).to_contain_text("₹400")
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹3,800")
+    api.post(
+        "/transactions/",
+        payee="Visa bill",
+        postings=[leg(books["card"], "debit", "150"), leg(books["checking"], "credit", "150")],
+    )
+    page.reload()
+    expect(row).to_contain_text("₹250")
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹3,800")
+    row.click()
+    expect(page.get_by_test_id("envelope-figure")).to_have_text("₹250")
+    expect(page.locator("main").get_by_role("button", name=re.compile("^Visa bill"))).to_be_visible()
+    expect(page.get_by_role("button", name="Fill", exact=True)).to_have_count(0)
+    expect(page.get_by_label("More actions")).to_have_count(0)
+    page.locator("main").get_by_role("button", name=re.compile("^Market")).click()
+    expect(page.get_by_role("dialog").get_by_text("Market").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"

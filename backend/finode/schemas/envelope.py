@@ -50,6 +50,9 @@ class EnvelopesRead(BaseModel):
     unallocated: Decimal = Money
     # What the short envelopes are below zero, together (a positive figure).
     short_total: Decimal = Money
+    # finode's own Credit Dues: what is owed on Credit accounts, kept out of the money in the Cash accounts.
+    # Unallocated, the envelopes and this together are what the Cash accounts hold. Empty: no Credit account.
+    credit: EnvelopeRead | None = None
     # The first day anything was put in an envelope; spending before it is in none. Empty: never.
     started: Date | None = None
     envelopes: list[EnvelopeRead]
@@ -65,7 +68,7 @@ class EnvelopeLine(BaseModel):
     """A line of an envelope's register, with what was in the envelope after it."""
 
     date: Date
-    kind: Literal["fill", "take_back", "move_in", "move_out", "spend", "refund"]
+    kind: Literal["fill", "take_back", "move_in", "move_out", "spend", "refund", "reserved", "repaid"]
     # Signed: what it did to the envelope.
     amount: Decimal = Money
     balance: Decimal = Money
@@ -74,7 +77,7 @@ class EnvelopeLine(BaseModel):
     other_envelope_id: UUID | None = None
     other_name: str | None = None
     note: str | None = None
-    # A spend or a refund: the entry, and its payee.
+    # What an entry did (Credit Dues' lines too: reserved, repaid): the entry, and its payee.
     transaction_id: UUID | None = None
     payee: str | None = None
 
@@ -82,6 +85,8 @@ class EnvelopeLine(BaseModel):
 class EnvelopeDetailRead(BaseModel):
     envelope: EnvelopeRead
     currency: str
+    # finode's own (Credit Dues): it follows the Credit accounts and nobody fills, moves or changes it.
+    system: bool = False
     # Newest first.
     lines: list[EnvelopeLine]
 

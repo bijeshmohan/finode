@@ -470,6 +470,8 @@ async def test_assistants_can_fill_and_move_envelopes(session, root_accounts, cl
             await c.call_tool("move_envelope_money", {"from_envelope": "Food", "amount": "500", "allow_short": True})
         )
         assert short["unallocated"] == "1200.00" and short["envelopes"][0]["short"]
+        with pytest.raises(ToolFailed, match="follows what is owed"):
+            payload(await c.call_tool("fill_envelope", {"envelope": "credit dues", "amount": "5"}))
         register = payload(await c.call_tool("get_envelope", {"envelope": "Food"}))
         assert [l["kind"] for l in register["lines"]] == ["take_back", "move_out", "fill"]
         # Spending is split across envelopes by amount, apart from its category, now or later.

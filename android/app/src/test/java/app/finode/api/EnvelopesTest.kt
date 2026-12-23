@@ -2,6 +2,7 @@ package app.finode.api
 
 import app.finode.money.groupingFor
 import app.finode.ui.Books
+import app.finode.ui.creditLine
 import app.finode.ui.lastLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -52,6 +53,26 @@ class EnvelopesTest {
             """,
         )
         assertEquals(listOf("Swiggy", "Moved to Gifts", "Filled from Unallocated"), v.lines.map { it.title })
+    }
+
+    @Test
+    fun creditDuesReads() {
+        val row = """{"envelope_id": "c1", "name": "Credit Dues", "balance": "1200.00", "short": false}"""
+        val v = json.decodeFromString(EnvelopesView.serializer(), """{"unallocated": "0.00", "credit": $row}""")
+        assertEquals("c1", v.credit?.envelopeId)
+        assertEquals("Kept for what you owe on credit", creditLine("1200.00"))
+        assertEquals("Nothing owed on credit", creditLine("0.00"))
+        assertEquals("You have paid more than you owe", creditLine("-5.00"))
+        val e = json.decodeFromString(
+            EnvelopeView.serializer(),
+            """
+            {"envelope": $row, "filled_this_month": "2000.00", "spent_this_month": "800.00", "system": true,
+             "lines": [{"date": "2026-12-17", "kind": "repaid", "amount": "-800.00", "balance": "1200.00"},
+                       {"date": "2026-12-12", "kind": "reserved", "amount": "2000.00", "balance": "2000.00"}]}
+            """,
+        )
+        assertEquals(true, e.system)
+        assertEquals(listOf("Repaid", "Spent on credit"), e.lines.map { it.title })
     }
 
     @Test

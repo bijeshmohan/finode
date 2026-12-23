@@ -76,6 +76,67 @@ describe("the Envelopes page", () => {
   });
 });
 
+describe("Credit Dues", () => {
+  const CREDIT = "33333333-3333-4333-8333-333333333333";
+  const credit = row({
+    envelope_id: CREDIT,
+    name: "Credit Dues",
+    balance: "1200.00",
+    last_kind: null,
+    last_amount: null,
+    last_date: null,
+    percent: null,
+  });
+
+  it("is on the Envelopes page, apart from the envelopes that can be filled", async () => {
+    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, { ...VIEW, credit }] });
+    const link = await screen.findByRole("link", { name: /Credit Dues/ });
+    expect(link).toHaveAttribute("href", `/envelopes/${CREDIT}`);
+    expect(within(link).getByText("Kept for what you owe on credit")).toBeInTheDocument();
+    expect(within(link).getByText("₹1,200")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Fill envelopes" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByLabelText("Fill Food")).toBeInTheDocument();
+    expect(within(sheet).queryByLabelText("Fill Credit Dues")).not.toBeInTheDocument();
+  });
+
+  it("opens to its register, with nothing to fill, move or change", async () => {
+    renderApp(`/envelopes/${CREDIT}`, {
+      ...SIGNED_IN,
+      ...INR,
+      [`/api/views/envelope/${CREDIT}`]: [
+        200,
+        {
+          envelope: credit,
+          filled_this_month: "2000.00",
+          spent_this_month: "800.00",
+          moved_out_this_month: "0.00",
+          closed: false,
+          system: true,
+          others: [],
+          lines: [
+            { date: "2026-11-02", kind: "repaid", amount: "-800.00", balance: "1200.00", transaction_id: "t2" },
+            {
+              date: "2026-11-01",
+              kind: "reserved",
+              amount: "2000.00",
+              balance: "2000.00",
+              payee: "Swiggy",
+              transaction_id: "t1",
+            },
+          ],
+        },
+      ],
+    });
+    expect(await screen.findByText("Kept ₹2,000 this month · repaid ₹800")).toBeInTheDocument();
+    expect(screen.getByText("Repaid")).toBeInTheDocument();
+    expect(screen.getByText("Swiggy")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fill" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("More actions")).not.toBeInTheDocument();
+  });
+});
+
 describe("merging an envelope into another", () => {
   it("shows what the one that stays will hold, then merges and opens it", async () => {
     const result = {

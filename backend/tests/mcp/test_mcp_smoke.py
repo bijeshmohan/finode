@@ -6,6 +6,7 @@ contact). A rename that misses one of them fails there, so this test runs them a
 call for: a new one has to be added here."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -122,7 +123,7 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
         "spending_breakdown": [{}, {"kind": "income"}],
         "check_books": [{}],
         "get_envelopes": [{}, {"as_of": THIS_MONTH.isoformat()}],
-        "get_envelope": [{"envelope": "Groceries"}, {"envelope": "Groceries", "limit": 1}],
+        "get_envelope": [{"envelope": "Groceries"}, {"envelope": "Groceries", "limit": 1}, {"envelope": "Credit Dues"}],
     }
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID, scope="read")) as c:
         read_only = {t.name for t in (await c.list_tools()).tools if t.annotations and t.annotations.read_only_hint}
@@ -136,3 +137,5 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
                 assert answer is not None, name
         envelopes = payload(await c.call_tool("get_envelopes", {}))
         assert envelopes["envelopes"], "the envelopes were filled"
+        together = sum(Decimal(envelopes[k]) for k in ("unallocated", "in_envelopes", "credit_dues"))
+        assert together == Decimal(envelopes["money_in_cash_accounts"])

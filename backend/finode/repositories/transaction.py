@@ -112,8 +112,8 @@ class TransactionRepository:
         self.db.flush()
         self.er.post_entries(
             (
-                EntryMove(transaction.id, transaction.date, flow, entry.parts)
-                for entry, transaction, flow in zip(entries, made, flows, strict=True)
+                EntryMove(transaction.id, transaction.date, flow, owed, entry.parts)
+                for entry, transaction, (flow, owed) in zip(entries, made, flows, strict=True)
             ),
             ledger,
         )
@@ -122,11 +122,18 @@ class TransactionRepository:
 
     # ---- the budget ledger -----------------------------------------------------------------------
 
-    def _flows(self, entries: Sequence[Sequence[tuple[UUID, PostingSide, Decimal]]]) -> builtins.list[Decimal]:
-        """What each entry's lines (account, side, amount) moved across the budget's edge: below zero money left the
-        budget, above zero it came in (services/envelope_split.py says it in words)."""
-        budget = self.er.budget_accounts()
-        return [sum((_signed(s, a) for account, s, a in lines if account in budget), Decimal(0)) for lines in entries]
+    def _flows(
+        self, entries: Sequence[Sequence[tuple[UUID, PostingSide, Decimal]]]
+    ) -> builtins.list[tuple[Decimal, Decimal]]:
+        """What each entry's lines (account, side, amount) moved across the budget's edge (below zero money left the
+        budget, above zero it came in: services/envelope_split.py says it in words), and how much more is owed on
+        Credit accounts after it (below zero: less)."""
+        budget, credit = self.er.budget_accounts(), self.er.credit_accounts()
+
+        def total(lines: Sequence[tuple[UUID, PostingSide, Decimal]], accounts: set[UUID]) -> Decimal:
+            return sum((_signed(s, a) for account, s, a in lines if account in accounts), Decimal(0))
+
+        return [(total(lines, budget), -total(lines, credit)) for lines in entries]
 
     def repost(self, transaction_id: UUID, parts: Parts | None = None) -> None:
         """Make an entry's move in the budget ledger what its lines and its day say now, with this envelope split (the
@@ -136,8 +143,8 @@ class TransactionRepository:
             return
         if parts is None:
             parts = self.er.spends_of([transaction_id]).get(transaction_id, [])
-        flow = self._flows([[(p.account_id, p.side, p.amount) for p in self.postings(transaction_id)]])[0]
-        self.er.repost_entries([EntryMove(transaction_id, transaction.date, flow, parts)])
+        flow, owed = self._flows([[(p.account_id, p.side, p.amount) for p in self.postings(transaction_id)]])[0]
+        self.er.repost_entries([EntryMove(transaction_id, transaction.date, flow, owed, parts)])
 
     def entry_moves(self, splits: Mapping[UUID, Parts] | None = None) -> builtins.list[EntryMove]:
         """What the budget ledger should say of every entry, with the splits it has (or the ones given instead)."""
@@ -152,7 +159,9 @@ class TransactionRepository:
             days[row.transaction_id] = row.date
             lines.setdefault(row.transaction_id, []).append((row.account_id, row.side, row.amount))
         flows = self._flows(builtins.list(lines.values()))
-        return [EntryMove(t, days[t], flow, splits.get(t, ())) for t, flow in zip(lines, flows, strict=True)]
+        return [
+            EntryMove(t, days[t], flow, owed, splits.get(t, ())) for t, (flow, owed) in zip(lines, flows, strict=True)
+        ]
 
     def repost_all(self, splits: Mapping[UUID, Parts] | None = None) -> None:
         """Bring the whole budget ledger in step with the books, after lines or accounts were changed in bulk (an older

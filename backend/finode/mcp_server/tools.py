@@ -17,7 +17,7 @@ from ..category_icons import check_icon
 from ..clock import local_today
 from ..config import settings
 from ..models.api_token import TokenScope
-from ..models.envelope import Envelope
+from ..models.envelope import CREDIT, Envelope
 from ..models.transaction import PostingSide
 from ..models.utils import normalize_amount
 from ..schemas import AccountCreate, AccountUpdate
@@ -42,6 +42,7 @@ from ..schemas.transaction import (
     TransactionUpdate,
 )
 from ..services.account_types import TYPE_NAMES, TYPE_ROOTS
+from ..services.envelope import OWN_NAMES
 from ..services.validation import validation_message
 from ..tags import clean_name, clean_names, tags_in
 from ..version import VERSION
@@ -68,6 +69,8 @@ finode is the user's personal double-entry ledger.
   envelopes. A category is just where money went, inside the budget or not: interest added to a Loan may go to
   Expenses:Interest. Envelopes are apart from categories: an entry whose money leaves the budget may be split across
   envelopes (envelopes=[{"envelope": "Food", "amount": "700"}]); what is in no envelope lowers Unallocated.
+  What is spent on Credit is kept in Credit Dues, finode's own envelope, until the bill is paid; both happen by
+  themselves, so never fill an envelope for a card's bill.
   A person the user deals with has accounts under Contacts: Assets:Cash:Contacts:Asha (what Asha owes the user) and
   Liabilities:Credit:Contacts:Asha (what the user owes Asha), part of the budget, and the same under Assets:Reserve
   and Liabilities:Loan for a large loan kept outside it. Only the app's People screens write to them: never post to them.
@@ -1234,9 +1237,19 @@ def monthly_review(month: Annotated[str | None, Field(description="YYYY-MM; this
     )
 
 
+def _is_credit(s: Services, wanted: str) -> bool:
+    """Whether a name (in small letters) or an id is finode's own Credit Dues."""
+    return wanted in (OWN_NAMES[CREDIT].casefold(), str(s.envelopes.credit_id()))
+
+
 def _envelope(s: Services, name: str, *, open_only: bool = True) -> Envelope:
     """The envelope a budget tool names (capitals aside), or gives by its id."""
     wanted = name.strip().casefold()
+    if _is_credit(s, wanted):
+        raise ToolError(
+            f"'{OWN_NAMES[CREDIT]}' is finode's own: it follows what is owed on Credit accounts by itself, so nothing "
+            "is put in, taken out or changed!"
+        )
     every = s.envelopes.er.envelopes()
     found = [e for e in every if e.name.casefold() == wanted] or [e for e in every if str(e.id) == wanted]
     if not found:
@@ -1278,7 +1291,10 @@ def get_envelopes(
 ) -> dict[str, Any]:
     """The envelopes: what is in each one now (balances carry forward for ever; a short one is below zero until money
     is moved in) and Unallocated, the money in the budget's accounts not in any envelope yet, and how many entries
-    wait to be split across envelopes (to_file). Envelopes are apart from categories."""
+    wait to be split across envelopes (to_file). Envelopes are apart from categories. credit_dues is finode's
+    own: the money kept for what is owed on Credit accounts. Spending on a card fills it from the envelope that paid
+    (or Unallocated) and paying the bill empties it, by itself. Unallocated, the envelopes and it together are
+    money_in_cash_accounts."""
     with services() as s:
         data = s.envelopes.view(_day(as_of))
         return {
@@ -1287,6 +1303,14 @@ def get_envelopes(
             "unallocated": text(data.unallocated),
             "in_envelopes": text(data.in_envelopes),
             "money_in_budget_accounts": text(data.cash),
+            **(
+                {
+                    "credit_dues": text(data.credit.balance),
+                    "money_in_cash_accounts": text(data.cash + data.credit.balance),
+                }
+                if data.credit
+                else {}
+            ),
             **({"short_total": text(data.short_total)} if data.short_total else {}),
             "envelopes": [_envelope_row(e) for e in data.envelopes],
             **({"to_file": data.to_file, "to_file_total": text(data.to_file_total)} if data.to_file else {}),
@@ -1295,14 +1319,14 @@ def get_envelopes(
 
 @_tool_errors
 def get_envelope(
-    envelope: Annotated[str, Field(description="An envelope, e.g. Groceries")],
+    envelope: Annotated[str, Field(description="An envelope, e.g. Groceries, or Credit Dues")],
     limit: Annotated[int, Field(ge=1, le=200, description="How many register lines, newest first")] = 30,
 ) -> dict[str, Any]:
     """One envelope and its register, newest first: fills, moves in and out, and each spend, with what was in the
     envelope after each line."""
     with services() as s:
-        found = _envelope(s, envelope, open_only=False)
-        data = s.envelopes.detail(found.id)
+        own = s.envelopes.credit_id() if _is_credit(s, envelope.strip().casefold()) else None
+        data = s.envelopes.detail(own or _envelope(s, envelope, open_only=False).id)
         return {
             **_envelope_row(data.envelope),
             "currency": data.currency,

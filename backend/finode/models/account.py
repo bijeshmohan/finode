@@ -13,7 +13,8 @@ from .utils import TimestampMixin
 # The types whose money is budgeted (Cash and Credit, a person's accounts of those types included); the others are recorded
 # and count towards what a person owns, never the budget. What crosses this edge is what the budget ledger records
 # (models/envelope.py). services/account_types.py has the rest about types.
-BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", "liabilities.cards"})
+CREDIT_KEY = "liabilities.cards"
+BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", CREDIT_KEY})
 
 
 class Account(TimestampMixin, table=True):
