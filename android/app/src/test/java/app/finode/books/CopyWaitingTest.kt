@@ -248,6 +248,22 @@ class CopyWaitingTest {
     }
 
     @Test
+    fun `a file that does not open for a while loses nothing`() {
+        val phone = phone()
+        phone.line.cut = true
+        phone.make(Record(tea, spent("120")))
+        phone.line.cut = false
+        phone.shelf.shut = true
+        phone.restart()
+        assertTrue(phone.sync())
+        assertNull(phone.copy.pages())
+        phone.shelf.shut = false
+        assertEquals("Tea", phone.entry(tea)!!.row.title)
+        phone.sync()
+        assertEquals(1, server.rows().entries.count { it.id == tea })
+    }
+
+    @Test
     fun `a copy thrown away does not take what waits with it`() {
         val phone = phone()
         phone.make(Record(tea, spent("120")))

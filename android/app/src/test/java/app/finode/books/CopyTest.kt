@@ -26,7 +26,8 @@ class MemoryShelf : Shelf {
     var kept: List<Waiting> = emptyList()
     override var owner: String? = null
     override fun read() = stored
-    override fun waiting() = kept
+    var shut = false
+    override fun waiting() = if (shut) error("the file does not open") else kept
     override fun drop() {
         stored = null
     }

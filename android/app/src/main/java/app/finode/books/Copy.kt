@@ -131,9 +131,11 @@ class Copy(
     @Synchronized
     private fun current(): State? {
         if (!opened) {
+            // A file that does not open now may open later: what waits in it must not be taken for nothing and written
+            // over, so until then the phone has no books.
+            queue.value = runCatching { shelf.waiting() }.getOrNull() ?: return null
             opened = true
             // A copy that cannot be read is no copy: the next sync downloads the books again.
-            queue.value = runCatching { shelf.waiting() }.getOrDefault(emptyList())
             state = runCatching { shelf.read()?.let { state(it.mark, Tables.of(it.rows), queue.value) } }.getOrNull()
         }
         return state
@@ -223,7 +225,7 @@ class Copy(
         val whose = visit
         val asked = touched.get()
         val fresh = current() != null && seen >= asked && clock() - syncedAt < FRESH_MS && queue.value.unsent().isEmpty()
-        if (distrusted || (!force && fresh)) return@withLock
+        if (distrusted || !opened || (!force && fresh)) return@withLock
         send(whose)
         val from = current()
         // A copy that does not come to the server's totals is thrown away and the books downloaded again.
