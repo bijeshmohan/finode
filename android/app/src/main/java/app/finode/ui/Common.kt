@@ -37,7 +37,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -46,7 +45,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -349,10 +347,10 @@ fun AvatarButton(initial: String, onClick: () -> Unit) {
 
 /**
  * A budget bar as Material 3 Expressive draws progress: a wavy line for what is spent, a flat track for what is left,
- * red when over, and a tick at where the month has got to.
+ * red when over.
  */
 @Composable
-fun BudgetBar(percent: Int, pace: Int? = null, over: Boolean = false) {
+fun BudgetBar(percent: Int, over: Boolean = false) {
     val t = LocalTokens.current
     // The bar grows from empty when it first shows and springs to a new amount (2026-12-12).
     var shown by remember { mutableStateOf(false) }
@@ -362,23 +360,13 @@ fun BudgetBar(percent: Int, pace: Int? = null, over: Boolean = false) {
         spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
         label = "budget bar",
     )
-    BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
         LinearWavyProgressIndicator(
             progress = { progress },
             color = if (over) t.negative else t.text,
             trackColor = t.containerHigh,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (pace != null) {
-            Box(
-                Modifier
-                    .offset(x = maxWidth * (pace.coerceIn(0, 100) / 100f))
-                    .width(2.dp)
-                    .height(14.dp)
-                    .clip(CircleShape)
-                    .background(t.muted),
-            )
-        }
     }
 }
 

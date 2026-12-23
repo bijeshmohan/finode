@@ -8,7 +8,7 @@ Where everything lives, and where to start reading. For how the pieces fit toget
 2. `backend/finode/dependencies.py` — how a request becomes "this user" with services attached.
 3. `backend/finode/services/transaction.py` — the ledger rules (`_resolve` is the heart).
 4. `backend/finode/services/budget.py` — the budget arithmetic (`_compute`, `_roll`).
-5. `backend/finode/routers/views.py` with `frontend/src/features/home/Home.tsx` — one screen end to end: the view the server builds and the app that shows it.
+5. `backend/finode/routers/views.py` with `frontend/src/features/accounts/AccountsPage.tsx` — one screen end to end: the view the server builds and the app that shows it.
 
 ## `backend/finode/` at the top level
 

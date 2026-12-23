@@ -23,13 +23,13 @@ describe("the session", () => {
   it("a failed refresh keeps the app on screen once it has a session", async () => {
     const answers = { ...SIGNED_IN };
     const { queryClient } = renderApp("/", answers);
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Envelopes" })).toBeInTheDocument();
     answers["/api/auth/session"] = new TypeError("Failed to fetch");
     await act(() => queryClient.refetchQueries({ queryKey: ["session"] }));
     await waitFor(() => {
       expect(queryClient.getQueryState(["session"])?.status).toBe("error");
     });
-    expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Envelopes" })).toBeInTheDocument();
     expect(screen.queryByText("finode can't be reached. Check your connection.")).not.toBeInTheDocument();
   });
 

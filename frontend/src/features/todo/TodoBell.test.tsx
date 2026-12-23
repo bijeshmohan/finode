@@ -58,6 +58,7 @@ describe("the to-do bell", () => {
     await userEvent.click(button);
     const sheet = await screen.findByRole("dialog", { name: "To do" });
     expect(within(sheet).getByText("Nothing needs you.")).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: /Coming up/ })).toHaveAttribute("href", "/budget/coming-up");
   });
 
   it("lists a card's bill with its fix", async () => {

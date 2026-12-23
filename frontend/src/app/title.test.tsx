@@ -19,11 +19,10 @@ describe("the tab's title", () => {
     });
   });
 
-  it("is plain finode on Home", async () => {
-    document.title = "Accounts · finode";
+  it("is Envelopes when the app opens", async () => {
     renderApp("/");
     await waitFor(() => {
-      expect(document.title).toBe("finode");
+      expect(document.title).toBe("Envelopes · finode");
     });
   });
 
@@ -55,7 +54,7 @@ describe("the tab's title", () => {
     });
   });
 
-  it("is set on every screen but Home and the old addresses", () => {
+  it("is set on every screen but the opening address and the old ones, which only lead on", () => {
     const leaves = (list: RouteObject[]): RouteObject[] =>
       list.flatMap((route) => (route.children ? leaves(route.children) : [route]));
     const untitled = leaves(routes)

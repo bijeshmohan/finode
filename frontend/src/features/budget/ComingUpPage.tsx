@@ -28,9 +28,9 @@ export function ComingUpPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/">
+        <Link className={look.back} to="/envelopes">
           <Icon name="back" />
-          Home
+          Envelopes
         </Link>
       </InBar>
       <div className={look.pageHead}>

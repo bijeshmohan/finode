@@ -37,7 +37,7 @@ Every list page opens the same way:
 4. **The list**, in tiles.
 5. **A dashed "+ Add …" row** at the end where something can be added.
 
-Home is the exception by design: one number ("Left to spend"), a thin bar and then the transactions. Navigation is a bottom tab bar on phones (Home, Budgets, Accounts, Categories, with the "+" docked in the middle) and a sidebar from 60rem (new-transaction button, the same links, Transactions, Settings at the bottom). The "+" stays on every screen, the Add and Edit screens included (2026-11-16).
+Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags, with the "+" docked in the middle) and a sidebar from 60rem (new-transaction button, the same links, Transactions, Settings at the bottom). The "+" stays on every screen, the Add and Edit screens included (2026-11-16).
 
 ## The parts
 

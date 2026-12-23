@@ -43,10 +43,10 @@ describe("choosing a new password", () => {
     expect(calledPaths(fetch)).not.toContain("/api/auth/reset");
   });
 
-  it("success goes Home with the toast", async () => {
+  it("success goes to the first page with the toast", async () => {
     renderApp("/reset?token_hash=abc", { ...SIGNED_IN, ...ON, "/api/auth/reset": [204, null] });
     await choose();
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Envelopes" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Your password was changed. You are signed in.");
   });
 

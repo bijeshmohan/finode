@@ -114,11 +114,14 @@ final class EnvelopesTests: XCTestCase {
         XCTAssertEqual(out["parts"]?.first?["envelope_id"], "e1")
     }
 
-    func testHomesEnvelopeTilesRead() throws {
+    func testTheWidgetsFiguresRead() throws {
         let json = #"""
-        {"envelope_id": "e1", "name": "Food", "spent": "900.00", "of": "1000.00",
-         "left": "100.00"}
+        {"greeting": "Good morning", "month": "2026-12", "spent": "900.00", "watch": [], "steps": null,
+         "glance": {"has_budget": true, "left": "100.00", "spent": "900.00", "assigned": "1000.00", "of": "1000.00", "percent": 90, "pace": 74}}
         """#
-        XCTAssertEqual(try Api.decoder.decode(HomeWatch.self, from: Data(json.utf8)).id, "e1")
+        let v = try Api.decoder.decode(HomeView.self, from: Data(json.utf8))
+        XCTAssertEqual(v.month, "2026-12")
+        XCTAssertEqual(v.glance.left, "100.00")
+        XCTAssertTrue(v.glance.hasBudget)
     }
 }

@@ -52,7 +52,7 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 | `Finode/Auth/TokenStore.swift` | The session in the Keychain, this device only |
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `Finode/Entry/Kinds.swift` | What each kind of entry offers, and which line carries a category |
-| `Finode/UI/` | Sign-in, Home, Transactions, Add |
+| `Finode/UI/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |
 | `Shared/WidgetSnapshot.swift` | What the widgets show, saved by the app (`UI/WidgetFeed.swift`) in the app group |
 | `FinodeWidgets/` | The widgets: Left to spend (home and lock screen) and Coming up |
 
@@ -78,13 +78,13 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   nothing is changed from an old copy; a new entry's Add screen opens on its saved choices. The app starts the same
   way: the saved session and profile open the tabs, and the server's replace them.
 - **Reading ahead.** Online (on start, on coming back to the front on iOS), the app reads the main pages side by side
-  (the Add screen's choices, Home, Transactions, Budgets, Accounts, both Categories tabs, People), then, at most every
+  (the Add screen's choices, the widgets' figure, Transactions, Envelopes, Accounts, both Categories tabs, People), then, at most every
   15 minutes, every account's, category's and person's page, To-do, Coming up, Tags, and each recent entry
   the phone has no copy of, four at a time. After any change it reads the main pages again. The copies are the
   server's own answers: no money rule runs on the phone. The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
 - **Adding.** A new entry saved offline waits on the phone with its own key (a UUID) and is listed under "Waiting to
-  sync" on Home and Transactions; the offline bar counts them. Balances and budgets do not include it until it is sent.
+  sync" on Transactions; the offline bar counts them. Balances and budgets do not include it until it is sent.
   Changing or deleting an entry, and every other action, need the network.
 - **Syncing.** When the network returns (and on start, and on coming back to the front on iOS; Android also sends
   from a WorkManager job while the app is closed) the entries go oldest first to `POST /api/entries` with the key as

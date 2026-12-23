@@ -5,10 +5,10 @@ import { Icon } from "./Icon";
 
 describe("Icon", () => {
   it("is decorative by default", () => {
-    const { container } = render(<Icon name="home" />);
+    const { container } = render(<Icon name="hash" />);
     const svg = container.querySelector("svg");
     expect(svg).toHaveAttribute("aria-hidden", "true");
-    expect(svg?.innerHTML).toContain("M3 10.5 12 3l9 7.5");
+    expect(svg?.innerHTML).toContain("M4 9h16");
   });
 
   it("is labelled when given a label", () => {

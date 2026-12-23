@@ -152,10 +152,9 @@ struct EntryRowView: View {
     }
 }
 
-/// A budget bar: ink for what is spent, red when over, a tick at where the month has got to.
+/// A budget bar: ink for what is spent, red when over.
 struct BudgetBar: View {
     let percent: Int
-    var pace: Int? = nil
     var over = false
     /// The bar grows from empty when it first shows and springs to a new amount (2026-12-12); not with Reduce Motion.
     @State private var grown = false
@@ -167,10 +166,6 @@ struct BudgetBar: View {
                 Capsule().fill(over ? Tokens.negative : Tokens.text)
                     .frame(width: grown || reduceMotion ? geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100 : 0)
                     .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.15), value: percent)
-                if let pace {
-                    Capsule().fill(Tokens.muted).frame(width: 2, height: 14)
-                        .offset(x: geo.size.width * CGFloat(min(max(pace, 0), 100)) / 100 - 1)
-                }
             }
         }
         .frame(height: 8) // thicker (2026-12-13), as the mock-up draws it
@@ -495,41 +490,4 @@ struct InkProminentButtonStyle: PrimitiveButtonStyle {
 
 extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
     static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
-}
-
-/// Views laid out left to right, wrapping onto as many lines as they need (Home's legend).
-struct Wrap: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > width {
-                y += line + spacing
-                x = 0
-                line = 0
-            }
-            x += size.width + spacing
-            line = max(line, size.height)
-            widest = max(widest, x - spacing)
-        }
-        return CGSize(width: proposal.width ?? widest, height: subviews.isEmpty ? 0 : y + line)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX {
-                y += line + spacing
-                x = bounds.minX
-                line = 0
-            }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            line = max(line, size.height)
-        }
-    }
 }

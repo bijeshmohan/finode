@@ -21,12 +21,12 @@ import app.finode.money.shortDate
 
 /** Tags: each with how many entries carry it; its sheet views the entries, renames (or merges) and deletes it. */
 @Composable
-fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
+fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var chosen by remember { mutableStateOf<TagRead?>(null) }
     Loaded(changes, load = { api.tags() }, modifier = modifier) { tags: List<TagRead> ->
         val t = LocalTokens.current
         PageList(modifier) {
-            item { PageTitle("Tags", onBack = onBack) }
+            item { PageTitle("Tags", actions = { avatar() }) }
             if (tags.isEmpty()) {
                 item {
                     Text("No tags yet. Add them on an entry, from the tag row.", color = t.muted, modifier = Modifier.padding(16.dp))
@@ -80,7 +80,7 @@ private fun TagSheet(api: Api, tag: TagRead, onDismiss: () -> Unit, open: Open, 
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text("Delete #${tag.tag}?") },
+            title = { Text("Delete ${tag.tag}?") },
             text = { Text("It comes off every entry that carries it. The entries stay as they are.") },
             confirmButton = {
                 TextButton(onClick = {

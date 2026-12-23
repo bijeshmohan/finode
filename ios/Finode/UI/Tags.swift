@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tags: each with how many entries carry it. A row's menu views the entries, renames (or merges) and deletes it.
+/// Tags, one of the main tabs (2026-12-23): each with how many entries carry it. A row's menu views the entries, renames (or merges) and deletes it.
 struct TagsScreen: View {
     let api: Api
     let books: Books

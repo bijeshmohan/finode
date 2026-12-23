@@ -24,7 +24,7 @@ describe("safeNext only leads inside the app", () => {
     "/sign-up",
     "/forgot",
     "/reset?token_hash=x",
-  ])("%s goes Home", (next) => {
+  ])("%s goes to the first page", (next) => {
     expect(safeNext(next)).toBe("/");
   });
 });

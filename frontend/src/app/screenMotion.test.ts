@@ -4,8 +4,8 @@ import { screenMotion } from "./screenMotion";
 
 describe("screenMotion", () => {
   it("fades between the pages of the tab bar, either way", () => {
-    expect(screenMotion("/", "/envelopes", false)).toBe("fade");
-    expect(screenMotion("/accounts", "/", true)).toBe("fade");
+    expect(screenMotion("/tags", "/envelopes", false)).toBe("fade");
+    expect(screenMotion("/accounts", "/tags", true)).toBe("fade");
   });
 
   it("slides a page opened from another in from the right, and Back from the left", () => {

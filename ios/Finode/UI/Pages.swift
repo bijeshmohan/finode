@@ -92,6 +92,9 @@ struct AccountsScreen: View {
                 }
                 .pageBlock()
                 .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
+                // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
+                NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
+                    .listCardRow(0, of: 1, tiled: false)
                 if !v.pinned.isEmpty {
                     SectionHeading(text: "Pinned").pageBlock()
                     ForEach(Array(v.pinned.enumerated()), id: \.element.id) { i, card in

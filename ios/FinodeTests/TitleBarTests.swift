@@ -44,6 +44,12 @@ final class TitleBarTests: XCTestCase {
         try await assertTitleCollapses("Envelopes", EnvelopesScreen(api: api(), books: books, changes: 0))
     }
 
+    func testTagsTitleMovesToTheLeftOfTheBar() async throws {
+        let tags = (1...40).map { #"{"tag": "tag-\#($0)", "uses": 1, "last_used": "2026-12-01"}"# }
+        ViewCache().write("\(base)/api/tags/", Data("[\(tags.joined(separator: ","))]".utf8))
+        try await assertTitleCollapses("Tags", TagsScreen(api: api(), books: books, changes: 0, changed: {}))
+    }
+
     // TEMPORARY: the pages as they were, to see that the check fails on them.
     func testBeforeTitleOverTheList() async throws {
         XCTExpectFailure("the switch over the list")

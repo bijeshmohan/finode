@@ -50,7 +50,6 @@ describe("Settings", () => {
     expect(row(/^Appearance/)).toHaveTextContent("Match device");
     const links: [string, string][] = [
       ["Backup, export and import", "/profile/data"],
-      ["Tags", "/tags"],
       ["People", "/people"],
       ["AI assistants", "/profile/assistants"],
     ];

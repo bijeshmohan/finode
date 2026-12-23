@@ -40,7 +40,7 @@ private struct Incoming: Identifiable {
 }
 
 /// Settings, as on the web: the person (name), preferences (currency, look, order of account types),
-/// tags, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
+/// people, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
 /// delete my account), which opens in the browser.
 struct SettingsScreen: View {
     let api: Api
@@ -91,7 +91,7 @@ struct SettingsScreen: View {
                     Text("Changing the currency relabels every amount; nothing is converted.")
                 }
                 Section {
-                    NavigationLink(value: Page.tags) { Label("Tags", systemImage: "number") }
+                    NavigationLink(value: Page.people) { Label("People", systemImage: "person.2") }
                 }
                 if AppLock.available {
                     Section {

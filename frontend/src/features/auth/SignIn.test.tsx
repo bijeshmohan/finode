@@ -70,8 +70,8 @@ describe("signing in", () => {
       "/api/auth/sign-in": [204, null],
     });
     await signIn();
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/");
+    expect(await screen.findByRole("heading", { name: "Envelopes" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/envelopes");
   });
 
   it("the links follow what the server offers", async () => {

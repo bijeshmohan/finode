@@ -38,7 +38,8 @@ describe("the Tags page", () => {
   it("lists the tags with their counts in one tile", async () => {
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Tags" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Settings" }).map((l) => l.getAttribute("href"))).toContain("/settings");
+    const tabs = screen.getByRole("navigation", { name: "Tab bar" });
+    expect(within(tabs).getByRole("link", { name: "Tags" })).toHaveAttribute("aria-current", "page");
     const goa = await screen.findByRole("button", { name: /goa-trip/ });
     expect(goa).toHaveTextContent("goa-trip3");
     expect(screen.getByRole("button", { name: /home/ })).toHaveTextContent("1");

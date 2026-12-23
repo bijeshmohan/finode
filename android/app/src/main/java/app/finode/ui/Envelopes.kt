@@ -210,7 +210,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                                 Text("Fill envelopes", fontSize = 16.sp)
                             }
                         } else {
-                            Text("No Cash or Credit account yet: envelopes hold the money in them.", color = t.muted, fontSize = 13.sp)
+                            Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.", color = t.muted, fontSize = 13.sp)
                         }
                     }
                 }

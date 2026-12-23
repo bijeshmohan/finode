@@ -122,15 +122,11 @@ def ahead(books, api: Api):
     )
 
 
-def test_coming_up_opens_from_home_and_lists_what_is_ahead(signed_in_page: Page, api: Api, books, ahead):
+def test_coming_up_opens_from_the_bell_and_lists_what_is_ahead(signed_in_page: Page, api: Api, books, ahead):
     page = signed_in_page
-    api.post(  # something recorded today, so Home shows its tiles
-        "/transactions/",
-        payee="Tea",
-        postings=[leg(books["food"], "debit", "20"), leg(books["checking"], "credit", "20")],
-    )
     page.goto("/")
-    page.get_by_role("link", name=re.compile("^Coming up")).click()
+    bell(page).click()
+    todo_sheet(page).get_by_role("link", name=re.compile("^Coming up")).click()
     page.wait_for_url("**/budget/coming-up")
     expect(page.locator("main h1")).to_have_text("Coming up")
     expect(page.get_by_test_id("coming-figure")).to_have_text("₹1,570")

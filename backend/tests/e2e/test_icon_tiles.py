@@ -21,7 +21,7 @@ TILES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t =
   const text = t.nextElementSibling.getBoundingClientRect();
   return { left: box.left, top: box.top, width: box.width, height: box.height, icon: [icon.width, icon.height],
            tileMiddle: box.top + box.height / 2, textMiddle: text.top + text.height / 2,
-           // The card a tile sits on (Home's tiles, 2026-12-13), else the page: each is a list of its own.
+           // The card a tile sits on, else the page: each is a list of its own.
            list: t.closest('section[aria-labelledby], section[aria-label]')?.getAttribute('aria-labelledby')
              ?? t.closest('section[aria-label]')?.getAttribute('aria-label') ?? 'page' };
 })"""

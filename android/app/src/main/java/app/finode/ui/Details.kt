@@ -1,7 +1,5 @@
 package app.finode.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +32,6 @@ import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.CategoryView
 import app.finode.api.ComingUpView
-import app.finode.api.PeopleView
 import app.finode.api.RegisterRow
 import app.finode.api.TodoView
 import app.finode.api.TransactionDetails
@@ -319,30 +314,6 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                 }
             }
             item { Spacer(Modifier.height(8.dp)) }
-        }
-    }
-}
-
-/** Home's way to People: who owes what. */
-@Composable
-fun PeopleLink(v: PeopleView, books: Books, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    val line = v.label + " " + withCurrency(formatMoney(v.difference, books.grouping), books.currency)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(t.containerLow)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        IconTile("user")
-        Column(Modifier.weight(1f)) {
-            Text("People", color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(line, color = t.muted, fontSize = 13.sp, maxLines = 1)
         }
     }
 }

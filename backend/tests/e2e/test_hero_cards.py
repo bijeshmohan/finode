@@ -1,6 +1,5 @@
 """Look A (the owner's choice, 2026-11-24): a page's hero, its figure and what explains it, is the page's one card; the
-lists under it are plain, on the page itself. A page with no hero has no card at all. Home is the one exception: its
-tiles under the hero are cards too (the owner's choice, 2026-12-13)."""
+lists under it are plain, on the page itself. A page with no hero has no card at all."""
 
 from calendar import monthrange
 from datetime import date, timedelta
@@ -91,18 +90,6 @@ def test_the_hero_is_the_one_card_on_every_page_that_has_one(signed_in_page: Pag
         page.wait_for_load_state("networkidle")
         cards = page.evaluate(CARDS)
         assert len(cards) == 1, f"{path}: one card, the hero; found {cards}"
-
-
-def test_home_has_its_hero_and_a_card_for_each_tile(signed_in_page: Page, filled):
-    """Home alone has more than one card (the owner's choice, 2026-12-13): the hero, then Next 7 days, Where it went
-    and net worth, each on its own card."""
-    page = signed_in_page
-    page.goto("/")
-    expect(page.get_by_role("region", name="Net worth")).to_be_visible()
-    page.wait_for_load_state("networkidle")
-    cards = page.evaluate(CARDS)
-    assert len(cards) == 4, cards
-    assert [c.split(" ")[0] for c in cards[1:]] == ["Next", "Where", "Net"], cards
 
 
 @pytest.mark.parametrize("path", ["/transactions", "/categories", "/tags"])
