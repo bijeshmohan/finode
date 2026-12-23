@@ -85,4 +85,16 @@ class ViewCacheTest {
         cache.clear()
         assertNull(cache.read("https://x/api/views/home"))
     }
+
+    @Test
+    fun clearsAwayOnlyWhatIsOld() {
+        val dir = Files.createTempDirectory("views").toFile()
+        val cache = ViewCache(dir)
+        cache.write("old", "1")
+        dir.listFiles()!!.single().setLastModified(1_000_000)
+        cache.write("new", "2")
+        cache.forgetBefore(2_000_000)
+        assertNull(cache.read("old"))
+        assertEquals("2", cache.read("new"))
+    }
 }

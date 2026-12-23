@@ -198,9 +198,9 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     // The home screen widgets follow the books: read again at the start and after every change.
     val context = LocalContext.current
     LaunchedEffect(changes) {
-        // The books changed: the main pages' copies on the phone are read again, so a page opened next shows the
-        // change at once (the pages on screen read it themselves).
-        if (changes > 0) Prefetch.run(api, everything = false)
+        // The books changed: the phone's copy comes up to date, so a page opened next shows the change at once (the
+        // pages on screen read it themselves).
+        if (changes > 0) Prefetch.run(api)
         WidgetFeed.refresh(context, api, books.today, books.currency, books.grouping)
     }
 
@@ -258,14 +258,15 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             wasOffline = true
             return@LaunchedEffect
         }
-        // Online (at the start, or back): send what was saved offline, then keep a copy of the main screens and the
-        // Add screen's choices, so they open the next time there is no network.
+        // Online (at the start, or back): send what was saved offline, then bring the books on the phone up to
+        // date.
         api.outbox?.sync(api)
         if (wasOffline) {
             wasOffline = false
             changes++ // back online: read the books again
         }
-        Prefetch.run(api, everything = true)
+        Prefetch.run(api)
+        api.forgetOldCopies()
     }
     // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -223,6 +223,11 @@ class Api(
     /** Whether the phone has the books, so the pages worked out from them need no saved copy. */
     val hasBooks: Boolean get() = books?.revision != null
 
+    /** Clears away saved answers a month old, once the phone has the books and has just read the rest again. */
+    suspend fun forgetOldCopies() = withContext(Dispatchers.IO) {
+        if (hasBooks) cache?.forgetBefore(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30))
+    }
+
     /** A page worked out from the books on the phone, up to date when the server can be reached; null while the phone
      * has no books yet (the server's page is read then). Straight from the phone under [SavedFirst], and for the next
      * part of a list ([more]), which must come from the same books as the part before it, or what must not wait at all. */
@@ -369,7 +374,6 @@ class Api(
     fun signOut() {
         books?.forget()
         cache?.clear()
-        Prefetch.forget()
         outbox?.clear()
         signOutLocally()
     }
