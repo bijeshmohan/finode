@@ -26,6 +26,15 @@ final class SavedFirstTests: XCTestCase {
         XCTAssertEqual(copy?.defaultCurrency, "INR")
     }
 
+    func testOnlyOldCopiesAreClearedAway() {
+        let cache = ViewCache()
+        cache.write("one", Data("1".utf8))
+        cache.forget(before: Date(timeIntervalSinceNow: -60))
+        XCTAssertNotNil(cache.read("one"))
+        cache.forget(before: Date(timeIntervalSinceNow: 60))
+        XCTAssertNil(cache.read("one"))
+    }
+
     func testAPageNeverOpenedHasNoCopy() async {
         let api = api()
         let copy = await savedCopy { try await api.accounts() }

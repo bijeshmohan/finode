@@ -52,8 +52,7 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
   and the server's replace them.
 - **Reading ahead.** Online (on start, on coming back to the front, after any change), the app brings the books up to
   date and reads what the server still answers: Home (the widgets' figure) and the profile.
-  While the phone has no copy of the books, it reads every page instead, the ones behind the main pages at most every
-  15 minutes and four at a time.
+  Saved answers the server has not given again for a month are cleared away.
   The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
 - **Saving on the phone first.** Recording, changing, deleting and sorting an entry, and moving money between

@@ -234,6 +234,11 @@ actor Api {
     /// Whether the phone has the books, so the pages worked out from them need no saved copy.
     func hasBooks() async -> Bool { await books.revision != nil }
 
+    /// Clears away saved answers a month old, once the phone has the books and has just read the rest again.
+    func forgetOldCopies() async {
+        if await hasBooks() { cache.forget(before: Date(timeIntervalSinceNow: -30 * 86_400)) }
+    }
+
     /// A page worked out from the books on the phone, up to date when the server can be reached; nil while the phone has
     /// no books yet (the server's page is read then). Straight from the phone under `SavedFirst`, and for the next part
     /// of a list (`more`), which must come from the same books as the part before it, or what must not wait at all.
@@ -314,7 +319,7 @@ actor Api {
         await books.forget()
         cache.clear()
         UserDefaults.standard.removeObject(forKey: "homeGreeting") // kept by Home before it was put off (2026-12-23)
-        Task { @MainActor in WidgetFeed.clear(); Prefetch.shared.forget() }
+        Task { @MainActor in WidgetFeed.clear() }
         let outbox = outbox
         Task { @MainActor in outbox.clear() }
         signedOut()
