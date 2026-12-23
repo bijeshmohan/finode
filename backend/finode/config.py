@@ -15,6 +15,11 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./finode.db"
     database_echo: bool = True
+    # Most database connections the whole server may hold, all its processes together. Supabase's session pooler hands
+    # out 15 and refuses the next one; three are left for migrations and the nightly backup.
+    database_connections: int = Field(default=12, ge=1)
+    # The server's processes: what uvicorn itself reads from WEB_CONCURRENCY (no FINODE_ prefix).
+    web_concurrency: int = Field(default=1, ge=1, validation_alias="WEB_CONCURRENCY")
     supabase_url: str | None = None
     supabase_audience: str = "authenticated"
     supabase_anon_key: str | None = None
@@ -75,6 +80,11 @@ class Settings(BaseSettings):
         except ZoneInfoNotFoundError, ValueError:
             raise ValueError(f"FINODE_TIMEZONE must be a time zone name such as Asia/Kolkata, not {v!r}") from None
         return v
+
+    @property
+    def connections_per_process(self) -> int:
+        """This process's share of `database_connections` (never none, however many processes there are)."""
+        return max(1, self.database_connections // self.web_concurrency)
 
     @property
     def can_delete_logins(self) -> bool:

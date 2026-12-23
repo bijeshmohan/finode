@@ -219,6 +219,8 @@ Environment variables (or a `.env` file at the repository root, the one compose 
 
 - `FINODE_DATABASE_URL` — default `sqlite:///./finode.db`
 - `FINODE_DATABASE_ECHO` — default `true`
+- `FINODE_DATABASE_CONNECTIONS` — most database connections all server processes may hold together, default `12`
+  (Supabase's session pooler allows 15 by default; `WEB_CONCURRENCY` processes share them equally)
 - `FINODE_TIMEZONE` — the time zone "today" is read in, e.g. `Asia/Kolkata`; the server's own clock when empty
 - `FINODE_SUPABASE_URL` — Supabase project URL, used to fetch JWKS for protected API routes
 - `FINODE_SUPABASE_AUDIENCE` — expected JWT audience, default `authenticated`

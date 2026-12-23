@@ -3,7 +3,9 @@ handing it out. Production's Postgres is across the network: when it drops conne
 stale one fails the next query. On 2026-12-10 07:02 UTC that failed a background job twice."""
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.pool import QueuePool
 
+from finode.config import Settings, settings
 from finode.dependencies import engine
 
 
@@ -23,3 +25,18 @@ def test_a_dropped_connection_is_replaced_instead_of_failing_the_next_query(tmp_
     with probe.connect() as conn:
         assert conn.execute(text("select 1")).scalar() == 1
     probe.dispose()
+
+
+def test_all_the_processes_together_stay_under_the_databases_limit():
+    # Supabase's session pooler hands out 15 connections and refuses the next one. SQLAlchemy's own defaults let each
+    # of the two processes open 15, so a busy phone app got errors (2026-12-23).
+    for processes in (1, 2, 3, 4, 12, 20):
+        server = Settings(_env_file=None, WEB_CONCURRENCY=processes, FINODE_DATABASE_CONNECTIONS=12)
+        assert server.connections_per_process >= 1
+        assert processes > 12 or server.connections_per_process * processes <= 12
+
+
+def test_the_pool_never_grows_past_its_share():
+    assert isinstance(engine.pool, QueuePool)
+    assert engine.pool.size() == settings.connections_per_process
+    assert engine.pool._max_overflow == 0  # SQLAlchemy keeps the setting only here

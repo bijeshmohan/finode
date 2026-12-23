@@ -44,8 +44,15 @@ from .services.todo import TodoService
 from .services.transfer import TransferService
 
 # pool_pre_ping: a pooled connection is checked before use and replaced if the database dropped it (a restart or
-# maintenance on the far side), instead of failing the next query.
-engine = create_engine(settings.database_url, echo=settings.database_echo, pool_pre_ping=True)
+# maintenance on the far side), instead of failing the next query. The pool never grows past this process's share of the
+# connections the database allows: a request that finds none free waits for one, and is not refused by the database.
+engine = create_engine(
+    settings.database_url,
+    echo=settings.database_echo,
+    pool_pre_ping=True,
+    pool_size=settings.connections_per_process,
+    max_overflow=0,
+)
 
 
 def get_db_session():
