@@ -55,13 +55,14 @@ def legs_of(session, transaction_id: str | None) -> dict[str, str]:
     return {name: str(amount) for name, amount in found.items()}
 
 
-def test_every_book_has_finodes_three_envelopes_and_only_unallocated_is_ever_seen(client, session, books):
+def test_every_book_has_finodes_own_envelopes_and_nobody_changes_them(client, session, books):
     book = session.exec(select(Book)).one()
     own = session.exec(select(Envelope).where(Envelope.system_key != None)).all()  # noqa: E711 (SQL's IS NOT NULL)
     assert {(e.name, e.system_key, e.book_id) for e in own} == {
         ("Inflow", "inflow", book.id),
         ("Unallocated", "unallocated", book.id),
         ("Outflow", "outflow", book.id),
+        ("Credit Dues", "credit", book.id),
     }
     assert {e["name"] for e in envelopes(client)["envelopes"]} == {"Food", "Home"}
     assert client.get("/api/backup").json()["envelopes"] and len(client.get("/api/backup").json()["envelopes"]) == 2
@@ -72,8 +73,13 @@ def test_every_book_has_finodes_three_envelopes_and_only_unallocated_is_ever_see
         assert client.delete(f"/api/envelopes/{e.id}").status_code == 404
         move = {"to_envelope_id": str(e.id), "amount": "1"}
         assert client.post("/api/envelopes/moves", json=move).status_code == 404
-    taken = client.post("/api/envelopes/", json={"name": "unallocated"})
-    assert taken.status_code == 400 and "finode's own" in taken.text
+        assert client.post("/api/envelopes/fill", json={"fills": {str(e.id): "1"}}).status_code == 404
+        assert client.post(f"/api/envelopes/{books['food']['id']}/merge", json={"into": str(e.id)}).status_code == 404
+        seen = client.get(f"/api/views/envelope/{e.id}")
+        assert seen.status_code == (200 if e.system_key == "credit" else 404), "only Credit Dues has a page"
+    for name in ("unallocated", "credit dues"):
+        taken = client.post("/api/envelopes/", json={"name": name})
+        assert taken.status_code == 400 and "finode's own" in taken.text
 
 
 def test_what_each_kind_of_entry_writes(client, session, books):
@@ -87,16 +93,75 @@ def test_what_each_kind_of_entry_writes(client, session, books):
         "Food": "-70.00",
         "Home": "-30.00",
         "Unallocated": "-20.00",
-        "Outflow": "120.00",
-    }
+        "Credit Dues": "120.00",
+    }, "the money is still in the bank, kept for the bill"
     sip = record(client, b["fund"], b["bank"], "200", (b["home"], "200"))
     assert legs_of(session, sip["id"]) == {"Home": "-200.00", "Outflow": "200.00"}
     refund = record(client, b["bank"], b["expenses"], "20", (b["food"], "15"))
     assert legs_of(session, refund["id"]) == {"Inflow": "-20.00", "Food": "15.00", "Unallocated": "5.00"}
-    assert legs_of(session, record(client, b["card"], b["bank"], "120")["id"]) == {}, "paying the card stays inside"
+    bill = record(client, b["card"], b["bank"], "120")
+    assert legs_of(session, bill["id"]) == {"Credit Dues": "-120.00", "Outflow": "120.00"}, "no other envelope moves"
     assert legs_of(session, record(client, b["fund"], b["income"], "5")["id"]) == {}, "a fund's interest is outside"
     view = envelopes(client)
     assert (view["unallocated"], view["in_envelopes"], view["cash"]) == ("585.00", "115.00", "700.00")
+
+
+def credit(client) -> dict:
+    """Credit Dues as the Envelopes page shows it."""
+    return client.get("/api/views/envelopes").json()["credit"]
+
+
+def in_cash(client) -> Decimal:
+    """What the envelopes a person sees hold together: Unallocated, their own and Credit Dues."""
+    view = client.get("/api/views/envelopes").json()
+    return sum((Decimal(view[k]) for k in ("unallocated", "in_envelopes")), Decimal(view["credit"]["balance"]))
+
+
+def test_credit_dues_holds_what_is_owed_and_the_envelopes_add_up_to_the_cash_accounts(client, books):
+    b = books
+    record(client, b["bank"], b["income"], "1000")
+    client.post("/api/envelopes/fill", json={"fills": {b["food"]["id"]: "300"}})
+    assert credit(client)["balance"] == "0.00" and in_cash(client) == 1000
+    record(client, b["expenses"], b["card"], "200", (b["food"], "200"), payee="Market")
+    assert credit(client)["balance"] == "200.00", "nobody had to put it there"
+    assert envelopes(client)["unallocated"] == "700.00"
+    assert in_cash(client) == 1000, "nothing has left the bank yet"
+    record(client, b["expenses"], b["card"], "50")
+    assert (credit(client)["balance"], envelopes(client)["unallocated"]) == ("250.00", "650.00"), "in no envelope yet"
+    assert envelopes(client)["to_file_total"] == "50.00", "and it still waits to be filed"
+    record(client, b["card"], b["expenses"], "30", (b["food"], "30"))
+    assert credit(client)["balance"] == "220.00", "a refund on the card is less to pay"
+    before = envelopes(client)
+    record(client, b["card"], b["bank"], "220", payee="Card bill")
+    after = envelopes(client)
+    assert credit(client)["balance"] == "0.00" and in_cash(client) == 780
+    assert (after["unallocated"], after["in_envelopes"]) == (before["unallocated"], before["in_envelopes"])
+    assert after["to_file"] == before["to_file"], "a bill has nothing to file"
+    record(client, b["card"], b["bank"], "10")
+    assert (credit(client)["balance"], credit(client)["short"]) == ("-10.00", False), "paid more than was owed"
+
+
+def test_credit_dues_has_a_page_to_look_at(client, books):
+    b = books
+    record(client, b["expenses"], b["card"], "200", (b["food"], "200"), payee="Market")
+    record(client, b["card"], b["bank"], "150", comment="November bill")
+    page = client.get(f"/api/views/envelope/{credit(client)['envelope_id']}").json()
+    assert page["system"] and page["others"] == [] and page["envelope"]["name"] == "Credit Dues"
+    assert (page["filled_this_month"], page["spent_this_month"]) == ("200.00", "150.00")
+    assert sorted((ln["kind"], ln["amount"], ln["payee"], ln["note"]) for ln in page["lines"]) == [
+        ("repaid", "-150.00", None, "November bill"),
+        ("reserved", "200.00", "Market", None),
+    ]
+    assert page["lines"][0]["balance"] == "50.00"
+    assert not client.get(f"/api/views/envelope/{b['food']['id']}").json()["system"]
+
+
+def test_what_a_card_owed_when_it_was_added_is_kept_too(client):
+    client.post("/api/accounts/", json={"name": "HDFC", "type": "assets.cash", "balance": "1000"})
+    assert credit(client) is None, "nothing to show without a Credit account"
+    made = client.post("/api/accounts/", json={"name": "Amex", "type": "liabilities.cards", "balance": "400"})
+    assert made.status_code == 201, made.text
+    assert credit(client)["balance"] == "400.00" and envelopes(client)["unallocated"] == "600.00"
 
 
 def test_a_move_follows_its_entry(client, session, books):
@@ -116,7 +181,11 @@ def test_a_move_follows_its_entry(client, session, books):
     assert session.exec(select(Leg.id)).all() == before, "a new payee is nothing to the budget"
     inside = {"postings": [leg(b["card"], "debit", "150"), leg(b["bank"], "credit", "150")]}
     assert client.patch(url, json=inside).status_code == 200
-    assert not session.exec(select(Move)).all()
+    assert legs_of(session, made["id"]) == {"Credit Dues": "-150.00", "Outflow": "150.00"}, "now it pays the card"
+    cash = client.post("/api/accounts/", json={"name": "Purse", "type": "assets.cash"}).json()
+    inside = {"postings": [leg(cash, "debit", "150"), leg(b["bank"], "credit", "150")]}
+    assert client.patch(url, json=inside).status_code == 200
+    assert not session.exec(select(Move)).all(), "from one Cash account to another"
     assert client.patch(url, json=more).status_code == 200
     assert client.delete(url).status_code in (200, 204)
     assert not session.exec(select(Move)).all() and not session.exec(select(Leg)).all()
@@ -169,4 +238,9 @@ def test_erasing_the_books_takes_the_budget_and_the_next_book_starts_with_its_ow
     EraseService(session, TEST_USER_ID).erase_books()
     assert not session.exec(select(Envelope)).all() and not session.exec(select(Leg)).all()
     client.get("/api/accounts/")
-    assert {e.name for e in session.exec(select(Envelope)).all()} == {"Inflow", "Unallocated", "Outflow"}
+    assert {e.name for e in session.exec(select(Envelope)).all()} == {
+        "Inflow",
+        "Unallocated",
+        "Outflow",
+        "Credit Dues",
+    }

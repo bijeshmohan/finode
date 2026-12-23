@@ -3861,7 +3861,9 @@
               "move_in",
               "move_out",
               "spend",
-              "refund"
+              "refund",
+              "reserved",
+              "repaid"
             ],
             "title": "Kind",
             "type": "string"
@@ -4376,7 +4378,7 @@
         "type": "object"
       },
       "EnvelopeView": {
-        "description": "One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first).",
+        "description": "One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For\nCredit Dues (`system`), filled is what was kept for new debts and spent what was repaid.",
         "properties": {
           "closed": {
             "title": "Closed",
@@ -4413,6 +4415,11 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Spent This Month",
             "type": "string"
+          },
+          "system": {
+            "default": false,
+            "title": "System",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4434,6 +4441,16 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cash",
             "type": "string"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvelopeRowRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "has_budget_accounts": {
             "title": "Has Budget Accounts",

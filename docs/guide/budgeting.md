@@ -13,6 +13,7 @@ finode uses **classic envelope budgeting**: you put the money in your budget acc
 | **Fill** | Putting money into an envelope from Unallocated. |
 | **Move** | Moving money from one envelope to another. |
 | **Unallocated** | Money in your budget accounts that is in no envelope yet. |
+| **Credit Dues** | Money kept for what you owe on credit cards (and to people). finode fills and empties it for you. |
 | **Short** | An envelope you spent more from than it held. It stays short until you move money in. |
 
 The page opens with **Unallocated** and a **Fill envelopes** button. Your aim is to bring Unallocated to zero: every ₹ in an envelope.
@@ -41,6 +42,7 @@ You have ₹50,000 in your bank account, and no envelopes filled yet.
 ### Credit cards, loans and investments
 
 - Purchases on a **credit card** come out of their envelope the day you swipe. Paying the card is a transfer and is not spending again.
+- The money you spent on the card is still in your bank until you pay the bill, so finode keeps it in **Credit Dues**. Spend ₹1,000 on the card from Groceries: Groceries goes down by ₹1,000 and Credit Dues goes up by ₹1,000. Pay the bill and it goes back down. Unallocated, your envelopes and Credit Dues always add up to what is in your Cash accounts.
 - An **EMI** or a **SIP** is money leaving the budget for a Loan or Reserve account: it comes out of an envelope such as *EMI* or *Investing*. Money coming back from one (a loan paid into your bank, a fund redeemed) lands in Unallocated under an income category such as *Borrowed* or *Redeemed*.
 - Money that moves only between Reserve and Loan accounts (interest added to a loan) is not the budget's business.
 

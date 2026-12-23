@@ -800,6 +800,8 @@ class EnvelopesView(BaseModel):
     has_budget_accounts: bool
     short: list[EnvelopeRowRead]
     rows: list[EnvelopeRowRead]
+    # finode's own Credit Dues: what is owed on Credit accounts. None without a Credit account.
+    credit: EnvelopeRowRead | None = None
     to_categorise: WaitingSummaryRead
     # Entries whose money left the budget and is not all in envelopes yet, and how much waits (services/envelope.py).
     to_file: int = 0
@@ -845,13 +847,16 @@ class ToFileView(BaseModel):
 
 
 class EnvelopeView(BaseModel):
-    """One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first)."""
+    """One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For
+    Credit Dues (`system`), filled is what was kept for new debts and spent what was repaid."""
 
     envelope: EnvelopeRowRead
     filled_this_month: Decimal
     spent_this_month: Decimal
     moved_out_this_month: Decimal
     closed: bool
+    # finode's own: only looked at, never filled, moved from, renamed, merged or deleted.
+    system: bool = False
     lines: list[EnvelopeLine]
     # Every other open envelope, for the Move sheet (with what is in each).
     others: list[EnvelopeRowRead]

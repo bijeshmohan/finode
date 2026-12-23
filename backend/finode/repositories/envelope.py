@@ -17,8 +17,8 @@ from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, select
 
 from ..clock import LAST_DAY
-from ..models.account import BUDGET_KEYS
-from ..models.envelope import INFLOW, OUTFLOW, UNALLOCATED, Envelope, Leg, Move
+from ..models.account import BUDGET_KEYS, CREDIT_KEY
+from ..models.envelope import CREDIT, INFLOW, OUTFLOW, UNALLOCATED, Envelope, Leg, Move
 from .account import AccountRepository
 from .book import BookRepository
 from .cache import remembered
@@ -62,17 +62,18 @@ class NewFill:
 
 class EntryMove(NamedTuple):
     """What the budget ledger needs to know of an entry: its day, what it moved across the budget's edge (below zero:
-    out) and its envelope split."""
+    out), how much more is owed on Credit accounts after it (below zero: less, a repayment) and its envelope split."""
 
     transaction_id: UUID
     date: date
     flow: Decimal
+    owed: Decimal
     parts: Parts
 
 
 class Ledger(NamedTuple):
     book_id: UUID
-    # Inflow, Unallocated and Outflow, by key.
+    # finode's own envelopes, by key.
     system: dict[str, UUID]
 
 
@@ -84,19 +85,19 @@ class EnvelopeRepository:
     # ---- envelopes -------------------------------------------------------------------------------
 
     def _every(self) -> builtins.list[Envelope]:
-        """Every envelope, finode's own three too, A to Z. One query, remembered for the request."""
+        """Every envelope, finode's own too, A to Z. One query, remembered for the request."""
         statement = select(Envelope).where(Envelope.user_id == self.uid).order_by(Envelope.name)
         return remembered(self.db, ("envelopes", self.uid), lambda: self.db.exec(statement).all())
 
     def envelopes(self) -> builtins.list[Envelope]:
-        """The person's envelopes, closed ones too, A to Z (finode's own three are left out)."""
+        """The person's envelopes, closed ones too, A to Z (finode's own are left out)."""
         return [e for e in self._every() if e.system_key is None]
 
     def envelope(self, envelope_id: UUID) -> Envelope | None:
         return next((e for e in self.envelopes() if e.id == envelope_id), None)
 
     def system(self) -> dict[str, UUID]:
-        """The ids of Inflow, Unallocated and Outflow by their key. They are made with the book."""
+        """The ids of finode's own envelopes by their key. They are made with the book."""
         return {e.system_key: e.id for e in self._every() if e.system_key is not None}
 
     def ledger(self) -> Ledger:
@@ -199,23 +200,30 @@ class EnvelopeRepository:
             if leg.transaction_id is not None and leg.envelope_id not in system
         ]
 
+    def credit_rows(self, date_to: date = LAST_DAY) -> builtins.list[LegRow]:
+        """What entries dated up to a day did to Credit Dues, oldest first: above zero was kept for a new debt,
+        below zero went to pay one."""
+        credit = self.system().get(CREDIT)
+        return [leg for leg in self.legs(date_to) if leg.envelope_id == credit]
+
     def unfiled(self, date_to: date = LAST_DAY) -> dict[UUID, tuple[Decimal, date]]:
         """The entries whose money left the budget and is not all in envelopes: what came out of Unallocated for each,
         and its day."""
         system = self.system()
-        left_budget: set[UUID] = set()
+        edge = {system.get(key) for key in (INFLOW, OUTFLOW, CREDIT)}  # together, what crossed the budget's edge
+        left_budget: dict[UUID, Decimal] = {}
         taken: dict[UUID, tuple[Decimal, date]] = {}
         for leg in self.legs(date_to):
             if leg.transaction_id is None:
                 continue
-            if leg.envelope_id == system.get(OUTFLOW):
-                left_budget.add(leg.transaction_id)
+            if leg.envelope_id in edge:
+                left_budget[leg.transaction_id] = left_budget.get(leg.transaction_id, ZERO) + leg.amount
             elif leg.envelope_id == system.get(UNALLOCATED) and leg.amount < 0:
                 taken[leg.transaction_id] = (-leg.amount, leg.date)
-        return {transaction_id: found for transaction_id, found in taken.items() if transaction_id in left_budget}
+        return {t: found for t, found in taken.items() if left_budget.get(t, ZERO) > 0}
 
     def balances(self, date_to: date = LAST_DAY) -> dict[UUID, Decimal]:
-        """What is in every envelope on a day, finode's own three too (Inflow is below zero: all that ever came in)."""
+        """What is in every envelope on a day, finode's own too (Inflow is below zero: all that ever came in)."""
         held = {e.id: Decimal("0.00") for e in self._every()}
         for leg in self.legs(date_to):
             held[leg.envelope_id] += leg.amount
@@ -272,27 +280,33 @@ class EnvelopeRepository:
         """The accounts whose money is budgeted."""
         return {a.id for a in AccountRepository(self.db, self.uid).list() if a.type in BUDGET_KEYS}
 
+    def credit_accounts(self) -> set[UUID]:
+        """Of those, the ones that hold what is owed (Credit, a person's included)."""
+        return {a.id for a in AccountRepository(self.db, self.uid).list() if a.type == CREDIT_KEY}
+
     @staticmethod
-    def _entry_legs(system: dict[str, UUID], flow: Decimal, parts: Parts) -> dict[UUID, Decimal]:
-        """The legs of an entry that moved `flow` across the budget's edge: money out goes to Outflow and money in
-        comes from Inflow; the split says which envelopes it came from or went back to, and the rest is
-        Unallocated's."""
+    def _entry_legs(system: dict[str, UUID], entry: EntryMove) -> dict[UUID, Decimal]:
+        """The legs of an entry. What it added to what is owed on Credit accounts goes to Credit Dues, and a
+        repayment comes out of it; what left the Cash accounts goes to Outflow and what reached them comes from Inflow.
+        The split says which envelopes paid or got money back, and the rest is Unallocated's."""
         legs: dict[UUID, Decimal] = {}
-        if flow != 0:
-            legs[system[OUTFLOW] if flow < 0 else system[INFLOW]] = -flow
-        for envelope_id, amount in parts:
+        cash = entry.flow + entry.owed  # the budget's money is what is in Cash less what is owed on Credit
+        if cash != 0:
+            legs[system[OUTFLOW] if cash < 0 else system[INFLOW]] = -cash
+        legs[system[CREDIT]] = entry.owed
+        for envelope_id, amount in entry.parts:
             legs[envelope_id] = legs.get(envelope_id, ZERO) - amount
         legs[system[UNALLOCATED]] = -sum(legs.values(), ZERO)
         return {envelope_id: amount for envelope_id, amount in legs.items() if amount != 0}
 
     def post_entries(self, entries: Iterable[EntryMove], ledger: Ledger | None = None) -> None:
-        """Write the moves of new entries, together. One that moves nothing in the budget has none. A caller that has
+        """Write the moves of new entries, together. One that moves nothing in the budget and changes nothing owed on Credit has none. A caller that has
         just written the entries hands over the `ledger` it read before that."""
-        entries = [e for e in entries if e.flow != 0 or e.parts]
+        entries = [e for e in entries if e.flow != 0 or e.owed != 0 or e.parts]
         if not entries:
             return
         book_id, system = ledger or self.ledger()
-        wanted = [(e, legs) for e in entries if (legs := self._entry_legs(system, e.flow, e.parts))]
+        wanted = [(e, legs) for e in entries if (legs := self._entry_legs(system, e))]
         if not wanted:
             return
         made = [
@@ -336,7 +350,7 @@ class EnvelopeRepository:
         wrong = []
         system = self.system()
         for e in entries:
-            legs = self._entry_legs(system, e.flow, e.parts)
+            legs = self._entry_legs(system, e)
             if stored.get(e.transaction_id) != ((e.date, legs) if legs else None):
                 wrong.append(e)
         return wrong

@@ -12,6 +12,7 @@ from finode.auth.identity import CookieSession, CurrentUser, require_authenticat
 from finode.dependencies import get_db_session
 from finode.main import app
 from finode.models import Book
+from finode.models.transaction import PostingSide
 from finode.repositories import TransactionRepository
 
 from .books import category, post_account
@@ -100,6 +101,13 @@ def budget_follows_the_books(engine: Engine) -> None:
                 totals[leg.move_id] = totals.get(leg.move_id, Decimal(0)) + leg.amount
                 assert leg.transaction_id is None or leg.transaction_id in entries, "a move outlived its entry"
             assert not any(totals.values()), "a move's legs do not add up to zero"
+            owed = -sum(
+                (p.amount if p.side == PostingSide.DEBIT else -p.amount)
+                for p in tr.all_postings()
+                if p.account_id in tr.er.credit_accounts()
+            )
+            kept = sum(leg.amount for leg in tr.er.credit_rows())
+            assert kept == owed, "Credit Dues does not hold what is owed on Credit accounts"
 
 
 @pytest.fixture

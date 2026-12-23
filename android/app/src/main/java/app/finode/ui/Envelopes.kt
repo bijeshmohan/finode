@@ -72,6 +72,13 @@ fun lastLine(row: EnvelopeRowRead, books: Books): String {
     return "$what ${withCurrency(formatMoney(amount, books.grouping), books.currency)} · $whenText"
 }
 
+/** What Credit Dues (finode's own envelope) says under its name: the money in it is what is owed on credit. */
+fun creditLine(balance: String): String = when (signOf(balance)) {
+    Sign.OUT -> "You have paid more than you owe"
+    Sign.NONE -> "Nothing owed on credit"
+    else -> "Kept for what you owe on credit"
+}
+
 /** A balance with its sign before the currency; no + for money in an envelope (as on the web). */
 private fun balanceText(value: String, books: Books): String =
     signedMoney(value, books.grouping, books.currency, if (signOf(value) == Sign.OUT) Sign.OUT else Sign.NONE)
@@ -107,9 +114,16 @@ private fun EnvelopeHeading(text: String) {
 }
 
 /** An envelope's row: its name, last fill or spend and the bar of what is left of the last fill; what is in it at the
- * right, red only when short. No icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one. */
+ * right, red only when short. No icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one;
+ * [says] the second line when it is not the last fill or spend (Credit Dues). */
 @Composable
-fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+fun EnvelopeRowView(
+    row: EnvelopeRowRead,
+    books: Books,
+    onClick: () -> Unit,
+    says: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val t = LocalTokens.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -118,7 +132,7 @@ fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, tra
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (row.short) "Overspent" else lastLine(row, books), color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(says ?: if (row.short) "Overspent" else lastLine(row, books), color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val percent = row.percent
             if (!row.short && percent != null) {
                 Box(Modifier.padding(top = 4.dp)) { BudgetBar(maxOf(percent, 2)) }
@@ -183,6 +197,14 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                         } else {
                             Text("No Cash or Credit account yet: envelopes hold the money in them.", color = t.muted, fontSize = 13.sp)
                         }
+                    }
+                }
+            }
+            // finode's own: it follows the Credit accounts by itself, so it only opens its page.
+            v.credit?.let { credit ->
+                item {
+                    Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
+                        EnvelopeRowView(credit, books, onClick = { open("envelope/${credit.envelopeId}") }, says = creditLine(credit.balance))
                     }
                 }
             }
@@ -287,7 +309,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         PageList(modifier) {
             item {
                 PageTitle(me.name, sub = if (v.closed) "Closed" else null, onBack = onBack, actions = {
-                    Box {
+                    if (!v.system) Box {
                         ActionButton("more", "More") { menu = true }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Edit envelope") }, onClick = { menu = false; editing = true })
@@ -303,10 +325,10 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text("In this envelope", color = t.muted, fontSize = 15.sp)
+                        Text(if (v.system) creditLine(me.balance) else "In this envelope", color = t.muted, fontSize = 15.sp)
                         HeroFigure(balanceText(me.balance, books), if (me.short) t.negative else t.text)
                         Text(facts(v, books), color = t.muted, fontSize = 13.sp)
-                        if (!v.closed) {
+                        if (!v.closed && !v.system) {
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = { moving = Moving("Fill ${me.name}", UNALLOCATED, me.envelopeId) },
@@ -343,6 +365,9 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
 }
 
 private fun facts(v: EnvelopeView, books: Books): String {
+    if (v.system) {
+        return "Kept ${plainMoney(v.filledThisMonth, books)} this month · repaid ${plainMoney(v.spentThisMonth, books)}"
+    }
     val parts = mutableListOf(
         "Filled ${plainMoney(v.filledThisMonth, books)} this month",
         "spent ${plainMoney(v.spentThisMonth, books)}",

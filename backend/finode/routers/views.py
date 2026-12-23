@@ -1049,6 +1049,7 @@ def envelopes_view(envelopes: Envelopes, categorise: Categorise):
         has_budget_accounts=envelopes.has_budget_accounts(),
         short=[r for r in rows if r.short],
         rows=[r for r in rows if not r.short],
+        credit=_envelope_row(data.credit) if data.credit else None,
         to_categorise=_waiting_summary(categorise.summary_of(uncategorised)),
         to_file=data.to_file,
         to_file_total=data.to_file_total,
@@ -1115,13 +1116,15 @@ def envelope_view(envelope_id: UUID, envelopes: Envelopes):
         raise HTTPException(status_code=404 if "not found" in str(e) else 400, detail=str(e)) from None
     month = local_today().replace(day=1)
     this_month = [line for line in detail.lines if line.date >= month]
-    others = [_envelope_row(e) for e in envelopes.view().envelopes if e.envelope_id != envelope_id and not e.closed]
+    every = [] if detail.system else envelopes.view().envelopes
+    others = [_envelope_row(e) for e in every if e.envelope_id != envelope_id and not e.closed]
     return EnvelopeView(
         envelope=_envelope_row(detail.envelope),
-        filled_this_month=sum((ln.amount for ln in this_month if ln.kind in ("fill", "move_in")), ZERO),
-        spent_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("spend", "refund")), ZERO),
+        filled_this_month=sum((ln.amount for ln in this_month if ln.kind in ("fill", "move_in", "reserved")), ZERO),
+        spent_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("spend", "refund", "repaid")), ZERO),
         moved_out_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("move_out", "take_back")), ZERO),
         closed=detail.envelope.closed,
+        system=detail.system,
         lines=detail.lines,
         others=others,
     )

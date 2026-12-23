@@ -3,6 +3,8 @@
 > **Since 2026-12-19 (migration `b9d1f3a5c7e0`):** envelopes are their own table, apart from categories, and each entry that leaves the budget is split across envelopes by amount (categories become accounts next). See [categories-and-envelopes.md](categories-and-envelopes.md). Below, read "spending category" as "envelope" and `category_id` on moves as `envelope_id`; the rest holds.
 >
 > **Since 2026-12-22 (migration `f3b5d7c9e1a4`):** the budget is a ledger of its own in the person's book: `envelopes`, `moves` and `legs` replace `envelope_moves` and `envelope_spends`, and Unallocated is an envelope finode keeps instead of a figure worked out from the accounts. See [reference/budget.md](reference/budget.md). How envelopes behave is unchanged; the books are still never posted to.
+>
+> **Since 2026-12-23 (migration `d8f2a6c4e1b3`):** finode's own **Credit Dues** envelope holds what is owed on Credit accounts, by itself. See [reference/budget.md](reference/budget.md).
 
 The owner anchored the budget on classic envelope budgeting (2026-12-16) and approved the look on 2026-12-17
 (mock-ups: project files `envelopes/`). This page is the model the build follows; [reference/budget.md](reference/budget.md)

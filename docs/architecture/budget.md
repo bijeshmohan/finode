@@ -8,7 +8,7 @@ The budget is a small ledger in the same book as the accounts (since 2026-12-22)
 
 | Stored | Where |
 |---|---|
-| The envelopes, with finode's own three in every book: Unallocated (shown), Inflow and Outflow (never shown) | `envelopes` |
+| The envelopes, with finode's own in every book: Unallocated and Credit Dues (shown), Inflow and Outflow (never shown) | `envelopes` |
 | Every movement of money between envelopes on a day: a fill, a move, a take-back, or what an entry took out of or brought into the budget (then it names the entry) | `moves` |
 | What a movement did to each envelope, adding up to zero | `legs` |
 | Which accounts are part of the budget | nothing: the type decides, Cash and Credit in, Reserve and Loan out (`account_types.in_budget`) |
@@ -22,7 +22,8 @@ Balances are **derived on demand** from the legs, never stored. An entry's move 
 - **Cash**: money in the budget's accounts (Cash less what is owed on Credit, people's accounts under them included).
 - **An envelope's balance**: every fill and move into it, less moves out and take-backs, less what was spent from it, since budgeting started. Below zero it is **short**, and it stays short until money is moved in: there is no monthly reset.
 - **In envelopes**: all the balances together, short ones counting below zero.
-- **Unallocated**: its own envelope's balance, always equal to cash − in envelopes.
+- **Unallocated**: its own envelope's balance, always equal to cash − in envelopes, cash being Cash accounts less what is owed on Credit.
+- **Credit Dues**: what is owed on Credit accounts. Unallocated + in envelopes + Credit Dues = the Cash accounts.
 
 ```mermaid
 flowchart LR
@@ -42,7 +43,7 @@ flowchart LR
 | Kind of account | Effect |
 |---|---|
 | Cash (bank accounts, cash, wallets) | Its balance is money for the envelopes. |
-| Credit | Purchases are spending from an envelope the day they are made; the debt is taken off cash. Card overspending works as cash does. |
+| Credit | Purchases are spending from an envelope the day they are made; the money goes to Credit Dues until the bill is paid. Card overspending works as cash does. |
 | Reserve, Loan | Outside the budget. Money into one from Cash or Credit is spending under the category on its line (SIP, EMI); money out of one into Cash or Credit is income under its earning category (Redeemed, Borrowed). Moves between them are not counted. |
 
 Every entry that crosses between the budget and Reserve or Loan carries a category on the outside line, or waits as Uncategorised to be filed. An entry with Expenses/Income lines and Reserve or Loan lines too counts only the share that entered or left Cash and Credit.

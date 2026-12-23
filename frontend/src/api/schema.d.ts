@@ -3640,7 +3640,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "fill" | "take_back" | "move_in" | "move_out" | "spend" | "refund";
+            kind: "fill" | "take_back" | "move_in" | "move_out" | "spend" | "refund" | "reserved" | "repaid";
             /** Move Id */
             move_id?: string | null;
             /** Note */
@@ -3814,7 +3814,8 @@ export interface components {
         };
         /**
          * EnvelopeView
-         * @description One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first).
+         * @description One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For
+         *     Credit Dues (`system`), filled is what was kept for new debts and spent what was repaid.
          */
         EnvelopeView: {
             /** Closed */
@@ -3830,6 +3831,11 @@ export interface components {
             others: components["schemas"]["EnvelopeRowRead"][];
             /** Spent This Month */
             spent_this_month: string;
+            /**
+             * System
+             * @default false
+             */
+            system: boolean;
         };
         /**
          * EnvelopesView
@@ -3838,6 +3844,7 @@ export interface components {
         EnvelopesView: {
             /** Cash */
             cash: string;
+            credit?: components["schemas"]["EnvelopeRowRead"] | null;
             /** Has Budget Accounts */
             has_budget_accounts: boolean;
             /** In Envelopes */

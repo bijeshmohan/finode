@@ -16,6 +16,15 @@ func lastLine(_ row: EnvelopeRowRead, _ books: Books) -> String {
     return "\(what) \(withCurrency(formatMoney(amount, books.grouping), books.currency)) · \(when)"
 }
 
+/// What Credit Dues (finode's own envelope) says under its name: the money in it is what is owed on credit.
+func creditLine(_ balance: String) -> String {
+    switch sign(of: balance) {
+    case .outgoing: return "You have paid more than you owe"
+    case .none: return "Nothing owed on credit"
+    default: return "Kept for what you owe on credit"
+    }
+}
+
 /// A balance with its sign before the currency; no + for money in an envelope (as on the web).
 private func balanceText(_ value: String, _ books: Books) -> String {
     signedMoney(value, books.grouping, books.currency, sign(of: value) == .outgoing ? .outgoing : .none)
@@ -43,12 +52,14 @@ private struct EnvelopeHeading: View {
 struct EnvelopeRowView: View {
     let row: EnvelopeRowRead
     let books: Books
+    /// The second line, when it is not the last fill or spend (Credit Dues).
+    var says: String? = nil
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
-                Text(row.short ? "Overspent" : lastLine(row, books)).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1)
+                Text(says ?? (row.short ? "Overspent" : lastLine(row, books))).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1)
                 if !row.short, let percent = row.percent {
                     BudgetBar(percent: max(percent, 2))
                 }
@@ -133,6 +144,13 @@ struct EnvelopesScreen: View {
                     FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                        done: { reread += 1; changed() })
                 }
+                // finode's own: it follows the Credit accounts by itself, so it only opens its page.
+                if let credit = v.credit {
+                    NavigationLink(value: Page.envelope(credit.envelopeId)) {
+                        EnvelopeRowView(row: credit, books: books, says: creditLine(credit.balance))
+                    }
+                    .listCardRow(0, of: 1, tiled: false)
+                }
                 if let count = v.toSort, count > 0 {
                     NavigationLink(value: Page.toSort) {
                         ToSortCard(count: count, total: v.toFileTotal ?? "0", books: books)
@@ -214,18 +232,20 @@ struct EnvelopeScreen: View {
     @State private var merging = false
     @State private var merged = false
     @State private var problem: String?
+    @State private var system = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)-\(reread)", load: { try await api.envelope(id) }) { (v: EnvelopeView) in
             let me = v.envelope
+            let own = v.system ?? false
             List {
                 HeroCard {
                     Text(me.name).font(.title3.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(2)
-                    Text("In this envelope").font(.subheadline).foregroundStyle(Tokens.muted).padding(.top, 4)
+                    Text(own ? creditLine(me.balance) : "In this envelope").font(.subheadline).foregroundStyle(Tokens.muted).padding(.top, 4)
                     HeroFigure(text: balanceText(me.balance, books), color: me.short ? Tokens.negative : Tokens.text)
                     Text(facts(v)).font(.footnote).foregroundStyle(Tokens.muted)
-                    if !v.closed {
+                    if !v.closed && !own {
                         HStack(spacing: 10) {
                             Button {
                                 moving = Moving(title: "Fill \(me.name)", from: unallocated, to: me.envelopeId)
@@ -257,6 +277,7 @@ struct EnvelopeScreen: View {
                 }
             }
             .pageList()
+            .onChange(of: own, initial: true) { _, now in system = now }
             .sheet(item: $moving) { m in
                 EnvelopeMoveSheet(api: api, books: books, title: m.title,
                                   groups: pots(unallocatedBalance: nil, [me] + v.others),
@@ -276,15 +297,18 @@ struct EnvelopeScreen: View {
         .toolbar {
             // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from
             // categories (2026-12-19).
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Edit envelope", systemImage: "pencil") { editing = true }
-                    Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
-                    Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
-                } label: {
-                    Image(systemName: "ellipsis")
+            // finode's own has no menu.
+            if !system {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Edit envelope", systemImage: "pencil") { editing = true }
+                        Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
+                        Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("More")
                 }
-                .accessibilityLabel("More")
             }
         }
         .sheet(isPresented: $editing) {
@@ -314,6 +338,9 @@ struct EnvelopeScreen: View {
     }
 
     private func facts(_ v: EnvelopeView) -> String {
+        if v.system ?? false {
+            return "Kept \(plainMoney(v.filledThisMonth, books)) this month · repaid \(plainMoney(v.spentThisMonth, books))"
+        }
         var parts = ["Filled \(plainMoney(v.filledThisMonth, books)) this month", "spent \(plainMoney(v.spentThisMonth, books))"]
         if sign(of: v.movedOutThisMonth) != .none { parts.append("moved out \(plainMoney(v.movedOutThisMonth, books))") }
         return parts.joined(separator: " · ")

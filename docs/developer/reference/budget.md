@@ -19,9 +19,20 @@ are in different books, a second leg for an envelope in a move and a second move
 
 **finode's own envelopes** (`envelopes.system_key`, `SYSTEM_ENVELOPES`) are made with every book
 (`BookRepository._create`): **Unallocated** holds what is in no other envelope and is the one the person sees;
-**Inflow** and **Outflow** stand for everything outside the budget and are never shown. None is listed with the
-person's, and to every route and tool they do not exist (404), so nobody can rename, close, delete, fill or spend from
-them. An envelope of one's own cannot be called Unallocated.
+**Credit Dues** (below) holds what is owed on Credit; **Inflow** and **Outflow** stand for everything outside the budget
+and are never shown. None is listed with the person's, and every route and tool that changes an envelope answers as if
+they did not exist (404), so nobody can rename, close, delete, merge, fill or spend from them. An envelope of one's own
+cannot be called Unallocated or Credit Dues.
+
+**Credit Dues** (2026-12-23, the owner's rule and name; migration `d8f2a6c4e1b3`) always holds exactly what is owed on
+the `Liabilities:Credit` accounts, what one owes people there included. Nobody fills it: spending on a card moves the
+money there from the envelope that paid (or Unallocated), paying the bill takes it out, and a refund on the card lowers
+it. So **Unallocated, the envelopes and Credit Dues together are what the Cash accounts hold** (what people owe
+included); before it, they came to less than the bank by whatever was owed. No other balance changed: a debt had always
+been taken off Unallocated. A card overspent from its envelope still leaves that envelope short, as cash does. Below
+zero, more was paid than is owed. It has a page to look at (`/views/envelope/{id}` with `system`, lines `reserved` and
+`repaid`), shown to anyone with a Credit account of their own or something owed, and it is in no picker, no sheet and
+not in Home's Left in envelopes. The conftest check asks after every test that it holds what is owed.
 
 **An envelope is a name and an optional note.** It has no icon and no colour since 2026-12-23 (migration `c1e7a9d4f2b8`,
 the owner's rule): those are a category's. A backup from before still restores; its envelopes' icons are passed over.
@@ -30,17 +41,20 @@ the owner's rule): those are a category's. A backup from before still restores; 
 |---|---|
 | Salary of 88,000 | Inflow −88,000, Unallocated +88,000 |
 | Fill Groceries | Unallocated −10,000, Groceries +10,000 |
-| Spend 1,000, 700 of it from Groceries | Groceries −700, Unallocated −300, Outflow +1,000 |
+| Spend 1,000 from the bank, 700 of it from Groceries | Groceries −700, Unallocated −300, Outflow +1,000 |
+| Spend 1,000 on a card, 700 of it from Groceries | Groceries −700, Unallocated −300, Credit Dues +1,000 |
 | Refund of 200 to Groceries | Inflow −200, Groceries +200 |
 | A SIP of 5,000 from its envelope | SIP −5,000, Outflow +5,000 |
-| Pay the card from the bank | none: nothing crossed the budget's edge |
+| Pay the card 1,000 from the bank | Credit Dues −1,000, Outflow +1,000 |
+| Move money between two Cash accounts | none |
 
 **The two ledgers stay in step** because one place writes both: `TransactionRepository` writes, changes and deletes an
 entry's move with its lines (`write`, `update`, `replace_lines`, `delete`, over `EnvelopeRepository.post_entries`), so
 the apps, imports, people's bills and assistants cannot forget it. A restore that converts an older
 file changes lines and account types in bulk and then calls `repost_all`. `EnvelopeService.out_of_step` names any entry
 whose move says something else; `check_books` reports it (`budget_agrees`), and `tests/conftest.py` asks it after every
-test. While there is none, Unallocated and the envelopes together hold exactly what the budget's accounts do.
+test. While there is none, Unallocated and the envelopes together hold exactly what the budget's accounts do
+(Cash less what is owed on Credit).
 
 A backup (still version 10) carries the person's fills and moves (`envelope_moves`, an empty side for Unallocated) and
 each entry's split; the rest follows from those on restore. The API and the assistants kept their shape.

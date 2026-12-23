@@ -41,6 +41,28 @@ final class EnvelopesTests: XCTestCase {
         XCTAssertEqual(v.lines.first?.transactionId, "t1")
     }
 
+    func testCreditDuesReads() throws {
+        let row = #"{"envelope_id": "c1", "name": "Credit Dues", "balance": "1200.00", "short": false}"#
+        let page = #"""
+        {"unallocated": "0.00", "cash": "0.00", "in_envelopes": "0.00", "short_total": "0.00", "show_intro": false,
+         "has_budget_accounts": true, "short": [], "rows": [], "credit": \#(row)}
+        """#
+        let v = try Api.decoder.decode(EnvelopesView.self, from: Data(page.utf8))
+        XCTAssertEqual(v.credit?.id, "c1")
+        XCTAssertEqual(creditLine("1200.00"), "Kept for what you owe on credit")
+        XCTAssertEqual(creditLine("0.00"), "Nothing owed on credit")
+        XCTAssertEqual(creditLine("-5.00"), "You have paid more than you owe")
+        let one = #"""
+        {"envelope": \#(row), "filled_this_month": "2000.00", "spent_this_month": "800.00",
+         "moved_out_this_month": "0.00", "closed": false, "system": true, "others": [],
+         "lines": [{"date": "2026-12-17", "kind": "repaid", "amount": "-800.00", "balance": "1200.00"},
+                   {"date": "2026-12-12", "kind": "reserved", "amount": "2000.00", "balance": "2000.00"}]}
+        """#
+        let e = try Api.decoder.decode(EnvelopeView.self, from: Data(one.utf8))
+        XCTAssertEqual(e.system, true)
+        XCTAssertEqual(e.lines.map(\.title), ["Repaid", "Spent on credit"])
+    }
+
     func testAFillSendsEachEnvelopesIdAsItCame() throws {
         let id = "3f2a9c1e-0b4d-4e5f-8a7b-6c5d4e3f2a1b"
         let data = try Api.encoder.encode(EnvelopeFillBody(fills: [id: "500"]))

@@ -1,5 +1,5 @@
 // The Envelopes page (classic envelopes, docs/developer/envelopes.md): Unallocated as the hero with Fill envelopes,
-// then the short envelopes (below zero until covered, each with Cover), then every other envelope with what is in it,
+// then Credit Dues (finode's own, only looked at), the short envelopes (below zero until covered, each with Cover), then every other envelope with what is in it,
 // its last fill or spend, and a bar of what is left of the last fill. A row opens the envelope's own page.
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
@@ -19,6 +19,7 @@ import { ToSortCard } from "../sort/ToSort";
 import styles from "./Envelopes.module.css";
 import { FillSheet } from "./FillSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
+import { creditLine } from "./credit";
 import { type EnvelopeRow, type EnvelopesView, useEnvelopes } from "./queries";
 
 /** "Filled ₹5,000 · 1 Dec" / "Spent ₹412 · today": an envelope's last fill or spend. */
@@ -77,6 +78,22 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
   );
 }
 
+/** finode's own Credit Dues: what is owed on Credit accounts, kept out of the money in the bank. It follows them
+ * by itself, so it is only looked at: a row that opens its page, with nothing to fill or move. */
+function CreditRow({ row }: { row: EnvelopeRow }) {
+  return (
+    <div className={`${styles.list} ${styles.own}`} data-list-card="">
+      <Link className={styles.row} to={`/envelopes/${row.envelope_id}`}>
+        <span className={styles.main}>
+          <span className={styles.name}>{row.name}</span>
+          <span className={styles.sub}>{creditLine(row.balance)}</span>
+        </span>
+        <Money value={row.balance} plain />
+      </Link>
+    </div>
+  );
+}
+
 function potsOf(view: Pick<EnvelopesView, "unallocated" | "short" | "rows">): Pot[] {
   return [
     { id: null, name: "Unallocated", balance: view.unallocated },
@@ -117,6 +134,7 @@ function Page({ view }: { view: EnvelopesView }) {
           </button>
         )}
       </div>
+      {view.credit && <CreditRow row={view.credit} />}
       <ToSortCard count={view.to_sort} total={view.to_file_total} />
       {!view.has_budget_accounts && (
         <div className={look.empty}>

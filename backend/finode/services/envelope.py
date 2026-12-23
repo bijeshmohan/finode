@@ -2,8 +2,9 @@
 own (`envelopes`, `moves`, `legs`; repositories/envelope.py), apart from the books and from categories (the owner's
 rule, 2026-12-19). An envelope's balance is the sum of its legs and carries forward for ever. Money gets in by the
 person's dated fills and moves and leaves when an entry that takes money out of the budget is split across envelopes
-(services/envelope_split.py). Unallocated is finode's own envelope: what came in and is in no other yet. Nothing here
-posts to the books.
+(services/envelope_split.py). Unallocated is finode's own envelope: what came in and is in no other yet. So is Credit
+Dues (the owner's rule, 2026-12-23): what is spent on a Credit account goes from its envelope (or Unallocated)
+into it, and paying the bill takes it out, so it always holds what is owed. Nothing here posts to the books.
 
 Spending that is not (all) split across envelopes yet came out of Unallocated, and waits to be filed.
 """
@@ -16,7 +17,8 @@ from uuid import UUID
 from ..clock import local_today
 from ..config import settings
 from ..limits import ensure_room
-from ..models.envelope import INFLOW, OUTFLOW, UNALLOCATED, Envelope
+from ..models.account import CREDIT_KEY
+from ..models.envelope import CREDIT, SYSTEM_ENVELOPES, UNALLOCATED, Envelope
 from ..repositories import TransactionRepository
 from ..repositories.envelope import EnvelopeRepository, Fill, NewFill
 from ..schemas.envelope import (
@@ -41,6 +43,8 @@ from .envelope_split import EnvelopeError, EnvelopeSplit
 from .transaction import decimal_places
 
 ZERO = Decimal("0.00")
+# What finode's own envelopes are called, by key.
+OWN_NAMES = {key: name for key, name, _ in SYSTEM_ENVELOPES}
 
 __all__ = ["ZERO", "EnvelopeError", "EnvelopeService"]
 
@@ -62,7 +66,7 @@ class _Budget:
     spends: list[_Spend]
     started: date | None
     envelopes: dict[UUID, Envelope]
-    # What is in each envelope, finode's own three (`system`, by key) too.
+    # What is in each envelope, finode's own (`system`, by key) too.
     balances: dict[UUID, Decimal]
     system: dict[str, UUID]
     # What of each entry's money that left the budget is in no envelope yet, since budgeting started.
@@ -133,19 +137,63 @@ class EnvelopeService:
         ]
         rows.sort(key=lambda r: (not r.short, -r.balance if not r.short else r.balance, r.name.casefold()))
         in_envelopes = sum(balances.values(), ZERO)
+        unallocated = b.in_system(UNALLOCATED)
         return EnvelopesRead(
             as_of=b.as_of,
             currency=self.accounts.currency().code,
-            cash=-(b.in_system(INFLOW) + b.in_system(OUTFLOW)),  # what came in less what left
+            cash=unallocated + in_envelopes,
             in_envelopes=in_envelopes,
-            unallocated=b.in_system(UNALLOCATED),
+            unallocated=unallocated,
             short_total=-sum((v for v in balances.values() if v < 0), ZERO),
+            credit=self._credit(b),
             started=b.started,
             envelopes=rows,
             to_file=len(b.waiting),
             to_file_total=sum(b.waiting.values(), ZERO),
             to_file_ids=list(b.waiting),
         )
+
+    def _credit(self, b: _Budget) -> EnvelopeRead | None:
+        """Credit Dues, for someone who has a Credit account of their own or owes something."""
+        balance = b.in_system(CREDIT)
+        if balance == 0 and not any(a.type == CREDIT_KEY and a.contact_id is None for a in self.accounts.ar.list()):
+            return None
+        return self._credit_read(b.system[CREDIT], balance)
+
+    @staticmethod
+    def _credit_read(envelope_id: UUID, balance: Decimal) -> EnvelopeRead:
+        # Never short: below zero, more was paid than is owed.
+        return EnvelopeRead(envelope_id=envelope_id, name=OWN_NAMES[CREDIT], balance=balance, short=False)
+
+    def _credit_detail(self, envelope_id: UUID, as_of: date | None) -> EnvelopeDetailRead:
+        """Credit Dues and its register: what each entry added to what is owed, and each repayment."""
+        rows = self.er.credit_rows(as_of or local_today())
+        entries = self.tr.read_many([row.transaction_id for row in rows if row.transaction_id is not None])
+        lines: list[EnvelopeLine] = []
+        running = ZERO
+        for row in rows:
+            running += row.amount
+            entry = entries.get(row.transaction_id) if row.transaction_id else None
+            lines.append(
+                EnvelopeLine(
+                    date=row.date,
+                    kind="reserved" if row.amount > 0 else "repaid",
+                    amount=row.amount,
+                    balance=running,
+                    transaction_id=row.transaction_id,
+                    payee=entry.payee if entry else None,
+                    note=entry.comment if entry is not None and not entry.payee else None,
+                )
+            )
+        return EnvelopeDetailRead(
+            envelope=self._credit_read(envelope_id, running),
+            currency=self.accounts.currency().code,
+            system=True,
+            lines=lines[::-1],
+        )
+
+    def credit_id(self) -> UUID | None:
+        return self.er.system().get(CREDIT)
 
     def _envelope(self, envelope_id: UUID) -> Envelope:
         found = self.er.envelope(envelope_id)
@@ -154,7 +202,9 @@ class EnvelopeService:
         return found
 
     def detail(self, envelope_id: UUID, as_of: date | None = None) -> EnvelopeDetailRead:
-        """One envelope and its register, newest first, with what was in it after each line."""
+        """One envelope (Credit Dues too) and its register, newest first, with what was in it after each line."""
+        if envelope_id == self.credit_id():
+            return self._credit_detail(envelope_id, as_of)
         envelope = self._envelope(envelope_id)
         b = self._budget(as_of)
         names = {e.id: e.name for e in b.envelopes.values()}
@@ -297,8 +347,9 @@ class EnvelopeService:
 
     def _check_name_free(self, name: str, exclude: UUID | None = None) -> None:
         wanted = name.casefold()
-        if wanted == "unallocated":  # finode's own, shown to the person (Inflow and Outflow never are)
-            raise EnvelopeError("'Unallocated' is finode's own envelope: choose another name!")
+        for key in (UNALLOCATED, CREDIT):  # finode's own, shown to the person (Inflow and Outflow never are)
+            if wanted == OWN_NAMES[key].casefold():
+                raise EnvelopeError(f"'{OWN_NAMES[key]}' is finode's own envelope: choose another name!")
         for other in self.er.envelopes():
             if other.id != exclude and other.name.casefold() == wanted:
                 raise EnvelopeError(f"you already have an envelope called '{other.name}'!")

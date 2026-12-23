@@ -7,6 +7,10 @@
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
+/* Credit Dues, on its own between Unallocated and the person's envelopes. */
+.own {
+  margin-top: var(--space-3);
+}
 .row {
   display: flex;
   align-items: center;

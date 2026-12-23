@@ -2,9 +2,10 @@
 financial ledger's accounts, transactions and postings.
 
 An envelope is to the budget what an account is to the books. Every change is a move of money between envelopes, and its
-legs say what left each one and what reached it: they add up to zero. Three envelopes are finode's own, one of each per
-book: **Unallocated** holds the money not in any of the person's envelopes yet, and **Inflow** and **Outflow** (never
-shown) stand for everything outside the budget, so money coming in or going out has another side too.
+legs say what left each one and what reached it: they add up to zero. Four envelopes are finode's own, one of each per
+book: **Unallocated** holds the money not in any of the person's envelopes yet, **Credit Dues** what is owed on
+their Credit accounts (it follows them by itself), and **Inflow** and **Outflow** (never shown) stand for everything
+outside the budget, so money coming in or going out has another side too.
 
 No category ever picks an envelope (the owner's rule, 2026-12-19: two unrelated things).
 """
@@ -18,12 +19,13 @@ from sqlmodel import Field
 
 from .utils import Amount, TimestampMixin
 
-INFLOW, UNALLOCATED, OUTFLOW = "inflow", "unallocated", "outflow"
+INFLOW, UNALLOCATED, OUTFLOW, CREDIT = "inflow", "unallocated", "outflow", "credit"
 # The envelopes finode makes with every book: key, name, note.
 SYSTEM_ENVELOPES: tuple[tuple[str, str, str], ...] = (
     (INFLOW, "Inflow", "Money that came into the budget"),
     (UNALLOCATED, "Unallocated", "Money not in an envelope yet"),
     (OUTFLOW, "Outflow", "Money that left the budget"),
+    (CREDIT, "Credit Dues", "Money kept for what you owe on credit"),
 )
 
 
@@ -34,9 +36,10 @@ class Envelope(TimestampMixin, table=True):
     __tablename__ = "envelopes"
     __table_args__ = (
         CheckConstraint(
-            "system_key IS NULL OR system_key IN ('inflow', 'unallocated', 'outflow')", name="ck_envelopes_system_key"
+            "system_key IS NULL OR system_key IN ('inflow', 'unallocated', 'outflow', 'credit')",
+            name="ck_envelopes_system_key",
         ),
-        # One Inflow, one Unallocated and one Outflow per book.
+        # One of each of finode's own per book.
         Index(
             "uq_envelopes_book_system_key",
             "book_id",
@@ -56,7 +59,7 @@ class Envelope(TimestampMixin, table=True):
     details: str | None = Field(default=None, max_length=200)
     # The day it was closed: no longer offered, history kept.
     closed_on: Date | None = Field(default=None)
-    # Set on finode's own three (SYSTEM_ENVELOPES): never renamed, closed, deleted or listed with the person's.
+    # Set on finode's own (SYSTEM_ENVELOPES): never renamed, closed, deleted or listed with the person's.
     system_key: str | None = Field(default=None, max_length=20)
 
 

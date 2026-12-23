@@ -1038,6 +1038,8 @@ data class EnvelopesView(
     @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
     val short: List<EnvelopeRowRead> = emptyList(),
     val rows: List<EnvelopeRowRead> = emptyList(),
+    /** finode's own Credit Dues: what is owed on Credit accounts. None without a Credit account. */
+    val credit: EnvelopeRowRead? = null,
     /** Entries to sort (2026-12-20): not all in envelopes, or with a part on no category. */
     @SerialName("to_sort") val toSort: Int = 0,
     /** What of their money that left the budget is in no envelope. */
@@ -1069,6 +1071,8 @@ data class EnvelopeLine(
                 "move_in" -> "Moved from $other"
                 "move_out" -> "Moved to $other"
                 "refund" -> payee ?: note ?: "Refund"
+                "reserved" -> payee ?: note ?: "Spent on credit"
+                "repaid" -> payee ?: note ?: "Repaid"
                 else -> payee ?: note ?: "Spent"
             }
         }
@@ -1083,6 +1087,8 @@ data class EnvelopeView(
     @SerialName("spent_this_month") val spentThisMonth: String = "0",
     @SerialName("moved_out_this_month") val movedOutThisMonth: String = "0",
     val closed: Boolean = false,
+    /** finode's own (Credit Dues): only looked at, never filled, moved from, renamed, merged or deleted. */
+    val system: Boolean = false,
     val lines: List<EnvelopeLine> = emptyList(),
     val others: List<EnvelopeRowRead> = emptyList(),
 )
