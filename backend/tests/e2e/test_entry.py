@@ -337,6 +337,7 @@ def test_repeat_and_edit_from_the_sheet(signed_in_page: Page, books, api: Api):
     )
     page.goto("/transactions")
     page.get_by_role("button", name=re.compile("^DMart")).click()
+    page.get_by_role("dialog", name="Transaction details").get_by_label("More actions").click()
     page.get_by_role("dialog", name="Transaction details").get_by_role("link", name="Repeat").click()
     page.wait_for_url(re.compile(r"/transactions/new\?repeat="))
     expect(page.get_by_label("Amount", exact=True)).to_have_value("1,286.00")

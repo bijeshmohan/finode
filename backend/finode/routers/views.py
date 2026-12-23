@@ -282,10 +282,8 @@ def transaction_view(
         row=row_read(found.row),
         from_label=found.from_label,
         to_label=found.to_label,
-        from_lines=[
-            LineRead(name=line.name, amount=line.amount, posted_on=line.posted_on) for line in found.from_lines
-        ],
-        to_lines=[LineRead(name=line.name, amount=line.amount, posted_on=line.posted_on) for line in found.to_lines],
+        from_lines=[LineRead(**vars(line)) for line in found.from_lines],
+        to_lines=[LineRead(**vars(line)) for line in found.to_lines],
         comment=t.comment,
         tags=list(t.tags or []),
         related_to=row_read(found.related_to) if found.related_to else None,

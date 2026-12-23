@@ -4241,6 +4241,11 @@
             "title": "Amount",
             "type": "string"
           },
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
           "envelope_id": {
             "format": "uuid",
             "title": "Envelope Id",
@@ -4254,7 +4259,8 @@
         "required": [
           "envelope_id",
           "name",
-          "amount"
+          "amount",
+          "balance"
         ],
         "title": "EnvelopePartRead",
         "type": "object"
@@ -4366,6 +4372,11 @@
             "title": "Direction",
             "type": "string"
           },
+          "dues": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Dues",
+            "type": "string"
+          },
           "flow": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Flow",
@@ -4400,7 +4411,8 @@
           "flow",
           "split",
           "left",
-          "parts"
+          "parts",
+          "dues"
         ],
         "title": "EnvelopeSplitRead",
         "type": "object"
@@ -5756,10 +5768,50 @@
       "LineRead": {
         "description": "One side's line in a transaction's details.",
         "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
           "amount": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount",
             "type": "string"
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "in_budget": {
+            "default": false,
+            "title": "In Budget",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",

@@ -14,7 +14,7 @@ struct EntryPages {
 
     func row(_ entry: KeptEntry) -> DetailRow {
         let r = rows.row(entry)
-        return DetailRow(id: r.id, title: r.title, amount: r.amount, kind: r.kind, date: r.date, icon: r.icon ?? "")
+        return DetailRow(id: r.id, title: r.title, amount: r.amount, kind: r.kind, date: r.date, icon: r.icon ?? "", tint: r.tint)
     }
 
     func entry(_ entryId: String) -> TransactionDetails? {
@@ -23,8 +23,16 @@ struct EntryPages {
         let row = row(entry)
         func side(debit: Bool) -> [DetailLine] {
             lines.filter { $0.debit == debit }.map { line in
-                DetailLine(name: ledger.isUnsorted(line) ? uncategorisedName : ledger.name(of: line.accountId),
-                           amount: amountText(line.amount), postedOn: line.posted == entry.date ? nil : line.posted)
+                var said = DetailLine(name: ledger.isUnsorted(line) ? uncategorisedName : ledger.name(of: line.accountId),
+                                      amount: amountText(line.amount), postedOn: line.posted == entry.date ? nil : line.posted, inBudget: false)
+                if ledger.isCategory(line) { return said }
+                let account = ledger.accounts[line.accountId]
+                said.accountId = line.accountId
+                said.contactId = account?.contactId
+                said.icon = account?.contactId != nil ? "user"
+                    : line.accountId == ledger.openingBalances ? "flag" : account?.type.flatMap { AccountTypes.icons[$0] }
+                said.inBudget = account?.type.map(AccountTypes.budget.contains) ?? false
+                return said
             }
         }
         let labels = EntryPages.sides[row.kind]!
@@ -38,11 +46,26 @@ struct EntryPages {
             relatedTo: entry.relatedId.flatMap { ledger.entriesById[$0] }.map(self.row),
             related: (ledger.relatedTo[entryId] ?? []).map(self.row),
             person: dealings.first.flatMap { ledger.contacts[$0.contactId] }.map { PersonRef(id: $0.id, name: $0.name) },
+            loanLike: editedHere(entryId, Set(dealings.map(\.purpose))),
             withNames: Set(dealings.compactMap { ledger.contacts[$0.contactId]?.name }).sorted(by: inOrder), source: entry.source,
             addedBy: byAssistant && !made.isEmpty ? who(made) : nil,
             changedBy: byAssistant && !changed.isEmpty && changed != made ? who(changed) : nil,
             categories: sorting.split(entryId), envelopes: sorting.envelopePages.split(entryId),
             sharedWith: !dealings.isEmpty && dealings.allSatisfy { $0.purpose == "expense" } ? sharedWith(entryId) : nil)
+    }
+
+    /// Whether an entry made with people is changed on its own page: a loan, a borrowing, income shared, or a bill shared
+    /// (unless a friend paid part of it, before 2026-12-22: the form cannot say that any more).
+    private func editedHere(_ entryId: String, _ purposes: Set<String>) -> Bool {
+        if purposes.isEmpty { return false }
+        if purposes.isSubset(of: ["loan", "borrowing"]) || purposes == ["income"] { return true }
+        let shares = ledger.shares(of: entryId)
+        guard purposes == ["expense"], !shares.isEmpty else { return false }
+        let owed = ledger.obligations.filter { $0.sourceTransactionId == entryId && $0.direction == "receivable" }
+        return shares.allSatisfy { share in
+            guard let person = share.contactId else { return true }
+            return amountValue(share.shareAmount) == owed.last { $0.contactId == person }.map { amountValue($0.originalAmount) } ?? 0
+        }
     }
 
     /// Who shares a recorded bill and what each still owes on it, with the day it was paid back.

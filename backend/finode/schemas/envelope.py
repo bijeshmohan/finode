@@ -195,6 +195,8 @@ class EnvelopePartRead(BaseModel):
     envelope_id: UUID
     name: str
     amount: Decimal = Money
+    # What the envelope holds today, below zero when it is short.
+    balance: Decimal = Money
 
 
 class EnvelopeSplitWrite(BaseModel):
@@ -215,3 +217,5 @@ class EnvelopeSplitRead(BaseModel):
     split: Decimal = Money
     left: Decimal = Money
     parts: list[EnvelopePartRead]
+    # What finode's own Credit Dues paid when nothing crossed the edge: a card's bill paid from the bank. Zero otherwise.
+    dues: Decimal = Money

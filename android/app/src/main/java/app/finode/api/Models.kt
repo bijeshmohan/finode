@@ -625,7 +625,16 @@ data class ComingDay(val date: String, val rows: List<ComingRow> = emptyList())
 data class ComingUpView(val days: List<ComingDay> = emptyList())
 
 @Serializable
-data class DetailLine(val name: String, val amount: String, @SerialName("posted_on") val postedOn: String? = null)
+data class DetailLine(
+    val name: String,
+    val amount: String,
+    @SerialName("posted_on") val postedOn: String? = null,
+    /** The account behind it, its mark, whose it is and whether it is in the budget; none for a category's line. */
+    @SerialName("account_id") val accountId: String? = null,
+    val icon: String? = null,
+    @SerialName("contact_id") val contactId: String? = null,
+    @SerialName("in_budget") val inBudget: Boolean = false,
+)
 
 @Serializable
 data class DetailRow(
@@ -636,6 +645,7 @@ data class DetailRow(
     val date: String,
     val icon: String = "",
     val line: List<LinePart> = emptyList(),
+    val tint: String? = null,
 )
 
 @Serializable
@@ -650,6 +660,8 @@ data class TransactionDetails(
     @SerialName("related_to") val relatedTo: DetailRow? = null,
     val related: List<DetailRow> = emptyList(),
     val person: PersonRef? = null,
+    /** Whether an entry made with a person is still changed here (a loan, a bill shared); the rest is on their page. */
+    @SerialName("loan_like") val loanLike: Boolean = false,
     @SerialName("with_names") val withNames: List<String> = emptyList(),
     val source: String? = null,
     @SerialName("added_by") val addedBy: String? = null,
@@ -712,6 +724,8 @@ data class EnvelopeSplit(
     val split: String = "0",
     val left: String = "0",
     val parts: List<EnvelopePart> = emptyList(),
+    /** What came out of Credit Dues when nothing crossed the edge (a card's bill paid). */
+    val dues: String = "0",
 )
 
 @Serializable
@@ -719,6 +733,8 @@ data class EnvelopePart(
     @SerialName("envelope_id") val envelopeId: String,
     val name: String,
     val amount: String,
+    /** What it holds today. */
+    val balance: String? = null,
 )
 
 @Serializable

@@ -1,21 +1,22 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
-import { details, row } from "./fixtures";
+import { details, line, row } from "./fixtures";
 import { TransactionSheet } from "./TransactionSheet";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const PATH = `/api/views/transactions/${ID}`;
 
 function sheet(answer: Parameters<typeof renderInApp>[1] = {}, onClose = vi.fn(), path = "/transactions") {
+  const onOpen = vi.fn();
   const rendered = renderInApp(
-    <TransactionSheet id={ID} onClose={onClose} onOpen={vi.fn()} />,
+    <TransactionSheet id={ID} onClose={onClose} onOpen={onOpen} />,
     { ...SIGNED_IN, ...answer },
     `${path}${path.includes("?") ? "&" : "?"}open=${ID}`,
   );
-  return { ...rendered, onClose };
+  return { ...rendered, onClose, onOpen };
 }
 
 describe("TransactionSheet", () => {
@@ -53,38 +54,100 @@ describe("TransactionSheet", () => {
         }),
       ],
     });
-    expect(await screen.findByText(/^Your share is .*1,000\. Asha still owes you .*1,000\.$/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Asha\s*Owes you/ })).toHaveAttribute("href", "/people/a");
-    expect(screen.getByRole("link", { name: /Ravi/ })).toHaveTextContent(/Paid you back · /);
-    expect(screen.getByRole("heading", { name: /^Categories · your .*1,000$/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Envelopes · your .*1,000$/ })).toBeInTheDocument();
+    expect(await screen.findByText(/^Your share is .*1,000$/)).toBeInTheDocument();
+    const people = screen.getByRole("region", { name: "With" });
+    expect(within(people).getByRole("link", { name: /^Asha\s*owes you/ })).toHaveAttribute("href", "/people/a");
+    expect(within(people).getByRole("link", { name: /Ravi/ })).toHaveTextContent(/paid 10 Nov/);
   });
 
-  it("shows a split's lines with their amounts", async () => {
+  it("gives each part of a split its amount, and an amount to nothing else", async () => {
     sheet({
       [PATH]: [
         200,
         details({
           row: row({ title: "DMart", amount: "100" }),
-          to_lines: [
-            { name: "Food", amount: "70", posted_on: null },
-            { name: "Rent", amount: "30", posted_on: "2026-11-20" },
-          ],
-          from_lines: [{ name: "Bank", amount: "100", posted_on: null }],
+          from_lines: [line({ name: "HDFC", amount: "100", icon: "banknote", posted_on: "2026-11-20" })],
+          to_lines: [line({ name: "Food", amount: "70", account_id: null }), line({ name: "Rent", account_id: null })],
+          categories: {
+            transaction_id: ID,
+            kind: "expense",
+            total: "100.00",
+            split: "70.00",
+            left: "30.00",
+            parts: [{ category_id: "f", name: "Food", icon: "utensils", amount: "70.00" }],
+            editable: true,
+          },
+          envelopes: {
+            transaction_id: ID,
+            direction: "out",
+            flow: "100.00",
+            split: "100.00",
+            left: "0.00",
+            parts: [{ envelope_id: "e", name: "Eating out", amount: "100.00", balance: "-250.00" }],
+            dues: "0.00",
+          },
         }),
       ],
     });
     expect(await screen.findByRole("heading", { name: "DMart" })).toBeInTheDocument();
-    expect(screen.getByText("Spent on")).toBeInTheDocument();
-    expect(screen.getByText("70")).toBeInTheDocument();
-    expect(screen.getByText("posts 20 Nov")).toBeInTheDocument();
-    expect(screen.getByText("Today · 13 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("Today, 13 Nov")).toBeInTheDocument();
+    expect(screen.getByText("Expense")).toBeInTheDocument();
+    const from = screen.getByRole("region", { name: "From" });
+    expect(within(from).getByRole("link")).toHaveTextContent(/^HDFCon 20 Nov$/);
+    const category = screen.getByRole("region", { name: "Category" });
+    expect(within(category).getByRole("button", { name: /^Food/ })).toHaveTextContent(/^Food\D*70$/);
+    expect(within(category).getByRole("button", { name: /^None yet/ })).toHaveTextContent(/30Choose$/);
+    const envelope = screen.getByRole("region", { name: "Envelope" });
+    expect(within(envelope).getByRole("button")).toHaveTextContent(/^Eating out.*250 short$/);
+    expect(screen.queryByRole("region", { name: "To" })).not.toBeInTheDocument();
+  });
+
+  it("puts money in where it went first, with what is in no envelope in Unallocated", async () => {
+    sheet({
+      [PATH]: [
+        200,
+        details({
+          row: row({ title: "Refund", kind: "income" }),
+          from_lines: [line({ name: "Food", account_id: null })],
+          to_lines: [line({ name: "HDFC", icon: "banknote" })],
+          envelopes: { ...details().envelopes, direction: "in" },
+        }),
+      ],
+    });
+    expect(await screen.findByRole("region", { name: "Into" })).toHaveTextContent("HDFC");
+    expect(screen.getByRole("region", { name: "Envelope" })).toHaveTextContent(/Unallocated$/);
+    expect(screen.queryByText("Choose")).not.toBeInTheDocument();
+  });
+
+  it("says a card's payment came out of Credit Dues, and opens a related entry", async () => {
+    const { onOpen } = sheet({
+      [PATH]: [
+        200,
+        details({
+          row: row({ title: "Card bill", kind: "transfer", amount: "597.00" }),
+          to_lines: [line({ name: "Card", icon: "credit-card", account_id: "c" })],
+          categories: { ...details().categories, kind: "none", parts: [], editable: false },
+          envelopes: { ...details().envelopes, direction: "none", flow: "0.00", left: "0.00", dues: "597.00" },
+          related: [row({ id: "r1", title: "Late fee", amount: "50" })],
+        }),
+      ],
+    });
+    expect(await screen.findByRole("region", { name: "Envelope" })).toHaveTextContent(/Credit Dues$/);
+    expect(screen.queryByRole("region", { name: "Category" })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("region", { name: "Related" })).getByRole("button"));
+    expect(onOpen).toHaveBeenCalledWith("r1");
+  });
+
+  it("opens the split editor from a category or an envelope", async () => {
+    sheet({ [PATH]: [200, details()], "/api/categories/": [200, []] });
+    const category = await screen.findByRole("region", { name: "Category" });
+    await userEvent.click(within(category).getByRole("button", { name: /^Food/ }));
+    expect(screen.queryByRole("region", { name: "Category" })).not.toBeInTheDocument();
   });
 
   it("says who added an entry, as list rows no longer do", async () => {
     sheet({ [PATH]: [200, details({ added_by: "Claude" })] });
-    await userEvent.click(await screen.findByText("More"));
-    expect(screen.getByText("Added by Claude")).toBeInTheDocument();
+    expect(await screen.findByText(", added by Claude")).toBeInTheDocument();
   });
 
   it("asks before deleting, and does nothing when the answer is no", async () => {

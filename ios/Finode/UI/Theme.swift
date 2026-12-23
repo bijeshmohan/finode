@@ -72,13 +72,14 @@ struct HeroCard<Content: View>: View {
 struct HeroFigure: View {
     let text: String
     var color: Color = Tokens.text
+    var size: CGFloat = 46
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
         let lead = String(text.prefix { !$0.isNumber })
         let digits = String(text.dropFirst(lead.count))
-        Text("\(Text(lead).font(.figure(28, weight: .medium)).foregroundStyle(Tokens.muted))\(Text(digits))")
-            .font(.figure(46, weight: .semibold))
+        Text("\(Text(lead).font(.figure(size * 0.61, weight: .medium)).foregroundStyle(Tokens.muted))\(Text(digits))")
+            .font(.figure(size, weight: .semibold))
             .tracking(-1)
             .foregroundStyle(color)
             .lineLimit(1)

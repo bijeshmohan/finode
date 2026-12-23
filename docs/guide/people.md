@@ -57,7 +57,7 @@ An entry you already recorded can change between the two: open it, choose anothe
 
 The accounts you paid from must add up to the bill. Pennies that don't divide evenly go to the first people, so the shares always add up exactly.
 
-The entry's page shows your share and who still owes you. **Categories** and **Envelopes** there split only your share: tap **Split** beside either one.
+The entry's page shows your share and, under **With**, who still owes you. **Category** and **Envelope** there split only your share: tap either one to change it.
 
 If a friend paid the bill, record nothing that day. When you pay them back, record that as an ordinary expense.
 

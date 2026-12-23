@@ -22,7 +22,7 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
     private val rows = EntryRows(ledger)
 
     internal fun row(entry: EntryRow): DetailRow =
-        rows.row(entry).let { DetailRow(it.id, it.title, it.amount, it.kind, it.date, it.icon, it.line) }
+        rows.row(entry).let { DetailRow(it.id, it.title, it.amount, it.kind, it.date, it.icon, it.line, it.tint) }
 
     fun entry(entryId: String): TransactionDetails? {
         val entry = ledger.entriesById[entryId] ?: return null
@@ -30,7 +30,23 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
         val row = row(entry)
         fun side(debit: Boolean) = lines.filter { it.debit == debit }.map { line ->
             val unsorted = ledger.isCategoryLine(line) && ledger.categoryOf(line) == null
-            DetailLine(if (unsorted) UNCATEGORISED_NAME else ledger.nameOf(line.accountId), line.row.amount, line.row.postedOn.takeIf { it != entry.date })
+            val said = DetailLine(
+                if (unsorted) UNCATEGORISED_NAME else ledger.nameOf(line.accountId),
+                line.row.amount,
+                line.row.postedOn.takeIf { it != entry.date },
+            )
+            if (ledger.isCategoryLine(line)) return@map said
+            val account = ledger.accounts[line.accountId]
+            said.copy(
+                accountId = line.accountId,
+                icon = when {
+                    account?.contactId != null -> "user"
+                    line.accountId == ledger.openingBalances -> "flag"
+                    else -> TYPE_ICONS[account?.type]
+                },
+                contactId = account?.contactId,
+                inBudget = account?.type in BUDGET_TYPES,
+            )
         }
         val (from, to) = SIDE_LABELS.getValue(row.kind)
         // What people made of the entry. A gift only names the person: that entry is an ordinary one.
@@ -49,6 +65,7 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
             relatedTo = entry.relatedId?.let(ledger.entriesById::get)?.let(::row),
             related = ledger.relatedTo[entryId].orEmpty().map(::row),
             person = dealings.firstOrNull()?.let { ledger.contacts[it.contactId] }?.let { PersonRef(it.id, it.name) },
+            loanLike = editedHere(entryId, dealings.map { it.purpose }.toSet()),
             withNames = dealings.mapNotNull { ledger.contacts[it.contactId]?.name }.distinct().sorted(),
             source = entry.source,
             addedBy = if (byAssistant && made.isNotEmpty()) who(made) else null,
@@ -57,6 +74,19 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
             envelopes = sorting.envelopeSplit(entryId),
             sharedWith = if (dealings.isNotEmpty() && dealings.all { it.purpose == "expense" }) sharedWith(entryId) else null,
         )
+    }
+
+    /** Whether an entry made with people is changed on its own page: a loan, a borrowing, income shared, or a bill shared
+     * (unless a friend paid part of it, before 2026-12-22: the form cannot say that any more). */
+    private fun editedHere(entryId: String, purposes: Set<String>): Boolean {
+        if (purposes.isEmpty()) return false
+        if (setOf("loan", "borrowing").containsAll(purposes) || purposes == setOf("income")) return true
+        val shares = ledger.sharesOf(entryId)
+        if (purposes != setOf("expense") || shares.isEmpty()) return false
+        val owed = ledger.obligations.filter { it.entryId == entryId && it.direction == "receivable" }.associateBy { it.contactId }
+        return shares.filter { it.contactId != null }.all { share ->
+            BigDecimal(share.amount).compareTo(owed[share.contactId]?.let { BigDecimal(it.amount) } ?: ZERO) == 0
+        }
     }
 
     /** Who shares a recorded bill and what each still owes on it, with the day it was paid back. */

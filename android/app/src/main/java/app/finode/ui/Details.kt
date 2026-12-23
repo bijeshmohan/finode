@@ -1,17 +1,16 @@
 package app.finode.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,10 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.finode.api.AccountView
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.CategoryView
@@ -35,14 +32,10 @@ import app.finode.api.ComingUpView
 import app.finode.api.RegisterRow
 import app.finode.api.TodoView
 import app.finode.api.TransactionDetails
-import app.finode.entry.standing
-import app.finode.entry.stillOwed
 import app.finode.money.Sign
 import app.finode.money.formatMoney
-import app.finode.money.friendlyDate
 import app.finode.money.monthName
 import app.finode.money.shortDate
-import app.finode.money.signOf
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
@@ -76,10 +69,11 @@ internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBal
 
 // ---------------------------------------------------------------- Entry
 
-/** One entry: its figure as the hero, where the money came from and went, the note and tags; Delete asks first. */
+/** One entry: everything about it on one card ([SlipCard]), Edit and a menu with the rest above it; Delete asks first. */
 @Composable
 fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: () -> Unit, open: Open, onDeleted: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var splitting by remember { mutableStateOf<SplitWhat?>(null) }
     var reread by remember { mutableIntStateOf(0) }
@@ -87,96 +81,30 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     Loaded(id, reread, load = { api.entrySeen(id) }, modifier = modifier) { (seen, d): Pair<String?, TransactionDetails> ->
         val t = LocalTokens.current
         val row = d.row
-        val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
         splitting?.let { what -> SplitSheet(api, books, what, d, seen, { splitting = null }) { reread++ } }
         PageList(modifier) {
             item {
                 PageTitle("", onBack = onBack) {
-                    ActionButton("edit", "Edit") { open("edit/$id") }
-                    ActionButton("trash", "Delete") { asking = true }
-                }
-            }
-            item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            IconTile(row.icon.ifEmpty { "circle-dashed" }, 48.dp)
-                            Text(row.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = t.text)
+                    // What was done with a person is changed and reversed from their page; only the bill itself is
+                    // edited here.
+                    val person = d.person
+                    if (person != null && !d.loanLike) {
+                        TextButton(onClick = { open("person/${person.id}") }) { Text("Open ${person.name}") }
+                    } else {
+                        TextButton(onClick = { open("edit/$id") }) { Text("Edit") }
+                        if (person == null) Box {
+                            ActionButton("more", "More") { menu = true }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                // Repeat starts a new entry from this one; Related one that names it (a refund of a purchase).
+                                DropdownMenuItem(text = { Text("Repeat") }, onClick = { menu = false; open("add/repeat=$id") })
+                                DropdownMenuItem(text = { Text("Related") }, onClick = { menu = false; open("add/related=$id") })
+                                DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
+                            }
                         }
-                        HeroFigure(
-                            signedMoney(row.amount, books.grouping, books.currency, signOfKind(row.kind)),
-                            if (row.kind == "income") t.positive else t.text,
-                        )
-                        Text(friendlyDate(row.date, books.today), color = t.muted, fontSize = 13.sp)
-                        d.sharedWith?.let { Text(stillOwed(it, money), color = t.muted, fontSize = 13.sp) }
                     }
                 }
             }
-            item {
-                // Repeat starts a new entry from this one; Related starts one that names it (a refund of a purchase).
-                ConnectedButtons(
-                    listOf(
-                        GroupButton("Repeat") { open("add/repeat=$id") },
-                        GroupButton("Related") { open("add/related=$id") },
-                    ),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            item { SectionHeading(d.fromLabel, Modifier.padding(horizontal = 16.dp)) }
-            items(d.fromLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
-            item { SectionHeading(d.toLabel, Modifier.padding(horizontal = 16.dp)) }
-            items(d.toLines) { line -> Box(Modifier.padding(horizontal = 16.dp)) { ListRow(null, line.name, line.postedOn?.let { "Posts " + shortDate(it, books.today) }, formatMoney(line.amount, books.grouping)) } }
-            // Who a bill was shared with: each person's share, and whether it has been paid back.
-            d.sharedWith?.let { shared ->
-                item(key = "split-with") { SectionHeading("Split with", Modifier.padding(horizontal = 20.dp)) }
-                itemsIndexed(shared.people, key = { _, p -> "with-" + p.contactId }) { i, p ->
-                    Box(Modifier.listCardPiece(i, shared.people.size)) {
-                        ListRow("user", p.name, standing(p, books.today, money), money(p.share), onClick = { open("person/${p.contactId}") }, inCard = true)
-                    }
-                }
-            }
-            entryParts(d, books) { splitting = it }
-            if (d.sharedWith == null && d.withNames.isNotEmpty()) {
-                item { Text("With " + d.withNames.joinToString(", "), color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-            }
-            d.person?.takeIf { d.sharedWith == null }?.let { p ->
-                item {
-                    TextButton(onClick = { open("person/${p.id}") }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Open ${p.name}'s page") }
-                }
-            }
-            d.relatedTo?.let { r ->
-                item { SectionHeading("Related to", Modifier.padding(horizontal = 16.dp)) }
-                item {
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") })
-                    }
-                }
-            }
-            if (d.related.isNotEmpty()) {
-                item { SectionHeading("Related entries", Modifier.padding(horizontal = 16.dp)) }
-                itemsIndexed(d.related, key = { _, x -> "r-" + x.id }) { i, r ->
-                    Box(Modifier.listCardPiece(i, d.related.size)) {
-                        ListRow(r.icon.ifEmpty { null }, r.title, shortDate(r.date, books.today), signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)), onClick = { open("entry/${r.id}") }, bare = true)
-                    }
-                }
-            }
-            d.comment?.takeIf { it.isNotBlank() }?.let { note ->
-                item { SectionHeading("Note", Modifier.padding(horizontal = 16.dp)) }
-                item { Text(note, color = t.text, modifier = Modifier.padding(horizontal = 16.dp)) }
-            }
-            if (d.tags.isNotEmpty()) {
-                item { SectionHeading("Tags", Modifier.padding(horizontal = 16.dp)) }
-                item { Text(d.tags.joinToString(" · "), color = t.text, modifier = Modifier.padding(horizontal = 16.dp)) }
-            }
-            val more = listOfNotNull(
-                d.addedBy?.let { "Added by $it" },
-                d.changedBy?.let { "Changed by $it" },
-                d.source?.let { "From $it" },
-            )
-            if (more.isNotEmpty()) {
-                item { SectionHeading("More", Modifier.padding(horizontal = 16.dp)) }
-                items(more) { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) }
-            }
+            item { Box(Modifier.padding(horizontal = 16.dp)) { SlipCard(d, books, open) { splitting = it } } }
             problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(16.dp)) } }
         }
         if (asking) {

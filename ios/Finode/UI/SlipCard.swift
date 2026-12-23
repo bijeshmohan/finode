@@ -1,0 +1,216 @@
+import SwiftUI
+
+/// Everything about one entry on a single card: when and what it was, its figure, then a group per fact
+/// (Entry/Slip.swift). Category and Envelope open their split sheet when tapped.
+struct SlipCard: View {
+    let details: TransactionDetails
+    let books: Books
+    let split: (SplitWhat) -> Void
+    @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 68
+
+    private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
+
+    var body: some View {
+        let d = details
+        let groups = slipGroups(d, today: books.today, money: money)
+        let long = groups.reduce(0) { $0 + $1.items.count } + (d.tags.isEmpty ? 0 : 1) >= longSlip
+        let height: CGFloat = long ? 34 : 44
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(dateChip(d.row.date, today: books.today))
+                Spacer(minLength: 0)
+                Text(slipKind(d)).multilineTextAlignment(.trailing)
+            }
+            .font(.footnote)
+            .foregroundStyle(Tokens.muted)
+            Text(d.row.title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Tokens.text)
+                .padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+            HeroFigure(text: signedMoney(d.row.amount, books.grouping, books.currency, sign(ofKind: d.row.kind)),
+                       color: d.row.kind == "income" ? Tokens.positive : Tokens.text, size: 38)
+            if let shared = d.sharedWith {
+                Text("Your share is \(money(shared.yourShare))").font(.footnote).foregroundStyle(Tokens.muted)
+            }
+            VStack(spacing: 0) {
+                ForEach(groups) { group in
+                    fact(group.label, height: height) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
+                                row(item, height: height)
+                            }
+                            if group.label == "Category", let c = d.categories, !c.editable, let reason = c.reason {
+                                Text(reason).font(.footnote).foregroundStyle(Tokens.muted).padding(.bottom, 8)
+                            }
+                        }
+                    }
+                }
+                if !d.tags.isEmpty {
+                    fact("Tags", height: height) {
+                        Wrapped(spacing: 6) {
+                            ForEach(d.tags, id: \.self) { tag in
+                                NavigationLink(value: Page.tag(tag)) {
+                                    Text(tag)
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(Tokens.text)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(Tokens.surface2, in: Capsule())
+                                        .frame(minHeight: height)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                if let note = d.comment, !note.isEmpty { words("Note", note, height: height) }
+                if let source = d.source { words("Source", source, height: height) }
+            }
+            .padding(.top, 10)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+
+    /// A group: a hairline, its label in the quiet column, its rows beside it.
+    private func fact<Content: View>(_ label: String, height: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Tokens.border).frame(height: 1)
+            HStack(alignment: .top, spacing: 0) {
+                Text(label)
+                    .font(.footnote)
+                    .foregroundStyle(Tokens.muted)
+                    .frame(width: labelWidth, alignment: .leading)
+                    .frame(minHeight: height)
+                content().frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+
+    private func words(_ label: String, _ text: String, height: CGFloat) -> some View {
+        fact(label, height: height) {
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Tokens.text)
+                .padding(.vertical, 6)
+                .frame(minHeight: height)
+                .textSelection(.enabled)
+        }
+    }
+
+    @ViewBuilder private func row(_ item: SlipItem, height: CGFloat) -> some View {
+        switch item.goal {
+        case .account(let id): NavigationLink(value: Page.account(id)) { inside(item, height) }.buttonStyle(.plain)
+        case .person(let id): NavigationLink(value: Page.person(id)) { inside(item, height) }.buttonStyle(.plain)
+        case .entry(let id): NavigationLink(value: Page.entry(id)) { inside(item, height) }.buttonStyle(.plain)
+        case .split(let what): Button { split(what) } label: { inside(item, height) }.buttonStyle(.plain)
+        case nil: inside(item, height)
+        }
+    }
+
+    private func inside(_ item: SlipItem, _ height: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            SlipMarkView(mark: item.mark, size: height < 44 ? 26 : 30)
+            name(item).font(.subheadline)
+            Spacer(minLength: 0)
+            if let amount = item.amount {
+                Text(signedMoney(amount, books.grouping, books.currency, item.sign))
+                    .font(.figure(15))
+                    .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            if item.missing, item.goal != nil {
+                Text("Choose")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Tokens.text)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Tokens.surface2, in: Capsule())
+                    .fixedSize()
+            }
+        }
+        .frame(minHeight: height)
+        .contentShape(Rectangle())
+    }
+
+    /// The name with its few quiet words after it, wrapping as one line of text.
+    private func name(_ item: SlipItem) -> Text {
+        let name: Text = Text(item.name).fontWeight(item.missing ? .regular : .medium).foregroundStyle(item.missing ? Tokens.muted : Tokens.text)
+        guard let sub = item.sub else { return name }
+        return Text("\(name)  \(Text(sub).font(.footnote).foregroundStyle(Tokens.muted))")
+    }
+}
+
+private struct SlipMarkView: View {
+    let mark: SlipMark
+    let size: CGFloat
+
+    var body: some View {
+        switch mark {
+        case .tile(let icon, let tint):
+            IconTile(name: icon, size: size, tint: tint)
+        case .account(let icon, let inBudget):
+            FinIcon(name: icon, size: 22, color: Tokens.tints[inBudget ? "blue" : "slate"]?.1 ?? Tokens.muted)
+                .frame(width: size, height: size)
+        case .envelope:
+            letter.background(Tokens.tints["slate"]?.0 ?? Tokens.surface2, in: shape)
+        case .missing(let envelope):
+            Group {
+                if envelope { letter } else { FinIcon(name: "circle-dashed", size: size / 2, color: Tokens.muted).frame(width: size, height: size) }
+            }
+            .overlay(shape.strokeBorder(Tokens.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+        }
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.26, style: .continuous) }
+
+    private var letter: some View {
+        Image(systemName: "envelope")
+            .font(.system(size: size * 0.43))
+            .foregroundStyle(Tokens.tints["slate"]?.1 ?? Tokens.muted)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Views one after another, going to a new line when the next does not fit (an entry's tags).
+private struct Wrapped: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let places = arrange(subviews, width)
+        let widest = zip(places, subviews).map { $0.x + $1.sizeThatFits(.unspecified).width }.max() ?? 0
+        let lowest = zip(places, subviews).map { $0.y + $1.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: min(widest, width), height: lowest)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (place, view) in zip(arrange(subviews, bounds.width), subviews) {
+            view.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, _ width: CGFloat) -> [CGPoint] {
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0
+        return subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += line
+                line = 0
+            }
+            defer {
+                x += size.width + spacing
+                line = max(line, size.height)
+            }
+            return CGPoint(x: x, y: y)
+        }
+    }
+}

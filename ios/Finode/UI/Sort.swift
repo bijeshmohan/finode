@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Sorting entries (2026-12-20): categories and envelopes are two unrelated things. An entry's expense or income is
-// split across zero or more categories (what is left waits on "No category yet"), and money that leaves the budget is
+// split across zero or more categories (what is left waits as "None yet"), and money that leaves the budget is
 // split across zero or more envelopes (what is left is in no envelope and lowers Unallocated). Both are set from the
 // entry's own page; To sort lists the entries that still need either.
 
@@ -62,66 +62,6 @@ private struct Badge: View {
 enum SplitWhat: String, Identifiable {
     case categories, envelopes
     var id: String { rawValue }
-}
-
-/// An entry's two parts on its page: Categories (what the money was for) and Envelopes (which part of the budget
-/// paid), each with its rows, what is left, and Split.
-struct EntryParts: View {
-    let details: TransactionDetails
-    let books: Books
-    let split: (SplitWhat) -> Void
-
-    /// A bill shared with people splits only your share of it: "Categories · your ₹1,000".
-    private var yours: String { details.sharedWith.map { " · your " + plain($0.yourShare, books) } ?? "" }
-
-    var body: some View {
-        if let c = details.categories, c.kind != "none" {
-            Section {
-                ForEach(Array(c.parts.enumerated()), id: \.element.id) { i, p in
-                    ListRow(icon: p.icon.isEmpty ? nil : p.icon, title: p.name, figure: plain(p.amount, books), tint: p.tint)
-                        .listCardRow(i, of: c.parts.count + (isZero(c.left) ? 0 : 1))
-                }
-                if !isZero(c.left) {
-                    ListRow(icon: "circle-dashed", title: "No category yet", figure: plain(c.left, books))
-                        .listCardRow(c.parts.count, of: c.parts.count + 1)
-                }
-                if let reason = c.reason, !c.editable {
-                    Text(reason).font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
-                }
-            } header: {
-                PartHeading(title: "Categories" + yours, action: c.editable ? { split(.categories) } : nil)
-            }
-        }
-        if let e = details.envelopes, e.direction != "none" {
-            Section {
-                ForEach(Array(e.parts.enumerated()), id: \.element.id) { i, p in
-                    ListRow(icon: nil, title: p.name, figure: plain(p.amount, books))
-                        .listCardRow(i, of: e.parts.count + (isZero(e.left) ? 0 : 1), tiled: false)
-                }
-                if !isZero(e.left) {
-                    ListRow(icon: nil, title: e.direction == "out" ? "Not in an envelope" : "Unallocated",
-                            figure: plain(e.left, books))
-                        .listCardRow(e.parts.count, of: e.parts.count + 1, tiled: false)
-                }
-            } header: {
-                PartHeading(title: "Envelopes" + yours, action: { split(.envelopes) })
-            }
-        }
-    }
-}
-
-private struct PartHeading: View {
-    let title: String
-    let action: (() -> Void)?
-    var body: some View {
-        HStack {
-            SectionHeading(text: title)
-            Spacer()
-            if let action {
-                Button("Split", action: action).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.text)
-            }
-        }
-    }
 }
 
 /// The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is

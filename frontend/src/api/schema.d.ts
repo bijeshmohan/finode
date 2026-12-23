@@ -3799,6 +3799,8 @@ export interface components {
         EnvelopePartRead: {
             /** Amount */
             amount: string;
+            /** Balance */
+            balance: string;
             /**
              * Envelope Id
              * Format: uuid
@@ -3850,6 +3852,8 @@ export interface components {
              * @enum {string}
              */
             direction: "out" | "in" | "none";
+            /** Dues */
+            dues: string;
             /** Flow */
             flow: string;
             /** Left */
@@ -4402,8 +4406,19 @@ export interface components {
          * @description One side's line in a transaction's details.
          */
         LineRead: {
+            /** Account Id */
+            account_id?: string | null;
             /** Amount */
             amount: string;
+            /** Contact Id */
+            contact_id?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /**
+             * In Budget
+             * @default false
+             */
+            in_budget: boolean;
             /** Name */
             name: string;
             /** Posted On */

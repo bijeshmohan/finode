@@ -94,24 +94,3 @@ func namesOf(_ names: [String]) -> String {
     guard let last = names.last, names.count > 1 else { return names.first ?? "" }
     return names.dropLast().joined(separator: ", ") + " and " + last
 }
-
-/// "Your share is ₹1,000. Asha still owes you ₹1,000."
-func stillOwed(_ shared: SharedWith, money: (String) -> String) -> String {
-    let owing = shared.people.filter { $0.direction == "receivable" && sign(of: $0.outstanding) != .none }
-    let yours = "Your share is \(money(shared.yourShare))."
-    guard let first = owing.first else { return yours }
-    let who = owing.count == 1 ? "\(first.name) still owes" : "\(owing.count) people still owe"
-    return "\(yours) \(who) you \(money(shared.stillOwed))."
-}
-
-/// Where a person on a bill stands: "Owes you", "Paid you back · 24 Dec". A bill recorded before 2026-12-22 may be one
-/// they paid part of: then you owe them.
-func standing(_ p: SharedPerson, today: String, money: (String) -> String) -> String {
-    let payable = p.direction == "payable"
-    if sign(of: p.outstanding) != .none {
-        let word = payable ? "You owe them" : "Owes you"
-        return money(p.outstanding) == money(p.share) ? word : "\(word) \(money(p.outstanding))"
-    }
-    guard let day = p.settledOn else { return "Nothing owed" }
-    return (payable ? "You paid them back · " : "Paid you back · ") + shortDate(day, today: today)
-}

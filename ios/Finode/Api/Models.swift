@@ -605,6 +605,11 @@ struct DetailLine: Decodable {
     let name: String
     let amount: String
     var postedOn: String? = nil
+    /// The account behind it, its mark, whose it is and whether it is in the budget; none for a category's line.
+    var accountId: String? = nil
+    var icon: String? = nil
+    var contactId: String? = nil
+    var inBudget: Bool? = nil
 }
 
 struct DetailRow: Decodable {
@@ -614,6 +619,7 @@ struct DetailRow: Decodable {
     let kind: String
     let date: String
     let icon: String
+    var tint: String? = nil
 }
 
 struct PersonRef: Decodable, Equatable { let id: String; let name: String }
@@ -631,6 +637,8 @@ struct TransactionDetails: Decodable {
     var relatedTo: DetailRow? = nil
     var related: [DetailRow]? = nil
     var person: PersonRef? = nil
+    /// Whether an entry made with a person is still changed here (a loan, a bill shared); the rest is on their page.
+    var loanLike: Bool? = nil
     var withNames: [String]? = nil
     var source: String? = nil
     var addedBy: String? = nil
@@ -690,12 +698,16 @@ struct EnvelopeSplit: Decodable {
     let split: String
     let left: String
     let parts: [EnvelopePart]
+    /// What came out of Credit Dues when nothing crossed the edge (a card's bill paid).
+    var dues: String? = nil
 }
 
 struct EnvelopePart: Decodable, Identifiable {
     let envelopeId: String
     let name: String
     let amount: String
+    /// What it holds today.
+    var balance: String? = nil
     var id: String { envelopeId }
 }
 

@@ -226,6 +226,13 @@ def test_a_bill_paid_from_two_accounts_is_split_and_sorted_on_its_page(client, s
         ],
     }
     assert page["from_lines"][1]["posted_on"] == "2026-11-04"
+    # An account's line says what stands behind it, so the page can draw and open it; a category's says nothing.
+    line = page["from_lines"][0]
+    assert (line["icon"], line["in_budget"], line["contact_id"]) == ("banknote", True, None)
+    owed = next(x for x in page["to_lines"] if x["name"] == "Ada")
+    assert (owed["icon"], owed["contact_id"]) == ("user", ada["id"])
+    assert all(x["account_id"] is None for x in page["to_lines"] if x["name"] != "Ada")
+    assert page["envelopes"]["parts"][0]["balance"] == "-1500.00", "nothing was filled: it is short by what it paid"
 
     # Changing how it is shared keeps the categories, in proportion; the envelopes hold no more than your share.
     body["share"] |= {"method": "exact", "self_value": "900", "people": [{"contact_id": ada["id"], "value": "2100"}]}

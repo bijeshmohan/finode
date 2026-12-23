@@ -241,6 +241,10 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
         ledger.legs.filter { it.move.entryId != null && it.envelopeId !in finodes }.groupBy { it.move.entryId!! }
     }
 
+    /** What an entry took out of Credit Dues, whatever its day (zero when it put money in or left it alone). */
+    private fun duesPaid(entryId: String): BigDecimal =
+        ledger.legs.filter { it.move.entryId == entryId && it.envelopeId == system[CREDIT] }.total().negate().max(ZERO)
+
     /** How an entry's money that crossed the budget's edge is split across envelopes. */
     fun split(entryId: String): EnvelopeSplit {
         val flow = ledger.linesOf(entryId).filter { ledger.accounts[it.accountId]?.type in BUDGET_TYPES }
@@ -254,7 +258,8 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
             flow = flow.abs().toPlainString(),
             split = split.toPlainString(),
             left = (flow.abs() - split).toPlainString(),
-            parts = parts.map { (name, leg) -> EnvelopePart(leg.envelopeId, name, leg.amount.abs().toPlainString()) },
+            parts = parts.map { (name, leg) -> EnvelopePart(leg.envelopeId, name, leg.amount.abs().toPlainString(), balance(leg.envelopeId).toPlainString()) },
+            dues = (if (flow.signum() == 0) duesPaid(entryId) else ZERO).toPlainString(),
         )
     }
 
