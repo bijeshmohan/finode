@@ -5,6 +5,7 @@ import Foundation
 // with `Api.decoder`, which turns snake_case into these names.
 
 struct KeptProfile: Decodable {
+    var currency: String?
     var accountTypeOrder: String?
 }
 
@@ -30,6 +31,10 @@ struct KeptEntry: Decodable {
     let date: String
     let payee: String?
     let comment: String?
+    let relatedId: String?
+    let createdVia: String?
+    let updatedVia: String?
+    let source: String?
     let created: String
 }
 
@@ -53,9 +58,79 @@ struct KeptEntryTag: Decodable {
     let tagId: String
 }
 
+/// An envelope; finode's own carry a `systemKey` (Credit Dues, Unallocated, and Inflow and Outflow, never shown).
+struct KeptEnvelope: Decodable {
+    let id: String
+    let name: String
+    let systemKey: String?
+    let closedOn: String?
+}
+
+/// A move in the budget: the one an entry causes (`transactionId`), or one the person made.
+struct KeptMove: Decodable {
+    let id: String
+    let transactionId: String?
+    let date: String
+    let note: String?
+    let created: String
+}
+
 struct KeptLeg: Decodable {
+    let moveId: String
     let envelopeId: String
     let amount: String
+}
+
+struct KeptContact: Decodable {
+    let id: String
+    let name: String
+    let email: String?
+    let phone: String?
+    let notes: String?
+    let archivedAt: String?
+}
+
+/// What an entry was with a person: a loan, a shared bill, a settlement…
+struct KeptDealing: Decodable {
+    let id: String
+    let contactId: String
+    let transactionId: String
+    let purpose: String
+    let direction: String
+    let created: String
+}
+
+struct KeptObligation: Decodable {
+    let id: String
+    let contactId: String
+    let sourceTransactionId: String
+    let sourceType: String
+    let direction: String
+    let outside: Bool
+    let originalAmount: String
+    let created: String
+}
+
+struct KeptSettlement: Decodable {
+    let obligationId: String
+    let settlementTransactionId: String
+    let amount: String
+}
+
+/// A bill shared with people.
+struct KeptSplit: Decodable {
+    let id: String
+    let transactionId: String?
+}
+
+/// What one person, or the owner (`isSelf`), is responsible for in a shared bill.
+struct KeptShare: Decodable {
+    let id: String
+    let splitId: String
+    let contactId: String?
+    let isSelf: Bool
+    let shareAmount: String
+    let created: String
 }
 
 /// Everything the pages read, at one revision.
@@ -66,6 +141,22 @@ struct Rows {
     var lines: [KeptLine] = []
     var tags: [KeptTag] = []
     var entryTags: [KeptEntryTag] = []
+    var envelopes: [KeptEnvelope] = []
+    var moves: [KeptMove] = []
+    var legs: [KeptLeg] = []
+    var contacts: [KeptContact] = []
+    var dealings: [KeptDealing] = []
+    var obligations: [KeptObligation] = []
+    var settlements: [KeptSettlement] = []
+    var splits: [KeptSplit] = []
+    var shares: [KeptShare] = []
+}
+
+/// A move's part in one envelope: above zero into it, below zero out of it.
+struct Leg {
+    let move: KeptMove
+    let envelopeId: String
+    let amount: Decimal
 }
 
 /// A line of an entry with its amount read once.
@@ -126,6 +217,21 @@ final class Ledger: @unchecked Sendable {
     let entries: [KeptEntry]
     let typeOrder: [String]
     let openingBalances: String?
+    let currency: String?
+    let entriesById: [String: KeptEntry]
+    /// The entries with each tag, by the tag's name.
+    let tagUses: [String: [KeptEntry]]
+    let relatedTo: [String: [KeptEntry]]
+    let envelopes: [String: KeptEnvelope]
+    /// Every leg, oldest move first.
+    let legs: [Leg]
+    let contacts: [String: KeptContact]
+    let dealingsOf: [String: [KeptDealing]]
+    let dealingsWith: [String: [KeptDealing]]
+    let obligations: [KeptObligation]
+    let settlementsOf: [String: [KeptSettlement]]
+    private let splits: [String: KeptSplit]
+    private let shares: [String: [KeptShare]]
     private let byEntry: [String: [Line]]
     private let byAccount: [String: [Line]]
     private let tagsByEntry: [String: Set<String>]
@@ -138,6 +244,7 @@ final class Ledger: @unchecked Sendable {
         self.accounts = accounts
         children = Dictionary(grouping: rows.accounts.filter { $0.parentId != nil }) { $0.parentId! }
         entries = rows.entries.sorted { inOrder($0.date + $0.created + $0.id, $1.date + $1.created + $1.id) }
+        currency = rows.profile.currency
         let entriesById = Dictionary(entries.map { ($0.id, $0) }) { _, last in last }
         var byEntry: [String: [Line]] = [:]
         var byAccount: [String: [Line]] = [:]
@@ -154,6 +261,25 @@ final class Ledger: @unchecked Sendable {
         var tagged: [String: Set<String>] = [:]
         for tag in rows.entryTags { if let name = names[tag.tagId] { tagged[tag.transactionId, default: []].insert(name) } }
         tagsByEntry = tagged
+        self.entriesById = entriesById
+        var uses: [String: [KeptEntry]] = [:]
+        for tag in rows.entryTags {
+            if let name = names[tag.tagId], let entry = entriesById[tag.transactionId] { uses[name, default: []].append(entry) }
+        }
+        tagUses = uses
+        relatedTo = Dictionary(grouping: entries.filter { $0.relatedId != nil }) { $0.relatedId! }
+        envelopes = Dictionary(rows.envelopes.map { ($0.id, $0) }) { _, last in last }
+        let byMove = Dictionary(grouping: rows.legs) { $0.moveId }
+        legs = rows.moves.sorted { inOrder($0.date + $0.created + $0.id, $1.date + $1.created + $1.id) }
+            .flatMap { move in (byMove[move.id] ?? []).map { Leg(move: move, envelopeId: $0.envelopeId, amount: amountValue($0.amount)) } }
+        contacts = Dictionary(rows.contacts.map { ($0.id, $0) }) { _, last in last }
+        let dealings = rows.dealings.sorted { inOrder($0.created + $0.id, $1.created + $1.id) }
+        dealingsOf = Dictionary(grouping: dealings) { $0.transactionId }
+        dealingsWith = Dictionary(grouping: dealings) { $0.contactId }
+        obligations = rows.obligations.sorted { inOrder($0.created + $0.id, $1.created + $1.id) }
+        settlementsOf = Dictionary(grouping: rows.settlements) { $0.obligationId }
+        splits = Dictionary(rows.splits.compactMap { split in split.transactionId.map { ($0, split) } }) { _, last in last }
+        shares = Dictionary(grouping: rows.shares.sorted { inOrder($0.created + $0.id, $1.created + $1.id) }) { $0.splitId }
         let roots = accounts.mapValues { account -> String in
             var current = account
             while let id = current.parentId, let parent = accounts[id] { current = parent }
@@ -174,6 +300,30 @@ final class Ledger: @unchecked Sendable {
     /// A line on Expenses or Income: spending or earning, on a category or on none yet.
     func isCategory(_ line: Line) -> Bool { Ledger.isCategoryRoot(root(line.accountId)) }
     static func isCategoryRoot(_ name: String) -> Bool { name == "Expenses" || name == "Income" }
+
+    /// Whether the line waits for a category: it is on Expenses or Income itself.
+    func isUnsorted(_ line: Line) -> Bool { isCategory(line) && accounts[line.accountId]?.parentId == nil }
+
+    /// Who shares the bill an entry recorded; none for any other entry.
+    func shares(of entryId: String) -> [KeptShare] { splits[entryId].flatMap { shares[$0.id] } ?? [] }
+
+    /// Whether what was done with a person is built on the entry, leaving out the purpose `but`. A gift is an ordinary
+    /// entry that only names the person.
+    func ownedByPeople(_ entryId: String, but: String) -> Bool {
+        (dealingsOf[entryId] ?? []).contains { $0.purpose != "gift" && $0.purpose != but }
+    }
+
+    /// What an account is called apart from the others: a person has one inside the budget and one outside it.
+    func name(of accountId: String) -> String {
+        guard let account = accounts[accountId] else { return "?" }
+        let outside = account.contactId != nil && account.type.map { !AccountTypes.budget.contains($0) } == true
+        return outside ? "\(account.name) (outside the budget)" : account.name
+    }
+
+    /// The account's names from its root down, as "Liabilities:Credit:ICICI".
+    func path(_ account: KeptAccount) -> String {
+        account.parentId.flatMap { accounts[$0] }.map { path($0) + ":" + account.name } ?? account.name
+    }
 
     /// The account and every account under it.
     func subtree(_ accountId: String) -> Set<String> {
@@ -208,6 +358,22 @@ final class Ledger: @unchecked Sendable {
         let sum = subtree(accountId).reduce(Decimal(0)) { $0 + (own[$1] ?? 0) }
         return growsByDebit(accountId) ? sum : -sum
     }
+}
+
+/// The items in groups, in the order each group first comes up.
+func grouped<Item>(_ items: some Sequence<Item>, by key: (Item) -> String) -> [(key: String, items: [Item])] {
+    var order: [String] = []
+    var groups: [String: [Item]] = [:]
+    for item in items {
+        let key = key(item)
+        if groups[key] == nil { order.append(key) }
+        groups[key, default: []].append(item)
+    }
+    return order.map { ($0, groups[$0]!) }
+}
+
+extension Sequence where Element == Decimal {
+    func total() -> Decimal { reduce(Decimal(0), +) }
 }
 
 extension Sequence where Element == Line {

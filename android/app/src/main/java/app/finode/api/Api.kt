@@ -59,7 +59,7 @@ private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
  * the server answers 401). Every call runs off the main thread. The books are kept on the phone (on [shelf]) and the
- * Accounts and Transactions pages worked out from them; every other screen it reads is kept in [cache], and read from
+ * pages worked out from them; the forms and Home, which the server still answers, are kept in [cache] and read from
  * there while there is no network. Entries saved offline wait in [outbox]. */
 class Api(
     baseUrl: String,
@@ -314,9 +314,10 @@ class Api(
     suspend fun transactionFilters(): FilterOptions = local { it.lists.filters() } ?: get("/api/views/transaction-filters", FilterOptions.serializer())
 
     /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
-    suspend fun envelopes(): EnvelopesView = get("/api/views/envelopes", EnvelopesView.serializer())
+    suspend fun envelopes(): EnvelopesView = local { it.sorting.envelopes() } ?: get("/api/views/envelopes", EnvelopesView.serializer())
 
-    suspend fun envelope(envelopeId: String): EnvelopeView = get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
+    suspend fun envelope(envelopeId: String): EnvelopeView =
+        local { it.envelopes.envelope(envelopeId) } ?: get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
 
     /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
      * unless [EnvelopeMoveBody.allowShort]. */
@@ -330,7 +331,7 @@ class Api(
     }
 
     /** To sort (2026-12-20): entries not all in envelopes, or with a part on no category. */
-    suspend fun toSort(): ToSortView = get("/api/views/to-sort", ToSortView.serializer())
+    suspend fun toSort(): ToSortView = local { it.sorting.toSort() } ?: get("/api/views/to-sort", ToSortView.serializer())
 
     /** An entry's whole category split; what the parts leave waits on its root. */
     suspend fun setEntryCategories(transactionId: String, parts: List<CategoryPartBody>) {
@@ -374,7 +375,8 @@ class Api(
     suspend fun accounts(): AccountsView = local { it.accounts.accounts() } ?: get("/api/views/accounts", AccountsView.serializer())
 
     /** The categories of one kind: `expense` (spending) or `income` (earning). */
-    suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
+    suspend fun categories(tab: String): CategoriesView =
+        local { it.sorting.categories(tab) } ?: get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
 
     /** An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. */
     suspend fun account(id: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView = local(more = offset > 0) {
@@ -386,13 +388,15 @@ class Api(
     )
 
     suspend fun category(id: String, month: String? = null): CategoryView =
-        get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
+        local { it.sorting.category(id, month) } ?: get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
 
     /** `show`: all, owed (they owe you), owe (you owe them) or archived. */
-    suspend fun people(show: String = "all"): PeopleView = get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
+    suspend fun people(show: String = "all"): PeopleView =
+        local { it.people.people(show) } ?: get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
 
     suspend fun personEntry(contactId: String, transactionId: String): PersonEntryView =
-        get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
+        local { it.people.entry(contactId, transactionId) }
+            ?: get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
 
     suspend fun addPerson(body: ContactWrite) {
         post("/api/contacts/", body, ContactWrite.serializer(), JsonElement.serializer())
@@ -432,13 +436,14 @@ class Api(
         send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
     }
 
-    suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
+    suspend fun person(id: String): PersonView = local { it.people.person(id) } ?: get("/api/views/people/$id", PersonView.serializer())
 
-    suspend fun todo(): TodoView = get("/api/views/todo", TodoView.serializer())
+    suspend fun todo(): TodoView = local { it.entries.todo() } ?: get("/api/views/todo", TodoView.serializer())
 
-    suspend fun comingUp(): ComingUpView = get("/api/views/coming-up", ComingUpView.serializer())
+    suspend fun comingUp(): ComingUpView = local { it.entries.comingUp() } ?: get("/api/views/coming-up", ComingUpView.serializer())
 
-    suspend fun entry(id: String): TransactionDetails = get("/api/views/transactions/$id", TransactionDetails.serializer())
+    suspend fun entry(id: String): TransactionDetails =
+        local { it.entries.entry(id) } ?: get("/api/views/transactions/$id", TransactionDetails.serializer())
 
     /** Deletes an entry for good (finode keeps no history). */
     suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
@@ -568,7 +573,7 @@ class Api(
 
     // ---- tags
 
-    suspend fun tags(): List<TagRead> = get("/api/tags/", ListSerializer(TagRead.serializer()))
+    suspend fun tags(): List<TagRead> = local { it.entries.tags() } ?: get("/api/tags/", ListSerializer(TagRead.serializer()))
 
     /** The tags the Add page's row offers: the payee's usual ones first, then the most recent. */
     suspend fun tagSuggestions(payee: String): List<String> =

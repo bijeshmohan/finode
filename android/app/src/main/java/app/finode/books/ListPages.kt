@@ -88,17 +88,11 @@ class ListPages(private val ledger: Ledger, private val today: LocalDate) {
     }
 
     private fun applied(filter: ListFilter): List<AppliedFilter> = listOfNotNull(
-        filter.account?.ifEmpty { null }?.let { AppliedFilter("account", "Account", name(it)) },
-        filter.category?.ifEmpty { null }?.let { AppliedFilter("category", "Category", name(it)) },
+        filter.account?.ifEmpty { null }?.let { AppliedFilter("account", "Account", ledger.nameOf(it)) },
+        filter.category?.ifEmpty { null }?.let { AppliedFilter("category", "Category", ledger.nameOf(it)) },
         filter.merchant?.trim()?.ifEmpty { null }?.let { AppliedFilter("merchant", "Merchant", it) },
         filter.tag?.trim()?.ifEmpty { null }?.let { AppliedFilter("tag", "Tag", cleanTag(it)) },
     )
-
-    private fun name(accountId: String): String {
-        val account = ledger.accounts[accountId] ?: return "?"
-        val outside = account.contactId != null && account.type in TYPE_NAMES && account.type !in BUDGET_TYPES
-        return if (outside) "${account.name} (outside the budget)" else account.name
-    }
 
     fun filters(): FilterOptions {
         val accounts = mutableListOf<FilterChoice>()

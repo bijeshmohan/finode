@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones read Accounts, an account's page and Transactions from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); their other pages still come from the server, and sending changes from a phone is not built yet.
+The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms (the Add screen's choices, Forgive) and the widgets' Home still come from the server, and sending changes from a phone is not built yet.
 
 ## What the server records
 

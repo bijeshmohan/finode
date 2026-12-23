@@ -221,6 +221,10 @@ class Copy(
 class Pages(ledger: Ledger, val today: LocalDate) {
     val accounts = AccountPages(ledger, today)
     val lists = ListPages(ledger, today)
+    val envelopes = EnvelopePages(ledger, today)
+    val sorting = SortingPages(ledger, today, envelopes)
+    val people = PeoplePages(ledger)
+    val entries = EntryPages(ledger, today, sorting)
 }
 
 /** The rows the pages read, by table and key. Never changed once made. */
@@ -235,6 +239,15 @@ internal class Tables(private val tables: Map<String, Map<String, Any>> = emptyM
         lines = all("postings"),
         tags = all("tags"),
         entryTags = all("transaction_tags"),
+        envelopes = all("envelopes"),
+        moves = all("moves"),
+        legs = all("legs"),
+        contacts = all("contacts"),
+        dealings = all("dealings"),
+        obligations = all("obligations"),
+        settlements = all("settlements"),
+        splits = all("splits"),
+        shares = all("shares"),
     )
 
     fun with(change: Change): Tables {
@@ -266,7 +279,7 @@ internal class Tables(private val tables: Map<String, Map<String, Any>> = emptyM
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** The tables the pages read. The others are kept on the shelf as they came. */
+        /** The tables the pages read: all the feed has. One a newer server adds is kept on the shelf as it came. */
         private val READ: Map<String, KSerializer<out Any>> = mapOf(
             "profiles" to ProfileRow.serializer(),
             "accounts" to AccountRow.serializer(),
@@ -274,7 +287,15 @@ internal class Tables(private val tables: Map<String, Map<String, Any>> = emptyM
             "postings" to LineRow.serializer(),
             "tags" to TagRow.serializer(),
             "transaction_tags" to EntryTagRow.serializer(),
+            "envelopes" to EnvelopeRow.serializer(),
+            "moves" to MoveRow.serializer(),
             "legs" to LegRow.serializer(),
+            "contacts" to ContactRow.serializer(),
+            "dealings" to DealingRow.serializer(),
+            "obligations" to ObligationRow.serializer(),
+            "settlements" to SettlementRow.serializer(),
+            "splits" to SplitRow.serializer(),
+            "shares" to ShareRow.serializer(),
         )
 
         fun of(rows: List<StoredRow>): Tables = Tables(

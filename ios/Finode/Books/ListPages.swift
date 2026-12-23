@@ -88,17 +88,11 @@ struct ListPages {
 
     private func applied(_ filter: ListFilter) -> [AppliedFilter] {
         [
-            ListPages.filled(filter.account).map { AppliedFilter(key: "account", label: "Account", name: name($0)) },
-            ListPages.filled(filter.category).map { AppliedFilter(key: "category", label: "Category", name: name($0)) },
+            ListPages.filled(filter.account).map { AppliedFilter(key: "account", label: "Account", name: ledger.name(of: $0)) },
+            ListPages.filled(filter.category).map { AppliedFilter(key: "category", label: "Category", name: ledger.name(of: $0)) },
             ListPages.filled(filter.merchant).map { AppliedFilter(key: "merchant", label: "Merchant", name: $0) },
             ListPages.tag(filter.tag).map { AppliedFilter(key: "tag", label: "Tag", name: $0) },
         ].compactMap { $0 }
-    }
-
-    private func name(_ accountId: String) -> String {
-        guard let account = ledger.accounts[accountId] else { return "?" }
-        let outside = account.contactId != nil && account.type.map { !AccountTypes.budget.contains($0) } == true
-        return outside ? "\(account.name) (outside the budget)" : account.name
     }
 
     private func root(_ name: String) -> KeptAccount? { ledger.accounts.values.first { $0.parentId == nil && $0.name == name } }

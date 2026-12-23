@@ -286,8 +286,14 @@ actor Api {
     }
 
     /// The Envelopes page and one envelope's page (classic envelopes, 2026-12-17).
-    func envelopes() async throws -> EnvelopesView { try await call(url("/api/views/envelopes")) }
-    func envelope(_ envelopeId: String) async throws -> EnvelopeView { try await call(url("/api/views/envelope/\(envelopeId)")) }
+    func envelopes() async throws -> EnvelopesView {
+        if let page = try await local({ $0.sorting.envelopes() }) { return page }
+        return try await call(url("/api/views/envelopes"))
+    }
+    func envelope(_ envelopeId: String) async throws -> EnvelopeView {
+        if let page = try await local({ $0.envelopes.envelope(envelopeId) }) { return page }
+        return try await call(url("/api/views/envelope/\(envelopeId)"))
+    }
     /// Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
     /// unless `allowShort`.
     func moveEnvelopeMoney(_ body: EnvelopeMoveBody) async throws { try await write("/api/envelopes/moves", body) }
@@ -298,7 +304,10 @@ actor Api {
     }
 
     /// To sort (2026-12-20): entries not all in envelopes, or with a part on no category.
-    func toSort() async throws -> ToSortView { try await call(url("/api/views/to-sort")) }
+    func toSort() async throws -> ToSortView {
+        if let page = try await local({ $0.sorting.toSort() }) { return page }
+        return try await call(url("/api/views/to-sort"))
+    }
     /// An entry's whole category split; what the parts leave waits on its root.
     func setEntryCategories(_ transactionId: String, _ parts: [SplitPart]) async throws {
         let _: Empty = try await call(url("/api/transactions/\(transactionId)/categories"), method: "PUT",
@@ -330,19 +339,27 @@ actor Api {
         return try await call(url("/api/views/accounts"))
     }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
-    func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
+    func categories(tab: String) async throws -> CategoriesView {
+        if let page = try await local({ $0.sorting.categories(tab) }) { return page }
+        return try await call(url("/api/views/categories", ["tab": tab]))
+    }
     /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month.
     func account(_ id: String, offset: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
         if let page = try await local(more: offset > 0, { $0.accounts.account(id, offset: offset, cycle: cycle, month: month) }) { return page }
         return try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
     }
     func category(_ id: String, month: String? = nil) async throws -> CategoryView {
-        try await call(url("/api/views/categories/\(id)", ["month": month]))
+        if let page = try await local({ $0.sorting.category(id, month: month) }) { return page }
+        return try await call(url("/api/views/categories/\(id)", ["month": month]))
     }
     /// `show`: all, owed (they owe you), owe (you owe them) or archived.
-    func people(show: String = "all") async throws -> PeopleView { try await call(url("/api/views/people", ["show": show])) }
+    func people(show: String = "all") async throws -> PeopleView {
+        if let page = try await local({ $0.people.people(show: show) }) { return page }
+        return try await call(url("/api/views/people", ["show": show]))
+    }
     func personEntry(_ contactId: String, _ transactionId: String) async throws -> PersonEntryView {
-        try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
+        if let page = try await local({ $0.people.entry(contactId, transactionId) }) { return page }
+        return try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
     }
     func addPerson(_ body: ContactWrite) async throws { try await write("/api/contacts/", body) }
     func updatePerson(_ id: String, _ body: ContactWrite) async throws {
@@ -375,10 +392,22 @@ actor Api {
         let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
                                       body: try Api.encoder.encode(NoBody()))
     }
-    func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
-    func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
-    func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }
-    func entry(_ id: String) async throws -> TransactionDetails { try await call(url("/api/views/transactions/\(id)")) }
+    func person(_ id: String) async throws -> PersonView {
+        if let page = try await local({ $0.people.person(id) }) { return page }
+        return try await call(url("/api/views/people/\(id)"))
+    }
+    func todo() async throws -> TodoView {
+        if let page = try await local({ $0.entries.todo() }) { return page }
+        return try await call(url("/api/views/todo"))
+    }
+    func comingUp() async throws -> ComingUpView {
+        if let page = try await local({ $0.entries.comingUp() }) { return page }
+        return try await call(url("/api/views/coming-up"))
+    }
+    func entry(_ id: String) async throws -> TransactionDetails {
+        if let page = try await local({ $0.entries.entry(id) }) { return page }
+        return try await call(url("/api/views/transactions/\(id)"))
+    }
 
     /// Deletes an entry for good (finode keeps no history); the server answers with no body.
     func deleteEntry(_ id: String) async throws {
@@ -483,7 +512,10 @@ actor Api {
 
     // MARK: Tags
 
-    func tags() async throws -> [TagRead] { try await call(url("/api/tags/")) }
+    func tags() async throws -> [TagRead] {
+        if let page = try await local({ $0.entries.tags() }) { return page }
+        return try await call(url("/api/tags/"))
+    }
     /// The tags the Add page's row offers: the payee's usual ones first, then the most recent.
     func tagSuggestions(payee: String) async throws -> [String] {
         try await call(url("/api/tags/suggestions", ["payee": payee]))

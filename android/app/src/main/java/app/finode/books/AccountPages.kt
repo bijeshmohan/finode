@@ -252,12 +252,13 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
 /** The month asked for ("YYYY-MM"), never one still to come; this month for none. */
 internal fun pickedMonth(month: String?, today: LocalDate): YearMonth {
     val now = YearMonth.from(today)
-    val asked = try {
-        month?.takeIf { it.isNotEmpty() }?.let(YearMonth::parse)
-    } catch (_: DateTimeParseException) {
-        null
-    }
-    return minOf(asked ?: now, now)
+    return minOf(monthOrNull(month) ?: now, now)
+}
+
+internal fun monthOrNull(month: String?): YearMonth? = try {
+    month?.takeIf { it.isNotEmpty() }?.let(YearMonth::parse)
+} catch (_: DateTimeParseException) {
+    null
 }
 
 internal fun dayOrNull(day: String): LocalDate? = try {

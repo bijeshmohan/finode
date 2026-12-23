@@ -12,7 +12,7 @@ class EntryRows(private val ledger: Ledger) {
     private fun label(line: Line): Pair<String, String?> {
         val account = ledger.accounts[line.accountId] ?: return "?" to null
         return when {
-            ledger.isCategoryLine(line) -> account.name to null // a line not sorted yet is named for its root
+            ledger.isCategoryLine(line) -> (if (account.parentId == null) UNCATEGORISED_NAME else account.name) to null
             account.contactId != null -> account.name to PERSON
             else -> account.name to TYPE_ICONS[account.type]
         }
@@ -35,7 +35,7 @@ class EntryRows(private val ledger: Ledger) {
     private fun isPerson(line: Line) = ledger.accounts[line.accountId]?.contactId != null
 
     /** What a row is called without a payee, and its second line. */
-    private fun words(lines: List<Line>, payee: Boolean, note: String?): Pair<String, List<LinePart>> {
+    fun words(lines: List<Line>, payee: Boolean, note: String?): Pair<String, List<LinePart>> {
         val (debits, credits) = lines.partition { it.debit }
         val parts = mutableListOf<LinePart>()
         val title: String

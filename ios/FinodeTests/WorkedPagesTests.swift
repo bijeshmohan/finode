@@ -23,6 +23,8 @@ final class WorkedPagesTests: XCTestCase {
         var (a, b) = ("", "")
         dump(theirs, to: &a)
         dump(mine, to: &b)
+        // The server writes nothing as "0" in some places and "0.00" in others: the same money.
+        a = a.replacingOccurrences(of: "\"0\"", with: "\"0.00\"")
         if a != b {
             let (x, y) = (a.split(separator: "\n"), b.split(separator: "\n"))
             let at = zip(x, y).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(x.count, y.count)
@@ -50,7 +52,36 @@ final class WorkedPagesTests: XCTestCase {
             try check(path, answer, pages.lists.transactions(
                 month: asked["month"], filter: filter, text: asked["q"] ?? "", kind: asked["kind"], offset: offset,
                 limit: asked["limit"].flatMap { Int($0) } ?? ListPages.page))
-        default: return false
+        case "/api/views/envelopes": try check(path, answer, pages.sorting.envelopes())
+        case "/api/views/to-sort": try check(path, answer, pages.sorting.toSort())
+        case "/api/views/categories": try check(path, answer, pages.sorting.categories(asked["tab"]!))
+        case "/api/views/people": try check(path, answer, pages.people.people(show: asked["show"]!))
+        case "/api/views/coming-up": try check(path, answer, pages.entries.comingUp())
+        case "/api/views/todo": try check(path, answer, pages.entries.todo())
+        case "/api/tags/": try check(path, answer, pages.entries.tags())
+        default: return try one(pages, parts[0], asked, path, answer)
+        }
+        return true
+    }
+
+    /// A page about one thing: `/api/views/envelope/<id>` and the like.
+    private func one(_ pages: BookPages, _ address: String, _ asked: [String: String], _ path: String, _ answer: Any) throws -> Bool {
+        let parts = address.split(separator: "/").map(String.init).dropFirst()
+        let last = parts.last!
+        switch (parts.dropLast().joined(separator: "/"), last) {
+        case ("views/envelope", _): try check(path, answer, pages.envelopes.envelope(last))
+        case ("envelopes/entries", _): try check(path, answer, pages.envelopes.split(last))
+        case ("views/categories", _): try check(path, answer, pages.sorting.category(last, month: asked["month"]))
+        case ("views/people", _): try check(path, answer, pages.people.person(last))
+        case ("views/transactions", _): try check(path, answer, pages.entries.entry(last))
+        case (let of, "categories") where of.hasPrefix("transactions/"):
+            try check(path, answer, pages.sorting.split(String(of.dropFirst("transactions/".count))))
+        case (let of, _) where of.hasPrefix("views/people/") && of.hasSuffix("/entries"):
+            try check(path, answer, pages.people.entry(String(of.split(separator: "/")[2]), last))
+        default:
+            // What the phone still asks the server for: Home (the widgets), the forms and their suggestions.
+            XCTAssert(["home", "to-file", "to-categorise", "payee-suggestions", "forgive"].contains(last), "\(path) is not compared")
+            return false
         }
         return true
     }

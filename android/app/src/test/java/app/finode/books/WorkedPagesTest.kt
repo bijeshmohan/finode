@@ -4,8 +4,11 @@ import app.finode.api.ListFilter
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -20,7 +23,7 @@ import java.time.LocalDate
 /** backend/tests/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
  * from the same rows, must say exactly the same. */
 class WorkedPagesTest {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private fun <T> rows(example: JsonObject, table: String, of: KSerializer<T>): List<T> =
         example.getValue("rows").jsonObject[table]?.let { json.decodeFromJsonElement(ListSerializer(of), it) }.orEmpty()
@@ -33,12 +36,29 @@ class WorkedPagesTest {
             lines = rows(example, "postings", LineRow.serializer()),
             tags = rows(example, "tags", TagRow.serializer()),
             entryTags = rows(example, "transaction_tags", EntryTagRow.serializer()),
+            envelopes = rows(example, "envelopes", EnvelopeRow.serializer()),
+            moves = rows(example, "moves", MoveRow.serializer()),
+            legs = rows(example, "legs", LegRow.serializer()),
+            contacts = rows(example, "contacts", ContactRow.serializer()),
+            dealings = rows(example, "dealings", DealingRow.serializer()),
+            obligations = rows(example, "obligations", ObligationRow.serializer()),
+            settlements = rows(example, "settlements", SettlementRow.serializer()),
+            splits = rows(example, "splits", SplitRow.serializer()),
+            shares = rows(example, "shares", ShareRow.serializer()),
         ),
     )
 
     private inline fun <reified T> check(where: String, answer: JsonElement, mine: T): Boolean {
-        assertEquals(where, json.decodeFromJsonElement(serializer<T>(), answer), mine)
+        val theirs = json.decodeFromJsonElement(serializer<T>(), answer)
+        assertEquals(where, plain(json.encodeToJsonElement(theirs)), plain(json.encodeToJsonElement(mine)))
         return true
+    }
+
+    /** The server writes nothing as "0" in some places and "0.00" in others: the same money. */
+    private fun plain(answer: JsonElement): JsonElement = when (answer) {
+        is JsonObject -> JsonObject(answer.mapValues { plain(it.value) })
+        is JsonArray -> JsonArray(answer.map(::plain))
+        else -> if (answer == JsonPrimitive("0")) JsonPrimitive("0.00") else answer
     }
 
     /** Compares one page; false for one the phone does not work out itself yet. */
@@ -46,8 +66,10 @@ class WorkedPagesTest {
         val where = path.substringBefore('?').removePrefix("/api/")
         val asked = path.substringAfter('?', "").split('&').filter { it.isNotEmpty() }
             .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
-        val accounts = AccountPages(ledger, today)
-        val lists = ListPages(ledger, today)
+        val pages = Pages(ledger, today)
+        val accounts = pages.accounts
+        val lists = pages.lists
+        val last = where.substringAfterLast('/')
         val offset = asked["offset"]?.toInt() ?: 0
         return when {
             where == "views/accounts" -> check(path, answer, accounts.accounts())
@@ -59,7 +81,25 @@ class WorkedPagesTest {
                 val limit = asked["limit"]?.toInt() ?: ListPages.PAGE
                 check(path, answer, lists.transactions(asked["month"], filter, asked["q"].orEmpty(), asked["kind"], offset, limit))
             }
-            else -> false
+            where == "views/envelopes" -> check(path, answer, pages.sorting.envelopes())
+            where.startsWith("views/envelope/") -> check(path, answer, pages.envelopes.envelope(last)!!)
+            where.startsWith("envelopes/entries/") -> check(path, answer, pages.envelopes.split(last))
+            where == "views/to-sort" -> check(path, answer, pages.sorting.toSort())
+            where == "views/categories" -> check(path, answer, pages.sorting.categories(asked.getValue("tab")))
+            where.startsWith("views/categories/") -> check(path, answer, pages.sorting.category(last, asked["month"])!!)
+            where.startsWith("transactions/") && last == "categories" -> check(path, answer, pages.sorting.split(where.split('/')[1]))
+            where == "views/people" -> check(path, answer, pages.people.people(asked.getValue("show")))
+            where.startsWith("views/people/") && "/entries/" in where ->
+                check(path, answer, pages.people.entry(where.split('/')[2], last)!!)
+            where.startsWith("views/people/") && last != "forgive" -> check(path, answer, pages.people.person(last)!!)
+            where.startsWith("views/transactions/") -> check(path, answer, pages.entries.entry(last)!!)
+            where == "views/coming-up" -> check(path, answer, pages.entries.comingUp())
+            where == "views/todo" -> check(path, answer, pages.entries.todo())
+            where == "tags/" -> check(path, answer, pages.entries.tags())
+            else -> {
+                assertTrue("$path is not compared", where in FROM_THE_SERVER || last == "forgive")
+                false
+            }
         }
     }
 
@@ -74,6 +114,11 @@ class WorkedPagesTest {
             }
         }
         assertTrue("$name compared only $compared pages", compared >= 10)
+    }
+
+    private companion object {
+        /** What the phone still asks the server for: Home (the widgets), the forms and their suggestions. */
+        val FROM_THE_SERVER = setOf("views/home", "views/to-file", "views/to-categorise", "transactions/payee-suggestions")
     }
 
     @Test

@@ -113,6 +113,10 @@ struct BookPages: Sendable {
     let today: CalendarDay
     var accounts: AccountPages { AccountPages(ledger: ledger, today: today) }
     var lists: ListPages { ListPages(ledger: ledger, today: today) }
+    var envelopes: EnvelopePages { EnvelopePages(ledger: ledger, today: today) }
+    var sorting: SortingPages { SortingPages(ledger: ledger, today: today, envelopePages: envelopes) }
+    var people: PeoplePages { PeoplePages(ledger: ledger) }
+    var entries: EntryPages { EntryPages(ledger: ledger, today: today, sorting: sorting) }
 }
 
 /// The phone's own copy of the person's books: kept on a shelf, in memory as a `Ledger`, and brought up to date from the
@@ -304,10 +308,21 @@ struct Tables {
     private var tags: [String: KeptTag] = [:]
     private var entryTags: [String: KeptEntryTag] = [:]
     private var legs: [String: KeptLeg] = [:]
+    private var envelopes: [String: KeptEnvelope] = [:]
+    private var moves: [String: KeptMove] = [:]
+    private var contacts: [String: KeptContact] = [:]
+    private var dealings: [String: KeptDealing] = [:]
+    private var obligations: [String: KeptObligation] = [:]
+    private var settlements: [String: KeptSettlement] = [:]
+    private var splits: [String: KeptSplit] = [:]
+    private var shares: [String: KeptShare] = [:]
 
     var rows: Rows {
         Rows(profile: profiles.values.first ?? KeptProfile(), accounts: Array(accounts.values), entries: Array(entries.values),
-             lines: Array(lines.values), tags: Array(tags.values), entryTags: Array(entryTags.values))
+             lines: Array(lines.values), tags: Array(tags.values), entryTags: Array(entryTags.values),
+             envelopes: Array(envelopes.values), moves: Array(moves.values), legs: Array(legs.values),
+             contacts: Array(contacts.values), dealings: Array(dealings.values), obligations: Array(obligations.values),
+             settlements: Array(settlements.values), splits: Array(splits.values), shares: Array(shares.values))
     }
 
     func with(_ changed: [StoredRow], without gone: [RowKey]) throws -> Tables {
@@ -328,6 +343,14 @@ struct Tables {
         try take("tags", \.tags)
         try take("transaction_tags", \.entryTags)
         try take("legs", \.legs)
+        try take("envelopes", \.envelopes)
+        try take("moves", \.moves)
+        try take("contacts", \.contacts)
+        try take("dealings", \.dealings)
+        try take("obligations", \.obligations)
+        try take("settlements", \.settlements)
+        try take("splits", \.splits)
+        try take("shares", \.shares)
         return next
     }
 

@@ -96,6 +96,9 @@ def household(client) -> None:
     ]
     ok(client.post("/api/transactions/", json={"date": "2026-09-09", "payee": "Employer", "postings": lines}))
     entry(client, "2026-09-09", "60", {"id": accounts["Expenses"]["id"]}, bank, payee="Unsorted")
+    # Nobody named: a list calls these by where the money went, and neither is sorted yet.
+    entry(client, "2026-09-07", "35", {"id": accounts["Expenses"]["id"]}, bank)
+    entry(client, "2026-09-06", "15.50", bank, {"id": accounts["Income"]["id"]}, comment="found it")
     entry(client, "2026-09-25", "15000", loan, bank, payee="EMI", comment="next one")
     entry(client, "2026-10-02", "450", categories["Groceries"], accounts["Visa"], payee="DMart")
 
@@ -106,6 +109,13 @@ def household(client) -> None:
     ok(client.post(f"/api/contacts/{carol['id']}/forgive", json=let_off))
     large = {"direction": "sent", "purpose": "loan", "amount": "20000", "account_id": bank["id"], "date": "2026-09-05"}
     ok(client.post(f"/api/contacts/{alice['id']}/transfers", json={**large, "outside": True}))
+    # Owed the same both ways, in the budget and outside it; and someone put away.
+    even = ok(client.post("/api/contacts/", json={"name": "Esha"}))
+    for owed in ({"direction": "receivable"}, {"direction": "payable", "outside": True}):
+        opening = {**owed, "amount": "123456.50", "date": "2026-08-21"}
+        ok(client.post(f"/api/contacts/{even['id']}/opening-balance", json=opening))
+    away = ok(client.post("/api/contacts/", json={"name": "Dev", "phone": "98"}))
+    ok(client.post(f"/api/contacts/{away['id']}/archive"))
 
 
 def many(client) -> None:

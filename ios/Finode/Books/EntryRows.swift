@@ -7,12 +7,14 @@ struct EntryRows {
 
     private static let opening = "flag"
     private static let several = "layers"
-    private static let uncategorised = "circle-dashed"
+    static let uncategorised = "circle-dashed"
     private static let person = "user"
     private static let transfer = "arrow-left-right"
     private static let stockOpeningNote = "Initial account balance"
 
-    private func name(_ line: Line) -> String { ledger.accounts[line.accountId]?.name ?? "?" }
+    private func name(_ line: Line) -> String {
+        ledger.isUnsorted(line) ? uncategorisedName : ledger.accounts[line.accountId]?.name ?? "?"
+    }
     private func isPerson(_ line: Line) -> Bool { ledger.accounts[line.accountId]?.contactId != nil }
     private func isOpening(_ lines: [Line]) -> Bool {
         ledger.openingBalances.map { id in lines.contains { $0.accountId == id } } ?? false
@@ -30,7 +32,7 @@ struct EntryRows {
     }
 
     /// What a row is called without a payee, and its second line.
-    private func words(_ lines: [Line], payee: Bool, note: String?) -> (String, [LinePart]) {
+    func words(_ lines: [Line], payee: Bool, note: String?) -> (String, [LinePart]) {
         let debits = lines.filter(\.debit), credits = lines.filter { !$0.debit }
         var parts: [LinePart] = []
         let title: String
