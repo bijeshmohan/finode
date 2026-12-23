@@ -55,7 +55,7 @@ final class TitleBarTests: XCTestCase {
     private func api() -> Api {
         Api(base: URL(string: base)!,
             outbox: Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json")),
-            onSignedOut: {})
+            changes: Changes(), onSignedOut: {})
     }
 
     /// Shows the page as a tab does (its stack, the avatar in the toolbar), scrolls it and reads where its title is.
