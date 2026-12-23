@@ -143,3 +143,40 @@ def test_envelopes_are_named_once(client, books):
     assert client.post("/api/envelopes/", json={"name": "food"}).status_code == 400
     renamed = client.patch(f"/api/envelopes/{books['food']['id']}", json={"name": "Groceries"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Groceries"
+
+
+def test_opening_balances_come_out_of_unallocated_and_wait_for_nothing(client, books, root_accounts):
+    """What a card already owed, or a balance put right, is not spending: Unallocated takes it (2026-12-23)."""
+    before = envelopes(client)
+    debt = account(client, root_accounts, "Old card", "Liabilities", balance="150")
+    lowered = client.patch(f"/api/accounts/{books['bank']['id']}", json={"balance": "960"})
+    assert lowered.status_code == 200, lowered.text
+    after = envelopes(client)
+    assert float(after["unallocated"]) == float(before["unallocated"]) - 190
+    assert (after["to_file"], after["to_file_total"]) == (0, "0.00")
+    assert client.get("/api/views/envelopes").json()["to_sort"] == 0
+    assert client.get("/api/views/to-sort").json()["entries"] == []
+    assert client.get("/api/views/to-file").json()["entries"] == []
+    # Nor is it spending in the month; what is really spent from the same card still waits.
+    assert record(client, debt, books["expenses"], "30").status_code == 201
+    assert envelopes(client)["to_file_total"] == "30.00"
+    assert client.get("/api/views/to-sort").json()["count"] == 1
+
+
+def test_only_the_part_against_opening_balances_waits_for_nothing(client, books, root_accounts):
+    account(client, root_accounts, "Old card", "Liabilities", balance="150")
+    everything = client.get("/api/accounts/").json()
+    opening = next(a for a in everything if a["name"] == "Opening Balances")
+    made = client.post(
+        "/api/transactions/",
+        json={
+            "postings": [
+                leg(books["expenses"], "debit", "60"),
+                leg(opening, "debit", "40"),
+                leg(books["bank"], "credit", "100"),
+            ],
+            "envelopes": split((books["food"], "25")),
+        },
+    )
+    assert made.status_code == 201, made.text
+    assert envelopes(client)["to_file_total"] == "35.00"

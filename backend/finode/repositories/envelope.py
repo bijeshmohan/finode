@@ -17,8 +17,9 @@ from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, select
 
 from ..clock import LAST_DAY
-from ..models.account import BUDGET_KEYS, CREDIT_KEY
+from ..models.account import BUDGET_KEYS, CREDIT_KEY, OPENING_BALANCES_ACCOUNT_NAME
 from ..models.envelope import CREDIT, INFLOW, OUTFLOW, UNALLOCATED, Envelope, Leg, Move
+from ..models.transaction import Posting, PostingSide
 from .account import AccountRepository
 from .book import BookRepository
 from .cache import remembered
@@ -212,7 +213,8 @@ class EnvelopeRepository:
 
     def unfiled(self, date_to: date = LAST_DAY) -> dict[UUID, tuple[Decimal, date]]:
         """The entries whose money left the budget and is not all in envelopes: what came out of Unallocated for each,
-        and its day."""
+        and its day. The part against Opening Balances is left out: what an account already owed, or a balance put
+        right, is not spending, so Unallocated takes it and it waits for no envelope (2026-12-23)."""
         system = self.system()
         edge = {system.get(key) for key in (INFLOW, OUTFLOW, CREDIT)}  # together, what crossed the budget's edge
         left_budget: dict[UUID, Decimal] = {}
@@ -224,7 +226,38 @@ class EnvelopeRepository:
                 left_budget[leg.transaction_id] = left_budget.get(leg.transaction_id, ZERO) + leg.amount
             elif leg.envelope_id == system.get(UNALLOCATED) and leg.amount < 0:
                 taken[leg.transaction_id] = (-leg.amount, leg.date)
-        return {t: found for t, found in taken.items() if left_budget.get(t, ZERO) > 0}
+        taken = {t: found for t, found in taken.items() if left_budget.get(t, ZERO) > 0}
+        if not taken:
+            return taken
+        opening = self._against_opening_balances()
+        return {
+            t: (left - opening.get(t, ZERO), when) for t, (left, when) in taken.items() if left > opening.get(t, ZERO)
+        }
+
+    def _against_opening_balances(self) -> dict[UUID, Decimal]:
+        """What each entry took off balances through Opening Balances (its debits there less its credits), for the
+        entries that took any. One query, remembered for the request."""
+        accounts = AccountRepository(self.db, self.uid)
+        equity_id = accounts.root_ids().get("Equity")
+        opening_id = next(
+            (
+                a.id
+                for a in accounts.list()
+                if a.name == OPENING_BALANCES_ACCOUNT_NAME and a.parent_id is not None and a.parent_id == equity_id
+            ),
+            None,
+        )
+        if opening_id is None:
+            return {}
+        statement = select(Posting.transaction_id, Posting.side, Posting.amount).where(
+            Posting.user_id == self.uid, Posting.account_id == opening_id
+        )
+        taken: dict[UUID, Decimal] = {}
+        for transaction_id, side, amount in remembered(
+            self.db, ("opening_lines", self.uid), lambda: self.db.exec(statement).all()
+        ):
+            taken[transaction_id] = taken.get(transaction_id, ZERO) + (amount if side == PostingSide.DEBIT else -amount)
+        return {t: amount for t, amount in taken.items() if amount > 0}
 
     def balances(self, date_to: date = LAST_DAY) -> dict[UUID, Decimal]:
         """What is in every envelope on a day, finode's own too (Inflow is below zero: all that ever came in)."""

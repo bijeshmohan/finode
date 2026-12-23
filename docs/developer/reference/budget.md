@@ -92,7 +92,9 @@ most what left; money that came in (a refund) may name the envelopes it gives ba
 the categories: a category says what the money was for, an envelope where it came from. Editing an entry keeps its
 split while it fits, drops it when the entry no longer crosses the budget's edge or crosses it the other way, and
 refuses an edit that leaves the split too big. What left the budget and is in no envelope comes out of Unallocated and waits
-on `/views/to-file` (counted from the first fill).
+on `/views/to-file` (counted from the first fill). The part of an entry against `Opening Balances` waits for nothing
+(the owner's rule, 2026-12-23): what a card already owed when it was added, or a balance adjusted down, is not spending,
+so Unallocated takes it and it is in no To sort list, count or month's *unfiled* (`EnvelopeRepository.unfiled`).
 
 `services/budget.py` (`BudgetService`) reads one month of them, for the month's view (`/api/views/home`, read by the phones' widgets: Left in envelopes, the bar, the pace and
 per-day figures, Watch, Where it went) and changes nothing:
