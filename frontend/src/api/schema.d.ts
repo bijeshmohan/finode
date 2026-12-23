@@ -1404,7 +1404,12 @@ export interface paths {
          */
         get: operations["changes_api_sync_get"];
         put?: never;
-        post?: never;
+        /**
+         * Send
+         * @description Make one change the person made on their phone. Sent again with the same `key`, it is made once and answers the
+         *     same. The answer is 200 whatever became of it: `status` says whether it was made, refused, or overtaken.
+         */
+        post: operations["send_api_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3170,6 +3175,25 @@ export interface components {
             total: string;
         };
         /**
+         * Change
+         * @description Make an entry what the form now says.
+         */
+        Change: {
+            /** Based On */
+            based_on: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change";
+            form: components["schemas"]["EntryForm"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
          * ClosedAccount
          * @description An account that was closed: the outermost of its closed branch.
          */
@@ -3485,6 +3509,21 @@ export interface components {
             date: string;
             /** Spent */
             spent: string;
+        };
+        /** Delete */
+        Delete: {
+            /** Based On */
+            based_on: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "delete";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** EntryForm */
         EntryForm: {
@@ -4396,6 +4435,23 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * MoveMoney
+         * @description Fill an envelope, or move money between two, under the id the phone gave the move.
+         */
+        MoveMoney: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "move";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            move: components["schemas"]["EnvelopeMoveCreate"];
+        };
         /** NetWorthLine */
         NetWorthLine: {
             /** Amount */
@@ -4919,6 +4975,23 @@ export interface components {
             /** Last Name */
             last_name?: string | null;
         };
+        /**
+         * Record
+         * @description Record a new entry, under the id the phone gave it.
+         */
+        Record: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "record";
+            form: components["schemas"]["EntryForm"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** RegisterEntry */
         RegisterEntry: {
             /**
@@ -5416,6 +5489,46 @@ export interface components {
             title: string;
         };
         /**
+         * SortCategories
+         * @description Split an entry across categories (`PUT /api/transactions/{transaction_id}/categories`).
+         */
+        SortCategories: {
+            /** Based On */
+            based_on: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "categories";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["CategoryPart"][];
+        };
+        /**
+         * SortEnvelopes
+         * @description Split an entry across envelopes (`PUT /api/envelopes/entries/{transaction_id}`).
+         */
+        SortEnvelopes: {
+            /** Based On */
+            based_on: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "envelopes";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["EnvelopePart"][];
+        };
+        /**
          * StepRead
          * @description A first step for a new person; the app knows where each `key` leads.
          */
@@ -5458,6 +5571,39 @@ export interface components {
              */
             today: string;
             totals: components["schemas"]["SyncTotals"] | null;
+        };
+        /**
+         * SyncSend
+         * @description One change the person made on the phone.
+         */
+        SyncSend: {
+            /** Action */
+            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"];
+            /** Epoch */
+            epoch: string;
+            /** Key */
+            key: string;
+        };
+        /**
+         * SyncSent
+         * @description What became of it. Only `done` changed anything.
+         *
+         *     - `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.
+         *     - `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.
+         *     - `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.
+         *     - `gone`: the entry was deleted somewhere else.
+         *     - `reset`: the books were erased since: download them again.
+         */
+        SyncSent: {
+            /** Reason */
+            reason?: string | null;
+            /** Revision */
+            revision?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "refused" | "clash" | "gone" | "reset";
         };
         /**
          * SyncTotals
@@ -8615,6 +8761,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_api_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncSent"];
                 };
             };
             /** @description Validation Error */

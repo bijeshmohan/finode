@@ -1,19 +1,21 @@
-"""Reads the change feed: what changed in a person's synced rows after a revision."""
+"""Reads the change feed: what changed in a person's synced rows after a revision. Keeps the receipts of what phones sent."""
 
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, Table, and_, case, delete, select, tuple_, update
+from sqlalchemy import Row, Table, and_, case, delete, event, or_, select, tuple_, update
 from sqlmodel import Session, SQLModel, col, func
 
-from ..models.envelope import Leg
+from ..models.contact import Dealing
+from ..models.envelope import Leg, Move
 from ..models.profile import Profile
-from ..models.sync import SyncChange, SyncState
+from ..models.sync import Receipt, SyncChange, SyncState
 from ..models.sync_triggers import SYNCED
-from ..models.transaction import Posting, PostingSide
+from ..models.transaction import Posting, PostingSide, Transaction
 
 # What a phone has no use for: whose row it is (its own), the book (there is one) and when the row was last written.
 LEFT_OUT = {"user_id", "book_id", "updated"}
@@ -90,6 +92,89 @@ class SyncRepository:
 
     def _totals(self, group: Any, value: Any, owner: Any) -> dict[UUID, Decimal]:
         return dict(self.db.execute(select(group, func.sum(value)).where(owner == self.uid).group_by(group)).all())
+
+    # ---- what a phone sends ------------------------------------------------------------------------
+
+    def take_turn(self) -> str | None:
+        """Wait for any other writer to these books and keep them out until this transaction ends, as the triggers do at
+        the first write. Taken before anything is read, so what a change is checked against is what it changes, and two
+        phones sending at once cannot deadlock. Answers the epoch."""
+        self.db.rollback()
+        return self.db.execute(
+            select(col(SyncState.epoch)).where(col(SyncState.user_id) == self.uid).with_for_update()
+        ).scalar_one_or_none()
+
+    def head(self) -> int:
+        return (
+            self.db.execute(
+                select(func.max(SyncChange.revision)).where(col(SyncChange.user_id) == self.uid)
+            ).scalar_one()
+            or 0
+        )
+
+    def receipt(self, key: str) -> Receipt | None:
+        return self.db.get(Receipt, (self.uid, key))
+
+    @contextmanager
+    def receipted(self, key: str) -> Generator[None]:
+        """Whatever is committed inside is committed with its receipt, or neither is. The services commit for
+        themselves, so the receipt goes in at that moment, when everything they wrote has its revision."""
+
+        def sign(db: Session) -> None:
+            db.flush()
+            db.add(Receipt(user_id=self.uid, key=key, revision=self.head()))
+
+        event.listen(self.db, "before_commit", sign, once=True)
+        try:
+            yield
+        finally:
+            if event.contains(self.db, "before_commit", sign):
+                event.remove(self.db, "before_commit", sign)
+
+    def has_entry(self, transaction_id: UUID) -> bool:
+        return (
+            self.db.execute(
+                select(col(Transaction.id)).where(
+                    col(Transaction.user_id) == self.uid, col(Transaction.id) == transaction_id
+                )
+            ).first()
+            is not None
+        )
+
+    def entry_revision(self, transaction_id: UUID) -> int:
+        """The revision that last changed an entry in any way: itself, its lines, tags, gift, or its envelopes."""
+
+        def ids(model: Any, column: Any) -> list[str]:
+            found = self.db.execute(
+                select(model.id).where(model.user_id == self.uid, column == transaction_id)
+            ).scalars()
+            return [i.hex for i in found]
+
+        moves = ids(Move, col(Move.transaction_id))
+        legs = [
+            i.hex
+            for i in self.db.execute(
+                select(col(Leg.id)).where(col(Leg.user_id) == self.uid, col(Leg.move_id).in_([UUID(m) for m in moves]))
+            ).scalars()
+        ]
+        c = col(SyncChange.row_key)
+        table = col(SyncChange.table_name)
+        rows = {
+            "transactions": [transaction_id.hex],
+            "postings": ids(Posting, col(Posting.transaction_id)),
+            "dealings": ids(Dealing, col(Dealing.transaction_id)),
+            "moves": moves,
+            "legs": legs,
+        }
+        # A tag taken off is known only by its key, which begins with the entry's.
+        matches = [and_(table == "transaction_tags", c.startswith(f"{transaction_id.hex}:"))]
+        matches += [and_(table == name, c.in_(keys)) for name, keys in rows.items() if keys]
+        return (
+            self.db.execute(
+                select(func.max(SyncChange.revision)).where(col(SyncChange.user_id) == self.uid, or_(*matches))
+            ).scalar_one()
+            or 0
+        )
 
     def start_again(self, keep_profile: bool) -> None:
         """After the books were erased: forget every change, so the next revision belongs to a new epoch and phones

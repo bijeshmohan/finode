@@ -348,8 +348,9 @@ class EnvelopeService:
             note=move.note,
         )
 
-    def move(self, data: EnvelopeMoveCreate) -> EnvelopeMoveRead:
-        """Fill an envelope (from Unallocated), move money between two, or take it back to Unallocated."""
+    def move(self, data: EnvelopeMoveCreate, move_id: UUID | None = None) -> EnvelopeMoveRead:
+        """Fill an envelope (from Unallocated), move money between two, or take it back to Unallocated. `move_id` is
+        the id a phone already gave it."""
         if data.from_envelope_id is None and data.to_envelope_id is None:
             raise EnvelopeError("choose an envelope to move money into or out of!")
         if data.from_envelope_id == data.to_envelope_id:
@@ -362,7 +363,9 @@ class EnvelopeService:
         self._check_amount(data.amount)
         when = data.date or local_today()
         self._check_room(data.from_envelope_id, data.amount, when, data.allow_short)
-        [move] = self.er.add_fills([NewFill(when, data.from_envelope_id, data.to_envelope_id, data.amount, data.note)])
+        [move] = self.er.add_fills(
+            [NewFill(when, data.from_envelope_id, data.to_envelope_id, data.amount, data.note, move_id)]
+        )
         self.er.db.commit()
         return self._move_read(move)
 

@@ -1,13 +1,16 @@
 """What the phone apps need to keep their own copy of the books in step (docs/developer/reference/sync.md): a revision
 per person, and for every row they keep, the revision that last changed or deleted it.
 
-Only the database's own triggers write here (models/sync_triggers.py), so no way of writing to the books, a bulk update
-or a script included, can go around them."""
+Only the database's own triggers write those (models/sync_triggers.py), so no way of writing to the books, a bulk update
+or a script included, can go around them. `receipts` is the other way round: what the phones have sent."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Index, false
+from sqlalchemy import BigInteger, DateTime, Index, false
 from sqlmodel import Field, SQLModel
+
+from .utils import utc_now
 
 
 class SyncState(SQLModel, table=True):
@@ -33,3 +36,17 @@ class SyncChange(SQLModel, table=True):
     row_key: str = Field(primary_key=True, max_length=65)
     revision: int = Field(sa_type=BigInteger)
     deleted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+
+
+class Receipt(SQLModel, table=True):
+    """A change a phone sent and the server made, saved with it in one commit: the same key again answers with this and
+    changes nothing. It outlives what it changed, so an entry deleted since is not recorded a second time."""
+
+    __tablename__ = "receipts"
+
+    user_id: UUID = Field(primary_key=True, foreign_key="auth.users.id")
+    # The phone's own name for the change.
+    key: str = Field(primary_key=True, max_length=100)
+    # The latest revision once it was made: what the phone's next change to the same entry is based on.
+    revision: int = Field(sa_type=BigInteger)
+    created: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))

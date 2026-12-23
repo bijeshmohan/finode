@@ -10,7 +10,7 @@ come back, and A's books must be exactly as they were afterwards.
 
 import json
 from contextlib import contextmanager
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.routing import APIRoute
@@ -117,6 +117,7 @@ REFERENCES = {
     ("POST", "/api/transactions/batch"),
     ("POST", "/api/assistants/tokens"),
     ("POST", "/api/entries"),
+    ("POST", "/api/sync"),
     ("POST", "/api/views/entry-share-preview"),
     ("POST", "/api/envelopes/fill"),
     ("POST", "/api/envelopes/moves"),
@@ -619,6 +620,50 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
                 "envelopes": [{"envelope_id": treats, "amount": "5"}],
             },
         )
+        # What a phone sends answers 200 and says what became of it.
+        epoch = client.get("/api/sync").json()["epoch"]
+        gone, no = "gone", "refused"
+        everything = 10**9
+        row = {"amount": "5"}
+        for label, wanted, action in (
+            ("delete A's entry", "done", {"do": "delete", "id": world.transaction_ids[0], "based_on": everything}),
+            (
+                "split A's entry",
+                gone,
+                {"do": "categories", "id": world.transaction_ids[0], "based_on": everything, "parts": []},
+            ),
+            (
+                "sort A's entry",
+                gone,
+                {"do": "envelopes", "id": world.transaction_ids[0], "based_on": everything, "parts": []},
+            ),
+            (
+                "record on A's account",
+                no,
+                {
+                    "do": "record",
+                    "id": str(uuid4()),
+                    "form": {
+                        "kind": "transfer",
+                        "date": "2026-01-01",
+                        "rows": [
+                            {"choice": a["HDFC"], "side": "debit", **row},
+                            {"choice": mine, "side": "credit", **row},
+                        ],
+                    },
+                },
+            ),
+            (
+                "fill A's envelope from a phone",
+                no,
+                {"do": "move", "id": str(uuid4()), "move": {"date": "2026-01-01", "to_envelope_id": treats, **row}},
+            ),
+        ):
+            sent = {"epoch": epoch, "key": str(uuid4()), "action": action}
+            answer = client.post("/api/sync", json=sent)
+            refusals.append(label)
+            assert answer.json()["status"] == wanted, (label, answer.text)
+            assert not leaked(world, answer.text, json.dumps(sent)), label
     assert len(refusals) >= 18
     assert books_of(client, TEST_USER_ID) == before_a, "A's books were changed"
     assert books_of(client, B_USER) == before_b, "a refused request still changed B's books"

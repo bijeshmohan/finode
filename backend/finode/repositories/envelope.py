@@ -59,6 +59,8 @@ class NewFill:
     to_id: UUID | None
     amount: Decimal
     note: str | None = None
+    # The id a phone gave it while it was offline.
+    id: UUID | None = None
 
 
 class EntryMove(NamedTuple):
@@ -288,7 +290,17 @@ class EnvelopeRepository:
         """Write some moves of the person's, together."""
         book_id, system = self.ledger()
         fills = builtins.list(fills)
-        made = [Move(user_id=self.uid, book_id=book_id, date=f.date, transaction_id=None, note=f.note) for f in fills]
+        made = [
+            Move(
+                **({"id": f.id} if f.id else {}),
+                user_id=self.uid,
+                book_id=book_id,
+                date=f.date,
+                transaction_id=None,
+                note=f.note,
+            )
+            for f in fills
+        ]
         self.db.add_all(made)
         self.db.flush()
         for move, f in zip(made, fills, strict=True):

@@ -40,6 +40,7 @@ from .services.expense_sharing import ExpenseSharingService
 from .services.income_sharing import IncomeSharingService
 from .services.oauth_grant import OAuthGrantService
 from .services.obligation import ObligationService
+from .services.phone import PhoneService
 from .services.settlement import SettlementService
 from .services.sync import SyncService
 from .services.todo import TodoService
@@ -299,6 +300,17 @@ def get_sync_service(
     return SyncService(SyncRepository(db, user.id), accounts, pr)
 
 
+def get_phone_service(
+    db: Session = Depends(get_db_session),
+    user: CurrentUser = Depends(require_authenticated_user),
+    transactions: TransactionService = Depends(get_transaction_service),
+    entries: EntryService = Depends(get_entry_service),
+    categorise: CategoriseService = Depends(get_categorise_service),
+    envelopes: EnvelopeService = Depends(get_envelope_service),
+) -> PhoneService:
+    return PhoneService(SyncRepository(db, user.id), transactions, entries, categorise, envelopes)
+
+
 Accounts = Annotated[AccountService, Depends(get_account_service)]
 Categories = Annotated[CategoryService, Depends(get_category_service)]
 ContactSummaries = Annotated[ContactSummaryService, Depends(get_contact_summary_service)]
@@ -323,3 +335,4 @@ OAuthGrants = Annotated[OAuthGrantService, Depends(get_oauth_grant_service)]
 Entries = Annotated[EntryService, Depends(get_entry_service)]
 Categorise = Annotated[CategoriseService, Depends(get_categorise_service)]
 Sync = Annotated[SyncService, Depends(get_sync_service)]
+Phone = Annotated[PhoneService, Depends(get_phone_service)]

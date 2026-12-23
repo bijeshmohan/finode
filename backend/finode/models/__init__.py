@@ -15,7 +15,7 @@ from .contact import (
 from .envelope import Envelope, Leg, Move
 from .oauth_grant import OAuthGrant
 from .profile import Profile
-from .sync import SyncChange, SyncState
+from .sync import Receipt, SyncChange, SyncState
 from .sync_triggers import SYNCED
 from .tag import Tag, TransactionTag
 from .transaction import Posting, Transaction
@@ -36,6 +36,7 @@ __all__ = [
     "Obligation",
     "Posting",
     "Profile",
+    "Receipt",
     "Request",
     "Settlement",
     "Share",

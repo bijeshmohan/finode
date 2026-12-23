@@ -3,8 +3,8 @@
 from fastapi import APIRouter, Depends, Query
 
 from ..auth.identity import require_authenticated_user
-from ..dependencies import Sync
-from ..schemas.sync import SyncPage
+from ..dependencies import Phone, Sync
+from ..schemas.sync import SyncPage, SyncSend, SyncSent
 from ..services.sync import PAGE
 
 router = APIRouter(prefix="/sync", tags=["sync"], dependencies=[Depends(require_authenticated_user)])
@@ -20,3 +20,10 @@ def changes(
     """What changed in your books after revision `after` of `epoch`; everything when neither is given. Ask again with the
     answer's `epoch` and `revision` while there is `more`, then apply the pages together."""
     return sync.changes(epoch, after, limit)
+
+
+@router.post("", response_model=SyncSent)
+def send(sent: SyncSend, phone: Phone):
+    """Make one change the person made on their phone. Sent again with the same `key`, it is made once and answers the
+    same. The answer is 200 whatever became of it: `status` says whether it was made, refused, or overtaken."""
+    return phone.send(sent)
