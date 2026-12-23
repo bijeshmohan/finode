@@ -11,7 +11,8 @@ func offlineFolder(_ name: String) -> URL {
     return folder.appendingPathComponent(name)
 }
 
-/// The last answer of every screen the app read (GET under /api), so the screens still open while there is no network.
+/// The last answer of what the app still reads from the server (GET under /api: the forms, the profile, Home), so it still
+/// opens while there is no network; the books themselves are in `Copy`.
 /// One file per address; cleared on signing out.
 final class ViewCache: @unchecked Sendable {
     private let folder = offlineFolder("views")
@@ -38,6 +39,18 @@ final class ViewCache: @unchecked Sendable {
         defer { lock.unlock() }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? data.write(to: file(key), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Drops what the server has not answered since `moment`: pages the phone now works out itself, forms of what is gone.
+    func forget(before moment: Date) {
+        lock.lock()
+        defer { lock.unlock() }
+        let kept = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in kept {
+            if let changed = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, changed < moment {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
     }
 
     func clear() {

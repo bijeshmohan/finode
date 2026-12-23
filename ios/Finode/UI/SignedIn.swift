@@ -191,12 +191,13 @@ private struct Tabs: View {
         .onChange(of: online.connected) { _, up in
             if up { changes += 1 } // back online: read the books again
         }
-        // Online (at the start, back online, or back in front): send what was saved offline, then keep a copy of the
-        // main screens and the Add screen's choices, so they open the next time there is no network.
+        // Online (at the start, back online, or back in front): send what was saved offline, then bring the
+        // books on the phone up to date.
         .task(id: "\(online.connected)-\(phase == .active)") {
             guard online.connected, phase == .active else { return }
             await outbox.sync(api: api)
-            await Prefetch.shared.run(api, everything: true)
+            await Prefetch.run(api)
+            await api.forgetOldCopies()
         }
         // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
         .task(id: phase == .active) {
@@ -210,9 +211,9 @@ private struct Tabs: View {
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
         // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.
         .task(id: "\(changes)-\(phase == .active)") {
-            // The books changed: the main pages' copies on the phone are read again, so a page opened next shows
-            // the change at once (the pages on screen read it themselves).
-            if changes > 0 { await Prefetch.shared.run(api, everything: false) }
+            // The books changed: the phone's copy comes up to date, so a page opened next shows the change at once
+            // (the pages on screen read it themselves).
+            if changes > 0 { await Prefetch.run(api) }
             await BillReminders.refresh(api: api, books: books)
             if phase == .active { await WidgetFeed.refresh(api: api, books: books) }
         }
