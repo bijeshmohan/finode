@@ -157,6 +157,10 @@ class Copy(
         return "${mark.epoch} ${mark.revision} $here"
     }
 
+    /** The pages and what they show of one entry, both of the same moment. */
+    @Synchronized
+    fun look(entryId: String): Pair<Pages, String>? = pages()?.let { it to seen(entryId)!! }
+
     /** The revision that what the person saw stands for. What came in from elsewhere while they typed does not count: they
      * have not seen it. Their own changes do. */
     private fun basis(seen: String): Long {

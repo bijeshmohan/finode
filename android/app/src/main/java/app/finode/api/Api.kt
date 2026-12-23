@@ -192,6 +192,8 @@ class Api(
             false
         } catch (e: Refused) {
             throw ApiError(e.message ?: "Something went wrong.", 400)
+        } catch (_: RuntimeException) {
+            false // the phone cannot keep it (no room left): the server may
         }
         if (made) toSend()
         made
@@ -542,6 +544,13 @@ class Api(
 
     suspend fun entry(id: String): TransactionDetails =
         local { it.entries.entry(id) } ?: get("/api/views/transactions/$id", TransactionDetails.serializer())
+
+    /** An entry with what [seen] says of it, both of the same moment: what is done from its page is done to just that. */
+    suspend fun entrySeen(id: String): Pair<String?, TransactionDetails> {
+        val read = entry(id) // brings the books up to date first
+        val (pages, seen) = withContext(Dispatchers.IO) { books?.look(id) } ?: return null to read
+        return pages.entries.entry(id)?.let { seen to it } ?: (null to read)
+    }
 
     /** Deletes an entry for good (finode keeps no history). */
     suspend fun deleteEntry(id: String, seen: String? = null) {

@@ -84,7 +84,7 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     var splitting by remember { mutableStateOf<SplitWhat?>(null) }
     var reread by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    Loaded(id, reread, load = { api.seen(id) to api.entry(id) }, modifier = modifier) { (seen, d): Pair<String?, TransactionDetails> ->
+    Loaded(id, reread, load = { api.entrySeen(id) }, modifier = modifier) { (seen, d): Pair<String?, TransactionDetails> ->
         val t = LocalTokens.current
         val row = d.row
         val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
