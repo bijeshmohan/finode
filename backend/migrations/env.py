@@ -1,11 +1,12 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import Connection, engine_from_config, inspect, pool
 from sqlmodel import SQLModel
 
 from finode.config import settings
 from finode.models import account, api_token, auth, book, category, oauth_grant, profile, transaction  # noqa: F401  register tables
+from finode.models.sync_triggers import SYNCED, install
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
@@ -59,6 +60,16 @@ def run_migrations_online() -> None:
 
         with context.begin_transaction():
             context.run_migrations()
+        if connection.dialect.name == "sqlite":
+            _bring_back_triggers(connection)
+
+
+def _bring_back_triggers(connection: Connection) -> None:
+    """SQLite changes a table by rebuilding it, which drops its triggers without a word: put the sync ones back."""
+    tables = set(inspect(connection).get_table_names())
+    if {"sync_states", "sync_changes", *SYNCED} <= tables:
+        install(connection)
+        connection.commit()
 
 
 if context.is_offline_mode():

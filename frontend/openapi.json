@@ -8333,6 +8333,107 @@
         "title": "StepRead",
         "type": "object"
       },
+      "SyncPage": {
+        "properties": {
+          "deleted": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Deleted",
+            "type": "object"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "string"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "reset": {
+            "title": "Reset",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "rows": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "object"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "epoch",
+          "revision",
+          "reset",
+          "more",
+          "today",
+          "rows",
+          "deleted",
+          "totals"
+        ],
+        "title": "SyncPage",
+        "type": "object"
+      },
+      "SyncTotals": {
+        "description": "What the phone's copy must come to once it has everything up to `revision`: a difference means it went wrong, and\nit downloads the books again.",
+        "properties": {
+          "accounts": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Accounts",
+            "type": "object"
+          },
+          "envelopes": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Envelopes",
+            "type": "object"
+          }
+        },
+        "required": [
+          "accounts",
+          "envelopes"
+        ],
+        "title": "SyncTotals",
+        "type": "object"
+      },
       "TagRead": {
         "description": "A tag: how many entries carry it and the day of the latest.",
         "properties": {
@@ -14245,6 +14346,85 @@
         "summary": "Reverse Settlement",
         "tags": [
           "contacts"
+        ]
+      }
+    },
+    "/api/sync": {
+      "get": {
+        "description": "What changed in your books after revision `after` of `epoch`; everything when neither is given. Ask again with the\nanswer's `epoch` and `revision` while there is `more`, then apply the pages together.",
+        "operationId": "changes_api_sync_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Epoch"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 2000,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Changes",
+        "tags": [
+          "sync"
         ]
       }
     },

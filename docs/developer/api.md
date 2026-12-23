@@ -196,6 +196,14 @@ The reports (trial balance, net worth, summary, breakdown: `services/report.py`)
 | `POST` | `/erase` | Erase my books: everything you recorded goes, the profile and sign-in stay. `confirm` must be your email (or `DELETE`); signed in to the finode app only, never a bearer token. |
 | `POST` | `/delete-account` | Delete my account: everything, then the sign-in (503 when the server cannot remove logins). Same `confirm` and the same rule; clears the session cookies. |
 
+## Sync
+
+For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md) has the rules for applying it).
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/sync` | What changed after revision `?after=` of `?epoch=`, a page at a time (`?limit=`, at most 2000 changes, or one revision if it is larger): rows, deleted keys, and on the last page the totals to check against. Everything when neither is given |
+
 ## Views
 
 What one screen of the finode app shows, in one call. A view is built by the server's own services

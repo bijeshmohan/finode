@@ -1390,6 +1390,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes
+         * @description What changed in your books after revision `after` of `epoch`; everything when neither is given. Ask again with the
+         *     answer's `epoch` and `revision` while there is `more`, then apply the pages together.
+         */
+        get: operations["changes_api_sync_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tags/": {
         parameters: {
             query?: never;
@@ -5411,6 +5432,48 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** SyncPage */
+        SyncPage: {
+            /** Deleted */
+            deleted: {
+                [key: string]: string[];
+            };
+            /** Epoch */
+            epoch: string;
+            /** More */
+            more: boolean;
+            /** Reset */
+            reset: boolean;
+            /** Revision */
+            revision: number;
+            /** Rows */
+            rows: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            totals: components["schemas"]["SyncTotals"] | null;
+        };
+        /**
+         * SyncTotals
+         * @description What the phone's copy must come to once it has everything up to `revision`: a difference means it went wrong, and
+         *     it downloads the books again.
+         */
+        SyncTotals: {
+            /** Accounts */
+            accounts: {
+                [key: string]: string;
+            };
+            /** Envelopes */
+            envelopes: {
+                [key: string]: string;
+            };
+        };
         /**
          * TagRead
          * @description A tag: how many entries carry it and the day of the latest.
@@ -8520,6 +8583,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changes_api_sync_get: {
+        parameters: {
+            query?: {
+                epoch?: string | null;
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncPage"];
+                };
             };
             /** @description Validation Error */
             422: {

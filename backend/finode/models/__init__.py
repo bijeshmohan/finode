@@ -15,10 +15,13 @@ from .contact import (
 from .envelope import Envelope, Leg, Move
 from .oauth_grant import OAuthGrant
 from .profile import Profile
+from .sync import SyncChange, SyncState
+from .sync_triggers import SYNCED
 from .tag import Tag, TransactionTag
 from .transaction import Posting, Transaction
 
 __all__ = [
+    "SYNCED",
     "Account",
     "ApiToken",
     "AuthUser",
@@ -37,6 +40,8 @@ __all__ = [
     "Settlement",
     "Share",
     "Split",
+    "SyncChange",
+    "SyncState",
     "Tag",
     "Transaction",
     "TransactionTag",

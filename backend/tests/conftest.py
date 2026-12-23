@@ -11,7 +11,7 @@ from sqlmodel.pool import StaticPool
 from finode.auth.identity import CookieSession, CurrentUser, require_authenticated_user, require_cookie_session
 from finode.dependencies import get_db_session
 from finode.main import app
-from finode.models import Book
+from finode.models import SYNCED, Book
 from finode.models.transaction import PostingSide
 from finode.repositories import TransactionRepository
 
@@ -85,6 +85,7 @@ def session() -> Generator[Session]:
     with Session(engine) as session:
         yield session
     budget_follows_the_books(engine)
+    the_feed_lists_every_row(engine)
 
 
 def budget_follows_the_books(engine: Engine) -> None:
@@ -108,6 +109,19 @@ def budget_follows_the_books(engine: Engine) -> None:
             )
             kept = tr.er.credit_owed()
             assert kept == owed, "Credit Dues does not hold what is owed on Credit accounts"
+
+
+def the_feed_lists_every_row(engine: Engine) -> None:
+    """After every test, however it wrote: the change feed (models/sync.py) lists every row a phone keeps, once, and
+    says of every other row it knows that it was deleted. A phone that reads it has exactly what the server has."""
+    with engine.connect() as connection:
+        listed: dict[tuple[str, bool], set[str]] = {}
+        for table, key, deleted in connection.exec_driver_sql("SELECT table_name, row_key, deleted FROM sync_changes"):
+            listed.setdefault((table, bool(deleted)), set()).add(key)
+        for table, parts in SYNCED.items():
+            keys = connection.exec_driver_sql(f"SELECT {" || ':' || ".join(parts)} FROM {table}").scalars().all()
+            assert set(keys) == listed.get((table, False), set()), f"the feed missed a change to {table}"
+            assert not set(keys) & listed.get((table, True), set())
 
 
 @pytest.fixture

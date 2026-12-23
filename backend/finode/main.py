@@ -21,6 +21,7 @@ from .routers import (
     envelopes,
     profile,
     settlements,
+    sync,
     tags,
     transactions,
     transfers,
@@ -65,6 +66,7 @@ for api_router in (
     data,
     entries,
     profile,
+    sync,
     views,
 ):
     app.include_router(api_router.router, prefix="/api")
