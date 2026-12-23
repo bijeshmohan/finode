@@ -20,6 +20,7 @@ class FinodeApplication : Application() {
             ViewCache(File(noBackupFilesDir, "views")),
             Outbox(File(noBackupFilesDir, "outbox.json")),
             SqliteShelf(File(noBackupFilesDir, "books/books.db")),
+            toSend = { OutboxWorker.schedule(this) },
         )
     }
 

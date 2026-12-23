@@ -155,10 +155,12 @@ private fun PartHeading(title: String, action: (() -> Unit)?) {
 /** The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is
  * in envelopes", "₹400 with no category yet"). Saving sends the whole split; the server checks it. */
 @Composable
-fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, onDismiss: () -> Unit, done: Done) {
+fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, seen: String?, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
     val categories = what == SplitWhat.CATEGORIES
     val total = if (categories) d.categories?.total ?: "0" else d.envelopes?.flow ?: "0"
+    // The split starts from the entry as it was when the sheet opened.
+    val from = remember { seen }
     val lines = remember {
         mutableStateListOf<SplitLine>().apply {
             if (categories) d.categories?.parts?.forEach { add(SplitLine(it.categoryId, cleanAmount(it.amount, 2))) }
@@ -174,7 +176,7 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, o
                 listOf(
                     PickGroup(
                         if (kind == "income") "Income categories" else "Expense categories",
-                        api.categoryChoices(kind).map { PickOption(it.id, it.name, icon = it.icon, tint = it.tint) },
+                        api.categoryChoices(kind),
                     ),
                 )
             } else {
@@ -220,9 +222,9 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, o
                 else -> saving.run {
                     val used = lines.filter { it.category != null && it.amount.isNotEmpty() && !isZero(it.amount) }
                     if (categories) {
-                        api.setEntryCategories(d.row.id, used.map { CategoryPartBody(it.category!!, it.amount) })
+                        api.setEntryCategories(d.row.id, used.map { CategoryPartBody(it.category!!, it.amount) }, from)
                     } else {
-                        api.setEntryEnvelopes(d.row.id, used.map { EnvelopePartBody(it.category!!, it.amount) })
+                        api.setEntryEnvelopes(d.row.id, used.map { EnvelopePartBody(it.category!!, it.amount) }, from)
                     }
                     onDismiss()
                     done("Saved")

@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MediumFloatingActionButton
@@ -50,6 +52,7 @@ import app.finode.api.ApiError
 import app.finode.api.Prefetch
 import app.finode.api.ProfileRead
 import app.finode.api.SessionRead
+import app.finode.books.unsent
 import app.finode.api.savedCopy
 import app.finode.lock.AppLock
 import app.finode.money.groupingFor
@@ -220,6 +223,36 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val online = rememberOnline()
     var wasOffline by remember { mutableStateOf(false) }
     val waiting = rememberWaiting(api)
+    val made = rememberChanges(api)
+    val unsent = made.unsent()
+    val stuck = made.filter { it.stuck != null }
+    var deciding by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    // What is done on the phone goes to the server right away; the background job stands by for when it can't. In its own
+    // scope, so that doing the next thing does not cut off the sending of this one.
+    LaunchedEffect(online, unsent.size) {
+        if (online && unsent.isNotEmpty()) scope.launch { runCatching { api.sendWaiting() } }
+    }
+    // Stuck, decided on, or all sent: the pages (and the widgets) read the books again.
+    var before by remember { mutableStateOf(stuck.size to unsent.isEmpty()) }
+    LaunchedEffect(stuck.size, unsent.isEmpty()) {
+        val now = stuck.size to unsent.isEmpty()
+        if (stuck.size != before.first || (now.second && !before.second)) changes++
+        before = now
+    }
+    if (deciding) stuck.firstOrNull()?.let { StuckDialog(api, books, it) { deciding = false } }
+    if (leaving) {
+        AlertDialog(
+            onDismissRequest = { leaving = false },
+            title = { Text("Sign out without saving?") },
+            text = {
+                val count = unsent.size + stuck.size + waiting.size
+                Text(if (count == 1) "1 change on this phone hasn't reached finode yet. Signing out loses it." else "$count changes on this phone haven't reached finode yet. Signing out loses them.")
+            },
+            confirmButton = { TextButton(onClick = { api.signOut() }) { Text("Sign out", color = t.danger) } },
+            dismissButton = { TextButton(onClick = { leaving = false }) { Text("Stay") } },
+        )
+    }
     LaunchedEffect(online) {
         if (!online) {
             wasOffline = true
@@ -256,7 +289,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
 
     Scaffold(
         containerColor = t.bg,
-        topBar = { if (!online) OfflineBar(waiting.size) },
+        topBar = { if (!online) OfflineBar(waiting.size + unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (page != "settings" && !bare) {
@@ -304,7 +337,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         }
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-            "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { api.signOut() })
+            "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty() && waiting.isEmpty()) api.signOut() else leaving = true })
             "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
             // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").

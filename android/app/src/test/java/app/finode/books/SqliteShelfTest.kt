@@ -28,8 +28,8 @@ class SqliteShelfTest {
 
     @Test
     fun `changes add up across launches`() {
-        SqliteShelf(file).write(Change(mark(1), true, listOf(row("a"), row("b")), emptyList()))
-        SqliteShelf(file).write(Change(mark(2), false, listOf(row("a", "{}"), row("c")), listOf("accounts" to "b", "tags" to "none")))
+        SqliteShelf(file).write(Change(mark(1), true, listOf(row("a"), row("b")), emptyList()), emptyList())
+        SqliteShelf(file).write(Change(mark(2), false, listOf(row("a", "{}"), row("c")), listOf("accounts" to "b", "tags" to "none")), emptyList())
         val stored = SqliteShelf(file).read()!!
         assertEquals(mark(2), stored.mark)
         assertEquals(setOf(row("a", "{}"), row("c")), stored.rows.toSet())
@@ -38,18 +38,39 @@ class SqliteShelfTest {
     @Test
     fun `starting over leaves nothing of the old books`() {
         val shelf = SqliteShelf(file)
-        shelf.write(Change(mark(1), true, listOf(row("a")), emptyList()))
-        shelf.write(Change(Mark("two", 1, "2026-09-10", "2026-09-10"), true, listOf(row("z")), emptyList()))
+        shelf.write(Change(mark(1), true, listOf(row("a")), emptyList()), emptyList())
+        shelf.write(Change(Mark("two", 1, "2026-09-10", "2026-09-10"), true, listOf(row("z")), emptyList()), emptyList())
         assertEquals(listOf(row("z")), shelf.read()!!.rows)
     }
 
     @Test
     fun `a cleared shelf can be written again`() {
         val shelf = SqliteShelf(file)
-        shelf.write(Change(mark(1), true, listOf(row("a")), emptyList()))
+        shelf.write(Change(mark(1), true, listOf(row("a")), emptyList()), emptyList())
         shelf.clear()
         assertNull(shelf.read())
-        shelf.write(Change(mark(1), true, listOf(row("b")), emptyList()))
+        shelf.write(Change(mark(1), true, listOf(row("b")), emptyList()), emptyList())
         assertEquals(listOf(row("b")), SqliteShelf(file).read()!!.rows)
+    }
+
+    @Test
+    fun `what waits is written with the copy and outlives it`() {
+        val shelf = SqliteShelf(file)
+        val waiting = listOf(
+            Waiting("key-one", DeleteEntry("a", 7), "2026-09-10T06:00:00Z", "2026-09-10", stuck = Stuck(Why.CLASH)),
+            Waiting("key-two", MoveMoney("b", MoveForm("2026-09-10", to = "home", amount = "10")), "2026-09-10T06:00:00Z", "2026-09-10", saved = 9),
+        )
+        shelf.owner = "ada"
+        shelf.write(Change(mark(1), true, listOf(row("a")), emptyList()), waiting)
+        assertEquals(waiting, SqliteShelf(file).waiting())
+        shelf.drop()
+        assertNull(SqliteShelf(file).read())
+        assertEquals(waiting, SqliteShelf(file).waiting())
+        shelf.write(null, waiting.drop(1))
+        assertEquals(waiting.drop(1), SqliteShelf(file).waiting())
+        assertEquals("ada", SqliteShelf(file).owner)
+        shelf.clear()
+        assertEquals(emptyList<Waiting>(), SqliteShelf(file).waiting())
+        assertNull(SqliteShelf(file).owner)
     }
 }

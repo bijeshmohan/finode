@@ -16,7 +16,7 @@ import java.math.BigDecimal
  * services/contact_summary.py). What is owed counts entries dated ahead too. */
 class PeoplePages(private val ledger: Ledger) {
     /** What a person owes and is owed, inside the budget and outside it. */
-    private inner class Person(val contact: ContactRow) {
+    internal inner class Person(val contact: ContactRow) {
         private val accounts = accountsOf[contact.id].orEmpty().associate { it.type to ledger.balance(it.id, LAST_DAY) }
         val receivable = accounts["assets.cash"] ?: ZERO
         val payable = accounts["liabilities.cards"] ?: ZERO
@@ -32,6 +32,8 @@ class PeoplePages(private val ledger: Ledger) {
         fun isOwed() = payable.signum() > 0 || payableOutside.signum() > 0
         fun square() = listOf(receivable, payable, receivableOutside, payableOutside).all { it.signum() == 0 }
     }
+
+    internal fun person(contact: ContactRow) = Person(contact)
 
     private val accountsOf = ledger.accounts.values.filter { it.contactId != null }.groupBy { it.contactId }
     private val dealingsWith = ledger.dealings.groupBy { it.contactId }

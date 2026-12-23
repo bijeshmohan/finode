@@ -84,11 +84,11 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     var splitting by remember { mutableStateOf<SplitWhat?>(null) }
     var reread by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    Loaded(id, reread, load = { api.entry(id) }, modifier = modifier) { d: TransactionDetails ->
+    Loaded(id, reread, load = { api.entrySeen(id) }, modifier = modifier) { (seen, d): Pair<String?, TransactionDetails> ->
         val t = LocalTokens.current
         val row = d.row
         val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
-        splitting?.let { what -> SplitSheet(api, books, what, d, { splitting = null }) { reread++ } }
+        splitting?.let { what -> SplitSheet(api, books, what, d, seen, { splitting = null }) { reread++ } }
         PageList(modifier) {
             item {
                 PageTitle("", onBack = onBack) {
@@ -191,7 +191,7 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
                         asking = false
                         scope.launch {
                             try {
-                                api.deleteEntry(id)
+                                api.deleteEntry(id, seen)
                                 onDeleted()
                             } catch (e: ApiError) {
                                 problem = e.message

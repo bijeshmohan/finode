@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms (the Add screen's choices, Forgive) and the widgets' Home still come from the server. The server takes changes from a phone ("Sending changes" below); the apps do not send them this way yet.
+The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms of accounts, categories and people and the widgets' Home still come from the server. What the person does to an entry or an envelope on Android is done to the phone's copy first and sent from there ("Sending changes" below); iOS is next.
 
 ## What the server records
 
@@ -73,6 +73,8 @@ A phone that works its pages out itself must come to the server's figures to the
 - The books are written through the API by `tests/worked/books.py`, with the day, the moments and the ids fixed (`clock.py`), and `pages.py` lists the pages. **The server's test also rebuilds the books from `rows` alone and reads the pages again**, so a page that needs something the feed does not carry fails there, before a phone finds out.
 - A test fails when an answer changes. If the change is meant, `make worked-examples` writes the files again: read the difference, then commit it. The phones' own tests then fail until they agree.
 - The phones' tests (`WorkedPagesTest.kt`, `WorkedPagesTests.swift`) read the same files and compare every page they work out themselves; pages still read from the server are skipped there.
+
+- `changes.json` is the other direction: actions a phone can take, one after another on the `household` books, and what each did to the entry or the move it names, or why it was refused (`test_worked_changes.py`; the server makes them through `POST /api/sync`). A phone makes the same actions on its own rows and must come to the same, in the same words (`WorkedChangesTest.kt`).
 
 ## Changing what is synced
 

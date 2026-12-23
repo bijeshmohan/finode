@@ -3,6 +3,7 @@ package app.finode.ui
 import android.net.ConnectivityManager
 import android.net.Network
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,8 +31,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import app.finode.api.Api
+import app.finode.api.DetailRow
 import app.finode.api.Pending
+import app.finode.api.savedCopy
+import app.finode.books.ChangeEntry
+import app.finode.books.Said
+import app.finode.books.Waiting
+import app.finode.books.Why
 import app.finode.money.dateChip
+import app.finode.money.shortDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.sync.OutboxWorker
@@ -58,8 +67,8 @@ fun rememberOnline(): Boolean {
     return online
 }
 
-/** Shown over the pages while there is no network: the screens show what the phone last saw, and new entries wait on
- * the phone until the network returns. */
+/** Shown over the pages while there is no network: the screens show the books on the phone, and what is done to them
+ * waits there until the network returns. */
 @Composable
 fun OfflineBar(waiting: Int = 0) {
     val t = LocalTokens.current
@@ -74,15 +83,106 @@ fun OfflineBar(waiting: Int = 0) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val line = when (waiting) {
-            0 -> "You're offline. New entries will sync when you're back."
-            1 -> "You're offline. 1 entry will sync when you're back."
-            else -> "You're offline. $waiting entries will sync when you're back."
+            0 -> "You're offline. Changes will sync when you're back."
+            1 -> "You're offline. 1 change will sync when you're back."
+            else -> "You're offline. $waiting changes will sync when you're back."
         }
         Text(line, color = t.onInk, fontSize = 14.sp)
     }
 }
 
-/** The entries saved on the phone and not yet sent, as rows at the top of a list. One the server refused shows its
+/** Shown over the pages while a change made here could not be made on the server: tapping it asks what to do. */
+@Composable
+fun StuckBar(count: Int, onClick: () -> Unit) {
+    val t = LocalTokens.current
+    Row(
+        Modifier
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(t.danger)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (count == 1) "1 change couldn't be saved. Tap to fix it." else "$count changes couldn't be saved. Tap to fix them.", color = t.onInk, fontSize = 14.sp)
+    }
+}
+
+/** A change the server would not make: refused by the rules, or the entry was changed or deleted somewhere else since.
+ * Both are shown, and the person picks; nothing is written over without them. */
+@Composable
+fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var mine by remember(change.key) { mutableStateOf<Said?>(null) }
+    var theirs by remember(change.key) { mutableStateOf<DetailRow?>(null) }
+    val why = change.stuck?.why ?: return
+    LaunchedEffect(change.key) {
+        mine = api.said(change)
+        if (why == Why.CLASH) theirs = savedCopy { api.entry(change.action.id) }?.row
+    }
+    fun entry(name: String?, amount: String?, kind: String, date: String?) = listOfNotNull(
+        name,
+        amount?.let { signedMoney(it, books.grouping, books.currency, signOfKind(kind)) },
+        date?.let { shortDate(it, books.today) },
+    ).joinToString(" · ")
+    val here = mine?.let { said -> listOf(said.what, entry(said.payee, said.amount, said.kind, said.date)).filter { it.isNotEmpty() }.joinToString("\n") }.orEmpty()
+    val again = when (why) {
+        Why.REFUSED -> "Try again"
+        Why.CLASH -> "Keep mine"
+        Why.GONE -> if (change.action is ChangeEntry) "Save it again" else null
+    }
+    fun decide(again: Boolean) {
+        scope.launch {
+            api.decide(change, again)
+            onClose()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = {
+            Text(
+                when (why) {
+                    Why.REFUSED -> "This couldn't be saved"
+                    Why.CLASH -> "Changed in two places"
+                    Why.GONE -> "Deleted somewhere else"
+                },
+            )
+        },
+        text = {
+            Text(
+                when (why) {
+                    Why.REFUSED -> "$here\n\n${change.stuck.reason ?: "finode didn't say why."}"
+                    Why.CLASH -> "On this phone:\n$here\n\nSomewhere else:\n" +
+                        theirs?.let { entry(it.title, it.amount, it.kind, it.date) }.orEmpty()
+                    Why.GONE -> "On this phone:\n$here\n\nThe entry itself was deleted somewhere else."
+                },
+            )
+        },
+        confirmButton = { if (again != null) TextButton(onClick = { decide(true) }) { Text(again) } },
+        dismissButton = {
+            TextButton(onClick = { decide(false) }) {
+                Text(
+                    when (why) {
+                        Why.REFUSED -> "Discard"
+                        Why.CLASH -> "Keep the other"
+                        Why.GONE -> "Leave it deleted"
+                    },
+                )
+            }
+        },
+    )
+}
+
+/** What was done on the phone and is not back from the server yet, followed as it comes and goes. */
+@Composable
+fun rememberChanges(api: Api): List<Waiting> {
+    val changes by api.waiting.collectAsState()
+    return changes
+}
+
+/** The entries with people saved on the phone and not yet sent, as rows at the top of a list. One the server refused shows its
  * reason; tapping a row offers Try again and Delete. Nothing shows while nothing waits. */
 fun LazyListScope.waitingToSync(books: Books, waiting: List<Pending>, choose: (Pending) -> Unit) {
     if (waiting.isEmpty()) return
