@@ -41,6 +41,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import app.finode.entry.Kind
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.finode.R
 import app.finode.api.Api
 import app.finode.api.ApiError
@@ -230,6 +233,19 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             changes++ // back online: read the books again
         }
         Prefetch.run(api, everything = true)
+    }
+    // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Signed out or refused: the page on screen says so when it reads the server itself.
+            val changed = try {
+                api.hasBooks && api.refreshBooks()
+            } catch (_: ApiError) {
+                false
+            }
+            if (changed) changes++
+        }
     }
     // An entry the server now has (sent here or by the background job): the lists read the books again.
     var lastWaiting by remember { mutableIntStateOf(waiting.size) }

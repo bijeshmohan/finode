@@ -70,7 +70,15 @@ out of `project.yml`. A long press on the icon offers New transaction, Transacti
 
 The phone apps work without a network, the same way on both (here `Finode/Api/Offline.swift`, `Finode/Api/Prefetch.swift`):
 
-- **Reading, saved first.** Every screen's answer (`GET` under `/api`) is kept on the phone, one file per address, in
+- **The books on the phone.** Accounts, an account's page (its billing cycles and months) and Transactions are worked
+  out on the phone from its own copy of the books (`Finode/Books/`: `Copy.swift` brings it up to date, `SqliteShelf.swift` keeps it, `Ledger.swift` and the `…Pages.swift` files read it), so they need no network at
+  all. The first start downloads the books from `GET /api/sync`; after that the app asks only for what changed: when it
+  opens, comes back to the front, reads one of these pages (at most every 30 seconds) or saves something. What arrives
+  is kept in one database transaction and checked against the server's totals; a copy that does not add up is
+  downloaded again (`docs/developer/reference/sync.md`). The rules are the server's, written again here, and
+  `backend/tests/worked` holds both to the same answers: change one, change the other. Until the first download is
+  done, or with a server that has no feed, these pages come from the server like the rest.
+- **Reading, saved first.** Every other screen's answer (`GET` under `/api`) is kept on the phone, one file per address, in
   storage that is not backed up. A screen opens at once on that copy and takes the server's answer when it comes
   (online or not), so pages never wait on the network; placeholder shapes show only for a page the phone has no copy
   of, and an error only when there is nothing to show. Forms whose fields start from what they read (an account's,
@@ -79,9 +87,9 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   way: the saved session and profile open the tabs, and the server's replace them.
 - **Reading ahead.** Online (on start, on coming back to the front on iOS), the app reads the main pages side by side
   (the Add screen's choices, the widgets' figure, Transactions, Envelopes, Accounts, both Categories tabs, People), then, at most every
-  15 minutes, every account's, category's and person's page, To-do, Coming up, Tags, and each recent entry
+  15 minutes, every category's and person's page, To-do, Coming up, Tags, and each recent entry
   the phone has no copy of, four at a time. After any change it reads the main pages again. The copies are the
-  server's own answers: no money rule runs on the phone. The session's day may be old in a copy, so the phone's own
+  server's own answers. The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
 - **Adding.** A new entry saved offline waits on the phone with its own key (a UUID) and is listed under "Waiting to
   sync" on Transactions; the offline bar counts them. Balances and budgets do not include it until it is sent.
@@ -91,7 +99,7 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   `Idempotency-Key`, so a send whose answer was lost is never recorded twice. One the server refuses (a category rule,
   an account closed since) stays in the list with the server's reason, to try again or delete; it never holds up the
   others. No network, a sign-in that needs renewing, or a busy server stops the run until the next time.
-- **Signing out** on purpose deletes the saved screens and anything still waiting. Entries left by someone else are
+- **Signing out** on purpose deletes the books, the saved screens and anything still waiting. Entries left by someone else are
   dropped when another person signs in. Being offline never signs anyone out.
 
 The money rules (account types, the budget's edge, categories) are the server's: the app shows what the views say and

@@ -5,19 +5,21 @@ import app.finode.api.Api
 import app.finode.api.Outbox
 import app.finode.api.ViewCache
 import app.finode.auth.TokenStore
+import app.finode.books.SqliteShelf
 import app.finode.remind.BillReminders
 import app.finode.sync.OutboxWorker
 import java.io.File
 
 /** One API client for the whole app, so a renewed sign-in is shared by every screen. */
 class FinodeApplication : Application() {
-    // What the screens last read, and the entries saved offline, stay in storage that is not backed up.
+    // The books, what the other screens last read, and the entries saved offline, stay in storage that is not backed up.
     val api: Api by lazy {
         Api(
             BuildConfig.API_URL,
             TokenStore(this),
             ViewCache(File(noBackupFilesDir, "views")),
             Outbox(File(noBackupFilesDir, "outbox.json")),
+            SqliteShelf(File(noBackupFilesDir, "books/books.db")),
         )
     }
 

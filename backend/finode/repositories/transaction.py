@@ -558,12 +558,15 @@ class TransactionRepository:
         return postings
 
     def postings_for_transactions(self, transaction_ids: builtins.list[UUID]) -> dict[UUID, builtins.list[Posting]]:
-        """The postings of several transactions in one query (a list of transactions must not ask once per row)."""
+        """The postings of several transactions in one query (a list of transactions must not ask once per row), each
+        entry's in the order they were written: the phones, which work the same pages out, name the lines in that order."""
         grouped: dict[UUID, builtins.list[Posting]] = {}
         if not transaction_ids:
             return grouped
         for posting in self.db.exec(
-            select(Posting).where(col(Posting.transaction_id).in_(transaction_ids), Posting.user_id == self.uid)
+            select(Posting)
+            .where(col(Posting.transaction_id).in_(transaction_ids), Posting.user_id == self.uid)
+            .order_by(col(Posting.created), col(Posting.id))
         ).all():
             grouped.setdefault(posting.transaction_id, []).append(posting)
         return grouped

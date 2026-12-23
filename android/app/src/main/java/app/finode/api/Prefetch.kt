@@ -10,8 +10,8 @@ import kotlinx.coroutines.sync.withPermit
 
 /** Keeps a copy of every page on the phone, read in the background, so a page opens at once on its copy and only
  * freshens when the server answers (2026-12-13: the apps should feel instant). The copies are the server's own
- * answers, kept by [Api] as it reads them: nothing is worked out on the phone. Failures are left alone: it is only a
- * head start. */
+ * answers, kept by [Api] as it reads them. The books themselves are brought up to date first: the pages worked out from
+ * them need no copy. Failures are left alone: it is only a head start. */
 object Prefetch {
     /** Every page is read again at most this often; the main pages whenever the books change. */
     private const val EVERY_MS = 15 * 60 * 1000L
@@ -26,6 +26,7 @@ object Prefetch {
     /** [everything]: the main pages and every account, category, person and recent entry behind them; else the main
      * pages only (after a change). The pages behind are read at most every 15 minutes, one run at a time. */
     suspend fun run(api: Api, everything: Boolean): Unit = coroutineScope {
+        val books = async { quietly { api.refreshBooks() } }
         // The main pages, the Add screen's choices first: what a person opens first. Side by side.
         val form = async { quietly { api.entryForm() } }
         val home = async { quietly { api.home() } }
@@ -35,7 +36,7 @@ object Prefetch {
         val spending = async { quietly { api.categories("expense") } }
         val earning = async { quietly { api.categories("income") } }
         val people = async { quietly { api.people() } }
-        listOf(form, home).forEach { it.await() }
+        listOf(form, home, books).forEach { it.await() }
         val envelopeIds = budget.await()?.let { it.short + it.rows }.orEmpty().map { it.envelopeId }
         val recent = list.await()
         val accountIds = accounts.await()?.kinds.orEmpty().flatMap { kind -> kind.cards.map { it.id } }
@@ -48,7 +49,7 @@ object Prefetch {
         try {
             lastEverything = System.currentTimeMillis()
             val reads = mutableListOf<suspend () -> Unit>()
-            accountIds.forEach { id -> reads += { quietly { api.account(id) } } }
+            if (!api.hasBooks) accountIds.forEach { id -> reads += { quietly { api.account(id) } } }
             categoryIds.forEach { id -> reads += { quietly { api.category(id) } } }
             personIds.forEach { id -> reads += { quietly { api.person(id) } } }
             envelopeIds.forEach { id -> reads += { quietly { api.envelope(id) } } }
