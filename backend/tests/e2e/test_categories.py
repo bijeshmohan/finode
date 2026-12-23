@@ -85,8 +85,6 @@ def test_envelopes_are_added_and_edited_from_the_envelopes_pages(signed_in_page:
     page.wait_for_url(re.compile(r"/envelopes/new$"))
     expect(page.get_by_role("heading", name="Add envelope")).to_be_visible()
     page.get_by_label("Name").fill("Treats")
-    page.get_by_role("button", name=re.compile("Choose an icon")).click()
-    page.get_by_role("dialog", name="Icon").get_by_role("button", name="gift").click()
     page.get_by_role("button", name="Add envelope").click()
     page.wait_for_url(re.compile(r"/envelopes$"))
     expect(page.locator("main").get_by_role("link", name=re.compile("^Treats"))).to_be_visible()

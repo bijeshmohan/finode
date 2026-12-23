@@ -162,14 +162,14 @@ Classic envelopes ([envelopes.md](envelopes.md)), apart from categories since 20
 |---|---|---|
 | `POST` | `/envelopes/moves` | Fill an envelope (no `from_envelope_id`: from Unallocated), move between two, or take back to Unallocated (no `to_envelope_id`), on `date` (today by default). Taking more than an envelope holds is refused unless `allow_short`. |
 | `POST` | `/envelopes/fill` | Fill several envelopes from Unallocated at once (`fills`: envelope id to amount); one fill each. |
-| `POST` | `/envelopes/` | Add an envelope: `name`, `icon` (one of the category icons), `tint`, `details`. It starts empty. |
-| `GET` | `/envelopes/{envelope_id}` | One envelope's own fields (its form): `name`, `icon`, `tint`, `details`, `closed`. |
-| `PATCH` | `/envelopes/{envelope_id}` | Rename an envelope or change its note, icon or colour (`tint`: null for its icon's own). |
+| `POST` | `/envelopes/` | Add an envelope: `name`, `details`. It starts empty. An envelope has no icon and no colour (2026-12-23): `icon` and `tint` are in no answer, and passed over when sent. |
+| `GET` | `/envelopes/{envelope_id}` | One envelope's own fields (its form): `name`, `details`, `closed`. |
+| `PATCH` | `/envelopes/{envelope_id}` | Rename an envelope or change its note. |
 | `POST` | `/envelopes/{envelope_id}/close` | No longer offered; what it holds goes back to Unallocated (a take-back noted "Closed"). |
 | `POST` | `/envelopes/{envelope_id}/reopen` | Offered again, empty. |
-| `POST` | `/envelopes/{envelope_id}/merge` | Make this envelope part of another (`into`): its balance (a shortfall too), fills, moves and spending become the other's, which keeps its name, icon, colour and note, and it is deleted, all or nothing. An entry split across both spends the sum; moves between the two go. Unallocated and the books do not change. Refused into itself or a closed one. With `dry_run=true` nothing changes and the answer says what would move (`balance_moved`, `into_balance`, `balance_after`, `entries_moved`, `fills_moved`, `moves_dropped`). |
+| `POST` | `/envelopes/{envelope_id}/merge` | Make this envelope part of another (`into`): its balance (a shortfall too), fills, moves and spending become the other's, which keeps its name and note, and it is deleted, all or nothing. An entry split across both spends the sum; moves between the two go. Unallocated and the books do not change. Refused into itself or a closed one. With `dry_run=true` nothing changes and the answer says what would move (`balance_moved`, `into_balance`, `balance_after`, `entries_moved`, `fills_moved`, `moves_dropped`). |
 | `DELETE` | `/envelopes/{envelope_id}` | Removes an envelope nothing went into or out of; one with history is closed instead (`outcome`: `deleted` or `closed`). |
-| `GET` | `/envelopes/entries/{transaction_id}` | An entry's split: `direction` (`out` when money left the budget, `in` when it came in, `none`), `flow` (how much crossed), `split`, `left` (in no envelope) and the `parts` (each `envelope_id`, `name`, `icon`, `tint`, `amount`). |
+| `GET` | `/envelopes/entries/{transaction_id}` | An entry's split: `direction` (`out` when money left the budget, `in` when it came in, `none`), `flow` (how much crossed), `split`, `left` (in no envelope) and the `parts` (each `envelope_id`, `name`, `amount`). |
 | `PUT` | `/envelopes/entries/{transaction_id}` | Set an entry's split (`parts`: `envelope_id` and `amount`, together at most what crossed the budget's edge; `[]` clears it). Money in names the envelopes it gives back to. |
 
 ## Reports

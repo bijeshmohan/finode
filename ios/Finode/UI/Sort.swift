@@ -122,13 +122,13 @@ struct EntryParts: View {
         if let e = details.envelopes, e.direction != "none" {
             Section {
                 ForEach(Array(e.parts.enumerated()), id: \.element.id) { i, p in
-                    ListRow(icon: p.icon.isEmpty ? nil : p.icon, title: p.name, figure: plain(p.amount, books), tint: p.tint)
-                        .listCardRow(i, of: e.parts.count + (isZero(e.left) ? 0 : 1))
+                    ListRow(icon: nil, title: p.name, figure: plain(p.amount, books))
+                        .listCardRow(i, of: e.parts.count + (isZero(e.left) ? 0 : 1), tiled: false)
                 }
                 if !isZero(e.left) {
-                    ListRow(icon: "circle-dashed", title: e.direction == "out" ? "Not in an envelope" : "Unallocated",
+                    ListRow(icon: nil, title: e.direction == "out" ? "Not in an envelope" : "Unallocated",
                             figure: plain(e.left, books))
-                        .listCardRow(e.parts.count, of: e.parts.count + 1)
+                        .listCardRow(e.parts.count, of: e.parts.count + 1, tiled: false)
                 }
             } header: {
                 PartHeading(title: "Envelopes" + yours, action: { split(.envelopes) })
@@ -227,7 +227,7 @@ struct SplitSheet: View {
             do {
                 let v = try await api.envelopes()
                 groups = [PickGroup(title: "Envelopes", options: (v.short + v.rows).map {
-                    PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance, icon: $0.icon, tint: $0.tint)
+                    PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance)
                 })]
             } catch {
                 problem = error.localizedDescription

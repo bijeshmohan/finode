@@ -38,15 +38,14 @@ private struct EnvelopeHeading: View {
     }
 }
 
-/// An envelope's row: its icon, name, last fill or spend and the bar of what is left of the last fill; what is in it
-/// at the right, red only when short.
+/// An envelope's row: its name, last fill or spend and the bar of what is left of the last fill; what is in it at the
+/// right, red only when short. No icon: those are a category's (the owner's rule, 2026-12-23).
 struct EnvelopeRowView: View {
     let row: EnvelopeRowRead
     let books: Books
 
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(name: row.icon.isEmpty ? "circle-dashed" : row.icon, tint: row.tint)
             VStack(alignment: .leading, spacing: 4) {
                 Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
                 Text(row.short ? "Overspent" : lastLine(row, books)).font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1)
@@ -72,7 +71,7 @@ private func pots(unallocatedBalance: String?, _ rows: [EnvelopeRowRead]) -> [Pi
     [
         PickGroup(title: "", options: [PickOption(id: unallocated, label: "Unallocated", balance: unallocatedBalance)]),
         PickGroup(title: "Envelopes", options: rows.map {
-            PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance, icon: $0.icon, tint: $0.tint)
+            PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance)
         }),
     ]
 }
@@ -157,14 +156,14 @@ struct EnvelopesScreen: View {
                             .buttonStyle(.inkProminent)
                             .accessibilityLabel("Cover \(row.name)")
                         }
-                        .listCardRow(index, of: v.short.count)
+                        .listCardRow(index, of: v.short.count, tiled: false)
                     }
                 }
                 if !v.rows.isEmpty {
                     EnvelopeHeading(text: "In envelopes · \(plainMoney(v.inEnvelopes, books))").pageBlock()
                     ForEach(Array(v.rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
-                            .listCardRow(index, of: v.rows.count)
+                            .listCardRow(index, of: v.rows.count, tiled: false)
                     }
                 } else if v.short.isEmpty && v.hasBudgetAccounts {
                     Text("There are no envelopes yet. Add one with +.")
@@ -222,10 +221,7 @@ struct EnvelopeScreen: View {
             let me = v.envelope
             List {
                 HeroCard {
-                    HStack(spacing: 12) {
-                        IconTile(name: me.icon.isEmpty ? "circle-dashed" : me.icon, tint: me.tint)
-                        Text(me.name).font(.title3.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(2)
-                    }
+                    Text(me.name).font(.title3.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(2)
                     Text("In this envelope").font(.subheadline).foregroundStyle(Tokens.muted).padding(.top, 4)
                     HeroFigure(text: balanceText(me.balance, books), color: me.short ? Tokens.negative : Tokens.text)
                     Text(facts(v)).font(.footnote).foregroundStyle(Tokens.muted)
@@ -278,7 +274,7 @@ struct EnvelopeScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are apart from
+            // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from
             // categories (2026-12-19).
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -417,7 +413,7 @@ struct EnvelopeMergeSheet: View {
 
     private var groups: [PickGroup] {
         [PickGroup(title: "Envelopes", options: others.map {
-            PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance, icon: $0.icon, tint: $0.tint)
+            PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance)
         })]
     }
 
@@ -497,7 +493,6 @@ struct FillEnvelopesSheet: View {
                     ForEach(envelopes) { e in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 10) {
-                                IconTile(name: e.icon.isEmpty ? "circle-dashed" : e.icon, size: 32, tint: e.tint)
                                 Text(e.name).foregroundStyle(Tokens.text).lineLimit(1)
                                 Spacer(minLength: 8)
                                 Text(balanceText(e.balance, books)).font(.figure(13))

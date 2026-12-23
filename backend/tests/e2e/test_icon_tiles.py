@@ -1,7 +1,7 @@
 """Category icons in their tiles (the owner's choice, 2026-11-29: option A of
 https://claude.ai/artifact/XKCsATyEgYMPap7giequBM, made 44px with a 24px icon by option A of
 https://claude.ai/artifact/TGUcqJ1egHMmvxCEg5yW86): a rounded square on every list that leads with
-a category's icon, Envelopes included; each tile centred on its row's text, the tiles of a list in one column, and the
+a category's icon (an envelope has none, 2026-12-23); each tile centred on its row's text, the tiles of a list in one column, and the
 Categories add line's text in line with the names above it. Entry lists lead with a bare icon in day cards since
 2026-12-13 (tests/e2e/test_day_cards.py)."""
 
@@ -19,10 +19,8 @@ TILES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map(t =
   const box = t.getBoundingClientRect();
   const icon = t.querySelector('svg').getBoundingClientRect();
   const text = t.nextElementSibling.getBoundingClientRect();
-  const row = t.parentElement.getBoundingClientRect();
   return { left: box.left, top: box.top, width: box.width, height: box.height, icon: [icon.width, icon.height],
            tileMiddle: box.top + box.height / 2, textMiddle: text.top + text.height / 2,
-           rowMiddle: row.top + row.height / 2,
            // The card a tile sits on (Home's tiles, 2026-12-13), else the page: each is a list of its own.
            list: t.closest('section[aria-labelledby], section[aria-label]')?.getAttribute('aria-labelledby')
              ?? t.closest('section[aria-label]')?.getAttribute('aria-label') ?? 'page' };
@@ -61,7 +59,7 @@ def spent(api, books):
     return books
 
 
-@pytest.mark.parametrize("path", ["/categories", "/envelopes"])
+@pytest.mark.parametrize("path", ["/categories"])
 def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)
@@ -71,9 +69,7 @@ def test_every_list_leads_with_a_44px_tile_centred_on_its_row_in_one_column(sign
     for tile in tiles:
         assert (round(tile["width"]), round(tile["height"])) == (44, 44), f"{path}: {tile}"
         assert [round(side) for side in tile["icon"]] == [24, 24], f"{path}: {tile}"
-        # An envelope's row has its bar under the text: the tile is centred on the whole row (name, line and bar).
-        middle = tile["rowMiddle"] if path == "/envelopes" else tile["textMiddle"]
-        assert abs(tile["tileMiddle"] - middle) < 2, f"{path}: centred on its text, {tile}"
+        assert abs(tile["tileMiddle"] - tile["textMiddle"]) < 2, f"{path}: centred on its text, {tile}"
     for name in {t["list"] for t in tiles}:
         column = {round(t["left"]) for t in tiles if t["list"] == name}
         assert len(column) == 1, f"{path}: one column in {name}, {tiles}"
@@ -91,7 +87,6 @@ HAIRLINES = """() => [...document.querySelectorAll('main [data-icon-tile]')].map
 }).filter(Boolean)"""
 
 
-# Envelopes are left out: their bars part the rows.
 @pytest.mark.parametrize("path", ["/categories"])
 def test_the_hairline_between_tiled_rows_starts_at_the_text(signed_in_page: Page, spent, path: str):
     page = signed_in_page

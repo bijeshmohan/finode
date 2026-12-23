@@ -119,7 +119,7 @@ finode is the user's personal double-entry ledger.
   set_envelope_split changes an entry's split later. get_envelopes shows each envelope and Unallocated (money in the
   budget's accounts not in any envelope yet), get_envelope one envelope's register, fill_envelope puts money in from
   Unallocated, move_envelope_money moves it between envelopes or back, and create_envelope adds one. update_envelope
-  renames one (or changes its note or icon) and merge_envelopes makes one part of another; both need access to manage
+  renames one (or changes its note) and merge_envelopes makes one part of another; both need access to manage
   accounts. None of these change the ledger. Never put in more than is Unallocated unless asked.
 - check_books confirms that debits equal credits in every transaction and overall; use it when the
   user doubts their numbers.
@@ -1379,12 +1379,11 @@ def move_envelope_money(
 @_tool_errors
 def create_envelope(
     name: Annotated[str, Field(description="The envelope's name, e.g. Groceries")],
-    icon: Annotated[str, Field(description="One of finode's icons (list_category_icons); the closest to the name")],
 ) -> dict[str, Any]:
     """Add an envelope. It starts empty: fill_envelope puts money in. Envelopes are apart from categories."""
     with services() as s:
-        made = s.envelopes.create(EnvelopeCreate(name=name, icon=icon))
-        return {"envelope_id": str(made.id), "envelope": made.name, "icon": made.icon}
+        made = s.envelopes.create(EnvelopeCreate(name=name))
+        return {"envelope_id": str(made.id), "envelope": made.name}
 
 
 @_tool_errors
@@ -1634,9 +1633,8 @@ def update_envelope(
     envelope: Annotated[str, Field(description="The envelope's name or id")],
     name: Annotated[str | None, Field(max_length=40, description="New name")] = None,
     details: Annotated[str | None, Field(max_length=200, description="New note; an empty string clears it")] = None,
-    icon: Annotated[str | None, Field(max_length=40, description="New icon, a name from list_category_icons")] = None,
 ) -> dict[str, Any]:
-    """Rename an envelope, or change its note or its icon. Its id, its balance and its history stay as they are."""
+    """Rename an envelope, or change its note. Its id, its balance and its history stay as they are."""
     with services() as s:
         found = _envelope(s, envelope, open_only=False)
         fields: dict[str, Any] = {}
@@ -1644,16 +1642,13 @@ def update_envelope(
             fields["name"] = name
         if details is not None:
             fields["details"] = details.strip() or None
-        if icon is not None:
-            fields["icon"] = _icon(icon)
         if not fields:
-            raise ToolError("nothing to change: give name, details or icon!")
+            raise ToolError("nothing to change: give name or details!")
         done = s.envelopes.update(found.id, EnvelopeUpdate(**fields))
         return {
             "updated": {
                 "envelope_id": str(done.id),
                 "envelope": done.name,
-                "icon": done.icon,
                 **({"details": done.details} if done.details else {}),
             }
         }
@@ -1666,7 +1661,7 @@ def merge_envelopes(
     dry_run: DryRun = False,
 ) -> dict[str, Any]:
     """Make one envelope part of another: its balance (a shortfall too), fills, moves and spending become the other's,
-    which keeps its name and icon, and it is deleted. Moves between the two cancel out and go. Nothing changes in the
+    which keeps its name, and it is deleted. Moves between the two cancel out and go. Nothing changes in the
     books or in Unallocated. It cannot be undone, so call it with dry_run=true first, tell the user what would move and
     the new balance, and only merge after their go-ahead."""
     with services() as s:

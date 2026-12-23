@@ -72,7 +72,7 @@ def test_every_book_has_finodes_three_envelopes_and_only_unallocated_is_ever_see
         assert client.delete(f"/api/envelopes/{e.id}").status_code == 404
         move = {"to_envelope_id": str(e.id), "amount": "1"}
         assert client.post("/api/envelopes/moves", json=move).status_code == 404
-    taken = client.post("/api/envelopes/", json={"name": "unallocated", "icon": "tag"})
+    taken = client.post("/api/envelopes/", json={"name": "unallocated"})
     assert taken.status_code == 400 and "finode's own" in taken.text
 
 

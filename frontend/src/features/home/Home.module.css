@@ -266,12 +266,8 @@
   font-weight: 650;
   color: var(--text);
 }
-.foot > :first-child {
+.foot > svg {
   flex: none;
-}
-.insightIcon {
-  display: inline-grid;
-  color: var(--tint-ink);
 }
 .split {
   display: flex;

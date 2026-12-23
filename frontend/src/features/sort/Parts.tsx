@@ -32,7 +32,8 @@ function Line({
   name,
   amount,
 }: {
-  icon: string;
+  /** A category's icon; an envelope has none (2026-12-23). */
+  icon?: string;
   tint?: string | null | undefined;
   name: string;
   amount: string;
@@ -40,7 +41,7 @@ function Line({
   const cash = useSignedMoney();
   return (
     <div className={rows.row}>
-      <CategoryIconTile name={icon} tint={tint} />
+      {icon !== undefined && <CategoryIconTile name={icon} tint={tint} />}
       <span className={rows.main}>
         <span className={rows.name}>{name}</span>
       </span>
@@ -49,11 +50,11 @@ function Line({
   );
 }
 
-function Rest({ label, amount }: { label: string; amount: string }) {
+function Rest({ label, amount, icon }: { label: string; amount: string; icon?: string }) {
   const cash = useSignedMoney();
   return (
     <div className={`${rows.row} ${styles.rest}`}>
-      <CategoryIconTile name="circle-dashed" />
+      {icon !== undefined && <CategoryIconTile name={icon} />}
       <span className={rows.main}>
         <span>{label}</span>
       </span>
@@ -87,7 +88,7 @@ export function Parts({ categories: c, envelopes: e, yours = null, onSplit }: Pa
             {c.parts.map((p) => (
               <Line key={p.category_id} icon={p.icon} tint={p.tint} name={p.name} amount={p.amount} />
             ))}
-            {positive(c.left) && <Rest label="No category yet" amount={c.left} />}
+            {positive(c.left) && <Rest label="No category yet" icon="circle-dashed" amount={c.left} />}
           </div>
           {!c.editable && c.reason && <p className={styles.note}>{c.reason}</p>}
         </section>
@@ -108,7 +109,7 @@ export function Parts({ categories: c, envelopes: e, yours = null, onSplit }: Pa
           </div>
           <div className={rows.tile}>
             {e.parts.map((p) => (
-              <Line key={p.envelope_id} icon={p.icon} tint={p.tint} name={p.name} amount={p.amount} />
+              <Line key={p.envelope_id} name={p.name} amount={p.amount} />
             ))}
             {positive(e.left) && (
               <Rest label={e.direction === "out" ? "Not in an envelope" : "Back in Unallocated"} amount={e.left} />
@@ -169,8 +170,6 @@ export function SplitPanel({
   const choices: Choice[] = [...view.short, ...view.rows].map((x) => ({
     id: x.envelope_id,
     name: x.name,
-    icon: x.icon,
-    tint: x.tint,
     sub: `${cash(x.balance, x.balance.startsWith("-") ? "−" : "")} in it`,
   }));
   return (

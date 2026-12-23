@@ -61,8 +61,8 @@ An envelope stays what [envelopes.md](envelopes.md) describes (an account outsid
 register, dated fills and moves, **Unallocated**, no monthly reset, short ones stay negative till covered), except
 that it is **its own thing**, no longer a spending category.
 
-- **New table `envelopes`**: `id`, `user_id`, `name` (unique per person, capitals aside), `icon`, `colour`,
-  `details`, `closed_on`. `envelope_moves` points at it (`from_envelope_id`, `to_envelope_id`; null = Unallocated).
+- **New table `envelopes`**: `id`, `user_id`, `name` (unique per person, capitals aside), `icon`, `colour`
+  (both gone since 2026-12-23: only categories have them), `details`, `closed_on`. `envelope_moves` points at it (`from_envelope_id`, `to_envelope_id`; null = Unallocated).
 - **The budget's edge.** The budget's accounts are Cash and Credit, people's accounts under them included. An entry's
   **budget outflow** is what left them in that entry: the sum of their credits minus their debits, when positive.
   Moves wholly inside (paying the card from the bank) have none. Spending on a card is an outflow, as cash is.

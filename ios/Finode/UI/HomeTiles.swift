@@ -24,7 +24,7 @@ struct HomeTiles: View {
                 .cardRow(first: false, last: sign(of: soon.goingOut) == .none && r.id == soon.rows.last?.id)
             }
             if sign(of: soon.goingOut) != .none {
-                foot(icon: "check", tint: nil,
+                foot(icon: "check",
                      text: Text("Your bank and cash will still hold \(Text(money(soon.cashAfter)).fontWeight(.semibold).foregroundStyle(Tokens.text))"))
             }
         }
@@ -36,7 +36,7 @@ struct HomeTiles: View {
                 Wrap(spacing: 8) {
                     ForEach(shares) { s in
                         HStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 3).fill(ink(s.tint, s.icon)).frame(width: 9, height: 9)
+                            RoundedRectangle(cornerRadius: 3).fill(ink(s.tint)).frame(width: 9, height: 9)
                             Text(s.name).foregroundStyle(Tokens.text)
                             Text(money(s.amount)).foregroundStyle(Tokens.muted).monospacedDigit()
                         }
@@ -50,15 +50,15 @@ struct HomeTiles: View {
             ForEach(view.watch ?? []) { w in
                 let over = sign(of: w.left) == .outgoing
                 Button { open(.envelope(w.envelopeId)) } label: {
-                    ListRow(icon: w.icon, title: w.name, line: "\(money(w.spent)) of \(money(w.of))",
+                    ListRow(icon: nil, title: w.name, line: "\(money(w.spent)) of \(money(w.of))",
                             figure: "\(money(w.left)) \(over ? "over" : "left")",
-                            figureColor: over ? Tokens.negative : Tokens.text, tint: w.tint)
+                            figureColor: over ? Tokens.negative : Tokens.text)
                 }
                 .buttonStyle(.plain)
-                .cardRow(first: false, last: view.insight == nil && w.id == view.watch?.last?.id)
+                .cardRow(first: false, last: view.insight == nil && w.id == view.watch?.last?.id, textInset: 0)
             }
             if let i = view.insight {
-                foot(icon: i.icon, tint: i.tint,
+                foot(icon: nil,
                      text: Text("\(i.name) is \(Text("\(money(i.difference)) \(i.less ? "less" : "more")").fontWeight(.semibold).foregroundStyle(Tokens.text)) than by this day in \(i.lastMonthName)"))
             }
         }
@@ -92,9 +92,9 @@ struct HomeTiles: View {
         .cardRow(first: true, last: false)
     }
 
-    private func foot(icon: String, tint: String?, text: Text) -> some View {
+    private func foot(icon: String?, text: Text) -> some View {
         HStack(spacing: 10) {
-            FinIcon(name: icon, size: 18, color: tint == nil && icon == "check" ? Tokens.muted : ink(tint, icon))
+            if let icon { FinIcon(name: icon, size: 18, color: Tokens.muted) }
             text.font(.footnote).foregroundStyle(Tokens.muted)
         }
         .padding(.vertical, 10)
@@ -110,12 +110,14 @@ struct HomeTiles: View {
 
     private func money(_ value: String) -> String { signedMoney(value, books.grouping, books.currency, .none) }
 
-    private func ink(_ tint: String?, _ icon: String) -> Color {
-        Tokens.tints[tint ?? IconBook.tint(icon)]?.1 ?? Tokens.muted
-    }
 }
 
-/// Where it went as one bar: each category's piece as wide as its share, in its tint's deep shade.
+/// The deep shade of a piece of Where it went.
+private func ink(_ tint: String?) -> Color {
+    tint.flatMap { Tokens.tints[$0]?.1 } ?? Tokens.muted
+}
+
+/// Where it went as one bar: each envelope's piece as wide as its share, in the colour of its place.
 private struct SplitBar: View {
     let shares: [HomeShare]
     var body: some View {
@@ -124,7 +126,7 @@ private struct SplitBar: View {
             HStack(spacing: 2) {
                 ForEach(shares) { s in
                     Rectangle()
-                        .fill(Tokens.tints[s.tint ?? IconBook.tint(s.icon)]?.1 ?? Tokens.muted)
+                        .fill(ink(s.tint))
                         .frame(width: max(3, (geo.size.width - gaps) * CGFloat(s.part) / 1000))
                 }
             }

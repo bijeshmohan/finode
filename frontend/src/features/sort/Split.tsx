@@ -17,7 +17,8 @@ import styles from "./Sort.module.css";
 export interface Choice {
   id: string;
   name: string;
-  icon: string;
+  /** A category's icon; an envelope has none (2026-12-23). */
+  icon?: string | undefined;
   tint?: string | null | undefined;
   /** A second line (what is in an envelope). */
   sub?: string | undefined;
@@ -83,7 +84,7 @@ export function Split({ what, total, totalNote, parts, choices, saving, error, o
       <div className={styles.part}>
         {rows.map((r, i) => (
           <div key={r.id} className={styles.editRow}>
-            <CategoryIconTile name={r.choice.icon} tint={r.choice.tint} />
+            {r.choice.icon !== undefined && <CategoryIconTile name={r.choice.icon} tint={r.choice.tint} />}
             <span className={styles.cardText}>
               <b>{r.choice.name}</b>
               {r.choice.sub && <span>{r.choice.sub}</span>}
@@ -133,12 +134,12 @@ export function Split({ what, total, totalNote, parts, choices, saving, error, o
               <button
                 key={c.id}
                 type="button"
-                className={styles.choice}
+                className={c.icon === undefined ? `${styles.choice} ${styles.bare}` : styles.choice}
                 onClick={() => {
                   add(c);
                 }}
               >
-                <CategoryIconTile name={c.icon} tint={c.tint} />
+                {c.icon !== undefined && <CategoryIconTile name={c.icon} tint={c.tint} />}
                 {c.name}
               </button>
             ))}

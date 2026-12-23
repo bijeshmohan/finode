@@ -116,8 +116,6 @@ class EnvelopeService:
         return EnvelopeRead(
             envelope_id=envelope.id,
             name=envelope.name,
-            icon=envelope.icon,
-            tint=envelope.tint,
             balance=balance,
             short=balance < 0,
             last_fill=last_fill.amount if last_fill else None,
@@ -290,8 +288,6 @@ class EnvelopeService:
         return EnvelopeInfo(
             id=envelope.id,
             name=envelope.name,
-            icon=envelope.icon,
-            tint=envelope.tint,
             details=envelope.details,
             closed=envelope.closed_on is not None,
         )
@@ -318,8 +314,6 @@ class EnvelopeService:
                 user_id=self.er.uid,
                 book_id=self.er.book_id(),
                 name=data.name,
-                icon=data.icon,
-                tint=data.tint,
                 details=data.details,
             )
         )
@@ -327,15 +321,11 @@ class EnvelopeService:
         return self.info(made)
 
     def update(self, envelope_id: UUID, data: EnvelopeUpdate) -> EnvelopeInfo:
-        """Rename it, change its note, its icon or its colour."""
+        """Rename it, or change its note."""
         envelope = self._envelope(envelope_id)
         if data.name is not None and data.name != envelope.name:
             self._check_name_free(data.name, exclude=envelope_id)
             envelope.name = data.name
-        if data.icon is not None:
-            envelope.icon = data.icon
-        if "tint" in data.model_fields_set:
-            envelope.tint = data.tint
         if "details" in data.model_fields_set:
             envelope.details = data.details
         self.er.save_envelope(envelope)
@@ -376,7 +366,7 @@ class EnvelopeService:
 
     def merge(self, source: UUID, target: UUID, dry_run: bool = False) -> EnvelopeMergeResult:
         """Make one envelope part of another: its balance (a short one's shortfall too), fills, moves and spending become
-        the other's, which keeps its own name, icon, colour and note, and it is deleted. Unallocated and the books do
+        the other's, which keeps its own name and note, and it is deleted. Unallocated and the books do
         not change. All or nothing, and it cannot be undone."""
         origin, into = self._envelope(source), self._envelope(target)
         if source == target:
@@ -425,8 +415,6 @@ class EnvelopeService:
             EnvelopePartRead(
                 envelope_id=envelope_id,
                 name=envelopes[envelope_id].name,
-                icon=envelopes[envelope_id].icon,
-                tint=envelopes[envelope_id].tint,
                 amount=abs(amount),
             )
             for envelope_id, amount in self.er.spends_of([transaction_id]).get(transaction_id, [])

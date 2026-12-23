@@ -31,6 +31,8 @@ ZERO = Decimal(0)
 MONEY_ZERO = Decimal("0.00")  # a sum of money that may be empty, written as the budget writes its figures
 SOON_DAYS = 7  # Next 7 days: what leaves (or reaches) the accounts from tomorrow to a week from today
 WHERE_PARTS = 5  # Where it went: the biggest categories, the rest as "Other"
+# The colours of its pieces, in order: an envelope has none of its own. The rest is slate.
+WHERE_TINTS = ("blue", "amber", "violet", "cyan", "rose")
 WATCH_MOST = 3  # Worth a look: at most this many categories, the most overspent first
 NEARLY_OUT = Decimal("0.1")  # an envelope is nearly out with a tenth or less of what it had left
 INSIGHT_SHARE = Decimal("0.2")  # an envelope's change from last month is worth saying at a fifth of its size
@@ -99,8 +101,7 @@ class Share:
 
     envelope_id: UUID | None
     name: str
-    icon: str
-    tint: str | None
+    tint: str  # the colour of its piece, by its place in the list
     amount: Decimal
     part: int = 0  # its share of the month's spending, in thousandths (the width of its piece of the bar)
 
@@ -111,8 +112,6 @@ class Watch:
 
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None
     spent: Decimal
     of: Decimal
     left: Decimal
@@ -124,8 +123,6 @@ class Insight:
 
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None
     difference: Decimal  # always positive
     less: bool
     last_month_name: str
@@ -294,12 +291,15 @@ def _where(lines: list[BudgetLine], unfiled: Decimal = ZERO) -> list[Share]:
     """The month's spending by envelope, biggest first; past the first few, the rest together as Other, and last what
     left the budget in no envelope yet (it waits to be filed)."""
     spent = sorted((line for line in lines if line.activity > 0), key=lambda line: (-line.activity, line.name.lower()))
-    shares = [Share(line.envelope_id, line.name, line.icon, line.tint, line.activity) for line in spent[:WHERE_PARTS]]
+    shares = [
+        Share(line.envelope_id, line.name, tint, line.activity)
+        for line, tint in zip(spent[:WHERE_PARTS], WHERE_TINTS, strict=False)
+    ]
     rest = sum((line.activity for line in spent[WHERE_PARTS:]), ZERO)
     if rest > 0:
-        shares.append(Share(None, "Other", "circle-ellipsis", "slate", rest))
+        shares.append(Share(None, "Other", "slate", rest))
     if unfiled > 0:
-        shares.append(Share(None, "In no envelope", "circle-dashed", "slate", unfiled))
+        shares.append(Share(None, "In no envelope", "slate", unfiled))
     whole = sum((share.amount for share in shares), ZERO)
     for share in shares:
         share.part = int((share.amount / whole * CHART_SCALE).to_integral_value())
@@ -314,8 +314,6 @@ def _watch(lines: list[BudgetLine]) -> list[Watch]:
         return Watch(
             line.envelope_id,
             line.name,
-            line.icon,
-            line.tint,
             line.activity,
             line.activity + max(line.available, ZERO),
             line.available,
@@ -357,9 +355,7 @@ def _insight(
     if best is None:
         return None
     difference, line, _ = best
-    return Insight(
-        line.envelope_id, line.name, line.icon, line.tint, abs(difference), difference < 0, _month_name(before)
-    )
+    return Insight(line.envelope_id, line.name, abs(difference), difference < 0, _month_name(before))
 
 
 def _soon(

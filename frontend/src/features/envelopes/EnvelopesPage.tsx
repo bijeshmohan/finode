@@ -6,7 +6,6 @@ import { Link } from "react-router";
 
 import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
-import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
@@ -60,7 +59,6 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
             style={{ flex: 1, padding: 0, minWidth: 0 }}
             to={`/envelopes/${row.envelope_id}`}
           >
-            <CategoryIconTile name={row.icon} tint={row.tint} />
             <span className={styles.main}>
               <span className={styles.name}>{row.name}</span>
               <span className={styles.sub}>{row.short ? "Overspent" : lastLine(row)}</span>

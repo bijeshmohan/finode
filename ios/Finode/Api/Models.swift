@@ -109,19 +109,17 @@ struct HomeSoon: Decodable {
 struct HomeShare: Decodable, Identifiable {
     let envelopeId: String?
     let name: String
-    let icon: String
+    /// The colour of its piece of the bar, by its place in it: an envelope has none of its own (2026-12-23).
     let tint: String?
     let amount: String
     let part: Int
-    var id: String { envelopeId ?? "other" }
+    var id: String { envelopeId ?? name }
 }
 
 /// An envelope worth a look: short (`left` below zero) or nearly out.
 struct HomeWatch: Decodable, Identifiable {
     let envelopeId: String
     let name: String
-    let icon: String
-    let tint: String?
     let spent: String
     let of: String
     let left: String
@@ -131,8 +129,6 @@ struct HomeWatch: Decodable, Identifiable {
 struct HomeInsight: Decodable {
     let envelopeId: String
     let name: String
-    let icon: String
-    let tint: String?
     let difference: String
     let less: Bool
     let lastMonthName: String
@@ -771,8 +767,6 @@ struct EnvelopeSplit: Decodable {
 struct EnvelopePart: Decodable, Identifiable {
     let envelopeId: String
     let name: String
-    let icon: String
-    var tint: String? = nil
     let amount: String
     var id: String { envelopeId }
 }
@@ -832,15 +826,11 @@ struct CategoryRead: Decodable, Identifiable {
 struct EnvelopeInfo: Decodable {
     let id: String
     let name: String
-    let icon: String
-    var tint: String? = nil
     var details: String? = nil
 }
 
 struct NewEnvelope: Encodable {
     let name: String
-    let icon: String
-    var tint: String? = nil
     var details: String? = nil
 }
 
@@ -992,8 +982,6 @@ struct RestoreSummary: Decodable {
 struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     let envelopeId: String
     let name: String
-    let icon: String
-    var tint: String? = nil
     let balance: String
     let short: Bool
     var lastKind: String? = nil

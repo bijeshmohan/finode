@@ -250,8 +250,8 @@ def books(api: Api) -> dict:
         "food": api.post("/accounts/", name="Groceries", parent_id=roots["Expenses"]),
         "rent": api.post("/accounts/", name="Rent", parent_id=roots["Expenses"]),
         # Envelopes, apart from the categories since 2026-12-19 (the same names, as a person would likely have).
-        "groceries_envelope": api.post("/envelopes/", name="Groceries", icon="shopping-cart"),
-        "rent_envelope": api.post("/envelopes/", name="Rent", icon="house"),
+        "groceries_envelope": api.post("/envelopes/", name="Groceries"),
+        "rent_envelope": api.post("/envelopes/", name="Rent"),
         "roots": roots,
     }
 

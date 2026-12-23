@@ -11,8 +11,6 @@ const TOYS = "22222222-2222-4222-8222-222222222222";
 const row = (over: Record<string, unknown>) => ({
   envelope_id: FOOD,
   name: "Food",
-  icon: "utensils",
-  tint: null,
   balance: "2758.40",
   short: false,
   last_kind: "spend",
@@ -29,7 +27,7 @@ const VIEW = {
   short_total: "2403.00",
   show_intro: false,
   has_budget_accounts: true,
-  short: [row({ envelope_id: TOYS, name: "Toys", icon: "puzzle", balance: "-2403.00", short: true, percent: null })],
+  short: [row({ envelope_id: TOYS, name: "Toys", balance: "-2403.00", short: true, percent: null })],
   rows: [row({})],
   to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
   to_file: 0,

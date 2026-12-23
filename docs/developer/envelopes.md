@@ -45,9 +45,9 @@ describes what is built today and is updated step by step.
 ## Screens (all three apps)
 
 - **Envelopes** (replaces Budgets; the tab is "Envelopes"): Unallocated as the hero with **Fill envelopes**; then
-  **Short** (envelopes below zero, each with **Cover**), then every other envelope: icon, name, last fill or spend,
+  **Short** (envelopes below zero, each with **Cover**), then every other envelope: name (no icon since 2026-12-23), last fill or spend,
   a bar of what is left of the last fill, the balance. No month pill: it is now.
-- **One envelope**: icon and name, "In this envelope" balance, this month's fills, spending and moves in one line,
+- **One envelope**: its name, "In this envelope" balance, this month's fills, spending and moves in one line,
   **Fill** and **Move**, then the register by day with the balance after each line. Closing a category closes its
   envelope; what is left goes back to Unallocated (a move dated that day).
 - **Fill envelopes**: a sheet listing the envelopes with an amount each, "Same as last fill" per envelope and for all;

@@ -5,7 +5,6 @@ import { Link, useParams } from "react-router";
 
 import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
-import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import form from "../../components/Forms.module.css";
 import { Icon } from "../../components/Icon";
@@ -69,10 +68,7 @@ function Body({ view }: { view: EnvelopeView }) {
   return (
     <>
       <div className={look.hero}>
-        <div className={look.withTile}>
-          <CategoryIconTile name={me.icon} tint={me.tint} />
-          <h1 className={look.title}>{me.name}</h1>
-        </div>
+        <h1 className={look.title}>{me.name}</h1>
         <span className={look.heroNote}>In this envelope</span>
         <span className={look.figure} data-testid="envelope-figure">
           <Figure value={me.balance} />
@@ -154,7 +150,7 @@ function Body({ view }: { view: EnvelopeView }) {
   );
 }
 
-/** The envelope's menu: edit it (name, icon, colour, note; deleting is on that form), or merge it into another. */
+/** The envelope's menu: edit it (name, note; deleting is on that form), or merge it into another. */
 function EnvelopeMenu({ view }: { view: EnvelopeView }) {
   const [open, setOpen] = useState(false);
   const [merging, setMerging] = useState(false);

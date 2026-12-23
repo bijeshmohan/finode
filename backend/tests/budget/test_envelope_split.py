@@ -140,7 +140,6 @@ def test_the_split_changes_nothing_in_the_books(client, books):
 
 
 def test_envelopes_are_named_once(client, books):
-    assert client.post("/api/envelopes/", json={"name": "food", "icon": "tag"}).status_code == 400
-    renamed = client.patch(f"/api/envelopes/{books['food']['id']}", json={"name": "Groceries", "tint": "amber"})
+    assert client.post("/api/envelopes/", json={"name": "food"}).status_code == 400
+    renamed = client.patch(f"/api/envelopes/{books['food']['id']}", json={"name": "Groceries"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Groceries"
-    assert client.post("/api/envelopes/", json={"name": "X", "icon": "rocket"}).status_code == 422

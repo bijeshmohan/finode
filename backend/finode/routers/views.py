@@ -1025,8 +1025,6 @@ def _envelope_row(e: EnvelopeRead) -> EnvelopeRowRead:
     return EnvelopeRowRead(
         envelope_id=e.envelope_id,
         name=e.name,
-        icon=e.icon,
-        tint=e.tint,
         balance=e.balance,
         short=e.short,
         last_kind=e.last.kind if e.last else None,

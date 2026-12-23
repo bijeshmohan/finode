@@ -119,13 +119,12 @@ class BackupPosting(BaseModel):
 
 
 class BackupEnvelope(BaseModel):
-    """Version 9: an envelope (before, a spending category was one, with the same id)."""
+    """Version 9: an envelope (before, a spending category was one, with the same id). A file from before
+    2026-12-23 also gives it an icon and a colour, which are passed over."""
 
     id: UUID
     name: str
     details: str | None = None
-    icon: str | None = None
-    tint: str | None = None
     closed_on: Day | None = None
 
 
