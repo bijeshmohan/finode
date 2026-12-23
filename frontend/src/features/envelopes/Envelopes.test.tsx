@@ -48,13 +48,61 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string) 
 }
 
 describe("the Envelopes page", () => {
-  it("shows Unallocated, the short envelopes and the rest", async () => {
-    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, VIEW] });
-    expect(await screen.findByText(figureText("₹1,06,007.81"))).toBeInTheDocument();
-    expect(screen.getByText("Short · ₹2,403 to cover")).toBeInTheDocument();
-    expect(screen.getByText("−₹2,403")).toBeInTheDocument();
-    expect(screen.getByText("Spent ₹412 · 2 Nov")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Food/ })).toHaveAttribute("href", `/envelopes/${FOOD}`);
+  it("holds what needs you in one card, then the envelopes by name and balance", async () => {
+    const view = { ...VIEW, to_sort: 4, to_file_total: "2340.00" };
+    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, view] });
+    const card = await screen.findByTestId("needs-you");
+    expect(within(card).getByText("₹1,06,007.81")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Fill envelopes" })).toBeInTheDocument();
+    expect(within(card).getByText("−₹2,403")).toBeInTheDocument();
+    const sort = within(card).getByRole("link", { name: /4 entries to sort/ });
+    expect(sort).toHaveAttribute("href", "/envelopes/to-sort");
+    expect(sort).toHaveTextContent("₹2,340");
+    const food = screen.getByRole("link", { name: /Food/ });
+    expect(food).toHaveAttribute("href", `/envelopes/${FOOD}`);
+    expect(food).toHaveTextContent("Food₹2,758.40");
+    expect(card).not.toContainElement(food);
+  });
+
+  it("starts with the envelopes when nothing needs you", async () => {
+    const view = { ...VIEW, unallocated: "0.00", short: [], short_total: "0.00" };
+    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, view] });
+    expect(await screen.findByRole("link", { name: /Food/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("needs-you")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unallocated")).not.toBeInTheDocument();
+  });
+
+  it("takes money back from the fullest envelope when more is in envelopes than there is", async () => {
+    const view = { ...VIEW, unallocated: "-2000.00", short: [], short_total: "0.00" };
+    const { fetch } = renderApp("/envelopes", {
+      ...SIGNED_IN,
+      ...INR,
+      "/api/views/envelopes": [200, view],
+      "/api/envelopes/moves": [
+        201,
+        { id: "m", date: "2026-11-02", from_envelope_id: FOOD, to_envelope_id: null, amount: "2000.00" },
+      ],
+    });
+    expect(await screen.findByText("−₹2,000")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fill envelopes" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Take back" }));
+    const dialog = await screen.findByRole("dialog", { name: "Take back" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Move money" }));
+    expect(await sent(fetch, "/api/envelopes/moves")).toEqual({
+      from_envelope_id: FOOD,
+      to_envelope_id: null,
+      amount: "2000.00",
+      allow_short: false,
+    });
+  });
+
+  it("covers from the fullest envelope when nothing is unallocated", async () => {
+    const view = { ...VIEW, unallocated: "0.00" };
+    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, view] });
+    await userEvent.click(await screen.findByRole("button", { name: "Cover Toys" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "From: Food" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "To: Toys" })).toBeInTheDocument();
   });
 
   it("covers a short envelope from Unallocated", async () => {
@@ -96,12 +144,18 @@ describe("Credit Dues", () => {
     renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, { ...VIEW, credit }] });
     const link = await screen.findByRole("link", { name: /Credit Dues/ });
     expect(link).toHaveAttribute("href", `/envelopes/${CREDIT}`);
-    expect(within(link).getByText("Kept for what you owe on credit")).toBeInTheDocument();
     expect(within(link).getByText("₹1,200")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Fill envelopes" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByLabelText("Fill Food")).toBeInTheDocument();
     expect(within(sheet).queryByLabelText("Fill Credit Dues")).not.toBeInTheDocument();
+  });
+
+  it("is not there while nothing is owed or kept", async () => {
+    const none = { ...credit, balance: "0.00", owed: "0.00" };
+    renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, { ...VIEW, credit: none }] });
+    expect(await screen.findByRole("link", { name: /Food/ })).toBeInTheDocument();
+    expect(screen.queryByText("Credit Dues")).not.toBeInTheDocument();
   });
 
   it("is short and covered like any envelope once money was moved out of it", async () => {
@@ -115,9 +169,8 @@ describe("Credit Dues", () => {
         { id: "m", date: "2026-11-02", from_envelope_id: null, to_envelope_id: CREDIT, amount: "100.00" },
       ],
     });
-    expect(await screen.findByText("Short · ₹2,503 to cover")).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /Credit Dues/ });
-    expect(within(link).getByText("Holds ₹200 of ₹300 owed")).toBeInTheDocument();
+    const link = await screen.findByRole("link", { name: /Credit Dues/ });
+    expect(screen.getByTestId("needs-you")).toContainElement(link);
     expect(within(link).getByText("−₹100")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Credit Dues/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Cover Credit Dues" }));

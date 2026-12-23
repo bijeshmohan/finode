@@ -48,24 +48,27 @@ The list shows **25 entries, then "Show more"** in place. **Entries dated ahead 
 
 ## Envelopes (`/envelopes`, `features/envelopes`; 2026-12-17)
 
-The tab once called Budgets ([envelopes.md](../envelopes.md); mock-ups in project files `envelopes/`). **Envelopes**
-(`/api/views/envelopes`): Unallocated as the hero card with **Fill envelopes** (a sheet with every envelope, an amount
-each and "Same as last fill"), the "to categorise" card, then **Short · ₹X to cover** (envelopes below zero, red
-balance, a **Cover** button opening the move sheet from Unallocated with the shortfall typed in), then **In envelopes**:
-each envelope's name (no icon, 2026-12-23), last fill or spend ("Spent ₹412 · today"), a bar of what is left of its last fill, and its
-balance. **One envelope** (`/envelopes/{category_id}`, `/api/views/envelope/{category_id}`): its name, "In this
+The tab once called Budgets ([envelopes.md](../envelopes.md); mock-ups in project files `envelopes-redesign/`,
+direction A, "Just the envelopes", the owner's choice, 2026-12-23). **Envelopes** (`/api/views/envelopes`) has **no
+hero**. One card at the top holds only **what needs the person**, a line each with its amount and one action, and is not
+there when nothing does: **Unallocated** while it is not zero, with **Fill** (a sheet with every envelope, an amount each
+and "Same as last fill"), or in red with **Take back** when more is in envelopes than there is (the move sheet from the
+fullest envelope to Unallocated); each **short** envelope, its shortfall in red, with **Cover** (the move sheet, the
+shortfall typed in, from Unallocated, or from the fullest envelope when nothing is unallocated); and **N entries to
+sort** with **Sort**. Fill and Take back are ink, the rest quiet. Then **In envelopes** and their total: each envelope's
+name over a short bar of what is left of its last fill (one length for all, so they compare) and its balance, fullest
+first; the last fill or spend is on the envelope's own page only. **One envelope** (`/envelopes/{category_id}`, `/api/views/envelope/{category_id}`): its name, "In this
 envelope", this month's fills, spending and moves out in one line, **Fill** and **Move** (the move sheet, From/To
 pickers with Unallocated first), then the register by day, each line with "₹X left" after it; spends open their entry
-and stay plain ink. Taking more than an envelope holds asks first and then sends `allow_short`. The page also carries
-**N entries to categorise** (below). **Add envelope** after the In envelopes list opens the category form in envelope
+and stay plain ink. Taking more than an envelope holds asks first and then sends `allow_short`. **Add envelope** after the lists opens the category form in envelope
 words and comes back here; one envelope's page has a "…" menu in the top bar with **Edit envelope** and **Spending by
 month** (the category's page). The monthly Budgets page and Move money are gone (2026-12-19): `/budget`,
 `/budget/move` and the old group addresses open Envelopes.
 
-**Credit Dues** (2026-12-23, every app) is a row in a card of its own between Unallocated and the rest: "Kept for what
-you owe on credit", "Nothing owed on credit" or, below zero, "You have paid more than you owe". Once money was moved out
-of it, it holds less than is owed and moves to the top of **Short** instead: "Holds ₹X of ₹Y owed", the shortfall in red
-and Cover (from Unallocated, the shortfall typed in). Its page is the envelope page without the "…" menu: "Kept ₹X this
+**Credit Dues** (2026-12-23, every app) is a row in a card of its own after the envelopes, its name and what it holds; it is not
+there while it holds nothing. Once money was moved out of it, it holds less than is owed and stands first among the short
+envelopes on the top card instead, the shortfall in red with Cover. Its page is the envelope page without the "…" menu,
+and says which it is ("Kept for what you owe on credit", "Holds ₹X of ₹Y owed", "You have paid more than you owe"): "Kept ₹X this
 month · repaid ₹Y", Fill (Cover while it is short) and Move, and the register. Other envelopes' Move sheets offer it.
 
 **Merge into…** (2026-12-22, the "…" menu on every app, when there is another open envelope): a sheet to pick the envelope

@@ -11,33 +11,6 @@ private func plain(_ value: String, _ books: Books) -> String {
 
 private func isZero(_ value: String) -> Bool { sign(of: value) == .none }
 
-/// Envelopes' "N entries to sort" card, under Unallocated: it opens To sort.
-struct ToSortCard: View {
-    let count: Int
-    let total: String
-    let books: Books
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "tray")
-                .font(.title3)
-                .foregroundStyle(Tokens.muted)
-                .frame(width: 40, height: 40)
-                .background(Tokens.surface2, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(count == 1 ? "1 entry to sort" : "\(count) entries to sort")
-                    .font(.headline).foregroundStyle(Tokens.text)
-                Text(isZero(total) ? "Give them categories or envelopes" : "\(plain(total, books)) in no envelope yet")
-                    .font(.footnote).foregroundStyle(Tokens.muted)
-            }
-            Spacer()
-        }
-        .padding(14)
-        .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .contentShape(Rectangle())
-    }
-}
-
 /// To sort: every entry that still needs an envelope or a category, newest first, with what each still needs. A row
 /// opens the entry, where its Categories and Envelopes are split.
 struct ToSortScreen: View {

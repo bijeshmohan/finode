@@ -4,16 +4,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -48,7 +52,6 @@ import app.finode.money.MINUS
 import app.finode.money.Sign
 import app.finode.money.cleanAmount
 import app.finode.money.formatMoney
-import app.finode.money.shortDate
 import app.finode.money.signOf
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
@@ -60,17 +63,6 @@ import app.finode.money.withCurrency
 
 /** Unallocated's id in the pickers: no envelope. */
 private const val UNALLOCATED = "unallocated"
-
-/** "Filled ₹5,000 · 1 Dec" / "Spent ₹412 · today": an envelope's last fill or spend. */
-fun lastLine(row: EnvelopeRowRead, books: Books): String {
-    val kind = row.lastKind
-    val amount = row.lastAmount
-    val day = row.lastDate
-    if (kind == null || amount == null || day == null) return "Nothing in it yet"
-    val whenText = if (day == books.today) "today" else shortDate(day, books.today)
-    val what = if (kind == "fill") "Filled" else "Spent"
-    return "$what ${withCurrency(formatMoney(amount, books.grouping), books.currency)} · $whenText"
-}
 
 /** What Credit Dues (finode's own envelope) says under its name. It keeps money for what is owed on credit; money
  * moved out of it (living on credit for a while) leaves it short, like any envelope, until covered. */
@@ -113,60 +105,117 @@ private fun pots(unallocated: String?, rows: List<EnvelopeRowRead>): List<PickGr
 /** What a move sheet starts with. */
 private data class Moving(val title: String, val from: String, val to: String?, val amount: String = "")
 
-/** A quiet heading over a card of envelopes: "Short · ₹2,403 to cover". */
+/** A quiet heading over the card of envelopes, with what they hold together at the right. */
 @Composable
-private fun EnvelopeHeading(text: String) {
-    Text(
-        text.uppercase(),
-        color = LocalTokens.current.muted,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
-    )
+private fun EnvelopeHeading(text: String, total: String) {
+    val muted = LocalTokens.current.muted
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(text, color = muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(total, color = muted, fontFamily = FigureFont, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
 }
 
-/** An envelope's row: its name, last fill or spend and the bar of what is left of the last fill; what is in it at the
- * right, red only when short. No icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one;
- * [says] the second line when it is not the last fill or spend (Credit Dues). */
+/** A line on the Envelopes page: a name over an optional [bar], the figure at the right, red only when [short], and the
+ * line's one action ([trailing]). */
 @Composable
-fun EnvelopeRowView(
-    row: EnvelopeRowRead,
-    books: Books,
-    onClick: () -> Unit,
-    says: String? = null,
+private fun EnvelopeLineRow(
+    name: String,
+    figure: String?,
+    short: Boolean = false,
+    bar: Int? = null,
+    onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTokens.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(says ?: if (row.short) "Overspent" else lastLine(row, books), color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val percent = row.percent
-            if (!row.short && percent != null) {
-                Box(Modifier.padding(top = 4.dp)) { BudgetBar(maxOf(percent, 2)) }
-            }
+        Column(Modifier.weight(1f)) {
+            Text(name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // One length for every envelope, so the bars compare whatever the figure beside them.
+            if (bar != null) Box(Modifier.widthIn(max = 132.dp)) { BudgetBar(maxOf(bar, 2)) }
         }
-        Text(
-            balanceText(rowFigure(row), books),
-            color = if (row.short) t.negative else t.text,
-            fontFamily = FigureFont,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
-        )
+        if (figure != null) {
+            Text(
+                figure,
+                color = if (short) t.negative else t.text,
+                fontFamily = FigureFont,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
         trailing?.invoke()
     }
 }
 
+/** An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it. No
+ * icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one. */
+@Composable
+fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+    EnvelopeLineRow(
+        row.name,
+        balanceText(rowFigure(row), books),
+        short = row.short,
+        bar = if (row.short) null else row.percent,
+        onClick = onClick,
+        trailing = trailing,
+    )
+}
+
+/** A line's one action: filled for the lead (Fill, Take back), tonal for the rest. [says] is what it is called aloud. */
+@Composable
+private fun LineButton(text: String, lead: Boolean = false, says: String = text, onClick: () -> Unit) {
+    val modifier = Modifier.widthIn(min = 76.dp).semantics { contentDescription = says }
+    val padding = PaddingValues(horizontal = 16.dp)
+    if (lead) {
+        Button(onClick, modifier, contentPadding = padding) { Text(text, maxLines = 1) }
+    } else {
+        FilledTonalButton(onClick, modifier, contentPadding = padding) { Text(text, maxLines = 1) }
+    }
+}
+
+/** What needs the person on the Envelopes page, a line each with its one action. */
+sealed interface EnvelopeNeed {
+    data class Unallocated(val amount: String) : EnvelopeNeed
+    data class Short(val row: EnvelopeRowRead) : EnvelopeNeed
+    data class ToSort(val count: Int, val total: String) : EnvelopeNeed
+}
+
+/** In this order; empty when nothing needs the person (the owner's choice, 2026-12-23: no card saying ₹0). */
+fun envelopeNeeds(v: EnvelopesView): List<EnvelopeNeed> = buildList {
+    if (signOf(v.unallocated) != Sign.NONE) add(EnvelopeNeed.Unallocated(v.unallocated))
+    // Credit Dues goes short once money was moved out of it: it is covered with the other short envelopes.
+    v.credit?.takeIf { it.short }?.let { add(EnvelopeNeed.Short(it)) }
+    v.short.forEach { add(EnvelopeNeed.Short(it)) }
+    if (v.toSort > 0) add(EnvelopeNeed.ToSort(v.toSort, v.toFileTotal))
+}
+
+/** The envelope holding most, when one holds anything (the server sends the fullest first): where Take back starts, and
+ * Cover when nothing is unallocated. */
+fun fullestEnvelope(v: EnvelopesView): EnvelopeRowRead? = v.rows.firstOrNull { signOf(it.balance) == Sign.IN }
+
+/** Credit Dues on its own line: while it holds anything and is not short. */
+fun creditRow(v: EnvelopesView): EnvelopeRowRead? = v.credit?.takeIf { !it.short && signOf(it.balance) != Sign.NONE }
+
 // ---------------------------------------------------------------- Envelopes page
 
-/** Envelopes: Unallocated as the hero with Fill envelopes, the short envelopes (each with Cover), then every other
- * envelope with what is in it. A row opens the envelope's own page. */
+/** Envelopes ("Just the envelopes", the owner's choice, 2026-12-23): no hero. One card at the top holds only what needs
+ * the person and is not there when nothing does; then every other envelope with what is in it, then Credit Dues while it
+ * holds anything. A row opens the envelope's own page. */
 @Composable
 fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var filling by remember { mutableStateOf(false) }
@@ -176,9 +225,6 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
     Loaded(changes, load = { api.envelopes() }, modifier = modifier) { v: EnvelopesView ->
         val t = LocalTokens.current
         val all = v.short + v.rows
-        // Credit Dues goes short when money was moved out of it: it is listed, and covered, with the other short ones.
-        val creditShort = v.credit?.takeIf { it.short }
-        val short = listOfNotNull(creditShort) + v.short
         if (filling) FillEnvelopesSheet(api, books, v.unallocated, all, { filling = false }, done)
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(v.unallocated, all + listOfNotNull(v.credit)), { moving = null }, done)
@@ -191,43 +237,46 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     avatar()
                 })
             }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        Text("Unallocated", color = t.muted, fontSize = 15.sp)
-                        val over = signOf(v.unallocated) == Sign.OUT
-                        HeroFigure(balanceText(v.unallocated, books), if (over) t.negative else t.text)
-                        Text(
-                            if (over) "Over-allocated by ${plainMoney(v.unallocated, books)} · take some back from an envelope"
-                            else "In your accounts and not in any envelope yet.",
-                            color = if (over) t.negative else t.muted,
-                            fontSize = 13.sp,
-                        )
-                        if (v.hasBudgetAccounts) {
-                            Button(onClick = { filling = true }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(56.dp)) {
-                                FinIcon("budget", size = 20.dp, tint = t.onInk)
-                                Spacer(Modifier.padding(start = 8.dp))
-                                Text("Fill envelopes", fontSize = 16.sp)
+            val needs = envelopeNeeds(v)
+            itemsIndexed(needs) { i, need ->
+                Box(Modifier.listCardPiece(i, needs.size)) {
+                    when (need) {
+                        is EnvelopeNeed.Unallocated -> {
+                            val over = signOf(need.amount) == Sign.OUT
+                            val fullest = fullestEnvelope(v)
+                            EnvelopeLineRow("Unallocated", balanceText(need.amount, books), short = over) {
+                                if (over && fullest != null) {
+                                    LineButton("Take back", lead = true) {
+                                        moving = Moving("Take back", fullest.envelopeId, UNALLOCATED, startAmount(need.amount))
+                                    }
+                                } else if (!over && v.hasBudgetAccounts && all.isNotEmpty()) {
+                                    LineButton("Fill", lead = true, says = "Fill envelopes") { filling = true }
+                                }
                             }
-                        } else {
-                            Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.", color = t.muted, fontSize = 13.sp)
                         }
+                        is EnvelopeNeed.Short -> EnvelopeRowView(need.row, books, onClick = { open("envelope/${need.row.envelopeId}") }) {
+                            LineButton("Cover", says = "Cover ${need.row.name}") {
+                                // With nothing in Unallocated the money has to come out of an envelope: the fullest, to begin with.
+                                val from = if (signOf(v.unallocated) == Sign.IN) null else fullestEnvelope(v)?.envelopeId
+                                moving = Moving("Cover ${need.row.name}", from ?: UNALLOCATED, need.row.envelopeId, startAmount(need.row.toCover))
+                            }
+                        }
+                        is EnvelopeNeed.ToSort -> EnvelopeLineRow(
+                            if (need.count == 1) "1 entry to sort" else "${need.count} entries to sort",
+                            if (signOf(need.total) == Sign.NONE) null else plainMoney(need.total, books),
+                            onClick = { open("to-sort") },
+                        ) { LineButton("Sort") { open("to-sort") } }
                     }
                 }
             }
-            // finode's own: entries fill and empty it; its page moves money in and out.
-            v.credit?.takeIf { !it.short }?.let { credit ->
+            if (!v.hasBudgetAccounts) {
                 item {
-                    Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
-                        EnvelopeRowView(credit, books, onClick = { open("envelope/${credit.envelopeId}") }, says = creditLine(credit, books))
-                    }
-                }
-            }
-            if (v.toSort > 0) {
-                item {
-                    Box(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-                        ToSortCard(v.toSort, v.toFileTotal, books) { open("to-sort") }
-                    }
+                    Text(
+                        "No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.",
+                        color = t.muted,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
                 }
             }
             if (v.showIntro && v.hasBudgetAccounts) {
@@ -240,28 +289,14 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     )
                 }
             }
-            if (short.isNotEmpty()) {
-                item { EnvelopeHeading("Short · ${plainMoney(v.shortTotal, books)} to cover") }
-                itemsIndexed(short, key = { _, x -> "short-${x.envelopeId}" }) { i, row ->
-                    Box(Modifier.listCardPiece(i, short.size)) {
-                        val says = if (row.owed != null) creditLine(row, books) else null
-                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") }, says = says) {
-                            Button(
-                                onClick = { moving = Moving("Cover ${row.name}", UNALLOCATED, row.envelopeId, startAmount(row.toCover)) },
-                                modifier = Modifier.semantics { contentDescription = "Cover ${row.name}" },
-                            ) { Text("Cover") }
-                        }
-                    }
-                }
-            }
             if (v.rows.isNotEmpty()) {
-                item { EnvelopeHeading("In envelopes · ${plainMoney(v.inEnvelopes, books)}") }
+                item { EnvelopeHeading("In envelopes", plainMoney(v.inEnvelopes, books)) }
                 itemsIndexed(v.rows, key = { _, x -> x.envelopeId }) { i, row ->
                     Box(Modifier.listCardPiece(i, v.rows.size)) {
                         EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") })
                     }
                 }
-            } else if (short.isEmpty() && v.hasBudgetAccounts) {
+            } else if (v.short.isEmpty() && v.hasBudgetAccounts) {
                 item {
                     Text(
                         "There are no envelopes yet. Add one with +.",
@@ -269,6 +304,14 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                         fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     )
+                }
+            }
+            // finode's own: entries fill and empty it; its page moves money in and out.
+            creditRow(v)?.let { credit ->
+                item {
+                    Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
+                        EnvelopeRowView(credit, books, onClick = { open("envelope/${credit.envelopeId}") })
+                    }
                 }
             }
         }

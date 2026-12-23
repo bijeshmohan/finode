@@ -68,5 +68,5 @@ def test_on_a_wide_screen_the_bar_keeps_the_title_and_the_sidebar_the_name(signe
     expect(bar.get_by_role("heading", level=1, name="Envelopes")).to_be_visible()
     expect(bar.get_by_role("button", name="To do")).to_be_hidden()
     expect(page.get_by_role("complementary").get_by_role("link", name="finode")).to_be_visible()
-    title, hero = bar.locator("h1").bounding_box(), page.get_by_test_id("unallocated-figure").bounding_box()
+    title, hero = bar.locator("h1").bounding_box(), page.get_by_test_id("needs-you").bounding_box()
     assert title and hero and abs(title["x"] - hero["x"]) < 24, "the bar sits over the page's column"

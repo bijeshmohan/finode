@@ -23,7 +23,7 @@ describes what is built today and is updated step by step.
   colour and every posting's `category_id` stay), so no entry is rewritten; only the words and screens change.
 - **Unallocated** = the budget accounts' balance (as `cash` today: Cash minus what is owed on Credit, people's Cash and Credit
   accounts included) minus the sum of every envelope's balance. It is the money not in any envelope yet. It can go
-  below zero (more put into envelopes than there is); the page then says "Over-allocated by X".
+  below zero (more put into envelopes than there is); the page then shows it in red with **Take back**.
 
 ## What moves money
 
@@ -46,14 +46,14 @@ describes what is built today and is updated step by step.
 
 ## Screens (all three apps)
 
-- **Envelopes** (replaces Budgets; the tab is "Envelopes"): Unallocated as the hero with **Fill envelopes**; then
-  **Short** (envelopes below zero, each with **Cover**), then every other envelope: name (no icon since 2026-12-23), last fill or spend,
-  a bar of what is left of the last fill, the balance. No month pill: it is now.
+- **Envelopes** (replaces Budgets; the tab is "Envelopes"): since 2026-12-23 no hero: one card with only what needs the person
+  (Unallocated with **Fill**, each envelope below zero with **Cover**, entries to sort), gone when nothing does; then every
+  other envelope: name (no icon since 2026-12-23), a bar of what is left of the last fill, the balance. No month pill: it is now.
 - **One envelope**: its name, "In this envelope" balance, this month's fills, spending and moves in one line,
   **Fill** and **Move**, then the register by day with the balance after each line. Closing a category closes its
   envelope; what is left goes back to Unallocated (a move dated that day).
 - **Fill envelopes**: a sheet listing the envelopes with an amount each, "Same as last fill" per envelope and for all;
-  one save writes one move per envelope. **Cover** opens the move sheet from Unallocated with the shortfall typed in.
+  one save writes one move per envelope. **Cover** opens the move sheet from Unallocated (or the fullest envelope when nothing is unallocated) with the shortfall typed in.
 
 ## Moving from today's budget
 

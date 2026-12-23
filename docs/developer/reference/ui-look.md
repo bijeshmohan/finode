@@ -23,7 +23,7 @@ For INR the whole part of an amount is grouped the Indian way (`12,34,567`), eve
 
 ## The rupee sign and what was added automatically
 
-For INR the unit is the rupee sign, **in front**; in a large figure (`components/Figure`: Envelopes' Unallocated, an account's balance) it is smaller (0.62 of the digits), muted and raised. Other currencies keep their code after the amount. Lists and the Accounts page carry the unit too, signed (below). The sign comes from our own font (Inter carries U+20B9). What an assistant added is **violet** (`--auto`) in the details sheet ("Added by Claude"); list rows do not say it (they have two lines, below).
+For INR the unit is the rupee sign, **in front**; in a large figure (`components/Figure`: what an envelope holds, an account's balance) it is smaller (0.62 of the digits), muted and raised. Other currencies keep their code after the amount. Lists and the Accounts page carry the unit too, signed (below). The sign comes from our own font (Inter carries U+20B9). What an assistant added is **violet** (`--auto`) in the details sheet ("Added by Claude"); list rows do not say it (they have two lines, below).
 
 ## Signs and the pace notch
 

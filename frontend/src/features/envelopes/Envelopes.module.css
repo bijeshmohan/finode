@@ -1,5 +1,5 @@
-/* The Envelopes pages: the list in a card (every list whose rows open something, 2026-12-13), each envelope's bar
-   under its name, the short envelopes with their Cover button, the Fill sheet's rows. */
+/* The Envelopes pages: what needs the person on one card, each line with its pill; the envelopes in a card (every list
+   whose rows open something, 2026-12-13), a short bar under each name; the Fill sheet's rows. */
 .list {
   display: block;
   padding: 0 var(--space-4);
@@ -7,7 +7,7 @@
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
-/* Credit Dues, on its own between Unallocated and the person's envelopes. */
+/* Credit Dues, on its own after the person's envelopes. */
 .own {
   margin-top: var(--space-3);
 }
@@ -15,7 +15,19 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) 0;
+  min-height: 3.25rem;
+  padding: var(--space-2) 0;
+  color: inherit;
+  text-decoration: none;
+}
+/* The part of a row that opens the envelope, beside its pill when it has one. */
+.open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 2.25rem;
   color: inherit;
   text-decoration: none;
 }
@@ -65,29 +77,47 @@
   background: var(--border);
   border-radius: var(--bar-h);
 }
+/* One length for every envelope, so the bars compare whatever the figure beside them. */
+.level {
+  width: 8.25rem;
+  max-width: 100%;
+}
 .bar i {
   display: block;
   height: 100%;
   background: var(--text);
   border-radius: var(--bar-h);
 }
-.cover {
+/* A line's one action. The lead (Fill, Take back) is ink, the rest quiet. */
+.pill {
   flex: none;
-  padding: var(--space-1-5) var(--space-3);
+  min-width: 4.625rem;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: 999px;
-  background: var(--text);
-  color: var(--bg);
+  background: var(--surface-2);
+  color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  text-align: center;
   cursor: pointer;
 }
+.lead {
+  background: var(--text);
+  color: var(--bg);
+}
 .section {
+  display: flex;
+  justify-content: space-between;
   margin: var(--space-6) var(--space-1) var(--space-2);
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+/* Nothing needs the person: the envelopes start the page. */
+.section:first-child {
+  margin-top: 0;
 }
 .actions {
   display: flex;
