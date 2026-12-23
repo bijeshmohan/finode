@@ -211,7 +211,7 @@ struct EnvelopesScreen: View {
             }
         }
         .navigationTitle("Envelopes")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New envelope")

@@ -38,7 +38,7 @@ struct TagsScreen: View {
             .pageList()
         }
         .navigationTitle("Tags")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .alert("Rename tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { tag in
             TextField("Name", text: $newName).textInputAutocapitalization(.never)
             Button("Rename") {

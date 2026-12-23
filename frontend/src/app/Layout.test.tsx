@@ -34,9 +34,9 @@ describe("the layout", () => {
     const { router } = renderApp("/");
     const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/envelopes");
+      expect(within(tabs).getByRole("link", { name: "Envelopes" })).toHaveAttribute("aria-current", "page");
     });
-    expect(within(tabs).getByRole("link", { name: "Envelopes" })).toHaveAttribute("aria-current", "page");
+    expect(router.state.location.pathname).toBe("/envelopes");
   });
 
   it("marks the current page", async () => {

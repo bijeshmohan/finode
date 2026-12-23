@@ -59,7 +59,7 @@ struct PeopleScreen: View {
             .pageList()
         }
         .navigationTitle("People")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a person")
@@ -175,7 +175,7 @@ struct PersonScreen: View {
                 Text("Someone you never dealt with is deleted; otherwise they are archived. What you did together stays.")
             }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
     }
 
     private func openLine(_ o: OpenRow) -> String {

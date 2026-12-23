@@ -33,7 +33,7 @@ struct TransactionsScreen: View {
         .background(Tokens.bg)
         .navigationTitle(tag.map { "\($0)" } ?? "Transactions")
         .navigationSubtitle(subtitle)
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { filtering = true } label: {

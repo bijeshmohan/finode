@@ -255,7 +255,7 @@ struct CategoryScreen: View {
             .navigationTitle(v.name)
             .navigationSubtitle((v.kind == "income" ? "Income category" : "Expense category") + (v.closedOn != nil ? " · closed" : ""))
         }
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
     }
 }
 
@@ -306,6 +306,6 @@ struct TodoScreen: View {
             .pageList()
         }
         .navigationTitle("To-do")
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
     }
 }

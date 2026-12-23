@@ -113,7 +113,7 @@ struct AccountScreen: View {
                 Text("It goes for good. An account with entries can't be deleted: close it instead.")
             }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .bigTitle()
         .onChange(of: cycle) { extra = []; next = nil }
         .onChange(of: month) { extra = []; next = nil }
         .sheet(isPresented: $editing) { AccountSheet(api: api, accountId: id) { reread += 1; changed() } }
