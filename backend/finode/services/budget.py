@@ -161,8 +161,6 @@ class BudgetService:
                 BudgetLine(
                     envelope_id=envelope.id,
                     name=envelope.name,
-                    icon=envelope.icon,
-                    tint=envelope.tint,
                     assigned=assigned,
                     activity=activity,
                     available=available,

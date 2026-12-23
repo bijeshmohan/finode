@@ -8,10 +8,10 @@ final class EnvelopesTests: XCTestCase {
         let json = #"""
         {"unallocated": "-120.50", "cash": "5000.00", "in_envelopes": "5120.50", "short_total": "2403.00",
          "show_intro": false, "has_budget_accounts": true,
-         "short": [{"envelope_id": "a1", "name": "Toys", "icon": "puzzle", "tint": null, "balance": "-2403.00",
+         "short": [{"envelope_id": "a1", "name": "Toys", "balance": "-2403.00",
                     "short": true, "last_kind": "spend", "last_amount": "2403.00", "last_date": "2026-12-12",
                     "percent": null}],
-         "rows": [{"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false,
+         "rows": [{"envelope_id": "b2", "name": "Food", "balance": "2758.40", "short": false,
                    "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-01", "percent": 55}],
          "to_sort": 3, "to_file_total": "700.00"}
         """#
@@ -26,7 +26,7 @@ final class EnvelopesTests: XCTestCase {
 
     func testAnEnvelopesRegisterSaysWhatEachLineDid() throws {
         let json = #"""
-        {"envelope": {"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false},
+        {"envelope": {"envelope_id": "b2", "name": "Food", "balance": "2758.40", "short": false},
          "filled_this_month": "5000.00", "spent_this_month": "1741.60", "moved_out_this_month": "500.00",
          "closed": false, "others": [],
          "lines": [
@@ -85,7 +85,7 @@ final class EnvelopesTests: XCTestCase {
 
     func testHomesEnvelopeTilesRead() throws {
         let json = #"""
-        {"envelope_id": "e1", "name": "Food", "icon": "utensils", "tint": null, "spent": "900.00", "of": "1000.00",
+        {"envelope_id": "e1", "name": "Food", "spent": "900.00", "of": "1000.00",
          "left": "100.00"}
         """#
         XCTAssertEqual(try Api.decoder.decode(HomeWatch.self, from: Data(json.utf8)).id, "e1")

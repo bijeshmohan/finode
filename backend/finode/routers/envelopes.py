@@ -55,7 +55,7 @@ def fill_many(data: EnvelopeFillMany, envelopes: Envelopes):
 
 @router.post("/", response_model=EnvelopeInfo, status_code=201)
 def create_envelope(data: EnvelopeCreate, envelopes: Envelopes):
-    """Add an envelope: a name and an icon (and a colour). It starts empty."""
+    """Add an envelope: a name (and a note). It starts empty."""
     return _run(envelopes.create, data)
 
 
@@ -66,7 +66,7 @@ def get_envelope(envelope_id: UUID, envelopes: Envelopes):
 
 @router.patch("/{envelope_id}", response_model=EnvelopeInfo)
 def update_envelope(envelope_id: UUID, data: EnvelopeUpdate, envelopes: Envelopes):
-    """Rename an envelope, or change its note, icon or colour (`tint`: null for its icon's own)."""
+    """Rename an envelope, or change its note."""
     return _run(envelopes.update, envelope_id, data)
 
 

@@ -518,9 +518,9 @@ def test_the_insight_names_the_envelope_that_changed_most_since_last_month():
     fuel, food, tea = uuid4(), uuid4(), uuid4()
     zero = {"assigned": 0, "activity": 0, "available": 0}
     lines = [
-        BudgetLine(envelope_id=fuel, name="Fuel", icon="fuel", **zero),
-        BudgetLine(envelope_id=food, name="Food", icon="utensils", **zero),
-        BudgetLine(envelope_id=tea, name="Tea", icon="coffee", **zero),
+        BudgetLine(envelope_id=fuel, name="Fuel", **zero),
+        BudgetLine(envelope_id=food, name="Food", **zero),
+        BudgetLine(envelope_id=tea, name="Tea", **zero),
     ]
     daily = {
         fuel: {date(2026, 11, 5): Decimal(2000), date(2026, 12, 4): Decimal(1100)},  # 900 less
@@ -539,5 +539,6 @@ def test_where_it_went_shows_what_is_in_no_envelope_last(client, books):
     food = new_envelope(client, "Food")
     fill(client, food["id"], "100")
     spend(client, books, "60", envelopes=split((food, "40")))
-    where = [(s["name"], s["amount"], s["envelope_id"]) for s in home(client)["where"]]
-    assert where == [("Food", "40.00", food["id"]), ("In no envelope", "20.00", None)]
+    where = [(s["name"], s["amount"], s["envelope_id"], s["tint"]) for s in home(client)["where"]]
+    # A piece's colour is its place in the bar: an envelope has none of its own (2026-12-23).
+    assert where == [("Food", "40.00", food["id"], "blue"), ("In no envelope", "20.00", None, "slate")]

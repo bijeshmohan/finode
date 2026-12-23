@@ -158,14 +158,14 @@ fun LazyListScope.entryParts(d: TransactionDetails, books: Books, split: (SplitW
         val count = e.parts.size + if (isZero(e.left)) 0 else 1
         itemsIndexed(e.parts, key = { _, p -> "envelope-${p.envelopeId}" }) { i, p ->
             Box(Modifier.listCardPiece(i, count)) {
-                ListRow(p.icon.ifEmpty { null }, p.name, null, plain(p.amount, books), tint = p.tint, inCard = true)
+                ListRow(null, p.name, null, plain(p.amount, books), inCard = true)
             }
         }
         if (!isZero(e.left)) {
             item(key = "envelope-left") {
                 Box(Modifier.listCardPiece(e.parts.size, count)) {
                     ListRow(
-                        "circle-dashed",
+                        null,
                         if (e.direction == "out") "Not in an envelope" else "Unallocated",
                         null,
                         plain(e.left, books),
@@ -211,7 +211,7 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, o
                 )
             } else {
                 val v = api.envelopes()
-                listOf(PickGroup("Envelopes", (v.short + v.rows).map { PickOption(it.envelopeId, it.name, balance = it.balance, icon = it.icon, tint = it.tint) }))
+                listOf(PickGroup("Envelopes", (v.short + v.rows).map { PickOption(it.envelopeId, it.name, balance = it.balance) }))
             }
         } catch (e: ApiError) {
             saving.problem = e.message

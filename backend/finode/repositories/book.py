@@ -32,9 +32,7 @@ class BookRepository:
         book = Book(user_id=self.uid)
         self.db.add(book)
         self.db.flush()
-        for key, name, icon, details in SYSTEM_ENVELOPES:  # the budget's own three, from the start
-            self.db.add(
-                Envelope(user_id=self.uid, book_id=book.id, name=name, icon=icon, details=details, system_key=key)
-            )
+        for key, name, details in SYSTEM_ENVELOPES:  # the budget's own three, from the start
+            self.db.add(Envelope(user_id=self.uid, book_id=book.id, name=name, details=details, system_key=key))
         self.db.flush()
         return book

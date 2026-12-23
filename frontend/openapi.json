@@ -3727,30 +3727,14 @@
             ],
             "title": "Details"
           },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
           "name": {
             "maxLength": 40,
             "title": "Name",
             "type": "string"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "required": [
-          "name",
-          "icon"
+          "name"
         ],
         "title": "EnvelopeCreate",
         "type": "object"
@@ -3835,10 +3819,6 @@
             ],
             "title": "Details"
           },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3847,23 +3827,11 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "required": [
           "id",
-          "name",
-          "icon"
+          "name"
         ],
         "title": "EnvelopeInfo",
         "type": "object"
@@ -4219,30 +4187,14 @@
             "title": "Envelope Id",
             "type": "string"
           },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "required": [
           "envelope_id",
           "name",
-          "icon",
           "amount"
         ],
         "title": "EnvelopePartRead",
@@ -4259,10 +4211,6 @@
           "envelope_id": {
             "format": "uuid",
             "title": "Envelope Id",
-            "type": "string"
-          },
-          "icon": {
-            "title": "Icon",
             "type": "string"
           },
           "last_amount": {
@@ -4318,23 +4266,11 @@
           "short": {
             "title": "Short",
             "type": "boolean"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "required": [
           "envelope_id",
           "name",
-          "icon",
           "balance",
           "short"
         ],
@@ -4423,17 +4359,6 @@
             ],
             "title": "Details"
           },
-          "icon": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Icon"
-          },
           "name": {
             "anyOf": [
               {
@@ -4445,17 +4370,6 @@
               }
             ],
             "title": "Name"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "title": "EnvelopeUpdate",
@@ -5618,10 +5532,6 @@
             "title": "Envelope Id",
             "type": "string"
           },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
           "last_month_name": {
             "title": "Last Month Name",
             "type": "string"
@@ -5633,24 +5543,11 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "required": [
           "envelope_id",
           "name",
-          "icon",
-          "tint",
           "difference",
           "less",
           "last_month_name"
@@ -9890,10 +9787,6 @@
             "title": "Envelope Id",
             "type": "string"
           },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
           "left": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Left",
@@ -9912,24 +9805,11 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Spent",
             "type": "string"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
           }
         },
         "required": [
           "envelope_id",
           "name",
-          "icon",
-          "tint",
           "spent",
           "of",
           "left"
@@ -10027,10 +9907,6 @@
             ],
             "title": "Envelope Id"
           },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -10040,21 +9916,13 @@
             "type": "integer"
           },
           "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
+            "title": "Tint",
+            "type": "string"
           }
         },
         "required": [
           "envelope_id",
           "name",
-          "icon",
           "tint",
           "amount",
           "part"
@@ -13316,7 +13184,7 @@
     },
     "/api/envelopes/": {
       "post": {
-        "description": "Add an envelope: a name and an icon (and a colour). It starts empty.",
+        "description": "Add an envelope: a name (and a note). It starts empty.",
         "operationId": "create_envelope_api_envelopes__post",
         "requestBody": {
           "content": {
@@ -13660,7 +13528,7 @@
         ]
       },
       "patch": {
-        "description": "Rename an envelope, or change its note, icon or colour (`tint`: null for its icon's own).",
+        "description": "Rename an envelope, or change its note.",
         "operationId": "update_envelope_api_envelopes__envelope_id__patch",
         "parameters": [
           {

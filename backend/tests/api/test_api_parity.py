@@ -165,12 +165,13 @@ def test_the_monthly_budget_routes_are_gone(client, books):
 
 
 def test_add_edit_close_and_delete_envelopes(client, books):
-    made = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart", "details": "the weekly shop"})
+    made = client.post("/api/envelopes/", json={"name": "Food", "details": "the weekly shop"})
     assert made.status_code == 201, made.text
     food = made.json()["id"]
     assert client.get(f"/api/envelopes/{food}").json()["details"] == "the weekly shop"
-    renamed = client.patch(f"/api/envelopes/{food}", json={"name": "Groceries", "tint": "olive"})
+    renamed = client.patch(f"/api/envelopes/{food}", json={"name": "Groceries", "details": "and snacks"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "Groceries", renamed.text
+    assert set(renamed.json()) == {"id", "name", "details", "closed"}  # no icon, no colour (2026-12-23)
     assert client.post(f"/api/envelopes/{food}/close").json()["closed"] is True
     assert client.post(f"/api/envelopes/{food}/reopen").json()["closed"] is False
     assert client.delete(f"/api/envelopes/{food}").json()["outcome"] == "deleted"
@@ -178,8 +179,8 @@ def test_add_edit_close_and_delete_envelopes(client, books):
 
 
 def test_merge_an_envelope_into_another(client, books):
-    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
-    snacks = client.post("/api/envelopes/", json={"name": "Snacks", "icon": "utensils"}).json()["id"]
+    food = client.post("/api/envelopes/", json={"name": "Food"}).json()["id"]
+    snacks = client.post("/api/envelopes/", json={"name": "Snacks"}).json()["id"]
     client.post("/api/envelopes/fill", json={"fills": {food: "100", snacks: "50"}})
     preview = client.post(f"/api/envelopes/{snacks}/merge", params={"dry_run": True}, json={"into": food})
     assert preview.status_code == 200 and preview.json()["balance_after"] == "150.00", preview.text
@@ -189,8 +190,8 @@ def test_merge_an_envelope_into_another(client, books):
 
 
 def test_fill_move_and_read_envelopes(client, books):
-    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
-    rent = client.post("/api/envelopes/", json={"name": "Rent", "icon": "house"}).json()["id"]
+    food = client.post("/api/envelopes/", json={"name": "Food"}).json()["id"]
+    rent = client.post("/api/envelopes/", json={"name": "Rent"}).json()["id"]
     filled = client.post("/api/envelopes/fill", json={"fills": {food: "100", rent: "50"}})
     assert filled.status_code == 201, filled.text
     moved = client.post("/api/envelopes/moves", json={"from_envelope_id": food, "to_envelope_id": rent, "amount": "30"})
@@ -203,7 +204,7 @@ def test_fill_move_and_read_envelopes(client, books):
 
 
 def test_split_an_entry_across_envelopes_now_or_later(client, books):
-    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "shopping-cart"}).json()["id"]
+    food = client.post("/api/envelopes/", json={"name": "Food"}).json()["id"]
     fill(client, food, "100")
     paid = entry(client, books, "40", envelopes=[{"envelope_id": food, "amount": "25"}])
     split = client.get(f"/api/envelopes/entries/{paid['id']}").json()

@@ -469,7 +469,7 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
                 _statements(session, lambda journal=journal: client.post("/api/import", files={"file": ("a", journal)}))
             )
             assert balanced(client) is True
-            food = client.post("/api/envelopes/", json={"name": "Food", "icon": "utensils"}).json()
+            food = client.post("/api/envelopes/", json={"name": "Food"}).json()
             for month in ("2026-08-01", "2026-09-01", "2026-10-01")[: 1 if entries == 3 else 3]:
                 assert fill(client, food["id"], "5", month).is_success
             entries_made = client.get("/api/transactions/", params={"limit": 100}).json()

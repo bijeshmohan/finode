@@ -303,9 +303,7 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     }
 
     suspend fun updateEnvelope(id: String, change: CategoryUpdate) {
-        val body = json.encodeToJsonElement(CategoryUpdate.serializer(), change).jsonObject.toMutableMap()
-        if (change.sendsTint) body["tint"] = change.tint?.let { JsonPrimitive(it) } ?: JsonNull
-        patch("/api/envelopes/$id", JsonObject(body).toString())
+        patch("/api/envelopes/$id", json.encodeToString(CategoryUpdate.serializer(), change))
     }
 
     /** Makes an envelope part of another; [dryRun] changes nothing and says what would move. */

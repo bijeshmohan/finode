@@ -453,8 +453,8 @@ async def test_assistants_can_fill_and_move_envelopes(session, root_accounts, cl
     post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "1000"})
     groceries = post_account(client, {"name": "Groceries", "parent_id": root_accounts["Expenses"]}).json()
     async with running_app(session), mcp_client(make_token(session, TEST_USER_ID)) as c:
-        for name, icon in (("Food", "utensils"), ("Rent", "house")):
-            made = payload(await c.call_tool("create_envelope", {"name": name, "icon": icon}))
+        for name in ("Food", "Rent"):
+            made = payload(await c.call_tool("create_envelope", {"name": name}))
             assert made["envelope"] == name
         start = payload(await c.call_tool("get_envelopes", {}))
         assert start["unallocated"] == "1000.00" and {e["envelope"] for e in start["envelopes"]} == {"Food", "Rent"}

@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -148,10 +147,9 @@ private fun soonLine(r: HomeSoonRow, books: Books): String {
 private fun money(value: String, books: Books) = signedMoney(value, books.grouping, books.currency, Sign.NONE)
 
 @Composable
-private fun ink(tint: String?, icon: String): Color {
+private fun ink(tint: String?): Color {
     val t = LocalTokens.current
-    IconBook.load(LocalContext.current)
-    return (t.tints[tint ?: IconBook.tint(icon)] ?: t.tints.getValue("slate")).second
+    return (t.tints[tint ?: "slate"] ?: t.tints.getValue("slate")).second
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -167,7 +165,7 @@ private fun WhereItWent(view: HomeView, books: Books, open: Open) {
     ) {
         view.where.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(ink(s.tint, s.icon)))
+                Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(ink(s.tint)))
                 Text(
                     buildAnnotatedString {
                         append(s.name + " ")
@@ -183,38 +181,35 @@ private fun WhereItWent(view: HomeView, books: Books, open: Open) {
     view.watch.forEach { w ->
         val over = signOf(w.left) == Sign.OUT
         ListRow(
-            icon = w.icon,
+            icon = null,
             title = w.name,
             line = "${money(w.spent, books)} of ${money(w.of, books)}",
             figure = "${money(w.left, books)} ${if (over) "over" else "left"}",
             figureColor = if (over) t.negative else t.text,
             onClick = { open("envelope/${w.envelopeId}") },
-            tint = w.tint,
         )
     }
     view.insight?.let { i ->
         if (view.watch.isEmpty()) HorizontalDivider(color = t.border)
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FinIcon(i.icon, size = 18.dp, tint = ink(i.tint, i.icon))
-            Text(
-                buildAnnotatedString {
-                    append("${i.name} is ")
-                    withStyle(SpanStyle(color = t.text, fontWeight = FontWeight.SemiBold)) {
-                        append("${money(i.difference, books)} ${if (i.less) "less" else "more"}")
-                    }
-                    append(" than by this day in ${i.lastMonthName}")
-                },
-                color = t.muted,
-                fontSize = 13.sp,
-            )
-        }
+        Text(
+            buildAnnotatedString {
+                append("${i.name} is ")
+                withStyle(SpanStyle(color = t.text, fontWeight = FontWeight.SemiBold)) {
+                    append("${money(i.difference, books)} ${if (i.less) "less" else "more"}")
+                }
+                append(" than by this day in ${i.lastMonthName}")
+            },
+            color = t.muted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }
 
-/** Where it went as one bar: each category's piece as wide as its share, in its tint's deep shade. */
+/** Where it went as one bar: each envelope's piece as wide as its share, in the colour of its place. */
 @Composable
 private fun SplitBar(shares: List<HomeShare>) {
-    val colours = shares.map { ink(it.tint, it.icon) }
+    val colours = shares.map { ink(it.tint) }
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp).height(10.dp).clip(CircleShape),
         horizontalArrangement = Arrangement.spacedBy(2.dp),

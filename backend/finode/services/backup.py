@@ -214,7 +214,7 @@ class BackupService:
             # The monthly plan is gone (2026-12-19): its rows are envelope fills now. Kept empty for older readers.
             allocations=[],
             envelopes=[
-                BackupEnvelope(id=e.id, name=e.name, details=e.details, icon=e.icon, tint=e.tint, closed_on=e.closed_on)
+                BackupEnvelope(id=e.id, name=e.name, details=e.details, closed_on=e.closed_on)
                 for e in self.er.envelopes()
             ],
             envelope_moves=[
@@ -386,7 +386,7 @@ class BackupService:
             return
         groups = {c.parent_id for c in file.categories if c.parent_id is not None}
         file.envelopes = [
-            BackupEnvelope(id=c.id, name=c.name, details=c.details, icon=c.icon, tint=c.tint, closed_on=c.closed_on)
+            BackupEnvelope(id=c.id, name=c.name, details=c.details, closed_on=c.closed_on)
             for c in file.categories
             if c.kind == "expense" and not c.system_key and c.id not in groups
         ]
@@ -899,8 +899,6 @@ class BackupService:
                         book_id=self.er.book_id(),
                         name=e.name,
                         details=e.details,
-                        icon=e.icon if e.icon in CHOOSABLE_ICONS else DEFAULT_ICON,
-                        tint=e.tint if e.tint in TINTS else None,
                         closed_on=e.closed_on,
                     )
                 ).id

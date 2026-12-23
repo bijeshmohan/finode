@@ -106,7 +106,7 @@ def test_income_splits_across_income_categories(client, books):
 
 def test_the_entry_page_and_to_sort_show_both_parts(client, books):
     bank, groceries = books["bank"]["id"], books["groceries"]["id"]
-    food = client.post("/api/envelopes/", json={"name": "Food", "icon": "utensils"}).json()["id"]
+    food = client.post("/api/envelopes/", json={"name": "Food"}).json()["id"]
     client.post("/api/envelopes/moves", json={"to_envelope_id": food, "amount": "800", "date": "2026-01-01"})
     entry = _save(client, "expense", "Big Bazaar", _row(bank, "credit", "1000"), _row(None, "debit", "1000"))
 

@@ -88,7 +88,7 @@ private fun startAmount(value: String?): String {
 /** What Cover, Fill and Move offer to take money from or put it in: Unallocated, then every envelope. */
 private fun pots(unallocated: String?, rows: List<EnvelopeRowRead>): List<PickGroup> = listOf(
     PickGroup("", listOf(PickOption(UNALLOCATED, "Unallocated", balance = unallocated))),
-    PickGroup("Envelopes", rows.map { PickOption(it.envelopeId, it.name, balance = it.balance, icon = it.icon, tint = it.tint) }),
+    PickGroup("Envelopes", rows.map { PickOption(it.envelopeId, it.name, balance = it.balance) }),
 )
 
 /** What a move sheet starts with. */
@@ -106,8 +106,8 @@ private fun EnvelopeHeading(text: String) {
     )
 }
 
-/** An envelope's row: its icon, name, last fill or spend and the bar of what is left of the last fill; what is in it
- * at the right, red only when short. [trailing] is Cover, on a short one. */
+/** An envelope's row: its name, last fill or spend and the bar of what is left of the last fill; what is in it at the
+ * right, red only when short. No icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one. */
 @Composable
 fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     val t = LocalTokens.current
@@ -116,7 +116,6 @@ fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, tra
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        IconTile(row.icon.ifEmpty { "circle-dashed" }, tint = row.tint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(if (row.short) "Overspent" else lastLine(row, books), color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -245,7 +244,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
 @Composable
 fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var moving by remember { mutableStateOf<Moving?>(null) }
-    // The envelope's name, icon and note are edited here, and it is deleted here: envelopes are apart from categories
+    // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from categories
     // (2026-12-19).
     var menu by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -304,10 +303,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            IconTile(me.icon.ifEmpty { "circle-dashed" }, tint = me.tint)
-                            Text("In this envelope", color = t.muted, fontSize = 15.sp)
-                        }
+                        Text("In this envelope", color = t.muted, fontSize = 15.sp)
                         HeroFigure(balanceText(me.balance, books), if (me.short) t.negative else t.text)
                         Text(facts(v, books), color = t.muted, fontSize = 13.sp)
                         if (!v.closed) {
@@ -433,7 +429,7 @@ private fun EnvelopeMergeSheet(
     var into by rememberSaveable { mutableStateOf<String?>(null) }
     val saving = rememberSaving()
     val groups = listOf(
-        PickGroup("Envelopes", others.map { PickOption(it.envelopeId, it.name, balance = it.balance, icon = it.icon, tint = it.tint) }),
+        PickGroup("Envelopes", others.map { PickOption(it.envelopeId, it.name, balance = it.balance) }),
     )
     ActionSheet("Merge ${envelope.name}", onDismiss) {
         PickField("Into", groups, into, books) { into = it; saving.problem = null }
@@ -496,7 +492,6 @@ private fun FillEnvelopesSheet(
         envelopes.forEach { e ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IconTile(e.icon.ifEmpty { "circle-dashed" }, 32.dp, tint = e.tint)
                     Text(e.name, color = t.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(balanceText(e.balance, books), color = if (e.short) t.negative else t.muted, fontFamily = FigureFont, fontSize = 13.sp)
                 }

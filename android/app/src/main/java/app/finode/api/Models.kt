@@ -133,7 +133,7 @@ data class HomeSoon(
 data class HomeShare(
     @SerialName("envelope_id") val envelopeId: String? = null,
     val name: String,
-    val icon: String,
+    /** The colour of its piece of the bar, by its place in it: an envelope has none of its own (2026-12-23). */
     val tint: String? = null,
     val amount: String,
     val part: Int,
@@ -144,8 +144,6 @@ data class HomeShare(
 data class HomeWatch(
     @SerialName("envelope_id") val envelopeId: String,
     val name: String,
-    val icon: String,
-    val tint: String? = null,
     val spent: String,
     val of: String,
     val left: String,
@@ -155,8 +153,6 @@ data class HomeWatch(
 data class HomeInsight(
     @SerialName("envelope_id") val envelopeId: String,
     val name: String,
-    val icon: String,
-    val tint: String? = null,
     val difference: String,
     val less: Boolean,
     @SerialName("last_month_name") val lastMonthName: String,
@@ -809,8 +805,6 @@ data class EnvelopeSplit(
 data class EnvelopePart(
     @SerialName("envelope_id") val envelopeId: String,
     val name: String,
-    val icon: String = "",
-    val tint: String? = null,
     val amount: String,
 )
 
@@ -860,14 +854,12 @@ data class CategoryRead(
 data class EnvelopeInfo(
     val id: String = "",
     val name: String = "",
-    val icon: String = "",
-    val tint: String? = null,
     val details: String? = null,
     val closed: Boolean = false,
 )
 
 @Serializable
-data class NewEnvelope(val name: String, val icon: String, val tint: String? = null, val details: String? = null)
+data class NewEnvelope(val name: String, val details: String? = null)
 
 /** The envelope that takes over another. */
 @Serializable
@@ -1027,8 +1019,6 @@ data class PayeeSuggestions(val names: List<String> = emptyList(), val people: L
 data class EnvelopeRowRead(
     @SerialName("envelope_id") val envelopeId: String,
     val name: String,
-    val icon: String = "",
-    val tint: String? = null,
     val balance: String,
     val short: Boolean = false,
     @SerialName("last_kind") val lastKind: String? = null,

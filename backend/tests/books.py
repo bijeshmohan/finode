@@ -58,9 +58,9 @@ def tool_leg(place, side, amount, **extra):
     return {key: place["id"], "side": side, "amount": amount, **extra}
 
 
-def new_envelope(client, name, icon="tag"):
+def new_envelope(client, name):
     """Add an envelope (apart from categories since 2026-12-19); what the fixtures return, marked as an envelope."""
-    response = client.post("/api/envelopes/", json={"name": name, "icon": icon})
+    response = client.post("/api/envelopes/", json={"name": name})
     assert response.status_code == 201, response.text
     return {**response.json(), "envelope": True}
 

@@ -1,4 +1,5 @@
-// Adding or editing an envelope: its name, its icon, its colour and a note. An edit sends only what changed. Since
+// Adding or editing an envelope: its name and a note (no icon and no colour: those are a
+// category's, the owner's rule, 2026-12-23). An edit sends only what changed. Since
 // 2026-12-19 an envelope is its own record, apart from categories (docs/developer/categories-and-envelopes.md).
 // Opened with `back` (Envelopes, an envelope's page) it goes back there; otherwise to Envelopes.
 import { useState } from "react";
@@ -7,10 +8,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { messageOf } from "../../api/messages";
 import { useTabTitle } from "../../app/title";
 import { useToast } from "../../app/toast";
-import { ColourPicker, TINTS } from "../../components/ColourPicker";
 import form from "../../components/Forms.module.css";
 import { Icon } from "../../components/Icon";
-import { IconPicker } from "../../components/IconPicker";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { InBar } from "../../components/TopBar";
@@ -24,8 +23,6 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
   const remove = useEnvelopeChange();
   const [name, setName] = useState(envelope?.name ?? "");
   const [note, setNote] = useState(envelope?.details ?? "");
-  const [icon, setIcon] = useState<string | null>(envelope?.icon ?? null);
-  const [tint, setTint] = useState<string | null>(envelope?.tint ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const back = from ? safeNext(from) : "/envelopes";
   const title = envelope ? "Edit envelope" : "Add envelope";
@@ -42,12 +39,8 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
       setProblem(messageOf(e));
     };
     if (!envelope) {
-      if (!icon) {
-        setProblem("Choose an icon");
-        return;
-      }
       change.mutate(
-        { action: "add", body: { name: name.trim(), icon, tint, details } },
+        { action: "add", body: { name: name.trim(), details } },
         { onSuccess: done("Envelope added", back), onError: failed },
       );
       return;
@@ -55,8 +48,6 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
     const changes: EnvelopeUpdate = {};
     if (name.trim() !== envelope.name) changes.name = name.trim();
     if (details !== (envelope.details ?? null)) changes.details = details;
-    if (icon && icon !== envelope.icon) changes.icon = icon;
-    if (tint !== (envelope.tint ?? null)) changes.tint = tint;
     if (Object.keys(changes).length === 0) {
       void navigate(back);
       return;
@@ -97,14 +88,6 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
             }}
           />
         </label>
-        <IconPicker
-          value={icon}
-          onChange={(chosen) => {
-            setIcon(chosen);
-            setProblem(null);
-          }}
-        />
-        <ColourPicker tints={TINTS} value={tint} icon={icon} onChange={setTint} />
         <details className={form.note} open={envelope?.details ? true : undefined}>
           <summary>{envelope?.details ? "Note" : "+ Add a note"}</summary>
           <label>

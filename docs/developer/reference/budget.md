@@ -23,6 +23,9 @@ are in different books, a second leg for an envelope in a move and a second move
 person's, and to every route and tool they do not exist (404), so nobody can rename, close, delete, fill or spend from
 them. An envelope of one's own cannot be called Unallocated.
 
+**An envelope is a name and an optional note.** It has no icon and no colour since 2026-12-23 (migration `c1e7a9d4f2b8`,
+the owner's rule): those are a category's. A backup from before still restores; its envelopes' icons are passed over.
+
 | What happens | Legs |
 |---|---|
 | Salary of 88,000 | Inflow −88,000, Unallocated +88,000 |

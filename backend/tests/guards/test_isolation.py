@@ -219,7 +219,7 @@ def world(client: TestClient, session, rich) -> World:
     w.obligation_ids = [o["id"] for o in doc["obligations"]]
     w.token_id, w.grant_id = str(w.token.id), str(w.grant.id)
     w.envelopes = {e["name"]: e["id"] for e in doc["envelopes"]}
-    w.envelopes["Treats"] = client.post("/api/envelopes/", json={"name": "Treats", "icon": "tag"}).json()["id"]
+    w.envelopes["Treats"] = client.post("/api/envelopes/", json={"name": "Treats"}).json()["id"]
     w.move_id = client.post(
         "/api/envelopes/moves", json={"to_envelope_id": w.envelopes["Treats"], "amount": "5"}
     ).json()["id"]
@@ -254,7 +254,7 @@ def world(client: TestClient, session, rich) -> World:
             },
         )
         w.b_contact = client.post("/api/contacts/", json={"name": "Bea's friend"}).json()
-        w.b_envelope = client.post("/api/envelopes/", json={"name": "Fun", "icon": "tag"}).json()["id"]
+        w.b_envelope = client.post("/api/envelopes/", json={"name": "Fun"}).json()["id"]
         w.b_backup = client.get("/api/backup").json()
     return w
 

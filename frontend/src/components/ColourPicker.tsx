@@ -17,9 +17,6 @@ const NAMES: Readonly<Record<string, string>> = {
   slate: "Slate",
 };
 
-/** The eight colours, in the server's order (category_icons.TINTS), for a form whose view does not list them. */
-export const TINTS: readonly string[] = Object.keys(NAMES);
-
 interface ColourPickerProps {
   /** The eight colours the server offers (category_icons.TINTS), in order. */
   tints: readonly string[];

@@ -8,7 +8,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..category_icons import check_icon, check_tint
 from .day import Day
 
 # Figures worked out by the server: no digit limit (a sum may be longer than one amount can be).
@@ -29,8 +28,6 @@ class EnvelopeRead(BaseModel):
 
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None = None
     # What is in it now: every fill and move in or out, less what was spent from it, since budgeting started.
     balance: Decimal = Money
     # Below zero: more was spent than was in it. It stays so until money is moved in (no monthly reset).
@@ -119,10 +116,6 @@ class EnvelopeFillMany(BaseModel):
 
 class EnvelopeCreate(BaseModel):
     name: str = Field(max_length=40)
-    # One of finode's icons (finode/category_icons.py), as a category's: a new envelope always names one.
-    icon: str
-    # A colour from finode's tints (category_icons.TINTS); left out, the envelope takes its icon's colour.
-    tint: str | None = None
     details: str | None = Field(default=None, max_length=200)
 
     @field_validator("name")
@@ -132,22 +125,9 @@ class EnvelopeCreate(BaseModel):
 
         return clean_name(value)
 
-    @field_validator("icon")
-    @classmethod
-    def _known_icon(cls, value: str) -> str:
-        return check_icon(value)
-
-    @field_validator("tint")
-    @classmethod
-    def _known_tint(cls, value: str | None) -> str | None:
-        return None if value is None else check_tint(value)
-
 
 class EnvelopeUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=40)
-    icon: str | None = None
-    # Send null for the colour its icon takes; leave it out to keep it.
-    tint: str | None = None
     details: str | None = Field(default=None, max_length=200)
 
     @field_validator("name")
@@ -157,24 +137,12 @@ class EnvelopeUpdate(BaseModel):
 
         return None if value is None else clean_name(value)
 
-    @field_validator("icon")
-    @classmethod
-    def _known_icon(cls, value: str | None) -> str | None:
-        return None if value is None else check_icon(value)
-
-    @field_validator("tint")
-    @classmethod
-    def _known_tint(cls, value: str | None) -> str | None:
-        return None if value is None else check_tint(value)
-
 
 class EnvelopeInfo(BaseModel):
     """An envelope's own fields (its form), without its balance."""
 
     id: UUID
     name: str
-    icon: str
-    tint: str | None = None
     details: str | None = None
     closed: bool = False
 
@@ -213,8 +181,6 @@ class EnvelopePart(BaseModel):
 class EnvelopePartRead(BaseModel):
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None = None
     amount: Decimal = Money
 
 

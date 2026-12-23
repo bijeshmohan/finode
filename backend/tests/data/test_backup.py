@@ -54,8 +54,8 @@ def rich(client, root_accounts):
     assert client.patch(f"/api/categories/{emi['id']}", json={"tint": "rose"}).status_code == 200
     salary = acct(client, "Salary", root_accounts["Income"])
     assert client.post(f"/api/accounts/{old['id']}/close").status_code == 200
-    shop, home = new_envelope(client, "Shop", "shopping-cart"), new_envelope(client, "Home", "house")
-    assert client.patch(f"/api/envelopes/{home['id']}", json={"tint": "rose", "details": "the flat"}).status_code == 200
+    shop, home = new_envelope(client, "Shop"), new_envelope(client, "Home")
+    assert client.patch(f"/api/envelopes/{home['id']}", json={"details": "the flat"}).status_code == 200
     spare = new_envelope(client, "Spare")
     assert client.post(f"/api/envelopes/{spare['id']}/close").status_code == 200
 
@@ -246,9 +246,7 @@ def canonical(doc: dict) -> dict:
             for t in doc["transactions"]
         ],
         "allocations": sorted((a["month"], paths[a["category_id"]], a["amount"]) for a in doc["allocations"]),
-        "envelopes": sorted(
-            (e["name"], e["details"], e["icon"], e["tint"], e["closed_on"] is not None) for e in doc["envelopes"]
-        ),
+        "envelopes": sorted((e["name"], e["details"], e["closed_on"] is not None) for e in doc["envelopes"]),
         "envelope_moves": sorted(
             (
                 m["date"],
@@ -787,6 +785,15 @@ def test_the_backup_keeps_a_categorys_colour_and_drops_an_unknown_one(client, ri
     finally:
         as_user(TEST_USER_ID)
     assert tints["EMI"] == "rose" and tints["Groceries"] is None
+
+
+def test_a_backup_from_when_envelopes_had_icons_restores_without_them(client, rich):
+    doc = client.get("/api/backup").json()
+    assert doc["envelopes"] and not any({"icon", "tint"} & set(e) for e in doc["envelopes"])
+    for e in doc["envelopes"]:
+        e |= {"icon": "house", "tint": "rose"}
+    response, _ = _restore_as_other(client, doc)
+    assert response.status_code == 200, response.text
 
 
 def test_old_backup_gets_default_icons(client, rich):

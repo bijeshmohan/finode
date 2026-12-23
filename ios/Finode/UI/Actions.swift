@@ -304,8 +304,8 @@ private struct CategoryFields: View {
     }
 }
 
-/// An envelope's form (2026-12-19: envelopes are apart from categories): a name, one of finode's icons, a colour and
-/// a note. Opened without an id it adds one.
+/// An envelope's form (2026-12-19: envelopes are apart from categories): a name and
+/// a note, with no icon and no colour (2026-12-23). Opened without an id it adds one.
 struct EnvelopeFormSheet: View {
     let api: Api
     var envelopeId: String? = nil
@@ -315,19 +315,18 @@ struct EnvelopeFormSheet: View {
         ActionSheet {
             Loaded(key: "envelope-form-\(envelopeId ?? "")", fresh: true, load: {
                 if let envelopeId { return try await api.envelopeInfo(envelopeId) }
-                return EnvelopeInfo(id: "", name: "", icon: "", tint: nil, details: nil)
+                return EnvelopeInfo(id: "", name: "", details: nil)
             }) { (info: EnvelopeInfo) in
                 NameIconForm(
                     title: envelopeId != nil ? "Edit envelope" : "New envelope",
                     button: envelopeId != nil ? "Save changes" : "Add envelope",
-                    name: info.name, details: info.details ?? "", icon: info.icon.isEmpty ? nil : info.icon, tint: info.tint,
-                    iconFixed: false, tints: nil,
-                    save: { name, note, icon, tint, tintChanged in
+                    name: info.name, details: info.details ?? "", icon: nil, tint: nil,
+                    iconFixed: true, tints: nil,
+                    save: { name, note, _, _, _ in
                         if let envelopeId {
-                            try await api.updateEnvelope(envelopeId, CategoryUpdate(name: name, details: note, icon: icon,
-                                                                                    tint: tint, sendsTint: tintChanged))
-                        } else if let icon {
-                            try await api.newEnvelope(NewEnvelope(name: name, icon: icon, tint: tint, details: note.isEmpty ? nil : note))
+                            try await api.updateEnvelope(envelopeId, CategoryUpdate(name: name, details: note))
+                        } else {
+                            try await api.newEnvelope(NewEnvelope(name: name, details: note.isEmpty ? nil : note))
                         }
                     },
                     done: done)
@@ -336,7 +335,8 @@ struct EnvelopeFormSheet: View {
     }
 }
 
-/// A name, a note, one of finode's icons and a colour: the form of a category and of an envelope.
+/// A name, a note, and one of finode's icons and a colour unless `iconFixed`: the form of a category, and of an
+/// envelope, which has neither.
 private struct NameIconForm: View {
     let title: String
     let button: String

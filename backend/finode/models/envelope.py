@@ -19,16 +19,17 @@ from sqlmodel import Field
 from .utils import Amount, TimestampMixin
 
 INFLOW, UNALLOCATED, OUTFLOW = "inflow", "unallocated", "outflow"
-# The envelopes finode makes with every book: key, name, icon, note.
-SYSTEM_ENVELOPES: tuple[tuple[str, str, str, str], ...] = (
-    (INFLOW, "Inflow", "hand-coins", "Money that came into the budget"),
-    (UNALLOCATED, "Unallocated", "wallet", "Money not in an envelope yet"),
-    (OUTFLOW, "Outflow", "receipt", "Money that left the budget"),
+# The envelopes finode makes with every book: key, name, note.
+SYSTEM_ENVELOPES: tuple[tuple[str, str, str], ...] = (
+    (INFLOW, "Inflow", "Money that came into the budget"),
+    (UNALLOCATED, "Unallocated", "Money not in an envelope yet"),
+    (OUTFLOW, "Outflow", "Money that left the budget"),
 )
 
 
 class Envelope(TimestampMixin, table=True):
-    """An envelope: a name, an icon and a colour, and a balance worked out from its legs."""
+    """An envelope: a name, and a balance worked out from its legs. It has no icon and no colour: those are a category's,
+    and an envelope that wore one looked like a category (the owner's rule, 2026-12-23)."""
 
     __tablename__ = "envelopes"
     __table_args__ = (
@@ -53,10 +54,6 @@ class Envelope(TimestampMixin, table=True):
     book_id: UUID = Field(index=True)
     name: str = Field(max_length=40)
     details: str | None = Field(default=None, max_length=200)
-    # One of finode's icons (finode/category_icons.py), as a category's.
-    icon: str = Field(max_length=40)
-    # A tile colour the person picked (finode/category_icons.TINTS); none for the colour its icon takes.
-    tint: str | None = Field(default=None, max_length=12)
     # The day it was closed: no longer offered, history kept.
     closed_on: Date | None = Field(default=None)
     # Set on finode's own three (SYSTEM_ENVELOPES): never renamed, closed, deleted or listed with the person's.

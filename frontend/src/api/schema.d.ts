@@ -1075,7 +1075,7 @@ export interface paths {
         put?: never;
         /**
          * Create Envelope
-         * @description Add an envelope: a name and an icon (and a colour). It starts empty.
+         * @description Add an envelope: a name (and a note). It starts empty.
          */
         post: operations["create_envelope_api_envelopes__post"];
         delete?: never;
@@ -1170,7 +1170,7 @@ export interface paths {
         head?: never;
         /**
          * Update Envelope
-         * @description Rename an envelope, or change its note, icon or colour (`tint`: null for its icon's own).
+         * @description Rename an envelope, or change its note.
          */
         patch: operations["update_envelope_api_envelopes__envelope_id__patch"];
         trace?: never;
@@ -3578,12 +3578,8 @@ export interface components {
         EnvelopeCreate: {
             /** Details */
             details?: string | null;
-            /** Icon */
-            icon: string;
             /** Name */
             name: string;
-            /** Tint */
-            tint?: string | null;
         };
         /** EnvelopeDeleteResult */
         EnvelopeDeleteResult: {
@@ -3618,8 +3614,6 @@ export interface components {
             closed: boolean;
             /** Details */
             details?: string | null;
-            /** Icon */
-            icon: string;
             /**
              * Id
              * Format: uuid
@@ -3627,8 +3621,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Tint */
-            tint?: string | null;
         };
         /**
          * EnvelopeLine
@@ -3752,12 +3744,8 @@ export interface components {
              * Format: uuid
              */
             envelope_id: string;
-            /** Icon */
-            icon: string;
             /** Name */
             name: string;
-            /** Tint */
-            tint?: string | null;
         };
         /**
          * EnvelopeRowRead
@@ -3772,8 +3760,6 @@ export interface components {
              * Format: uuid
              */
             envelope_id: string;
-            /** Icon */
-            icon: string;
             /** Last Amount */
             last_amount?: string | null;
             /** Last Date */
@@ -3786,8 +3772,6 @@ export interface components {
             percent?: number | null;
             /** Short */
             short: boolean;
-            /** Tint */
-            tint?: string | null;
         };
         /**
          * EnvelopeSplitRead
@@ -3825,12 +3809,8 @@ export interface components {
         EnvelopeUpdate: {
             /** Details */
             details?: string | null;
-            /** Icon */
-            icon?: string | null;
             /** Name */
             name?: string | null;
-            /** Tint */
-            tint?: string | null;
         };
         /**
          * EnvelopeView
@@ -4295,16 +4275,12 @@ export interface components {
              * Format: uuid
              */
             envelope_id: string;
-            /** Icon */
-            icon: string;
             /** Last Month Name */
             last_month_name: string;
             /** Less */
             less: boolean;
             /** Name */
             name: string;
-            /** Tint */
-            tint: string | null;
         };
         /**
          * KindRow
@@ -5934,8 +5910,6 @@ export interface components {
              * Format: uuid
              */
             envelope_id: string;
-            /** Icon */
-            icon: string;
             /** Left */
             left: string;
             /** Name */
@@ -5944,8 +5918,6 @@ export interface components {
             of: string;
             /** Spent */
             spent: string;
-            /** Tint */
-            tint: string | null;
         };
         /** WorthRead */
         WorthRead: {
@@ -5976,14 +5948,12 @@ export interface components {
             amount: string;
             /** Envelope Id */
             envelope_id: string | null;
-            /** Icon */
-            icon: string;
             /** Name */
             name: string;
             /** Part */
             part: number;
             /** Tint */
-            tint: string | null;
+            tint: string;
         };
     };
     responses: never;

@@ -71,7 +71,7 @@
 .editRow + .editRow {
   border-top: 1px solid var(--border);
 }
-.editRow > :nth-child(3) {
+.editRow > :nth-last-child(2) {
   flex: 0 0 8.5rem;
 }
 .remove {
@@ -118,6 +118,9 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+.bare {
+  padding-left: var(--space-3);
 }
 .state {
   margin: var(--space-3) 0 0;

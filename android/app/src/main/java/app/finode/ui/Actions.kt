@@ -365,22 +365,22 @@ fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, 
     }
 }
 
-/** An envelope's form (2026-12-19: envelopes are apart from categories): a name, one of finode's icons, a colour and
- * a note. Opened without an id it adds one. */
+/** An envelope's form (2026-12-19: envelopes are apart from categories): a name and a
+ * note, with no icon and no colour (2026-12-23). Opened without an id it adds one. */
 @Composable
 fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: String? = null) {
     ActionSheet(if (envelopeId != null) "Edit envelope" else "New envelope", onDismiss) {
         SheetData("envelope-form-$envelopeId", load = { envelopeId?.let { api.envelopeInfo(it) } ?: EnvelopeInfo() }) { info: EnvelopeInfo ->
             NameIconFields(
-                info.name, info.details, info.icon.ifEmpty { null }, info.tint, iconFixed = false, tints = CategoryFormView().tints,
+                info.name, info.details, startIcon = null, startTint = null, iconFixed = true, tints = emptyList(),
                 button = if (envelopeId != null) "Save changes" else "Add envelope",
-            ) { name, note, icon, tint ->
+            ) { name, note, _, _ ->
                 if (envelopeId != null) {
-                    api.updateEnvelope(envelopeId, CategoryUpdate(name, note, icon, tint = tint, sendsTint = tint != info.tint))
+                    api.updateEnvelope(envelopeId, CategoryUpdate(name, note))
                     onDismiss()
                     done("Envelope saved")
                 } else {
-                    api.newEnvelope(NewEnvelope(name, icon ?: "", tint = tint, details = note.ifEmpty { null }))
+                    api.newEnvelope(NewEnvelope(name, details = note.ifEmpty { null }))
                     onDismiss()
                     done("Envelope added")
                 }
@@ -389,7 +389,8 @@ fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: S
     }
 }
 
-/** A name, a note, one of finode's icons and a colour: the form of a category and of an envelope. [save] gets the
+/** A name, a note, and one of finode's icons and a colour unless [iconFixed]: the form of a category, and of an
+ * envelope, which has neither. [save] gets the
  * trimmed name and note, the icon and the colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

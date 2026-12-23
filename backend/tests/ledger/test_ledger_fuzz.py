@@ -252,7 +252,7 @@ def run_budget(session, seed: int, steps: int) -> int:
         s.categories.create(CategoryCreate(name=n, kind="expense", icon="tag"))
         for n in ("Groceries", "Dining", "Power")
     ]
-    envs = [s.envelopes.create(EnvelopeCreate(name=n, icon="tag")) for n in ("Rent", "Food", "Fun", "Bills")]
+    envs = [s.envelopes.create(EnvelopeCreate(name=n)) for n in ("Rent", "Food", "Fun", "Bills")]
     done = 0
     for step in range(steps):
         s = services(session)

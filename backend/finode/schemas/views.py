@@ -219,8 +219,8 @@ class ShareRead(BaseModel):
 
     envelope_id: UUID | None
     name: str
-    icon: str
-    tint: str | None
+    # The colour of its piece of the bar: by its place in the list, not the envelope's own (it has none).
+    tint: str
     amount: Decimal
     # Its share of the month's spending, in thousandths: the width of its piece of the bar.
     part: int
@@ -231,8 +231,6 @@ class WatchRead(BaseModel):
 
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None
     spent: Decimal
     of: Decimal
     left: Decimal
@@ -243,8 +241,6 @@ class InsightRead(BaseModel):
 
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None
     difference: Decimal
     less: bool
     last_month_name: str
@@ -782,8 +778,6 @@ class EnvelopeRowRead(BaseModel):
 
     envelope_id: UUID
     name: str
-    icon: str
-    tint: str | None = None
     balance: Decimal
     short: bool
     # "fill" or "spend", its amount and day; none when nothing happened in it yet.

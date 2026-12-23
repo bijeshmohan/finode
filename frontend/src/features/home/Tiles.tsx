@@ -5,7 +5,6 @@ import { Link } from "react-router";
 
 import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
-import { CategoryIcon, iconTint } from "../../components/CategoryIcon";
 import { Icon } from "../../components/Icon";
 import { Row } from "../../components/Row";
 import { SignedAmount } from "../../components/SignedAmount";
@@ -80,13 +79,13 @@ export function WhereItWent({ view }: { view: HomeView }) {
       </div>
       <div className={styles.split} aria-hidden="true">
         {view.where.map((s) => (
-          <i key={s.envelope_id ?? s.name} data-tint={s.tint ?? iconTint(s.icon)} style={{ flexGrow: s.part }} />
+          <i key={s.envelope_id ?? s.name} data-tint={s.tint} style={{ flexGrow: s.part }} />
         ))}
       </div>
       <ul className={styles.legend}>
         {view.where.map((s) => (
           <li key={s.envelope_id ?? s.name}>
-            <i data-tint={s.tint ?? iconTint(s.icon)} />
+            <i data-tint={s.tint} />
             {s.name} <span>{money(s.amount)}</span>
           </li>
         ))}
@@ -98,8 +97,6 @@ export function WhereItWent({ view }: { view: HomeView }) {
             return (
               <Row
                 key={w.envelope_id}
-                icon={w.icon}
-                tint={w.tint}
                 title={w.name}
                 detail={`${money(w.spent)} of ${money(w.of)}`}
                 figure={over ? `${money(w.left)} over` : `${money(w.left)} left`}
@@ -112,9 +109,6 @@ export function WhereItWent({ view }: { view: HomeView }) {
       )}
       {insight && (
         <p className={styles.foot}>
-          <span data-tint={insight.tint ?? iconTint(insight.icon)} className={styles.insightIcon}>
-            <CategoryIcon name={insight.icon} size={20} />
-          </span>
           <span>
             {insight.name} is{" "}
             <b>

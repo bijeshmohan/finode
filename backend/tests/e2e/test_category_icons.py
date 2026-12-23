@@ -1,4 +1,4 @@
-"""Icons in a browser: a new envelope's icon is chosen on its form and shows on Envelopes; a category's on Transactions."""
+"""Icons in a browser: a category's shows on Transactions; an envelope has none, on its form or in a list (2026-12-23)."""
 
 import re
 from datetime import date
@@ -9,21 +9,15 @@ from ..books import leg
 from .conftest import Api
 
 
-def test_new_icons_show_on_envelopes_and_transactions(signed_in_page: Page, api: Api, books):
+def test_a_category_shows_its_icon_and_an_envelope_has_none(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     page.goto("/envelopes/new")
     page.get_by_label("Name").fill("Pantry")
-    page.get_by_role("button", name="Add envelope").click()
-    expect(page.get_by_role("alert")).to_have_text("Choose an icon")
-    page.get_by_role("button", name=re.compile("Choose an icon")).click()
-    page.get_by_role("dialog", name="Icon").get_by_role("button", name="shopping cart").click()
-    expect(page.get_by_role("button", name=re.compile("shopping cart.*Change"))).to_be_visible()
-    expect(page.get_by_role("dialog", name="Icon")).to_be_hidden()
+    expect(page.get_by_role("button", name=re.compile("icon", re.IGNORECASE))).to_have_count(0)
     page.get_by_role("button", name="Add envelope").click()
     page.wait_for_url(re.compile(r"/envelopes$"))
 
     pantry = next(e for e in api.get("/views/envelopes")["rows"] if e["name"] == "Pantry")
-    assert pantry["icon"] == "shopping-cart"
     api.post(
         "/transactions/",
         date=date.today().isoformat(),
@@ -36,7 +30,7 @@ def test_new_icons_show_on_envelopes_and_transactions(signed_in_page: Page, api:
     page.goto("/envelopes")
     line = page.locator("main").get_by_role("link", name=re.compile("^Pantry"))
     expect(line).to_be_visible()
-    expect(line.locator("svg")).to_have_count(1)
+    expect(line.locator("svg")).to_have_count(0)
 
     page.goto("/transactions")
     entry = page.get_by_role("button", name=re.compile("BigBasket"))

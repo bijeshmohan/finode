@@ -168,15 +168,13 @@ describe("Home", () => {
         cash_after: "55131",
       },
       where: [
-        { envelope_id: "c-food", name: "Food", icon: "utensils", tint: null, amount: "400", part: 667 },
-        { envelope_id: null, name: "Other", icon: "circle-ellipsis", tint: "slate", amount: "200", part: 333 },
+        { envelope_id: "c-food", name: "Food", tint: "blue", amount: "400", part: 667 },
+        { envelope_id: null, name: "Other", tint: "slate", amount: "200", part: 333 },
       ],
       watch: [
         {
           envelope_id: "c-shop",
           name: "Shopping",
-          icon: "shopping-bag",
-          tint: null,
           spent: "620",
           of: "500",
           left: "-120",
@@ -185,8 +183,6 @@ describe("Home", () => {
       insight: {
         envelope_id: "c-fuel",
         name: "Fuel",
-        icon: "fuel",
-        tint: null,
         difference: "90",
         less: true,
         last_month_name: "October",
