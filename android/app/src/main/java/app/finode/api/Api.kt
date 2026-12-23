@@ -1,10 +1,25 @@
 package app.finode.api
 
 import app.finode.auth.TokenStore
+import app.finode.books.Action
+import app.finode.books.ChangeEntry
 import app.finode.books.Copy
+import app.finode.books.DeleteEntry
+import app.finode.books.Feed
+import app.finode.books.MoveForm
+import app.finode.books.MoveMoney
+import app.finode.books.NeedsServer
 import app.finode.books.Pages
+import app.finode.books.Record
+import app.finode.books.Refused
 import app.finode.books.Shelf
+import app.finode.books.SortCategories
+import app.finode.books.SortEnvelopes
 import app.finode.books.SyncPage
+import app.finode.books.SyncSend
+import app.finode.books.SyncSent
+import app.finode.books.Waiting
+import app.finode.books.unsent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +46,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.Route
 import java.io.IOException
+import java.time.LocalDate
+import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -60,13 +78,17 @@ private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
  * the server answers 401). Every call runs off the main thread. The books are kept on the phone (on [shelf]) and the
  * pages worked out from them; the forms and Home, which the server still answers, are kept in [cache] and read from
- * there while there is no network. Entries saved offline wait in [outbox]. */
+ * there while there is no network. What the person does to an entry or an envelope is done to the books on the phone and
+ * sent from there ([toSend] asks for that to happen even when the app is closed); what involves people, accounts,
+ * categories or envelopes themselves goes to the server at once, and new entries with people wait in [outbox] while
+ * there is no network. */
 class Api(
     baseUrl: String,
     private val tokens: TokenStore,
     private val cache: ViewCache? = null,
     val outbox: Outbox? = null,
     shelf: Shelf? = null,
+    private val toSend: () -> Unit = {},
 ) {
     private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
@@ -135,10 +157,48 @@ class Api(
 
     /** The person's books on this phone, brought up to date from the server's change feed. */
     private val books: Copy? = shelf?.let { kept ->
-        Copy(kept) { epoch, after ->
-            val query = if (epoch == null) emptyMap() else mapOf("epoch" to epoch, "after" to after.toString())
-            call(Request.Builder().url(url("/api/sync", query)).get().build(), client, SyncPage.serializer())
+        Copy(kept, feed = object : Feed {
+            override suspend fun read(epoch: String?, after: Long): SyncPage {
+                val query = if (epoch == null) emptyMap() else mapOf("epoch" to epoch, "after" to after.toString())
+                return call(Request.Builder().url(url("/api/sync", query)).get().build(), client, SyncPage.serializer())
+            }
+
+            override suspend fun send(change: SyncSend): SyncSent {
+                val payload = json.encodeToString(SyncSend.serializer(), change).toRequestBody(jsonType)
+                return answer(Request.Builder().url(url("/api/sync")).post(payload).build(), client, SyncSent.serializer())
+            }
+        })
+    }
+
+    /** What was done on this phone and is not back from the server yet, oldest first. */
+    val waiting: StateFlow<List<Waiting>> = books?.waiting ?: MutableStateFlow(emptyList())
+
+    /** Sends what waits and reads what changed. False while something still waits to be sent. */
+    suspend fun sendWaiting(): Boolean = withContext(Dispatchers.IO) {
+        val copy = books ?: return@withContext true
+        copy.pages() // opens the books: what waits is read with them
+        copy.sync()
+        copy.waiting.value.unsent().isEmpty()
+    }
+
+    /** Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
+     * phone has no books yet, or a person is on the entry. */
+    private suspend fun make(vararg actions: Action): Boolean = withContext(Dispatchers.IO) {
+        val made = try {
+            books?.make(actions.toList()) == true
+        } catch (_: NeedsServer) {
+            false
+        } catch (e: Refused) {
+            throw ApiError(e.message ?: "Something went wrong.", 400)
         }
+        if (made) toSend()
+        made
+    }
+
+    /** A change that is stuck: `again` sends it over what the server has, otherwise it is dropped. */
+    suspend fun decide(change: Waiting, again: Boolean) = withContext(Dispatchers.IO) {
+        if (again) books?.again(change.key) else books?.giveUp(change.key)
+        if (again) toSend()
     }
 
     /** Brings the books on the phone up to date; true when that changed them. The first time, downloads them all. */
@@ -163,14 +223,14 @@ class Api(
     }
 
     private suspend fun <T> call(request: Request, http: OkHttpClient, read: KSerializer<T>): T =
+        if (request.method == "GET" || http !== client) answer(request, http, read) else inOrder { answer(request, http, read) }
+
+    private suspend fun <T> answer(request: Request, http: OkHttpClient, read: KSerializer<T>): T =
         withContext(Dispatchers.IO) {
             val response = try {
                 http.newCall(request).execute()
             } catch (_: IOException) {
                 throw unreachable()
-            } finally {
-                // Saved, refused or never answered: the books may have changed.
-                if (request.method != "GET") books?.touch()
             }
             response.use { r ->
                 val text = r.body.string()
@@ -180,15 +240,25 @@ class Api(
         }
 
     /** A call answered with no body (204). */
-    private suspend fun send(request: Request) = withContext(Dispatchers.IO) {
-        val response = try {
-            client.newCall(request).execute()
-        } catch (_: IOException) {
-            throw unreachable()
-        } finally {
-            books?.touch()
+    private suspend fun send(request: Request) = inOrder {
+        withContext(Dispatchers.IO) {
+            val response = try {
+                client.newCall(request).execute()
+            } catch (_: IOException) {
+                throw unreachable()
+            }
+            response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
         }
-        response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
+    }
+
+    /** Something only the server does, after what was done on the phone before it: it may be about the same entry. */
+    private suspend fun <T> inOrder(write: suspend () -> T): T {
+        if (waiting.value.unsent().isNotEmpty()) sendWaiting()
+        try {
+            return write()
+        } finally {
+            books?.touch() // saved, refused or never answered: the books may have changed
+        }
     }
 
     /** The server's message: {"detail": "..."}, {"detail": {"message", "code"}} or a 422 list of field errors. */
@@ -261,10 +331,16 @@ class Api(
 
     /** Someone signed in: books left on the phone may be another person's. */
     private suspend fun begin(pair: TokenPair) {
-        withContext(Dispatchers.IO) { books?.forget() }
+        withContext(Dispatchers.IO) { books?.signedIn(personOf(pair.accessToken)) }
         tokens.save(pair)
         signedInState.value = true
     }
+
+    /** Whose token it is: the id in it, the same at every sign-in. */
+    private fun personOf(token: String): String? = runCatching {
+        val claims = Base64.getUrlDecoder().decode(token.split('.')[1]).decodeToString()
+        json.parseToJsonElement(claims).jsonObject.getValue("sub").jsonPrimitive.content
+    }.getOrNull()
 
     /** What the sign-in screen offers on this server (sign-up is invite-only and may be off). */
     suspend fun options(): AuthOptions =
@@ -322,11 +398,21 @@ class Api(
     /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
      * unless [EnvelopeMoveBody.allowShort]. */
     suspend fun moveEnvelopeMoney(body: EnvelopeMoveBody) {
+        if (make(moving(body.amount, body.fromEnvelopeId, body.toEnvelopeId, body.allowShort))) return
         post("/api/envelopes/moves", body, EnvelopeMoveBody.serializer(), JsonElement.serializer())
     }
 
+    /** Money moved between envelopes today. */
+    private fun moving(amount: String, from: String?, to: String?, allowShort: Boolean = false): Action {
+        val today = (books?.pages()?.today ?: LocalDate.now()).toString()
+        return MoveMoney(newId(), MoveForm(today, from, to, amount, allowShort = allowShort))
+    }
+
+    private fun newId() = UUID.randomUUID().toString()
+
     /** Fills several envelopes at once from Unallocated. */
     suspend fun fillEnvelopes(fills: Map<String, String>) {
+        if (make(*fills.map { (envelope, amount) -> moving(amount, from = null, to = envelope) }.toTypedArray())) return
         post("/api/envelopes/fill", EnvelopeFillBody(fills), EnvelopeFillBody.serializer(), JsonElement.serializer())
     }
 
@@ -335,11 +421,13 @@ class Api(
 
     /** An entry's whole category split; what the parts leave waits on its root. */
     suspend fun setEntryCategories(transactionId: String, parts: List<CategoryPartBody>) {
+        if (make(SortCategories(transactionId, 0, parts))) return
         put("/api/transactions/$transactionId/categories", CategorySplitBody(parts), CategorySplitBody.serializer(), JsonElement.serializer())
     }
 
     /** An entry's whole envelope split; what the parts leave is in no envelope. */
     suspend fun setEntryEnvelopes(transactionId: String, parts: List<EnvelopePartBody>) {
+        if (make(SortEnvelopes(transactionId, 0, parts))) return
         put("/api/envelopes/entries/$transactionId", EnvelopeSplitBody(parts), EnvelopeSplitBody.serializer(), JsonElement.serializer())
     }
 
@@ -446,7 +534,9 @@ class Api(
         local { it.entries.entry(id) } ?: get("/api/views/transactions/$id", TransactionDetails.serializer())
 
     /** Deletes an entry for good (finode keeps no history). */
-    suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
+    suspend fun deleteEntry(id: String) {
+        if (!make(DeleteEntry(id, 0))) send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
+    }
 
     /** The Add screen's start: blank, or an entry to edit (`transactionId`). */
     /** Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…). */
@@ -454,18 +544,21 @@ class Api(
         get("/api/views/entry-form", EntryFormView.serializer(), ask + mapOf("transaction_id" to transactionId))
 
     /** Changes an entry into what the form now says, all of it or nothing. */
-    suspend fun updateEntry(id: String, form: EntryForm): EntrySaved {
+    suspend fun updateEntry(id: String, form: EntryForm) {
+        if (make(ChangeEntry(id, 0, form))) return
         val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
-        return call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
+        call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
     }
 
-    /** Records a new entry. [key] (an entry saved offline sends its own) makes a retry answer with the same entry. */
-    suspend fun saveEntry(form: EntryForm, key: String? = null): EntrySaved {
+    /** Records a new entry, on the phone when it can. [key] (an entry with people saved offline sends its own) makes a
+     * retry answer with the same entry. */
+    suspend fun saveEntry(form: EntryForm, key: String? = null) {
+        if (key == null && make(Record(newId(), form))) return
         val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
         val request = Request.Builder().url(url("/api/entries")).post(payload).apply {
             if (key != null) header("Idempotency-Key", key)
         }.build()
-        return call(request, client, EntrySaved.serializer())
+        call(request, client, EntrySaved.serializer())
     }
 
     /** What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved. */

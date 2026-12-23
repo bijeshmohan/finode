@@ -1,6 +1,8 @@
 package app.finode.books
 
 import app.finode.api.ApiError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
@@ -9,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -41,27 +44,49 @@ data class Stored(val mark: Mark, val rows: List<StoredRow>)
 /** Everything one sync changed: written all together or not at all. */
 data class Change(val mark: Mark, val startOver: Boolean, val rows: List<StoredRow>, val deleted: List<Pair<String, String>>)
 
-/** Where the copy is kept between launches. */
+/** Where the copy, and what was done on this phone and waits for the server, are kept between launches. */
 interface Shelf {
     fun read(): Stored?
-    fun write(change: Change)
+    fun waiting(): List<Waiting>
+
+    /** Whose books these are. */
+    var owner: String?
+
+    /** Writes both, or neither: a change of the copy (none: it stays as it is) and all that waits now. */
+    fun write(change: Change?, waiting: List<Waiting>)
+
+    /** Drops the copy. What waits stays: the server does not have it yet. */
+    fun drop()
     fun clear()
 }
 
+/** What the copy asks of the server. */
+interface Feed {
+    suspend fun read(epoch: String?, after: Long): SyncPage
+    suspend fun send(change: SyncSend): SyncSent
+}
+
 /** The phone's own copy of the person's books: kept on [shelf], in memory as a [Ledger], and brought up to date from the
- * server's change feed by [sync]. Pages are worked out from [pages] with no network. */
+ * server's change feed by [sync]. Pages are worked out from [pages] with no network. What the person does is made here
+ * first ([make]) and waits its turn to be sent; until the server's rows come back with it, it is made again on top of
+ * whatever arrives. */
 class Copy(
     private val shelf: Shelf,
     private val phoneDay: () -> LocalDate = LocalDate::now,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val fetch: suspend (epoch: String?, after: Long) -> SyncPage,
+    private val feed: Feed,
 ) {
-    /** The books at one revision. */
-    private class State(val mark: Mark, val tables: Tables, private val worked: Lazy<Ledger> = lazy { Ledger(tables.rows()) }) {
+    /** The server's books at one revision, and as the pages show them: with what waits made on top. */
+    private class State(val mark: Mark, val tables: Tables, val shown: Lazy<Rows>, private val worked: Lazy<Ledger>) {
         val ledger: Ledger get() = worked.value
 
         /** The same books, further on: nothing in them changed. */
-        fun moved(mark: Mark) = State(mark, tables, worked)
+        fun moved(mark: Mark) = State(mark, tables, shown, worked)
+    }
+
+    private fun state(mark: Mark, tables: Tables, waiting: List<Waiting>): State {
+        val shown = lazy { tables.rows().with(waiting) }
+        return State(mark, tables, shown, lazy { Ledger(shown.value) })
     }
 
     /** One sync at a time. What is kept ([state], the shelf) changes only inside `synchronized`, which never waits for
@@ -69,9 +94,13 @@ class Copy(
     private val syncing = Mutex()
     private var opened = false
     @Volatile private var state: State? = null
+    private val queue = MutableStateFlow<List<Waiting>>(emptyList())
+
+    /** What was done on this phone and the copy has not come back with yet, oldest first. */
+    val waiting: StateFlow<List<Waiting>> = queue
 
     /** Goes up when the person signs out: a sync still under way then keeps nothing. */
-    @Volatile private var owner = 0
+    @Volatile private var visit = 0
 
     // The pages of a download that was cut off, to carry on from, and where it began.
     private var arrived: List<SyncPage> = emptyList()
@@ -101,7 +130,8 @@ class Copy(
         if (!opened) {
             opened = true
             // A copy that cannot be read is no copy: the next sync downloads the books again.
-            state = runCatching { shelf.read()?.let { State(it.mark, Tables.of(it.rows)) } }.getOrNull()
+            queue.value = runCatching { shelf.waiting() }.getOrDefault(emptyList())
+            state = runCatching { shelf.read()?.let { state(it.mark, Tables.of(it.rows), queue.value) } }.getOrNull()
         }
         return state
     }
@@ -111,6 +141,51 @@ class Copy(
         val told = LocalDate.parse(mark.today)
         val now = phoneDay()
         return if (now.toString() == mark.phoneDay) told else maxOf(told, now)
+    }
+
+    /** Does something to the books here and now, all of it or nothing, and keeps it to be sent. What was stuck on the
+     * same entry goes: the person did this looking at what the server has. False while the phone has no books.
+     *
+     * @throws Refused when the rules say no. */
+    @Synchronized
+    fun make(actions: List<Action>): Boolean {
+        val from = current() ?: return false
+        val today = today(from.mark).toString()
+        val made = actions.mapIndexed { i, action ->
+            val seen = queue.value.filter { it.action.id == action.id }.mapNotNull { it.saved }.plus(from.mark.revision).max()
+            Waiting(
+                key = newId(),
+                action = if (action is OnEntry) action.basedOn(seen) else action,
+                made = Instant.ofEpochMilli(clock()).plusMillis(i.toLong()).toString(),
+                today = today,
+            )
+        }
+        made.fold(from.shown.value) { rows, one -> rows.with(one.action, Instant.parse(one.made), today) }
+        wait(actions.fold(queue.value) { left, action -> left.without(action.id) } + made)
+        return true
+    }
+
+    /** The person's choice on a change that is stuck: send it again, over what the server has. */
+    @Synchronized
+    fun again(key: String) {
+        val from = current() ?: return
+        wait(queue.value.again(key, from.mark.revision))
+    }
+
+    /** Their other choice: what they did is dropped, and what the server has stays. */
+    @Synchronized
+    fun giveUp(key: String) {
+        val stuck = queue.value.firstOrNull { it.key == key && it.stuck != null } ?: return
+        wait(queue.value.without(stuck.action.id))
+    }
+
+    /** Keeps what waits now and shows the books with it. */
+    @Synchronized
+    private fun wait(waiting: List<Waiting>) {
+        if (waiting == queue.value) return
+        shelf.write(null, waiting)
+        state = state?.let { state(it.mark, it.tables, waiting) }
+        queue.value = waiting
     }
 
     /** Brings the copy up to date unless it just was. A server that cannot be reached, or has no feed, is no failure:
@@ -123,18 +198,47 @@ class Copy(
         }
     }
 
+    /** Sends what waits, then reads what changed. */
     suspend fun sync(force: Boolean = true) = syncing.withLock {
-        val from = current()
-        val whose = owner
+        val whose = visit
         val asked = touched.get()
-        if (distrusted || (!force && from != null && seen >= asked && clock() - syncedAt < FRESH_MS)) return@withLock
+        val fresh = current() != null && seen >= asked && clock() - syncedAt < FRESH_MS && queue.value.unsent().isEmpty()
+        if (distrusted || (!force && fresh)) return@withLock
+        send(whose)
+        val from = current()
         // A copy that does not come to the server's totals is thrown away and the books downloaded again.
         if (!bring(from, whose) && !(from != null && bring(null, whose))) {
             distrusted = true
-            keep(whose, null)
+            drop(whose)
         }
         seen = asked
         syncedAt = clock()
+    }
+
+    /** Sends what waits, oldest first, each until it is answered: one whose answer was lost is sent again as it was. */
+    private suspend fun send(whose: Int) {
+        while (true) {
+            val epoch = current()?.mark?.epoch ?: return
+            val next = queue.value.unsent().firstOrNull() ?: return
+            val answer = try {
+                feed.send(SyncSend(epoch, next.key, next.action))
+            } catch (e: ApiError) {
+                // Only a form the server cannot read is the change's own fault; the rest waits for a better moment.
+                if (e.status !in UNREADABLE) throw e
+                SyncSent("refused", reason = e.message)
+            }
+            if (answer.status == "reset") return // the books started anew: reading them says so too
+            if (!settle(whose, next.key, answer)) return
+        }
+    }
+
+    @Synchronized
+    private fun settle(whose: Int, key: String, answer: SyncSent): Boolean {
+        val mark = state?.mark
+        if (whose != visit || mark == null) return false
+        val before = queue.value
+        wait(before.answered(key, answer).after(mark, startedAnew = false) { emptySet() })
+        return queue.value != before
     }
 
     /** Reads what changed since `from` (everything, for none) and keeps it. False when the result is not what the
@@ -145,7 +249,7 @@ class Copy(
         arrivedFrom = began
         while (arrived.lastOrNull()?.more != false) {
             val last = arrived.lastOrNull()
-            val page = fetch(last?.epoch ?: began?.first, last?.revision ?: began?.second ?: 0)
+            val page = feed.read(last?.epoch ?: began?.first, last?.revision ?: began?.second ?: 0)
             // Another run of revisions began in between: what came before belongs to books that are gone.
             arrived = if (page.reset) listOf(page) else arrived + page
         }
@@ -157,27 +261,49 @@ class Copy(
         val tables = (if (from == null || change.startOver) Tables() else from.tables).with(change)
         if (end.totals != null && !tables.comeTo(end.totals)) return false
         if (mark == from?.mark) return true
-        keep(whose, change, if (tables === from?.tables) from.moved(mark) else State(mark, tables))
+        keep(whose, change, from, tables)
         return true
     }
 
-    /** Writes a change and shows it, or drops the copy (no change); nothing once the person has signed out. */
+    /** Writes a change of the copy and shows it, with what still waits; nothing once the person has signed out. */
     @Synchronized
-    private fun keep(whose: Int, change: Change?, next: State? = null) {
-        if (whose != owner) return
-        if (change == null) shelf.clear() else shelf.write(change)
-        state = next
+    private fun keep(whose: Int, change: Change, from: State?, tables: Tables) {
+        if (whose != visit) return
+        val mark = change.mark
+        val before = queue.value
+        val startedAnew = from != null && from.mark.epoch != mark.epoch
+        val waiting = before.after(mark, startedAnew) { tables.rows().entries.mapTo(mutableSetOf()) { it.id } }
+        shelf.write(change, waiting)
+        state = if (tables === from?.tables && waiting == before) state?.moved(mark) else state(mark, tables, waiting)
+        queue.value = waiting
+    }
+
+    /** The copy cannot be trusted: the server's pages are used. */
+    @Synchronized
+    private fun drop(whose: Int) {
+        if (whose != visit) return
+        shelf.drop()
+        state = null
     }
 
     /** Signing out: nothing of the person's stays. */
     @Synchronized
     fun forget() {
-        owner++
+        visit++
         opened = true
         state = null
+        queue.value = emptyList()
         distrusted = false
         touch()
         shelf.clear()
+    }
+
+    /** Someone signed in ([who] is their id). Their own books, and what still waits to be sent, are kept from before the
+     * sign-in ran out; anyone else's go. */
+    @Synchronized
+    fun signedIn(who: String?) {
+        if (who == null || shelf.owner != who) forget()
+        shelf.owner = who
     }
 
     /** The pages as one change: a row that came twice counts as it came last. */
@@ -203,7 +329,10 @@ class Copy(
         private const val FRESH_MS = 30_000L
 
         /** A server without the feed, or one that is busy: the page is shown from what there is. */
-        private val SERVER_CANNOT = setOf(404, 408, 429, 500, 502, 503, 504)
+        private val SERVER_CANNOT = setOf(404, 405, 408, 429, 500, 502, 503, 504)
+
+        /** What the server answers to a change it cannot make sense of (a date out of range, a tag it does not take). */
+        private val UNREADABLE = setOf(400, 413, 422)
 
         /** The feed's key of a row: its id without hyphens; a tag on an entry has both ids, the profile (one) none. */
         internal fun keyOf(table: String, row: JsonObject): String {

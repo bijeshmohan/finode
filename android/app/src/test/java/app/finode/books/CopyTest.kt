@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,23 +17,34 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 
 /** A shelf that is only memory: written whole or not at all, like the file. */
 class MemoryShelf : Shelf {
     var stored: Stored? = null
+    var kept: List<Waiting> = emptyList()
+    override var owner: String? = null
     override fun read() = stored
-    override fun clear() {
+    override fun waiting() = kept
+    override fun drop() {
         stored = null
     }
-    override fun write(change: Change) {
+    override fun clear() {
+        stored = null
+        kept = emptyList()
+        owner = null
+    }
+    override fun write(change: Change?, waiting: List<Waiting>) {
+        kept = waiting
+        if (change == null) return
         val rows = (if (change.startOver) emptyList() else stored!!.rows).associateBy { it.table to it.key }
         stored = Stored(change.mark, ((rows + change.rows.associateBy { it.table to it.key }) - change.deleted.toSet()).values.toList())
     }
 }
 
 /** The server's side of the feed over a worked example's rows, as docs/developer/reference/sync.md describes it. */
-private class Server(example: JsonObject) {
+internal class Server(example: JsonObject) : Feed {
     var epoch = "one"
     var today = "2026-09-10"
     var page = 40
@@ -87,6 +99,65 @@ private class Server(example: JsonObject) {
         )
     }
 
+    override suspend fun read(epoch: String?, after: Long) = answer(epoch, after)
+
+    // ---- the changes phones send
+
+    /** What was made, by key: each once. */
+    val receipts = linkedMapOf<String, Long>()
+    private val json = Json { encodeDefaults = true }
+
+    fun rows(): Rows = Tables.of(rows.mapNotNull { (key, kept) -> kept.second?.let { StoredRow(key.first, key.second, it.toString()) } }).rows()
+
+    /** The latest revision of the entry and what hangs on it; null when it is not there. */
+    private fun revisionOf(id: String): Long? {
+        val key = id.replace("-", "")
+        if (rows["transactions" to key]?.second == null) return null
+        val moves = all("moves").filter { (it["transaction_id"] as? JsonPrimitive)?.content == id }.map { text(it, "id") }
+        return rows.filter { (at, kept) ->
+            at.second == key || at.second.startsWith("$key:") || kept.second?.let { row ->
+                (at.first == "postings" && text(row, "transaction_id") == id) || (at.first == "moves" && text(row, "id") in moves) ||
+                    (at.first == "legs" && text(row, "move_id") in moves)
+            } == true
+        }.values.maxOf { it.first }
+    }
+
+    /** Makes a change as anyone may, through the web or a phone. */
+    fun make(action: Action) {
+        val before = rows()
+        val after = before.with(action, Instant.parse("2026-09-10T08:00:00Z").plusSeconds(latest), today)
+        differ("tags", before.tags, after.tags, TagRow.serializer())
+        differ("transactions", before.entries, after.entries, EntryRow.serializer())
+        differ("postings", before.lines, after.lines, LineRow.serializer())
+        differ("transaction_tags", before.entryTags, after.entryTags, EntryTagRow.serializer())
+        differ("moves", before.moves, after.moves, MoveRow.serializer())
+        differ("legs", before.legs, after.legs, LegRow.serializer())
+    }
+
+    private fun <T> differ(table: String, before: List<T>, after: List<T>, write: KSerializer<T>) {
+        fun row(one: T) = json.encodeToJsonElement(write, one).jsonObject
+        (before - after.toSet()).map(::row).filter { gone -> after.none { Copy.keyOf(table, row(it)) == Copy.keyOf(table, gone) } }
+            .forEach { delete(table, it) }
+        (after - before.toSet()).forEach { put(table, row(it)) }
+    }
+
+    override suspend fun send(change: SyncSend): SyncSent {
+        val action = change.action
+        if (change.epoch != epoch) return SyncSent("reset")
+        receipts[change.key]?.let { return SyncSent("done", it) }
+        if (action is OnEntry) {
+            val now = revisionOf(action.id) ?: return if (action is DeleteEntry) SyncSent("done", latest) else SyncSent("gone", latest)
+            if (now > action.basedOn) return SyncSent("clash")
+        }
+        try {
+            make(action)
+        } catch (e: Refused) {
+            return SyncSent("refused", reason = e.message)
+        }
+        receipts[change.key] = latest
+        return SyncSent("done", latest)
+    }
+
     companion object {
         fun text(row: JsonObject, name: String) = (row.getValue(name) as JsonPrimitive).content
     }
@@ -98,11 +169,11 @@ class CopyTest {
     private val shelf = MemoryShelf()
     private var day = LocalDate.parse("2026-09-10")
     private var now = 0L
-    private fun copy() = Copy(shelf, { day }, { now }) { epoch, after -> server.answer(epoch, after) }
+    private fun copy() = Copy(shelf, { day }, { now }, server)
 
     /** What a phone that downloads everything now would show. */
     private fun assertAsFresh(copy: Copy) = runBlocking {
-        val fresh = Copy(MemoryShelf(), { day }, { now }) { epoch, after -> server.answer(epoch, after) }
+        val fresh = Copy(MemoryShelf(), { day }, { now }, server)
         fresh.sync()
         for (pages in listOf(copy.pages()!!, copy().pages()!!)) { // in memory, and read again from the shelf
             assertEquals(fresh.pages()!!.accounts.accounts(), pages.accounts.accounts())
@@ -152,7 +223,7 @@ class CopyTest {
         assertNull(copy.pages())
         assertNull(shelf.stored)
         val whole = Server(example).let { other ->
-            Copy(MemoryShelf(), { day }, { now }) { e, a -> other.answer(e, a) }.sync()
+            Copy(MemoryShelf(), { day }, { now }, other).sync()
             other.asked
         }
         copy.sync()
@@ -224,10 +295,12 @@ class CopyTest {
     fun `a page opens while a sync waits, and a sign-out leaves nothing behind`() = runBlocking {
         copy().sync()
         val gate = CompletableDeferred<Unit>()
-        val copy = Copy(shelf, { day }, { now }) { epoch, after ->
-            gate.await()
-            server.answer(epoch, after)
-        }
+        val copy = Copy(shelf, { day }, { now }, object : Feed by server {
+            override suspend fun read(epoch: String?, after: Long): SyncPage {
+                gate.await()
+                return server.read(epoch, after)
+            }
+        })
         server.put("tags", server.all("tags").first())
         val sync = async { copy.sync() }
         yield()
