@@ -1021,6 +1021,10 @@ data class EnvelopeRowRead(
     val name: String,
     val balance: String,
     val short: Boolean = false,
+    /** What moving in would make it not short ("0" when it is not). */
+    @SerialName("to_cover") val toCover: String = "0",
+    /** Credit Dues only: what is owed on Credit accounts, which it should hold. */
+    val owed: String? = null,
     @SerialName("last_kind") val lastKind: String? = null,
     @SerialName("last_amount") val lastAmount: String? = null,
     @SerialName("last_date") val lastDate: String? = null,
@@ -1038,7 +1042,8 @@ data class EnvelopesView(
     @SerialName("has_budget_accounts") val hasBudgetAccounts: Boolean = true,
     val short: List<EnvelopeRowRead> = emptyList(),
     val rows: List<EnvelopeRowRead> = emptyList(),
-    /** finode's own Credit Dues: what is owed on Credit accounts. None without a Credit account. */
+    /** finode's own Credit Dues: money kept for what is owed on Credit accounts. Short, with Cover, once money was
+     * moved out of it (never in [short] or [rows]). None without a Credit account. */
     val credit: EnvelopeRowRead? = null,
     /** Entries to sort (2026-12-20): not all in envelopes, or with a part on no category. */
     @SerialName("to_sort") val toSort: Int = 0,
@@ -1087,10 +1092,12 @@ data class EnvelopeView(
     @SerialName("spent_this_month") val spentThisMonth: String = "0",
     @SerialName("moved_out_this_month") val movedOutThisMonth: String = "0",
     val closed: Boolean = false,
-    /** finode's own (Credit Dues): only looked at, never filled, moved from, renamed, merged or deleted. */
+    /** finode's own (Credit Dues): money moves in and out of it, but it is never renamed, merged or deleted. */
     val system: Boolean = false,
     val lines: List<EnvelopeLine> = emptyList(),
     val others: List<EnvelopeRowRead> = emptyList(),
+    /** Credit Dues, for this envelope's Move sheet (none on its own page). */
+    val credit: EnvelopeRowRead? = null,
 )
 
 /** Money into an envelope from Unallocated (no from), between two, or back to Unallocated (no to). Taking more than an

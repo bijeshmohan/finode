@@ -201,10 +201,14 @@ class EnvelopeRepository:
         ]
 
     def credit_rows(self, date_to: date = LAST_DAY) -> builtins.list[LegRow]:
-        """What entries dated up to a day did to Credit Dues, oldest first: above zero was kept for a new debt,
-        below zero went to pay one."""
+        """Every leg of Credit Dues dated up to a day, oldest first: an entry's (above zero kept for a new debt, below
+        zero went to pay one) and the person's moves in and out (2026-12-23)."""
         credit = self.system().get(CREDIT)
         return [leg for leg in self.legs(date_to) if leg.envelope_id == credit]
+
+    def credit_owed(self, date_to: date = LAST_DAY) -> Decimal:
+        """What is owed on Credit accounts on a day, as the entries put it in Credit Dues (the person's moves aside)."""
+        return sum((leg.amount for leg in self.credit_rows(date_to) if leg.transaction_id is not None), Decimal("0.00"))
 
     def unfiled(self, date_to: date = LAST_DAY) -> dict[UUID, tuple[Decimal, date]]:
         """The entries whose money left the budget and is not all in envelopes: what came out of Unallocated for each,

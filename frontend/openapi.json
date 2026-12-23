@@ -4254,6 +4254,18 @@
             "title": "Name",
             "type": "string"
           },
+          "owed": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owed"
+          },
           "percent": {
             "anyOf": [
               {
@@ -4268,6 +4280,12 @@
           "short": {
             "title": "Short",
             "type": "boolean"
+          },
+          "to_cover": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "To Cover",
+            "type": "string"
           }
         },
         "required": [
@@ -4378,11 +4396,21 @@
         "type": "object"
       },
       "EnvelopeView": {
-        "description": "One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For\nCredit Dues (`system`), filled is what was kept for new debts and spent what was repaid.",
+        "description": "One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For\nCredit Dues (`system`), filled is what was kept for new debts and moved in, spent what was repaid.",
         "properties": {
           "closed": {
             "title": "Closed",
             "type": "boolean"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvelopeRowRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "envelope": {
             "$ref": "#/components/schemas/EnvelopeRowRead"

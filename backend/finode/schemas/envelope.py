@@ -30,8 +30,13 @@ class EnvelopeRead(BaseModel):
     name: str
     # What is in it now: every fill and move in or out, less what was spent from it, since budgeting started.
     balance: Decimal = Money
-    # Below zero: more was spent than was in it. It stays so until money is moved in (no monthly reset).
+    # Below zero: more was spent than was in it. It stays so until money is moved in (no monthly reset). Credit Dues:
+    # it holds less than is owed on Credit accounts (money was moved out of it).
     short: bool
+    # What moving in would make it not short (0 when it is not).
+    to_cover: Decimal = Field(default=Decimal("0.00"))
+    # Credit Dues only: what is owed on Credit accounts, which it should hold.
+    owed: Decimal | None = None
     # The last fill (for the row's bar: what is left of it) and the last fill or spend (for its second line).
     last_fill: Decimal | None = None
     last: EnvelopeLast | None = None
@@ -44,14 +49,16 @@ class EnvelopesRead(BaseModel):
     currency: str
     # Money in the budget's accounts (Cash less Credit, people's accounts of those types included).
     cash: Decimal = Money
-    # What is in all the envelopes together (short ones count below zero).
+    # What is in all the envelopes together (short ones count below zero), with what Credit Dues holds above what is
+    # owed (below zero: what it is short).
     in_envelopes: Decimal = Money
     # cash - in_envelopes: money not in any envelope yet. Below zero: more was put in envelopes than there is.
     unallocated: Decimal = Money
     # What the short envelopes are below zero, together (a positive figure).
     short_total: Decimal = Money
-    # finode's own Credit Dues: what is owed on Credit accounts, kept out of the money in the Cash accounts.
-    # Unallocated, the envelopes and this together are what the Cash accounts hold. Empty: no Credit account.
+    # finode's own Credit Dues: money kept for what is owed on Credit accounts. Entries fill and empty it by
+    # themselves; the person may move money out (it goes short) and cover it (2026-12-23). Unallocated, the envelopes
+    # and what is owed together are what the Cash accounts hold. Empty: no Credit account and nothing in it.
     credit: EnvelopeRead | None = None
     # The first day anything was put in an envelope; spending before it is in none. Empty: never.
     started: Date | None = None
@@ -85,7 +92,8 @@ class EnvelopeLine(BaseModel):
 class EnvelopeDetailRead(BaseModel):
     envelope: EnvelopeRead
     currency: str
-    # finode's own (Credit Dues): it follows the Credit accounts and nobody fills, moves or changes it.
+    # finode's own (Credit Dues): entries fill and empty it; the person may move money in and out, never rename,
+    # close, merge or delete it.
     system: bool = False
     # Newest first.
     lines: list[EnvelopeLine]

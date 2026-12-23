@@ -42,7 +42,7 @@ from ..schemas.transaction import (
     TransactionUpdate,
 )
 from ..services.account_types import TYPE_NAMES, TYPE_ROOTS
-from ..services.envelope import OWN_NAMES
+from ..services.envelope import OWN_NAMES, ZERO
 from ..services.validation import validation_message
 from ..tags import clean_name, clean_names, tags_in
 from ..version import VERSION
@@ -1247,8 +1247,9 @@ def _envelope(s: Services, name: str, *, open_only: bool = True) -> Envelope:
     wanted = name.strip().casefold()
     if _is_credit(s, wanted):
         raise ToolError(
-            f"'{OWN_NAMES[CREDIT]}' is finode's own: it follows what is owed on Credit accounts by itself, so nothing "
-            "is put in, taken out or changed!"
+            f"'{OWN_NAMES[CREDIT]}' is finode's own: it follows what is owed on Credit accounts, so it is never part of "
+            "an entry's split or changed (money can only be moved in and out of it, with fill_envelope or "
+            "move_envelope_money)!"
         )
     every = s.envelopes.er.envelopes()
     found = [e for e in every if e.name.casefold() == wanted] or [e for e in every if str(e.id) == wanted]
@@ -1258,6 +1259,18 @@ def _envelope(s: Services, name: str, *, open_only: bool = True) -> Envelope:
     if open_only and found[0].closed_on is not None:
         raise ToolError(f"'{found[0].name}' is closed: reopen it in the app to use it!")
     return found[0]
+
+
+def _movable(s: Services, name: str) -> UUID:
+    """The envelope money is moved into or out of: one of the person's (open), or Credit Dues (2026-12-23)."""
+    own = s.envelopes.credit_id() if _is_credit(s, name.strip().casefold()) else None
+    return own or _envelope(s, name).id
+
+
+def _rows_of(s: Services, ids: set[UUID]) -> list[dict[str, Any]]:
+    """Some envelopes as get_envelopes shows them, Credit Dues too."""
+    every = [*s.envelopes.view().envelopes, s.envelopes.credit()]
+    return [_envelope_row(e) for e in every if e.envelope_id in ids]
 
 
 def _parts(s: Services, envelopes: list[EnvelopeShare] | None) -> list[EnvelopePart]:
@@ -1279,7 +1292,8 @@ def _envelope_row(e: EnvelopeRead) -> dict[str, Any]:
         "envelope_id": str(e.envelope_id),
         "envelope": e.name,
         "balance": text(e.balance),
-        **({"short": True} if e.short else {}),
+        **({"short": True, "to_cover": text(e.to_cover)} if e.short else {}),
+        **({"owed": text(e.owed)} if e.owed is not None else {}),
         **({"last_fill": text(e.last_fill)} if e.last_fill is not None else {}),
         **({"closed": True} if e.closed else {}),
     }
@@ -1292,8 +1306,10 @@ def get_envelopes(
     """The envelopes: what is in each one now (balances carry forward for ever; a short one is below zero until money
     is moved in) and Unallocated, the money in the budget's accounts not in any envelope yet, and how many entries
     wait to be split across envelopes (to_file). Envelopes are apart from categories. credit_dues is finode's
-    own: the money kept for what is owed on Credit accounts. Spending on a card fills it from the envelope that paid
-    (or Unallocated) and paying the bill empties it, by itself. Unallocated, the envelopes and it together are
+    own: the money kept for credit_owed, what is owed on Credit accounts. Spending on a card fills it from the
+    envelope that paid (or Unallocated) and paying the bill empties it, by itself. Money moved out of it (living on
+    credit) leaves it short (credit_dues_short, counted in short_total) until covered; in_envelopes counts what it holds
+    above what is owed (below zero: short). Unallocated, in_envelopes and credit_owed together are
     money_in_cash_accounts."""
     with services() as s:
         data = s.envelopes.view(_day(as_of))
@@ -1306,7 +1322,9 @@ def get_envelopes(
             **(
                 {
                     "credit_dues": text(data.credit.balance),
-                    "money_in_cash_accounts": text(data.cash + data.credit.balance),
+                    "credit_owed": text(data.credit.owed or ZERO),
+                    **({"credit_dues_short": text(data.credit.to_cover)} if data.credit.short else {}),
+                    "money_in_cash_accounts": text(data.cash + (data.credit.owed or ZERO)),
                 }
                 if data.credit
                 else {}
@@ -1354,14 +1372,13 @@ def fill_envelope(
     date: OptionalDate = None,
     note: Annotated[str | None, Field(description="An optional note")] = None,
 ) -> dict[str, Any]:
-    """Put money from Unallocated into an envelope. Nothing is recorded in the books: this only says what the money is
-    for. Check get_envelopes first so you don't put in more than is unallocated, unless asked."""
+    """Put money from Unallocated into an envelope (Credit Dues too, to cover it). Nothing is recorded in the books:
+    this only says what the money is for. Check get_envelopes first so you don't put in more than is unallocated,
+    unless asked."""
     with services() as s:
-        target = _envelope(s, envelope)
-        s.envelopes.move(EnvelopeMoveCreate(date=date, to_envelope_id=target.id, amount=amount, note=note))
-        return _envelope_row(next(e for e in s.envelopes.view().envelopes if e.envelope_id == target.id)) | {
-            "unallocated": text(s.envelopes.view().unallocated)
-        }
+        target = _movable(s, envelope)
+        s.envelopes.move(EnvelopeMoveCreate(date=date, to_envelope_id=target, amount=amount, note=note))
+        return _rows_of(s, {target})[0] | {"unallocated": text(s.envelopes.view().unallocated)}
 
 
 @_tool_errors
@@ -1379,24 +1396,23 @@ def move_envelope_money(
     date: OptionalDate = None,
 ) -> dict[str, Any]:
     """Move money between two envelopes, or between an envelope and Unallocated (cover a short envelope, take back
-    what is not needed). Nothing is recorded in the books."""
+    what is not needed). Credit Dues may be either side: money taken from it beyond what it holds above what is owed
+    leaves it short (living on credit), only with allow_short. Nothing is recorded in the books."""
     with services() as s:
-        source = _envelope(s, from_envelope) if from_envelope else None
-        target = _envelope(s, to_envelope) if to_envelope else None
+        source = _movable(s, from_envelope) if from_envelope else None
+        target = _movable(s, to_envelope) if to_envelope else None
         s.envelopes.move(
             EnvelopeMoveCreate(
                 date=date,
-                from_envelope_id=source.id if source else None,
-                to_envelope_id=target.id if target else None,
+                from_envelope_id=source,
+                to_envelope_id=target,
                 amount=amount,
                 allow_short=allow_short,
             )
         )
-        data = s.envelopes.view()
-        ids = {i.id for i in (source, target) if i is not None}
         return {
-            "unallocated": text(data.unallocated),
-            "envelopes": [_envelope_row(e) for e in data.envelopes if e.envelope_id in ids],
+            "unallocated": text(s.envelopes.view().unallocated),
+            "envelopes": _rows_of(s, {i for i in (source, target) if i is not None}),
         }
 
 

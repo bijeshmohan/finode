@@ -3,6 +3,7 @@ package app.finode.api
 import app.finode.money.groupingFor
 import app.finode.ui.Books
 import app.finode.ui.creditLine
+import app.finode.ui.rowFigure
 import app.finode.ui.lastLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -60,9 +61,16 @@ class EnvelopesTest {
         val row = """{"envelope_id": "c1", "name": "Credit Dues", "balance": "1200.00", "short": false}"""
         val v = json.decodeFromString(EnvelopesView.serializer(), """{"unallocated": "0.00", "credit": $row}""")
         assertEquals("c1", v.credit?.envelopeId)
-        assertEquals("Kept for what you owe on credit", creditLine("1200.00"))
-        assertEquals("Nothing owed on credit", creditLine("0.00"))
-        assertEquals("You have paid more than you owe", creditLine("-5.00"))
+        val money = { value: String -> "₹$value" }
+        assertEquals("Kept for what you owe on credit", creditLine(v.credit!!, money))
+        assertEquals("Nothing owed on credit", creditLine(v.credit!!.copy(balance = "0.00"), money))
+        assertEquals("You have paid more than you owe", creditLine(v.credit!!.copy(balance = "-5.00"), money))
+        val short = """{"envelope_id": "c1", "name": "Credit Dues", "balance": "200.00", "short": true,
+            "to_cover": "100.00", "owed": "300.00"}"""
+        val dues = json.decodeFromString(EnvelopeRowRead.serializer(), short)
+        assertEquals("Holds ₹200.00 of ₹300.00 owed", creditLine(dues, money))
+        assertEquals("-100.00", rowFigure(dues))
+        assertEquals("1200.00", rowFigure(v.credit!!))
         val e = json.decodeFromString(
             EnvelopeView.serializer(),
             """

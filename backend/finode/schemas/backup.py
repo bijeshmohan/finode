@@ -261,6 +261,9 @@ class BackupFile(BaseModel):
     recurring: list[dict] = Field(default=[], exclude=True)
     allocations: list[BackupAllocation] = []
     envelopes: list[BackupEnvelope] = []
+    # finode's own Credit Dues, which a move may name as one side (since 2026-12-23; never an entry's split). Empty in
+    # older files, whose moves never named it.
+    credit_envelope_id: UUID | None = None
     envelope_moves: list[BackupEnvelopeMove] = []
 
 

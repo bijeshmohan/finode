@@ -66,15 +66,19 @@ def test_every_book_has_finodes_own_envelopes_and_nobody_changes_them(client, se
     }
     assert {e["name"] for e in envelopes(client)["envelopes"]} == {"Food", "Home"}
     assert client.get("/api/backup").json()["envelopes"] and len(client.get("/api/backup").json()["envelopes"]) == 2
-    for e in own:  # never read, renamed, closed, deleted, filled or spent from by the person
+    for e in own:  # never read, renamed, closed, deleted or merged; only Credit Dues takes money in and out
         assert client.get(f"/api/envelopes/{e.id}").status_code == 404
         assert client.patch(f"/api/envelopes/{e.id}", json={"name": "Mine"}).status_code == 404
         assert client.post(f"/api/envelopes/{e.id}/close").status_code == 404
+        assert client.post(f"/api/envelopes/{e.id}/reopen").status_code == 404
         assert client.delete(f"/api/envelopes/{e.id}").status_code == 404
+        movable = e.system_key == "credit"
         move = {"to_envelope_id": str(e.id), "amount": "1"}
-        assert client.post("/api/envelopes/moves", json=move).status_code == 404
-        assert client.post("/api/envelopes/fill", json={"fills": {str(e.id): "1"}}).status_code == 404
+        assert client.post("/api/envelopes/moves", json=move).status_code == (201 if movable else 404)
+        filled = client.post("/api/envelopes/fill", json={"fills": {str(e.id): "1"}})
+        assert filled.status_code == (201 if movable else 404), filled.text
         assert client.post(f"/api/envelopes/{books['food']['id']}/merge", json={"into": str(e.id)}).status_code == 404
+        assert client.post(f"/api/envelopes/{e.id}/merge", json={"into": books["food"]["id"]}).status_code == 404
         seen = client.get(f"/api/views/envelope/{e.id}")
         assert seen.status_code == (200 if e.system_key == "credit" else 404), "only Credit Dues has a page"
     for name in ("unallocated", "credit dues"):
@@ -112,9 +116,10 @@ def credit(client) -> dict:
 
 
 def in_cash(client) -> Decimal:
-    """What the envelopes a person sees hold together: Unallocated, their own and Credit Dues."""
+    """What the envelopes a person sees hold together: Unallocated, their own and Credit Dues (whose spare above what
+    is owed, or shortfall below it, is in `in_envelopes`)."""
     view = client.get("/api/views/envelopes").json()
-    return sum((Decimal(view[k]) for k in ("unallocated", "in_envelopes")), Decimal(view["credit"]["balance"]))
+    return sum((Decimal(view[k]) for k in ("unallocated", "in_envelopes")), Decimal(view["credit"]["owed"]))
 
 
 def test_credit_dues_holds_what_is_owed_and_the_envelopes_add_up_to_the_cash_accounts(client, books):
@@ -146,7 +151,8 @@ def test_credit_dues_has_a_page_to_look_at(client, books):
     record(client, b["expenses"], b["card"], "200", (b["food"], "200"), payee="Market")
     record(client, b["card"], b["bank"], "150", comment="November bill")
     page = client.get(f"/api/views/envelope/{credit(client)['envelope_id']}").json()
-    assert page["system"] and page["others"] == [] and page["envelope"]["name"] == "Credit Dues"
+    assert page["system"] and page["envelope"]["name"] == "Credit Dues"
+    assert {o["name"] for o in page["others"]} == {"Food", "Home"}, "for the Move sheet"
     assert (page["filled_this_month"], page["spent_this_month"]) == ("200.00", "150.00")
     assert sorted((ln["kind"], ln["amount"], ln["payee"], ln["note"]) for ln in page["lines"]) == [
         ("repaid", "-150.00", None, "November bill"),
@@ -154,6 +160,57 @@ def test_credit_dues_has_a_page_to_look_at(client, books):
     ]
     assert page["lines"][0]["balance"] == "50.00"
     assert not client.get(f"/api/views/envelope/{b['food']['id']}").json()["system"]
+
+
+def test_money_moved_out_of_credit_dues_leaves_it_short_until_covered(client, books):
+    b = books
+    record(client, b["bank"], b["income"], "1000")
+    record(client, b["expenses"], b["card"], "300")
+    assert (credit(client)["balance"], credit(client)["owed"], credit(client)["short"]) == ("300.00", "300.00", False)
+    out = {"from_envelope_id": credit(client)["envelope_id"], "to_envelope_id": b["food"]["id"], "amount": "100"}
+    refused = client.post("/api/envelopes/moves", json=out)
+    assert refused.status_code == 400 and "'Credit Dues' holds only 0" in refused.text, "nothing spare above the debt"
+    assert client.post("/api/envelopes/moves", json={**out, "allow_short": True}).status_code == 201
+    dues = credit(client)
+    assert (dues["balance"], dues["owed"], dues["short"], dues["to_cover"]) == ("200.00", "300.00", True, "100.00")
+    view = client.get("/api/views/envelopes").json()
+    assert view["short_total"] == "100.00", "counted with the other short envelopes"
+    assert "Credit Dues" not in {r["name"] for r in view["short"] + view["rows"]}, "never offered in a split"
+    assert (view["unallocated"], view["in_envelopes"], view["cash"]) == ("700.00", "0.00", "700.00")
+    assert in_cash(client) == 1000, "the money in the bank has not moved"
+    cover = {"to_envelope_id": dues["envelope_id"], "amount": "60"}
+    assert client.post("/api/envelopes/moves", json=cover).status_code == 201
+    assert (credit(client)["to_cover"], credit(client)["short"]) == ("40.00", True)
+    assert client.post("/api/envelopes/fill", json={"fills": {dues["envelope_id"]: "90"}}).status_code == 201
+    dues = credit(client)
+    assert (dues["balance"], dues["short"], dues["to_cover"]) == ("350.00", False, "0.00"), "50 more than is owed"
+    assert envelopes(client)["short_total"] == "0.00"
+    back = {"from_envelope_id": dues["envelope_id"], "amount": "51"}
+    assert client.post("/api/envelopes/moves", json=back).status_code == 400, "only the 50 above the debt is spare"
+    assert client.post("/api/envelopes/moves", json={**back, "amount": "50"}).status_code == 201
+    assert credit(client)["balance"] == "300.00"
+
+
+def test_credit_dues_moves_show_on_both_pages(client, books):
+    b = books
+    record(client, b["expenses"], b["card"], "300")
+    dues = credit(client)["envelope_id"]
+    move = {"from_envelope_id": dues, "to_envelope_id": b["food"]["id"], "amount": "100", "allow_short": True}
+    assert client.post("/api/envelopes/moves", json=move).status_code == 201
+    assert client.post("/api/envelopes/moves", json={"to_envelope_id": dues, "amount": "40"}).status_code == 201
+    page = client.get(f"/api/views/envelope/{dues}").json()
+    assert [(ln["kind"], ln["amount"], ln["other_name"]) for ln in page["lines"]] == [
+        ("fill", "40.00", None),
+        ("move_out", "-100.00", "Food"),
+        ("reserved", "300.00", None),
+    ]
+    assert all(ln["move_id"] for ln in page["lines"][:2]) and page["lines"][0]["balance"] == "240.00"
+    assert (page["envelope"]["short"], page["envelope"]["to_cover"]) == (True, "60.00")
+    food = client.get(f"/api/views/envelope/{b['food']['id']}").json()
+    assert [(ln["kind"], ln["other_name"]) for ln in food["lines"]] == [("move_in", "Credit Dues")]
+    assert food["credit"]["name"] == "Credit Dues", "money can be moved into it from an envelope"
+    assert "Credit Dues" not in {o["name"] for o in food["others"]}, "but nothing is merged into it"
+    assert page["credit"] is None
 
 
 def test_what_a_card_owed_when_it_was_added_is_kept_too(client):

@@ -984,6 +984,10 @@ struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     let name: String
     let balance: String
     let short: Bool
+    /// What moving in would make it not short ("0.00" when it is not).
+    var toCover: String? = nil
+    /// Credit Dues only: what is owed on Credit accounts, which it should hold.
+    var owed: String? = nil
     var lastKind: String? = nil
     var lastAmount: String? = nil
     var lastDate: String? = nil
@@ -1048,10 +1052,12 @@ struct EnvelopeView: Decodable {
     let spentThisMonth: String
     let movedOutThisMonth: String
     let closed: Bool
-    /// finode's own (Credit Dues): only looked at, never filled, moved from, renamed, merged or deleted.
+    /// finode's own (Credit Dues): money moves in and out of it, but it is never renamed, merged or deleted.
     var system: Bool? = nil
     let lines: [EnvelopeLine]
     let others: [EnvelopeRowRead]
+    /// Credit Dues, for this envelope's Move sheet (none on its own page).
+    var credit: EnvelopeRowRead? = nil
 }
 
 /// Money into an envelope from Unallocated (no `from`), between two, or back to Unallocated (no `to`). Taking more

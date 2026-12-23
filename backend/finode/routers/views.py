@@ -1027,6 +1027,8 @@ def _envelope_row(e: EnvelopeRead) -> EnvelopeRowRead:
         name=e.name,
         balance=e.balance,
         short=e.short,
+        to_cover=e.to_cover,
+        owed=e.owed,
         last_kind=e.last.kind if e.last else None,
         last_amount=e.last.amount if e.last else None,
         last_date=e.last.date if e.last else None,
@@ -1116,8 +1118,10 @@ def envelope_view(envelope_id: UUID, envelopes: Envelopes):
         raise HTTPException(status_code=404 if "not found" in str(e) else 400, detail=str(e)) from None
     month = local_today().replace(day=1)
     this_month = [line for line in detail.lines if line.date >= month]
-    every = [] if detail.system else envelopes.view().envelopes
-    others = [_envelope_row(e) for e in every if e.envelope_id != envelope_id and not e.closed]
+    data = envelopes.view()
+    others = [_envelope_row(e) for e in data.envelopes if e.envelope_id != envelope_id and not e.closed]
+    # Money moves in and out of Credit Dues too (2026-12-23): offered by the Move sheet, apart from `others` (merging).
+    credit = _envelope_row(data.credit) if data.credit and not detail.system else None
     return EnvelopeView(
         envelope=_envelope_row(detail.envelope),
         filled_this_month=sum((ln.amount for ln in this_month if ln.kind in ("fill", "move_in", "reserved")), ZERO),
@@ -1127,4 +1131,5 @@ def envelope_view(envelope_id: UUID, envelopes: Envelopes):
         system=detail.system,
         lines=detail.lines,
         others=others,
+        credit=credit,
     )

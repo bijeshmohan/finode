@@ -27,7 +27,7 @@ from ..models.contact import (
     Share,
     Split,
 )
-from ..models.envelope import Envelope
+from ..models.envelope import CREDIT, Envelope
 from ..models.transaction import PostingSide
 from ..repositories import (
     AccountRepository,
@@ -217,6 +217,7 @@ class BackupService:
                 BackupEnvelope(id=e.id, name=e.name, details=e.details, closed_on=e.closed_on)
                 for e in self.er.envelopes()
             ],
+            credit_envelope_id=self.er.system().get(CREDIT),
             envelope_moves=[
                 BackupEnvelopeMove(
                     date=m.date,
@@ -532,12 +533,15 @@ class BackupService:
         envelope_ids = {e.id for e in file.envelopes}
         if len(envelope_ids) != len(file.envelopes):
             errors.append("two envelopes in the file have the same id.")
+        movable = envelope_ids | ({file.credit_envelope_id} if file.credit_envelope_id else set())
+        if file.credit_envelope_id in envelope_ids:
+            errors.append("Credit Dues has the id of one of the file's envelopes.")
         for move in file.envelope_moves:
             sides = [i for i in (move.from_envelope_id, move.to_envelope_id) if i is not None]
             if not sides or move.from_envelope_id == move.to_envelope_id or move.amount <= 0:
                 errors.append("an envelope move has no envelope, the same one on both sides or no amount.")
                 break
-            if any(i not in envelope_ids for i in sides):
+            if any(i not in movable for i in sides):
                 errors.append("an envelope move refers to an envelope that is not in the file.")
                 break
         for t in file.transactions:
@@ -892,6 +896,8 @@ class BackupService:
 
             # The envelopes first: the entries name the ones they were spent from.
             envs: dict[UUID, UUID] = {}
+            if file.credit_envelope_id:  # a move may name Credit Dues: this book's own
+                envs[file.credit_envelope_id] = self.er.system()[CREDIT]
             for e in file.envelopes:
                 envs[e.id] = self.er.add_envelope(
                     Envelope(

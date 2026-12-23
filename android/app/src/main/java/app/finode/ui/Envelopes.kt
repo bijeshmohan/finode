@@ -72,12 +72,22 @@ fun lastLine(row: EnvelopeRowRead, books: Books): String {
     return "$what ${withCurrency(formatMoney(amount, books.grouping), books.currency)} · $whenText"
 }
 
-/** What Credit Dues (finode's own envelope) says under its name: the money in it is what is owed on credit. */
-fun creditLine(balance: String): String = when (signOf(balance)) {
-    Sign.OUT -> "You have paid more than you owe"
-    Sign.NONE -> "Nothing owed on credit"
-    else -> "Kept for what you owe on credit"
+/** What Credit Dues (finode's own envelope) says under its name. It keeps money for what is owed on credit; money
+ * moved out of it (living on credit for a while) leaves it short, like any envelope, until covered. */
+fun creditLine(row: EnvelopeRowRead, money: (String) -> String): String {
+    if (row.short) {
+        val held = if (signOf(row.balance) == Sign.OUT) "0" else row.balance
+        return "Holds ${money(held)} of ${money(row.owed ?: "0")} owed"
+    }
+    return when (signOf(row.balance)) {
+        Sign.OUT -> "You have paid more than you owe"
+        Sign.NONE -> "Nothing owed on credit"
+        else -> "Kept for what you owe on credit"
+    }
 }
+
+/** The figure an envelope's row shows: what is in it, or for a short Credit Dues what it is short by (below zero). */
+fun rowFigure(row: EnvelopeRowRead): String = if (row.owed != null && row.short) "-${row.toCover}" else row.balance
 
 /** A balance with its sign before the currency; no + for money in an envelope (as on the web). */
 private fun balanceText(value: String, books: Books): String =
@@ -85,6 +95,8 @@ private fun balanceText(value: String, books: Books): String =
 
 private fun plainMoney(value: String, books: Books): String =
     withCurrency(formatMoney(value, books.grouping).removePrefix(MINUS), books.currency)
+
+private fun creditLine(row: EnvelopeRowRead, books: Books): String = creditLine(row) { plainMoney(it, books) }
 
 /** An amount as a sheet starts it: the figure without its sign, or empty for nothing. */
 private fun startAmount(value: String?): String {
@@ -139,7 +151,7 @@ fun EnvelopeRowView(
             }
         }
         Text(
-            balanceText(row.balance, books),
+            balanceText(rowFigure(row), books),
             color = if (row.short) t.negative else t.text,
             fontFamily = FigureFont,
             fontSize = 15.sp,
@@ -164,9 +176,12 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
     Loaded(changes, load = { api.envelopes() }, modifier = modifier) { v: EnvelopesView ->
         val t = LocalTokens.current
         val all = v.short + v.rows
+        // Credit Dues goes short when money was moved out of it: it is listed, and covered, with the other short ones.
+        val creditShort = v.credit?.takeIf { it.short }
+        val short = listOfNotNull(creditShort) + v.short
         if (filling) FillEnvelopesSheet(api, books, v.unallocated, all, { filling = false }, done)
         moving?.let { m ->
-            EnvelopeMoveSheet(api, books, m, pots(v.unallocated, all), { moving = null }, done)
+            EnvelopeMoveSheet(api, books, m, pots(v.unallocated, all + listOfNotNull(v.credit)), { moving = null }, done)
         }
         PageList(modifier) {
             item {
@@ -200,11 +215,11 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     }
                 }
             }
-            // finode's own: it follows the Credit accounts by itself, so it only opens its page.
-            v.credit?.let { credit ->
+            // finode's own: entries fill and empty it; its page moves money in and out.
+            v.credit?.takeIf { !it.short }?.let { credit ->
                 item {
                     Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
-                        EnvelopeRowView(credit, books, onClick = { open("envelope/${credit.envelopeId}") }, says = creditLine(credit.balance))
+                        EnvelopeRowView(credit, books, onClick = { open("envelope/${credit.envelopeId}") }, says = creditLine(credit, books))
                     }
                 }
             }
@@ -225,13 +240,14 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     )
                 }
             }
-            if (v.short.isNotEmpty()) {
+            if (short.isNotEmpty()) {
                 item { EnvelopeHeading("Short · ${plainMoney(v.shortTotal, books)} to cover") }
-                itemsIndexed(v.short, key = { _, x -> "short-${x.envelopeId}" }) { i, row ->
-                    Box(Modifier.listCardPiece(i, v.short.size)) {
-                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") }) {
+                itemsIndexed(short, key = { _, x -> "short-${x.envelopeId}" }) { i, row ->
+                    Box(Modifier.listCardPiece(i, short.size)) {
+                        val says = if (row.owed != null) creditLine(row, books) else null
+                        EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") }, says = says) {
                             Button(
-                                onClick = { moving = Moving("Cover ${row.name}", UNALLOCATED, row.envelopeId, startAmount(row.balance)) },
+                                onClick = { moving = Moving("Cover ${row.name}", UNALLOCATED, row.envelopeId, startAmount(row.toCover)) },
                                 modifier = Modifier.semantics { contentDescription = "Cover ${row.name}" },
                             ) { Text("Cover") }
                         }
@@ -245,7 +261,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                         EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") })
                     }
                 }
-            } else if (v.short.isEmpty() && v.hasBudgetAccounts) {
+            } else if (short.isEmpty() && v.hasBudgetAccounts) {
                 item {
                     Text(
                         "There are no envelopes yet. Add one with +.",
@@ -278,7 +294,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         val t = LocalTokens.current
         val me = v.envelope
         moving?.let { m ->
-            EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others), { moving = null }, done)
+            EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others + listOfNotNull(v.credit)), { moving = null }, done)
         }
         if (merging) {
             EnvelopeMergeSheet(api, books, me, v.others, { merging = false }) { said ->
@@ -325,18 +341,20 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text(if (v.system) creditLine(me.balance) else "In this envelope", color = t.muted, fontSize = 15.sp)
+                        Text(if (v.system) creditLine(me, books) else "In this envelope", color = t.muted, fontSize = 15.sp)
                         HeroFigure(balanceText(me.balance, books), if (me.short) t.negative else t.text)
                         Text(facts(v, books), color = t.muted, fontSize = 13.sp)
-                        if (!v.closed && !v.system) {
+                        // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
+                        if (!v.closed) {
+                            val fill = if (v.system && me.short) "Cover" else "Fill"
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
-                                    onClick = { moving = Moving("Fill ${me.name}", UNALLOCATED, me.envelopeId) },
+                                    onClick = { moving = Moving("$fill ${me.name}", UNALLOCATED, me.envelopeId, if (me.short) startAmount(me.toCover) else "") },
                                     modifier = Modifier.weight(1f).height(52.dp),
                                 ) {
                                     FinIcon("plus", size = 20.dp, tint = t.onInk)
                                     Spacer(Modifier.padding(start = 6.dp))
-                                    Text("Fill", fontSize = 16.sp)
+                                    Text(fill, fontSize = 16.sp)
                                 }
                                 OutlinedButton(
                                     onClick = { moving = Moving("Move from ${me.name}", me.envelopeId, v.others.firstOrNull()?.envelopeId) },
