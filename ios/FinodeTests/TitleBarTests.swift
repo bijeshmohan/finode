@@ -50,23 +50,6 @@ final class TitleBarTests: XCTestCase {
         try await assertTitleCollapses("Tags", TagsScreen(api: api(), books: books, changes: 0, changed: {}))
     }
 
-    // TEMPORARY: the pages as they were, to see that the check fails on them.
-    func testBeforeTitleOverTheList() async throws {
-        XCTExpectFailure("the switch over the list")
-        try await assertTitleCollapses("BeforeCat", VStack(spacing: 0) {
-            Picker("Kind", selection: .constant(0)) { Text("Income").tag(0); Text("Expense").tag(1) }.pickerStyle(.segmented)
-            List(0..<60, id: \.self) { Text("Row \($0)") }.pageList()
-        }
-        .navigationTitle("BeforeCat").navigationBarTitleDisplayMode(.large))
-    }
-
-    func testBeforeTitleCentred() async throws {
-        XCTExpectFailure("the system's own alignment")
-        try await assertTitleCollapses("Before", List(0..<60, id: \.self) { Text("Row \($0)") }.pageList()
-            .navigationTitle("Before").navigationBarTitleDisplayMode(.large)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "plus") } } })
-    }
-
     // MARK: - Parts
 
     private func api() -> Api {
@@ -93,13 +76,10 @@ final class TitleBarTests: XCTestCase {
         }
         let scroll = try XCTUnwrap(list, "\(title) never showed its list", file: file, line: line)
         try await Task.sleep(for: .milliseconds(600))
-        shot(window, "\(title)-top")
         scroll.setContentOffset(CGPoint(x: 0, y: 400), animated: true)
         try await Task.sleep(for: .milliseconds(1500))
-        shot(window, "\(title)-scrolled")
 
         let shown = titles(title, in: window)
-        print("TITLES \(title): \(shown)")
         XCTAssertEqual(shown.count, 1, "\(title) shows once in the bar, found \(shown)", file: file, line: line)
         let frame = try XCTUnwrap(shown.first, file: file, line: line)
         XCTAssertLessThan(frame.height, 30, "\(title) is still the big title: \(frame)", file: file, line: line)
@@ -115,18 +95,5 @@ final class TitleBarTests: XCTestCase {
 
     private func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
         ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { views(type, in: $0) }
-    }
-
-    // TEMPORARY: the page as drawn, in the log, to look at once.
-    private func shot(_ window: UIWindow, _ name: String) {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        let text = Array(image.jpegData(compressionQuality: 0.6)!.base64EncodedString())
-        for start in stride(from: 0, to: text.count, by: 900) {
-            print("SHOT \(name) \(start) \(String(text[start..<min(start + 900, text.count)]))")
-        }
     }
 }
