@@ -10,8 +10,9 @@ struct ApiError: LocalizedError {
 }
 
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
-/// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. Every screen it
-/// reads is kept in `cache` and read from there while there is no network; entries saved offline wait in `outbox`.
+/// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. The books are kept on
+/// the phone (`books`) and the Accounts and Transactions pages worked out from them; every other screen it reads is kept
+/// in `cache` and read from there while there is no network. Entries saved offline wait in `outbox`.
 actor Api {
     private let base: URL
     private let tokens = TokenStore()
@@ -19,6 +20,11 @@ actor Api {
     private var renewing: Task<TokenPair?, Error>?
     private let onSignedOut: @Sendable () -> Void
     private let cache = ViewCache()
+    /// The person's books on this phone, brought up to date from the server's change feed.
+    private lazy var books = Copy(shelf: SqliteShelf(file: offlineFolder("books").appendingPathComponent("books.db"))) { [weak self] epoch, after in
+        guard let self else { throw CancellationError() }
+        return try await self.changes(epoch, after)
+    }
     nonisolated let outbox: Outbox
 
     init(base: URL, outbox: Outbox, onSignedOut: @escaping @Sendable () -> Void) {
@@ -127,7 +133,14 @@ actor Api {
             return (copy, true)
         }
         do {
-            let data = try await live(url, method: method, body: body, contentType: contentType, headers: headers)
+            let data: Data
+            do {
+                data = try await live(url, method: method, body: body, contentType: contentType, headers: headers)
+            } catch {
+                if method != "GET" { await books.touch() } // refused or never answered: it may have been saved all the same
+                throw error
+            }
+            if method != "GET" { await books.touch() }
             if method == "GET" { cache.write(url.absoluteString, data) }
             return (data, false)
         } catch let error as ApiError where error.offline && method == "GET" {
@@ -136,6 +149,36 @@ actor Api {
             }
             return (copy, true)
         }
+    }
+
+    /// A page of the change feed. Never read from a saved copy: only the books themselves are kept.
+    private func changes(_ epoch: String?, _ after: Int) async throws -> SyncPage {
+        let address = url("/api/sync", epoch == nil ? [:] : ["epoch": epoch, "after": String(after)])
+        guard let page = SyncPage(json: try await live(address, method: "GET", body: nil, contentType: "application/json", headers: [:])) else {
+            throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
+        }
+        return page
+    }
+
+    /// Brings the books on the phone up to date; true when that changed them. The first time, downloads them all.
+    @discardableResult
+    func refreshBooks() async throws -> Bool {
+        let before = await books.revision
+        try await books.freshen()
+        return await books.revision != before
+    }
+
+    /// Whether the phone has the books, so the pages worked out from them need no saved copy.
+    func hasBooks() async -> Bool { await books.revision != nil }
+
+    /// A page worked out from the books on the phone, up to date when the server can be reached; nil while the phone has
+    /// no books yet (the server's page is read then). Straight from the phone under `SavedFirst`, and for the next part
+    /// of a list (`more`), which must come from the same books as the part before it.
+    private func local<T>(more: Bool = false, _ work: @Sendable (BookPages) -> T?) async throws -> T? {
+        guard let kept = await books.pages() else { return nil }
+        if more || SavedFirst.only { return work(kept) }
+        try await books.freshen()
+        return await books.pages().flatMap(work)
     }
 
     private func live(_ url: URL, method: String, body: Data?, contentType: String, headers: [String: String]) async throws -> Data {
@@ -177,6 +220,7 @@ actor Api {
         guard let pair = try? Api.decoder.decode(TokenPair.self, from: data) else {
             throw ApiError(message: "Sign-in is currently unavailable. Please try again later.")
         }
+        await books.forget() // books left on the phone may be another person's
         tokens.save(pair)
     }
 
@@ -197,12 +241,14 @@ actor Api {
             throw ApiError(message: "Sign-up is currently unavailable. Please try again later.")
         }
         guard let pair = answer.session else { return false }
+        await books.forget()
         tokens.save(pair)
         return true
     }
 
-    /// Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent).
-    func signOut() {
+    /// Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent).
+    func signOut() async {
+        await books.forget()
         cache.clear()
         UserDefaults.standard.removeObject(forKey: "homeGreeting") // kept by Home before it was put off (2026-12-23)
         Task { @MainActor in WidgetFeed.clear(); Prefetch.shared.forget() }
@@ -225,17 +271,29 @@ actor Api {
     func home() async throws -> HomeView { try await call(url("/api/views/home")) }
 
     func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
-        try await call(url("/api/views/transactions", [
+        var asked = filter
+        asked.tag = tag ?? filter.tag
+        if let page = try await local(more: offset > 0, { [asked] in $0.lists.transactions(month: month, filter: asked, offset: offset) }) { return page }
+        return try await call(url("/api/views/transactions", [
             "month": month, "offset": String(offset), "tag": tag ?? filter.tag,
             "account": filter.account, "category": filter.category, "merchant": filter.merchant,
         ]))
     }
 
-    func transactionFilters() async throws -> FilterOptions { try await call(url("/api/views/transaction-filters")) }
+    func transactionFilters() async throws -> FilterOptions {
+        if let choices = try await local({ $0.lists.filters() }) { return choices }
+        return try await call(url("/api/views/transaction-filters"))
+    }
 
     /// The Envelopes page and one envelope's page (classic envelopes, 2026-12-17).
-    func envelopes() async throws -> EnvelopesView { try await call(url("/api/views/envelopes")) }
-    func envelope(_ envelopeId: String) async throws -> EnvelopeView { try await call(url("/api/views/envelope/\(envelopeId)")) }
+    func envelopes() async throws -> EnvelopesView {
+        if let page = try await local({ $0.sorting.envelopes() }) { return page }
+        return try await call(url("/api/views/envelopes"))
+    }
+    func envelope(_ envelopeId: String) async throws -> EnvelopeView {
+        if let page = try await local({ $0.envelopes.envelope(envelopeId) }) { return page }
+        return try await call(url("/api/views/envelope/\(envelopeId)"))
+    }
     /// Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
     /// unless `allowShort`.
     func moveEnvelopeMoney(_ body: EnvelopeMoveBody) async throws { try await write("/api/envelopes/moves", body) }
@@ -246,7 +304,10 @@ actor Api {
     }
 
     /// To sort (2026-12-20): entries not all in envelopes, or with a part on no category.
-    func toSort() async throws -> ToSortView { try await call(url("/api/views/to-sort")) }
+    func toSort() async throws -> ToSortView {
+        if let page = try await local({ $0.sorting.toSort() }) { return page }
+        return try await call(url("/api/views/to-sort"))
+    }
     /// An entry's whole category split; what the parts leave waits on its root.
     func setEntryCategories(_ transactionId: String, _ parts: [SplitPart]) async throws {
         let _: Empty = try await call(url("/api/transactions/\(transactionId)/categories"), method: "PUT",
@@ -273,20 +334,32 @@ actor Api {
                        body: try Api.encoder.encode(EnvelopeMergeBody(into: into)))
     }
     func deleteEnvelope(_ id: String) async throws -> EnvelopeDeleted { try await call(url("/api/envelopes/\(id)"), method: "DELETE") }
-    func accounts() async throws -> AccountsView { try await call(url("/api/views/accounts")) }
+    func accounts() async throws -> AccountsView {
+        if let page = try await local({ $0.accounts.accounts() }) { return page }
+        return try await call(url("/api/views/accounts"))
+    }
     /// The categories of one kind: `expense` (spending) or `income` (earning).
-    func categories(tab: String) async throws -> CategoriesView { try await call(url("/api/views/categories", ["tab": tab])) }
+    func categories(tab: String) async throws -> CategoriesView {
+        if let page = try await local({ $0.sorting.categories(tab) }) { return page }
+        return try await call(url("/api/views/categories", ["tab": tab]))
+    }
     /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month.
     func account(_ id: String, offset: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
-        try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
+        if let page = try await local(more: offset > 0, { $0.accounts.account(id, offset: offset, cycle: cycle, month: month) }) { return page }
+        return try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
     }
     func category(_ id: String, month: String? = nil) async throws -> CategoryView {
-        try await call(url("/api/views/categories/\(id)", ["month": month]))
+        if let page = try await local({ $0.sorting.category(id, month: month) }) { return page }
+        return try await call(url("/api/views/categories/\(id)", ["month": month]))
     }
     /// `show`: all, owed (they owe you), owe (you owe them) or archived.
-    func people(show: String = "all") async throws -> PeopleView { try await call(url("/api/views/people", ["show": show])) }
+    func people(show: String = "all") async throws -> PeopleView {
+        if let page = try await local({ $0.people.people(show: show) }) { return page }
+        return try await call(url("/api/views/people", ["show": show]))
+    }
     func personEntry(_ contactId: String, _ transactionId: String) async throws -> PersonEntryView {
-        try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
+        if let page = try await local({ $0.people.entry(contactId, transactionId) }) { return page }
+        return try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
     }
     func addPerson(_ body: ContactWrite) async throws { try await write("/api/contacts/", body) }
     func updatePerson(_ id: String, _ body: ContactWrite) async throws {
@@ -319,10 +392,22 @@ actor Api {
         let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
                                       body: try Api.encoder.encode(NoBody()))
     }
-    func person(_ id: String) async throws -> PersonView { try await call(url("/api/views/people/\(id)")) }
-    func todo() async throws -> TodoView { try await call(url("/api/views/todo")) }
-    func comingUp() async throws -> ComingUpView { try await call(url("/api/views/coming-up")) }
-    func entry(_ id: String) async throws -> TransactionDetails { try await call(url("/api/views/transactions/\(id)")) }
+    func person(_ id: String) async throws -> PersonView {
+        if let page = try await local({ $0.people.person(id) }) { return page }
+        return try await call(url("/api/views/people/\(id)"))
+    }
+    func todo() async throws -> TodoView {
+        if let page = try await local({ $0.entries.todo() }) { return page }
+        return try await call(url("/api/views/todo"))
+    }
+    func comingUp() async throws -> ComingUpView {
+        if let page = try await local({ $0.entries.comingUp() }) { return page }
+        return try await call(url("/api/views/coming-up"))
+    }
+    func entry(_ id: String) async throws -> TransactionDetails {
+        if let page = try await local({ $0.entries.entry(id) }) { return page }
+        return try await call(url("/api/views/transactions/\(id)"))
+    }
 
     /// Deletes an entry for good (finode keeps no history); the server answers with no body.
     func deleteEntry(_ id: String) async throws {
@@ -427,7 +512,10 @@ actor Api {
 
     // MARK: Tags
 
-    func tags() async throws -> [TagRead] { try await call(url("/api/tags/")) }
+    func tags() async throws -> [TagRead] {
+        if let page = try await local({ $0.entries.tags() }) { return page }
+        return try await call(url("/api/tags/"))
+    }
     /// The tags the Add page's row offers: the payee's usual ones first, then the most recent.
     func tagSuggestions(payee: String) async throws -> [String] {
         try await call(url("/api/tags/suggestions", ["payee": payee]))

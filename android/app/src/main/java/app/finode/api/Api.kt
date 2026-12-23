@@ -1,6 +1,10 @@
 package app.finode.api
 
 import app.finode.auth.TokenStore
+import app.finode.books.Copy
+import app.finode.books.Pages
+import app.finode.books.Shelf
+import app.finode.books.SyncPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,9 +58,16 @@ private const val UNREACHABLE = "Can't reach finode. Check your connection and t
 private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
- * the server answers 401). Every call runs off the main thread. Every screen it reads is kept in [cache], and read
- * from there while there is no network; entries saved offline wait in [outbox]. */
-class Api(baseUrl: String, private val tokens: TokenStore, private val cache: ViewCache? = null, val outbox: Outbox? = null) {
+ * the server answers 401). Every call runs off the main thread. The books are kept on the phone (on [shelf]) and the
+ * pages worked out from them; the forms and Home, which the server still answers, are kept in [cache] and read from
+ * there while there is no network. Entries saved offline wait in [outbox]. */
+class Api(
+    baseUrl: String,
+    private val tokens: TokenStore,
+    private val cache: ViewCache? = null,
+    val outbox: Outbox? = null,
+    shelf: Shelf? = null,
+) {
     private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
     private val jsonType = "application/json".toMediaType()
@@ -122,12 +133,44 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         return builder.build()
     }
 
+    /** The person's books on this phone, brought up to date from the server's change feed. */
+    private val books: Copy? = shelf?.let { kept ->
+        Copy(kept) { epoch, after ->
+            val query = if (epoch == null) emptyMap() else mapOf("epoch" to epoch, "after" to after.toString())
+            call(Request.Builder().url(url("/api/sync", query)).get().build(), client, SyncPage.serializer())
+        }
+    }
+
+    /** Brings the books on the phone up to date; true when that changed them. The first time, downloads them all. */
+    suspend fun refreshBooks(): Boolean = withContext(Dispatchers.IO) {
+        val copy = books ?: return@withContext false
+        val before = copy.revision
+        copy.freshen()
+        copy.revision != before
+    }
+
+    /** Whether the phone has the books, so the pages worked out from them need no saved copy. */
+    val hasBooks: Boolean get() = books?.revision != null
+
+    /** A page worked out from the books on the phone, up to date when the server can be reached; null while the phone
+     * has no books yet (the server's page is read then). Straight from the phone under [SavedFirst], and for the next
+     * part of a list ([more]), which must come from the same books as the part before it. */
+    private suspend fun <T> local(more: Boolean = false, work: (Pages) -> T?): T? = withContext(Dispatchers.IO) {
+        val copy = books ?: return@withContext null
+        if (copy.pages() == null) return@withContext null
+        if (!more && coroutineContext[SavedFirst] == null) copy.freshen()
+        copy.pages()?.let(work)
+    }
+
     private suspend fun <T> call(request: Request, http: OkHttpClient, read: KSerializer<T>): T =
         withContext(Dispatchers.IO) {
             val response = try {
                 http.newCall(request).execute()
             } catch (_: IOException) {
                 throw unreachable()
+            } finally {
+                // Saved, refused or never answered: the books may have changed.
+                if (request.method != "GET") books?.touch()
             }
             response.use { r ->
                 val text = r.body.string()
@@ -142,6 +185,8 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
             client.newCall(request).execute()
         } catch (_: IOException) {
             throw unreachable()
+        } finally {
+            books?.touch()
         }
         response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
     }
@@ -211,6 +256,12 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     suspend fun signIn(email: String, password: String) {
         val pair = post("/api/auth/token", SignInBody(email.trim(), password), SignInBody.serializer(), TokenPair.serializer(), plain)
+        begin(pair)
+    }
+
+    /** Someone signed in: books left on the phone may be another person's. */
+    private suspend fun begin(pair: TokenPair) {
+        withContext(Dispatchers.IO) { books?.forget() }
         tokens.save(pair)
         signedInState.value = true
     }
@@ -223,14 +274,13 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
      * in failed, and the person signs in. */
     suspend fun signUp(body: SignUpBody): Boolean {
         val answer = post("/api/auth/token/sign-up", body.copy(email = body.email.trim()), SignUpBody.serializer(), TokenSignUpResult.serializer(), plain)
-        val pair = answer.session ?: return false
-        tokens.save(pair)
-        signedInState.value = true
+        begin(answer.session ?: return false)
         return true
     }
 
-    /** Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent). */
+    /** Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent). */
     fun signOut() {
+        books?.forget()
         cache?.clear()
         Prefetch.forget()
         outbox?.clear()
@@ -246,7 +296,9 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     suspend fun home(): HomeView = get("/api/views/home", HomeView.serializer())
 
-    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null, filter: ListFilter = ListFilter()): TransactionsView = get(
+    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null, filter: ListFilter = ListFilter()): TransactionsView = local(more = offset > 0) {
+        it.lists.transactions(month, filter.copy(tag = tag ?: filter.tag), offset = offset)
+    } ?: get(
         "/api/views/transactions",
         TransactionsView.serializer(),
         mapOf(
@@ -259,12 +311,13 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         ),
     )
 
-    suspend fun transactionFilters(): FilterOptions = get("/api/views/transaction-filters", FilterOptions.serializer())
+    suspend fun transactionFilters(): FilterOptions = local { it.lists.filters() } ?: get("/api/views/transaction-filters", FilterOptions.serializer())
 
     /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
-    suspend fun envelopes(): EnvelopesView = get("/api/views/envelopes", EnvelopesView.serializer())
+    suspend fun envelopes(): EnvelopesView = local { it.sorting.envelopes() } ?: get("/api/views/envelopes", EnvelopesView.serializer())
 
-    suspend fun envelope(envelopeId: String): EnvelopeView = get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
+    suspend fun envelope(envelopeId: String): EnvelopeView =
+        local { it.envelopes.envelope(envelopeId) } ?: get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
 
     /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
      * unless [EnvelopeMoveBody.allowShort]. */
@@ -278,7 +331,7 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     }
 
     /** To sort (2026-12-20): entries not all in envelopes, or with a part on no category. */
-    suspend fun toSort(): ToSortView = get("/api/views/to-sort", ToSortView.serializer())
+    suspend fun toSort(): ToSortView = local { it.sorting.toSort() } ?: get("/api/views/to-sort", ToSortView.serializer())
 
     /** An entry's whole category split; what the parts leave waits on its root. */
     suspend fun setEntryCategories(transactionId: String, parts: List<CategoryPartBody>) {
@@ -319,26 +372,31 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
     suspend fun deleteEnvelope(id: String): EnvelopeDeleted =
         call(Request.Builder().url(url("/api/envelopes/$id")).delete().build(), client, EnvelopeDeleted.serializer())
 
-    suspend fun accounts(): AccountsView = get("/api/views/accounts", AccountsView.serializer())
+    suspend fun accounts(): AccountsView = local { it.accounts.accounts() } ?: get("/api/views/accounts", AccountsView.serializer())
 
     /** The categories of one kind: `expense` (spending) or `income` (earning). */
-    suspend fun categories(tab: String): CategoriesView = get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
+    suspend fun categories(tab: String): CategoriesView =
+        local { it.sorting.categories(tab) } ?: get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
 
     /** An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. */
-    suspend fun account(id: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView = get(
+    suspend fun account(id: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView = local(more = offset > 0) {
+        it.accounts.account(id, offset, cycle, month)
+    } ?: get(
         "/api/views/accounts/$id",
         AccountView.serializer(),
         mapOf("offset" to offset.takeIf { it > 0 }?.toString(), "cycle" to cycle, "month" to month),
     )
 
     suspend fun category(id: String, month: String? = null): CategoryView =
-        get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
+        local { it.sorting.category(id, month) } ?: get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
 
     /** `show`: all, owed (they owe you), owe (you owe them) or archived. */
-    suspend fun people(show: String = "all"): PeopleView = get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
+    suspend fun people(show: String = "all"): PeopleView =
+        local { it.people.people(show) } ?: get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
 
     suspend fun personEntry(contactId: String, transactionId: String): PersonEntryView =
-        get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
+        local { it.people.entry(contactId, transactionId) }
+            ?: get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
 
     suspend fun addPerson(body: ContactWrite) {
         post("/api/contacts/", body, ContactWrite.serializer(), JsonElement.serializer())
@@ -378,13 +436,14 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
         send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
     }
 
-    suspend fun person(id: String): PersonView = get("/api/views/people/$id", PersonView.serializer())
+    suspend fun person(id: String): PersonView = local { it.people.person(id) } ?: get("/api/views/people/$id", PersonView.serializer())
 
-    suspend fun todo(): TodoView = get("/api/views/todo", TodoView.serializer())
+    suspend fun todo(): TodoView = local { it.entries.todo() } ?: get("/api/views/todo", TodoView.serializer())
 
-    suspend fun comingUp(): ComingUpView = get("/api/views/coming-up", ComingUpView.serializer())
+    suspend fun comingUp(): ComingUpView = local { it.entries.comingUp() } ?: get("/api/views/coming-up", ComingUpView.serializer())
 
-    suspend fun entry(id: String): TransactionDetails = get("/api/views/transactions/$id", TransactionDetails.serializer())
+    suspend fun entry(id: String): TransactionDetails =
+        local { it.entries.entry(id) } ?: get("/api/views/transactions/$id", TransactionDetails.serializer())
 
     /** Deletes an entry for good (finode keeps no history). */
     suspend fun deleteEntry(id: String) = send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
@@ -514,7 +573,7 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     // ---- tags
 
-    suspend fun tags(): List<TagRead> = get("/api/tags/", ListSerializer(TagRead.serializer()))
+    suspend fun tags(): List<TagRead> = local { it.entries.tags() } ?: get("/api/tags/", ListSerializer(TagRead.serializer()))
 
     /** The tags the Add page's row offers: the payee's usual ones first, then the most recent. */
     suspend fun tagSuggestions(payee: String): List<String> =

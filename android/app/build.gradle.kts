@@ -73,6 +73,8 @@ android {
         unitTests.all {
             // The cases the web app and the server are held to: the Android app's formatting answers the same.
             it.systemProperty("finode.formatCases", rootProject.file("../backend/tests/format_cases.json").absolutePath)
+            // Books, and the server's own answer for every page on them.
+            it.systemProperty("finode.worked", rootProject.file("../backend/tests/worked").absolutePath)
         }
     }
 }
@@ -91,5 +93,6 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.serialization.json)
 }
