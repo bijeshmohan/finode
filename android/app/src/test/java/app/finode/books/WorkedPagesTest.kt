@@ -6,6 +6,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
@@ -61,6 +62,12 @@ class WorkedPagesTest {
         else -> if (answer == JsonPrimitive("0")) JsonPrimitive("0.00") else answer
     }
 
+    /** The categories a split can choose from, of all the server lists. */
+    private fun open(answer: JsonElement) = JsonArray(
+        answer.jsonArray.filter { it.jsonObject["system_key"] == JsonNull }
+            .map { JsonObject(it.jsonObject + ("label" to it.jsonObject.getValue("name"))) },
+    )
+
     /** Compares one page; false for one the phone does not work out itself yet. */
     private fun page(ledger: Ledger, today: LocalDate, path: String, answer: JsonElement): Boolean {
         val where = path.substringBefore('?').removePrefix("/api/")
@@ -96,6 +103,9 @@ class WorkedPagesTest {
             where == "views/coming-up" -> check(path, answer, pages.entries.comingUp())
             where == "views/todo" -> check(path, answer, pages.entries.todo())
             where == "tags/" -> check(path, answer, pages.entries.tags())
+            where == "views/entry-form" -> check(path, answer, pages.forms.entry(asked["transaction_id"], asked - "transaction_id")!!)
+            where == "categories/" -> check(path, open(answer), pages.forms.categories(asked.getValue("kind")))
+            where == "transactions/payee-suggestions" -> check(path, answer, pages.forms.suggestions(asked["payee"].orEmpty(), peopleOnly = false))
             else -> {
                 assertTrue("$path is not compared", where in FROM_THE_SERVER || last == "forgive")
                 false
@@ -117,8 +127,8 @@ class WorkedPagesTest {
     }
 
     private companion object {
-        /** What the phone still asks the server for: Home (the widgets), the forms and their suggestions. */
-        val FROM_THE_SERVER = setOf("views/home", "views/to-file", "views/to-categorise", "transactions/payee-suggestions")
+        /** What the phone still asks the server for: Home (the widgets). */
+        val FROM_THE_SERVER = setOf("views/home", "views/to-file", "views/to-categorise")
     }
 
     @Test

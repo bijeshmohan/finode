@@ -21,7 +21,7 @@ import java.time.YearMonth
 class EntryPages(private val ledger: Ledger, private val today: LocalDate, private val sorting: SortingPages) {
     private val rows = EntryRows(ledger)
 
-    private fun row(entry: EntryRow): DetailRow =
+    internal fun row(entry: EntryRow): DetailRow =
         rows.row(entry).let { DetailRow(it.id, it.title, it.amount, it.kind, it.date, it.icon, it.line) }
 
     fun entry(entryId: String): TransactionDetails? {

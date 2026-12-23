@@ -12,6 +12,7 @@ import app.finode.books.NeedsServer
 import app.finode.books.Pages
 import app.finode.books.Record
 import app.finode.books.Refused
+import app.finode.books.Said
 import app.finode.books.Shelf
 import app.finode.books.SortCategories
 import app.finode.books.SortEnvelopes
@@ -183,9 +184,10 @@ class Api(
 
     /** Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
      * phone has no books yet, or a person is on the entry. */
-    private suspend fun make(vararg actions: Action): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun make(vararg actions: Action, seen: String? = null): Boolean = withContext(Dispatchers.IO) {
         val made = try {
-            books?.make(actions.toList()) == true
+            books?.belongTo(tokens.load()?.let { personOf(it.accessToken) })
+            books?.make(actions.toList(), seen) == true
         } catch (_: NeedsServer) {
             false
         } catch (e: Refused) {
@@ -194,6 +196,13 @@ class Api(
         if (made) toSend()
         made
     }
+
+    /** What the phone has of an entry right now, taken just before reading it to show or change it: a change says what it
+     * was made from, so nothing done elsewhere meanwhile is written over unseen. */
+    suspend fun seen(entryId: String): String? = withContext(Dispatchers.IO) { books?.seen(entryId) }
+
+    /** What a change made here says, for the person to decide on one that is stuck. */
+    suspend fun said(change: Waiting): Said? = local(more = true) { it.forms.said(change.action) }
 
     /** A change that is stuck: `again` sends it over what the server has, otherwise it is dropped. */
     suspend fun decide(change: Waiting, again: Boolean) = withContext(Dispatchers.IO) {
@@ -214,7 +223,7 @@ class Api(
 
     /** A page worked out from the books on the phone, up to date when the server can be reached; null while the phone
      * has no books yet (the server's page is read then). Straight from the phone under [SavedFirst], and for the next
-     * part of a list ([more]), which must come from the same books as the part before it. */
+     * part of a list ([more]), which must come from the same books as the part before it, or what must not wait at all. */
     private suspend fun <T> local(more: Boolean = false, work: (Pages) -> T?): T? = withContext(Dispatchers.IO) {
         val copy = books ?: return@withContext null
         if (copy.pages() == null) return@withContext null
@@ -420,21 +429,22 @@ class Api(
     suspend fun toSort(): ToSortView = local { it.sorting.toSort() } ?: get("/api/views/to-sort", ToSortView.serializer())
 
     /** An entry's whole category split; what the parts leave waits on its root. */
-    suspend fun setEntryCategories(transactionId: String, parts: List<CategoryPartBody>) {
-        if (make(SortCategories(transactionId, 0, parts))) return
+    suspend fun setEntryCategories(transactionId: String, parts: List<CategoryPartBody>, seen: String? = null) {
+        if (make(SortCategories(transactionId, 0, parts), seen = seen)) return
         put("/api/transactions/$transactionId/categories", CategorySplitBody(parts), CategorySplitBody.serializer(), JsonElement.serializer())
     }
 
     /** An entry's whole envelope split; what the parts leave is in no envelope. */
-    suspend fun setEntryEnvelopes(transactionId: String, parts: List<EnvelopePartBody>) {
-        if (make(SortEnvelopes(transactionId, 0, parts))) return
+    suspend fun setEntryEnvelopes(transactionId: String, parts: List<EnvelopePartBody>, seen: String? = null) {
+        if (make(SortEnvelopes(transactionId, 0, parts), seen = seen)) return
         put("/api/envelopes/entries/$transactionId", EnvelopeSplitBody(parts), EnvelopeSplitBody.serializer(), JsonElement.serializer())
     }
 
     /** The open categories of a kind (`expense` or `income`), for a split's choices. */
-    suspend fun categoryChoices(kind: String): List<CategoryRead> =
-        get("/api/categories/", ListSerializer(CategoryRead.serializer()), mapOf("kind" to kind))
+    suspend fun categoryChoices(kind: String): List<PickOption> = local { it.forms.categories(kind) }
+        ?: get("/api/categories/", ListSerializer(CategoryRead.serializer()), mapOf("kind" to kind))
             .filter { it.systemKey == null && it.closedOn == null }
+            .map { PickOption(it.id, it.name, icon = it.icon, tint = it.tint) }
 
     /** An envelope's own fields, and adding, changing or removing one (envelopes are apart from categories). */
     suspend fun envelopeInfo(id: String): EnvelopeInfo = get("/api/envelopes/$id", EnvelopeInfo.serializer())
@@ -534,18 +544,17 @@ class Api(
         local { it.entries.entry(id) } ?: get("/api/views/transactions/$id", TransactionDetails.serializer())
 
     /** Deletes an entry for good (finode keeps no history). */
-    suspend fun deleteEntry(id: String) {
-        if (!make(DeleteEntry(id, 0))) send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
+    suspend fun deleteEntry(id: String, seen: String? = null) {
+        if (!make(DeleteEntry(id, 0), seen = seen)) send(Request.Builder().url(url("/api/transactions/$id")).delete().build())
     }
 
-    /** The Add screen's start: blank, or an entry to edit (`transactionId`). */
     /** Where the Add screen starts: an entry to edit, or a new one started from somewhere (`ask`: pay, amount…). */
     suspend fun entryForm(transactionId: String? = null, ask: Map<String, String> = emptyMap()): EntryFormView =
-        get("/api/views/entry-form", EntryFormView.serializer(), ask + mapOf("transaction_id" to transactionId))
+        local { it.forms.entry(transactionId, ask) } ?: get("/api/views/entry-form", EntryFormView.serializer(), ask + mapOf("transaction_id" to transactionId))
 
     /** Changes an entry into what the form now says, all of it or nothing. */
-    suspend fun updateEntry(id: String, form: EntryForm) {
-        if (make(ChangeEntry(id, 0, form))) return
+    suspend fun updateEntry(id: String, form: EntryForm, seen: String? = null) {
+        if (make(ChangeEntry(id, 0, form), seen = seen)) return
         val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
         call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
     }
@@ -616,7 +625,9 @@ class Api(
     }
 
     /** The chips under the payee: names that match what is typed, or after an "@" people (`only` people: just them). */
-    suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = get(
+    suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = local(more = true) {
+        it.forms.suggestions(payee, peopleOnly)
+    } ?: get(
         "/api/transactions/payee-suggestions",
         PayeeSuggestions.serializer(),
         mapOf("payee" to payee, "only" to if (peopleOnly) "people" else null),

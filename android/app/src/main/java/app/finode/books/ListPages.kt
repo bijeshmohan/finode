@@ -118,7 +118,7 @@ class ListPages(private val ledger: Ledger, private val today: LocalDate) {
     }
 
     /** Who was paid or paid you, most used first, one spelling each. */
-    private fun payees(): List<String> = ledger.entries
+    internal fun payees(): List<String> = ledger.entries
         .mapNotNull { it.payee }
         .filter { it.isNotEmpty() && it !in SYSTEM_PAYEES }
         .groupBy { it.lowercase() }.entries

@@ -80,7 +80,7 @@ final class WorkedPagesTests: XCTestCase {
             try check(path, answer, pages.people.entry(String(of.split(separator: "/")[2]), last))
         default:
             // What the phone still asks the server for: Home (the widgets), the forms and their suggestions.
-            XCTAssert(["home", "to-file", "to-categorise", "payee-suggestions", "forgive"].contains(last), "\(path) is not compared")
+            XCTAssert(["home", "to-file", "to-categorise", "payee-suggestions", "forgive", "entry-form", "categories"].contains(last), "\(path) is not compared")
             return false
         }
         return true

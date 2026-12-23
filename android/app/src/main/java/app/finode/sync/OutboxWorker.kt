@@ -10,17 +10,22 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.finode.FinodeApplication
+import app.finode.api.ApiError
 import java.util.concurrent.TimeUnit
 
-/** Sends the entries saved offline once the phone has a network, even when the app is closed by then. */
+/** Sends what was done on the phone once there is a network, even when the app is closed by then. */
 class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val api = (applicationContext as FinodeApplication).api
-        val outbox = api.outbox ?: return Result.success()
         if (!api.signedIn.value) return Result.success()
-        outbox.sync(api)
+        val sent = try {
+            api.sendWaiting()
+        } catch (_: ApiError) {
+            false
+        }
+        api.outbox?.sync(api)
         // Something still waiting that the server has not refused (the network dropped again, the server was busy).
-        return if (outbox.items.value.any { it.problem == null }) Result.retry() else Result.success()
+        return if (sent && api.outbox?.items?.value.orEmpty().none { it.problem == null }) Result.success() else Result.retry()
     }
 
     companion object {

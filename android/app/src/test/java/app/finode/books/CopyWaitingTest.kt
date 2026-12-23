@@ -62,7 +62,7 @@ class CopyWaitingTest {
         }
 
         fun entry(id: String) = copy.pages()!!.entries.entry(id)
-        fun make(vararg actions: Action) = assertTrue(copy.make(actions.toList()))
+        fun make(vararg actions: Action, seen: String? = null) = assertTrue(copy.make(actions.toList(), seen))
         fun sync(): Boolean = runBlocking {
             try {
                 copy.sync()
@@ -159,6 +159,30 @@ class CopyWaitingTest {
             assertEquals(emptyList<Waiting>(), two.copy.waiting.value)
             assertEquals(if (mine) "Mine" else "Theirs", server.rows().entries.first { it.id == id }.payee)
         }
+    }
+
+    @Test
+    fun `what arrives while a form is open is not written over unseen, and one's own change is no clash`() {
+        val (one, two) = phone() to phone()
+        two.make(Record(tea, spent("120")))
+        two.make(ChangeEntry(tea, 0, spent("121")))
+        val mine = two.copy.seen(tea)
+        two.sync()
+        two.sync()
+        two.make(ChangeEntry(tea, 0, spent("122", "Mine")), seen = mine)
+        two.sync()
+        assertEquals(emptyList<Waiting>(), two.copy.waiting.value)
+
+        val open = two.copy.seen(tea)
+        one.sync()
+        one.make(ChangeEntry(tea, 0, spent("140", "Theirs")))
+        one.sync()
+        two.sync()
+        assertEquals("Theirs", two.entry(tea)!!.row.title)
+        two.make(ChangeEntry(tea, 0, spent("130", "Mine")), seen = open)
+        two.sync()
+        assertEquals(Why.CLASH, two.stuck.single().stuck!!.why)
+        assertEquals("Theirs", server.rows().entries.first { it.id == tea }.payee)
     }
 
     @Test

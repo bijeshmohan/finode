@@ -115,7 +115,7 @@ private enum class Picking { FROM, TO, CATEGORY }
 
 internal const val SAVED_OFFLINE = "Saved on this phone. It will sync when you're back online."
 
-/** Keeps a new entry on the phone to send when the network returns, and asks for that to happen even if the app is
+/** Keeps a new entry with a person on it on the phone to send when the network returns, and asks for that to happen even if the app is
  * closed by then. False when this app has nowhere to keep it. */
 internal fun keepOffline(api: Api, context: android.content.Context, form: EntryForm, payee: String, kind: Kind, amount: String): Boolean {
     val outbox = api.outbox ?: return false
@@ -141,12 +141,14 @@ fun AddScreen(
     var form by remember { mutableStateOf<EntryFormView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    // What the entry was when this form opened on it: what is typed is a change of that, whatever arrives meanwhile.
+    var seen by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(attempt) {
         error = null
-        // A new entry opens at once on the phone's copy of its choices (accounts, categories), and takes the server's
-        // when they come; an entry being changed waits for the server, so it is never changed from an old copy
-        // (2026-12-13).
-        if (editId == null && form == null) savedCopy { api.entryForm(editId, ask) }?.let { form = it }
+        if (editId != null && seen == null) seen = api.seen(editId)
+        // The form opens at once on what the phone has, and takes the newest choices (accounts, categories) when they
+        // come. An entry being changed waits for the server only while the phone has no books.
+        if ((editId == null || seen != null) && form == null) savedCopy { api.entryForm(editId, ask) }?.let { form = it }
         try {
             form = api.entryForm(editId, ask)
         } catch (e: ApiError) {
@@ -169,7 +171,7 @@ fun AddScreen(
         return
     }
     when (val start = editStart(f)) {
-        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, start, onBack, onSaved, reload = reload)
+        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, start, onBack, onSaved, reload = reload, seen = seen)
         is EditStart.Elsewhere -> EditElsewhere(start.why, f, modifier, onBack, open)
     }
 }
@@ -210,6 +212,7 @@ private fun EntryEditor(
     reload: () -> Unit = {},
     sharedWith: String? = null,
     startKind: Kind? = null,
+    seen: String? = null,
 ) {
     val t = LocalTokens.current
     val groups = form.groups
@@ -468,11 +471,11 @@ private fun EntryEditor(
                             outside = outsidePeople,
                         )
                         built = entry
-                        if (editId != null) api.updateEntry(editId, entry) else api.saveEntry(entry)
+                        if (editId != null) api.updateEntry(editId, entry, seen) else api.saveEntry(entry)
                         onSaved("Saved")
                     } catch (e: ApiError) {
-                        // Offline, a new entry waits on the phone and is sent when the network returns; a change
-                        // needs the server there and then.
+                        // An entry with a person on it is the server's to save. Offline, a new one waits to be sent; a
+                        // change needs the server there and then.
                         val waiting = built?.takeIf { e.offline && editId == null }
                         problem = when {
                             waiting != null && keepOffline(api, context, waiting, payee, kind, amount) -> {

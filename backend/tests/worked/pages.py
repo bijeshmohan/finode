@@ -54,6 +54,32 @@ def pages(client, today: str) -> Iterator[tuple[str, Any]]:
         yield read(f"views/transactions/{t['id']}")
         yield read(f"transactions/{t['id']}/categories")
         yield read(f"envelopes/entries/{t['id']}")
+    yield from _forms(read, everything, accounts)
+
+
+def _forms(read, everything: list[dict], accounts: list[dict]) -> Iterator[tuple[str, Any]]:
+    """Where the Add screen starts: blank, from every place that opens it, and every kind of entry to edit."""
+    yield read("views/entry-form")
+    for kind in ("expense", "income"):
+        yield read("categories/", kind=kind)
+    everyone = _in_order(read("contacts/", include_archived=True)[1])
+    entries = _in_order(everything)
+    entries = entries if len(entries) <= 30 else entries[:6]
+    for t in entries:
+        yield read("views/entry-form", transaction_id=t["id"])
+    for t in entries[:4]:
+        yield read("views/entry-form", repeat=t["id"])
+        yield read("views/entry-form", related=t["id"])
+    for a in accounts:
+        if (a["type"] or "").startswith("liabilities."):
+            yield read("views/entry-form", pay=a["id"], amount="1,250.50")
+    for c in everyone[:3]:
+        for move in ("lend", "borrow", "settle"):
+            yield read("views/entry-form", move=move, **{"with": c["id"]})
+        yield read("views/entry-form", move="settle", outside=1, **{"with": c["id"]})
+        yield read("views/entry-form", mode="split", **{"with": c["id"]})
+    for typed in ("a", "S", "@", "@a", "zz"):
+        yield read("transactions/payee-suggestions", payee=typed)
 
 
 def _in_order(rows: list[dict]) -> list[dict]:

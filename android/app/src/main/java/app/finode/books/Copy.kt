@@ -99,6 +99,9 @@ class Copy(
     /** What was done on this phone and the copy has not come back with yet, oldest first. */
     val waiting: StateFlow<List<Waiting>> = queue
 
+    /** The revision each change made here came to, since the app started. */
+    private val made = HashMap<String, Long>()
+
     /** Goes up when the person signs out: a sync still under way then keeps nothing. */
     @Volatile private var visit = 0
 
@@ -143,25 +146,42 @@ class Copy(
         return if (now.toString() == mark.phoneDay) told else maxOf(told, now)
     }
 
-    /** Does something to the books here and now, all of it or nothing, and keeps it to be sent. What was stuck on the
-     * same entry goes: the person did this looking at what the server has. False while the phone has no books.
+    /** What the pages show of an entry now, for [make] to know what a form opened on: the revision, and what was done to
+     * it here since. Taken before the entry is read, so it can only be too old, never too new. */
+    @Synchronized
+    fun seen(entryId: String): String? {
+        val mark = current()?.mark ?: return null
+        val here = queue.value.live().filter { it.action.id == entryId }.joinToString(",") { it.key }
+        return "${mark.epoch} ${mark.revision} $here"
+    }
+
+    /** The revision that what the person saw stands for. What came in from elsewhere while they typed does not count: they
+     * have not seen it. Their own changes do. */
+    private fun basis(seen: String): Long {
+        val (epoch, revision, here) = seen.split(' ')
+        if (epoch != state?.mark?.epoch) return 0
+        return here.split(',').mapNotNull { made[it] }.plus(revision.toLong()).max()
+    }
+
+    /** Does something to the books here and now, all of it or nothing, and keeps it to be sent. [seen] is what the person
+     * was looking at when they began. What was stuck on the same entry goes: they did this looking at what the server
+     * has. False while the phone has no books.
      *
      * @throws Refused when the rules say no. */
     @Synchronized
-    fun make(actions: List<Action>): Boolean {
+    fun make(actions: List<Action>, seen: String? = null): Boolean {
         val from = current() ?: return false
         val today = today(from.mark).toString()
-        val made = actions.mapIndexed { i, action ->
-            val seen = queue.value.filter { it.action.id == action.id }.mapNotNull { it.saved }.plus(from.mark.revision).max()
+        val added = actions.mapIndexed { i, action ->
             Waiting(
                 key = newId(),
-                action = if (action is OnEntry) action.basedOn(seen) else action,
+                action = if (action is OnEntry) action.basedOn(basis(seen ?: seen(action.id)!!)) else action,
                 made = Instant.ofEpochMilli(clock()).plusMillis(i.toLong()).toString(),
                 today = today,
             )
         }
-        made.fold(from.shown.value) { rows, one -> rows.with(one.action, Instant.parse(one.made), today) }
-        wait(actions.fold(queue.value) { left, action -> left.without(action.id) } + made)
+        added.fold(from.shown.value) { rows, one -> rows.with(one.action, Instant.parse(one.made), today) }
+        wait(actions.fold(queue.value) { left, action -> left.without(action.id) } + added)
         return true
     }
 
@@ -237,6 +257,7 @@ class Copy(
         val mark = state?.mark
         if (whose != visit || mark == null) return false
         val before = queue.value
+        if (answer.status == "done") made[key] = answer.revision ?: 0
         wait(before.answered(key, answer).after(mark, startedAnew = false) { emptySet() })
         return queue.value != before
     }
@@ -304,6 +325,13 @@ class Copy(
     fun signedIn(who: String?) {
         if (who == null || shelf.owner != who) forget()
         shelf.owner = who
+        touch()
+    }
+
+    /** Says whose the books are, where a sign-in from before they were kept did not. */
+    @Synchronized
+    fun belongTo(who: String?) {
+        if (shelf.owner == null) shelf.owner = who
     }
 
     /** The pages as one change: a row that came twice counts as it came last. */
@@ -354,6 +382,7 @@ class Pages(ledger: Ledger, val today: LocalDate) {
     val sorting = SortingPages(ledger, today, envelopes)
     val people = PeoplePages(ledger)
     val entries = EntryPages(ledger, today, sorting)
+    val forms = FormPages(ledger, today, lists, people, entries)
 }
 
 /** The rows the pages read, by table and key. Never changed once made. */
