@@ -47,7 +47,21 @@ final class ViewCache: @unchecked Sendable {
     }
 }
 
-/// An entry saved on the phone while there was no network, waiting to be sent. `id` is its idempotency key: the
+/// What was done on this phone and the copy of the books has not come back with yet, oldest first, for the screens to
+/// follow. The queue itself is in `Copy`.
+@MainActor
+final class Changes: ObservableObject {
+    @Published private(set) var items: [Waiting] = []
+    var unsent: [Waiting] { items.unsent }
+    var stuck: [Waiting] { items.stuck }
+
+    /// Called from the books' own actor, in the order things happened.
+    nonisolated func show(_ waiting: [Waiting]) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.items = waiting } }
+    }
+}
+
+/// An entry with a person on it saved while there was no network (the phone does not record those by itself), waiting to be sent. `id` is its idempotency key: the
 /// server records it once however often it is sent. `body` is exactly what the Add screen would have sent. `problem`
 /// is the server's reason when it refused the entry: it is not sent again until the person tries again or deletes it.
 struct Pending: Codable, Identifiable, Equatable {
@@ -65,7 +79,7 @@ private struct OutboxFile: Codable {
     var items: [Pending]
 }
 
-/// The entries saved while offline, oldest first, kept in a file until the server has them. They are sent in order
+/// The entries with people saved while offline, oldest first, kept in a file until the server has them. They are sent in order
 /// when the network returns, and whenever the app comes back to the front.
 @MainActor
 final class Outbox: ObservableObject {

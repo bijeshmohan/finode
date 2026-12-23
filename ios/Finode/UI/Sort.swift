@@ -131,7 +131,11 @@ struct SplitSheet: View {
     let books: Books
     let what: SplitWhat
     let details: TransactionDetails
+    /// What the entry was when its page read it (`Api.entrySeen`).
+    let seen: String?
     let done: () -> Void
+    /// The same as the sheet opened on it: the rows start from there, whatever the page reads meanwhile.
+    @State private var from: String?
     @State private var lines: [SplitLine] = []
     @State private var groups: [PickGroup] = []
     @State private var problem: String?
@@ -186,12 +190,13 @@ struct SplitSheet: View {
     }
 
     private func start() async {
+        from = seen
         if what == .categories, let c = details.categories {
             lines = c.parts.map { SplitLine(category: $0.categoryId, amount: cleanAmount($0.amount, places: 2)) }
             do {
                 let choices = try await api.categoryChoices(c.kind)
                 groups = [PickGroup(title: c.kind == "income" ? "Income categories" : "Expense categories",
-                                    options: choices.map { PickOption(id: $0.id, label: $0.name, balance: nil, icon: $0.icon, tint: $0.tint) })]
+                                    options: choices)]
             } catch {
                 problem = error.localizedDescription
             }
@@ -214,9 +219,9 @@ struct SplitSheet: View {
             return SplitPart(id: id, amount: line.amount)
         }
         if what == .categories {
-            try await api.setEntryCategories(details.row.id, parts)
+            try await api.setEntryCategories(details.row.id, parts, seen: from)
         } else {
-            try await api.setEntryEnvelopes(details.row.id, parts)
+            try await api.setEntryEnvelopes(details.row.id, parts, seen: from)
         }
         Haptics.saved()
     }

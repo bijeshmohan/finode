@@ -9,7 +9,7 @@ final class SavedFirstTests: XCTestCase {
 
     private func api() -> Api {
         Api(base: base, outbox: Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json")),
-            onSignedOut: {})
+            changes: Changes(), onSignedOut: {})
     }
 
     override func tearDown() {

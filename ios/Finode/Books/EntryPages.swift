@@ -12,7 +12,7 @@ struct EntryPages {
     private static let mostAhead = 200
     private static let sides = ["expense": ("Paid from", "Spent on"), "income": ("Earned from", "Paid into"), "transfer": ("From", "To")]
 
-    private func row(_ entry: KeptEntry) -> DetailRow {
+    func row(_ entry: KeptEntry) -> DetailRow {
         let r = rows.row(entry)
         return DetailRow(id: r.id, title: r.title, amount: r.amount, kind: r.kind, date: r.date, icon: r.icon ?? "")
     }

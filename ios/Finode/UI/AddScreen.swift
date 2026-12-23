@@ -13,6 +13,8 @@ struct AddScreen: View {
     let onSaved: () -> Void
     @State private var form: Load<EntryFormView> = .loading
     @State private var attempt = 0
+    /// What the entry was when this form opened on it: what is typed is a change of that, whatever arrives meanwhile.
+    @State private var seen: String?
     @Environment(\.dismiss) private var dismiss
 
     /// Whether the bold page shows, which draws its own top bar (Close, the kind).
@@ -43,10 +45,10 @@ struct AddScreen: View {
         }
         .task(id: attempt) {
             let read = { [api, editId, ask] in try await api.entryForm(transactionId: editId, ask: ask) }
-            // A new entry opens at once on the phone's copy of its choices (accounts, categories), and takes the
-            // server's when they come; an entry being changed waits for the server, so it is never changed from an
-            // old copy (2026-12-13).
-            form = await openSaved(form, fresh: editId != nil, read)
+            if let editId, seen == nil { seen = await api.seen(editId) }
+            // The form opens at once on what the phone has, and takes the newest choices (accounts, categories) when they
+            // come. An entry being changed waits for the server only while the phone has no books.
+            form = await openSaved(form, fresh: editId != nil && seen == nil, read)
             do {
                 form = .loaded(try await read())
             } catch {
@@ -63,7 +65,7 @@ extension AddScreen {
         if let editId {
             let started = editStart(view)
             if let first = EntryStart(started, view) {
-                EntryEditor(api: api, books: books, groups: view.groups, editId: editId, start: first, related: view.related,
+                EntryEditor(api: api, books: books, groups: view.groups, editId: editId, seen: seen, start: first, related: view.related,
                             person: view.payeePerson, onSaved: onSaved, reload: reload)
             } else if case .elsewhere(let why) = started {
                 ContentUnavailableView {
@@ -141,11 +143,12 @@ private struct EntryEditor: View {
     let books: Books
     let groups: [PickGroup]
     var editId: String? = nil
+    var seen: String? = nil
     let onSaved: () -> Void
     let reload: () -> Void
     private let startDate: String?
 
-    init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, start: EntryStart? = nil, related: DetailRow? = nil,
+    init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, seen: String? = nil, start: EntryStart? = nil, related: DetailRow? = nil,
          person: PersonRef? = nil, sharedWith: String? = nil, startKind: Kind? = nil,
          onSaved: @escaping () -> Void,
          reload: @escaping () -> Void = {}) {
@@ -153,6 +156,7 @@ private struct EntryEditor: View {
         self.books = books
         self.groups = groups
         self.editId = editId
+        self.seen = seen
         self.onSaved = onSaved
         self.reload = reload
         startDate = start?.date
@@ -1144,7 +1148,7 @@ private struct EntryEditor: View {
                              share: share)
         Task {
             do {
-                _ = try await api.save(form)
+                try await api.save(form)
                 clearShared()
                 Haptics.saved()
                 onSaved()
@@ -1167,7 +1171,7 @@ private struct EntryEditor: View {
         othersReceived = false; related = nil; postsOn = nil; several = []; severalSide = nil; typingRow = nil
     }
 
-    /// Offline, a new entry waits on the phone and is sent when the network returns (Transactions lists it
+    /// An entry with a person on it is the server's to save. Offline, a new one waits on the phone and is sent when the network returns (Transactions lists it
     /// until then). A change needs the server there and then. False when it was not kept.
     private func keepOffline(_ form: EntryForm, _ error: Error) -> Bool {
         guard (error as? ApiError)?.offline == true, editId == nil, let body = try? api.body(form) else { return false }
@@ -1213,9 +1217,9 @@ private struct EntryEditor: View {
             Task {
                 do {
                     if let editId {
-                        _ = try await api.update(editId, form)
+                        try await api.update(editId, form, seen: seen)
                     } else {
-                        _ = try await api.save(form)
+                        try await api.save(form)
                     }
                     amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
                     postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil

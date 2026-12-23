@@ -126,7 +126,7 @@ struct ListPages {
     }
 
     /// Who was paid or paid you, most used first, one spelling each.
-    private func payees() -> [String] {
+    func payees() -> [String] {
         let named = ledger.entries.compactMap(\.payee).filter { !$0.isEmpty && !ListPages.systemPayees.contains($0) }
         return Dictionary(grouping: named) { $0.lowercased() }
             .sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : inOrder($0.key, $1.key) }

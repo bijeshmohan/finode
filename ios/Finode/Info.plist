@@ -7,6 +7,15 @@
 	<!-- The app group the widgets read their snapshot from (Shared/WidgetSnapshot.swift). -->
 	<key>FinodeAppGroup</key>
 	<string>group.$(FINODE_BUNDLE_ID)</string>
+	<!-- Sending what was done on the phone while the app is closed (Api/BackgroundSend.swift). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.finode.send</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>FinodeAPIURL</key>
 	<string>$(FINODE_API_URL)</string>
 	<key>NSFaceIDUsageDescription</key>

@@ -89,6 +89,8 @@ private struct Tabs: View {
     @State private var picked: Kind?
     @State private var adding: Kind?
     @EnvironmentObject private var outbox: Outbox
+    /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
+    @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
 
     /// iOS 26 sets a search tab apart in its own circle; iOS 27 keeps a search tab inside the bar (seen on an
@@ -166,8 +168,26 @@ private struct Tabs: View {
             quick.pending = nil
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !online.connected { OfflineBar(waiting: outbox.items.count) }
+            if !online.connected {
+                OfflineBar(waiting: outbox.items.count + made.unsent.count)
+            } else if !made.stuck.isEmpty {
+                StuckBar(api: api, books: books, stuck: made.stuck)
+            }
         }
+        // What is done on the phone goes to the server right away, and again after a while if it could not. Each sending is
+        // its own task, so that doing the next thing does not cut off this one.
+        .task(id: "\(online.connected)-\(phase == .active)-\(made.unsent.count)") {
+            guard online.connected, phase == .active, !made.unsent.isEmpty else { return }
+            for wait in [0, 15, 60, 300] {
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { return }
+                let sending = Task { try await api.sendWaiting() }
+                if (try? await sending.value) == true { return }
+            }
+        }
+        // Stuck, decided on, or all sent: the pages (and the widgets) read the books again.
+        .onChange(of: made.stuck.count) { changes += 1 }
+        .onChange(of: made.unsent.isEmpty) { _, all in if all { changes += 1 } }
         .onChange(of: online.connected) { _, up in
             if up { changes += 1 } // back online: read the books again
         }

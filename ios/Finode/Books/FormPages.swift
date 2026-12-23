@@ -1,0 +1,220 @@
+import Foundation
+
+/// A change made on this phone in a few words: what was done, and the entry as it would be.
+struct Said: Equatable {
+    let what: String
+    var payee: String? = nil
+    var amount: String? = nil
+    var kind = "transfer"
+    var date: String? = nil
+}
+
+/// Where the Add screen starts and what its pickers offer (services/entry_form.py, services/pickers.py), and the chips
+/// under the payee (services/payee_suggestions.py).
+struct FormPages {
+    let ledger: Ledger
+    let today: CalendarDay
+    let lists: ListPages
+    let people: PeoplePages
+    let entries: EntryPages
+
+    private static let mostNames = 6
+    private static let mostPeople = 8
+    private static let blank = [FormRow()]
+    private static let own: Set<String> = ["Assets", "Liabilities"]
+    private static let lent: Set<String> = ["loan", "borrowing"]
+    private static let moves: Set<String> = ["lend", "borrow", "settle"]
+    private static let categoryKinds = [("income", "Income"), ("expense", "Expenses")]
+
+    /// An entry to edit, or a new one: blank, or opened from somewhere (`ask`, the address of `/api/views/entry-form`).
+    /// Nil when what it asks for is not in the books.
+    func entry(_ entryId: String?, ask: [String: String] = [:]) -> EntryFormView? {
+        entryId.map { ledger.entriesById[$0].map(edit) } ?? new(ask)
+    }
+
+    private func sum(_ lines: [Line]) -> String { amountText(lines.filter(\.debit).total()) }
+
+    /// One side of an entry: a person's account shows as the person. A repeat (`again`) is a new entry: it keeps no
+    /// posting day, and people are chosen anew.
+    private func side(_ lines: [Line], debit: Bool, again: Bool = false) -> [FormRow] {
+        let rows = lines.filter { $0.debit == debit }.map { line in
+            FormRow(choice: (again ? nil : ledger.accounts[line.accountId]?.contactId) ?? line.accountId,
+                    amount: amountText(line.amount), postedOn: again ? nil : line.postedOn)
+        }
+        return rows.isEmpty ? FormPages.blank : rows
+    }
+
+    private func kind(_ lines: [Line]) -> String {
+        func roots(_ debit: Bool) -> Set<String> { Set(lines.filter { $0.debit == debit }.map { ledger.root($0.accountId) }) }
+        func own(_ side: Set<String>) -> Bool { !side.isEmpty && side.isSubset(of: FormPages.own) }
+        let from = roots(false), to = roots(true)
+        if to == ["Expenses"], own(from) { return "expense" }
+        if from == ["Income"], own(to) { return "income" }
+        return own(from) && own(to) ? "transfer" : "other"
+    }
+
+    private func edit(_ entry: KeptEntry) -> EntryFormView {
+        let lines = ledger.lines(of: entry.id)
+        let made = ledger.dealingsOf[entry.id] ?? []
+        let party = made.filter { $0.purpose != "gift" }
+        let purposes = Set(party.map(\.purpose))
+        let bill = purposes == ["expense"], income = purposes == ["income"]
+        var form = EntryFormView(date: entry.date, groups: groups(lines, keep: Set(party.map(\.contactId))), kind: "other",
+                                 payee: "", comment: "", tags: [], fromRows: [], toRows: [], mode: "simple", outside: false)
+        if let first = party.first, (bill && paidByOthers(entry.id)) || (!bill && !income && !purposes.isSubset(of: FormPages.lent)) {
+            form.personPage = first.contactId
+            return form
+        }
+        func theirs(_ line: Line) -> Bool { ledger.accounts[line.accountId]?.contactId != nil }
+        form.kind = bill ? "expense" : income ? "income" : kind(lines)
+        form.total = sum(lines)
+        form.payee = entry.payee ?? ""
+        form.comment = entry.comment ?? ""
+        form.tags = ledger.tags(of: entry.id).sorted(by: inOrder)
+        form.related = related(entry.relatedId)
+        form.payeePerson = made.first { $0.purpose == "gift" }.flatMap { ledger.contacts[$0.contactId] }.map { PersonRef(id: $0.id, name: $0.name) }
+        form.fromRows = income ? FormPages.blank : side(lines, debit: false)
+        form.toRows = income ? FormPages.blank : side(bill ? lines.filter { !theirs($0) } : lines, debit: true)
+        form.mode = bill || income ? "split" : "simple"
+        form.outside = !party.isEmpty && lines.contains { line in
+            theirs(line) && ledger.accounts[line.accountId]?.type.map(AccountTypes.budget.contains) != true
+        }
+        return form
+    }
+
+    /// Whether someone else paid towards a bill (one recorded before 2026-12-22): they owe less than their share.
+    private func paidByOthers(_ entryId: String) -> Bool {
+        let owed = ledger.obligations.filter { $0.sourceTransactionId == entryId && $0.direction == "receivable" }
+        let owes = Dictionary(owed.map { ($0.contactId, amountValue($0.originalAmount)) }) { _, last in last }
+        return ledger.shares(of: entryId).contains { share in share.contactId.map { amountValue(share.shareAmount) != owes[$0] ?? 0 } ?? false }
+    }
+
+    private func related(_ entryId: String?) -> DetailRow? { entryId.flatMap { ledger.entriesById[$0] }.map(entries.row) }
+
+    private func new(_ ask: [String: String]) -> EntryFormView? {
+        var form = EntryFormView(date: today.iso, groups: groups(), kind: "expense", payee: "", comment: "", tags: [],
+                                 fromRows: FormPages.blank, toRows: FormPages.blank, mode: "simple", outside: false)
+        if let id = ask["repeat"] {
+            guard let again = ledger.entriesById[id] else { return nil }
+            let lines = ledger.lines(of: id)
+            form.kind = kind(lines)
+            form.total = sum(lines)
+            form.payee = again.payee ?? ""
+            form.comment = again.comment ?? ""
+            form.tags = ledger.tags(of: id).sorted(by: inOrder)
+            form.fromRows = side(lines, debit: false, again: true)
+            form.toRows = side(lines, debit: true, again: true)
+            return form
+        }
+        var from = ask["account"].flatMap { ledger.accounts[$0]?.id }
+        var to: String?
+        form.kind = ["Income": "income", "Equity": "other"][from.map(ledger.root) ?? ""] ?? "expense"
+        if let card = ask["pay"], ledger.root(card) == "Liabilities" {
+            to = card
+            form.kind = "transfer"
+            form.total = ask["amount"].flatMap {
+                Decimal(string: $0.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces), locale: Locale(identifier: "en_US_POSIX"))
+            }.map(amountText)
+        }
+        if let move = ask["move"], FormPages.moves.contains(move), let who = ask["with"] {
+            guard let contact = ledger.contacts[who] else { return nil }
+            let outside = ["1", "true"].contains(ask["outside"])
+            let person = people.person(contact)
+            let receivable = outside ? person.receivableOutside : person.receivable
+            let payable = outside ? person.payableOutside : person.payable
+            // Settling: they pay you what they owe, or you pay what you owe them.
+            let paysYou = move == "borrow" || (move == "settle" && receivable > 0)
+            form.kind = "transfer"
+            form.outside = outside
+            from = paysYou ? contact.id : nil
+            to = paysYou ? nil : contact.id
+            if move == "settle" { form.total = amountText(paysYou ? receivable : payable) }
+        }
+        if let category = ask["category"].flatMap({ ledger.accounts[$0] }), isCategory(category) {
+            if ledger.root(category.id) == "Expenses" {
+                to = category.id
+            } else {
+                from = category.id
+                form.kind = "income"
+            }
+        }
+        if ask["mode"] == "split" {
+            form.mode = "split"
+            form.kind = "expense"
+        }
+        if let id = ask["related"] {
+            guard let entry = related(id) else { return nil }
+            form.related = entry
+        }
+        form.fromRows = [FormRow(choice: from)]
+        form.toRows = [FormRow(choice: to)]
+        return form
+    }
+
+    private func isCategory(_ account: KeptAccount) -> Bool { account.parentId != nil && Ledger.isCategoryRoot(ledger.root(account.id)) }
+
+    private func byName<Item>(_ items: [Item], _ name: (Item) -> String) -> [Item] {
+        items.map { ($0, name($0).lowercased()) }.sorted { inOrder($0.1, $1.1) }.map(\.0)
+    }
+
+    /// What the pickers offer: the accounts by type in the person's order, Opening Balances, the people, the categories.
+    /// What is closed or archived is left out, unless the entry being edited is on it.
+    private func groups(_ used: [Line] = [], keep: Set<String> = []) -> [PickGroup] {
+        let on = Set(used.map(\.accountId))
+        let open = byName(ledger.accounts.values.filter { $0.contactId == nil && ($0.closedOn == nil || on.contains($0.id)) }, \.name)
+        func option(_ account: KeptAccount) -> PickOption {
+            PickOption(id: account.id, label: account.name, balance: amountText(ledger.balance(account.id, today.iso)),
+                       icon: account.type.flatMap { AccountTypes.icons[$0] })
+        }
+        let typed = ledger.typeOrder.map { type in PickGroup(title: AccountTypes.names[type]!, options: open.filter { $0.type == type }.map(option)) }
+        let equity = open.filter { $0.parentId != nil && ledger.root($0.id) == "Equity" && ledger.children[$0.id] == nil }.map(option)
+        let everyone = byName(ledger.contacts.values.filter { $0.archivedAt == nil || keep.contains($0.id) }, \.name)
+            .map { PickOption(id: $0.id, label: $0.name, balance: amountText(people.person($0).net)) }
+        let sorts = FormPages.categoryKinds.map { kind, root in PickGroup(title: root, options: categories(kind, keep: on)) }
+        return (typed + [PickGroup(title: "Equity", options: equity), PickGroup(title: "People", options: everyone)] + sorts).filter { !$0.options.isEmpty }
+    }
+
+    /// The categories of a kind (`expense` or `income`) an entry can go to, A to Z.
+    func categories(_ kind: String, keep: Set<String> = []) -> [PickOption] {
+        let root = kind == "income" ? "Income" : "Expenses"
+        let found = ledger.accounts.values.filter { isCategory($0) && ledger.root($0.id) == root && ($0.closedOn == nil || keep.contains($0.id)) }
+        return byName(found, \.name).map { PickOption(id: $0.id, label: $0.name, balance: nil, icon: $0.icon, tint: $0.tint) }
+    }
+
+    /// The chips under the payee as it is typed: names paid before, most used first, or after an "@" the people.
+    func suggestions(_ payee: String, peopleOnly: Bool) -> PayeeSuggestions {
+        func place(_ name: String, _ wanted: String) -> Int { name.lowercased() == wanted ? 0 : name.lowercased().hasPrefix(wanted) ? 1 : 2 }
+        if payee.hasPrefix("@") {
+            let wanted = payee.dropFirst().trimmingCharacters(in: .whitespaces).lowercased()
+            let found = byName(ledger.contacts.values.filter { $0.archivedAt == nil && (wanted.isEmpty || $0.name.lowercased().contains(wanted)) }, \.name)
+            let first = found.filter { wanted.isEmpty || $0.name.lowercased().hasPrefix(wanted) }
+            let rest = found.filter { one in !first.contains { $0.id == one.id } }
+            return PayeeSuggestions(people: (first + rest).prefix(FormPages.mostPeople).map { PersonRef(id: $0.id, name: $0.name) })
+        }
+        let wanted = payee.trimmingCharacters(in: .whitespaces).lowercased()
+        if peopleOnly || wanted.isEmpty { return PayeeSuggestions() }
+        let names = lists.payees().filter { $0.lowercased().contains(wanted) }
+        return PayeeSuggestions(names: Array((0...2).flatMap { at in names.filter { place($0, wanted) == at } }.prefix(FormPages.mostNames)))
+    }
+
+    /// What a change made on this phone says, for the person to decide on it.
+    func said(_ action: Action) -> Said {
+        func form(_ what: String, _ form: EntryForm) -> Said {
+            Said(what: what, payee: form.payee?.isEmpty == true ? nil : form.payee,
+                 amount: amountText(form.rows.filter { $0.side == "debit" }.map { amountValue($0.amount) }.total()), kind: form.kind, date: form.date)
+        }
+        func parts(_ what: String, _ names: [String?]) -> Said {
+            Said(what: "\(what): " + (names.isEmpty ? "none" : names.map { $0 ?? "?" }.joined(separator: ", ")))
+        }
+        func envelope(_ id: String?) -> String { id.map { ledger.envelopes[$0]?.name ?? "?" } ?? "Unallocated" }
+        switch action {
+        case .record(_, let made): return form("New entry", made)
+        case .change(_, _, let made): return form("Changed", made)
+        case .delete: return Said(what: "Deleted")
+        case .categories(_, _, let split): return parts("Categories", split.map { ledger.accounts[$0.categoryId]?.name })
+        case .envelopes(_, _, let split): return parts("Envelopes", split.map { ledger.envelopes[$0.envelopeId]?.name })
+        case .move(_, let move):
+            return Said(what: "\(envelope(move.fromEnvelopeId)) to \(envelope(move.toEnvelopeId))", amount: move.amount, date: move.date)
+        }
+    }
+}

@@ -10,14 +10,16 @@ private final class ModelRef: @unchecked Sendable {
 final class AppModel: ObservableObject {
     @Published var signedIn: Bool
     let api: Api
-    /// Entries saved offline, waiting to be sent.
+    /// Entries with people saved offline, waiting to be sent.
     let outbox = Outbox()
+    /// What was done to the books on this phone and is not back from the server yet.
+    let changes = Changes()
 
     init() {
         let address = Bundle.main.object(forInfoDictionaryKey: "FinodeAPIURL") as? String ?? "http://localhost:8000"
         let ref = ModelRef()
         outbox.load()
-        api = Api(base: URL(string: address)!, outbox: outbox) { Task { @MainActor in ref.model?.signedIn = false } }
+        api = Api(base: URL(string: address)!, outbox: outbox, changes: changes) { Task { @MainActor in ref.model?.signedIn = false } }
         signedIn = api.hasSession
         ref.model = self
     }
@@ -37,6 +39,7 @@ struct FinodeApp: App {
                 if model.signedIn {
                     SignedIn(api: model.api)
                         .environmentObject(model.outbox)
+                        .environmentObject(model.changes)
                         .overlay { if lock.locked { LockScreen(lock: lock) } }
                 } else {
                     SignInScreen(api: model.api) { model.signedIn = true }
@@ -50,7 +53,9 @@ struct FinodeApp: App {
             .onChange(of: appearance) { _, now in now.apply() }
             .onChange(of: phase) { _, now in
                 switch now {
-                case .background: lock.leaving()
+                case .background:
+                    lock.leaving()
+                    BackgroundSend.leaving(api: model.api)
                 case .active:
                     appearance.apply()
                     lock.returning()
@@ -58,5 +63,6 @@ struct FinodeApp: App {
                 }
             }
         }
+        .backgroundTask(.appRefresh(BackgroundSend.id)) { [api = model.api] in await BackgroundSend.run(api) }
     }
 }

@@ -4,12 +4,12 @@ import Foundation
 // table. Days are "YYYY-MM-DD" and moments UTC to the microsecond, so both sort as text. The feed's columns are read
 // with `Api.decoder`, which turns snake_case into these names.
 
-struct KeptProfile: Decodable {
+struct KeptProfile: Codable, Equatable {
     var currency: String?
     var accountTypeOrder: String?
 }
 
-struct KeptAccount: Decodable {
+struct KeptAccount: Codable, Equatable {
     let id: String
     let name: String
     let details: String?
@@ -26,40 +26,40 @@ struct KeptAccount: Decodable {
     let tint: String?
 }
 
-struct KeptEntry: Decodable {
+struct KeptEntry: Codable, Equatable {
     let id: String
-    let date: String
-    let payee: String?
-    let comment: String?
-    let relatedId: String?
+    var date: String
+    var payee: String?
+    var comment: String?
+    var relatedId: String?
     let createdVia: String?
     let updatedVia: String?
     let source: String?
     let created: String
 }
 
-struct KeptLine: Decodable {
+struct KeptLine: Codable, Equatable {
     let id: String
     let transactionId: String
     let accountId: String
-    let side: String
-    let amount: String
-    let postedOn: String?
+    var side: String
+    var amount: String
+    var postedOn: String?
     let created: String
 }
 
-struct KeptTag: Decodable {
+struct KeptTag: Codable, Equatable {
     let id: String
     let name: String
 }
 
-struct KeptEntryTag: Decodable {
+struct KeptEntryTag: Codable, Equatable {
     let transactionId: String
     let tagId: String
 }
 
 /// An envelope; finode's own carry a `systemKey` (Credit Dues, Unallocated, and Inflow and Outflow, never shown).
-struct KeptEnvelope: Decodable {
+struct KeptEnvelope: Codable, Equatable {
     let id: String
     let name: String
     let systemKey: String?
@@ -67,21 +67,22 @@ struct KeptEnvelope: Decodable {
 }
 
 /// A move in the budget: the one an entry causes (`transactionId`), or one the person made.
-struct KeptMove: Decodable {
+struct KeptMove: Codable, Equatable {
     let id: String
     let transactionId: String?
-    let date: String
+    var date: String
     let note: String?
     let created: String
 }
 
-struct KeptLeg: Decodable {
+struct KeptLeg: Codable, Equatable {
+    let id: String
     let moveId: String
     let envelopeId: String
     let amount: String
 }
 
-struct KeptContact: Decodable {
+struct KeptContact: Codable, Equatable {
     let id: String
     let name: String
     let email: String?
@@ -91,7 +92,7 @@ struct KeptContact: Decodable {
 }
 
 /// What an entry was with a person: a loan, a shared bill, a settlement…
-struct KeptDealing: Decodable {
+struct KeptDealing: Codable, Equatable {
     let id: String
     let contactId: String
     let transactionId: String
@@ -100,7 +101,7 @@ struct KeptDealing: Decodable {
     let created: String
 }
 
-struct KeptObligation: Decodable {
+struct KeptObligation: Codable, Equatable {
     let id: String
     let contactId: String
     let sourceTransactionId: String
@@ -111,20 +112,20 @@ struct KeptObligation: Decodable {
     let created: String
 }
 
-struct KeptSettlement: Decodable {
+struct KeptSettlement: Codable, Equatable {
     let obligationId: String
     let settlementTransactionId: String
     let amount: String
 }
 
 /// A bill shared with people.
-struct KeptSplit: Decodable {
+struct KeptSplit: Codable, Equatable {
     let id: String
     let transactionId: String?
 }
 
 /// What one person, or the owner (`isSelf`), is responsible for in a shared bill.
-struct KeptShare: Decodable {
+struct KeptShare: Codable, Equatable {
     let id: String
     let splitId: String
     let contactId: String?
@@ -167,6 +168,8 @@ struct Line {
     let amount: Decimal
     /// The day the account posts it: a card bills by this, everything else by the entry's own date.
     let posted: String
+    /// That day as it was given, when it is not the entry's own.
+    let postedOn: String?
 }
 
 /// An amount as the server writes it: two decimals, more only when it has them.
@@ -251,7 +254,7 @@ final class Ledger: @unchecked Sendable {
         for row in rows.lines.sorted(by: { inOrder($0.created + $0.id, $1.created + $1.id) }) {
             guard let entry = entriesById[row.transactionId] else { continue }
             let line = Line(accountId: row.accountId, entry: entry, debit: row.side == "debit",
-                            amount: amountValue(row.amount), posted: row.postedOn ?? entry.date)
+                            amount: amountValue(row.amount), posted: row.postedOn ?? entry.date, postedOn: row.postedOn)
             byEntry[entry.id, default: []].append(line)
             byAccount[row.accountId, default: []].append(line)
         }
