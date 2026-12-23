@@ -15,6 +15,7 @@ import { Figure } from "../../components/Figure";
 import { SignedAmount } from "../../components/SignedAmount";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
+import { Row } from "../../components/Row";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { signOf } from "../../lib/money";
@@ -79,6 +80,13 @@ export function AccountsPage() {
               />
             )}
           </section>
+
+          {/* Transactions has no tab: this is the way to it on a phone (2026-12-23, when Home was put off). */}
+          <ul className={`${styles.list} ${styles.all}`} data-list-card="">
+            <li>
+              <Row to="/transactions" bare title="All transactions" />
+            </li>
+          </ul>
 
           {page.pinned.length > 0 && (
             <section className={styles.kind}>

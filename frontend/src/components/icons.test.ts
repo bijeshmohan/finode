@@ -28,8 +28,8 @@ describe("icons.json and category-icons.json", () => {
     }
   });
 
-  it("has the icons the layout and the home screen use, and the app's own icons are there", () => {
-    for (const name of ["home", "budget", "plus", "bell", "gear", "back", "close", "trash", "robot"]) {
+  it("has the icons the layout uses, and the app's own icons are there", () => {
+    for (const name of ["hash", "budget", "plus", "bell", "gear", "back", "close", "trash", "robot"]) {
       expect(icons, name).toHaveProperty(name);
     }
     for (const asset of ["favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"])

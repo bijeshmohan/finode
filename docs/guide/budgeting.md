@@ -47,10 +47,6 @@ You have ₹50,000 in your bank account, and no envelopes filled yet.
 - An **EMI** or a **SIP** is money leaving the budget for a Loan or Reserve account: it comes out of an envelope such as *EMI* or *Investing*. Money coming back from one (a loan paid into your bank, a fund redeemed) lands in Unallocated under an income category such as *Borrowed* or *Redeemed*.
 - Money that moves only between Reserve and Loan accounts (interest added to a loan) is not the budget's business.
 
-## Home and Envelopes
-
-Home shows one number, **Left in envelopes**, with a thin bar: what the envelopes above zero hold together. Short envelopes are not counted in it; they show under **Watch**. Envelopes is for *deciding*, Home is for *glancing*.
-
 ## If numbers disagree
 
 **Envelopes**, a category's page and the overview count an EMI or a SIP the same way: as spending from its envelope. The budget leaves out on purpose what no budget account paid (money moving only between you and a person, say). Spending from before your first fill is shown, but it comes out of no envelope.

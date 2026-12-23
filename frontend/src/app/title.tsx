@@ -1,6 +1,6 @@
 // The browser tab's title, which history and the app switcher show too: the screen's name from its route
 // (`handle: { title }` in router.tsx), or the name a screen gives itself once it has loaded (an account's, a
-// category's, a person's, a budget group's), then "finode". Home is plain "finode".
+// category's, a person's, a budget group's), then "finode".
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { useMatches } from "react-router";
 

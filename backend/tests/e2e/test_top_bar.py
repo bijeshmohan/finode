@@ -1,5 +1,5 @@
 """The top bar's left side is the page's own (option B of https://claude.ai/artifact/3K1JhtWgR85CTmKz8bj2kw, the
-owner's choice, 2026-12-01): a main page's title (Home's greeting), or the back link of a page opened
+owner's choice, 2026-12-01): a main page's title, or the back link of a page opened
 from another. The name finode stays only in the sidebar."""
 
 import re
@@ -25,14 +25,13 @@ BAR_FITS = """() => {
 @pytest.mark.parametrize("width", [360, 390])
 def test_a_main_pages_title_fits_in_the_bar(signed_in_page: Page, api: Api, books, width: int):
     page = signed_in_page
-    api.patch("/profile/", first_name="Bijesh")
     page.set_viewport_size({"width": width, "height": 800})
     bar = page.get_by_role("banner", name="Top bar")
     for path, title in (
-        ("/", re.compile(r"^Good (morning|afternoon|evening), Bijesh$")),
         ("/envelopes", "Envelopes"),
         ("/accounts", "Accounts"),
         ("/categories", "Categories"),
+        ("/tags", "Tags"),
         ("/transactions", "Transactions"),
         ("/settings", "Settings"),
     ):

@@ -43,7 +43,7 @@ def test_erasing_the_books(signed_in_page: Page, api: Api, books):
     page.once("dialog", lambda dialog: dialog.accept())
     field.fill("test@example.com")
     last_button(page, "Erase my books").click()
-    page.wait_for_url(re.compile(r"/$"))
+    page.wait_for_url(re.compile(r"/envelopes$"))
     expect(page.get_by_text("Your books were erased")).to_be_visible()
     assert [a["name"] for a in api.get("/accounts/") if a["parent_id"] and not a["system_key"]] == [], (
         "only the four types are left"
@@ -80,7 +80,7 @@ def test_importing_a_ledger_file(signed_in_page: Page, api: Api, tmp_path: Path)
     expect(page.get_by_text("Ready to import")).to_be_visible()
     expect(page.locator("main")).to_contain_text("2 transactions, 1 Sep 2026 to 3 Sep 2026")
     page.get_by_role("button", name="Import 2 transactions").click()
-    page.wait_for_url(re.compile(r"/$"))
+    page.wait_for_url(re.compile(r"/envelopes$"))
     expect(page.get_by_text("Import complete")).to_be_visible()
     hdfc = next(a for a in api.get("/accounts/") if a["name"] == "HDFC")
     assert hdfc["balance"] == "8749.50"
@@ -114,7 +114,7 @@ def test_a_backup_downloads_and_restores_into_empty_books(
     page.get_by_role("button", name="Preview restore").click()
     expect(page.get_by_text("Ready to restore")).to_be_visible()
     page.get_by_role("button", name="Restore everything").click()
-    page.wait_for_url(re.compile(r"/$"))
+    page.wait_for_url(re.compile(r"/envelopes$"))
     expect(page.get_by_text("Backup restored")).to_be_visible()
     assert any(t["payee"] == "Kept" for t in api.get("/transactions/"))
 

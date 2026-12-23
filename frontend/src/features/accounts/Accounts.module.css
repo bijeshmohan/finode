@@ -85,6 +85,10 @@
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
+/* The way to every transaction, one row of its own under the hero. */
+.all {
+  margin-top: var(--space-4);
+}
 /* A type with no accounts is its heading alone: no empty card, no stray line under it. */
 .list:empty {
   display: none;

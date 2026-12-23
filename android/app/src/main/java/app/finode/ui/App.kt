@@ -2,9 +2,11 @@ package app.finode.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MediumFloatingActionButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
@@ -29,6 +31,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import kotlinx.coroutines.Job
@@ -37,6 +41,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import app.finode.entry.Kind
 import androidx.compose.ui.unit.dp
+import app.finode.R
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.Prefetch
@@ -47,15 +52,26 @@ import app.finode.lock.AppLock
 import app.finode.money.groupingFor
 import kotlinx.coroutines.launch
 
-private enum class Tab(val label: String, val icon: String) {
-    HOME("Home", "home"),
+/** The tabs in the owner's order (2026-12-23); Home is put off for the first release. */
+private enum class Tab(val label: String, val icon: String?) {
     // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the name stays for the "budgets" shortcut.
     BUDGETS("Envelopes", "budget"),
     ACCOUNTS("Accounts", "accounts"),
     CATEGORIES("Categories", "tag"),
+    TAGS("Tags", null),
     ADD("Add", "plus"),
 }
 
+
+/** A tab's icon: finode's own, but Tags takes Material Symbols' own # ("tag"). */
+@Composable
+private fun TabIcon(tab: Tab, tint: Color) {
+    if (tab.icon == null) {
+        Icon(painterResource(R.drawable.ic_tab_tags), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    } else {
+        FinIcon(tab.icon, tint = tint)
+    }
+}
 
 /** Sign-in until there is a session; then the tabs, with the Add button on every screen. */
 @Composable
@@ -124,7 +140,9 @@ private data class Who(val email: String?, val initial: String)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var tab by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
+    // The tab the Add page was opened from: closing or saving comes back to it.
+    var addedFrom by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
     // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
     val pages = stack.split("|").filter { it.isNotEmpty() }
@@ -143,6 +161,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         askingKind = false
         addKind = kind
         stack = ""
+        if (tab != Tab.ADD) addedFrom = tab
         tab = Tab.ADD
     }
     val pageRoute = (page ?: "").substringBefore("/")
@@ -185,14 +204,14 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         when (shortcut) {
             "add" -> startAdd(Kind.EXPENSE) // the long-press shortcut goes straight to Expense, as holding + does
             "budgets" -> { stack = ""; tab = Tab.BUDGETS }
-            "transactions" -> { tab = Tab.HOME; stack = "transactions" }
+            "transactions" -> { tab = Tab.ACCOUNTS; stack = "transactions" }
             else -> return@LaunchedEffect
         }
         Shortcuts.taken()
     }
 
-    BackHandler(enabled = page != null || tab != Tab.HOME) {
-        if (page != null) back() else tab = Tab.HOME
+    BackHandler(enabled = page != null || tab != Tab.BUDGETS) {
+        if (page != null) back() else tab = if (tab == Tab.ADD) addedFrom else Tab.BUDGETS
     }
     val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
     val online = rememberOnline()
@@ -244,7 +263,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                             stack = ""
                             tab = item
                         },
-                        icon = { FinIcon(item.icon, tint = if (on) t.onInk else t.muted) },
+                        icon = { TabIcon(item, if (on) t.onInk else t.muted) },
                         label = { Text(item.label) },
                         colors = ShortNavigationBarItemDefaults.colors().copy(selectedIndicatorColor = t.text),
                     )
@@ -270,7 +289,6 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         when (route) {
             "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
             "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { api.signOut() })
-            "tags" -> TagsScreen(api, books, changes, modifier, open, back, done)
             "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
             "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
             // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
@@ -294,21 +312,15 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
             "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
-                Tab.HOME -> HomeScreen(api, books, changes, modifier, open, avatar) { step ->
-                    when (step) {
-                        "account" -> tab = Tab.ACCOUNTS
-                        "budget" -> tab = Tab.BUDGETS
-                        else -> askingKind = true
-                    }
-                }
                 Tab.BUDGETS -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
                 Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
+                Tab.TAGS -> TagsScreen(api, books, changes, modifier, open, avatar, done)
                 // Keyed by the pick, so a page's remembered state can never carry one kind into another.
                 Tab.ADD -> key(addKind) {
-                    AddScreen(api, books, modifier, onBack = { tab = Tab.HOME }, startKind = addKind) { message ->
+                    AddScreen(api, books, modifier, onBack = { tab = addedFrom }, startKind = addKind) { message ->
                         changes++
-                        tab = Tab.HOME
+                        tab = addedFrom
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         scope.launch { snackbar.showSnackbar(message) }
                     }

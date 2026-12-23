@@ -145,7 +145,7 @@ struct EnvelopesScreen: View {
                         .controlSize(.large)
                         .padding(.top, 6)
                     } else {
-                        Text("No Cash or Credit account yet: envelopes hold the money in them.")
+                        Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.")
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }

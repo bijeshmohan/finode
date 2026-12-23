@@ -2,6 +2,21 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Home (2026-12-23, put off for the first release)
+
+At the owner's request. The app opens on **Envelopes**, and the tabs are Envelopes, Accounts, Categories, Tags. Gone:
+the Home screen on every app (`features/home` on the web, `HomeScreen` and `HomeTiles` on iOS and Android): the
+greeting, Left to spend with the pace chart, Next 7 days, Where it went, the net worth row, Get started and Recent.
+`/` leads to `/envelopes`.
+
+What stays: `GET /api/views/home` and `services/home.py`, whole and tested, because the phones' home screen widgets
+read the month's figure from it and Home needs it to come back. What only Home led to has a new way in: Transactions
+from **All transactions** on Accounts, Coming up from the to-do bell, People from Settings (the phones had it only on
+Home).
+
+**If it comes back:** the screens as they were are in the git history before this change; the design is in the project
+files (`home-screen/`, the blend of directions A and B).
+
 ## Bills a friend paid (2026-12-22)
 
 At the owner's request ("Drop it, only bills I paid"): a shared bill is one you paid, from one or more of your accounts.

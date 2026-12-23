@@ -46,97 +46,11 @@ struct Glance: Decodable {
     let pace: Int?
 }
 
-struct Step: Decodable, Identifiable {
-    let key: String
-    let title: String
-    let done: Bool
-    let hint: String?
-    var id: String { key }
-}
-
+/// The month at a glance, for the widgets: Home itself is put off for the first release (2026-12-23).
 struct HomeView: Decodable {
-    let greeting: String
     let month: String
-    let isCurrent: Bool
     let spent: String
     let glance: Glance
-    let steps: [Step]?
-    let stepsDone: Int
-    let stepsTotal: Int
-    // Home's tiles (2026-12-13: the blend of directions A and B). Optional, so a Home saved for offline use before
-    // them still opens.
-    let daysLeft: Int?
-    let perDay: String?
-    let pace: HomePace?
-    let soon: HomeSoon?
-    let `where`: [HomeShare]?
-    let watch: [HomeWatch]?
-    let insight: HomeInsight?
-    let worth: HomeWorth?
-}
-
-/// The pace chart: what was spent by the end of each day, in thousandths of the chart's height (the server scales them).
-struct HomePace: Decodable {
-    let thisMonth: [Int]
-    let lastMonth: [Int]
-    let budget: Int?
-    let lastMonthName: String
-    let lastByNow: String
-    let versusLast: String
-}
-
-/// A row of Next 7 days: an entry dated ahead or a card's bill.
-struct HomeSoonRow: Decodable, Identifiable {
-    let date: String
-    let title: String
-    let amount: String
-    let kind: String
-    let icon: String
-    let tint: String?
-    let line: [LinePart]
-    let bill: Bool
-    let accountId: String?
-    var id: String { "\(date)-\(title)-\(amount)" }
-}
-
-struct HomeSoon: Decodable {
-    let rows: [HomeSoonRow]
-    let goingOut: String
-    let cashAfter: String
-}
-
-/// A part of Where it went (Other has no id); `part` is its share in thousandths.
-struct HomeShare: Decodable, Identifiable {
-    let envelopeId: String?
-    let name: String
-    /// The colour of its piece of the bar, by its place in it: an envelope has none of its own (2026-12-23).
-    let tint: String?
-    let amount: String
-    let part: Int
-    var id: String { envelopeId ?? name }
-}
-
-/// An envelope worth a look: short (`left` below zero) or nearly out.
-struct HomeWatch: Decodable, Identifiable {
-    let envelopeId: String
-    let name: String
-    let spent: String
-    let of: String
-    let left: String
-    var id: String { envelopeId }
-}
-
-struct HomeInsight: Decodable {
-    let envelopeId: String
-    let name: String
-    let difference: String
-    let less: Bool
-    let lastMonthName: String
-}
-
-struct HomeWorth: Decodable {
-    let total: String
-    let change: String
 }
 
 struct LinePart: Decodable {

@@ -42,7 +42,7 @@ GLYPHS = """() => [...document.querySelectorAll('main [data-icon-glyph]')].map(g
 })"""
 
 
-@pytest.mark.parametrize("path", ["/", "/transactions"])
+@pytest.mark.parametrize("path", ["/transactions"])
 def test_each_day_is_a_card_of_rows_led_by_a_bare_icon(signed_in_page: Page, spent, path: str):
     page = signed_in_page
     page.goto(path)

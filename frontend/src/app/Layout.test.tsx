@@ -9,9 +9,11 @@ describe("the layout", () => {
   it("has a tab bar with the four pages and the plus button", async () => {
     renderApp("/");
     const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
-    for (const name of ["Home", "Envelopes", "Accounts", "Categories"]) {
-      expect(within(tabs).getByRole("link", { name })).toBeInTheDocument();
-    }
+    // The owner's order (2026-12-23); Home is put off for the first release.
+    const names = within(tabs)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(names).toEqual(["Envelopes", "Accounts", "Categories", "Tags"]);
     // The + asks which kind first (2026-12-13), then opens that kind's page.
     await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
     for (const name of ["Income", "Transfer", "Expense"]) {
@@ -22,16 +24,26 @@ describe("the layout", () => {
   it("has a sidebar with every page for wide screens", async () => {
     renderApp("/");
     const side = await screen.findByRole("navigation", { name: "Sidebar" });
-    for (const name of ["Home", "Envelopes", "Accounts", "Categories", "Transactions", "People", "Settings"]) {
-      expect(within(side).getByRole("link", { name })).toBeInTheDocument();
-    }
+    const names = within(side)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(names).toEqual(["Envelopes", "Accounts", "Categories", "Tags", "Transactions", "People", "Settings"]);
+  });
+
+  it("opens on Envelopes", async () => {
+    const { router } = renderApp("/");
+    const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/envelopes");
+    });
+    expect(within(tabs).getByRole("link", { name: "Envelopes" })).toHaveAttribute("aria-current", "page");
   });
 
   it("marks the current page", async () => {
     renderApp("/accounts");
     const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
     expect(within(tabs).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
-    expect(within(tabs).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(within(tabs).getByRole("link", { name: "Envelopes" })).not.toHaveAttribute("aria-current");
   });
 });
 
@@ -64,7 +76,7 @@ describe("the top bar (option B, the owner's choice, 2026-12-01)", () => {
     expect(within(bar).queryByRole("link", { name: "Add account" })).toBeNull();
     expect(within(bar).queryByRole("link", { name: "finode" })).toBeNull();
     const side = screen.getByRole("complementary");
-    expect(within(side).getByRole("link", { name: "finode" })).toHaveAttribute("href", "/");
+    expect(within(side).getByRole("link", { name: "finode" })).toHaveAttribute("href", "/envelopes");
   });
 
   it("holds the back link of a page opened from another, the page keeping its own title", async () => {

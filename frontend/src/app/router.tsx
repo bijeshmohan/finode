@@ -1,9 +1,8 @@
 // Every address the app answers. Inside the layout a session is guaranteed (SessionProvider); sign-in stands outside.
-// A screen's `handle` names the browser tab (backend/finode/title.tsx); Home has none and is plain "finode".
+// A screen's `handle` names the browser tab (backend/finode/title.tsx); "/" has none, it only leads on.
 import { Navigate, Outlet, type RouteObject, useLocation } from "react-router";
 
 import { EntryRoute } from "../features/entry/EntryRoute";
-import { Home } from "../features/home/Home";
 import { NotFound } from "./NotFound";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { AccountForm } from "../features/accounts/AccountForm";
@@ -42,6 +41,13 @@ function MovedTo({ path }: { path: string }) {
   return <Navigate to={path + search} replace />;
 }
 
+/** "/" is where the app opens and where signing in leads: the first page, Envelopes (Home is put off for the first
+ * release, 2026-12-23). What was handed over in the navigation (a toast) goes along. */
+function Start() {
+  const { state } = useLocation() as { state: unknown };
+  return <Navigate to="/envelopes" state={state} replace />;
+}
+
 function SignedIn() {
   return (
     <SessionProvider>
@@ -78,7 +84,7 @@ export const routes: RouteObject[] = [
           {
             element: <Layout />,
             children: [
-              { path: "/", element: <Home /> },
+              { path: "/", element: <Start /> },
               { path: "/transactions", element: <TransactionsPage />, handle: { title: "Transactions" } },
               { path: "/transactions/new", element: <EntryRoute />, handle: { title: "New transaction" } },
               {

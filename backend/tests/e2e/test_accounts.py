@@ -387,7 +387,7 @@ def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_
 
 def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page: Page, api: Api, books):
     """The owner's choice (2026-11-29, option B): the cycle selector sits in the hero card's top row, as the month pill
-    does on Home; the card and the list follow it."""
+    does elsewhere; the card and the list follow it."""
     page = signed_in_page
     today = local_today()
     day = 15 if today.day != 15 else 16  # never today: today's own entry would close with today's statement
@@ -433,7 +433,7 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
 
 
 def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page: Page, api: Api, books):
-    """The owner's choice (2026-11-29, option A): the month pill sits in the hero card's top row, as on Home; the card
+    """The owner's choice (2026-11-29, option A): the month pill sits in the hero card's top row, as on every page; the card
     shows the balance at the month's end with the money in and out, and the list holds only that month."""
     page = signed_in_page
     today = local_today()

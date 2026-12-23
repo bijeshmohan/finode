@@ -130,13 +130,7 @@ describe("the style sheets", () => {
   it("take every progress bar's thickness from one token", () => {
     expect(light.get("bar-h")).toBe("3px");
     const budget = readFileSync("src/features/budget/Budget.module.css", "utf8");
-    const home = readFileSync("src/features/home/Home.module.css", "utf8");
-    for (const [sheet, selector] of [
-      [budget, ".heroBar"],
-      [home, ".split"],
-    ] as const) {
-      expect(rule(sheet, selector), selector).toContain("height: var(--bar-h)");
-    }
+    expect(rule(budget, ".heroBar")).toContain("height: var(--bar-h)");
   });
 
   it("have no share bars and no chart colours", () => {

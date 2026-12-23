@@ -204,7 +204,7 @@ actor Api {
     /// Signing out on purpose: nothing of the person's stays on the phone (saved screens, entries not yet sent).
     func signOut() {
         cache.clear()
-        UserDefaults.standard.removeObject(forKey: SavedGreeting.key)
+        UserDefaults.standard.removeObject(forKey: "homeGreeting") // kept by Home before it was put off (2026-12-23)
         Task { @MainActor in WidgetFeed.clear(); Prefetch.shared.forget() }
         let outbox = outbox
         Task { @MainActor in outbox.clear() }
@@ -222,7 +222,7 @@ actor Api {
         return (session, saved)
     }
     func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
-    func home(month: String? = nil) async throws -> HomeView { try await call(url("/api/views/home", ["month": month])) }
+    func home() async throws -> HomeView { try await call(url("/api/views/home")) }
 
     func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
         try await call(url("/api/views/transactions", [

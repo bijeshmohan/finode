@@ -77,11 +77,11 @@ describe("signing up", () => {
     expect((await screen.findByText("Account created. Please sign in.")).closest('[role="status"]')).not.toBeNull();
   });
 
-  it("signed in goes Home", async () => {
+  it("signed in goes to the first page", async () => {
     renderApp("/sign-up", { ...SIGNED_IN, ...ON, "/api/auth/sign-up": [201, { signed_in: true }] });
     await fill();
     await create();
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Envelopes" })).toBeInTheDocument();
   });
 
   it("a 404 from the server sends you to sign in", async () => {
