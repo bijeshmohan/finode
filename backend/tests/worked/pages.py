@@ -1,0 +1,98 @@
+"""Every page a phone can open on a set of books, as the paths of the API it reads them from today."""
+
+from collections.abc import Iterator
+from typing import Any
+from urllib.parse import urlencode
+
+
+def path(base: str, **asked: Any) -> str:
+    return f"/api/{base}" + (f"?{urlencode(asked)}" if asked else "")
+
+
+def pages(client, today: str) -> Iterator[tuple[str, Any]]:
+    """Each page's path and its answer."""
+
+    def read(base: str, **asked: Any) -> tuple[str, Any]:
+        where = path(base, **asked)
+        response = client.get(where)
+        assert response.status_code == 200, f"{where}: {response.text}"
+        return where, response.json()
+
+    everything = client.get("/api/transactions/").json()
+    months = sorted({t["date"][:7] for t in everything if t["date"] <= today} | {today[:7]})
+    for simple in ("accounts", "envelopes", "to-sort", "to-file", "to-categorise", "coming-up", "todo", "home"):
+        yield read(f"views/{simple}")
+    yield read("views/transaction-filters")
+    yield read("tags/")
+    yield read("transactions/payee-suggestions")
+
+    for month in months:
+        yield from _list(read, month=month)
+        for kind in ("expense", "income", "transfer"):
+            yield read("views/transactions", month=month, kind=kind)
+    accounts = _in_order(client.get("/api/accounts/").json())
+    for a in accounts:
+        yield from _account(read, a["id"], months)
+        if a["type"]:
+            yield read("views/transactions", month=months[-1], account=a["id"])
+    for kind in ("expense", "income"):
+        yield read("views/categories", tab=kind)
+    for c in _in_order(client.get("/api/categories/", params={"include_closed": True}).json()):
+        for month in months[-2:]:
+            yield read(f"views/categories/{c['id']}", month=month)
+        yield read("views/transactions", month=months[-1], category=c["id"])
+    for tag in client.get("/api/tags/").json():
+        yield read("views/transactions", month=months[-1], tag=tag["tag"])
+    for payee in sorted({t["payee"] for t in everything if t["payee"]}):
+        yield read("views/transactions", month=months[-1], merchant=payee)
+        yield read("views/transactions", month=months[-1], q=payee[:3].lower())
+    for e in _in_order(client.get("/api/sync").json()["rows"]["envelopes"]):
+        if e["system_key"] in (None, "credit"):
+            yield read(f"views/envelope/{e['id']}")
+    yield from _people(read)
+    for t in _in_order(everything)[:40]:
+        yield read(f"views/transactions/{t['id']}")
+        yield read(f"transactions/{t['id']}/categories")
+        yield read(f"envelopes/entries/{t['id']}")
+
+
+def _in_order(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda row: row["id"])
+
+
+def _list(read, **asked: Any) -> Iterator[tuple[str, Any]]:
+    """A month's entries, a page after another as the screen asks for them."""
+    offset = 0
+    while True:
+        where, answer = read("views/transactions", **asked, offset=offset, limit=20)
+        yield where, answer
+        offset += len(answer["rows"])
+        if not answer["rows"] or offset >= answer["total"]:
+            return
+
+
+def _account(read, account_id: str, months: list[str]) -> Iterator[tuple[str, Any]]:
+    base = f"views/accounts/{account_id}"
+    where, answer = read(base)
+    yield where, answer
+    if answer["cycle"]:
+        for cycle in answer["cycle"]["cycles"]:
+            yield read(base, cycle=cycle["end"])
+    elif answer["month"]:
+        for month in months:
+            yield read(base, month=month)
+    while answer["has_more"]:
+        where, answer = read(base, offset=answer["next_offset"])
+        yield where, answer
+
+
+def _people(read) -> Iterator[tuple[str, Any]]:
+    for show in ("all", "owed", "owe", "archived"):
+        yield read("views/people", show=show)
+    for person in _in_order(read("contacts/", include_archived=True)[1]):
+        where, answer = read(f"views/people/{person['id']}")
+        yield where, answer
+        for done in answer["activity"]:
+            yield read(f"views/people/{person['id']}/entries/{done['transaction_id']}")
+        for outside in (False, True):
+            yield read(f"views/people/{person['id']}/forgive", outside=str(outside).lower())
