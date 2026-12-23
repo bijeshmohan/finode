@@ -36,10 +36,14 @@ jobs:
         id: sim
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
           phones = [d for runtime, ds in sorted(devices.items()) if "iOS" in runtime for d in ds if "iPhone" in d["name"]]
-          print(phones[-1]["udid"])')
+          # An ordinary iPhone ("iPhone 17"): the last in the list may be one with its toolbar down the side.
+          usual = [d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])]
+          phone = (usual or phones)[-1]
+          print(phone["name"], file=sys.stderr)
+          print(phone["udid"])')
           echo "id=$id" >> "$GITHUB_OUTPUT"
       # FINODE_API_URL: a repository variable pointing at the server; else the simulator's localhost.
       - run: >
