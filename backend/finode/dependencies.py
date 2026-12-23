@@ -17,6 +17,7 @@ from .repositories.api_token import ApiTokenRepository
 from .repositories.oauth_grant import OAuthGrantRepository
 from .repositories.obligation import ObligationRepository
 from .repositories.shared_expense import SharedExpenseRepository
+from .repositories.sync import SyncRepository
 from .services import (
     AccountService,
     BudgetService,
@@ -40,6 +41,7 @@ from .services.income_sharing import IncomeSharingService
 from .services.oauth_grant import OAuthGrantService
 from .services.obligation import ObligationService
 from .services.settlement import SettlementService
+from .services.sync import SyncService
 from .services.todo import TodoService
 from .services.transfer import TransferService
 
@@ -288,6 +290,15 @@ def get_categorise_service(
     return CategoriseService(transactions, categories)
 
 
+def get_sync_service(
+    db: Session = Depends(get_db_session),
+    user: CurrentUser = Depends(require_authenticated_user),
+    accounts: AccountService = Depends(get_account_service),
+    pr: ProfileRepository = Depends(get_profile_repository),
+) -> SyncService:
+    return SyncService(SyncRepository(db, user.id), accounts, pr)
+
+
 Accounts = Annotated[AccountService, Depends(get_account_service)]
 Categories = Annotated[CategoryService, Depends(get_category_service)]
 ContactSummaries = Annotated[ContactSummaryService, Depends(get_contact_summary_service)]
@@ -311,3 +322,4 @@ ApiTokens = Annotated[ApiTokenService, Depends(get_api_token_service)]
 OAuthGrants = Annotated[OAuthGrantService, Depends(get_oauth_grant_service)]
 Entries = Annotated[EntryService, Depends(get_entry_service)]
 Categorise = Annotated[CategoriseService, Depends(get_categorise_service)]
+Sync = Annotated[SyncService, Depends(get_sync_service)]

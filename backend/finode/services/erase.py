@@ -11,8 +11,12 @@ from uuid import UUID
 from sqlalchemy import CursorResult, delete
 from sqlmodel import Session, SQLModel
 
+from ..repositories.sync import SyncRepository
+
 # Kept when only the books are cleared.
 KEPT_WITH_THE_BOOKS = {"profiles", "api_tokens", "oauth_grants"}
+# The record of changes: deleting everything else writes to it, so it goes last (SyncRepository.start_again).
+WRITTEN_BY_TRIGGERS = {"sync_changes", "sync_states"}
 
 
 class EraseService:
@@ -24,12 +28,13 @@ class EraseService:
         removed: dict[str, int] = {}
         try:
             for table in reversed(SQLModel.metadata.sorted_tables):
-                if "user_id" not in table.c or table.name in keep:
+                if "user_id" not in table.c or table.name in keep | WRITTEN_BY_TRIGGERS:
                     continue
                 result = self.db.execute(delete(table).where(table.c.user_id == self.uid))
                 count = cast(CursorResult, result).rowcount  # a DELETE returns a CursorResult
                 if count:
                     removed[table.name] = count
+            SyncRepository(self.db, self.uid).start_again(keep_profile="profiles" in keep)
             self.db.commit()
         except Exception:
             self.db.rollback()

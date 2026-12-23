@@ -101,6 +101,7 @@ LISTS = {
     ("GET", "/api/transactions/payees"),
     ("GET", "/api/tags/"),
     ("GET", "/api/tags/suggestions"),
+    ("GET", "/api/sync"),
 }
 
 # Routes that take A's ids or names inside the request: refused (see `test_b_cannot_use_a_s_things_in_requests`).

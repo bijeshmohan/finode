@@ -14,6 +14,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 | Each screen (Envelopes, Add, Transactions, Accounts, Categories, Settings…) | `docs/developer/reference/ui-pages.md` |
 | Import, export, backup, restore, limits, erase, isolation audit, passwords, Docker | `docs/developer/reference/data-and-ops.md` |
 | MCP server, tokens, OAuth, tools | `docs/developer/reference/assistants.md` |
+| Sync with the phones: the change feed, its triggers, how a phone applies it | `docs/developer/reference/sync.md` |
 | Contacts, shared expenses, settlements | `docs/developer/reference/people.md` |
 | Features removed on purpose | `docs/developer/reference/removed.md` |
 | The agreed next model (account types as parents, Reserve and Loan outside the budget, contacts inside it, net worth, linked contacts) | `docs/developer/budget-boundary.md` |
@@ -50,6 +51,7 @@ Python commands run in `backend/` (`cd backend`), npm commands in `frontend/`; `
 - **Queries per screen**: the database is ~16 ms away, so never one query per account or per row. Use `AccountService._postings_by_account`, `TransactionRepository.postings_for_transactions` / `read_many`, and the per-request read cache (`repositories/cache.py`; copy a shared list before sorting it). `backend/tests/guards/test_query_counts.py` holds each view under a ceiling: lower it when a view gets cheaper, raise it only with a reason.
 - **JSON API parity**: `/api` covers everything the app does. A new feature gets its route, a test in `backend/tests/api/test_api_parity.py`, its isolation classification and a row in `docs/developer/api.md`. Nothing is left out: the app uses only `/api`. A cookie write must come from the request's own address with `X-Finode: 1` (`auth.check_app_request`). What a token alone must never do (tokens, connected apps, consent, Erase, Delete my account) takes `require_cookie_session`.
 - **Backup**: a new model or account/budget flag goes into `services/backup.py` and the round-trip in `backend/tests/data/test_backup.py`, or it silently disappears from backups. Erase walks every table with `user_id` automatically.
+- **Sync**: a new table is either in `SYNCED` (`models/sync_triggers.py`, with a migration that installs its triggers and lists its rows) or left out with a reason in `backend/tests/guards/test_sync_coverage.py`. Nothing but the triggers writes `sync_changes`.
 - **Merging accounts**: a new table or column holding an account id must be handled in `AccountService.merge`.
 - New ways of creating accounts or transactions go through the services (limits via `limits.ensure_room`, an account only as one of the types via `AccountService.create`, references via `create_once`/`create`). Saving an entry from a form (`/api/entries`), a bill or income shared with people included, goes through `EntryService` (`services/entry.py`, `services/entry_share.py`), never a copy of its rules. Any new path that writes transactions keeps a test asserting `trial_balance().balanced`.
 - Secrets: the Supabase service key stays server-side: never render, log or send it to the browser.
