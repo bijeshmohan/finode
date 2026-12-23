@@ -1,5 +1,5 @@
 /* An entry's two parts on its details sheet, the split editor that replaces them while splitting, and the To sort
-   card and list (2026-12-20). */
+   list (2026-12-20). */
 .part {
   margin: var(--space-5) 0 0;
 }
@@ -136,21 +136,6 @@
 .save {
   width: 100%;
   margin-top: var(--space-4);
-}
-.card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  margin: var(--space-4) 0 0;
-  padding: var(--space-3-5) var(--space-4);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
 }
 .cardText {
   display: flex;

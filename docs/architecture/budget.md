@@ -60,7 +60,7 @@ A category is a label on the lines of a transaction (`postings.category_id`), on
 
 ## Where it surfaces
 
-- **Apps:** Envelopes (Unallocated, Fill envelopes, the short ones with Cover) and one envelope's page with its register.
+- **Apps:** Envelopes (what needs you on top: Unallocated with Fill, the short ones with Cover, entries to sort; then every envelope) and one envelope's page with its register.
 - **The phones' widgets:** one number, *Left in envelopes* (the envelopes above zero; short ones show under Watch).
 - **API:** `POST /api/envelopes/moves`, `POST /api/envelopes/fill`, `/api/views/envelopes`, `/api/views/envelope/{category_id}`.
 - **MCP:** `get_envelopes`, `get_envelope`, `fill_envelope`, `move_envelope_money`.

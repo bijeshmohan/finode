@@ -1,5 +1,5 @@
 // To sort (2026-12-20): the entries that still need an envelope (money that left the budget and is in none) or a
-// category (an expense or income on the root). The Envelopes page shows one card while any wait; the list says what each
+// category (an expense or income on the root). The Envelopes page shows a line while any wait; the list says what each
 // entry still needs, and a row opens the entry's details, where both parts are split.
 import { Link } from "react-router";
 
@@ -16,22 +16,6 @@ import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
 import { useToSort } from "./queries";
 import styles from "./Sort.module.css";
-
-export function ToSortCard({ count, total }: { count: number; total: string }) {
-  const cash = useSignedMoney();
-  if (count === 0) return null;
-  return (
-    <Link className={styles.card} to="/envelopes/to-sort">
-      <CategoryIconTile name="circle-dashed" tint="amber" />
-      <span className={styles.cardText}>
-        <b>
-          {count} {count === 1 ? "entry" : "entries"} to sort
-        </b>
-        <span>{positive(total) ? `${cash(total, "")} in no envelope` : "Waiting for a category"}</span>
-      </span>
-    </Link>
-  );
-}
 
 export function ToSortPage() {
   const cash = useSignedMoney();

@@ -909,7 +909,7 @@ struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     var id: String { envelopeId }
 }
 
-/// The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others.
+/// The Envelopes page: Unallocated, the short envelopes (each with Cover), then the others, fullest first.
 struct EnvelopesView: Decodable {
     let unallocated: String
     let cash: String

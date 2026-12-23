@@ -72,7 +72,6 @@ def hero_pages(filled: dict) -> list[str]:
     # On a month's last day Coming up has nothing to show (it looks no further than today), so it has no hero.
     coming_up = ["/budget/coming-up"] if today < month_end(today) else []
     return [
-        "/envelopes",
         *coming_up,
         f"/categories/{filled['food']['id']}",
         "/accounts",
@@ -92,7 +91,7 @@ def test_the_hero_is_the_one_card_on_every_page_that_has_one(signed_in_page: Pag
         assert len(cards) == 1, f"{path}: one card, the hero; found {cards}"
 
 
-@pytest.mark.parametrize("path", ["/transactions", "/categories", "/tags"])
+@pytest.mark.parametrize("path", ["/envelopes", "/transactions", "/categories", "/tags"])
 def test_a_page_with_no_hero_has_no_card(signed_in_page: Page, filled, path: str):
     page = signed_in_page
     page.goto(path)

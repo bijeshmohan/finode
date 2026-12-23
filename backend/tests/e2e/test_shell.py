@@ -76,8 +76,8 @@ SIGN = """(el) => {
 def test_the_rupee_sign_sits_apart_from_the_figure(signed_in_page: Page, books):
     """Smaller (0.62 of the digits), muted and raised in front of the digits."""
     page = signed_in_page
-    page.goto("/envelopes")
-    sign = page.get_by_test_id("unallocated-figure").get_by_text("₹", exact=True).first
+    page.goto(f"/envelopes/{books['groceries_envelope']['id']}")
+    sign = page.get_by_test_id("envelope-figure").get_by_text("₹", exact=True).first
     measured = sign.evaluate(SIGN)
     assert abs(measured["ratio"] - 0.62) < 0.03, measured
     assert measured["color"] == page.evaluate(MUTED), measured

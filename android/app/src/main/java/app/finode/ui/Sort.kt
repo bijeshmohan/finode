@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -53,37 +52,6 @@ private fun plain(value: String, books: Books): String =
     withCurrency(formatMoney(value, books.grouping).replace(MINUS, ""), books.currency)
 
 private fun isZero(value: String): Boolean = signOf(value) == Sign.NONE
-
-/** Envelopes' "N entries to sort" card, under Unallocated: it opens To sort. */
-@Composable
-fun ToSortCard(count: Int, total: String, books: Books, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(t.surface)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        IconTile("circle-dashed", 40.dp, tint = "slate")
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (count == 1) "1 entry to sort" else "$count entries to sort",
-                color = t.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                if (isZero(total)) "Give them categories or envelopes" else "${plain(total, books)} in no envelope yet",
-                color = t.muted,
-                fontSize = 13.sp,
-            )
-        }
-    }
-}
 
 /** To sort: every entry that still needs an envelope or a category, newest first, with what each still needs. A row
  * opens the entry, where its Categories and Envelopes are split. */

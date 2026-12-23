@@ -20,8 +20,29 @@ final class EnvelopesTests: XCTestCase {
         XCTAssertEqual(v.rows.first?.percent, 55)
         XCTAssertEqual(v.rows.first?.id, "b2")
         XCTAssertEqual(v.toSort, 3)
-        let books = Books(today: "2026-12-17", currency: "INR")
-        XCTAssertEqual(lastLine(v.rows[0], books), "Filled ₹5,000 · \(shortDate("2026-12-01", today: "2026-12-17"))")
+        XCTAssertEqual(EnvelopeNeed.all(v), [.unallocated("-120.50"), .short(v.short[0]), .sort(count: 3, total: "700.00")])
+        XCTAssertEqual(v.fullest?.id, "b2")
+    }
+
+    /// No card saying ₹0, and no Credit Dues line while nothing is owed (the owner's choice, 2026-12-23).
+    func testNothingNeedsYouWhenAllIsInEnvelopes() throws {
+        func page(credit: String) throws -> EnvelopesView {
+            let json = #"""
+            {"unallocated": "0.00", "cash": "100.00", "in_envelopes": "100.00", "short_total": "0.00", "show_intro": false,
+             "has_budget_accounts": true, "short": [], "to_sort": 0, "to_file_total": "0.00",
+             "rows": [{"envelope_id": "b2", "name": "Food", "balance": "100.00", "short": false}], "credit": \#(credit)}
+            """#
+            return try Api.decoder.decode(EnvelopesView.self, from: Data(json.utf8))
+        }
+        let calm = try page(credit: #"{"envelope_id": "c1", "name": "Credit Dues", "balance": "0.00", "short": false, "owed": "0.00"}"#)
+        XCTAssertEqual(EnvelopeNeed.all(calm), [])
+        XCTAssertNil(calm.creditLineRow)
+        let owing = try page(credit: #"{"envelope_id": "c1", "name": "Credit Dues", "balance": "40.00", "short": false, "owed": "40.00"}"#)
+        XCTAssertEqual(EnvelopeNeed.all(owing), [])
+        XCTAssertEqual(owing.creditLineRow?.id, "c1")
+        let short = try page(credit: #"{"envelope_id": "c1", "name": "Credit Dues", "balance": "10.00", "short": true, "to_cover": "30.00", "owed": "40.00"}"#)
+        XCTAssertEqual(EnvelopeNeed.all(short).map(\.id), ["short-c1"])
+        XCTAssertNil(short.creditLineRow)
     }
 
     func testAnEnvelopesRegisterSaysWhatEachLineDid() throws {

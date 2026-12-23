@@ -25,11 +25,12 @@ def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
         envelopes=[{"envelope_id": books["rent_envelope"]["id"], "amount": "300"}],
     )
     page.reload()
-    expect(page.get_by_text("Short · ₹300 to cover")).to_be_visible()
+    needs = page.get_by_test_id("needs-you")
+    expect(needs.get_by_role("link", name=re.compile("^Rent"))).to_contain_text("−₹300")
     page.get_by_role("button", name="Cover Rent").click()
     cover = page.get_by_role("dialog", name="Cover Rent")
     cover.get_by_role("button", name="Move money").click()
-    expect(page.get_by_text("Short · ₹300 to cover")).to_have_count(0)
+    expect(page.get_by_role("button", name="Cover Rent")).to_have_count(0)
     expect(page.get_by_test_id("unallocated-figure")).to_have_text("₹3,500")
 
     page.locator("main").get_by_role("link", name=re.compile("^Groceries")).click()
@@ -37,6 +38,26 @@ def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
     expect(page.get_by_test_id("envelope-figure")).to_have_text("₹1,200")
     expect(page.get_by_text("Filled from Unallocated")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
+
+
+def test_the_page_starts_with_the_envelopes_when_nothing_needs_you(signed_in_page: Page, api: Api, books):
+    """No card saying ₹0 (the owner's choice, 2026-12-23); once too much is allocated, Take back gives it back."""
+    page = signed_in_page
+    shop = books["groceries_envelope"]["id"]
+    api.post("/envelopes/fill", fills={shop: "5000"})
+    page.goto("/envelopes")
+    row = page.locator("main").get_by_role("link", name=re.compile("^Groceries"))
+    expect(row).to_contain_text("₹5,000")
+    expect(page.get_by_test_id("needs-you")).to_have_count(0)
+    api.post("/envelopes/moves", to_envelope_id=shop, amount="700")
+    page.set_viewport_size({"width": 320, "height": 700})
+    page.reload()
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("−₹700")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
+    page.get_by_role("button", name="Take back").click()
+    page.get_by_role("dialog", name="Take back").get_by_role("button", name="Move money").click()
+    expect(page.get_by_test_id("needs-you")).to_have_count(0)
+    expect(row).to_contain_text("₹5,000")
 
 
 def test_an_entry_on_an_envelope_page_opens_in_its_sheet(signed_in_page: Page, api: Api, books):
@@ -120,11 +141,12 @@ def test_card_spending_is_kept_in_credit_dues_until_the_bill_is_paid(signed_in_p
     sheet.get_by_role("button", name="Move anyway").click()
     expect(sheet).to_be_hidden()
     page.goto("/envelopes")
-    expect(page.get_by_role("heading", name=re.compile("^Short · ₹100 to cover"))).to_be_visible()
-    expect(row).to_contain_text("Holds ₹150 of ₹250 owed")
+    expect(page.get_by_test_id("needs-you").get_by_role("link", name=re.compile("^Credit Dues"))).to_contain_text(
+        "−₹100"
+    )
     page.get_by_role("button", name="Cover Credit Dues").click()
     cover = page.get_by_role("dialog", name="Cover Credit Dues")
     cover.get_by_role("button", name="Move money").click()
     expect(cover).to_be_hidden()
-    expect(page.get_by_role("heading", name=re.compile("^Short"))).to_have_count(0)
+    expect(page.get_by_role("button", name="Cover Credit Dues")).to_have_count(0)
     expect(row).to_contain_text("₹250")

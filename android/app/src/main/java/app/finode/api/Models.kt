@@ -944,7 +944,7 @@ data class EnvelopeRowRead(
     val percent: Int? = null,
 )
 
-/** The Envelopes page: Unallocated as the hero, the short envelopes (each with Cover), then the others. */
+/** The Envelopes page: Unallocated, the short envelopes (each with Cover), then the others, fullest first. */
 @Serializable
 data class EnvelopesView(
     val unallocated: String,

@@ -2,9 +2,12 @@ package app.finode.api
 
 import app.finode.money.groupingFor
 import app.finode.ui.Books
+import app.finode.ui.EnvelopeNeed
 import app.finode.ui.creditLine
+import app.finode.ui.creditRow
+import app.finode.ui.envelopeNeeds
+import app.finode.ui.fullestEnvelope
 import app.finode.ui.rowFigure
-import app.finode.ui.lastLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -35,8 +38,26 @@ class EnvelopesTest {
         assertEquals(55, v.rows.first().percent)
         assertEquals("b2", v.rows.first().envelopeId)
         assertEquals(2, v.toSort)
-        val books = Books("2026-12-17", "INR", groupingFor("INR"))
-        assertEquals("Filled ₹5,000 · today", lastLine(v.rows.first(), books))
+        assertEquals(
+            listOf(EnvelopeNeed.Unallocated("-120.50"), EnvelopeNeed.Short(v.short.first()), EnvelopeNeed.ToSort(2, "300.00")),
+            envelopeNeeds(v),
+        )
+        assertEquals("b2", fullestEnvelope(v)?.envelopeId)
+    }
+
+    /** No card saying ₹0, and no Credit Dues line while nothing is owed (the owner's choice, 2026-12-23). */
+    @Test
+    fun nothingNeedsYouWhenAllIsInEnvelopes() {
+        val dues = EnvelopeRowRead("c1", "Credit Dues", "0.00", owed = "0.00")
+        val calm = EnvelopesView(unallocated = "0.00", rows = listOf(EnvelopeRowRead("b2", "Food", "100.00")), credit = dues)
+        assertEquals(emptyList<EnvelopeNeed>(), envelopeNeeds(calm))
+        assertEquals(null, creditRow(calm))
+        val owing = calm.copy(credit = dues.copy(balance = "40.00", owed = "40.00"))
+        assertEquals(emptyList<EnvelopeNeed>(), envelopeNeeds(owing))
+        assertEquals("c1", creditRow(owing)?.envelopeId)
+        val short = calm.copy(credit = dues.copy(balance = "10.00", owed = "40.00", short = true, toCover = "30.00"))
+        assertEquals(listOf(EnvelopeNeed.Short(short.credit!!)), envelopeNeeds(short))
+        assertEquals(null, creditRow(short))
     }
 
     @Test
