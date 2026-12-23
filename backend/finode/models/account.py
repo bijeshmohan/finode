@@ -15,6 +15,8 @@ from .utils import TimestampMixin
 # (models/envelope.py). services/account_types.py has the rest about types.
 CREDIT_KEY = "liabilities.cards"
 BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", CREDIT_KEY})
+# The system account under Equity that opening balances and adjustments are posted against.
+OPENING_BALANCES_ACCOUNT_NAME = "Opening Balances"
 
 
 class Account(TimestampMixin, table=True):
