@@ -100,18 +100,16 @@ export function CategoriesPage() {
       <InBar>
         <h1>Categories</h1>
       </InBar>
-      <Chips
-        label="Kind of category"
-        options={KINDS}
-        value={kind}
-        onChange={(next) => {
-          setParams(next === "income" ? {} : { kind: next }, { replace: true });
-        }}
-      />
-      <p className={look.muted}>
-        What money came in as and went out on. Which part of your budget paid is in your{" "}
-        <Link to="/envelopes">envelopes</Link>.
-      </p>
+      <div className={styles.catBar}>
+        <Chips
+          label="Kind of category"
+          options={KINDS}
+          value={kind}
+          onChange={(next) => {
+            setParams(next === "income" ? {} : { kind: next }, { replace: true });
+          }}
+        />
+      </div>
       <KindList key={kind} kind={kind} onOpen={show} />
       {open && (
         <CategorySheet

@@ -231,12 +231,10 @@ struct CategoriesScreen: View {
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 20)
-            .padding(.vertical, 8)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
             Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
                 List {
-                    Text("What money came in as and went out on. Which part of your budget paid is in your envelopes.")
-                        .font(.subheadline).foregroundStyle(Tokens.muted)
-                        .pageBlock()
                     if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
                     ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
                         Button { chosen = c } label: {
