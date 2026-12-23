@@ -137,5 +137,5 @@ async def test_every_read_only_tool_answers_on_a_ledger_that_uses_every_feature(
                 assert answer is not None, name
         envelopes = payload(await c.call_tool("get_envelopes", {}))
         assert envelopes["envelopes"], "the envelopes were filled"
-        together = sum(Decimal(envelopes[k]) for k in ("unallocated", "in_envelopes", "credit_dues"))
+        together = sum(Decimal(envelopes[k]) for k in ("unallocated", "in_envelopes", "credit_owed"))
         assert together == Decimal(envelopes["money_in_cash_accounts"])

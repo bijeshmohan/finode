@@ -49,9 +49,18 @@ final class EnvelopesTests: XCTestCase {
         """#
         let v = try Api.decoder.decode(EnvelopesView.self, from: Data(page.utf8))
         XCTAssertEqual(v.credit?.id, "c1")
-        XCTAssertEqual(creditLine("1200.00"), "Kept for what you owe on credit")
-        XCTAssertEqual(creditLine("0.00"), "Nothing owed on credit")
-        XCTAssertEqual(creditLine("-5.00"), "You have paid more than you owe")
+        let money = { (value: String) in "₹\(value)" }
+        let dues = try XCTUnwrap(v.credit)
+        XCTAssertEqual(creditLine(dues, money: money), "Kept for what you owe on credit")
+        XCTAssertEqual(creditLine(EnvelopeRowRead(envelopeId: "c1", name: "Credit Dues", balance: "0.00", short: false), money: money),
+                       "Nothing owed on credit")
+        XCTAssertEqual(creditLine(EnvelopeRowRead(envelopeId: "c1", name: "Credit Dues", balance: "-5.00", short: false), money: money),
+                       "You have paid more than you owe")
+        let shortRow = #"{"envelope_id": "c1", "name": "Credit Dues", "balance": "200.00", "short": true, "to_cover": "100.00", "owed": "300.00"}"#
+        let short = try Api.decoder.decode(EnvelopeRowRead.self, from: Data(shortRow.utf8))
+        XCTAssertEqual(creditLine(short, money: money), "Holds ₹200.00 of ₹300.00 owed")
+        XCTAssertEqual(rowFigure(short), "-100.00")
+        XCTAssertEqual(rowFigure(dues), "1200.00")
         let one = #"""
         {"envelope": \#(row), "filled_this_month": "2000.00", "spent_this_month": "800.00",
          "moved_out_this_month": "0.00", "closed": false, "system": true, "others": [],

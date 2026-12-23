@@ -780,6 +780,10 @@ class EnvelopeRowRead(BaseModel):
     name: str
     balance: Decimal
     short: bool
+    # What moving in would make it not short (0 when it is not short).
+    to_cover: Decimal = Decimal("0.00")
+    # Credit Dues only: what is owed on Credit accounts, which it should hold.
+    owed: Decimal | None = None
     # "fill" or "spend", its amount and day; none when nothing happened in it yet.
     last_kind: str | None = None
     last_amount: Decimal | None = None
@@ -800,7 +804,9 @@ class EnvelopesView(BaseModel):
     has_budget_accounts: bool
     short: list[EnvelopeRowRead]
     rows: list[EnvelopeRowRead]
-    # finode's own Credit Dues: what is owed on Credit accounts. None without a Credit account.
+    # finode's own Credit Dues: money kept for what is owed on Credit accounts (`owed`). Short, with `to_cover`, when
+    # money was moved out of it; never in `short` or `rows` (those are offered in an entry's split). None without a
+    # Credit account.
     credit: EnvelopeRowRead | None = None
     to_categorise: WaitingSummaryRead
     # Entries whose money left the budget and is not all in envelopes yet, and how much waits (services/envelope.py).
@@ -848,15 +854,17 @@ class ToFileView(BaseModel):
 
 class EnvelopeView(BaseModel):
     """One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For
-    Credit Dues (`system`), filled is what was kept for new debts and spent what was repaid."""
+    Credit Dues (`system`), filled is what was kept for new debts and moved in, spent what was repaid."""
 
     envelope: EnvelopeRowRead
     filled_this_month: Decimal
     spent_this_month: Decimal
     moved_out_this_month: Decimal
     closed: bool
-    # finode's own: only looked at, never filled, moved from, renamed, merged or deleted.
+    # finode's own (Credit Dues): money moves in and out of it, but it is never renamed, closed, merged or deleted.
     system: bool = False
     lines: list[EnvelopeLine]
     # Every other open envelope, for the Move sheet (with what is in each).
     others: list[EnvelopeRowRead]
+    # Credit Dues, for the Move sheet of the person's envelopes (none on its own page, or without it).
+    credit: EnvelopeRowRead | None = None

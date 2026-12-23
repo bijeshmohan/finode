@@ -1,6 +1,7 @@
 // The Envelopes page (classic envelopes, docs/developer/envelopes.md): Unallocated as the hero with Fill envelopes,
-// then Credit Dues (finode's own, only looked at), the short envelopes (below zero until covered, each with Cover), then every other envelope with what is in it,
-// its last fill or spend, and a bar of what is left of the last fill. A row opens the envelope's own page.
+// then Credit Dues (finode's own), the short envelopes (below zero until covered, each with Cover; Credit Dues among
+// them while it holds less than is owed), then every other envelope with what is in it, its last fill or spend, and a
+// bar of what is left of the last fill. A row opens the envelope's own page.
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
@@ -19,7 +20,7 @@ import { ToSortCard } from "../sort/ToSort";
 import styles from "./Envelopes.module.css";
 import { FillSheet } from "./FillSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
-import { creditLine } from "./credit";
+import { creditLine, rowFigure } from "./credit";
 import { type EnvelopeRow, type EnvelopesView, useEnvelopes } from "./queries";
 
 /** "Filled ₹5,000 · 1 Dec" / "Spent ₹412 · today": an envelope's last fill or spend. */
@@ -51,6 +52,9 @@ export function Money({ value, plain = false }: { value: string; plain?: boolean
 
 function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row: EnvelopeRow) => ReactNode }) {
   const lastLine = useLastLine();
+  const grouping = useGrouping();
+  const code = useCurrency();
+  const money = (value: string) => withCurrency(formatMoney(value, grouping), code);
   return (
     <div className={styles.list} data-list-card="">
       {rows.map((row) => (
@@ -62,14 +66,16 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
           >
             <span className={styles.main}>
               <span className={styles.name}>{row.name}</span>
-              <span className={styles.sub}>{row.short ? "Overspent" : lastLine(row)}</span>
+              <span className={styles.sub}>
+                {row.owed != null ? creditLine(row, money) : row.short ? "Overspent" : lastLine(row)}
+              </span>
               {!row.short && row.percent !== null && row.percent !== undefined && (
                 <span className={styles.bar} aria-hidden="true">
                   <i style={{ width: `${String(Math.max(row.percent, 2))}%` }} />
                 </span>
               )}
             </span>
-            <Money value={row.balance} />
+            <Money value={rowFigure(row)} />
           </Link>
           {children?.(row)}
         </div>
@@ -78,15 +84,18 @@ function EnvelopeRows({ rows, children }: { rows: EnvelopeRow[]; children?: (row
   );
 }
 
-/** finode's own Credit Dues: what is owed on Credit accounts, kept out of the money in the bank. It follows them
- * by itself, so it is only looked at: a row that opens its page, with nothing to fill or move. */
+/** finode's own Credit Dues while it is not short: money kept for what is owed on Credit accounts. Entries fill and
+ * empty it by themselves; its page moves money in and out. */
 function CreditRow({ row }: { row: EnvelopeRow }) {
+  const grouping = useGrouping();
+  const code = useCurrency();
+  const money = (value: string) => withCurrency(formatMoney(value, grouping), code);
   return (
     <div className={`${styles.list} ${styles.own}`} data-list-card="">
       <Link className={styles.row} to={`/envelopes/${row.envelope_id}`}>
         <span className={styles.main}>
           <span className={styles.name}>{row.name}</span>
-          <span className={styles.sub}>{creditLine(row.balance)}</span>
+          <span className={styles.sub}>{creditLine(row, money)}</span>
         </span>
         <Money value={row.balance} plain />
       </Link>
@@ -94,10 +103,14 @@ function CreditRow({ row }: { row: EnvelopeRow }) {
   );
 }
 
-function potsOf(view: Pick<EnvelopesView, "unallocated" | "short" | "rows">): Pot[] {
+function potsOf(view: Pick<EnvelopesView, "unallocated" | "short" | "rows" | "credit">): Pot[] {
   return [
     { id: null, name: "Unallocated", balance: view.unallocated },
-    ...[...view.short, ...view.rows].map((r) => ({ id: r.envelope_id, name: r.name, balance: r.balance })),
+    ...[...view.short, ...view.rows, ...(view.credit ? [view.credit] : [])].map((r) => ({
+      id: r.envelope_id,
+      name: r.name,
+      balance: r.balance,
+    })),
   ];
 }
 
@@ -107,6 +120,9 @@ function Page({ view }: { view: EnvelopesView }) {
   const [filling, setFilling] = useState(false);
   const [covering, setCovering] = useState<EnvelopeRow | null>(null);
   const over = view.unallocated.startsWith("-");
+  // Credit Dues goes short when money was moved out of it: it is listed, and covered, with the other short ones.
+  const creditShort = view.credit?.short ? view.credit : null;
+  const short = creditShort ? [creditShort, ...view.short] : view.short;
   const money = (value: string) => withCurrency(formatMoney(value, grouping), code);
   return (
     <>
@@ -134,7 +150,7 @@ function Page({ view }: { view: EnvelopesView }) {
           </button>
         )}
       </div>
-      {view.credit && <CreditRow row={view.credit} />}
+      {view.credit && !creditShort && <CreditRow row={view.credit} />}
       <ToSortCard count={view.to_sort} total={view.to_file_total} />
       {!view.has_budget_accounts && (
         <div className={look.empty}>
@@ -147,10 +163,10 @@ function Page({ view }: { view: EnvelopesView }) {
       {view.show_intro && view.has_budget_accounts && (
         <p className={look.muted}>Put money in an envelope for each thing you spend on. Spending comes out of it.</p>
       )}
-      {view.short.length > 0 && (
+      {short.length > 0 && (
         <>
           <h2 className={styles.section}>Short · {money(view.short_total)} to cover</h2>
-          <EnvelopeRows rows={view.short}>
+          <EnvelopeRows rows={short}>
             {(row) => (
               <button
                 type="button"
@@ -177,7 +193,7 @@ function Page({ view }: { view: EnvelopesView }) {
           </Link>
         </>
       ) : (
-        view.short.length === 0 &&
+        short.length === 0 &&
         view.has_budget_accounts && (
           <div className={look.empty}>
             <p>There are no envelopes yet.</p>
@@ -205,7 +221,7 @@ function Page({ view }: { view: EnvelopesView }) {
         pots={potsOf(view)}
         from={null}
         to={covering?.envelope_id ?? null}
-        amount={covering ? formatMoney(covering.balance.replace(/^-/, ""), grouping) : ""}
+        amount={covering ? formatMoney(covering.to_cover, grouping) : ""}
       />
     </>
   );

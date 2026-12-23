@@ -13,6 +13,7 @@ const row = (over: Record<string, unknown>) => ({
   name: "Food",
   balance: "2758.40",
   short: false,
+  to_cover: "0.00",
   last_kind: "spend",
   last_amount: "412.00",
   last_date: "2026-11-02",
@@ -27,7 +28,9 @@ const VIEW = {
   short_total: "2403.00",
   show_intro: false,
   has_budget_accounts: true,
-  short: [row({ envelope_id: TOYS, name: "Toys", balance: "-2403.00", short: true, percent: null })],
+  short: [
+    row({ envelope_id: TOYS, name: "Toys", balance: "-2403.00", short: true, to_cover: "2403.00", percent: null }),
+  ],
   rows: [row({})],
   to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
   to_file: 0,
@@ -82,6 +85,7 @@ describe("Credit Dues", () => {
     envelope_id: CREDIT,
     name: "Credit Dues",
     balance: "1200.00",
+    owed: "1200.00",
     last_kind: null,
     last_amount: null,
     last_date: null,
@@ -100,7 +104,34 @@ describe("Credit Dues", () => {
     expect(within(sheet).queryByLabelText("Fill Credit Dues")).not.toBeInTheDocument();
   });
 
-  it("opens to its register, with nothing to fill, move or change", async () => {
+  it("is short and covered like any envelope once money was moved out of it", async () => {
+    const short = { ...credit, balance: "200.00", owed: "300.00", short: true, to_cover: "100.00" };
+    const { fetch } = renderApp("/envelopes", {
+      ...SIGNED_IN,
+      ...INR,
+      "/api/views/envelopes": [200, { ...VIEW, short_total: "2503.00", credit: short }],
+      "/api/envelopes/moves": [
+        201,
+        { id: "m", date: "2026-11-02", from_envelope_id: null, to_envelope_id: CREDIT, amount: "100.00" },
+      ],
+    });
+    expect(await screen.findByText("Short · ₹2,503 to cover")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Credit Dues/ });
+    expect(within(link).getByText("Holds ₹200 of ₹300 owed")).toBeInTheDocument();
+    expect(within(link).getByText("−₹100")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Credit Dues/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Cover Credit Dues" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Move money" }));
+    expect(await sent(fetch, "/api/envelopes/moves")).toEqual({
+      from_envelope_id: null,
+      to_envelope_id: CREDIT,
+      amount: "100.00",
+      allow_short: false,
+    });
+  });
+
+  it("opens to its register, with Fill and Move but nothing to change", async () => {
     renderApp(`/envelopes/${CREDIT}`, {
       ...SIGNED_IN,
       ...INR,
@@ -131,8 +162,8 @@ describe("Credit Dues", () => {
     expect(await screen.findByText("Kept ₹2,000 this month · repaid ₹800")).toBeInTheDocument();
     expect(screen.getByText("Repaid")).toBeInTheDocument();
     expect(screen.getByText("Swiggy")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Fill" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fill" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move" })).toBeInTheDocument();
     expect(screen.queryByLabelText("More actions")).not.toBeInTheDocument();
   });
 });

@@ -4,7 +4,9 @@ rule, 2026-12-19). An envelope's balance is the sum of its legs and carries forw
 person's dated fills and moves and leaves when an entry that takes money out of the budget is split across envelopes
 (services/envelope_split.py). Unallocated is finode's own envelope: what came in and is in no other yet. So is Credit
 Dues (the owner's rule, 2026-12-23): what is spent on a Credit account goes from its envelope (or Unallocated)
-into it, and paying the bill takes it out, so it always holds what is owed. Nothing here posts to the books.
+into it, and paying the bill takes it out, so it holds what is owed. The person may move money out of it (living on
+credit for a while): it is then short by what it holds less than is owed, like any other envelope, until covered.
+Nothing here posts to the books.
 
 Spending that is not (all) split across envelopes yet came out of Unallocated, and waits to be filed.
 """
@@ -122,6 +124,7 @@ class EnvelopeService:
             name=envelope.name,
             balance=balance,
             short=balance < 0,
+            to_cover=max(-balance, ZERO),
             last_fill=last_fill.amount if last_fill else None,
             last=last,
             closed=envelope.closed_on is not None,
@@ -136,7 +139,10 @@ class EnvelopeService:
             self._read(e, b, balances[e.id]) for e in b.envelopes.values() if e.closed_on is None or balances[e.id] != 0
         ]
         rows.sort(key=lambda r: (not r.short, -r.balance if not r.short else r.balance, r.name.casefold()))
-        in_envelopes = sum(balances.values(), ZERO)
+        credit = self._credit(b)
+        # Credit Dues counts for what it holds above what is owed (below zero: short), as a short envelope does.
+        spare = credit.balance - (credit.owed or ZERO) if credit else ZERO
+        in_envelopes = sum(balances.values(), ZERO) + spare
         unallocated = b.in_system(UNALLOCATED)
         return EnvelopesRead(
             as_of=b.as_of,
@@ -144,8 +150,8 @@ class EnvelopeService:
             cash=unallocated + in_envelopes,
             in_envelopes=in_envelopes,
             unallocated=unallocated,
-            short_total=-sum((v for v in balances.values() if v < 0), ZERO),
-            credit=self._credit(b),
+            short_total=-sum((v for v in balances.values() if v < 0), ZERO) + (credit.to_cover if credit else ZERO),
+            credit=credit,
             started=b.started,
             envelopes=rows,
             to_file=len(b.waiting),
@@ -154,26 +160,66 @@ class EnvelopeService:
         )
 
     def _credit(self, b: _Budget) -> EnvelopeRead | None:
-        """Credit Dues, for someone who has a Credit account of their own or owes something."""
-        balance = b.in_system(CREDIT)
-        if balance == 0 and not any(a.type == CREDIT_KEY and a.contact_id is None for a in self.accounts.ar.list()):
+        """Credit Dues, for someone who has a Credit account of their own, owes something or has money in it."""
+        balance, owed = b.in_system(CREDIT), self.er.credit_owed(b.as_of)
+        if (
+            balance == 0
+            and owed == 0
+            and not any(a.type == CREDIT_KEY and a.contact_id is None for a in self.accounts.ar.list())
+        ):
             return None
-        return self._credit_read(b.system[CREDIT], balance)
+        return self._credit_read(b.system[CREDIT], balance, owed)
 
     @staticmethod
-    def _credit_read(envelope_id: UUID, balance: Decimal) -> EnvelopeRead:
-        # Never short: below zero, more was paid than is owed.
-        return EnvelopeRead(envelope_id=envelope_id, name=OWN_NAMES[CREDIT], balance=balance, short=False)
+    def _credit_read(envelope_id: UUID, balance: Decimal, owed: Decimal) -> EnvelopeRead:
+        # Short when it holds less than is owed (money was moved out); holding more, or a card paid beyond what was owed
+        # (both below zero), is not.
+        gap = max(owed - balance, ZERO)
+        return EnvelopeRead(
+            envelope_id=envelope_id, name=OWN_NAMES[CREDIT], balance=balance, short=gap > 0, to_cover=gap, owed=owed
+        )
+
+    def _move_line(self, f: Fill, envelope_id: UUID, names: dict[UUID, str]) -> EnvelopeLine:
+        """A move of the person's as a line of one of its envelopes' registers (balance filled in later)."""
+        incoming = f.to_id == envelope_id
+        other = f.from_id if incoming else f.to_id
+        kind = ("fill" if incoming else "take_back") if other is None else ("move_in" if incoming else "move_out")
+        return EnvelopeLine(
+            date=f.date,
+            kind=kind,
+            amount=f.amount if incoming else -f.amount,
+            balance=ZERO,
+            move_id=f.id,
+            other_envelope_id=other,
+            other_name=names.get(other) if other else None,
+            note=f.note,
+        )
+
+    def _names(self, b: _Budget) -> dict[UUID, str]:
+        """Every envelope's name a register may show: the person's and Credit Dues."""
+        names = {e.id: e.name for e in b.envelopes.values()}
+        if CREDIT in b.system:
+            names[b.system[CREDIT]] = OWN_NAMES[CREDIT]
+        return names
 
     def _credit_detail(self, envelope_id: UUID, as_of: date | None) -> EnvelopeDetailRead:
-        """Credit Dues and its register: what each entry added to what is owed, and each repayment."""
-        rows = self.er.credit_rows(as_of or local_today())
+        """Credit Dues and its register: what each entry added to what is owed, each repayment, and the person's moves
+        in and out."""
+        b = self._budget(as_of)
+        rows = self.er.credit_rows(b.as_of)
         entries = self.tr.read_many([row.transaction_id for row in rows if row.transaction_id is not None])
+        moves = {f.id: f for f in b.fills}
+        names = self._names(b)
         lines: list[EnvelopeLine] = []
         running = ZERO
         for row in rows:
             running += row.amount
-            entry = entries.get(row.transaction_id) if row.transaction_id else None
+            if row.transaction_id is None:
+                line = self._move_line(moves[row.move_id], envelope_id, names)
+                line.balance = running
+                lines.append(line)
+                continue
+            entry = entries.get(row.transaction_id)
             lines.append(
                 EnvelopeLine(
                     date=row.date,
@@ -186,11 +232,17 @@ class EnvelopeService:
                 )
             )
         return EnvelopeDetailRead(
-            envelope=self._credit_read(envelope_id, running),
+            envelope=self._credit_read(envelope_id, running, self.er.credit_owed(b.as_of)),
             currency=self.accounts.currency().code,
             system=True,
             lines=lines[::-1],
         )
+
+    def credit(self, as_of: date | None = None) -> EnvelopeRead:
+        """Credit Dues as it is on a day, shown or not."""
+        day = as_of or local_today()
+        credit_id = self.er.system()[CREDIT]
+        return self._credit_read(credit_id, self.er.balances(day)[credit_id], self.er.credit_owed(day))
 
     def credit_id(self) -> UUID | None:
         return self.er.system().get(CREDIT)
@@ -201,13 +253,21 @@ class EnvelopeService:
             raise EnvelopeError("envelope not found!")
         return found
 
+    def _movable(self, envelope_id: UUID) -> tuple[str, bool]:
+        """An envelope money may be moved into or out of, as (its name, whether it is closed): the person's, or Credit
+        Dues (2026-12-23)."""
+        if envelope_id == self.credit_id():
+            return OWN_NAMES[CREDIT], False
+        envelope = self._envelope(envelope_id)
+        return envelope.name, envelope.closed_on is not None
+
     def detail(self, envelope_id: UUID, as_of: date | None = None) -> EnvelopeDetailRead:
         """One envelope (Credit Dues too) and its register, newest first, with what was in it after each line."""
         if envelope_id == self.credit_id():
             return self._credit_detail(envelope_id, as_of)
         envelope = self._envelope(envelope_id)
         b = self._budget(as_of)
-        names = {e.id: e.name for e in b.envelopes.values()}
+        names = self._names(b)
         mine = [s for s in b.spends if s.envelope_id == envelope.id]
         entries = self.tr.read_many(list({s.transaction_id for s in mine}))
         # One line per entry: an entry with several lines in this envelope shows their total.
@@ -222,20 +282,7 @@ class EnvelopeService:
         for n, f in enumerate(b.fills):
             if envelope.id not in (f.from_id, f.to_id):
                 continue
-            incoming = f.to_id == envelope.id
-            other = f.from_id if incoming else f.to_id
-            kind = ("fill" if incoming else "take_back") if other is None else ("move_in" if incoming else "move_out")
-            line = EnvelopeLine(
-                date=f.date,
-                kind=kind,
-                amount=f.amount if incoming else -f.amount,
-                balance=ZERO,
-                move_id=f.id,
-                other_envelope_id=other,
-                other_name=names.get(other) if other else None,
-                note=f.note,
-            )
-            events.append((f.date, n, line))
+            events.append((f.date, n, self._move_line(f, envelope.id, names)))
         for n, s in enumerate(per_entry.values()):
             entry = entries.get(s.transaction_id)
             line = EnvelopeLine(
@@ -279,9 +326,12 @@ class EnvelopeService:
         """Taking more out of an envelope than it holds on the day makes it short: only when asked to."""
         if envelope_id is None or allow_short:
             return
-        held = self._held(envelope_id, max(when, local_today()))
+        day = max(when, local_today())
+        held = self._held(envelope_id, day)
+        if envelope_id == self.credit_id():
+            held -= self.er.credit_owed(day)  # only what it holds above what is owed is spare
         if amount > held:
-            name = self._envelope(envelope_id).name
+            name, _ = self._movable(envelope_id)
             raise EnvelopeError(
                 f"'{name}' holds only {max(held, ZERO):f}: taking {amount:f} would leave it short "
                 "(say so to do it anyway)!"
@@ -306,9 +356,9 @@ class EnvelopeService:
             raise EnvelopeError("choose two different envelopes!")
         for envelope_id in (data.from_envelope_id, data.to_envelope_id):
             if envelope_id is not None:
-                envelope = self._envelope(envelope_id)
-                if envelope.closed_on is not None and envelope_id == data.to_envelope_id:
-                    raise EnvelopeError(f"'{envelope.name}' is closed: reopen it to put money in!")
+                name, closed = self._movable(envelope_id)
+                if closed and envelope_id == data.to_envelope_id:
+                    raise EnvelopeError(f"'{name}' is closed: reopen it to put money in!")
         self._check_amount(data.amount)
         when = data.date or local_today()
         self._check_room(data.from_envelope_id, data.amount, when, data.allow_short)
@@ -323,9 +373,9 @@ class EnvelopeService:
         if not wanted:
             raise EnvelopeError("type an amount for at least one envelope!")
         for envelope_id, amount in wanted.items():
-            envelope = self._envelope(envelope_id)
-            if envelope.closed_on is not None:
-                raise EnvelopeError(f"'{envelope.name}' is closed: reopen it to put money in!")
+            name, closed = self._movable(envelope_id)
+            if closed:
+                raise EnvelopeError(f"'{name}' is closed: reopen it to put money in!")
             self._check_amount(amount)
         made = self.er.add_fills(NewFill(when, None, envelope_id, amount) for envelope_id, amount in wanted.items())
         self.er.db.commit()

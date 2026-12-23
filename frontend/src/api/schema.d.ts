@@ -3768,10 +3768,17 @@ export interface components {
             last_kind?: string | null;
             /** Name */
             name: string;
+            /** Owed */
+            owed?: string | null;
             /** Percent */
             percent?: number | null;
             /** Short */
             short: boolean;
+            /**
+             * To Cover
+             * @default 0.00
+             */
+            to_cover: string;
         };
         /**
          * EnvelopeSplitRead
@@ -3815,11 +3822,12 @@ export interface components {
         /**
          * EnvelopeView
          * @description One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For
-         *     Credit Dues (`system`), filled is what was kept for new debts and spent what was repaid.
+         *     Credit Dues (`system`), filled is what was kept for new debts and moved in, spent what was repaid.
          */
         EnvelopeView: {
             /** Closed */
             closed: boolean;
+            credit?: components["schemas"]["EnvelopeRowRead"] | null;
             envelope: components["schemas"]["EnvelopeRowRead"];
             /** Filled This Month */
             filled_this_month: string;

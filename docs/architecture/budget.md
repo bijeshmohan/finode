@@ -21,9 +21,9 @@ Balances are **derived on demand** from the legs, never stored. An entry's move 
 
 - **Cash**: money in the budget's accounts (Cash less what is owed on Credit, people's accounts under them included).
 - **An envelope's balance**: every fill and move into it, less moves out and take-backs, less what was spent from it, since budgeting started. Below zero it is **short**, and it stays short until money is moved in: there is no monthly reset.
-- **In envelopes**: all the balances together, short ones counting below zero.
+- **In envelopes**: all the balances together, short ones counting below zero, with what Credit Dues holds above what is owed (below zero when money was moved out of it).
 - **Unallocated**: its own envelope's balance, always equal to cash − in envelopes, cash being Cash accounts less what is owed on Credit.
-- **Credit Dues**: what is owed on Credit accounts. Unallocated + in envelopes + Credit Dues = the Cash accounts.
+- **Credit Dues**: money kept for what is owed on Credit accounts; short, like any envelope, once money is moved out of it. Unallocated + in envelopes + what is owed = the Cash accounts.
 
 ```mermaid
 flowchart LR

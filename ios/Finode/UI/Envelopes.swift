@@ -16,13 +16,23 @@ func lastLine(_ row: EnvelopeRowRead, _ books: Books) -> String {
     return "\(what) \(withCurrency(formatMoney(amount, books.grouping), books.currency)) · \(when)"
 }
 
-/// What Credit Dues (finode's own envelope) says under its name: the money in it is what is owed on credit.
-func creditLine(_ balance: String) -> String {
-    switch sign(of: balance) {
+/// What Credit Dues (finode's own envelope) says under its name. It keeps money for what is owed on credit; money
+/// moved out of it (living on credit for a while) leaves it short, like any envelope, until covered.
+func creditLine(_ row: EnvelopeRowRead, money: (String) -> String) -> String {
+    if row.short {
+        let held = sign(of: row.balance) == .outgoing ? "0" : row.balance
+        return "Holds \(money(held)) of \(money(row.owed ?? "0")) owed"
+    }
+    switch sign(of: row.balance) {
     case .outgoing: return "You have paid more than you owe"
     case .none: return "Nothing owed on credit"
     default: return "Kept for what you owe on credit"
     }
+}
+
+/// The figure an envelope's row shows: what is in it, or for a short Credit Dues what it is short by (below zero).
+func rowFigure(_ row: EnvelopeRowRead) -> String {
+    row.owed != nil && row.short ? "-\(row.toCover ?? "0")" : row.balance
 }
 
 /// A balance with its sign before the currency; no + for money in an envelope (as on the web).
@@ -65,7 +75,7 @@ struct EnvelopeRowView: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(balanceText(row.balance, books))
+            Text(balanceText(rowFigure(row), books))
                 .font(.figure(15, weight: .semibold))
                 .foregroundStyle(row.short ? Tokens.negative : Tokens.text)
                 .lineLimit(1)
@@ -144,10 +154,13 @@ struct EnvelopesScreen: View {
                     FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                        done: { reread += 1; changed() })
                 }
-                // finode's own: it follows the Credit accounts by itself, so it only opens its page.
-                if let credit = v.credit {
+                // finode's own: entries fill and empty it; its page moves money in and out. Short once money was
+                // moved out of it: then it is listed, and covered, with the other short envelopes.
+                let creditShort: EnvelopeRowRead? = v.credit?.short == true ? v.credit : nil
+                let short = (creditShort.map { [$0] } ?? []) + v.short
+                if let credit = v.credit, !credit.short {
                     NavigationLink(value: Page.envelope(credit.envelopeId)) {
-                        EnvelopeRowView(row: credit, books: books, says: creditLine(credit.balance))
+                        EnvelopeRowView(row: credit, books: books, says: creditLine(credit, money: { plainMoney($0, books) }))
                     }
                     .listCardRow(0, of: 1, tiled: false)
                 }
@@ -162,19 +175,22 @@ struct EnvelopesScreen: View {
                     Text("Put money in an envelope for each thing you spend on. Spending comes out of it.")
                         .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
                 }
-                if !v.short.isEmpty {
+                if !short.isEmpty {
                     EnvelopeHeading(text: "Short · \(plainMoney(v.shortTotal, books)) to cover").pageBlock()
-                    ForEach(Array(v.short.enumerated()), id: \.element.id) { index, row in
+                    ForEach(Array(short.enumerated()), id: \.element.id) { index, row in
                         HStack(spacing: 10) {
-                            NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
+                            NavigationLink(value: Page.envelope(row.envelopeId)) {
+                                EnvelopeRowView(row: row, books: books,
+                                                says: row.owed != nil ? creditLine(row, money: { plainMoney($0, books) }) : nil)
+                            }
                             Button("Cover") {
                                 moving = Moving(title: "Cover \(row.name)", from: unallocated, to: row.envelopeId,
-                                                amount: startAmount(row.balance))
+                                                amount: startAmount(row.toCover ?? row.balance))
                             }
                             .buttonStyle(.inkProminent)
                             .accessibilityLabel("Cover \(row.name)")
                         }
-                        .listCardRow(index, of: v.short.count, tiled: false)
+                        .listCardRow(index, of: short.count, tiled: false)
                     }
                 }
                 if !v.rows.isEmpty {
@@ -183,14 +199,14 @@ struct EnvelopesScreen: View {
                         NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
                             .listCardRow(index, of: v.rows.count, tiled: false)
                     }
-                } else if v.short.isEmpty && v.hasBudgetAccounts {
+                } else if short.isEmpty && v.hasBudgetAccounts {
                     Text("There are no envelopes yet. Add one with +.")
                         .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
                 }
             }
             .pageList()
             .sheet(item: $moving) { m in
-                EnvelopeMoveSheet(api: api, books: books, title: m.title, groups: pots(unallocatedBalance: v.unallocated, v.short + v.rows),
+                EnvelopeMoveSheet(api: api, books: books, title: m.title, groups: pots(unallocatedBalance: v.unallocated, v.short + v.rows + (v.credit.map { [$0] } ?? [])),
                                   from: m.from, to: m.to, amount: m.amount, done: { reread += 1; changed() })
             }
         }
@@ -242,14 +258,17 @@ struct EnvelopeScreen: View {
             List {
                 HeroCard {
                     Text(me.name).font(.title3.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(2)
-                    Text(own ? creditLine(me.balance) : "In this envelope").font(.subheadline).foregroundStyle(Tokens.muted).padding(.top, 4)
+                    Text(own ? creditLine(me, money: { plainMoney($0, books) }) : "In this envelope").font(.subheadline).foregroundStyle(Tokens.muted).padding(.top, 4)
                     HeroFigure(text: balanceText(me.balance, books), color: me.short ? Tokens.negative : Tokens.text)
                     Text(facts(v)).font(.footnote).foregroundStyle(Tokens.muted)
-                    if !v.closed && !own {
+                    // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
+                    if !v.closed {
+                        let fill = own && me.short ? "Cover" : "Fill"
                         HStack(spacing: 10) {
                             Button {
-                                moving = Moving(title: "Fill \(me.name)", from: unallocated, to: me.envelopeId)
-                            } label: { Label("Fill", systemImage: "plus").frame(maxWidth: .infinity) }
+                                moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
+                                                amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
+                            } label: { Label(fill, systemImage: "plus").frame(maxWidth: .infinity) }
                                 .buttonStyle(.inkProminent)
                             Button {
                                 moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
@@ -280,7 +299,7 @@ struct EnvelopeScreen: View {
             .onChange(of: own, initial: true) { _, now in system = now }
             .sheet(item: $moving) { m in
                 EnvelopeMoveSheet(api: api, books: books, title: m.title,
-                                  groups: pots(unallocatedBalance: nil, [me] + v.others),
+                                  groups: pots(unallocatedBalance: nil, [me] + v.others + (v.credit.map { [$0] } ?? [])),
                                   from: m.from, to: m.to, amount: m.amount, done: { reread += 1; changed() })
             }
             // Once merged this envelope is gone: the page closes after the sheet has.

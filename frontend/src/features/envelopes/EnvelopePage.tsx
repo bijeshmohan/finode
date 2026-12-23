@@ -1,5 +1,6 @@
 // One envelope's page: what is in it, this month's fills, spending and moves out, Fill and Move, and its register by
-// day, each line with what was left in the envelope after it (like an account's page).
+// day, each line with what was left in the envelope after it (like an account's page). Credit Dues has Fill and Move
+// too (2026-12-23), but no menu: it is never renamed, merged or deleted.
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -57,7 +58,11 @@ function Body({ view }: { view: EnvelopeView }) {
   const pots: Pot[] = [
     { id: null, name: "Unallocated", balance: "" },
     { id: me.envelope_id, name: me.name, balance: me.balance },
-    ...view.others.map((o) => ({ id: o.envelope_id, name: o.name, balance: o.balance })),
+    ...[...view.others, ...(view.credit ? [view.credit] : [])].map((o) => ({
+      id: o.envelope_id,
+      name: o.name,
+      balance: o.balance,
+    })),
   ];
   const days: { day: string; lines: EnvelopeLine[] }[] = [];
   for (const line of view.lines) {
@@ -76,12 +81,17 @@ function Body({ view }: { view: EnvelopeView }) {
     <>
       <div className={look.hero}>
         <h1 className={look.title}>{me.name}</h1>
-        <span className={look.heroNote}>{view.system ? creditLine(me.balance) : "In this envelope"}</span>
+        <span className={look.heroNote}>{view.system ? creditLine(me, money) : "In this envelope"}</span>
         <span className={look.figure} data-testid="envelope-figure">
           <Figure value={me.balance} />
         </span>
         <span className={look.heroNote}>{facts.join(" · ")}</span>
-        {!view.closed && !view.system && (
+        {view.system && me.short && (
+          <span className={look.heroNote}>
+            <Money value={`-${me.to_cover}`} /> to cover
+          </span>
+        )}
+        {!view.closed && (
           <div className={styles.actions}>
             <button
               type="button"
@@ -90,7 +100,7 @@ function Body({ view }: { view: EnvelopeView }) {
                 setMoving("fill");
               }}
             >
-              <Icon name="plus" /> Fill
+              <Icon name="plus" /> {view.system && me.short ? "Cover" : "Fill"}
             </button>
             <button
               type="button"
@@ -148,10 +158,11 @@ function Body({ view }: { view: EnvelopeView }) {
         onClose={() => {
           setMoving(null);
         }}
-        title={moving === "fill" ? `Fill ${me.name}` : `Move from ${me.name}`}
+        title={moving === "fill" ? `${view.system && me.short ? "Cover" : "Fill"} ${me.name}` : `Move from ${me.name}`}
         pots={pots}
         from={moving === "fill" ? null : me.envelope_id}
         to={moving === "fill" ? me.envelope_id : (view.others[0]?.envelope_id ?? null)}
+        amount={moving === "fill" && me.short ? formatMoney(me.to_cover, grouping) : ""}
       />
     </>
   );

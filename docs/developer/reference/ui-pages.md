@@ -69,8 +69,10 @@ month** (the category's page). The monthly Budgets page and Move money are gone 
 `/budget/move` and the old group addresses open Envelopes.
 
 **Credit Dues** (2026-12-23, every app) is a row in a card of its own between Unallocated and the rest: "Kept for what
-you owe on credit", "Nothing owed on credit" or, below zero, "You have paid more than you owe". Its page is the envelope
-page without Fill, Move and the "…" menu: "Kept ₹X this month · repaid ₹Y", and the register.
+you owe on credit", "Nothing owed on credit" or, below zero, "You have paid more than you owe". Once money was moved out
+of it, it holds less than is owed and moves to the top of **Short** instead: "Holds ₹X of ₹Y owed", the shortfall in red
+and Cover (from Unallocated, the shortfall typed in). Its page is the envelope page without the "…" menu: "Kept ₹X this
+month · repaid ₹Y", Fill (Cover while it is short) and Move, and the register. Other envelopes' Move sheets offer it.
 
 **Merge into…** (2026-12-22, the "…" menu on every app, when there is another open envelope): a sheet to pick the envelope
 that stays, then what each holds and what the one that stays will hold (a dry run on the server), what moves, and one

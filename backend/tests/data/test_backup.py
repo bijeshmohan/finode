@@ -183,6 +183,18 @@ def rich(client, root_accounts):
         json={"date": "2026-09-03", "to_envelope_id": shop["id"], "amount": "250", "note": "payday"},
     )
     assert paid_in.status_code == 201, paid_in.text
+    dues = client.get("/api/views/envelopes").json()["credit"]["envelope_id"]
+    living_on_credit = client.post(
+        "/api/envelopes/moves",
+        json={
+            "date": "2026-09-04",
+            "from_envelope_id": dues,
+            "to_envelope_id": shop["id"],
+            "amount": "100",
+            "allow_short": True,
+        },
+    )
+    assert living_on_credit.status_code == 201, "Credit Dues names a move too (2026-12-23)"
     return {"bank": bank, "groceries": groceries}
 
 
@@ -213,7 +225,7 @@ def canonical(doc: dict) -> dict:
             + (f"{group['name']}:" if group else "")
             + c["name"]
         )
-    envelopes = {e["id"]: e["name"] for e in doc["envelopes"]}
+    envelopes = {e["id"]: e["name"] for e in doc["envelopes"]} | {doc.get("credit_envelope_id"): "Credit Dues"}
     entries = {t["id"]: (t["date"], t["payee"], t["comment"]) for t in doc["transactions"]}
     return {
         "profile": doc["profile"],
@@ -309,7 +321,7 @@ def test_the_backup_has_everything(client, rich):
     assert {"Groceries", "EMI"} <= {c["name"] for c in doc["categories"]} and "Groceries" not in names
     assert any(a["closed_on"] for a in doc["accounts"])
     assert not any("on_budget" in a or "new_accounts_in_budget" in a for a in doc["accounts"]), "no budget flag"
-    assert doc["allocations"] == [] and len(doc["envelope_moves"]) == 4, "the plan is fills now (2026-12-19)"
+    assert doc["allocations"] == [] and len(doc["envelope_moves"]) == 5, "the plan is fills now (2026-12-19)"
     assert {e["name"] for e in doc["envelopes"]} == {"Shop", "Home", "Spare"}, "envelopes stand apart (2026-12-19)"
     assert sum(len(t["envelopes"]) for t in doc["transactions"]) == 4
     assert set(doc) == {
@@ -328,6 +340,7 @@ def test_the_backup_has_everything(client, rich):
         "transactions",
         "allocations",
         "envelopes",
+        "credit_envelope_id",
         "envelope_moves",
     }, "no tokens or connected apps"
     assert not any("commodity" in a for a in doc["accounts"]) and not any(

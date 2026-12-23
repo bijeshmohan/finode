@@ -106,7 +106,7 @@ def budget_follows_the_books(engine: Engine) -> None:
                 for p in tr.all_postings()
                 if p.account_id in tr.er.credit_accounts()
             )
-            kept = sum(leg.amount for leg in tr.er.credit_rows())
+            kept = tr.er.credit_owed()
             assert kept == owed, "Credit Dues does not hold what is owed on Credit accounts"
 
 
