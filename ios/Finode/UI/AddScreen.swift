@@ -1167,7 +1167,7 @@ private struct EntryEditor: View {
         othersReceived = false; related = nil; postsOn = nil; several = []; severalSide = nil; typingRow = nil
     }
 
-    /// Offline, a new entry waits on the phone and is sent when the network returns (Home and Transactions list it
+    /// Offline, a new entry waits on the phone and is sent when the network returns (Transactions lists it
     /// until then). A change needs the server there and then. False when it was not kept.
     private func keepOffline(_ form: EntryForm, _ error: Error) -> Bool {
         guard (error as? ApiError)?.offline == true, editId == nil, let body = try? api.body(form) else { return false }

@@ -309,19 +309,3 @@ struct TodoScreen: View {
         .navigationBarTitleDisplayMode(.large)
     }
 }
-
-/// Home's way to People: who owes what.
-struct PeopleLink: View {
-    let view: PeopleView
-    let books: Books
-
-    var body: some View {
-        let line = view.label + " " + withCurrency(formatMoney(view.difference, books.grouping), books.currency)
-        NavigationLink(value: Page.people) {
-            ListRow(icon: "user", title: "People", line: line)
-                .padding(.horizontal, 14)
-                .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-}

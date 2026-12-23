@@ -18,19 +18,19 @@ finode's one UI is **the finode app**: React + TypeScript, built with Vite, in `
 
 ```mermaid
 flowchart LR
-    Home["/ Home"] --> Tx["/transactions"]
-    Home --> New["/transactions/new"]
-    Budget --> Move["/budget/move"]
-    Budget --> Coming["/budget/coming-up"]
+    Start["/"] --> Env["/envelopes"]
+    Env --> One["/envelopes/{id}"]
+    Bell["To-do bell"] --> Coming["/budget/coming-up"]
+    Accounts --> Tx["/transactions"]
     Accounts["/accounts"] --> Acc["/accounts/{id}"]
     Cats["/categories"] --> Cat["/categories/{id}"]
     Settings --> People["/people"]
-    Settings --> Tags["/tags"]
+    Tags["/tags"] --> Tx
     Settings --> Ass["/profile/assistants"]
     Settings --> Dat["/profile/data"]
 ```
 
-The bottom tab bar on phones is Home, Budgets, Accounts and Categories with the "+" docked in the middle (nothing floats over the page); from 60rem a fixed sidebar replaces it. Transactions has no tab: it is reached from "View all" on Home and from the sidebar. Each screen is described in [ui-pages.md](../developer/reference/ui-pages.md).
+The bottom tab bar on phones is Envelopes, Accounts, Categories and Tags with the "+" docked in the middle (nothing floats over the page); from 60rem a fixed sidebar replaces it. Transactions has no tab: it is reached from "All transactions" on Accounts and from the sidebar. Each screen is described in [ui-pages.md](../developer/reference/ui-pages.md).
 
 ## How a screen gets its data
 

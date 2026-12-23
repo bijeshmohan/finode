@@ -35,7 +35,7 @@ def test_a_touched_row_is_not_painted_grey(signed_in_page: Page, books):
     """A tap or the start of a scroll leaves :hover on in touch browsers: rows must not turn into a grey rectangle."""
     page = signed_in_page
     page.goto("/settings")
-    for target in (row(page, "Currency"), page.locator("main").get_by_role("link", name="Tags")):
+    for target in (row(page, "Currency"), page.locator("main").get_by_role("link", name="People")):
         target.hover()
         assert target.evaluate("e => getComputedStyle(e).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent")
 

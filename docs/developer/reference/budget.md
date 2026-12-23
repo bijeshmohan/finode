@@ -94,7 +94,7 @@ split while it fits, drops it when the entry no longer crosses the budget's edge
 refuses an edit that leaves the split too big. What left the budget and is in no envelope comes out of Unallocated and waits
 on `/views/to-file` (counted from the first fill).
 
-`services/budget.py` (`BudgetService`) reads one month of them, for Home (Left in envelopes, the bar, the pace and
+`services/budget.py` (`BudgetService`) reads one month of them, for the month's view (`/api/views/home`, read by the phones' widgets: Left in envelopes, the bar, the pace and
 per-day figures, Watch, Where it went) and changes nothing:
 
 - *assigned*: what was put into an envelope that month (fills and moves in, less moves out and take-backs);

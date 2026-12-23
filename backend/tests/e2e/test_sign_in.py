@@ -48,7 +48,7 @@ def test_creating_an_account(page: Page, monkeypatch):
     page.get_by_label("Confirm password").fill("right horse")
     page.get_by_label("Invite code").fill("a-long-enough-invite-code")
     page.get_by_role("button", name="Create account").click()
-    expect(page.get_by_role("heading", name="Home")).to_be_visible()
+    expect(page.get_by_role("heading", name="Envelopes")).to_be_visible()
 
 
 def test_resetting_a_password(page: Page, monkeypatch):
@@ -66,5 +66,5 @@ def test_resetting_a_password(page: Page, monkeypatch):
     page.get_by_label("New password").fill("correct horse")
     page.get_by_label("Confirm password").fill("correct horse")
     page.get_by_role("button", name="Change password").click()
-    expect(page.get_by_role("heading", name="Home")).to_be_visible()
+    expect(page.get_by_role("heading", name="Envelopes")).to_be_visible()
     expect(page.get_by_role("status")).to_have_text("Your password was changed. You are signed in.")

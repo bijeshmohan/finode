@@ -129,7 +129,7 @@ fun SettingsScreen(
                 SettingRow("accounts", "Order of account types", "", first = false, last = true) { sheet = SettingSheet.ORDER }
             }
             Group(Modifier.padding(top = 12.dp)) {
-                SettingRow("tag", "Tags", "", first = true, last = true) { open("tags") }
+                SettingRow("user", "People", "", first = true, last = true) { open("people") }
             }
             LockSetting()
             BillReminderSetting()

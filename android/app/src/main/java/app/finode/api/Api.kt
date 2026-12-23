@@ -244,7 +244,7 @@ class Api(baseUrl: String, private val tokens: TokenStore, private val cache: Vi
 
     suspend fun profile(): ProfileRead = get("/api/profile/", ProfileRead.serializer())
 
-    suspend fun home(month: String? = null): HomeView = get("/api/views/home", HomeView.serializer(), mapOf("month" to month))
+    suspend fun home(): HomeView = get("/api/views/home", HomeView.serializer())
 
     suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null, filter: ListFilter = ListFilter()): TransactionsView = get(
         "/api/views/transactions",

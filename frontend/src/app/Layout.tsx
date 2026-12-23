@@ -3,6 +3,7 @@
 // link), its right side its own "…" menu, then the bell and Settings (your initial), all three the same round button; the name finode stays only in the sidebar.
 import { type ReactNode, useRef, useState } from "react";
 import {
+  Link,
   NavigationType,
   NavLink,
   Outlet,
@@ -29,16 +30,17 @@ interface Page {
   icon: IconName;
 }
 
-const HOME: Page = { to: "/", label: "Home", icon: "home" };
-const BUDGETS: Page = { to: "/envelopes", label: "Envelopes", icon: "budget" };
+// The main pages in the owner's order (2026-12-23); Home is put off for the first release and "/" opens Envelopes.
+const ENVELOPES: Page = { to: "/envelopes", label: "Envelopes", icon: "budget" };
 const ACCOUNTS: Page = { to: "/accounts", label: "Accounts", icon: "accounts" };
 const CATEGORIES: Page = { to: "/categories", label: "Categories", icon: "tag" };
+const TAGS: Page = { to: "/tags", label: "Tags", icon: "hash" };
 const TRANSACTIONS: Page = { to: "/transactions", label: "Transactions", icon: "list" };
 const PEOPLE: Page = { to: "/people", label: "People", icon: "user" };
 
 function PageLink({ page, className = "" }: { page: Page; className?: string }) {
   return (
-    <NavLink to={page.to} end={page.to === "/"} className={className}>
+    <NavLink to={page.to} className={className}>
       <Icon name={page.icon} />
       <span>{page.label}</span>
     </NavLink>
@@ -155,15 +157,15 @@ function Frame() {
       </header>
 
       <aside className={styles.sidebar} hidden={bare}>
-        <NavLink to="/" className={styles.brand}>
+        <Link to="/envelopes" className={styles.brand}>
           finode
-        </NavLink>
+        </Link>
         <NewEntryButton className={styles.sidebarNew}>
           <Icon name="plus" />
           <span>New transaction</span>
         </NewEntryButton>
         <nav className={styles.sidenav} aria-label="Sidebar">
-          {[HOME, BUDGETS, ACCOUNTS, CATEGORIES, TRANSACTIONS, PEOPLE].map((page) => (
+          {[ENVELOPES, ACCOUNTS, CATEGORIES, TAGS, TRANSACTIONS, PEOPLE].map((page) => (
             <PageLink key={page.to} page={page} />
           ))}
           <TodoBell place="side" />
@@ -180,13 +182,13 @@ function Frame() {
       </main>
 
       <nav className={styles.tabbar} aria-label="Tab bar" hidden={bare}>
-        <PageLink page={HOME} />
-        <PageLink page={BUDGETS} />
+        <PageLink page={ENVELOPES} />
+        <PageLink page={ACCOUNTS} />
         <NewEntryButton className={styles.fab}>
           <Icon name="plus" />
         </NewEntryButton>
-        <PageLink page={ACCOUNTS} />
         <PageLink page={CATEGORIES} />
+        <PageLink page={TAGS} />
       </nav>
     </BarSlotProvider>
   );

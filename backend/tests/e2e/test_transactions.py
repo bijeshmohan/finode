@@ -290,16 +290,23 @@ def test_a_day_across_the_page_end_is_shown_whole_and_once(signed_in_page: Page,
     expect(shops).to_have_count(36)
     titles = [t.split("\n")[0] for t in shops.all_inner_texts()]
     assert len(set(titles)) == 36
+    # Deleting an entry that arrived later reads every page again: one fewer, none twice.
+    shops.last.click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    sheet(page).get_by_role("button", name="Delete").click()
+    expect(shops).to_have_count(35)
+    titles = [t.split("\n")[0] for t in shops.all_inner_texts()]
+    assert len(set(titles)) == 35
 
 
 def test_back_after_closing_a_sheet_goes_where_it_went_before(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     add(api, books, "Swiggy", "food", "card")
-    page.goto("/")
+    page.goto("/accounts")
     page.goto("/transactions")
     row(page, "Swiggy").click()
     expect(sheet(page)).to_be_visible()
     page.keyboard.press("Escape")
     expect(sheet(page)).to_be_hidden()
     page.go_back()
-    expect(page).to_have_url(re.compile(r"/$"))
+    expect(page).to_have_url(re.compile(r"/accounts$"))

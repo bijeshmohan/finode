@@ -136,7 +136,7 @@ describe("Your data", () => {
     expect(first && new URL(first.url).searchParams.get("dry_run")).toBe("true");
     await userEvent.click(screen.getByRole("button", { name: "Import 12 transactions" }));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
+      expect(router.state.location.pathname).toBe("/envelopes");
     });
     const [, second] = calls(fetch, "/api/import");
     expect(second && new URL(second.url).searchParams.get("dry_run")).toBeNull();
@@ -202,7 +202,7 @@ describe("Your data", () => {
     expect(screen.getByText("Budget: 3 assigned amounts")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Restore everything" }));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
+      expect(router.state.location.pathname).toBe("/envelopes");
     });
     expect(await screen.findByText("Backup restored")).toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe("Your data", () => {
     await userEvent.type(field, typed);
     await userEvent.click(lastButton("Erase my books"));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
+      expect(router.state.location.pathname).toBe("/envelopes");
     });
     expect(await screen.findByText("Your books were erased")).toBeInTheDocument();
   });

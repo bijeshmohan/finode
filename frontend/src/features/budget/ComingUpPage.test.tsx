@@ -76,7 +76,9 @@ describe("Coming up", () => {
   it("says until when, what it comes to and how many", async () => {
     open(coming());
     expect(await screen.findByRole("heading", { level: 1, name: "Coming up" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Home" }).map((l) => l.getAttribute("href"))).toContain("/");
+    expect(screen.getAllByRole("link", { name: "Envelopes" }).map((l) => l.getAttribute("href"))).toContain(
+      "/envelopes",
+    );
     expect(await screen.findByText("Until Mon, 30 Nov")).toBeInTheDocument();
     expect(screen.getByText("3 payments that touch your budget accounts")).toBeInTheDocument();
     expect(screen.getByTestId("coming-figure")).toHaveTextContent("₹1,600");

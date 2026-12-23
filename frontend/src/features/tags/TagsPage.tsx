@@ -1,8 +1,7 @@
-// The Tags page: every tag with how many entries carry it, most used first; a tag opens its sheet.
+// The Tags page, one of the main pages (2026-12-23): every tag with how many entries carry it, most used first; a tag opens its sheet.
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
@@ -18,14 +17,8 @@ export function TagsPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/settings">
-          <Icon name="back" />
-          Settings
-        </Link>
-      </InBar>
-      <div className={look.pageHead}>
         <h1>Tags</h1>
-      </div>
+      </InBar>
       {tags &&
         (tags.length > 0 ? (
           <div className={styles.tile} data-list-card="">

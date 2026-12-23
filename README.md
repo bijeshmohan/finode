@@ -40,10 +40,9 @@ People sign in with email and password against Supabase Auth, so set
 
 ## The app
 
-Home (what is left in your envelopes and the month's entries), Envelopes,
-Accounts and Categories are the four tabs, with the "+" for a new entry docked
-in the middle on phones; from 60rem a sidebar replaces the tab bar. Settings
-holds Your data (export, backup, import, restore, erase), People, Tags
+Envelopes (where the app opens), Accounts, Categories and Tags are the four
+tabs, with the "+" for a new entry docked in the middle on phones; from 60rem a sidebar replaces the tab bar. Settings
+holds Your data (export, backup, import, restore, erase), People
 and AI assistants. Light and dark follow the system, or the choice made in
 Settings. What each screen does is in
 [docs/developer/reference/ui-pages.md](docs/developer/reference/ui-pages.md).
@@ -261,6 +260,6 @@ uv run alembic upgrade head
 ## Other API endpoints
 
 - `POST /api/envelopes/moves` — fill an envelope from Unallocated, move money between two, or take it back; `POST /api/envelopes/fill` fills several at once
-- `GET /api/views/…` — what each screen of the app reads (Home, Envelopes, one envelope, Accounts, Categories…)
+- `GET /api/views/…` — what each screen of the app reads (Envelopes, one envelope, Accounts, Categories…)
 
 Reopening accounts, an account's register, related entries and people are in the API too. The full list of routes, and what is left out on purpose, is in [docs/developer/api.md](docs/developer/api.md).

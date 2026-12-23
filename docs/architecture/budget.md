@@ -36,7 +36,7 @@ flowchart LR
 - Spending **before the first fill** is shown but in no envelope: cash is the balance now and that spending already left it.
 - **Uncategorised** spending is in no envelope, so it lowers Unallocated until it is filed.
 
-`services/budget.py` (`BudgetService`) reads one month through the envelopes for Home and a category's page: what was put into each envelope that month (*assigned*), spent from it (*activity*) and is in it at the month's end (*available*).
+`services/budget.py` (`BudgetService`) reads one month through the envelopes for `/api/views/home` (the phones' widgets) and a category's page: what was put into each envelope that month (*assigned*), spent from it (*activity*) and is in it at the month's end (*available*).
 
 ## Budget accounts
 
@@ -61,7 +61,7 @@ A category is a label on the lines of a transaction (`postings.category_id`), on
 ## Where it surfaces
 
 - **Apps:** Envelopes (Unallocated, Fill envelopes, the short ones with Cover) and one envelope's page with its register.
-- **Home:** one number, *Left in envelopes* (the envelopes above zero; short ones show under Watch).
+- **The phones' widgets:** one number, *Left in envelopes* (the envelopes above zero; short ones show under Watch).
 - **API:** `POST /api/envelopes/moves`, `POST /api/envelopes/fill`, `/api/views/envelopes`, `/api/views/envelope/{category_id}`.
 - **MCP:** `get_envelopes`, `get_envelope`, `fill_envelope`, `move_envelope_money`.
 

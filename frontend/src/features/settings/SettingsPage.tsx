@@ -1,4 +1,4 @@
-// Settings: your name, the currency, the look and the order of the account types, the links to Your data, Tags, People and AI
+// Settings: your name, the currency, the look and the order of the account types, the links to Your data, People and AI
 // assistants, About (feedback, the test notice) and Sign out.
 import { useState } from "react";
 
@@ -190,7 +190,6 @@ export function SettingsPage() {
       <h2 className={styles.label}>Your data</h2>
       <div className={styles.tile}>
         <SettingLink id="data" title="Backup, export and import" to="/profile/data" />
-        <SettingLink id="tags" title="Tags" to="/tags" />
         <SettingLink id="people" title="People" to="/people" />
         <SettingLink id="assistants" title="AI assistants" to="/profile/assistants" />
       </div>

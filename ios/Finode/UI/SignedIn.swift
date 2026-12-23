@@ -60,11 +60,12 @@ private func signedIn(_ s: SessionRead, _ p: ProfileRead, saved: Bool) -> (Books
     return (Books(today: today, currency: p.defaultCurrency), Who(email: s.email, initial: initial))
 }
 
-enum AppTab: Hashable { case home, budgets, accounts, categories, add }
+/// The tabs in the owner's order (2026-12-23); Home is put off for the first release.
+enum AppTab: Hashable { case budgets, accounts, categories, tags, add }
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case transactions, settings, people, todo, tags, toSort
+    case transactions, settings, people, todo, toSort
     case tag(String)
     case entry(String), account(String), category(String), person(String), envelope(String)
 }
@@ -76,13 +77,13 @@ private struct Tabs: View {
     let api: Api
     let books: Books
     let who: Who
-    @State private var tab = AppTab.home
+    @State private var tab = AppTab.budgets
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
     @StateObject private var online = Online()
     @ObservedObject private var quick = QuickActions.shared
-    /// Set by the Transactions quick action: Home's stack opens Transactions.
-    @State private var homeOpens: Page?
+    /// Set by the Transactions quick action: Accounts' stack opens Transactions.
+    @State private var accountsOpens: Page?
     /// The + asks which kind first (2026-12-13); the pick opens the Add page over everything, in that kind's colour.
     @State private var askingKind = false
     @State private var picked: Kind?
@@ -99,17 +100,6 @@ private struct Tabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "house", value: AppTab.home) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }, opens: $homeOpens) { open in
-                    HomeScreen(api: api, books: books, changes: changes, open: open) { step in
-                        switch step {
-                        case "account": tab = .accounts
-                        case "budget": tab = .budgets
-                        default: askingKind = true
-                        }
-                    }
-                }
-            }
             // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the type stays `budgets` for the quick action.
             Tab("Envelopes", systemImage: "envelope", value: AppTab.budgets) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
@@ -117,13 +107,19 @@ private struct Tabs: View {
                 }
             }
             Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }, opens: $accountsOpens) { _ in
                     AccountsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
             Tab("Categories", systemImage: "tag", value: AppTab.categories) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
                     CategoriesScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
+                }
+            }
+            // SF Symbols' own # ("number").
+            Tab("Tags", systemImage: "number", value: AppTab.tags) {
+                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
+                    TagsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
             // The role is what places a tab in its own glass circle beside the bar. It never stays selected: tapping it
@@ -163,8 +159,8 @@ private struct Tabs: View {
             case "add": adding = .expense // the long-press shortcut goes straight to Expense, as holding + does
             case "budgets": tab = .budgets
             case "transactions":
-                tab = .home
-                homeOpens = .transactions
+                tab = .accounts
+                accountsOpens = .transactions
             default: break
             }
             quick.pending = nil
@@ -229,7 +225,6 @@ private struct Stack<Root: View>: View {
                     case .settings: SettingsScreen(api: api, books: books, who: who, changed: changed)
                     case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
-                    case .tags: TagsScreen(api: api, books: books, changes: changes, changed: changed)
                     case .toSort: ToSortScreen(api: api, books: books, changes: changes)
                     case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name)
                     case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)

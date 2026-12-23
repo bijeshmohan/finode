@@ -112,7 +112,7 @@ function Content({
   const byAgent = d.added_by ?? d.changed_by;
   const hasMore = related.length > 0 || Boolean(d.source) || Boolean(byAgent);
   const month = row.date.slice(0, 7);
-  // Saving the edit comes back to the page under this sheet (an account, a category, Home), with the sheet closed.
+  // Saving the edit comes back to the page under this sheet (an account, a category, Transactions), with the sheet closed.
   const under = new URLSearchParams(location.search);
   under.delete("open");
   const underSearch = under.toString();

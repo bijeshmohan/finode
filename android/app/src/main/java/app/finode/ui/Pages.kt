@@ -161,6 +161,12 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     }
                 }
             }
+            // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
+            item(key = "transactions") {
+                Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
+                    ListRow(icon = null, title = "All transactions", line = null, onClick = { open("transactions") }, inCard = true)
+                }
+            }
             if (v.pinned.isNotEmpty()) {
                 item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
                 itemsIndexed(v.pinned, key = { _, x -> "p-" + x.id }) { i, card ->
