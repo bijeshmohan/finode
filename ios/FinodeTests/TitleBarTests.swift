@@ -44,6 +44,23 @@ final class TitleBarTests: XCTestCase {
         try await assertTitleCollapses("Envelopes", EnvelopesScreen(api: api(), books: books, changes: 0))
     }
 
+    // TEMPORARY: the pages as they were, to see that the check fails on them.
+    func testBeforeTitleOverTheList() async throws {
+        XCTExpectFailure("the switch over the list")
+        try await assertTitleCollapses("BeforeCat", VStack(spacing: 0) {
+            Picker("Kind", selection: .constant(0)) { Text("Income").tag(0); Text("Expense").tag(1) }.pickerStyle(.segmented)
+            List(0..<60, id: \.self) { Text("Row \($0)") }.pageList()
+        }
+        .navigationTitle("BeforeCat").navigationBarTitleDisplayMode(.large))
+    }
+
+    func testBeforeTitleCentred() async throws {
+        XCTExpectFailure("the system's own alignment")
+        try await assertTitleCollapses("Before", List(0..<60, id: \.self) { Text("Row \($0)") }.pageList()
+            .navigationTitle("Before").navigationBarTitleDisplayMode(.large)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "plus") } } })
+    }
+
     // MARK: - Parts
 
     private func api() -> Api {
