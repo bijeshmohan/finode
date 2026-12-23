@@ -17,6 +17,7 @@ from ..currencies import Currency
 from ..currencies import find as find_currency
 from ..limits import ensure_room
 from ..models import Account
+from ..models.account import OPENING_BALANCES_ACCOUNT_NAME
 from ..models.transaction import Posting, PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
 from ..schemas import AccountCreate, AccountRead, AccountUpdate, RegisterEntry
@@ -52,7 +53,6 @@ from .simple import label_simple
 REGISTER_PAGE = 30
 # How many billing cycles a card's cycle picker lists (ten years of monthly statements).
 MAX_CYCLE_CHOICES = 120
-OPENING_BALANCES_ACCOUNT_NAME = "Opening Balances"
 ROOT_ACCOUNT_NAMES = ("Assets", "Expenses", "Equity", "Income", "Liabilities")
 DEBIT_ROOT_NAMES = frozenset({"Assets", "Expenses"})
 # Spending and income post to the Expenses and Income roots themselves (the line carries the category).
