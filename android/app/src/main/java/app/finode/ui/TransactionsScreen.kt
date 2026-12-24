@@ -1,7 +1,6 @@
 package app.finode.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,14 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,18 +30,17 @@ import app.finode.api.Pending
 import app.finode.api.AppliedFilter
 import app.finode.api.FilterOptions
 import app.finode.api.ListFilter
-import app.finode.api.TransactionRow
 import app.finode.api.TransactionsView
+import app.finode.books.ListPages
 import app.finode.money.formatMoney
 import app.finode.money.monthName
 import app.finode.money.shortDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
-import kotlinx.coroutines.launch
 
 /**
- * One month's entries, newest first, under a heading per day; "Show more" reads the next page. As on the web: the
+ * One month's entries, newest first, under a heading per day; the rest loads as it scrolls. As on the web: the
  * Filter sheet (account, category, merchant, tag) with what is set shown under the title, the count of what matched
  * and what it came to, and what is dated ahead in one card at the top of the current month.
  */
@@ -53,42 +49,45 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var filter by remember { mutableStateOf(ListFilter(tag = tag)) }
+    // How many entries scrolling has come to. The whole list is read again with every change to the books, never added
+    // to, as on an account's page.
+    var shown by rememberSaveable(month, filter) { mutableIntStateOf(0) }
+    var moreFailed by remember(month, filter) { mutableStateOf(false) }
     var view by remember { mutableStateOf<TransactionsView?>(null) }
-    var rows by remember { mutableStateOf<List<TransactionRow>?>(null) }
-    var total by remember { mutableIntStateOf(0) }
+    // The month and filter `view` is of.
+    var viewOf by remember { mutableStateOf<Pair<String, ListFilter>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var loadingMore by remember { mutableStateOf(false) }
     var filtering by remember { mutableStateOf(false) }
     var upcomingOpen by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val t = LocalTokens.current
     // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
     val waiting = rememberWaiting(api).takeIf { tag == null && filter.count == 0 }.orEmpty()
     var chosen by remember { mutableStateOf<Pending?>(null) }
     chosen?.let { WaitingDialog(api, it) { chosen = null } }
 
-    LaunchedEffect(month, changes, attempt, filter) {
+    LaunchedEffect(month, changes, attempt, filter, shown) {
         error = null
         // The phone's copy of this month at once; the placeholder only when it has none (2026-12-13).
-        val copy = savedCopy { api.transactions(month, filter = filter) }
+        val copy = savedCopy { api.transactions(month, shown, filter) }
         if (copy != null) {
             view = copy
-            rows = copy.rows
-            total = copy.total
-        } else {
-            rows = null
+            viewOf = month to filter
+        } else if (viewOf != month to filter) {
+            viewOf = null
         }
         try {
-            val v = api.transactions(month, filter = filter)
-            view = v
-            rows = v.rows
-            total = v.total
+            view = api.transactions(month, shown, filter)
+            viewOf = month to filter
+            moreFailed = false
         } catch (e: ApiError) {
-            if (rows == null) error = e.message
+            val listed = view.takeIf { viewOf != null }
+            if (listed == null) error = e.message else moreFailed = listed.rows.size < minOf(shown, listed.total)
         }
     }
 
+    val rows = view?.rows.takeIf { viewOf != null }
+    val total = view?.total ?: 0
     LazyColumn(modifier.fillMaxSize()) {
         item {
             val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
@@ -157,33 +156,13 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
             }
             else -> {
                 val daySpent = view?.days.orEmpty().associate { it.date to it.spent }
+                val early = if (list.size < total) earlyRow(list)?.id else null
+                val more = { shown = list.size + ListPages.PAGE }
                 byDay(list, books, date = { it.date }, key = { it.id }, spent = daySpent) { row ->
+                    if (row.id == early) LaunchedEffect(early) { more() }
                     EntryRowView(row, books) { open("entry/${row.id}") }
                 }
-                if (list.size < total) {
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            TextButton(
-                                enabled = !loadingMore,
-                                onClick = {
-                                    loadingMore = true
-                                    scope.launch {
-                                        try {
-                                            val more = api.transactions(month, offset = list.size, filter = filter)
-                                            rows = list + more.rows
-                                            total = more.total
-                                            view = view?.let { v -> v.copy(days = v.days + more.days) }
-                                        } catch (e: ApiError) {
-                                            error = e.message
-                                        } finally {
-                                            loadingMore = false
-                                        }
-                                    }
-                                },
-                            ) { Text("Show more (${total - list.size})") }
-                        }
-                    }
-                }
+                if (list.size < total) loadsMore(list.size, moreFailed, retry = { attempt++ }, more = more)
             }
         }
         item { Spacer(Modifier.height(96.dp)) }

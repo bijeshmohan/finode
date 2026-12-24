@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import app.finode.api.CategoryRowRead
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -95,6 +96,29 @@ fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifie
         }
     } else {
         content(v)
+    }
+}
+
+/** How many rows before the end of a list the next part is asked for, so that the scroll rarely meets the end. */
+private const val EARLY = 10
+
+/** The row whose coming into view asks for the next part. */
+fun <T> earlyRow(rows: List<T>): T? = rows.getOrNull(rows.size - EARLY)
+
+/** The end of a list with more to come: the next part comes by itself as this comes into view, with nothing to tap (the
+ * owner's choice, 2026-12-24, replacing "Show more"). A button only when that failed. [listed] is how many rows there
+ * are: each part ends in a new item, which is there only once the person gets that far. */
+fun LazyListScope.loadsMore(listed: Int, failed: Boolean, retry: () -> Unit, more: () -> Unit) {
+    item(key = "more-$listed") {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (failed) {
+                Text("Couldn’t load the rest.", color = LocalTokens.current.muted, fontSize = 14.sp)
+                TextButton(onClick = retry) { Text("Try again") }
+            } else {
+                LaunchedEffect(Unit) { more() }
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+        }
     }
 }
 

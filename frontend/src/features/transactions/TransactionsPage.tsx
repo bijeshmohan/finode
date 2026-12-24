@@ -1,5 +1,5 @@
 // The Transactions page: one month, newest first; the line that says how many and, filtered, what
-// they come to; the Filter sheet; what is dated ahead in its own card; "Show more" for the rest of the month. The
+// they come to; the Filter sheet; what is dated ahead in its own card; the rest of the month loads as the page scrolls. The
 // month, the filters and an open entry live in the address.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -8,13 +8,14 @@ import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadError } from "../../components/LoadError";
+import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { MonthPill } from "../../components/MonthPill";
 import { formatMoney } from "../../lib/money";
 import { type Chosen, FilterSheet, type FilterKey } from "./FilterSheet";
-import { type ListFilters, PAGE_SIZE, useTransactionsPages } from "./queries";
+import { type ListFilters, useTransactionsPages } from "./queries";
 import { TransactionList } from "./TransactionList";
 import look from "../../components/Page.module.css";
 import styles from "./TransactionsPage.module.css";
@@ -156,17 +157,7 @@ export function TransactionsPage() {
         <>
           <TransactionList rows={rows} days={days} onOpen={openEntry} />
           {list.hasNextPage ? (
-            <div className={styles.more}>
-              <button
-                type="button"
-                className={styles.moreRow}
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                <span>Show {Math.min(PAGE_SIZE, (first?.total ?? 0) - rows.length)} more</span>
-                <small>{(first?.total ?? 0) - rows.length} left</small>
-              </button>
-            </div>
+            <LoadsMore list={list} />
           ) : (
             pages.length > 1 && (
               <p className={styles.end}>

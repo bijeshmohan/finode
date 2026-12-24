@@ -11,9 +11,10 @@ struct AccountScreen: View {
     let changed: () -> Void
     @State private var cycle: String?
     @State private var month: String?
-    /// How many entries "Show more" has come to. The whole list is read again with every change to the books, never
+    /// How many entries scrolling has come to. The whole list is read again with every change to the books, never
     /// added to: a part kept from before listed deleted entries, and others twice (2026-12-24).
     @State private var shown = 0
+    @State private var moreFailed = false
     @State private var reread = 0
     @State private var editing = false
     @State private var asking = false
@@ -23,7 +24,9 @@ struct AccountScreen: View {
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)-\(reread)-\(cycle ?? "")-\(month ?? "")-\(shown)",
-               load: { try await api.account(id, shown: shown, cycle: cycle, month: month) }) { (v: AccountView) in
+               load: { try await read() }) { (v: AccountView) in
+            let early = v.hasMore ? LoadsMore.early(v.entries) : nil
+            let more = { shown = v.nextOffset + AccountPages.page }
             List {
                 if let details = v.details { Text(details).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
@@ -52,15 +55,14 @@ struct AccountScreen: View {
                         ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
                             RegisterRowView(row: r, books: books, showBalance: true)
                                 .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
+                                .onAppear { if r.id == early { more() } }
                         }
                     } header: {
                         DayHeader(date: day.day, books: books)
                     }
                 }
                 if v.hasMore {
-                    Button("Show more") { shown = v.nextOffset + AccountPages.page }
-                    .frame(maxWidth: .infinity)
-                    .pageBlock()
+                    LoadsMore(failed: moreFailed, retry: { reread += 1 }, more: more).id("more-\(v.entries.count)")
                 }
             }
             .pageList()
@@ -115,6 +117,18 @@ struct AccountScreen: View {
                 reread += 1
                 changed()
             }
+        }
+    }
+
+    /// The page with as many entries as were scrolled to; says when the server could not give the rest.
+    private func read() async throws -> AccountView {
+        do {
+            let page = try await api.account(id, shown: shown, cycle: cycle, month: month)
+            moreFailed = false
+            return page
+        } catch {
+            if !SavedFirst.only && !Task.isCancelled { moreFailed = shown > 0 }
+            throw error
         }
     }
 

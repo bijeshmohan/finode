@@ -108,7 +108,7 @@ class CopyWaitingTest {
         assertEquals(phone().entry(tea), phone.entry(tea))
     }
 
-    /** "Show more" on an account, then a delete (2026-12-24): a part kept from before would still list what is gone. */
+    /** Scrolling down an account, then a delete (2026-12-24): a part kept from before would still list what is gone. */
     @Test
     fun `an account read further down lists nothing deleted and nothing twice`() {
         val phone = phone()
@@ -129,6 +129,13 @@ class CopyWaitingTest {
         assertEquals(emptySet<String>(), left.toSet() intersect gone)
         assertEquals(left.toSet().size, left.size)
         assertTrue(left.containsAll(both.entries.map { it.id } - gone))
+
+        // The month's list reads as far down the same way.
+        val month = phone.copy.pages()!!.lists.transactions("2026-09", limit = shown)
+        val ids = month.rows.map { it.id }
+        assertTrue(ids.size in shown..month.total)
+        assertEquals(emptySet<String>(), ids.toSet() intersect gone)
+        assertEquals(ids.toSet().size, ids.size)
     }
 
     @Test

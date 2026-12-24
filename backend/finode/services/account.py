@@ -49,7 +49,8 @@ from .account_types import (
 from .row_icon import row_icon, row_tint
 from .simple import label_simple
 
-# How many entries an account's page shows before "Load more" (a day is never split, so a chunk can run a little over).
+# How many entries an account's page reads at a time, the next ones as it scrolls (a day is never split, so a chunk can
+# run a little over).
 REGISTER_PAGE = 30
 # How many billing cycles a card's cycle picker lists (ten years of monthly statements).
 MAX_CYCLE_CHOICES = 120

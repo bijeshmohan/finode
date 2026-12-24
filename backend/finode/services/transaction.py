@@ -678,7 +678,7 @@ class TransactionService:
         payee: str | None = None,
         tag: str | None = None,
     ) -> tuple[builtins.list[TransactionRead], int]:
-        """A chunk of the list for "Show more" and how many entries match in all. A day is never split between two
+        """A chunk of the list (it loads as it scrolls) and how many entries match in all. A day is never split between two
         chunks: the chunk runs on to the end of the day its last entry falls on."""
         account_ids, kind_accounts, also_ids = self._args(account, kind, also)
         text, payee = (text or "").strip() or None, (payee or "").strip() or None

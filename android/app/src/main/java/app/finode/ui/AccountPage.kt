@@ -13,6 +13,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,9 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.AccountUpdate
 import app.finode.api.AccountView
 import app.finode.api.Api
+import app.finode.api.ApiError
 import app.finode.api.CardBill
+import app.finode.api.SavedFirst
 import app.finode.books.AccountPages
 import app.finode.money.Sign
 import app.finode.money.formatMoney
@@ -35,6 +38,7 @@ import app.finode.money.signOf
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
+import kotlinx.coroutines.currentCoroutineContext
 
 /**
  * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
@@ -45,17 +49,28 @@ import app.finode.money.withCurrency
 fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var cycle by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    // How many entries "Show more" has come to. The whole list is read again with every change to the books, never added
+    // How many entries scrolling has come to. The whole list is read again with every change to the books, never added
     // to: a part kept from before would list deleted entries, and others twice (2026-12-24).
     var shown by rememberSaveable(id, cycle, month) { mutableIntStateOf(0) }
+    var moreFailed by remember(id, cycle, month) { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val saving = rememberSaving()
-    Loaded(id, changes, cycle, month, shown, load = { api.account(id, shown, cycle = cycle, month = month) }, modifier = modifier) { v: AccountView ->
+    // The page with as many entries as were scrolled to; says when the server could not give the rest.
+    suspend fun read(): AccountView = try {
+        api.account(id, shown, cycle = cycle, month = month).also { moreFailed = false }
+    } catch (e: ApiError) {
+        if (currentCoroutineContext()[SavedFirst] == null) moreFailed = shown > 0
+        throw e
+    }
+    Loaded(id, changes, cycle, month, shown, attempt, load = { read() }, modifier = modifier) { v: AccountView ->
         val t = LocalTokens.current
         fun money(value: String) = withCurrency(formatMoney(value, books.grouping), books.currency)
         val closed = v.badge == "closed"
+        val early = if (v.hasMore) earlyRow(v.entries)?.id else null
+        val more = { shown = v.nextOffset + AccountPages.PAGE }
         PageList(modifier) {
             item {
                 val sub = listOfNotNull(v.sub.ifEmpty { null }, if (closed) "closed" else null, if (v.pinned) "Pinned" else null)
@@ -186,14 +201,11 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             }
             item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
             if (v.entries.isEmpty()) item { Text("No entries here.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            byDay(v.entries, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = true) }
-            if (v.hasMore) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        TextButton(onClick = { shown = v.nextOffset + AccountPages.PAGE }) { Text("Show more") }
-                    }
-                }
+            byDay(v.entries, books, date = { it.date }, key = { it.id }) { r ->
+                if (r.id == early) LaunchedEffect(early) { more() }
+                RegisterRowView(r, books, open, showBalance = true)
             }
+            if (v.hasMore) loadsMore(v.entries.size, moreFailed, retry = { attempt++ }, more = more)
         }
         if (asking) {
             AlertDialog(

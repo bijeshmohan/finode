@@ -58,7 +58,7 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 - **Edit** is at the top of the sheet; the **…** beside it has **Repeat**, **Related** and **Delete**.
 
 <img src="img/transaction-sheet.png" alt="A transaction's details sheet: account, categories, envelopes, tags and note, with Edit and a menu at the top" width="300">
-- A month starts with its newest 25 entries (a day is never cut in two); **Show 25 more** at the bottom of the list adds the next ones in place, with how many are left beside it, until the whole month is on the page.
+- A month opens on its newest entries; the older ones load by themselves as you scroll down, until the whole month is on the page.
 
 ### Upcoming entries
 

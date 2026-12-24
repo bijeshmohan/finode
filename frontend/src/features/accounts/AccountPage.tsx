@@ -1,5 +1,5 @@
 // An account's (or a group's) own page: its balance and kind, a card's bill, a group's accounts as a list,
-// what is dated ahead, and its entries with the running balance, a chunk at a time. The pin and the "…" menu pin, close,
+// what is dated ahead, and its entries with the running balance, loaded as the page scrolls. The pin and the "…" menu pin, close,
 // reopen and edit it. The "…" menu (pin, edit, close or reopen) sits in the top bar, so a long name has the whole width.
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -13,6 +13,7 @@ import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { formatMoney, withCurrency } from "../../lib/money";
@@ -292,18 +293,7 @@ export function AccountPage() {
       {entries.length > 0 ? (
         <>
           <RegisterList rows={entries} onOpen={openEntry} />
-          {pages.hasNextPage && (
-            <div className={look.more}>
-              <button
-                type="button"
-                className={look.secondary}
-                disabled={pages.isFetchingNextPage}
-                onClick={() => void pages.fetchNextPage()}
-              >
-                Load more
-              </button>
-            </div>
-          )}
+          <LoadsMore list={pages} />
         </>
       ) : (
         <div className={look.empty}>

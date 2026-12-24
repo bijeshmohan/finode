@@ -1,4 +1,4 @@
-"""An account's page reads only its newest entries; "Load more" fetches the next chunk without splitting a day."""
+"""An account's page reads only its newest entries; scrolling fetches the next chunk without splitting a day."""
 
 from datetime import timedelta
 from decimal import Decimal

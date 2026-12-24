@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { details } from "./fixtures";
 
 import { renderApp, SIGNED_IN } from "../../test/render";
+import { scrolling } from "../../test/scroll";
 import { row } from "./fixtures";
 import type { TransactionsView } from "./queries";
 
@@ -51,7 +52,8 @@ describe("the Transactions page", () => {
     expect(router.state.location.search).toBe("?month=2026-11");
   });
 
-  it("show more adds the next page under the list", async () => {
+  it("scrolling to the end adds the next page under the list", async () => {
+    const scroll = scrolling();
     renderApp("/transactions", {
       ...SIGNED_IN,
       "/api/views/transactions": (url) =>
@@ -59,7 +61,12 @@ describe("the Transactions page", () => {
           ? [200, page({ rows: [row({ id: "b", title: "Zomato", date: "2026-11-12" })], total: 2 })]
           : [200, page({ rows: [row({ id: "a", title: "Swiggy" })], total: 2 })],
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Show 1 more/ }));
+    expect(await screen.findByText("Swiggy")).toBeInTheDocument();
+    expect(screen.queryByText("Zomato")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(scroll.watching()).toBe(true);
+    });
+    scroll.reachEnd();
     expect(await screen.findByText("Zomato")).toBeInTheDocument();
     expect(screen.getByText("Swiggy")).toBeInTheDocument();
     expect(screen.getByText("That is all of November · 2 transactions")).toBeInTheDocument();

@@ -163,7 +163,7 @@ def test_edit_on_an_account_is_in_its_menu(signed_in_page: Page, books):
     )
 
 
-def test_load_more_loads_the_next_chunk_in_place(signed_in_page: Page, api: Api, books):
+def test_scrolling_down_loads_the_rest_in_place(signed_in_page: Page, api: Api, books):
     """A busy month: its entries come a chunk at a time (an account's page shows one month)."""
     page = signed_in_page
     last_month = local_today().replace(day=1) - timedelta(days=1)
@@ -180,12 +180,12 @@ def test_load_more_loads_the_next_chunk_in_place(signed_in_page: Page, api: Api,
     first = rows.count()
     assert 25 <= first <= 35, first
     expect(page.get_by_text("Shop 69")).to_have_count(0)
-    page.get_by_role("button", name="Load more").click()
+    rows.last.scroll_into_view_if_needed()
     expect(rows).not_to_have_count(first)
-    page.get_by_role("button", name="Load more").click()
-    expect(page.get_by_role("button", name="Load more")).to_have_count(0)
-    expect(page.get_by_text("Shop 69")).to_be_visible()
-    assert rows.count() == 70, "every entry once"
+    rows.last.scroll_into_view_if_needed()
+    expect(rows).to_have_count(70)
+    titles = {t.split("\n")[0] for t in rows.all_inner_texts()}
+    assert len(titles) == 70, "every entry once"
 
 
 def test_going_back_from_an_account_lands_on_the_accounts_page(signed_in_page: Page, api: Api, books):
