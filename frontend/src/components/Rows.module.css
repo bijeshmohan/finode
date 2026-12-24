@@ -74,6 +74,10 @@ button.row {
   justify-content: flex-start;
   min-width: 0;
 }
+/* A name with no line under it (every category) sits level with its icon tile. */
+[data-icon-tile] + .main:has(> :only-child) {
+  justify-content: center;
+}
 .name {
   font-weight: 500;
 }

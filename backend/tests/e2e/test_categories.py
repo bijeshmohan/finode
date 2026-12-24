@@ -45,6 +45,9 @@ def test_categories_are_listed_by_name_and_a_row_opens_its_sheet(signed_in_page:
     expect(page.locator("main").get_by_role("paragraph")).to_have_count(0)
     names = income.locator("[data-icon-tile] + span > span:first-child").all_text_contents()
     assert names == sorted(names, key=str.lower), names
+    tile = row(income, "Salary").locator("[data-icon-tile]").bounding_box()
+    name = row(income, "Salary").get_by_text("Salary", exact=True).bounding_box()
+    assert tile and name and abs(tile["y"] + tile["height"] / 2 - name["y"] - name["height"] / 2) <= 1, "level"
     page.get_by_role("radio", name="Expense").click()
     page.wait_for_url(re.compile(r"kind=expense"))
     expect(row(page.get_by_role("region", name="Expense"), "Rent")).to_have_count(1)
