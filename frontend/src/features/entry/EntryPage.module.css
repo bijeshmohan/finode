@@ -2,9 +2,7 @@
    colour, nothing else on screen. The page re-points the app's tokens at the kind's colours, so every part inside it
    (the rows, the payee, the chips) is drawn in them without a rule of its own; sheets open above it in the usual look. */
 .page {
-  --total-pad: var(--space-8) var(--space-6);
-  --total-close: var(--space-1) var(--space-4);
-  --text-hero: 4rem;
+  --said-pad: var(--space-8);
   position: fixed;
   inset: 0;
   z-index: 25;
@@ -41,10 +39,9 @@
   align-items: center;
   gap: var(--space-1);
   min-height: 2.5rem;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: 999px;
-  background: var(--surface);
+  background: none;
   color: var(--text);
   font: inherit;
   font-size: var(--text-lg);
@@ -65,11 +62,29 @@
 }
 
 .form {
+  width: 100%;
   max-width: 32rem;
   margin: 0 auto;
   padding: 0 var(--space-4) calc(env(safe-area-inset-bottom) + var(--space-4));
 }
+/* On a phone the page is one screen: the amount takes the room the rows and the keypad leave. */
+.touch {
+  display: flex;
+  flex-direction: column;
+}
+.touch .top {
+  width: 100%;
+}
+.touch .form {
+  flex: 1 0 auto;
+  gap: var(--space-2);
+  padding-bottom: 0;
+}
+.touch > section {
+  width: 100%;
+}
 .actions {
+  gap: var(--space-2-5);
   position: sticky;
   bottom: 0;
   padding: var(--space-2) 0 calc(env(safe-area-inset-bottom) + var(--space-2));
@@ -77,7 +92,6 @@
 }
 .save {
   min-height: 3.5rem;
-  border-radius: var(--radius);
   font-size: var(--text-lg);
   font-weight: 700;
 }
@@ -87,21 +101,28 @@
   padding: 0 var(--space-4) var(--space-8);
 }
 
-/* The payee, only once there is one or it is being typed: right under the amount, centred and bare. */
+/* The payee has one place, right under the amount: + Payee, the field or the name, centred and bare. */
 .payee {
-  margin: calc(-1 * var(--space-6)) auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
-  max-width: 22rem;
   text-align: center;
 }
-.payee:empty {
-  display: none;
+.payee > div {
+  align-self: stretch;
+}
+.payee input,
+.note {
+  align-self: center;
+  max-width: 16rem;
+  border-radius: 0;
 }
 .payee input {
   border: 0;
   background: transparent;
   text-align: center;
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 .payee input:focus,
@@ -110,65 +131,51 @@
   background: transparent;
   box-shadow: inset 0 -2px 0 var(--muted); /* a quiet underline instead of a box (mock-up 2) */
 }
-/* + Payee, Split, Note and More as soft chips under the card. */
-.chips {
+/* What else the entry says (who shares it, its tags, its note, the entry it belongs with): quiet text under the payee; a
+   tap changes it. */
+.said {
   display: flex;
-  gap: var(--space-2);
-  overflow-x: auto; /* one row, as the mock-up: More scrolls in rather than wrapping */
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+  column-gap: var(--space-3-5);
 }
-.chips > * {
-  flex: none;
-}
-.chip {
+.quiet {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  min-height: 2.25rem;
-  padding: 0 var(--space-3-5);
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.chip :global(.icon) {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-.chip[aria-pressed="true"] {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1.5px var(--text);
-}
-/* The earlier entry this one belongs with, in one quiet line: a tap opens More. */
-.related {
-  align-self: flex-start;
   max-width: 100%;
-  padding: 0 var(--space-1);
-  overflow: hidden;
+  min-height: 1.875rem;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+.quiet > span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+}
+.quiet :global(.icon) {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
 }
 .note {
   width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--space-3-5);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  min-height: 2.375rem;
+  border: 0;
+  background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: var(--text-body);
+  font-size: var(--text-input);
+  text-align: center;
 }
-.save {
-  border-radius: 999px;
+.note:focus,
+.note:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--muted);
 }

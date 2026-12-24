@@ -7,7 +7,7 @@
 .key {
   display: grid;
   place-items: center;
-  height: 3.4rem;
+  height: 3.125rem;
   border: 0;
   border-radius: var(--radius);
   background: none;

@@ -6,3 +6,9 @@ export async function pickKind(name: "Expense" | "Income" | "Transfer"): Promise
   await userEvent.click(screen.getByRole("button", { name: /^Kind: / }));
   await userEvent.click(await screen.findByRole("button", { name }));
 }
+
+/** Pick a line of the "…" menu beside Save. */
+export async function fromMenu(label: string) {
+  await userEvent.click(screen.getByRole("button", { name: "More" }));
+  await userEvent.click(screen.getByRole("button", { name: label }));
+}

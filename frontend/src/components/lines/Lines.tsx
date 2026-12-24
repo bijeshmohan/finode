@@ -1,5 +1,5 @@
-// The Add screen's card (the owner's choice, 2026-12-24, layout A): the amount, then one card laid out like an entry's
-// own page: the accounts, what it was for (Category) and which envelopes paid (Envelope), a row each, chosen in our own
+// What the Add screen is about (the owner's choice, 2026-12-24, the quiet page): the amount with the payee under it, then
+// plain rows: the accounts, what it was for (Category) and which envelopes paid (Envelope), one each, chosen in our own
 // picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
 // All the arithmetic is worked out from what was typed (layout.ts); the server decides what the choices record.
 import { type ReactNode, useId, useState } from "react";
@@ -13,17 +13,7 @@ import { allocation, differs, envelopeAfter, positive } from "../../lib/split";
 import { AmountField } from "../AmountField";
 import { CategoryIcon, CategoryIconTile } from "../CategoryIcon";
 import { Icon } from "../Icon";
-import {
-  canSwap,
-  chosen,
-  isCategorySide,
-  KINDS,
-  type Kind,
-  keepsChoice,
-  offered,
-  screenOrder,
-  type Side,
-} from "./kinds";
+import { chosen, isCategorySide, KINDS, type Kind, keepsChoice, offered, screenOrder, type Side } from "./kinds";
 import type { EnvelopeOption, Layout, LinesState, Part, PartRow } from "./layout";
 import styles from "./Lines.module.css";
 import { Picker } from "./Picker";
@@ -59,6 +49,18 @@ export function withKindChosen<S extends LinesState>(now: S, tapped: Kind, group
   return { ...now, kind, credit: keep("credit"), debit: keep("debit"), envelopes: [] };
 }
 
+/** The state with its sides turned round. */
+export function swapped<S extends LinesState>(now: S): S {
+  // The envelopes go: the money crosses the other way now.
+  return { ...now, credit: now.debit, debit: now.credit, envelopes: [] };
+}
+
+/** How big the amount is: as big as fits (a comma counts about half), and smaller where many rows need the room. */
+function sizeOf(total: string, dense: boolean): string {
+  const width = total.replace(/[,.]/g, "").length + 0.4 * (total.match(/[,.]/g) ?? []).length;
+  return `${String(Math.min(dense ? 3.5 : 5.25, 26 / Math.max(width, 1)))}rem`;
+}
+
 interface LinesProps<S extends LinesState> {
   state: S;
   update: Update<S>;
@@ -71,13 +73,13 @@ interface LinesProps<S extends LinesState> {
   onTyping: (row: Typing) => void;
   /** Whether the amount takes the focus at once. */
   autoFocus?: boolean;
-  /** The card is not drawn (an income's Split says both sides itself). */
+  /** The rows are not drawn (an income's Split says both sides itself). */
   hideSides?: boolean;
   /** The screen brings its own keypad for the amounts. */
   keypad?: boolean;
-  /** Drawn right under the amount (the payee). */
+  /** Drawn right under the amount (the payee, and what else was said). */
   afterTotal?: ReactNode;
-  /** Drawn after the card (the chips and what they open). */
+  /** Drawn after the rows (what a person or a shared income asks). */
   below?: ReactNode;
 }
 
@@ -114,17 +116,6 @@ export function Lines<S extends LinesState>({
     if (id !== null) setRows(part, (rows) => withChoice(rows, key, id));
   };
 
-  const swap = () => {
-    update((now) => ({
-      ...now,
-      credit: now.debit,
-      debit: now.credit,
-      envelopes: [], // the money crosses the other way now
-      // An expense turned round is no longer an expense (a refund, say): every account is offered again.
-      kind: now.kind === "transfer" ? "transfer" : "other",
-    }));
-  };
-
   const titleOf = (part: Part) => (part === "envelopes" ? "Envelope" : KINDS[state.kind][part].title);
   const isFiling = (part: Part) => part === "envelopes" || isCategorySide(state.kind, part);
   const nameOf = (part: Part, id: string | null) =>
@@ -145,23 +136,25 @@ export function Lines<S extends LinesState>({
   /** What the open row says: where the entry waits to be told, or what nobody has taken yet. */
   const openText = (part: Part, several: boolean) => {
     if (part === "envelopes" && laid.way === "in") return "Unallocated";
-    if (several) return isFiling(part) ? "None yet" : "Choose";
-    return isFiling(part) ? "Optional" : "Choose";
+    const what = part === "envelopes" ? "envelope" : isFiling(part) ? "category" : "account";
+    if (several && isFiling(part)) return `No ${what}`;
+    if (state.kind === "transfer" || state.kind === "other") {
+      if (part !== "envelopes") return `${titleOf(part)} account`;
+    }
+    return `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
   };
 
   const mark = (part: Part, row: PartRow) => {
-    const settled = part === "envelopes" && row.choice === null && laid.way === "in";
-    if (row.choice === null && !settled) {
-      return (
-        <span className={`${styles.mark} ${styles.dashed}`}>
-          {part === "envelopes" ? <Icon name="mail" /> : <Icon name={isFiling(part) ? "tag" : "plus"} />}
-        </span>
-      );
-    }
-    if (part === "envelopes") {
+    if (part === "envelopes" || row.choice === null) {
       return (
         <span className={styles.mark}>
-          <Icon name="mail" />
+          {part === "envelopes" ? (
+            <Icon name="mail" />
+          ) : isFiling(part) ? (
+            <Icon name="tag" />
+          ) : (
+            <CategoryIcon name="wallet" />
+          )}
         </span>
       );
     }
@@ -169,7 +162,7 @@ export function Lines<S extends LinesState>({
     if (isFiling(part)) return <CategoryIconTile name={option?.icon ?? "tag"} tint={option?.tint} />;
     return (
       <span className={styles.mark}>
-        <CategoryIcon name={option?.icon ?? "landmark"} size={16} />
+        <CategoryIcon name={option?.icon ?? "landmark"} />
       </span>
     );
   };
@@ -186,82 +179,80 @@ export function Lines<S extends LinesState>({
     );
     return (
       <section key={part} className={styles.group} aria-labelledby={`${base}-${part}`}>
-        <h2 id={`${base}-${part}`} className={styles.label}>
+        <h2 id={`${base}-${part}`} className="sr-only">
           {title}
         </h2>
-        <div className={styles.rows}>
-          {rows.map((row, index) => {
-            const name = nameOf(part, row.choice);
-            const valueId = `${base}-${part}-${row.key}`;
-            const active = typing?.part === part && typing.key === row.key;
-            // One row is the whole amount and says nothing of it; what it says is what differs from it.
-            const says = rows.length > 1 || (row.choice !== null && differs(row.value, state.total));
-            return (
-              <div key={row.key} className={styles.row} data-open={row.choice === null ? "" : undefined}>
-                <button
-                  type="button"
-                  className={styles.pick}
-                  aria-labelledby={`${base}-${part} ${valueId}`}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setPicking({ part, key: row.key });
-                  }}
-                >
-                  {mark(part, row)}
-                  <span id={valueId} className={styles.text}>
-                    <span className={styles.name}>{name ?? openText(part, rows.length > 1)}</span>{" "}
-                    {part === "envelopes" && holds(row)}
-                    {row.postedOn !== null && row.postedOn !== state.date && (
-                      <span className={styles.sub}>Posts {shortDate(row.postedOn, today)}</span>
-                    )}
-                  </span>
-                </button>
-                {!says ? (
-                  <span className={styles.chevron} aria-hidden="true">
-                    <Icon name="chevron-right" />
-                  </span>
-                ) : row.choice === null || rows.length === 1 ? (
-                  <span className={styles.rowAmount}>
-                    <span className={styles.figure}>{money(row.value)}</span>
-                  </span>
-                ) : (
-                  <RowAmount
-                    label={name ?? title}
-                    value={row.value}
-                    symbol={symbol === "₹" ? symbol : ""}
-                    rest={index === rest}
-                    quiet={part === "envelopes"}
-                    active={active}
-                    keypad={keypad}
-                    grouping={grouping}
-                    onActive={() => {
-                      onTyping({ part, key: row.key });
-                    }}
-                    onChange={(amount) => {
-                      setRows(part, (now) => withAmount(now, row.key, amount));
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
-          {positive(whole) && over.over && (
-            <p className={styles.over} aria-live="polite">
-              {`${formatMoney(over.left.replace("-", ""), grouping)}${code ? ` ${code}` : ""} over`}
-            </p>
-          )}
-          {part === "credit" && canSwap(state.kind) && (
-            <button
-              type="button"
-              className={styles.swap}
-              aria-label="Swap From and To"
-              title="Swap From and To"
-              onClick={swap}
+        {rows.map((row, index) => {
+          const name = nameOf(part, row.choice);
+          const valueId = `${base}-${part}-${row.key}`;
+          const active = typing?.part === part && typing.key === row.key;
+          // One row is the whole amount and says nothing of it; what it says is what differs from it.
+          const says = rows.length > 1 || (row.choice !== null && differs(row.value, state.total));
+          const open = row.choice === null;
+          // Which way the money goes, where the account's name alone does not say it.
+          const way = !open && index === 0 && !isFiling(part) && title !== "" && state.kind !== "expense";
+          const text = name ?? openText(part, rows.length > 1);
+          const sub = part === "envelopes" ? holds(row) : null;
+          return (
+            <div
+              key={row.key}
+              className={styles.row}
+              data-open={open && !(part === "envelopes" && laid.way === "in") ? "" : undefined}
             >
-              <Icon name="swap" />
-            </button>
-          )}
-        </div>
+              <button
+                type="button"
+                className={styles.pick}
+                aria-labelledby={text.startsWith(title) ? valueId : `${base}-${part} ${valueId}`}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setPicking({ part, key: row.key });
+                }}
+              >
+                {mark(part, row)}
+                <span id={valueId} className={styles.text}>
+                  {way && (
+                    <span className={styles.way} aria-hidden="true">
+                      {title}
+                    </span>
+                  )}
+                  <span className={styles.name}>{text}</span>{" "}
+                  {open && isFiling(part) && rows.length === 1 && <span className="sr-only">optional</span>}
+                  {says && sub}
+                  {row.postedOn !== null && row.postedOn !== state.date && (
+                    <span className={styles.sub}>Posts {shortDate(row.postedOn, today)}</span>
+                  )}
+                </span>
+                {!says && sub}
+              </button>
+              {!says ? null : row.choice === null || rows.length === 1 ? (
+                <span className={styles.rowAmount}>
+                  <span className={styles.figure}>{money(row.value)}</span>
+                </span>
+              ) : (
+                <RowAmount
+                  label={name ?? title}
+                  value={row.value}
+                  symbol={symbol === "₹" ? symbol : ""}
+                  rest={index === rest}
+                  active={active}
+                  keypad={keypad}
+                  grouping={grouping}
+                  onActive={() => {
+                    onTyping({ part, key: row.key });
+                  }}
+                  onChange={(amount) => {
+                    setRows(part, (now) => withAmount(now, row.key, amount));
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+        {positive(whole) && over.over && (
+          <p className={styles.over} aria-live="polite">
+            {`${formatMoney(over.left.replace("-", ""), grouping)}${code ? ` ${code}` : ""} over`}
+          </p>
+        )}
       </section>
     );
   };
@@ -283,38 +274,44 @@ export function Lines<S extends LinesState>({
   const pickedIds = picked.flatMap((r) => (r.choice === null ? [] : [r.choice]));
   const pickedRow = picking ? picked.find((r) => r.key === picking.key) : undefined;
 
+  const dense = count > 5;
+
   return (
     <>
-      <div
-        role="presentation"
-        className={count > 4 ? `${styles.total} ${styles.close}` : styles.total}
-        onFocus={() => {
-          onTyping(null);
-        }}
-      >
-        {symbol === "₹" && <span className={styles.symbol}>₹</span>}
-        <AmountField
-          id="total"
-          label="Amount"
-          big
-          groupAsTyped
-          // eslint-disable-next-line jsx-a11y-x/no-autofocus -- only on a computer, where it raises no keypad (the screen decides)
-          autoFocus={autoFocus}
-          value={state.total}
-          onChange={(total) => {
-            update((now) => ({ ...now, total }));
+      <div className={dense ? `${styles.said} ${styles.close}` : styles.said}>
+        <div
+          role="presentation"
+          className={styles.total}
+          style={{ fontSize: sizeOf(state.total, dense) }}
+          onFocus={() => {
+            onTyping(null);
           }}
-          places={places}
-          grouping={grouping}
-          keypad={keypad}
-        />
-        {symbol !== "₹" && <span className={styles.code}>{symbol}</span>}
+        >
+          {symbol === "₹" && <span className={styles.symbol}>₹</span>}
+          <AmountField
+            id="total"
+            label="Amount"
+            big
+            short
+            groupAsTyped
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- only on a computer, where it raises no keypad (the screen decides)
+            autoFocus={autoFocus}
+            value={state.total}
+            onChange={(total) => {
+              update((now) => ({ ...now, total }));
+            }}
+            places={places}
+            grouping={grouping}
+            keypad={keypad}
+          />
+          {symbol !== "₹" && <span className={styles.code}>{symbol}</span>}
+        </div>
+
+        {afterTotal}
       </div>
 
-      {afterTotal}
-
       {!hideSides && (
-        <div className={count > 4 ? `${styles.card} ${styles.dense}` : styles.card} data-testid="entry-card">
+        <div className={dense ? `${styles.card} ${styles.dense}` : styles.card} data-testid="entry-card">
           {parts.map(group)}
         </div>
       )}

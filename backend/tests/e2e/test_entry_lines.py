@@ -10,7 +10,7 @@ from finode.clock import local_today
 
 from ..books import leg
 from .conftest import Api
-from .test_entry import choose, choose_several, type_payee
+from .test_entry import choose, choose_several, from_menu, type_payee
 
 
 def section(page: Page, title: str):
@@ -26,9 +26,9 @@ def amount_of(page: Page, name: str):
 
 
 def posts_on(page: Page, name: str, day: str):
-    """The day an account posts its line, under More."""
-    page.get_by_role("button", name="More", exact=True).click()
-    sheet = page.get_by_role("dialog", name="More")
+    """The day an account posts its line, from the menu."""
+    from_menu(page, "Posting day")
+    sheet = page.get_by_role("dialog", name="Posting day")
     sheet.get_by_label(f"{name} posts it on").fill(day)
     sheet.get_by_role("button", name="Done").click()
     expect(sheet).to_have_count(0)
@@ -48,7 +48,7 @@ def test_the_last_takes_the_rest_and_typing_less_leaves_some(signed_in_page: Pag
     expect(amount_of(page, "Checking")).to_have_value("400")
     amount_of(page, "Checking").fill("300")
     expect(rows(page, "From")).to_have_count(3)
-    expect(rows(page, "From").nth(2)).to_contain_text("Choose")
+    expect(rows(page, "From").nth(2)).to_contain_text("Account")
     amount_of(page, "Checking").fill("400")
     expect(rows(page, "From")).to_have_count(2)
 

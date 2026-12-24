@@ -26,6 +26,12 @@ def type_payee(page: Page, name: str):
     field.fill(name)
 
 
+def from_menu(page: Page, label: str):
+    """Pick a line of the "…" menu beside Save."""
+    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("group", name="Add to this entry").get_by_role("button", name=label, exact=True).click()
+
+
 def offered(page: Page, title: str) -> list[str]:
     side(page, title).click()
     sheet = page.get_by_role("dialog", name=title)
@@ -41,7 +47,7 @@ def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     # The category and the envelope can be said while recording, and need not be (2026-12-24).
     assert offered(page, "From") == ["Cash", "Credit"]
     assert offered(page, "Category") == ["Expense categories"]
-    expect(side(page, "Envelope")).to_contain_text("Optional")
+    expect(side(page, "Envelope")).to_contain_text("optional")
     pick_kind(page, "Income")
     assert offered(page, "Into") == ["Cash", "Credit"]
     assert offered(page, "Category") == ["Income categories"]
@@ -117,11 +123,13 @@ def test_a_sip_into_an_investment_is_a_plain_transfer(signed_in_page: Page, book
 def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
+    page.get_by_role("button", name="More", exact=True).click()
     expect(page.get_by_role("button", name="Swap From and To")).to_have_count(0)
+    page.keyboard.press("Escape")
     pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
     choose(page, "To", "Cash")
-    page.get_by_role("button", name="Swap From and To").click()
+    from_menu(page, "Swap From and To")
     expect(side(page, "From")).to_contain_text("Cash")
     expect(side(page, "To")).to_contain_text("Checking")
     expect(page.get_by_role("button", name="Kind: Transfer")).to_be_visible()
@@ -136,7 +144,7 @@ def test_editing_keeps_what_was_recorded(signed_in_page: Page, books, api: Api):
     )
     page.goto(f"/transactions/{entry['id']}/edit")
     expect(page.get_by_role("button", name="Kind: Expense")).to_be_visible()
-    expect(page.get_by_label("Amount", exact=True)).to_have_value("40.00")
+    expect(page.get_by_label("Amount", exact=True)).to_have_value("40")
     page.get_by_label("Amount", exact=True).fill("55")
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
@@ -181,7 +189,7 @@ def test_a_payee_chip_fills_the_payee_only_and_closes_the_field(signed_in_page: 
     expect(page.get_by_label("Payee", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Add a payee")).to_have_count(0)
     expect(chips(page)).to_have_count(0)
-    expect(side(page, "From")).to_contain_text("Choose")
+    expect(side(page, "From")).to_contain_text("Account")
 
 
 def test_the_chips_narrow_as_you_type(signed_in_page: Page, books, api: Api):
@@ -247,21 +255,20 @@ def test_add_related_opens_the_form_linked_and_saves_the_link(signed_in_page: Pa
     assert any(t.get("related_id") == first["id"] for t in api.get("/transactions/"))
 
 
-def test_the_picker_relates_an_entry_and_the_chip_removes_it(signed_in_page: Page, books, api: Api):
+def test_the_menu_relates_an_entry_and_its_line_removes_it(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     history(api, books, "Amazon")
     page.goto("/transactions/new")
-    page.get_by_role("button", name="More", exact=True).click()
-    page.get_by_role("button", name="Related to an earlier entry").click()
+    from_menu(page, "Related entry")
     page.get_by_label("Search transactions").fill("ama")
     page.get_by_role("dialog", name="Related to…").get_by_role("button", name=re.compile("Amazon")).click()
-    more = page.get_by_role("dialog", name="More")
-    expect(more).to_contain_text("Amazon")
-    more.get_by_role("button", name="Remove the link").click()
-    expect(more.get_by_role("button", name="Related to an earlier entry")).to_be_visible()
+    line = page.get_by_role("button", name=re.compile("^Related to Amazon"))
+    line.click()
+    page.get_by_role("dialog", name="Related entry").get_by_role("button", name="Remove the link").click()
+    expect(line).to_have_count(0)
 
 
-def test_the_date_is_a_chip_that_names_the_day(signed_in_page: Page, books):
+def test_the_date_names_the_day(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
     expect(page.get_by_label("Date").locator("xpath=..")).to_contain_text(re.compile(r"^Today$"))
@@ -308,15 +315,18 @@ def test_choosing_tags_and_making_a_new_one(signed_in_page: Page, books, api: Ap
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("12")
     choose(page, "From", "Checking")
-    page.get_by_role("button", name="Add a note").click()
+    from_menu(page, "Note")
     page.get_by_label("Note", exact=True).fill("lunch #work")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("button", name="Note: lunch #work")).to_be_visible()
+    from_menu(page, "Tags")
     page.get_by_role("button", name="Find or add a tag").click()
     page.get_by_label("Find or create a tag").fill("2026 goa")
     expect(page.get_by_text("A tag starts with a letter")).to_be_visible()
     page.get_by_label("Find or create a tag").fill("Goa Trip")
     page.get_by_role("button", name="Create goa-trip").click()
     page.get_by_role("button", name="Close the search").click()
-    expect(page.get_by_role("button", name="goa-trip")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="goa-trip", exact=True)).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     newest = api.get("/transactions/")[0]
@@ -332,6 +342,7 @@ def test_editing_an_entry_shows_its_tags_and_saves_the_changes(signed_in_page: P
         postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
     )
     page.goto(f"/transactions/{entry['id']}/edit")
+    page.get_by_role("button", name="Tags: work").click()
     tag = page.get_by_role("group", name="Tags").get_by_role("button", name="work")
     expect(tag).to_have_attribute("aria-pressed", "true")
     tag.click()
@@ -353,7 +364,7 @@ def test_repeat_and_edit_from_the_sheet(signed_in_page: Page, books, api: Api):
     page.get_by_role("dialog", name="Transaction details").get_by_label("More actions").click()
     page.get_by_role("dialog", name="Transaction details").get_by_role("link", name="Repeat").click()
     page.wait_for_url(re.compile(r"/transactions/new\?repeat="))
-    expect(page.get_by_label("Amount", exact=True)).to_have_value("1,286.00")
+    expect(page.get_by_label("Amount", exact=True)).to_have_value("1,286")
     expect(page.get_by_role("button", name="Payee: DMart")).to_be_visible()
     expect(side(page, "From")).to_contain_text("Checking")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
@@ -420,24 +431,30 @@ def test_the_amount_is_a_bare_figure_with_the_rupee_sign_against_it(signed_in_pa
     # On the kind's page the sign is the page's ink, raised and smaller than the digits (mock-up, 2026-12-13).
     size = "e => parseFloat(getComputedStyle(e).fontSize)"
     assert sign.evaluate(size) < field.evaluate(size), "smaller than the digits"
-    sign_box, field_box = sign.bounding_box(), field.bounding_box()
-    assert sign_box and field_box
-    assert 0 <= field_box["x"] - (sign_box["x"] + sign_box["width"]) <= 16, "the sign sits against the digits"
-    assert field_box["width"] < 200, "the field is as wide as what is typed"
+    # Reduced motion cuts every transition to 0.01ms, not to nothing: a new width is there a frame later (base.css). Both
+    # are measured in the same moment, once it is.
+    gap, width = field.evaluate(
+        """async (e, sign) => {
+            await Promise.all(document.getAnimations().map((a) => a.finished));
+            const box = e.getBoundingClientRect();
+            return [box.x - sign.getBoundingClientRect().right, box.width];
+        }""",
+        sign.element_handle(),
+    )
+    assert 0 <= gap <= 16, "the sign sits against the digits"
+    assert width < 200, "the field is as wide as what is typed"
 
 
 def tile(page: Page, title: str):
     return side(page, title).locator("svg").first
 
 
-def test_an_empty_row_is_dashed_and_a_chosen_one_shows_its_icon(signed_in_page: Page, books):
+def test_an_empty_row_shows_a_plain_mark_and_a_chosen_one_its_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    border = "e => getComputedStyle(e.parentElement).borderTopStyle"
-    assert tile(page, "From").evaluate(border) == "dashed"
+    expect(tile(page, "From")).to_have_attribute("data-icon", "wallet")
     choose(page, "From", "Checking")
     expect(tile(page, "From")).to_have_attribute("data-icon", "banknote")
-    assert tile(page, "From").evaluate(border) == "none"
     choose(page, "Category", "Groceries")
     expect(tile(page, "Category")).to_have_attribute("data-icon", re.compile("."))
 

@@ -1,5 +1,6 @@
 // The amount of a row where a part has several: typed straight into the row. The one being typed is underlined; with
-// the screen's own keypad (a phone) the keys go into it. The row that takes the rest says so, until it is typed over.
+// the screen's own keypad (a phone) the keys go into it. The row that takes the rest follows the total, until it is typed
+// over.
 import { useEffect, useRef, useState } from "react";
 
 import { usePlaces } from "../../app/currency";
@@ -11,9 +12,8 @@ interface RowAmountProps {
   /** What the row comes to: typed, or the rest. */
   value: string;
   symbol: string;
+  /** Takes what is left. */
   rest: boolean;
-  /** Does not say "the rest": an envelope's row keeps its room for what the envelope has left. */
-  quiet: boolean;
   /** The keypad types here. */
   active: boolean;
   keypad: boolean;
@@ -30,7 +30,6 @@ export function RowAmount({
   value,
   symbol,
   rest,
-  quiet,
   active,
   keypad,
   grouping,
@@ -53,7 +52,6 @@ export function RowAmount({
   const shown = emptied ? "" : groupAmount(rest ? short(value) : value, grouping);
   return (
     <label className={active ? `${styles.rowAmount} ${styles.typing}` : styles.rowAmount}>
-      {rest && !quiet && shown !== "" && <small aria-hidden="true">the rest</small>}
       <span className={styles.figure}>
         {shown !== "" && <span aria-hidden="true">{symbol}</span>}
         <input

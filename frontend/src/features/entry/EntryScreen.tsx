@@ -1,5 +1,6 @@
-// The Add / Edit screen: what kind of entry, the amount, and one card of what it is (the accounts, the category, the
-// envelope; components/lines/Lines), then the chips for what few entries need. The server decides what the choices record
+// The Add / Edit screen, a quiet page (the owner's choice, 2026-12-24): what kind of entry, the amount with + Payee right
+// under it, a row for each account, category and envelope (components/lines/Lines), and the keypad. The rest waits in the
+// "…" beside Save, and once said reads as quiet text under the payee. The server decides what the choices record
 // (services/entry.py); this screen only sends them.
 import { useState } from "react";
 
@@ -12,9 +13,9 @@ import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { type EntryKind, KIND_NAMES, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
-import { isAccount, type Kind, labelOf, withPerson } from "../../components/lines/kinds";
+import { canSwap, isAccount, type Kind, labelOf, withPerson } from "../../components/lines/kinds";
 import { type BillShare, layOut, linesBody, type LinesState } from "../../components/lines/layout";
-import { Lines, type Typing, withKindChosen } from "../../components/lines/Lines";
+import { Lines, swapped, type Typing, withKindChosen } from "../../components/lines/Lines";
 import { datesFrom, type RowState, startRows, withAmount } from "../../components/lines/rows";
 import { cleanAmount, type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import { safeNext } from "../../lib/safeNext";
@@ -23,7 +24,8 @@ import { useDeleteTransaction } from "../transactions/queries";
 import styles from "../../components/lines/Form.module.css";
 import { PayeeField } from "../../components/lines/PayeeField";
 import type { PickGroup } from "../../components/lines/queries";
-import { MoreSheet } from "./MoreSheet";
+import { EntryMenu, type MenuItem } from "./EntryMenu";
+import { PostingSheet, RelatedEntrySheet } from "./MoreSheet";
 import {
   carryIncome,
   expenseBody,
@@ -36,7 +38,7 @@ import {
 import { IncomeShareEditor } from "./ShareEditor";
 import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
-import { useRowName } from "./RelatedPicker";
+import { RelatedSheet, useRowName } from "./RelatedPicker";
 import { askOf, SplitRow, SplitSheet } from "./SplitSheet";
 import bold from "./EntryPage.module.css";
 import { type Key, Keypad, wantsKeypad } from "./Keypad";
@@ -63,7 +65,7 @@ function startState(form: EntryFormView, grouping: Grouping, places: number): En
     rows.map((r) => (labelOf(r.choice, form.groups) === null ? { ...r, choice: null } : r));
   const start: EntryState = {
     kind: form.kind,
-    total: form.total ? groupAmount(form.total, grouping) : "",
+    total: form.total ? groupAmount(form.total.replace(/\.0+$/, ""), grouping) : "",
     payee: form.payee,
     payeePerson: form.payee_person,
     date: form.date,
@@ -137,7 +139,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const [noteOpen, setNoteOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const [payeeOpen, setPayeeOpen] = useState(false);
-  const [more, setMore] = useState(false);
+  const [tagging, setTagging] = useState(false);
+  // What the "…" menu opens in a sheet: the posting days, the related entry, or the search for one.
+  const [sheet, setSheet] = useState<"posting" | "related" | "find" | null>(null);
   const [typing, setTyping] = useState<Typing>(null);
   const person =
     state.kind === "transfer" &&
@@ -148,7 +152,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const outside = person && (state.outside ?? false);
   const note = outside ? "" : noteForPeople(state, groups, grouping);
   const editing = transactionId !== undefined;
-  const noteShown = noteOpen || state.comment !== "";
+  const closeSheet = () => {
+    setSheet(null);
+  };
   const leave = () => {
     goBack(back ? safeNext(back) : "/transactions");
   };
@@ -182,7 +188,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   /** A key goes into the row being typed, else into the amount. The row that takes the rest is typed over. */
   const press = (key: Key) => {
     const typed = (was: string) => {
-      // An amount written out whole (900.00) is typed on from its last digit that counts.
+      // A row written out whole (900.00) is typed on from its last digit that counts.
       const raw = was.replace(/,/g, "").replace(new RegExp(`\\.0{${String(Math.max(places, 1))}}$`), "");
       return groupAmount(cleanAmount(key === "back" ? raw.slice(0, -1) : raw + key, places), grouping);
     };
@@ -299,8 +305,67 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
     />
   );
 
+  const menu: MenuItem[] = [
+    {
+      icon: "tag",
+      label: "Tags",
+      onPick: () => {
+        setTagging(!tagging);
+      },
+    },
+    ...(shareable(state.kind)
+      ? [
+          {
+            icon: "user" as const,
+            label: split && !bill ? "Don't split" : "Split with people",
+            onPick: () => {
+              if (state.kind === "expense") setSplitting(true);
+              else chooseMode(split ? "simple" : "split");
+            },
+          },
+        ]
+      : []),
+    {
+      icon: "list",
+      label: "Note",
+      onPick: () => {
+        setNoteOpen(true);
+      },
+    },
+    ...(canSwap(state.kind)
+      ? [
+          {
+            icon: "swap" as const,
+            label: "Swap From and To",
+            onPick: () => {
+              setTyping(null);
+              update(swapped);
+            },
+          },
+        ]
+      : []),
+    ...(postings.length > 0
+      ? [
+          {
+            icon: "calendar" as const,
+            label: "Posting day",
+            onPick: () => {
+              setSheet("posting");
+            },
+          },
+        ]
+      : []),
+    {
+      icon: "link",
+      label: "Related entry",
+      onPick: () => {
+        setSheet(state.related ? "related" : "find");
+      },
+    },
+  ];
+
   return (
-    <div className={bold.page} data-entry-kind={colour}>
+    <div className={keypad ? `${bold.page} ${bold.touch}` : bold.page} data-entry-kind={colour}>
       <div className={bold.top}>
         <BackLink className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
           <Icon name="close" />
@@ -341,120 +406,111 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           hideSides={split && !bill}
           keypad={keypad}
           afterTotal={
-            <div className={bold.payee}>
-              <PayeeField
-                value={state.payee}
-                onChange={(payee) => {
-                  change({ payee });
-                }}
-                person={state.payeePerson}
-                onPerson={(payeePerson) => {
-                  change({ payeePerson });
-                }}
-                editing={editing}
-                canName={shareable(state.kind) && !split}
-                open={payeeOpen}
-                onOpen={() => {
-                  setPayeeOpen(true);
-                }}
-                onClose={() => {
-                  setPayeeOpen(false);
-                }}
-              />
-            </div>
-          }
-          below={
             <>
-              {bill && (
-                <SplitRow
-                  share={state.expenseShare}
-                  people={form.people}
-                  total={amount}
+              <div className={bold.payee}>
+                <PayeeField
+                  value={state.payee}
+                  onChange={(payee) => {
+                    change({ payee });
+                  }}
+                  person={state.payeePerson}
+                  onPerson={(payeePerson) => {
+                    change({ payeePerson });
+                  }}
+                  editing={editing}
+                  canName={shareable(state.kind) && !split}
+                  open={payeeOpen}
                   onOpen={() => {
-                    setSplitting(true);
+                    setPayeeOpen(true);
+                  }}
+                  onClose={() => {
+                    setPayeeOpen(false);
                   }}
                 />
-              )}
-              {/* What an entry may also say; the tags have their row above the keypad. */}
-              <div className={bold.chips}>
-                {state.payee.trim() === "" && !payeeOpen && (
-                  <button
-                    type="button"
-                    className={bold.chip}
-                    aria-label="Add a payee"
-                    onClick={() => {
-                      setPayeeOpen(true);
-                    }}
-                  >
-                    <Icon name="plus" />
-                    Payee
-                  </button>
-                )}
-                {shareable(state.kind) && !bill && (
-                  <button
-                    type="button"
-                    className={bold.chip}
-                    aria-pressed={split}
-                    onClick={() => {
-                      if (state.kind === "expense") setSplitting(true);
-                      else chooseMode(split ? "simple" : "split");
-                    }}
-                  >
-                    <Icon name="user" />
-                    Split
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={bold.chip}
-                  aria-pressed={noteShown}
-                  aria-label="Add a note"
-                  onClick={() => {
-                    setNoteOpen(true);
-                  }}
-                >
-                  <Icon name="list" />
-                  Note
-                </button>
-                <button
-                  type="button"
-                  className={bold.chip}
-                  aria-pressed={state.related !== null || postings.some((r) => r.date !== state.date)}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setMore(true);
-                  }}
-                >
-                  <Icon name="more" />
-                  More
-                </button>
               </div>
-              {state.related && (
-                <button
-                  type="button"
-                  className={bold.related}
-                  onClick={() => {
-                    setMore(true);
-                  }}
-                >
-                  {`Related to ${rowName(state.related)}`}
-                </button>
+              {(bill || state.tags.length > 0 || state.related !== null || (state.comment !== "" && !noteOpen)) && (
+                <div className={bold.said}>
+                  {bill && (
+                    <SplitRow
+                      className={bold.quiet}
+                      share={state.expenseShare}
+                      people={form.people}
+                      total={amount}
+                      onOpen={() => {
+                        setSplitting(true);
+                      }}
+                    />
+                  )}
+                  {state.tags.length > 0 && (
+                    <button
+                      type="button"
+                      className={bold.quiet}
+                      aria-label={`Tags: ${state.tags.join(", ")}`}
+                      aria-expanded={tagging}
+                      onClick={() => {
+                        setTagging(!tagging);
+                      }}
+                    >
+                      <Icon name="tag" />
+                      <span>{state.tags.join(", ")}</span>
+                    </button>
+                  )}
+                  {state.comment !== "" && !noteOpen && (
+                    <button
+                      type="button"
+                      className={bold.quiet}
+                      aria-label={`Note: ${state.comment}`}
+                      onClick={() => {
+                        setNoteOpen(true);
+                      }}
+                    >
+                      <Icon name="list" />
+                      <span>{state.comment}</span>
+                    </button>
+                  )}
+                  {state.related && (
+                    <button
+                      type="button"
+                      className={bold.quiet}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setSheet("related");
+                      }}
+                    >
+                      <Icon name="link" />
+                      <span>{`Related to ${rowName(state.related)}`}</span>
+                    </button>
+                  )}
+                </div>
               )}
-              {noteShown && (
+              {noteOpen && (
                 <input
                   className={bold.note}
                   type="text"
                   maxLength={200}
                   placeholder="Note"
                   aria-label="Note"
+                  enterKeyHint="done"
                   value={state.comment}
-                  autoFocus={noteOpen && !state.comment}
+                  // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field opens because the person asked to type in it
+                  autoFocus
                   onChange={(event) => {
                     change({ comment: event.target.value });
                   }}
+                  onBlur={() => {
+                    setNoteOpen(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== "Escape") return;
+                    event.preventDefault(); // Enter ends the note, it does not save the entry
+                    setNoteOpen(false);
+                  }}
                 />
               )}
-
+            </>
+          }
+          below={
+            <>
               {person && (
                 <>
                   <div className={styles2.seg} role="radiogroup" aria-label="Inside or outside the budget">
@@ -518,22 +574,25 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             {problem ?? messageOf(save.error)}
           </p>
         )}
-        <TagRow
-          tags={state.tags}
-          payee={state.payee}
-          onTags={(tags) => {
-            change({ tags });
-          }}
-        />
+        {tagging && (
+          <TagRow
+            tags={state.tags}
+            payee={state.payee}
+            onTags={(tags) => {
+              change({ tags });
+            }}
+          />
+        )}
         {keypad && <Keypad onKey={press} places={places} />}
         <div className={`${styles.actions} ${bold.actions}`}>
+          <EntryMenu items={menu} />
           <button
             type="submit"
             className={`${styles.primary} ${bold.save}`}
             disabled={save.isPending}
             aria-busy={save.isPending}
           >
-            {editing ? "Save changes" : colour === "other" ? "Save" : `Save ${colour}`}
+            {editing ? "Save changes" : "Save"}
           </button>
         </div>
       </form>
@@ -576,21 +635,37 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         />
       )}
 
-      {more && (
-        <MoreSheet
+      {sheet === "posting" && (
+        <PostingSheet
           date={state.date}
           postings={postings}
           onPosting={(key, postedOn) => {
             const set = (rows: RowState[]) => rows.map((r) => (r.key === key ? { ...r, postedOn } : r));
             update((now) => ({ ...now, credit: set(now.credit), debit: set(now.debit) }));
           }}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet === "related" && state.related && (
+        <RelatedEntrySheet
           related={state.related}
-          onRelated={(related) => {
-            change({ related });
+          onRemove={() => {
+            change({ related: null });
+            closeSheet();
           }}
+          onChange={() => {
+            setSheet("find");
+          }}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet === "find" && (
+        <RelatedSheet
           exclude={transactionId}
-          onClose={() => {
-            setMore(false);
+          onClose={closeSheet}
+          onPick={(related) => {
+            change({ related });
+            closeSheet();
           }}
         />
       )}

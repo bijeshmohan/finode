@@ -1,43 +1,81 @@
 package app.finode.ui
 
-
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,21 +83,6 @@ import androidx.compose.ui.unit.sp
 import app.finode.entry.Kind
 import app.finode.money.cleanAmount
 import app.finode.money.formatMoney
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.onLongClick
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
-import androidx.compose.ui.input.pointer.pointerInput
 
 /** The kind's glyph in the + menu (components/icons.json). */
 internal val Kind.glyph: String
@@ -154,143 +177,165 @@ internal fun typedFigure(amount: String, books: Books): String {
     return if ("." in amount) grouped + "." + amount.substringAfter(".") else grouped
 }
 
-/** The Add page (2026-12-13, the owner's choice): the whole screen in the kind's colour. Close and the kind (a menu) at
- * the top left, the date at the right; the amount large, with the payee under it once there is one; the card of accounts,
- * category and envelope (2026-12-24, ui/EntryCard.kt); the chips, + Payee first; the tag row; a keypad of rounded tonal
- * keys; and the big pill "Save expense". */
+/** One line of the page's "…" menu; [on]: ticked, for what is simply on or off. */
+internal data class MenuLine(val label: String, val icon: String, val on: Boolean = false, val onClick: () -> Unit)
+
+/** The Add page (2026-12-13, the owner's choice): the whole screen in the kind's colour, and quiet (2026-12-24, project
+ * files record-page-payee/). Close, the kind (a menu) and the date at the top; the amount large, with [payee] right under
+ * it; the [rows] of accounts, category and envelope (ui/EntryCard.kt); finode's keypad; and at the bottom "…", a menu with
+ * all an entry may also say, beside Save. While the payee is typed the phone's keyboard takes the place of what is below. */
 @Composable
 internal fun BoldEntryPage(
     paint: KindPaint,
     kind: Kind,
     amount: String,
-    /** Whether the keypad types into the amount, and not into a row of the card. */
+    /** Whether the keypad types into the amount, and not into a row. */
     typing: Boolean,
-    payee: String,
+    /** The payee is being typed. */
+    naming: Boolean,
     dateLabel: String,
     books: Books,
     modifier: Modifier,
-    /** Many rows on the card: the amount and the keypad give them room. */
+    /** Many rows: the amount and the keypad give them room. */
     dense: Boolean,
-    card: @Composable () -> Unit,
-    chips: @Composable () -> Unit,
-    /** The tag row (2026-12-14), right above the keypad. */
-    tagRow: @Composable () -> Unit,
+    payee: @Composable () -> Unit,
+    rows: @Composable () -> Unit,
+    /** The tag row (2026-12-14), right above the keypad, once Tags is picked in the menu. */
+    tagRow: (@Composable () -> Unit)?,
     /** What the keypad types into: the amount, or a row's part of it. */
     keypadAmount: String,
     problem: String?,
     saving: Boolean,
     saveLabel: String,
+    menu: List<MenuLine>,
     onClose: () -> Unit,
     onKind: (Kind) -> Unit,
     onDate: () -> Unit,
-    onPayee: () -> Unit,
     onKeypad: (String) -> Unit,
     /** The amount tapped: the keypad goes back to it. */
     onAmountTap: () -> Unit,
     onSave: () -> Unit,
 ) {
-    var kindMenu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(paint.page).then(modifier).imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.IconButton(onClick = onClose) { FinIcon("close", size = 24.dp, tint = paint.ink, label = "Close") }
-            Box {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable(onClickLabel = "Change the kind") { kindMenu = true }
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                        .semantics { contentDescription = "Kind: ${kind.label}" },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(kind.label, color = paint.ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(4.dp))
-                    FinIcon("caret", size = 20.dp, tint = paint.ink)
-                }
-                androidx.compose.material3.DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
-                    listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { k ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(k.label) },
-                            leadingIcon = { FinIcon(k.glyph, size = 20.dp) },
-                            onClick = {
-                                kindMenu = false
-                                onKind(k)
-                            },
-                        )
-                    }
-                }
-            }
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { FinIcon("close", size = 24.dp, tint = paint.ink, label = "Close") }
+            KindMenu(kind, paint, onKind)
             Spacer(Modifier.weight(1f))
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, paint.ink.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                    .clickable(onClickLabel = "Change the date", onClick = onDate)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FinIcon("calendar", size = 16.dp, tint = paint.ink)
-                Spacer(Modifier.width(6.dp))
-                Text(dateLabel, color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            TextButton(onClick = onDate, modifier = Modifier.semantics { contentDescription = "Date: $dateLabel" }) {
+                Text(dateLabel, color = paint.ink, style = MaterialTheme.typography.titleMedium)
             }
         }
         BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            // The amount sits midway above the card; a card longer than the screen scrolls with it.
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
-                Spacer(Modifier.height(4.dp))
+            // The amount sits midway above the rows; more than the screen holds scrolls with it.
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                verticalArrangement = if (naming) Arrangement.Center else Arrangement.SpaceBetween,
+            ) {
+                if (!naming) Spacer(Modifier.height(4.dp))
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Figure(amount, typing, dense, paint, books, onAmountTap)
-                    // No line waits for a payee: it is here once there is one.
-                    if (payee.isNotEmpty()) {
-                        Text(
-                            payee,
-                            color = paint.ink,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Change the payee", onClick = onPayee).padding(horizontal = 12.dp, vertical = 4.dp),
-                        )
-                    }
+                    Figure(amount, typing, dense, this@BoxWithConstraints.maxWidth, paint, books, onAmountTap)
+                    payee()
                 }
-                Box(Modifier.padding(vertical = 8.dp)) { card() }
+                if (!naming) Box(Modifier.padding(vertical = 8.dp)) { rows() }
             }
         }
+        if (naming) return@Column
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
-            tagRow()
-            TonalKeypad(keypadAmount, paint, if (dense) 42.dp else 50.dp, onKeypad)
+            tagRow?.invoke()
+            TonalKeypad(keypadAmount, paint, if (dense) 42.dp else 50.dp, bare = true, onChange = onKeypad)
             problem?.let {
-                Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            androidx.compose.material3.Button(
-                enabled = !saving,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = paint.button, contentColor = paint.buttonInk),
-                modifier = Modifier.fillMaxWidth().height(60.dp),
-                onClick = onSave,
-            ) { Text(if (saving) "Saving…" else saveLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MoreMenu(menu, paint)
+                Button(
+                    enabled = !saving,
+                    colors = ButtonDefaults.buttonColors(containerColor = paint.button, contentColor = paint.buttonInk),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    onClick = onSave,
+                ) { Text(if (saving) "Saving…" else saveLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+}
+
+/** The kind, plain text with its arrow: a menu of the three. */
+@Composable
+private fun KindMenu(kind: Kind, paint: KindPaint, onKind: (Kind) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Kind: ${kind.label}" }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+            Text(kind.label, color = paint.ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(4.dp))
+            FinIcon("caret", size = 20.dp, tint = paint.ink)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { k ->
+                DropdownMenuItem(
+                    text = { Text(k.label) },
+                    leadingIcon = { FinIcon(k.glyph, size = 20.dp) },
+                    onClick = {
+                        open = false
+                        onKind(k)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** "…": everything an entry may also say, a line each. */
+@Composable
+private fun MoreMenu(lines: List<MenuLine>, paint: KindPaint) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilledTonalIconButton(
+            onClick = { open = true },
+            shape = RoundedCornerShape(18.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = paint.field, contentColor = paint.ink),
+            modifier = Modifier.size(56.dp),
+        ) { FinIcon("more", size = 24.dp, tint = paint.ink, label = "More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            lines.forEach { line ->
+                DropdownMenuItem(
+                    text = { Text(line.label) },
+                    leadingIcon = { FinIcon(line.icon, size = 20.dp) },
+                    trailingIcon = if (line.on) ({ FinIcon("check", size = 20.dp, label = "On") }) else null,
+                    onClick = {
+                        open = false
+                        line.onClick()
+                    },
+                )
+            }
         }
     }
 }
 
 /** The amount, large, with the cursor beside it while the keypad types into it. */
 @Composable
-private fun Figure(amount: String, typing: Boolean, dense: Boolean, paint: KindPaint, books: Books, onTap: () -> Unit) {
-    val size = if (amount.length > 9) 48 else if (dense) 56 else 76
+private fun Figure(amount: String, typing: Boolean, dense: Boolean, room: Dp, paint: KindPaint, books: Books, onTap: () -> Unit) {
+    val density = LocalDensity.current
+    val figure = typedFigure(amount, books)
+    // As large as its digits leave room for, whatever the phone's text size; a comma or a point is under half a digit wide.
+    val digits = figure.sumOf { if (it.isDigit()) 1.0 else 0.4 }.toFloat()
+    val size = minOf(if (dense) 56f else 84f, (room.value - 14) / (0.68f * digits + 0.3f))
+    fun Float.text() = with(density) { this@text.dp.toSp() }
     Row(
         Modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClickLabel = "Type the amount", onClick = onTap)
-            .semantics { contentDescription = "Amount " + typedFigure(amount, books) },
+            .semantics { contentDescription = "Amount $figure" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (books.currency == "INR") {
-            Text("₹", color = paint.ink, fontFamily = FigureFont, fontSize = (size * 0.4f).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 2.dp, bottom = (size * 0.2f).dp))
+            Text("₹", color = paint.ink, fontFamily = FigureFont, fontSize = (size * 0.4f).text(), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 2.dp, bottom = (size * 0.3f).dp))
         }
         Text(
-            typedFigure(amount, books),
+            figure,
             color = if (amount.isEmpty()) paint.faint else paint.ink,
             fontFamily = FigureFont,
-            fontSize = size.sp,
+            fontSize = size.text(),
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
@@ -300,51 +345,104 @@ private fun Figure(amount: String, typing: Boolean, dense: Boolean, paint: KindP
     }
 }
 
-/** Who shares the entry, on a card of its own under it: "Asha and Ravi owe ₹2,000". A tap changes it. */
+/** The payee has one place, right under the amount (the owner's choice, 2026-12-24): + Payee, which turns into the field,
+ * which turns into the name; a tap changes it. */
 @Composable
-internal fun WithCard(says: String, quiet: String?, paint: KindPaint, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(paint.field)
-            .clickable(onClickLabel = "Change who shares it", onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("With", color = paint.muted, style = MaterialTheme.typography.bodyMedium)
-        Box(Modifier.size(30.dp).clip(CircleShape).background(paint.field), contentAlignment = Alignment.Center) { FinIcon("user", size = 16.dp, tint = paint.ink) }
-        Column(Modifier.weight(1f)) {
-            Text(says, color = paint.ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            quiet?.let { Text(it, color = paint.muted, style = MaterialTheme.typography.bodySmall) }
+internal fun PayeeLine(
+    payee: String,
+    naming: Boolean,
+    dense: Boolean,
+    paint: KindPaint,
+    /** The names paid before as they are typed, or after an "@" the people, each with what taking it does. */
+    suggested: List<Pair<String, () -> Unit>>,
+    onOpen: () -> Unit,
+    onType: (String) -> Unit,
+    onDone: () -> Unit,
+) {
+    when {
+        naming -> PayeeField(payee, paint, suggested, onType, onDone)
+        payee.isEmpty() -> FilledTonalButton(
+            onClick = onOpen,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(containerColor = paint.field, contentColor = paint.ink),
+            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+            modifier = Modifier.height(if (dense) 32.dp else 40.dp).semantics { contentDescription = "Add a payee" },
+        ) {
+            FinIcon("plus", size = 18.dp, tint = paint.ink)
+            Spacer(Modifier.width(6.dp))
+            Text("Payee", style = MaterialTheme.typography.titleSmall)
         }
-        FinIcon("chevron-right", size = 18.dp, tint = paint.muted)
+        else -> Text(
+            payee,
+            color = paint.ink,
+            style = if (dense) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Change the payee", onClick = onOpen).padding(horizontal = 12.dp, vertical = if (dense) 2.dp else 6.dp),
+        )
     }
 }
 
-/** An outlined chip on the page: + Payee, Split, Note, More; filled when it holds something. */
+/** The payee being typed, where its name will stand. Leaving it any way at all closes it: Done, a name taken, Back, or the
+ * keyboard put away. */
 @Composable
-internal fun PageChip(label: String, icon: String, on: Boolean, paint: KindPaint, onClick: () -> Unit) {
+private fun PayeeField(payee: String, paint: KindPaint, suggested: List<Pair<String, () -> Unit>>, onType: (String) -> Unit, onDone: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val done by rememberUpdatedState(onDone)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BackHandler { onDone() }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboard) {
+        if (keyboard) shown = true else if (shown) done()
+    }
+    val words = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+    TextField(
+        value = payee,
+        onValueChange = onType,
+        placeholder = { Text("Payee", style = words, modifier = Modifier.fillMaxWidth()) },
+        textStyle = words,
+        singleLine = true,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Payee" },
+    )
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        suggested.forEach { (name, take) ->
+            SuggestionChip(
+                onClick = take,
+                label = { Text(name) },
+                colors = SuggestionChipDefaults.suggestionChipColors(containerColor = paint.field, labelColor = paint.ink),
+                border = null,
+            )
+        }
+    }
+}
+
+/** What else was said, in quiet text under the payee: a tap changes it. */
+@Composable
+internal fun QuietLine(text: String, icon: String, paint: KindPaint, modifier: Modifier = Modifier, action: String = "Change", onClick: () -> Unit) {
     Row(
-        Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (on) paint.ink.copy(alpha = 0.2f) else Color.Transparent)
-            .border(1.dp, paint.ink.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-            .clickable(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+        modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = action, onClick = onClick).heightIn(min = 30.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        FinIcon(icon, size = 16.dp, tint = paint.ink)
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        FinIcon(icon, size = 16.dp, tint = paint.muted)
+        Text(text, color = paint.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** The keypad of rounded tonal keys (Material 3 Expressive), on the page's colour. */
+/** The keypad of rounded tonal keys (Material 3 Expressive), on the page's colour; [bare] on the Add page, where only the
+ * digits are drawn. */
 @Composable
-internal fun TonalKeypad(amount: String, paint: KindPaint, keyHeight: Dp = 50.dp, onChange: (String) -> Unit) {
+internal fun TonalKeypad(amount: String, paint: KindPaint, keyHeight: Dp = 50.dp, bare: Boolean = false, onChange: (String) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -361,7 +459,7 @@ internal fun TonalKeypad(amount: String, paint: KindPaint, keyHeight: Dp = 50.dp
                             .weight(1f)
                             .height(keyHeight)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(paint.ink.copy(alpha = 0.14f))
+                            .background(if (bare) Color.Transparent else paint.field)
                             .clickable {
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 onChange(press(amount, key))

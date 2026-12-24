@@ -1,5 +1,6 @@
-// The payee (optional): nothing is drawn until "+ Payee" opens the field (the owner's choice, 2026-12-24), and once there
-// is a name it stands under the amount and opens the field again. With the chips of people you pay: names only, while you type; a chip fills the
+// The payee (optional) has one place, right under the amount (the owner's choice, 2026-12-24): a "+ Payee" button, which
+// turns into the field, which turns into the name, and a tap on the name opens the field again. With the chips of people
+// you pay: names only, while you type; a chip fills the
 // payee, never an account. After an "@", your people: choosing one names them on an expense
 // or an income (a gift, nothing owed), shown in a chip with ✕ to take them off.
 import { useQuery } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { type MouseEvent, useState } from "react";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
+import { Icon } from "../Icon";
 import styles from "./Form.module.css";
 
 interface PayeeProps {
@@ -45,11 +47,18 @@ export function PayeeField({ value, onChange, person, onPerson, editing, canName
     enabled: open && typed !== "" && !person && !picked,
     staleTime: 30_000,
   });
-  const shown = picked || typed === "" ? undefined : suggestions.data;
+  const shown = !open || picked || typed === "" ? undefined : suggestions.data;
   const names = shown?.names ?? [];
   const people = canName ? (shown?.people ?? []) : [];
 
-  if (!open && typed === "") return null;
+  if (!open && typed === "") {
+    return (
+      <button type="button" className={styles.addPayee} aria-label="Add a payee" onClick={onOpen}>
+        <Icon name="plus" />
+        Payee
+      </button>
+    );
+  }
   return (
     <div className={styles.payee}>
       {!open && (
