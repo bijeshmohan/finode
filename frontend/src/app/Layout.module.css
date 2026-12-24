@@ -216,7 +216,7 @@
   overflow-x: clip; /* a screen sliding in never widens the page */
   max-width: 44rem;
   margin: 0 auto;
-  padding: var(--space-4) var(--space-5) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-8));
+  padding: var(--title-gap) var(--space-5) calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-8));
 }
 
 /* The Add and Edit screens draw their own full-screen page: no bars, no frame. */
@@ -349,7 +349,7 @@
   .main {
     margin-left: max(calc(var(--sidebar-w) + var(--space-4)), calc(50vw + var(--sidebar-w) / 2 - 22rem));
     margin-right: auto;
-    padding: var(--space-4) var(--space-8) var(--space-16);
+    padding: var(--title-gap) var(--space-8) var(--space-16);
   }
   .main.bare {
     margin: 0;

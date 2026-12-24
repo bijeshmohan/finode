@@ -341,13 +341,14 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
         // owner's choice, 2026-12-24).
         PageList(modifier, list) {
             item {
-                PageTitle("Categories", actions = {
+                PageTitle("Categories", pinned = true, actions = {
                     ActionButton("plus", "New category") { adding = true }
                     avatar()
                 })
             }
             stickyHeader(key = "kind") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+                // The buttons keep 4dp of their touch target clear above themselves.
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = PINNED_TOP - 4.dp, bottom = 12.dp)) {
                     kinds.forEachIndexed { i, (key, label) ->
                         SegmentedButton(
                             selected = tab == key,

@@ -31,7 +31,7 @@ The tokens are CSS variables in `frontend/src/styles/tokens.css`, loaded first b
 
 Every list page opens the same way:
 
-1. **Title row** (`components/Page.module.css`): the title, and the month pill at the right where the page has a month. It is the same height on every page, so titles line up.
+1. **Title row** (`components/Page.module.css`): the title, with its quiet line under it where it has one. The page starts the same distance under it on every page (`--title-gap`), so titles and first cards line up; the month pill sits in the card.
 2. **Switcher** (full width, `Chips`): none on Categories since 2026-12-19 (income only). Accounts, Envelopes, Transactions and Settings have none.
 3. **Head**: a small label above one large figure, and one quiet line under it. Envelopes has none (2026-12-23). Categories: Spent so far / Earned. Accounts has no figure (2026-11-22: no net worth), only the title and its quiet count of accounts.
 4. **The list**, in tiles.

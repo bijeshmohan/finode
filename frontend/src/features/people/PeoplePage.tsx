@@ -79,6 +79,7 @@ export function PeoplePage() {
         <>
           {(view.everyone || view.show === "archived") && (
             <>
+              <Head view={view} />
               <div className={rows.catBar}>
                 <Chips
                   label="Show"
@@ -92,7 +93,6 @@ export function PeoplePage() {
                   }}
                 />
               </div>
-              <Head view={view} />
             </>
           )}
           {view.rows.length > 0 ? (

@@ -111,7 +111,6 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                     }
                 }
             }
-            v.details?.let { item { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp)) } }
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
@@ -179,6 +178,8 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                     }
                 }
             }
+            // Under the card, so that the card starts right under the title on every page.
+            v.details?.let { item { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
             if (v.upcoming.isNotEmpty()) {
                 item {
                     SectionHeading("Coming up", Modifier.padding(horizontal = 16.dp)) {

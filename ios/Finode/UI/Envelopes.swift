@@ -40,6 +40,8 @@ private func plainMoney(_ value: String, _ books: Books) -> String {
 private struct EnvelopeHeading: View {
     let text: String
     let total: String
+    /// It starts the page, right under the title.
+    var leads = false
     var body: some View {
         HStack {
             Text(text)
@@ -48,7 +50,7 @@ private struct EnvelopeHeading: View {
         }
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Tokens.muted)
-        .padding(.top, 14)
+        .padding(.top, leads ? 0 : 14)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -194,7 +196,7 @@ struct EnvelopesScreen: View {
             List {
                 let needs = EnvelopeNeed.all(v)
                 ForEach(Array(needs.enumerated()), id: \.element.id) { index, need in
-                    line(need, v).listCardRow(index, of: needs.count, tiled: false)
+                    line(need, v).listCardRow(index, of: needs.count, tiled: false, leads: true)
                 }
                 if !v.hasBudgetAccounts {
                     Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.")
@@ -205,7 +207,8 @@ struct EnvelopesScreen: View {
                         .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
                 }
                 if !v.rows.isEmpty {
-                    EnvelopeHeading(text: "In envelopes", total: plainMoney(v.inEnvelopes, books)).pageBlock()
+                    let leads = needs.isEmpty && !v.showIntro
+                    EnvelopeHeading(text: "In envelopes", total: plainMoney(v.inEnvelopes, books), leads: leads).pageBlock(leads: leads)
                     ForEach(Array(v.rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
                             .listCardRow(index, of: v.rows.count, tiled: false)
@@ -222,6 +225,8 @@ struct EnvelopesScreen: View {
                 }
             }
             .pageList()
+            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
+            .environment(\.defaultMinListRowHeight, 1)
             .sheet(isPresented: $filling) {
                 FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                    done: { reread += 1; changed() })
@@ -348,7 +353,7 @@ struct EnvelopeScreen: View {
                         .padding(.top, 6)
                     }
                 }
-                .pageBlock()
+                .pageBlock(leads: true)
                 if v.lines.isEmpty {
                     Text("Nothing has gone in or out of this envelope yet.").font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
                 }

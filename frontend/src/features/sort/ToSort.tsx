@@ -30,10 +30,12 @@ export function ToSortPage() {
           Envelopes
         </BackLink>
       </InBar>
-      <h1 className={look.title}>To sort</h1>
-      <p className={look.muted}>
-        What each entry still needs: the part in no envelope, the part with no category. Open one to split it.
-      </p>
+      <header className={look.head}>
+        <h1>To sort</h1>
+        <p className={look.sub}>
+          What each entry still needs: the part in no envelope, the part with no category. Open one to split it.
+        </p>
+      </header>
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
       {!view && !query.isError && <Skeleton hero={false} />}
       {view &&

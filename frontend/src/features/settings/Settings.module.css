@@ -8,6 +8,10 @@
   text-transform: uppercase;
   color: var(--muted);
 }
+/* It starts the page: the title's own gap is above it. */
+.first {
+  margin-top: 0;
+}
 .tile {
   padding: 0 var(--space-4);
   background: var(--surface);
