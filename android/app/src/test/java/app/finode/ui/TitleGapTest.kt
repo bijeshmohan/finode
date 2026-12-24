@@ -126,7 +126,9 @@ class TitleGapTest {
     /** Draws a page and answers how far under its title (or the quiet line under that) the first thing is drawn: a card's
      * edge, a switch's, or the line of text that a heading sits on. */
     private fun measure(name: String, title: String, content: @Composable () -> Unit): Float {
-        // As a phone draws, not a frame for every millisecond.
+        // Frames come as the clock is moved on, as on a phone. Left alone each frame moves the clock itself, and the
+        // loading page's endless pulse never lets the test go on.
+        ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val started = System.nanoTime() // TEMP
         val drawing = Thread.currentThread() // TEMP
