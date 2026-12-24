@@ -13,6 +13,7 @@ from finode.services import cards as card_dates
 
 from ..books import leg
 from .conftest import Api, new_entry
+from .test_entry import type_payee
 
 
 def cards(page: Page) -> list[str]:
@@ -206,7 +207,7 @@ def test_saving_an_entry_started_from_an_accounts_page_comes_back_to_it(signed_i
     new_entry(page)
     page.wait_for_url(re.compile(r"/transactions/new"))
     page.get_by_label("Amount", exact=True).fill("75")
-    page.get_by_placeholder("Add a payee").fill("Corner deli")
+    type_payee(page, "Corner deli")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(rf"/accounts/{account}$"))
     expect(page.get_by_role("button", name=re.compile("^Corner deli")).first).to_be_visible()

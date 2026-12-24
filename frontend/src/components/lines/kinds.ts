@@ -16,12 +16,12 @@ const CATEGORIES = ["Expenses", "Income"];
 
 export const KINDS: Record<Kind, Record<Side, { roots: string[] | null; title: string }>> = {
   expense: {
-    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Paid from" },
-    debit: { roots: ["Expenses"], title: "Spent on" },
+    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "From" },
+    debit: { roots: ["Expenses"], title: "Category" },
   },
   income: {
-    credit: { roots: ["Income"], title: "Earned from" },
-    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Paid into" },
+    credit: { roots: ["Income"], title: "Category" },
+    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Into" },
   },
   transfer: {
     credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "From" },
@@ -61,9 +61,9 @@ function optionOf(id: string | null, groups: PickGroup[]) {
   return null;
 }
 
-/** A chosen option's icon (a category's own, or an account's type's); the rows ask only for a category's. */
-export function iconOf(id: string | null, groups: PickGroup[]): string | null {
-  return optionOf(id, groups)?.option.icon ?? null;
+/** A chosen option (its icon is a category's own, or its account type's). */
+export function chosen(id: string | null, groups: PickGroup[]): PickGroup["options"][number] | null {
+  return optionOf(id, groups)?.option ?? null;
 }
 
 /** Whether a person is on either side (a loan or a borrowing): the form then offers Outside the budget. */

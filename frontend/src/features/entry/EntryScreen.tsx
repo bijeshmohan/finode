@@ -1,6 +1,5 @@
-// The Add / Edit screen: what kind of entry, the amount, where the money came from
-// and went (rows on each side, chosen in our own picker, each with its own amount and posting day from its settings),
-// and for a payment into a loan or fund what it was for. The server decides what the choices record
+// The Add / Edit screen: what kind of entry, the amount, and one card of what it is (the accounts, the category, the
+// envelope; components/lines/Lines), then the chips for what few entries need. The server decides what the choices record
 // (services/entry.py); this screen only sends them.
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -12,17 +11,18 @@ import { useToast } from "../../app/toast";
 import { Icon } from "../../components/Icon";
 import { type EntryKind, KIND_NAMES, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
-import { type Kind, withPerson } from "../../components/lines/kinds";
-import { Lines, linesBody, type LinesState, useLines, withKindChosen } from "../../components/lines/Lines";
-import { datesFrom, type RowState, startRows } from "../../components/lines/rows";
+import { isAccount, type Kind, labelOf, withPerson } from "../../components/lines/kinds";
+import { type BillShare, layOut, linesBody, type LinesState } from "../../components/lines/layout";
+import { Lines, type Typing, withKindChosen } from "../../components/lines/Lines";
+import { datesFrom, type RowState, startRows, withAmount } from "../../components/lines/rows";
 import { cleanAmount, type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import { safeNext } from "../../lib/safeNext";
-import { personNote, positive } from "../../lib/split";
+import { allocation, personNote, positive, sumOf } from "../../lib/split";
 import { useDeleteTransaction } from "../transactions/queries";
 import styles from "../../components/lines/Form.module.css";
 import { PayeeField } from "../../components/lines/PayeeField";
 import type { PickGroup } from "../../components/lines/queries";
-import { Related } from "./RelatedPicker";
+import { MoreSheet } from "./MoreSheet";
 import {
   carryIncome,
   expenseBody,
@@ -35,11 +35,12 @@ import {
 import { IncomeShareEditor } from "./ShareEditor";
 import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
-import { SplitRow, SplitSheet } from "./SplitSheet";
+import { useRowName } from "./RelatedPicker";
+import { askOf, SplitRow, SplitSheet } from "./SplitSheet";
 import bold from "./EntryPage.module.css";
 import { type Key, Keypad, wantsKeypad } from "./Keypad";
 import { TagRow } from "./TagRow";
-import { type EntryBody, type EntryFormView, useSaveEntry } from "./queries";
+import { type EntryBody, type EntryFormView, useFreshPreview, useSaveEntry } from "./queries";
 
 const ASK = "Delete this transaction? Account balances will change. This cannot be undone.";
 
@@ -55,8 +56,8 @@ export interface EntryState extends LinesState {
   incomeShare: IncomeShareState;
 }
 
-function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount>[1]): EntryState {
-  return {
+function startState(form: EntryFormView, grouping: Grouping, places: number): EntryState {
+  const start: EntryState = {
     kind: form.kind,
     total: form.total ? groupAmount(form.total, grouping) : "",
     payee: form.payee,
@@ -64,6 +65,7 @@ function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount
     date: form.date,
     credit: startRows(form.from_rows, grouping),
     debit: startRows(form.to_rows, grouping),
+    envelopes: [],
     comment: form.comment,
     tags: form.tags,
     related: form.related,
@@ -72,6 +74,17 @@ function startState(form: EntryFormView, grouping: Parameters<typeof groupAmount
     incomeShare: startIncome(form.income_share, grouping),
     outside: form.outside,
   };
+  // An entry's envelopes may cover only some of what they could: they start against all of it.
+  const paid = form.mode === "split" && form.kind === "expense" ? billOf(form) : null;
+  const { whole } = layOut(start, form.groups, places, paid);
+  const held = form.envelope_rows.map((r) => ({ choice: r.envelope_id, amount: r.amount, posted_on: null }));
+  return { ...start, envelopes: startRows(held, grouping, whole.envelopes) };
+}
+
+/** An edited bill's own share, as its entry has it (its categories add up to it); the preview says it again. */
+function billOf(form: EntryFormView): BillShare {
+  const mine = sumOf(form.to_rows.map((r) => r.amount ?? ""));
+  return { mine, owed: allocation(form.total ?? "", [mine], 8).left };
 }
 
 const shareable = (kind: Kind) => kind === "expense" || kind === "income";
@@ -89,9 +102,6 @@ interface ScreenProps {
   back?: string | null;
   /** The kind chosen on the + sheet, when it differs from where the form starts. */
   startKind?: EntryKind | null;
-  /** Whether the category side is drawn: only when editing an entry (2026-12-15, the owner's choice: a new entry is
-   * recorded without one and filed later from Budgets). */
-  categories?: boolean;
 }
 
 /** The page's colour: the kind's, or the plain page for "other" (an expense turned round, every account offered). */
@@ -103,7 +113,7 @@ function firstChoice(rows: RowState[]): string | null {
   return rows.find((r) => r.choice !== null)?.choice ?? null;
 }
 
-export function EntryScreen({ form, transactionId, back = null, startKind = null, categories }: ScreenProps) {
+export function EntryScreen({ form, transactionId, back = null, startKind = null }: ScreenProps) {
   const grouping = useGrouping();
   const places = usePlaces();
   const navigate = useNavigate();
@@ -111,9 +121,10 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const save = useSaveEntry(transactionId);
   const remove = useDeleteTransaction();
   const submit = useSubmitOnce(save);
+  const rowName = useRowName();
   const groups = form.groups;
-  const [state, update] = useLines<EntryState>(() => {
-    const start = startState(form, grouping);
+  const [state, update] = useState<EntryState>(() => {
+    const start = startState(form, grouping, places);
     return startKind && startKind !== start.kind ? withKindChosen(start, startKind, groups) : start;
   });
   const [problem, setProblem] = useState<string | null>(null);
@@ -121,6 +132,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const [keypad] = useState(wantsKeypad);
   const [noteOpen, setNoteOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
+  const [payeeOpen, setPayeeOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const [typing, setTyping] = useState<Typing>(null);
   const person =
     state.kind === "transfer" &&
     withPerson(
@@ -153,11 +167,25 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const bill = split && state.kind === "expense";
   const amount = positive(state.total) ? tidyAmount(state.total, places).replace(/,/g, "") : "";
 
+  // What is yours of a bill, from the server; "" while it is being worked out.
+  const { query: preview, fresh } = useFreshPreview(bill ? askOf(amount, state.expenseShare) : null);
+  const worked = fresh && !preview.isError ? preview.data?.expense : undefined;
+  const share: BillShare | null = bill ? { mine: worked?.user_share ?? "", owed: worked?.others_owe ?? "" } : null;
+  const laid = layOut(state, groups, places, share);
+
+  /** A key goes into the row being typed, else into the amount. The row that takes the rest is typed over. */
   const press = (key: Key) => {
+    const typed = (was: string) => {
+      // An amount written out whole (900.00) is typed on from its last digit that counts.
+      const raw = was.replace(/,/g, "").replace(new RegExp(`\\.0{${String(Math.max(places, 1))}}$`), "");
+      return groupAmount(cleanAmount(key === "back" ? raw.slice(0, -1) : raw + key, places), grouping);
+    };
     update((now) => {
-      const raw = now.total.replace(/,/g, "");
-      const next = key === "back" ? raw.slice(0, -1) : raw + key;
-      return { ...now, total: groupAmount(cleanAmount(next, places), grouping) };
+      const row = typing && now[typing.part].find((r) => r.key === typing.key);
+      if (typing && row && now[typing.part].length > 1) {
+        return { ...now, [typing.part]: withAmount(now[typing.part], row.key, typed(row.amount)) };
+      }
+      return { ...now, total: typed(now.total) };
     });
   };
 
@@ -176,15 +204,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const shareOf = (now: EntryState) =>
     now.kind === "income" ? incomeBody(now.incomeShare) : expenseBody(now.expenseShare);
 
-  /** A shared bill's rows: the accounts it was paid from, and the category when this form is where it was chosen (one
-   * already shared keeps the categories its entry has). */
-  const billRows = () => {
-    const paid = linesBody(state, places, ["credit"]);
-    if (paid.rows === undefined || form.mode === "split" || firstChoice(state.debit) === null) return paid;
-    const spent = linesBody(state, places, ["debit"]);
-    return spent.rows === undefined ? spent : { rows: [...paid.rows, ...spent.rows] };
-  };
-
   const send = () => {
     setProblem(null);
     if (split) {
@@ -192,7 +211,14 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         setProblem("Enter the amount.");
         return;
       }
-      const lines = bill ? billRows() : { rows: [] };
+      // Until the server has worked out your share, one category stands for all of it; a split needs its figures.
+      const waiting = share?.mine === "";
+      if (waiting && (state.debit.length > 1 || state.envelopes.length > 0)) {
+        setProblem(preview.isError ? messageOf(preview.error) : "Working out your share: try again in a moment.");
+        return;
+      }
+      const known = waiting ? layOut(state, groups, places, { mine: amount, owed: "" }) : laid;
+      const lines = bill ? linesBody(state, known, groups, form.envelopes, places) : { rows: [], envelopes: null };
       if (lines.rows === undefined) {
         setProblem(lines.problem);
         return;
@@ -206,6 +232,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         related_id: state.related?.id ?? null,
         payee_contact: null,
         rows: lines.rows,
+        envelopes: lines.envelopes,
         outside: false,
         total: amount,
         share: shareOf(state),
@@ -218,7 +245,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       });
       return;
     }
-    const lines = linesBody(state, places);
+    const lines = linesBody(state, laid, groups, form.envelopes, places);
     if (lines.problem !== undefined) {
       setProblem(lines.problem);
       return;
@@ -232,6 +259,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       related_id: state.related?.id ?? null,
       payee_contact: state.payeePerson?.id ?? null,
       rows: lines.rows,
+      envelopes: lines.envelopes,
       outside,
     };
     submit(body, {
@@ -242,6 +270,12 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
     });
   };
 
+  // The accounts' lines, which may post on a day of their own.
+  const postings = (split && !bill ? [] : (["credit", "debit"] as const)).flatMap((side) =>
+    state[side]
+      .filter((r) => isAccount(r.choice, groups))
+      .map((r) => ({ key: r.key, name: labelOf(r.choice, groups) ?? "The account", date: r.postedOn ?? state.date })),
+  );
   const colour = colourOf(state.kind);
   const kindName = colour === "other" ? "Other" : KIND_NAMES[colour];
   const date = (
@@ -291,13 +325,14 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         <Lines
           state={state}
           update={update}
+          laid={laid}
           groups={groups}
+          envelopes={form.envelopes}
+          typing={typing}
+          onTyping={setTyping}
           accountTypes={form.account_types}
           autoFocus={!editing && onComputer()}
           hideSides={split && !bill}
-          // Recording and categorising are two steps (2026-12-15, the owner's choice): a new entry asks for no category;
-          // editing one still shows it, which is where a category is changed. A shared bill's are split on its page.
-          noCategories={bill || !(categories ?? editing)}
           keypad={keypad}
           afterTotal={
             <div className={bold.payee}>
@@ -312,7 +347,13 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                 }}
                 editing={editing}
                 canName={shareable(state.kind) && !split}
-                placeholder="Add a payee"
+                open={payeeOpen}
+                onOpen={() => {
+                  setPayeeOpen(true);
+                }}
+                onClose={() => {
+                  setPayeeOpen(false);
+                }}
               />
             </div>
           }
@@ -328,8 +369,21 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                   }}
                 />
               )}
-              {/* Split and Note, and the related entry; the tags have their row above the keypad. */}
+              {/* What an entry may also say; the tags have their row above the keypad. */}
               <div className={bold.chips}>
+                {state.payee.trim() === "" && !payeeOpen && (
+                  <button
+                    type="button"
+                    className={bold.chip}
+                    aria-label="Add a payee"
+                    onClick={() => {
+                      setPayeeOpen(true);
+                    }}
+                  >
+                    <Icon name="plus" />
+                    Payee
+                  </button>
+                )}
                 {shareable(state.kind) && !bill && (
                   <button
                     type="button"
@@ -356,14 +410,30 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                   <Icon name="list" />
                   Note
                 </button>
-                <Related
-                  value={state.related}
-                  exclude={transactionId}
-                  onChange={(related) => {
-                    change({ related });
+                <button
+                  type="button"
+                  className={bold.chip}
+                  aria-pressed={state.related !== null || postings.some((r) => r.date !== state.date)}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setMore(true);
                   }}
-                />
+                >
+                  <Icon name="more" />
+                  More
+                </button>
               </div>
+              {state.related && (
+                <button
+                  type="button"
+                  className={bold.related}
+                  onClick={() => {
+                    setMore(true);
+                  }}
+                >
+                  {`Related to ${rowName(state.related)}`}
+                </button>
+              )}
               {noteShown && (
                 <input
                   className={bold.note}
@@ -389,13 +459,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                           name="outside"
                           checked={(state.outside ?? false) === o}
                           onChange={() => {
-                            // The category a crossing row says goes with the side it was chosen for.
-                            update((now) => ({
-                              ...now,
-                              outside: o,
-                              credit: now.credit.map((r) => ({ ...r, category: null })),
-                              debit: now.debit.map((r) => ({ ...r, category: null })),
-                            }));
+                            change({ outside: o });
                           }}
                         />
                         <span>{o ? "Outside the budget" : "Inside the budget"}</span>
@@ -506,6 +570,25 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         />
       )}
 
+      {more && (
+        <MoreSheet
+          date={state.date}
+          postings={postings}
+          onPosting={(key, postedOn) => {
+            const set = (rows: RowState[]) => rows.map((r) => (r.key === key ? { ...r, postedOn } : r));
+            update((now) => ({ ...now, credit: set(now.credit), debit: set(now.debit) }));
+          }}
+          related={state.related}
+          onRelated={(related) => {
+            change({ related });
+          }}
+          exclude={transactionId}
+          onClose={() => {
+            setMore(false);
+          }}
+        />
+      )}
+
       <KindSheet
         open={asking}
         current={state.kind}
@@ -513,6 +596,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           setAsking(false);
         }}
         onPick={(kind) => {
+          setTyping(null);
           update((now) => kindChanged(withKindChosen(now, kind, groups), now));
         }}
       />

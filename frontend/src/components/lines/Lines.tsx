@@ -1,193 +1,117 @@
-// The Add screen's rows: the amount, and where the
-// money came from and went (rows on each side, chosen in our own picker, each with its own amount and
-// its posting day from its settings), with "＋ New" to make an account or a category on the way. The server decides
-// what the choices record (services/entry.py); this part only collects them.
+// The Add screen's card (the owner's choice, 2026-12-24, layout A): the amount, then one card laid out like an entry's
+// own page: the accounts, what it was for (Category) and which envelopes paid (Envelope), a row each, chosen in our own
+// picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
+// All the arithmetic is worked out from what was typed (layout.ts); the server decides what the choices record.
 import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 
-import type { components } from "../../api/schema";
-import { useCurrency, useGrouping, usePlaces, useSymbol } from "../../app/currency";
+import { useCurrency, useGrouping, usePlaces, useSignedMoney, useSymbol } from "../../app/currency";
 import { useToday } from "../../app/session";
-import { groupAmount, tidyAmount } from "../../lib/amount";
 import { shortDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
-import { allocation, differs, positive, sameAmount } from "../../lib/split";
+import { allocation, differs, envelopeAfter, positive } from "../../lib/split";
 import { AmountField } from "../AmountField";
-import { CategoryIcon } from "../CategoryIcon";
+import { CategoryIcon, CategoryIconTile } from "../CategoryIcon";
 import { Icon } from "../Icon";
 import {
   canSwap,
-  isAccount,
+  chosen,
   isCategorySide,
   KINDS,
   type Kind,
   keepsChoice,
-  iconOf,
-  labelOf,
   offered,
   screenOrder,
   type Side,
 } from "./kinds";
+import type { EnvelopeOption, Layout, LinesState, Part, PartRow } from "./layout";
 import styles from "./Lines.module.css";
 import { Picker } from "./Picker";
+import pick from "./Picker.module.css";
 import { QuickAdd, type QuickKind } from "./QuickAdd";
 import type { AccountTypeOption, PickGroup } from "./queries";
-import { RowSettings } from "./RowSettings";
-import { amountOf, blankRow, removeRow, type RowState, settle } from "./rows";
-
-export type EntryRow = components["schemas"]["EntryRow"];
-
-/** What the rows need of a screen's state; the screen keeps the rest (payee, note, the Split…) beside it. */
-export interface LinesState {
-  kind: Kind;
-  total: string;
-  /** The day the entry is on: a row posted on another day says so. */
-  date: string;
-  credit: RowState[];
-  debit: RowState[];
-  /** Money with a person kept outside the budget (the Add screen's switch). */
-  outside?: boolean;
-}
+import { RowAmount } from "./RowAmount";
+import { OPEN, restIndex, type RowState, withAmount, withChoice, withTicked } from "./rows";
 
 type Update<S> = (next: (now: S) => S) => void;
 
-/** A screen's state with the rows in it: every change leaves both sides tidied (an open row for what is left, no spare
- * empty rows). */
-export function useLines<S extends LinesState>(start: () => S): [S, Update<S>] {
-  const places = usePlaces();
-  const [state, setState] = useState<S>(start);
-  const update: Update<S> = (next) => {
-    setState((now) => {
-      const after = next(now);
-      return {
-        ...after,
-        credit: settle(after.credit, after.total, places),
-        debit: settle(after.debit, after.total, places),
-      };
-    });
-  };
-  return [state, update];
-}
-
-function firstChoice(rows: RowState[]): string | null {
-  return rows.find((r) => r.choice !== null)?.choice ?? null;
-}
+/** The row the keypad types into; none: the amount. */
+export type Typing = { part: Part; key: string } | null;
 
 /** What "＋ New" makes on a side: a category where the side lists categories, else an account under its first root. */
-function quickKind(kind: Kind, side: Side): QuickKind {
-  const root = KINDS[kind][side].roots?.[0] ?? (side === "debit" ? "Expenses" : "Assets");
+function quickKind(kind: Kind, part: Part): QuickKind {
+  if (part === "envelopes") return { what: "envelope" };
+  const root = KINDS[kind][part].roots?.[0] ?? (part === "debit" ? "Expenses" : "Assets");
   if (root === "Expenses") return { what: "category", kind: "expense" };
   if (root === "Income") return { what: "category", kind: "income" };
   return { what: "account", root };
 }
 
-/** What "＋ New" is called. */
-const nounOf = (q: QuickKind): "account" | "category" => (q.what === "account" ? "account" : "category");
+const isNothing = (amount: string) => amount !== "" && !positive(amount);
 
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
-/** The categories a crossing row can say: what money going into a Reserve or a Loan was for (a spending one), where
- * money coming out of one came from (an earning one). */
-function crossingGroups(side: Side, groups: PickGroup[]): PickGroup[] {
-  return groups.filter((g) => g.title === (side === "debit" ? "Expenses" : "Income"));
-}
-
-/** The state with another kind: what the new kind does not offer is unchosen. Tapping the kind it has offers every
- * account ("other"). */
+/** The state with another kind: what the new kind does not offer is unchosen, its envelopes with it. Tapping the kind
+ * it has offers every account ("other"). */
 export function withKindChosen<S extends LinesState>(now: S, tapped: Kind, groups: PickGroup[]): S {
   const kind: Kind = tapped === now.kind ? "other" : tapped;
-  const keep = (side: Side): RowState[] =>
-    now[side].map((r) => (keepsChoice(kind, side, r.choice, groups) ? r : { ...r, choice: null, category: null }));
-  return { ...now, kind, credit: keep("credit"), debit: keep("debit") };
-}
-
-/** The rows as the server takes them, or what is missing ("Enter the amount.", "every posting needs an account!",
- * "amount is required!"). `sides`: only those (a bill shared with people says only what it was paid from). */
-export function linesBody(
-  state: LinesState,
-  places: number,
-  sides: readonly Side[] = ["credit", "debit"],
-): { rows: EntryRow[]; problem?: undefined } | { rows?: undefined; problem: string } {
-  const amount = tidyAmount(state.total, places).replace(/,/g, "");
-  if (!amount || !/^-?\d+(\.\d+)?$/.test(amount)) return { problem: "Enter the amount." };
-  const rows: EntryRow[] = [];
-  for (const s of sides) {
-    const before = rows.length;
-    for (const [index, r] of state[s].entries()) {
-      const typed = amountOf(state[s], index, state.total, places);
-      if (r.choice === null && typed === "") continue; // an untouched blank row
-      if (r.choice === null && isCategorySide(state.kind, s)) {
-        // No category yet: this much is saved as Uncategorised and waits on Budgets to be filed (2026-12-13).
-        rows.push({
-          choice: null,
-          side: s,
-          amount: tidyAmount(typed, places).replace(/,/g, ""),
-          category_id: null,
-          posted_on: null,
-        });
-        continue;
-      }
-      if (r.choice === null || typed === "") {
-        return { problem: r.choice === null ? "every posting needs an account!" : "amount is required!" };
-      }
-      // Crossing the budget's edge is a transfer and takes no category (2026-12-19): only Expenses or Income rows do.
-      rows.push({
-        choice: r.choice,
-        side: s,
-        amount: tidyAmount(typed, places).replace(/,/g, ""),
-        category_id: null,
-        posted_on: r.postedOn,
-      });
-    }
-    if (rows.length === before) return { problem: "every posting needs an account!" };
-  }
-  return { rows };
+  const keep = (side: Side): RowState[] => now[side].filter((r) => keepsChoice(kind, side, r.choice, groups));
+  return { ...now, kind, credit: keep("credit"), debit: keep("debit"), envelopes: [] };
 }
 
 interface LinesProps<S extends LinesState> {
   state: S;
   update: Update<S>;
+  /** The state worked out: rows, amounts, what the envelopes can cover. */
+  laid: Layout;
   groups: PickGroup[];
+  envelopes: EnvelopeOption[];
   accountTypes: AccountTypeOption[];
+  typing: Typing;
+  onTyping: (row: Typing) => void;
   /** Whether the amount takes the focus at once. */
   autoFocus?: boolean;
-  /** The sides are not drawn (an income's Split says both itself). */
+  /** The card is not drawn (an income's Split says both sides itself). */
   hideSides?: boolean;
-  /** The screen brings its own keypad for the amount. */
+  /** The screen brings its own keypad for the amounts. */
   keypad?: boolean;
-  /** Drawn right under the amount (the Add page's payee, 2026-12-13). */
+  /** Drawn right under the amount (the payee). */
   afterTotal?: ReactNode;
-  /** Drawn after the sides (the Add page's chips and what they open). */
+  /** Drawn after the card (the chips and what they open). */
   below?: ReactNode;
-  /** Record without categories (the Add page, 2026-12-15): no category side, nothing asked of a Reserve or Loan line;
-   * an expense or income is saved as Uncategorised and filed later from Budgets. */
-  noCategories?: boolean;
 }
 
 export function Lines<S extends LinesState>({
   state,
   update,
+  laid,
   groups,
+  envelopes,
   accountTypes,
+  typing,
+  onTyping,
   autoFocus = false,
   hideSides = false,
   keypad = false,
   afterTotal,
   below,
-  noCategories = false,
 }: LinesProps<S>) {
   const grouping = useGrouping();
   const places = usePlaces();
   const symbol = useSymbol();
   const code = useCurrency();
   const today = useToday();
-  const [picking, setPicking] = useState<{ side: Side; index: number; category: boolean } | null>(null);
-  const [tuning, setTuning] = useState<{ side: Side; index: number } | null>(null);
-  const [making, setMaking] = useState<{ side: Side; index: number; kind: QuickKind } | null>(null);
-  const ids = { credit: useId(), debit: useId() };
+  const cash = useSignedMoney();
+  const money = (value: string) => cash(value, "");
+  const [picking, setPicking] = useState<{ part: Part; key: string } | null>(null);
+  const [making, setMaking] = useState<{ part: Part; key: string; kind: QuickKind; name: string } | null>(null);
+  const base = useId();
 
-  const changeRow = (side: Side, index: number, next: Partial<RowState>) => {
-    update((now) => ({ ...now, [side]: now[side].map((r, i) => (i === index ? { ...r, ...next } : r)) }));
+  const setRows = (part: Part, next: (rows: RowState[]) => RowState[]) => {
+    update((now) => ({ ...now, [part]: next(now[part]) }));
+  };
+  const choose = (part: Part, key: string, id: string | null) => {
+    if (id !== null) setRows(part, (rows) => withChoice(rows, key, id));
   };
 
   const swap = () => {
@@ -195,115 +119,178 @@ export function Lines<S extends LinesState>({
       ...now,
       credit: now.debit,
       debit: now.credit,
+      envelopes: [], // the money crosses the other way now
       // An expense turned round is no longer an expense (a refund, say): every account is offered again.
       kind: now.kind === "transfer" ? "transfer" : "other",
     }));
   };
 
-  // A person's loan kept outside the budget still says what it was for: a person's entries never wait.
-  const amountAt = (side: Side, index: number) => amountOf(state[side], index, state.total, places);
+  const titleOf = (part: Part) => (part === "envelopes" ? "Envelope" : KINDS[state.kind][part].title);
+  const isFiling = (part: Part) => part === "envelopes" || isCategorySide(state.kind, part);
+  const nameOf = (part: Part, id: string | null) =>
+    part === "envelopes" ? (envelopes.find((e) => e.id === id)?.label ?? null) : (chosen(id, groups)?.label ?? null);
 
-  const describe = (s: Side, index: number, r: RowState): { when: string; amount: string } => {
-    const share = amountAt(s, index);
-    const amount =
-      positive(share) && differs(share, state.total)
-        ? `${formatMoney(share, grouping)}${r.choice === null ? " left" : ""}`
-        : "";
-    const when = r.postedOn !== null && r.postedOn !== state.date ? `Posts ${shortDate(r.postedOn, today)}` : "";
-    return { when, amount };
-  };
-
-  const status = (s: Side): string => {
-    if (!positive(state.total)) return "";
-    const shares = state[s].map((_, index) => amountAt(s, index));
-    const sum = allocation(state.total, shares, places);
-    if (sum.balanced) return ""; // balanced is the normal state, so nothing is said about it
-    const figure = formatMoney(sum.over ? sum.left.replace("-", "") : sum.left, grouping);
-    const money = code ? `${figure} ${code}` : figure;
-    return sum.over ? `${money} over` : `${money} left to allocate`;
-  };
-
-  const side = (s: Side) => {
-    if (noCategories && isCategorySide(state.kind, s)) return null; // filed later, from Budgets
-    const title = KINDS[state.kind][s].title;
-    const category = isCategorySide(state.kind, s);
-    const said = status(s);
-    // The category is optional (2026-12-13): while nothing is chosen its tile is dashed and says so.
-    const optional = category && state[s].every((r) => r.choice === null);
+  /** What an envelope holds after this entry: "₹4,260 left", or how much it would be short. */
+  const holds = (row: PartRow) => {
+    const envelope = envelopes.find((e) => e.id === row.choice);
+    if (!envelope) return null;
+    const after = envelopeAfter(envelope.balance, row.value, laid.way === "in");
     return (
-      <section key={s} className={optional ? `${styles.side} ${styles.optional}` : styles.side}>
-        <h2 id={ids[s]} className={styles.sideTitle}>
+      <span
+        className={after.short ? styles.short : styles.sub}
+      >{`${money(after.amount)} ${after.short ? "short" : "left"}`}</span>
+    );
+  };
+
+  /** What the open row says: where the entry waits to be told, or what nobody has taken yet. */
+  const openText = (part: Part, several: boolean) => {
+    if (part === "envelopes" && laid.way === "in") return "Unallocated";
+    if (several) return isFiling(part) ? "None yet" : "Choose";
+    return isFiling(part) ? "Optional" : "Choose";
+  };
+
+  const mark = (part: Part, row: PartRow) => {
+    const settled = part === "envelopes" && row.choice === null && laid.way === "in";
+    if (row.choice === null && !settled) {
+      return (
+        <span className={`${styles.mark} ${styles.dashed}`}>
+          {part === "envelopes" ? <Icon name="mail" /> : isFiling(part) ? null : <Icon name="plus" />}
+        </span>
+      );
+    }
+    if (part === "envelopes") {
+      return (
+        <span className={styles.mark}>
+          <Icon name="mail" />
+        </span>
+      );
+    }
+    const option = chosen(row.choice, groups);
+    if (isFiling(part)) return <CategoryIconTile name={option?.icon ?? "tag"} tint={option?.tint} />;
+    return (
+      <span className={styles.mark}>
+        <CategoryIcon name={option?.icon ?? "landmark"} size={16} />
+      </span>
+    );
+  };
+
+  const group = (part: Part) => {
+    const rows = laid[part];
+    const whole = laid.whole[part];
+    const rest = restIndex(rows);
+    const title = titleOf(part);
+    const over = allocation(
+      whole,
+      rows.map((r) => r.value),
+      places,
+    );
+    return (
+      <section key={part} className={styles.group} aria-labelledby={`${base}-${part}`}>
+        <h2 id={`${base}-${part}`} className={styles.label}>
           {title}
-          {optional && (
-            <span className={styles.optionalTag} aria-hidden="true">
-              optional
-            </span>
-          )}
         </h2>
-        {state[s].map((r, index) => {
-          const label = labelOf(r.choice, groups);
-          const icon = category ? iconOf(r.choice, groups) : null;
-          const { when, amount } = describe(s, index, r);
-          const valueId = `${ids[s]}-${r.key}`;
-          return (
-            <div key={r.key} className={styles.row}>
-              <div className={styles.rowLine}>
+        <div className={styles.rows}>
+          {rows.map((row, index) => {
+            const name = nameOf(part, row.choice);
+            const valueId = `${base}-${part}-${row.key}`;
+            const active = typing?.part === part && typing.key === row.key;
+            // One row is the whole amount and says nothing of it; what it says is what differs from it.
+            const says = rows.length > 1 || (row.choice !== null && differs(row.value, state.total));
+            return (
+              <div key={row.key} className={styles.row} data-open={row.choice === null ? "" : undefined}>
                 <button
                   type="button"
-                  className={`${styles.rowPick} ${label === null ? styles.empty : icon ? styles.ownIcon : category ? styles.onCategory : styles.onAccount}`}
-                  aria-labelledby={`${ids[s]} ${valueId}`}
+                  className={styles.pick}
+                  aria-labelledby={`${base}-${part} ${valueId}`}
+                  aria-haspopup="dialog"
                   onClick={() => {
-                    setPicking({ side: s, index, category: false });
+                    setPicking({ part, key: row.key });
                   }}
                 >
-                  <span id={valueId} className={styles.rowName}>
-                    {icon && (
-                      <span className={styles.rowIcon}>
-                        <CategoryIcon name={icon} size={16} />
-                      </span>
+                  {mark(part, row)}
+                  <span id={valueId} className={styles.text}>
+                    <span className={styles.name}>{name ?? openText(part, rows.length > 1)}</span>{" "}
+                    {part === "envelopes" && holds(row)}
+                    {row.postedOn !== null && row.postedOn !== state.date && (
+                      <span className={styles.sub}>Posts {shortDate(row.postedOn, today)}</span>
                     )}
-                    <span className={label ? styles.rowLabel : `${styles.rowLabel} ${styles.placeholder}`}>
-                      {label ?? (category ? "Later is fine" : "Account…")}
-                    </span>
-                    {when && <span className={styles.rowWhen}>{when}</span>}
-                    {amount && <span className={styles.rowAmount}>{amount}</span>}
                   </span>
                 </button>
-                {r.choice !== null && (
-                  <button
-                    type="button"
-                    className={when || amount ? `${styles.rowSettings} ${styles.set}` : styles.rowSettings}
-                    aria-haspopup="dialog"
-                    aria-label="Amount and date"
-                    onClick={() => {
-                      setTuning({ side: s, index });
+                {!says ? (
+                  <span className={styles.chevron} aria-hidden="true">
+                    <Icon name="chevron-right" />
+                  </span>
+                ) : row.choice === null || rows.length === 1 ? (
+                  <span className={styles.rowAmount}>
+                    <span className={styles.figure}>{money(row.value)}</span>
+                  </span>
+                ) : (
+                  <RowAmount
+                    label={name ?? title}
+                    value={row.value}
+                    symbol={symbol === "₹" ? symbol : ""}
+                    rest={index === rest}
+                    active={active}
+                    keypad={keypad}
+                    grouping={grouping}
+                    onActive={() => {
+                      onTyping({ part, key: row.key });
+                    }}
+                    onChange={(amount) => {
+                      setRows(part, (now) => withAmount(now, row.key, amount));
                     }}
                   />
                 )}
               </div>
-            </div>
-          );
-        })}
-        {said && (
-          <p className={styles.status} aria-live="polite">
-            {said}
-          </p>
-        )}
+            );
+          })}
+          {positive(whole) && over.over && (
+            <p className={styles.over} aria-live="polite">
+              {`${formatMoney(over.left.replace("-", ""), grouping)}${code ? ` ${code}` : ""} over`}
+            </p>
+          )}
+          {part === "credit" && canSwap(state.kind) && (
+            <button
+              type="button"
+              className={styles.swap}
+              aria-label="Swap From and To"
+              title="Swap From and To"
+              onClick={swap}
+            >
+              <Icon name="swap" />
+            </button>
+          )}
+        </div>
       </section>
     );
   };
 
-  const [first, second] = screenOrder(state.kind);
-  const pickingGroups = picking
-    ? picking.category
-      ? crossingGroups(picking.side, groups)
-      : offered(state.kind, picking.side, groups)
-    : [];
-  const tunedRow = tuning ? state[tuning.side][tuning.index] : undefined;
+  // A share of a bill that is nothing (the others owe all of it) has nothing to file.
+  const parts: Part[] = screenOrder(state.kind).filter(
+    (side) => !(isCategorySide(state.kind, side) && positive(state.total) && isNothing(laid.whole[side])),
+  );
+  if (laid.way !== null) parts.push("envelopes");
+  const count = parts.reduce((n, part) => n + laid[part].length, 0);
+  const envelopeGroups: PickGroup[] = [
+    {
+      title: "Envelopes",
+      options: envelopes.map((e) => ({ id: e.id, label: e.label, budget: true, balance: e.balance })),
+    },
+  ];
+
+  const picked = picking ? state[picking.part] : [];
+  const pickedIds = picked.flatMap((r) => (r.choice === null ? [] : [r.choice]));
+  const pickedRow = picking ? picked.find((r) => r.key === picking.key) : undefined;
 
   return (
     <>
-      <div className={styles.total}>
+      <div
+        role="presentation"
+        className={count > 4 ? `${styles.total} ${styles.close}` : styles.total}
+        onFocus={() => {
+          onTyping(null);
+        }}
+      >
         {symbol === "₹" && <span className={styles.symbol}>₹</span>}
         <AmountField
           id="total"
@@ -325,26 +312,16 @@ export function Lines<S extends LinesState>({
 
       {afterTotal}
 
-      {!hideSides && side(first ?? "credit")}
-      {!hideSides && canSwap(state.kind) && (
-        <div className={styles.swapRow}>
-          <button
-            type="button"
-            className={styles.swap}
-            aria-label="Swap From and To"
-            title="Swap From and To"
-            onClick={swap}
-          >
-            <Icon name="swap" />
-          </button>
+      {!hideSides && (
+        <div className={count > 4 ? `${styles.card} ${styles.dense}` : styles.card} data-testid="entry-card">
+          {parts.map(group)}
         </div>
       )}
-      {!hideSides && side(second ?? "debit")}
 
       {below}
 
-      {/* The sheets sit outside the screen's form, as they did before the rows were shared: a sheet's own form must not
-          submit the screen's (React carries a submit up through a portal, so it is stopped here too). */}
+      {/* The sheets sit outside the screen's form: a sheet's own form must not submit the screen's (React carries a
+          submit up through a portal, so it is stopped here too). */}
       {createPortal(
         <div
           onSubmit={(event) => {
@@ -354,47 +331,42 @@ export function Lines<S extends LinesState>({
           {picking && (
             <Picker
               open
-              title={picking.category ? "Category" : KINDS[state.kind][picking.side].title}
-              groups={pickingGroups}
-              value={
-                picking.category
-                  ? (state[picking.side][picking.index]?.category ?? null)
-                  : (state[picking.side][picking.index]?.choice ?? null)
-              }
-              otherSide={picking.category ? null : firstChoice(state[other(picking.side)])}
-              {...(picking.category
-                ? {}
-                : {
-                    onNew: {
-                      noun: nounOf(quickKind(state.kind, picking.side)),
-                      open: () => {
-                        setMaking({ ...picking, kind: quickKind(state.kind, picking.side) });
-                      },
+              title={titleOf(picking.part)}
+              groups={picking.part === "envelopes" ? envelopeGroups : offered(state.kind, picking.part, groups)}
+              value={pickedRow?.choice ?? null}
+              otherSide={picking.part === "envelopes" ? null : (state[other(picking.part)][0]?.choice ?? null)}
+              taken={pickedIds.filter((id) => id !== pickedRow?.choice)}
+              searchLabel="Search or add new"
+              {...(picking.part === "envelopes"
+                ? {
+                    figure: (option: PickGroup["options"][number]) => {
+                      const now = envelopeAfter(option.balance ?? "0", "0", false);
+                      return (
+                        <span className={now.short ? `${pick.balance} ${pick.short}` : pick.balance}>
+                          {`${money(now.amount)} ${now.short ? "short" : "left"}`}
+                        </span>
+                      );
                     },
-                  })}
-              {...(picking.category || isCategorySide(state.kind, picking.side)
-                ? {}
-                : {
-                    onMany: (chosen: string[]) => {
-                      const { side: s } = picking;
-                      // Several accounts on one side: a row each, the first opened at once to say its amount; the
-                      // last row takes what is left.
-                      update((now) => ({
-                        ...now,
-                        [s]: chosen.map((id) => {
-                          const had = now[s].find((r) => r.choice === id);
-                          return had ? { ...had, amount: "", touched: false } : { ...blankRow(), choice: id };
-                        }),
-                      }));
-                      setTuning({ side: s, index: 0 });
-                    },
-                  })}
+                  }
+                : {})}
+              onNew={{
+                noun: quickKind(state.kind, picking.part).what,
+                open: (name) => {
+                  setMaking({ ...picking, name, kind: quickKind(state.kind, picking.part) });
+                },
+              }}
+              onMany={(ids) => {
+                const { part } = picking;
+                const next = withTicked(state[part], ids);
+                setRows(part, () => next);
+                // Several: the keypad goes to the first that waits for its amount; the last takes the rest.
+                const first = next.length > 1 ? next.find((r) => !r.touched) : undefined;
+                if (first) onTyping({ part, key: first.key });
+              }}
+              // A side that has several opens with them ticked: that is how one is added or taken off.
+              startTicked={picked.length > 1 && picking.key !== OPEN ? pickedIds : undefined}
               onChange={(id) => {
-                changeRow(
-                  picking.side,
-                  picking.index,
-                  picking.category ? { category: id } : { choice: id, category: null },
-                );
+                choose(picking.part, picking.key, id);
               }}
               onClose={() => {
                 setPicking(null);
@@ -404,45 +376,13 @@ export function Lines<S extends LinesState>({
           {making && (
             <QuickAdd
               making={making.kind}
+              startName={making.name}
               accountTypes={accountTypes}
               onMade={(id) => {
-                changeRow(making.side, making.index, { choice: id, category: null });
+                choose(making.part, making.key, id);
               }}
               onClose={() => {
                 setMaking(null);
-              }}
-            />
-          )}
-          {tuning && (
-            <RowSettings
-              key={`${tuning.side}-${String(tuning.index)}`}
-              title={labelOf(tunedRow?.choice ?? null, groups) ?? ""}
-              amount={groupAmount(amountAt(tuning.side, tuning.index), grouping)}
-              date={isAccount(tunedRow?.choice ?? null, groups) ? (tunedRow?.postedOn ?? state.date) : null}
-              entryDate={state.date}
-              canRemove={state[tuning.side].length > 1}
-              onDone={(amount, date) => {
-                const { side: s, index } = tuning;
-                const shown = amountAt(s, index);
-                const postedOn = date !== null && date !== "" && date !== state.date ? date : null;
-                changeRow(
-                  s,
-                  index,
-                  sameAmount(amount, shown)
-                    ? { postedOn }
-                    : {
-                        postedOn,
-                        amount: groupAmount(tidyAmount(amount, places), grouping),
-                        touched: amount.trim() !== "",
-                      },
-                );
-              }}
-              onRemove={() => {
-                const { side: s, index } = tuning;
-                update((now) => ({ ...now, [s]: removeRow(now[s], index, isCategorySide(now.kind, s)) }));
-              }}
-              onClose={() => {
-                setTuning(null);
               }}
             />
           )}

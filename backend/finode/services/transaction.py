@@ -128,11 +128,11 @@ class TransactionService:
         return EnvelopeSplit(self.tr.er, self.currency().decimals)
 
     def _check_split(
-        self, postings: Sequence[Any], parts: builtins.list[EnvelopePart]
+        self, postings: Sequence[Any], parts: builtins.list[EnvelopePart], keep: Collection[UUID] = frozenset()
     ) -> builtins.list[tuple[UUID, Decimal]]:
         """An entry's envelope split as it would be stored; a refusal is a problem with the entry (400)."""
         try:
-            return self._split().check(postings, parts)
+            return self._split().check(postings, parts, keep)
         except EnvelopeError as e:
             raise InvalidPostingError(str(e)) from None
 
@@ -889,7 +889,8 @@ class TransactionService:
         lines = data.postings if data.postings is not None else self.tr.postings(transaction_id)
         parts: list[tuple[UUID, Decimal]] | None = None
         if data.envelopes is not None:
-            parts = self._check_split(lines, data.envelopes)
+            used = {i for i, _ in self.tr.er.spends_of([transaction_id]).get(transaction_id, [])}
+            parts = self._check_split(lines, data.envelopes, used)
         elif data.postings is not None and self._recheck_split(transaction_id, lines):
             parts = []
         transaction = self.tr.update(transaction_id, data, self.origin, parts)

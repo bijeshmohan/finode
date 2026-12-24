@@ -99,3 +99,29 @@ export function personNote(
     ? `You pay back ${money(owed)}. The other ${rest} is lent: ${name} will owe you it.`
     : `${name} pays back ${money(owed)}. The other ${rest} is borrowed: you will owe ${name} it.`;
 }
+
+/** What crossed the budget's edge: what its accounts gave less what they were given, less what others owe of it (a
+ * shared bill). Above zero it left the budget, below zero it came in. */
+export function crossing(gave: string[], given: string[], owed: string, places: number): string {
+  return sum(gave)
+    .minus(sum(given))
+    .minus(read(owed) ?? 0)
+    .toFixed(places);
+}
+
+/** An amount without its sign. */
+export function size(amount: string): string {
+  return amount.replace(/^[-−]/, "");
+}
+
+/** What an envelope holds once this entry took `amount` from it (or gave it back): how much, and whether it is short. */
+export function envelopeAfter(balance: string, amount: string, back: boolean): { amount: string; short: boolean } {
+  const part = read(amount) ?? new Big(0);
+  const after = (read(balance) ?? new Big(0)).plus(back ? part : part.neg());
+  return { amount: after.abs().toString(), short: after.lt(0) };
+}
+
+/** What several amounts come to together. */
+export function sumOf(amounts: string[]): string {
+  return sum(amounts).toString();
+}

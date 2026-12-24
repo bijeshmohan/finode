@@ -3,6 +3,7 @@
    (the rows, the payee, the chips) is drawn in them without a rule of its own; sheets open above it in the usual look. */
 .page {
   --total-pad: var(--space-8) var(--space-6);
+  --total-close: var(--space-1) var(--space-4);
   --text-hero: 4rem;
   position: fixed;
   inset: 0;
@@ -86,11 +87,15 @@
   padding: 0 var(--space-4) var(--space-8);
 }
 
-/* The payee right under the amount, centred and bare: "Add a payee" until one is typed (mock-up 2). */
+/* The payee, only once there is one or it is being typed: right under the amount, centred and bare. */
 .payee {
-  margin: calc(-1 * var(--space-6)) auto var(--space-6);
+  margin: calc(-1 * var(--space-6)) auto 0;
+  width: 100%;
   max-width: 22rem;
   text-align: center;
+}
+.payee:empty {
+  display: none;
 }
 .payee input {
   border: 0;
@@ -105,11 +110,11 @@
   background: transparent;
   box-shadow: inset 0 -2px 0 var(--muted); /* a quiet underline instead of a box (mock-up 2) */
 }
-/* Split, Note, Tags and Related as soft chips under the tiles. */
+/* + Payee, Split, Note and More as soft chips under the card. */
 .chips {
   display: flex;
   gap: var(--space-2);
-  overflow-x: auto; /* one row, as the mock-up: Related scrolls in rather than wrapping */
+  overflow-x: auto; /* one row, as the mock-up: More scrolls in rather than wrapping */
   scrollbar-width: none;
 }
 .chips > * {
@@ -130,9 +135,28 @@
   font-weight: 600;
   cursor: pointer;
 }
+.chip :global(.icon) {
+  width: 1.05rem;
+  height: 1.05rem;
+}
 .chip[aria-pressed="true"] {
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1.5px var(--text);
+}
+/* The earlier entry this one belongs with, in one quiet line: a tap opens More. */
+.related {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 .note {
   width: 100%;

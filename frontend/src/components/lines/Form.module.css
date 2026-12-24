@@ -66,6 +66,23 @@
 .payeeLabel input {
   font-weight: 500;
 }
+/* The name once there is one, right under the amount: a tap changes it. */
+.payeeName {
+  align-self: center;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .chips {
   display: flex;
   flex-wrap: nowrap;

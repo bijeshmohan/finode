@@ -72,6 +72,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.short {
+  color: var(--negative);
+  font-weight: 600;
+}
+
 /* "Select" (2026-12-15): several accounts for one side. A quiet text button, Done once choosing. */
 .selectBar {
   display: flex;

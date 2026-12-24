@@ -11,7 +11,7 @@ export type PickGroup = components["schemas"]["PickGroupRead"];
 export type FormRow = components["schemas"]["FormRow"];
 export type AccountTypeOption = components["schemas"]["AccountTypeOption"];
 
-/** Make an account or a category from a picker's "＋ New"; every view is refreshed, so the pickers list it. */
+/** Make an account, a category or an envelope from a picker's "＋ New"; every view is refreshed, so the pickers list it. */
 export function useAddAccount() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -28,6 +28,17 @@ export function useAddCategory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: components["schemas"]["CategoryCreate"]) => data(api.POST("/api/categories/", { body })),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: VIEWS });
+    },
+  });
+}
+
+export function useAddEnvelope() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: components["schemas"]["EnvelopeCreate"]) => data(api.POST("/api/envelopes/", { body })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: VIEWS });
     },

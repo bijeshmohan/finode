@@ -60,6 +60,7 @@ from ..schemas.views import (
     ComingUpView,
     DayTotal,
     EntryFormView,
+    EnvelopeOption,
     EnvelopeRowRead,
     EnvelopesView,
     EnvelopeView,
@@ -395,6 +396,7 @@ def entry_form(
     transfers: Transfers,
     expenses: SharedExpenses,
     incomes: SharedIncomes,
+    envelopes: Envelopes,
     transaction_id: UUID | None = None,
     account: UUID | None = None,
     category: UUID | None = None,
@@ -410,7 +412,7 @@ def entry_form(
     """Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
     `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
     inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
-    balances and budget flags, the people, the categories, and where a new account or category can go."""
+    balances and budget flags, the people, the categories, the envelopes, and where a new account or category can go."""
     try:
         if transaction_id is not None:
             start: EntryStart = edit_start(
@@ -441,6 +443,7 @@ def entry_form(
     transaction = edit.transaction if edit else None
     used = transaction.postings if transaction is not None else ()
     payee_person = edit.payee_person if edit else None
+    offered, held = envelopes.choices(transaction, repeat)
     return EntryFormView(
         editing=edit is not None,
         kind="expense"
@@ -473,6 +476,8 @@ def entry_form(
             )
         ),
         account_types=_account_types(),
+        envelopes=[EnvelopeOption(id=i, label=name, balance=balance) for i, name, balance in offered],
+        envelope_rows=held,
     )
 
 

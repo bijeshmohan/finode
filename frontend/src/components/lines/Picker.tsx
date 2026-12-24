@@ -1,7 +1,7 @@
 // Choosing an account, a category or a person: our own sheet, the same on
 // iOS and Android. The groups are headed by their type; a search lists the matches with their group under each name;
 // each shows its balance; the chosen one is bold and the other side's choice is greyed.
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useGrouping } from "../../app/currency";
 import { Sheet } from "../../components/Sheet";
@@ -21,12 +21,20 @@ interface PickerProps {
   otherSide?: string | null;
   /** When the row may name nothing, the label of that first choice ("No category"). */
   clearable?: string;
+  /** Choices taken elsewhere on this side: not offered again, but for ticking (Select). */
+  taken?: string[];
+  /** The names of the sheet's search field; "Search or add new" where a new one can be made from what was typed. */
+  searchLabel?: string;
   /** A word after each option's figure ("120 left", on Move money). */
   suffix?: string;
+  /** What an option holds, drawn by the caller (an envelope's "₹6,000 left"). */
+  figure?: (option: PickGroup["options"][number]) => ReactNode;
   /** Offer to make a new one ("＋ New account"): what is made, and what to do when it is pressed. */
-  onNew?: { noun: "account" | "category"; open: () => void };
+  onNew?: { noun: "account" | "category" | "envelope"; open: (name: string) => void };
   /** Offer "Select" to choose several accounts for one side (2026-12-15): their ids, in the order of the list. */
   onMany?: (ids: string[]) => void;
+  /** Start choosing several at once, with these ticked (a side that already has several). */
+  startTicked?: string[] | undefined;
 }
 
 /** A group's heading as shown: the server's Expenses and Income groups hold the categories (the title stays the key). */
@@ -41,15 +49,19 @@ export function Picker({
   onChange,
   onClose,
   otherSide = null,
+  taken = [],
+  searchLabel = "Search",
   clearable,
   suffix,
+  figure,
   onNew,
   onMany,
+  startTicked,
 }: PickerProps) {
   const grouping = useGrouping();
   const [search, setSearch] = useState("");
   // Choosing several (only after "Select"): the ids ticked so far.
-  const [ticked, setTicked] = useState<string[] | null>(null);
+  const [ticked, setTicked] = useState<string[] | null>(startTicked ?? null);
   const order = groups.flatMap((g) => g.options.map((o) => o.id));
   const wanted = search.trim().toLowerCase();
   const shown = wanted
@@ -57,6 +69,8 @@ export function Picker({
         .map((g) => ({ ...g, options: g.options.filter((o) => o.label.toLowerCase().includes(wanted)) }))
         .filter((g) => g.options.length > 0)
     : groups;
+  // A name typed that nothing has: the new one can start with it.
+  const matched = !wanted || shown.length > 0;
   const choose = (id: string | null) => {
     setSearch("");
     onChange(id);
@@ -73,8 +87,8 @@ export function Picker({
     const chosen = order.filter((id) => ticked?.includes(id));
     setSearch("");
     setTicked(null);
-    if (chosen.length === 1) onChange(chosen[0] ?? null);
-    else if (chosen.length > 1) onMany?.(chosen);
+    if (chosen.length === 1 && !startTicked) onChange(chosen[0] ?? null);
+    else onMany?.(chosen);
     onClose();
   };
 
@@ -83,7 +97,12 @@ export function Picker({
       {onMany && (
         <div className={styles.selectBar}>
           {ticked ? (
-            <button type="button" className={styles.selectDone} disabled={ticked.length === 0} onClick={done}>
+            <button
+              type="button"
+              className={styles.selectDone}
+              disabled={ticked.length === 0 && !startTicked}
+              onClick={done}
+            >
               Done
             </button>
           ) : (
@@ -91,7 +110,7 @@ export function Picker({
               type="button"
               className={styles.select}
               onClick={() => {
-                setTicked(value !== null && value !== otherSide ? [value] : []);
+                setTicked([...taken, ...(value !== null && value !== otherSide ? [value] : [])]);
               }}
             >
               Select
@@ -102,8 +121,8 @@ export function Picker({
       <input
         type="search"
         className={styles.search}
-        placeholder="Search"
-        aria-label="Search"
+        placeholder={searchLabel}
+        aria-label={searchLabel}
         autoComplete="off"
         value={search}
         onChange={(event) => {
@@ -132,7 +151,7 @@ export function Picker({
                 type="button"
                 className={styles.option}
                 aria-pressed={ticked ? ticked.includes(option.id) : option.id === value}
-                disabled={option.id === otherSide}
+                disabled={option.id === otherSide || (!ticked && taken.includes(option.id))}
                 // A tap keeps the search field's focus, so the sheet (and the keyboard) do not jump.
                 onMouseDown={(event) => {
                   event.preventDefault();
@@ -152,12 +171,14 @@ export function Picker({
                   {option.label}
                   {wanted && <small className={styles.under}>{heading(group.title)}</small>}
                 </span>
-                {option.balance !== null && (
-                  <span className={styles.balance}>
-                    {formatMoney(option.balance, grouping)}
-                    {suffix ? ` ${suffix}` : ""}
-                  </span>
-                )}
+                {figure
+                  ? figure(option)
+                  : option.balance !== null && (
+                      <span className={styles.balance}>
+                        {formatMoney(option.balance, grouping)}
+                        {suffix ? ` ${suffix}` : ""}
+                      </span>
+                    )}
               </button>
             ))}
           </section>
@@ -169,10 +190,12 @@ export function Picker({
             onClick={() => {
               setSearch("");
               onClose();
-              onNew.open();
+              onNew.open(matched ? "" : search.trim());
             }}
           >
-            <span className={styles.name}>{`＋ New ${onNew.noun}`}</span>
+            <span className={styles.name}>
+              {matched ? `＋ New ${onNew.noun}` : `＋ New ${onNew.noun} “${search.trim()}”`}
+            </span>
           </button>
         )}
       </div>

@@ -11,7 +11,7 @@ from .account import AccountMonth, AccountType, CardBill, CardCycle
 from .category import CategoryKindName, CategorySplitRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
-from .envelope import EnvelopeLine, EnvelopeSplitRead
+from .envelope import EnvelopeLine, EnvelopePart, EnvelopeSplitRead
 from .report import NetWorthLine
 from .shared_expense import ExpensePreview, SharedWithRead
 from .shared_income import IncomePreview
@@ -324,6 +324,14 @@ class AccountTypeOption(BaseModel):
     root: str
 
 
+class EnvelopeOption(BaseModel):
+    """An envelope the Add screen can choose, with what it holds before the entry on the form takes anything from it."""
+
+    id: UUID
+    label: str
+    balance: Decimal
+
+
 class EntryFormView(BaseModel):
     """Where the Add screen starts, and what its pickers offer."""
 
@@ -350,6 +358,10 @@ class EntryFormView(BaseModel):
     person_page: UUID | None
     groups: list[PickGroupRead]
     account_types: list[AccountTypeOption]
+    # The open envelopes (and a closed one the entry already uses), A to Z.
+    envelopes: list[EnvelopeOption]
+    # The envelopes the entry starts with: the ones an edited or repeated entry has.
+    envelope_rows: list[EnvelopePart]
 
 
 class SharePreviewAsk(BaseModel):

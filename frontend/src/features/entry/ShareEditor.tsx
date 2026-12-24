@@ -194,7 +194,7 @@ export function IncomeShareEditor({ share, people, groups, onChange }: IncomePro
   return (
     <div className={styles.editor}>
       <FieldPick
-        label="Earned from"
+        label="Category"
         empty="Uncategorised"
         clearable
         value={share.categoryId}
@@ -204,7 +204,7 @@ export function IncomeShareEditor({ share, people, groups, onChange }: IncomePro
         }}
       />
       <FieldPick
-        label="Paid into"
+        label="Into"
         empty="Choose…"
         value={share.accountId}
         groups={only(groups, ACCOUNT_GROUPS)}

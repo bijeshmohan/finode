@@ -37,8 +37,9 @@ export function useSaveEntry(transactionId: string | undefined) {
 
 export type SharePreviewAsk = components["schemas"]["SharePreviewAsk"];
 
-/** What the Split would do, as typed so far: asked 400 ms after the last change, and not at all without an amount. */
-export function useSharePreview(ask: SharePreviewAsk | null) {
+/** What the Split would do, as typed so far: asked 400 ms after the last change, and not at all without an amount.
+ * `fresh`: whether the answer is for what is typed now. */
+export function useFreshPreview(ask: SharePreviewAsk | null) {
   const api = useApi();
   const [asked, setAsked] = useState(ask);
   const wanted = JSON.stringify(ask);
@@ -50,7 +51,7 @@ export function useSharePreview(ask: SharePreviewAsk | null) {
       clearTimeout(timer);
     };
   }, [wanted]);
-  return useQuery({
+  const query = useQuery({
     queryKey: [...VIEWS, "share-preview", asked],
     queryFn: () => {
       if (asked === null) throw new Error("nothing to preview");
@@ -59,4 +60,9 @@ export function useSharePreview(ask: SharePreviewAsk | null) {
     enabled: asked !== null,
     retry: false,
   });
+  return { query, fresh: JSON.stringify(asked) === wanted };
+}
+
+export function useSharePreview(ask: SharePreviewAsk | null) {
+  return useFreshPreview(ask).query;
 }

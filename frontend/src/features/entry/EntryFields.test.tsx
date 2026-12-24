@@ -35,16 +35,16 @@ const BASE: Answers = {
 };
 
 async function open(answers: Answers = {}) {
-  const rendered = renderInApp(<EntryScreen form={view()} categories />, { ...BASE, ...answers });
+  const rendered = renderInApp(<EntryScreen form={view()} />, { ...BASE, ...answers });
   await screen.findByLabelText("Amount");
   return rendered;
 }
 
 async function saveExpense() {
   await userEvent.type(screen.getByLabelText("Amount"), "30");
-  await userEvent.click(screen.getByRole("button", { name: /^Paid from/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^From/ }));
   await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
-  await userEvent.click(screen.getByRole("button", { name: /^Spent on/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Category/ }));
   await userEvent.click(await screen.findByRole("button", { name: /Food/ }));
   await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
 }
@@ -59,20 +59,37 @@ async function sent(fetch: Awaited<ReturnType<typeof open>>["fetch"]) {
 }
 
 describe("the payee", () => {
+  it("takes no room until it is asked for, and none when left empty", async () => {
+    await open();
+    expect(screen.queryByLabelText("Payee")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
+    expect(screen.getByLabelText("Payee")).toHaveFocus();
+    await userEvent.click(screen.getByLabelText("Amount"));
+    expect(screen.queryByLabelText("Payee")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a payee" })).toBeInTheDocument();
+  });
+
   it("a chip fills the payee only, and the chips narrow as you type", async () => {
     await open();
-    await userEvent.type(screen.getByPlaceholderText("Add a payee"), "swiggy i");
+    await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
+    await userEvent.type(screen.getByLabelText("Payee"), "swiggy i");
     const chips = await screen.findByRole("group", { name: "People you pay" });
     expect(chips).toHaveTextContent("Swiggy Instamart");
     expect(chips).not.toHaveTextContent(/^Swiggy$/);
     await userEvent.click(screen.getByRole("button", { name: "Swiggy Instamart" }));
-    expect(screen.getByPlaceholderText("Add a payee")).toHaveValue("Swiggy Instamart");
-    expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Account…");
+    // The name stands under the amount, the field and the button are gone; a tap on it opens the field again.
+    expect(screen.queryByLabelText("Payee")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a payee" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Payee: Swiggy Instamart" }));
+    expect(screen.getByLabelText("Payee")).toHaveValue("Swiggy Instamart");
+    await userEvent.type(screen.getByLabelText("Payee"), "{Enter}");
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Choose");
   });
 
   it("after an @, a person is named on the entry and sent with it", async () => {
     const { fetch } = await open();
-    await userEvent.type(screen.getByPlaceholderText("Add a payee"), "@a");
+    await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
+    await userEvent.type(screen.getByLabelText("Payee"), "@a");
     await userEvent.click(await screen.findByRole("button", { name: "Ada" }));
     expect(screen.getByText("Nothing is owed.", { exact: false })).toBeInTheDocument();
     await saveExpense();
@@ -81,7 +98,8 @@ describe("the payee", () => {
 
   it("a transfer cannot name a person: switching to one takes them off", async () => {
     await open();
-    await userEvent.type(screen.getByPlaceholderText("Add a payee"), "@a");
+    await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
+    await userEvent.type(screen.getByLabelText("Payee"), "@a");
     await userEvent.click(await screen.findByRole("button", { name: "Ada" }));
     await pickKind("Transfer");
     expect(screen.queryByText("Nothing is owed.", { exact: false })).not.toBeInTheDocument();
@@ -96,16 +114,18 @@ describe("the date", () => {
 });
 
 describe("a related entry", () => {
-  it("is chosen in a sheet, sent with the entry, and the chip removes it", async () => {
+  it("is chosen under More, sent with the entry, and can be taken off", async () => {
     const { fetch } = await open();
-    await userEvent.click(screen.getByRole("button", { name: "Related" }));
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Related to an earlier entry" }));
     await userEvent.type(await screen.findByLabelText("Search transactions"), "ama");
     await userEvent.click(await screen.findByRole("button", { name: /Amazon/ }));
     expect(screen.getByText("Related to")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Remove the link" }));
-    expect(screen.getByRole("button", { name: "Related" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Related" }));
+    await userEvent.click(screen.getByRole("button", { name: "Related to an earlier entry" }));
     await userEvent.click(await screen.findByRole("button", { name: /Amazon/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("button", { name: "More" })).toHaveAttribute("aria-pressed", "true");
     await saveExpense();
     expect(await sent(fetch)).toMatchObject({ related_id: "r1" });
   });
