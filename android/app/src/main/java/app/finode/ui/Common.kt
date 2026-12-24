@@ -390,29 +390,32 @@ data class GroupButton(val label: String, val primary: Boolean = false, val onCl
 @Composable
 fun ActionButtons(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
     val share = buttons.size <= 4
-    ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }, modifier = modifier.fillMaxWidth()) {
-        buttons.forEach { b ->
-            customItem(
-                buttonGroupContent = {
-                    val presses = remember { MutableInteractionSource() }
-                    val shape = (if (share) Modifier.weight(1f) else Modifier).animateWidth(presses).height(48.dp)
-                    val padding = PaddingValues(horizontal = if (share) 8.dp else 16.dp)
-                    if (b.primary) {
-                        Button(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
-                    } else {
-                        FilledTonalButton(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
-                    }
-                },
-                menuContent = { menu ->
-                    DropdownMenuItem(
-                        text = { Text(b.label) },
-                        onClick = {
-                            menu.dismiss()
-                            b.onClick()
-                        },
-                    )
-                },
-            )
+    // The group fails to measure its menu button when it is made to fill a width, so only its box does.
+    Box(modifier.fillMaxWidth()) {
+        ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }, modifier = if (share) Modifier.fillMaxWidth() else Modifier) {
+            buttons.forEach { b ->
+                customItem(
+                    buttonGroupContent = {
+                        val presses = remember { MutableInteractionSource() }
+                        val shape = (if (share) Modifier.weight(1f) else Modifier).animateWidth(presses).height(48.dp)
+                        val padding = PaddingValues(horizontal = if (share) 8.dp else 16.dp)
+                        if (b.primary) {
+                            Button(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
+                        } else {
+                            FilledTonalButton(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
+                        }
+                    },
+                    menuContent = { menu ->
+                        DropdownMenuItem(
+                            text = { Text(b.label) },
+                            onClick = {
+                                menu.dismiss()
+                                b.onClick()
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 }
