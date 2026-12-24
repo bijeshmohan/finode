@@ -216,7 +216,8 @@ private struct KeyLine: View {
 // MARK: - Categories
 
 /// Categories: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that kind's
-/// categories. Envelopes are apart from categories and live on the Envelopes tab.
+/// categories. The switch stays under the bar while a long list scrolls (the owner's choice, 2026-12-24). Envelopes are
+/// apart from categories and live on the Envelopes tab.
 struct CategoriesScreen: View {
     let api: Api
     let books: Books
@@ -228,29 +229,42 @@ struct CategoriesScreen: View {
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
-            List {
-                // In the list, not over it: the big title follows the page's scroll only when the list fills the page.
-                Picker("Kind of category", selection: $tab) {
-                    Text("Income").tag("income")
-                    Text("Expense").tag("expense")
-                }
-                .pickerStyle(.segmented)
-                .padding(.vertical, 4)
-                .pageBlock()
-                if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                    Button { chosen = c } label: {
-                        ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+            ScrollViewReader { scroll in
+                List {
+                    Section {
+                        if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
+                        ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                            Button { chosen = c } label: {
+                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+                            }
+                            .buttonStyle(.plain)
+                            .listCardRow(i, of: v.rows.count)
+                        }
+                        Button { adding = true } label: {
+                            Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
+                        }
+                        .pageBlock()
+                    } header: {
+                        // The list's own header, not a bar over it: it stays pinned while the list scrolls, and the big
+                        // title still follows the page's scroll, which it does only when the list fills the page.
+                        Picker("Kind of category", selection: $tab) {
+                            Text("Income").tag("income")
+                            Text("Expense").tag("expense")
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                        .background(Tokens.bg)
+                        .listRowInsets(EdgeInsets())
                     }
-                    .buttonStyle(.plain)
-                    .listCardRow(i, of: v.rows.count)
                 }
-                Button { adding = true } label: {
-                    Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
+                .pageList()
+                // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
+                // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
+                .onChange(of: v.tab) {
+                    if let first = v.rows.first { scroll.scrollTo(first.id, anchor: .bottom) }
                 }
-                .pageBlock()
             }
-            .pageList()
         }
         .navigationTitle("Categories")
         .bigTitle()

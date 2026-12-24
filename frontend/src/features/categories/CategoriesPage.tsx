@@ -1,7 +1,8 @@
 // The Categories page: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that
-// kind's categories by name with each one's note as the row's second line. Envelopes are apart from categories and live on the Envelopes page. No month and no
-// figures. A row opens its sheet (Edit, Delete; https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B); the line
-// after each list adds one.
+// kind's categories by name with each one's note as the row's second line. The switch stays under the top bar while a
+// long list scrolls (the owner's choice, 2026-12-24). Envelopes are apart from categories and live on the Envelopes
+// page. No month and no figures. A row opens its sheet (Edit, Delete;
+// https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B); the line after each list adds one.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -100,7 +101,7 @@ export function CategoriesPage() {
       <InBar>
         <h1>Categories</h1>
       </InBar>
-      <div className={styles.catBar}>
+      <div className={`${styles.catBar} ${styles.pinned}`}>
         <Chips
           label="Kind of category"
           options={KINDS}

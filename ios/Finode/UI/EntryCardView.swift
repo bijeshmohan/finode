@@ -117,7 +117,7 @@ struct EntryCardView: View {
         let active = typing == TypingRow(part: part, id: row.id)
         return Button { typing = TypingRow(part: part, id: row.id) } label: {
             HStack(spacing: 6) {
-                if row.rest { Text("the rest").font(.caption).foregroundStyle(paint.muted) }
+                if row.rest && part != .envelopes { Text("the rest").font(.caption).foregroundStyle(paint.muted) }
                 Text(row.value.isEmpty ? "Amount" : money(row.value))
                     .font(.figure(16, weight: .semibold))
                     .foregroundStyle(row.value.isEmpty ? paint.faint : paint.ink)

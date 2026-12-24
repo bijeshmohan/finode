@@ -2,7 +2,7 @@
 // what was done with them (each opening its sheet), and the menu. Who owes whom and how each row reads are the
 // server's (services/people_view.py).
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
@@ -38,6 +38,14 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
+  // Dropped only once the page has closed: a page still shown would ask for the person again and keep the answer.
+  const gone = useRef(false);
+  useEffect(
+    () => () => {
+      if (gone.current) queryClient.removeQueries({ queryKey: [...VIEWS, "person", view.id] });
+    },
+    [queryClient, view.id],
+  );
   const run = (action: PersonAction) => {
     onError(null);
     act.mutate(action, {
@@ -46,9 +54,9 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
         setOpen(null);
         if (outcome === "restored") return;
         // Gone from the list: the way back does not return to the page, and a person removed for good is not kept to
-        // come back to (it is dropped once the list has opened, so the page never asks for them again).
+        // come back to (dropped as this page closes, above).
+        gone.current = outcome === "deleted";
         void navigate("/people", { replace: true });
-        if (outcome === "deleted") queryClient.removeQueries({ queryKey: [...VIEWS, "person", view.id] });
       },
       onError: (e) => {
         setOpen(null);

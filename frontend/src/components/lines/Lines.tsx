@@ -230,6 +230,7 @@ export function Lines<S extends LinesState>({
                     value={row.value}
                     symbol={symbol === "₹" ? symbol : ""}
                     rest={index === rest}
+                    quiet={part === "envelopes"}
                     active={active}
                     keypad={keypad}
                     grouping={grouping}

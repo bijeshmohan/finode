@@ -41,7 +41,7 @@ def test_a_save_that_cannot_reach_the_server_keeps_the_entry_and_says_so(signed_
     )
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_text("finode can't be reached. Check your connection.")).to_be_visible()
-    expect(page.get_by_label("Payee")).to_have_value("Changed")
+    expect(page.get_by_role("button", name="Payee: Changed")).to_be_visible()
     failing["on"] = False
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(re.compile(r"/transactions$"))
@@ -59,7 +59,7 @@ def test_a_server_error_is_explained_without_clearing_the_form(signed_in_page: P
     )
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_text("Something went wrong. Please try again.")).to_be_visible()
-    expect(page.get_by_label("Payee")).to_have_value("Changed")
+    expect(page.get_by_role("button", name="Payee: Changed")).to_be_visible()
     assert api.get(f"/transactions/{entry['id']}")["payee"] == "Old"
 
 

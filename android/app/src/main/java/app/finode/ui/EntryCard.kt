@@ -155,7 +155,7 @@ private fun PartRows(
                         RowWords(name, row, part, option, laid.way, books, paint, money)
                     }
                     when {
-                        several && row.choice != null -> RowAmount(row, name, typing == TypingRow(part, row.id), paint, height, money) { onType(TypingRow(part, row.id)) }
+                        several && row.choice != null -> RowAmount(row, name, part != Part.ENVELOPES && row.rest, typing == TypingRow(part, row.id), paint, height, money) { onType(TypingRow(part, row.id)) }
                         several || partly -> Text(money(row.value), color = paint.ink, fontFamily = FigureFont, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         else -> FinIcon("chevron-right", size = 18.dp, tint = paint.muted)
                     }
@@ -196,9 +196,10 @@ private fun RowWords(name: String, row: LaidRow, part: Part, option: PickOption?
     )
 }
 
-/** A row's own amount: a tap gives it the keypad, and it is underlined while it has it. */
+/** A row's own amount: a tap gives it the keypad, and it is underlined while it has it. An envelope's row does not say
+ * "the rest": its room is for what the envelope has left. */
 @Composable
-private fun RowAmount(row: LaidRow, name: String, active: Boolean, paint: KindPaint, height: Dp, money: (String) -> String, onType: () -> Unit) {
+private fun RowAmount(row: LaidRow, name: String, rest: Boolean, active: Boolean, paint: KindPaint, height: Dp, money: (String) -> String, onType: () -> Unit) {
     val words = if (row.value.isEmpty()) "Amount" else money(row.value)
     Row(
         Modifier
@@ -213,7 +214,7 @@ private fun RowAmount(row: LaidRow, name: String, active: Boolean, paint: KindPa
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (row.rest) Text("the rest", color = paint.muted, fontSize = 12.sp)
+        if (rest) Text("the rest", color = paint.muted, fontSize = 12.sp)
         Text(
             words,
             color = if (row.value.isEmpty()) paint.faint else paint.ink,

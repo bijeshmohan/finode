@@ -12,6 +12,8 @@ interface RowAmountProps {
   value: string;
   symbol: string;
   rest: boolean;
+  /** Does not say "the rest": an envelope's row keeps its room for what the envelope has left. */
+  quiet: boolean;
   /** The keypad types here. */
   active: boolean;
   keypad: boolean;
@@ -28,6 +30,7 @@ export function RowAmount({
   value,
   symbol,
   rest,
+  quiet,
   active,
   keypad,
   grouping,
@@ -50,7 +53,7 @@ export function RowAmount({
   const shown = emptied ? "" : groupAmount(rest ? short(value) : value, grouping);
   return (
     <label className={active ? `${styles.rowAmount} ${styles.typing}` : styles.rowAmount}>
-      {rest && shown !== "" && <small aria-hidden="true">the rest</small>}
+      {rest && !quiet && shown !== "" && <small aria-hidden="true">the rest</small>}
       <span className={styles.figure}>
         {shown !== "" && <span aria-hidden="true">{symbol}</span>}
         <input
