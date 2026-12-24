@@ -240,11 +240,11 @@ actor Api {
     }
 
     /// A page worked out from the books on the phone, up to date when the server can be reached; nil while the phone has
-    /// no books yet (the server's page is read then). Straight from the phone under `SavedFirst`, and for the next part
-    /// of a list (`more`), which must come from the same books as the part before it, or what must not wait at all.
-    private func local<T>(more: Bool = false, _ work: @Sendable (BookPages) -> T?) async throws -> T? {
+    /// no books yet (the server's page is read then). Straight from the phone under `SavedFirst`, and for what must not
+    /// wait at all (`now`).
+    private func local<T>(now: Bool = false, _ work: @Sendable (BookPages) -> T?) async throws -> T? {
         guard let kept = await books.pages() else { return nil }
-        if more || SavedFirst.only { return work(kept) }
+        if now || SavedFirst.only { return work(kept) }
         try await books.freshen()
         return await books.pages().flatMap(work)
     }
@@ -338,14 +338,24 @@ actor Api {
     func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
     func home() async throws -> HomeView { try await call(url("/api/views/home")) }
 
-    func transactions(month: String? = nil, offset: Int = 0, tag: String? = nil, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
-        var asked = filter
-        asked.tag = tag ?? filter.tag
-        if let page = try await local(more: offset > 0, { [asked] in $0.lists.transactions(month: month, filter: asked, offset: offset) }) { return page }
-        return try await call(url("/api/views/transactions", [
-            "month": month, "offset": String(offset), "tag": tag ?? filter.tag,
-            "account": filter.account, "category": filter.category, "merchant": filter.merchant,
-        ]))
+    /// A month's list: at least `shown` of its entries, read together, as an account's page is.
+    func transactions(month: String? = nil, shown: Int = 0, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
+        let atLeast = max(ListPages.page, shown)
+        if let page = try await local({ $0.lists.transactions(month: month, filter: filter, limit: atLeast) }) { return page }
+        func read(_ offset: Int) async throws -> TransactionsView {
+            try await call(url("/api/views/transactions", [
+                "month": month, "offset": String(offset), "limit": String(min(100, atLeast - offset)), "tag": filter.tag,
+                "account": filter.account, "category": filter.category, "merchant": filter.merchant,
+            ]))
+        }
+        var page = try await read(0)
+        while page.rows.count < min(atLeast, page.total) {
+            let next = try await read(page.rows.count)
+            if next.rows.isEmpty { break }
+            page.rows += next.rows
+            page.days = (page.days ?? []) + (next.days ?? [])
+        }
+        return page
     }
 
     func transactionFilters() async throws -> FilterOptions {
@@ -580,7 +590,7 @@ actor Api {
 
     /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
     func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {
-        if let chips = try await local(more: true, { $0.forms.suggestions(payee, peopleOnly: peopleOnly) }) { return chips }
+        if let chips = try await local(now: true, { $0.forms.suggestions(payee, peopleOnly: peopleOnly) }) { return chips }
         return try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": peopleOnly ? "people" : nil]))
     }
 

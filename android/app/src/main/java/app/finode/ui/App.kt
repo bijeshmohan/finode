@@ -156,9 +156,15 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val page = pages.lastOrNull()
     val open: Open = { route -> stack = (pages + route).joinToString("|") }
     val back: () -> Unit = { stack = pages.dropLast(1).joinToString("|") }
+    // What each page under the one on screen was left like; one that was closed is forgotten, and opens at its top again.
+    val kept = rememberSaveableStateHolder()
+    var stackBefore by rememberSaveable { mutableStateOf(stack) }
+    LaunchedEffect(stack) {
+        closedPages(stackBefore, stack).forEach(kept::removeState)
+        stackBefore = stack
+    }
     // Bumped after a save, so the lists read the books again.
     var changes by rememberSaveable { mutableIntStateOf(0) }
-    val places = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
@@ -338,51 +344,63 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch { snackbar.showSnackbar(message) }
         }
-        when (route) {
-            "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-            "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty() && waiting.isEmpty()) api.signOut() else leaving = true })
-            "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
-            "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
-            // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
-            "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) { message ->
-                changes++
-                back()
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                scope.launch { snackbar.showSnackbar(message) }
-            }
-            "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) { message ->
-                changes++
-                back()
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                scope.launch { snackbar.showSnackbar(message) }
-            }
-            "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
-            "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
-            "envelope" -> EnvelopeScreen(api, books, id, changes, modifier, open, back, done)
-            "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
-            "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
-            "todo" -> TodoScreen(api, books, changes, modifier, open, back)
-            "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
-            else -> when (tab) {
-                // Each tab keeps its place (the switch on Categories, how far a list is scrolled) while a page is
-                // open over it. Not Add: a new entry always starts blank.
-                Tab.BUDGETS -> places.SaveableStateProvider(tab) { EnvelopesScreen(api, books, changes, modifier, open, avatar, done) }
-                Tab.ACCOUNTS -> places.SaveableStateProvider(tab) { AccountsScreen(api, books, changes, modifier, open, avatar, done) }
-                Tab.CATEGORIES -> places.SaveableStateProvider(tab) { CategoriesScreen(api, changes, modifier, open, avatar, done) }
-                Tab.TAGS -> places.SaveableStateProvider(tab) { TagsScreen(api, books, changes, modifier, open, avatar, done) }
-                // Keyed by the pick, so a page's remembered state can never carry one kind into another.
-                Tab.ADD -> key(addKind) {
-                    AddScreen(api, books, modifier, onBack = { tab = addedFrom }, startKind = addKind) { message ->
-                        changes++
-                        tab = addedFrom
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        scope.launch { snackbar.showSnackbar(message) }
+        val screen: @Composable () -> Unit = {
+            when (route) {
+                "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
+                "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty() && waiting.isEmpty()) api.signOut() else leaving = true })
+                "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
+                "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
+                // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
+                "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) { message ->
+                    changes++
+                    back()
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    scope.launch { snackbar.showSnackbar(message) }
+                }
+                "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) { message ->
+                    changes++
+                    back()
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    scope.launch { snackbar.showSnackbar(message) }
+                }
+                "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
+                "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
+                "envelope" -> EnvelopeScreen(api, books, id, changes, modifier, open, back, done)
+                "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
+                "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
+                "todo" -> TodoScreen(api, books, changes, modifier, open, back)
+                "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
+                else -> when (tab) {
+                    Tab.BUDGETS -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
+                    Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
+                    Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
+                    Tab.TAGS -> TagsScreen(api, books, changes, modifier, open, avatar, done)
+                    // Keyed by the pick, so a page's remembered state can never carry one kind into another.
+                    Tab.ADD -> key(addKind) {
+                        AddScreen(api, books, modifier, onBack = { tab = addedFrom }, startKind = addKind) { message ->
+                            changes++
+                            tab = addedFrom
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            scope.launch { snackbar.showSnackbar(message) }
+                        }
                     }
                 }
             }
         }
+        // A page left for another keeps its place in its list, its month and its filter for when Back returns to it (the
+        // owner's rule, 2026-12-24). The Add tab starts afresh each time.
+        if (page == null && tab == Tab.ADD) screen() else kept.SaveableStateProvider(stack.ifEmpty { tab.name }, screen)
     }
     if (askingKind) KindSheet(onDismiss = { askingKind = false }, onPick = startAdd)
+}
+
+/** The pages of the stack [before] that [now] no longer holds, each as the stack that led to it ("people|person/1"). */
+internal fun closedPages(before: String, now: String): List<String> {
+    fun each(stack: String): List<String> {
+        val pages = stack.split("|").filter { it.isNotEmpty() }
+        return pages.indices.map { pages.take(it + 1).joinToString("|") }
+    }
+    return each(before) - each(now).toSet()
 }
 
 /** "pay=1&amount=2" as the entry form's query. */

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { calledPaths, renderApp, SIGNED_IN } from "../../test/render";
+import { scrolling } from "../../test/scroll";
 import { account, entry, ids } from "./fixtures";
 
 const PAGE = `/api/views/accounts/${ids.hdfc}`;
@@ -114,7 +115,8 @@ describe("an account's page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("empty it first!");
   });
 
-  it("Load more appends the next chunk without repeating an entry", async () => {
+  it("scrolling to the end appends the next chunk without repeating an entry", async () => {
+    const scroll = scrolling();
     renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
       [PAGE]: (url) =>
@@ -122,10 +124,13 @@ describe("an account's page", () => {
           ? [200, account({ entries: [entry("t2", { title: "Rent" })], has_more: false, next_offset: 2 })]
           : [200, account({ entries: [entry("t1")], has_more: true, next_offset: 1 })],
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    await waitFor(() => {
+      expect(scroll.watching()).toBe(true);
+    });
+    scroll.reachEnd();
     expect(await screen.findByRole("button", { name: /Rent/ })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Swiggy/ })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+    expect(scroll.watching()).toBe(false);
   });
 
   it("an account with no entries offers to record one", async () => {

@@ -3,13 +3,15 @@
 // budget. An edit sends only what changed: a new balance records an adjustment against Opening Balances, so it is never
 // sent unchanged.
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useGrouping, usePlaces, useSymbol } from "../../app/currency";
 import { useToast } from "../../app/toast";
+import { useGoBack } from "../../app/trail";
 import { AmountField } from "../../components/AmountField";
 import { Chips } from "../../components/Chips";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -42,6 +44,7 @@ function FormBody({ view, accountId }: { view: AccountFormView; accountId: strin
   const sign = useSymbol();
   const toast = useToast();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const add = useAddAccountFromForm();
   const update = useUpdateAccount(accountId ?? "");
   const remove = useDeleteAccount(accountId ?? "");
@@ -110,13 +113,13 @@ function FormBody({ view, accountId }: { view: AccountFormView; accountId: strin
       changes.bill_rounding = rounding;
     }
     if (Object.keys(changes).length === 0) {
-      void navigate(back);
+      goBack(back);
       return;
     }
     update.mutate(changes, {
       onSuccess: () => {
         toast("Account updated");
-        void navigate(back);
+        goBack(back);
       },
       onError: (e) => {
         setProblem(messageOf(e));
@@ -127,10 +130,10 @@ function FormBody({ view, accountId }: { view: AccountFormView; accountId: strin
   return (
     <>
       <InBar>
-        <Link className={look.back} to={back}>
+        <BackLink className={look.back} to={back}>
           <Icon name="back" />
           {editing ? view.name : "Accounts"}
-        </Link>
+        </BackLink>
       </InBar>
       <h1 className={form.title}>{editing ? "Edit account" : "Add account"}</h1>
       <form
@@ -269,7 +272,7 @@ function FormBody({ view, accountId }: { view: AccountFormView; accountId: strin
               remove.mutate(undefined, {
                 onSuccess: () => {
                   toast("Account deleted");
-                  void navigate("/accounts", { replace: true });
+                  goBack("/accounts");
                 },
               });
             }}

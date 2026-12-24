@@ -387,7 +387,7 @@ def origin_label(origin: str | None) -> str | None:
     )
 
 
-# ---- one month of the list (the Transactions page and its "Show more") ------------------------------------------------
+# ---- one month of the list (the Transactions page, a part at a time) --------------------------------------------------
 
 
 @dataclass

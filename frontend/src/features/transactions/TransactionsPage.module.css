@@ -1,5 +1,5 @@
 /* The Transactions page: .page-head, .tx-filterbar, .tx-applied, the Filter sheet, .upcoming,
-   .tx-more, .more-row and .tx-end. */
+   .tx-end. */
 .error {
   color: var(--danger);
   background: var(--danger-soft);
@@ -151,36 +151,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.more {
-  margin: var(--space-1) 0 var(--space-4);
-}
-.moreRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  width: 100%;
-  min-height: 3rem;
-  margin: 0;
-  padding: 0 var(--space-1);
-  border: 0;
-  border-top: 1px solid var(--border);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.moreRow small {
-  font-size: var(--text-sm);
-  font-weight: 400;
-  color: var(--muted);
-}
-.moreRow:disabled {
-  color: var(--muted);
 }
 .end {
   margin: var(--space-2) 0 var(--space-4);

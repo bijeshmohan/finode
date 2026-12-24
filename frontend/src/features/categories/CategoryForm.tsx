@@ -2,11 +2,12 @@
 // changed. Opened with `back` (the Categories page's add line, a category's page) it goes back there; otherwise to
 // Categories. Envelopes are apart from categories (2026-12-19) and have their own form (features/envelopes).
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useToast } from "../../app/toast";
 import { ColourPicker } from "../../components/ColourPicker";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { IconPicker } from "../../components/IconPicker";
@@ -16,6 +17,7 @@ import form from "../../components/Forms.module.css";
 import { useAddCategory } from "../../components/lines/queries";
 import { safeNext } from "../../lib/safeNext";
 import { useTabTitle } from "../../app/title";
+import { useGoBack } from "../../app/trail";
 import { type CategoryFormView, type CategoryUpdate, listOf, useCategoryChange, useCategoryForm } from "./queries";
 
 function FormBody({
@@ -28,7 +30,7 @@ function FormBody({
   from: string | null;
 }) {
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const add = useAddCategory();
   const change = useCategoryChange();
   const remove = useCategoryChange();
@@ -59,7 +61,7 @@ function FormBody({
         {
           onSuccess: () => {
             toast(`${Noun} added`);
-            void navigate(back, { replace: true });
+            goBack(back);
           },
           onError: failed,
         },
@@ -71,7 +73,7 @@ function FormBody({
     if (icon && icon !== view.icon && !view.icon_fixed) changes.icon = icon;
     if (tint !== (view.tint ?? null) && !view.icon_fixed) changes.tint = tint;
     if (!categoryId || Object.keys(changes).length === 0) {
-      void navigate(back);
+      goBack(back);
       return;
     }
     change.mutate(
@@ -79,7 +81,7 @@ function FormBody({
       {
         onSuccess: () => {
           toast(`${Noun} updated`);
-          void navigate(back);
+          goBack(back);
         },
         onError: failed,
       },
@@ -89,10 +91,10 @@ function FormBody({
   return (
     <>
       <InBar>
-        <Link className={look.back} to={back}>
+        <BackLink className={look.back} to={back}>
           <Icon name="back" />
           {backName}
-        </Link>
+        </BackLink>
       </InBar>
       <h1 className={form.title}>{editing ? `Edit ${noun}` : `Add ${noun}`}</h1>
       <form
@@ -160,7 +162,7 @@ function FormBody({
                 {
                   onSuccess: () => {
                     toast(`${Noun} deleted`);
-                    void navigate(home, { replace: true });
+                    goBack(home);
                   },
                 },
               );

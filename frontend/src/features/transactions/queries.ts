@@ -24,7 +24,7 @@ export interface ListFilters {
 }
 
 /** How many entries a page of the list asks for (a page can hold more: a day is never split). */
-export const PAGE_SIZE = 25;
+const PAGE_SIZE = 25;
 
 export function useTransactionsPages(filters: ListFilters) {
   const api = useApi();

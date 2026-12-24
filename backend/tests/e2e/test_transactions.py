@@ -1,4 +1,5 @@
-"""The React app's Transactions page in a browser: the details sheet, Delete, the Filter sheet, upcoming and Show more
+"""The React app's Transactions page in a browser: the details sheet, Delete, the Filter sheet, upcoming and the
+rest of a long month
 (ports of tests/e2e/test_transactions_page.py and test_side_panel.py)."""
 
 import re
@@ -154,25 +155,22 @@ def shops(api: Api, books, n: int, month: str = "2026-01"):
         )
 
 
-def test_show_more_loads_the_rest_of_the_month_in_place(signed_in_page: Page, books, api: Api):
+def test_scrolling_down_loads_the_rest_of_the_month_in_place(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     shops(api, books, 30)
     page.goto("/transactions?month=2026-01")
     expect(page.get_by_role("button", name=re.compile(r"^Shop "))).to_have_count(25)
-    more = page.get_by_role("button", name=re.compile("^Show"))
-    expect(more).to_contain_text("Show 5 more")
-    expect(more).to_contain_text("5 left")
-    more.click()
+    page.get_by_role("button", name=re.compile(r"^Shop ")).last.scroll_into_view_if_needed()
     expect(page.get_by_role("button", name=re.compile(r"^Shop "))).to_have_count(30)
     expect(page.get_by_text("That is all of January · 30 transactions")).to_be_visible()
     assert page.url.endswith("month=2026-01"), "the address did not change"
 
 
-def test_deleting_after_show_more_leaves_no_duplicates(signed_in_page: Page, books, api: Api):
+def test_deleting_after_scrolling_down_leaves_no_duplicates(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     shops(api, books, 30)
     page.goto("/transactions?month=2026-01")
-    page.get_by_role("button", name=re.compile("^Show")).click()
+    page.get_by_role("button", name=re.compile(r"^Shop ")).last.scroll_into_view_if_needed()
     expect(page.get_by_role("button", name=re.compile(r"^Shop "))).to_have_count(30)
     row(page, "Shop 29").click()
     page.once("dialog", lambda d: d.accept())
@@ -288,7 +286,7 @@ def test_a_phone_keeps_the_bottom_sheet(signed_in_page: Page, books, api: Api):
 
 def test_a_day_across_the_page_end_is_shown_whole_and_once(signed_in_page: Page, books, api: Api):
     """January: the 31st down to the 9th one entry each, the 8th six entries (across a page of 25), then the 7th to the
-    1st. The first page finishes the 8th; Show more brings the rest; nothing twice, nothing lost."""
+    1st. The first page finishes the 8th; scrolling down brings the rest; nothing twice, nothing lost."""
     page = signed_in_page
     days = (
         [f"2026-01-{d:02d}" for d in range(31, 8, -1)]
@@ -305,8 +303,9 @@ def test_a_day_across_the_page_end_is_shown_whole_and_once(signed_in_page: Page,
     page.goto("/transactions?month=2026-01")
     shops = page.get_by_role("button", name=re.compile(r"^Shop "))
     expect(shops).to_have_count(29)
-    page.get_by_role("button", name=re.compile("^Show")).click()
+    shops.last.scroll_into_view_if_needed()
     expect(shops).to_have_count(36)
+    expect(page.get_by_text("That is all of January")).to_be_visible()
     titles = [t.split("\n")[0] for t in shops.all_inner_texts()]
     assert len(set(titles)) == 36
     # Deleting an entry that arrived later reads every page again: one fewer, none twice.

@@ -6,6 +6,7 @@ import app.finode.books.ChangeEntry
 import app.finode.books.Copy
 import app.finode.books.DeleteEntry
 import app.finode.books.Feed
+import app.finode.books.ListPages
 import app.finode.books.MoveForm
 import app.finode.books.MoveMoney
 import app.finode.books.NeedsServer
@@ -204,7 +205,7 @@ class Api(
     suspend fun seen(entryId: String): String? = withContext(Dispatchers.IO) { books?.seen(entryId) }
 
     /** What a change made here says, for the person to decide on one that is stuck. */
-    suspend fun said(change: Waiting): Said? = local(more = true) { it.forms.said(change.action) }
+    suspend fun said(change: Waiting): Said? = local(now = true) { it.forms.said(change.action) }
 
     /** A change that is stuck: `again` sends it over what the server has, otherwise it is dropped. */
     suspend fun decide(change: Waiting, again: Boolean) = withContext(Dispatchers.IO) {
@@ -229,12 +230,12 @@ class Api(
     }
 
     /** A page worked out from the books on the phone, up to date when the server can be reached; null while the phone
-     * has no books yet (the server's page is read then). Straight from the phone under [SavedFirst], and for the next
-     * part of a list ([more]), which must come from the same books as the part before it, or what must not wait at all. */
-    private suspend fun <T> local(more: Boolean = false, work: (Pages) -> T?): T? = withContext(Dispatchers.IO) {
+     * has no books yet (the server's page is read then). Straight from the phone under [SavedFirst], and for what
+     * must not wait at all ([now]). */
+    private suspend fun <T> local(now: Boolean = false, work: (Pages) -> T?): T? = withContext(Dispatchers.IO) {
         val copy = books ?: return@withContext null
         if (copy.pages() == null) return@withContext null
-        if (!more && coroutineContext[SavedFirst] == null) copy.freshen()
+        if (!now && coroutineContext[SavedFirst] == null) copy.freshen()
         copy.pages()?.let(work)
     }
 
@@ -387,20 +388,31 @@ class Api(
 
     suspend fun home(): HomeView = get("/api/views/home", HomeView.serializer())
 
-    suspend fun transactions(month: String? = null, offset: Int = 0, tag: String? = null, filter: ListFilter = ListFilter()): TransactionsView = local(more = offset > 0) {
-        it.lists.transactions(month, filter.copy(tag = tag ?: filter.tag), offset = offset)
-    } ?: get(
-        "/api/views/transactions",
-        TransactionsView.serializer(),
-        mapOf(
-            "month" to month,
-            "offset" to offset.toString(),
-            "tag" to (tag ?: filter.tag),
-            "account" to filter.account,
-            "category" to filter.category,
-            "merchant" to filter.merchant,
-        ),
-    )
+    /** A month's list: at least [shown] of its entries, read together, as an account's page is. */
+    suspend fun transactions(month: String? = null, shown: Int = 0, filter: ListFilter = ListFilter()): TransactionsView {
+        val atLeast = maxOf(ListPages.PAGE, shown)
+        local { it.lists.transactions(month, filter, limit = atLeast) }?.let { return it }
+        suspend fun read(offset: Int) = get(
+            "/api/views/transactions",
+            TransactionsView.serializer(),
+            mapOf(
+                "month" to month,
+                "offset" to offset.toString(),
+                "limit" to minOf(100, atLeast - offset).toString(),
+                "tag" to filter.tag,
+                "account" to filter.account,
+                "category" to filter.category,
+                "merchant" to filter.merchant,
+            ),
+        )
+        var page = read(0)
+        while (page.rows.size < minOf(atLeast, page.total)) {
+            val next = read(page.rows.size)
+            if (next.rows.isEmpty()) break
+            page = page.copy(rows = page.rows + next.rows, days = page.days + next.days)
+        }
+        return page
+    }
 
     suspend fun transactionFilters(): FilterOptions = local { it.lists.filters() } ?: get("/api/views/transaction-filters", FilterOptions.serializer())
 
@@ -646,7 +658,7 @@ class Api(
     }
 
     /** The chips under the payee: names that match what is typed, or after an "@" people (`only` people: just them). */
-    suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = local(more = true) {
+    suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = local(now = true) {
         it.forms.suggestions(payee, peopleOnly)
     } ?: get(
         "/api/transactions/payee-suggestions",

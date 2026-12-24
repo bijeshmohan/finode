@@ -3,7 +3,7 @@
 // entries. It goes back to `back`, otherwise to its kind's list on Categories, whose rows lead here. The menu edits,
 // deletes or restores it: nowhere else does (the owner's choice, 2026-12-24).
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useNewEntryHere } from "../../app/newEntry";
@@ -11,6 +11,7 @@ import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -25,6 +26,7 @@ import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
 import { type CategoryView, listOf, useCategory, useCategoryChange } from "./queries";
 import { useTabTitle } from "../../app/title";
+import { useGoBack } from "../../app/trail";
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -44,12 +46,13 @@ function CategoryMenu({
   onToggle: (open: boolean) => void;
   onError: (message: string | null) => void;
 }) {
+  const location = useLocation();
   const change = useCategoryChange();
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   return (
     <Menu open={open} onToggle={onToggle}>
-      <Link to={`/categories/${view.id}/edit?back=${encodeURIComponent(`/categories/${view.id}?month=${view.month}`)}`}>
+      <Link to={`/categories/${view.id}/edit?back=${encodeURIComponent(location.pathname + location.search)}`}>
         <Icon name="edit" />
         Edit
       </Link>
@@ -95,7 +98,7 @@ function CategoryMenu({
                 {
                   onSuccess: () => {
                     toast("Category deleted");
-                    void navigate(listOf(view.kind));
+                    goBack(listOf(view.kind));
                   },
                   onError: (e) => {
                     onToggle(false);
@@ -143,10 +146,10 @@ export function CategoryPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to={leave}>
+        <BackLink className={look.back} to={leave}>
           <Icon name="back" />
           {leaveName}
-        </Link>
+        </BackLink>
       </InBar>
       <InBarActions>
         <CategoryMenu view={view} open={menuOpen} onToggle={setMenuOpen} onError={setError} />

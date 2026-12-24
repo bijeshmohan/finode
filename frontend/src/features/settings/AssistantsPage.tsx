@@ -2,12 +2,12 @@
 // the address to sign in with Claude, a token made here (its secret shown once, kept in this page only) and the setup
 // instructions.
 import { useState } from "react";
-import { Link } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { CopyButton } from "./CopyButton";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -298,10 +298,10 @@ export function AssistantsPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/settings">
+        <BackLink className={look.back} to="/settings">
           <Icon name="back" />
           Settings
-        </Link>
+        </BackLink>
       </InBar>
       <div className={look.pageHead}>
         <h1>AI assistants</h1>

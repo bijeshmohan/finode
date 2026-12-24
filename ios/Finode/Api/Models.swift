@@ -73,7 +73,7 @@ struct TransactionRow: Decodable, Identifiable {
 struct TransactionsView: Decodable {
     let month: String
     let isCurrent: Bool
-    let rows: [TransactionRow]
+    var rows: [TransactionRow]
     let total: Int
     let summary: FilterSummary?
     let upcoming: [UpcomingRow]

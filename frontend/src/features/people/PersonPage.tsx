@@ -3,7 +3,7 @@
 // server's (services/people_view.py).
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { VIEWS } from "../../api/views";
@@ -11,6 +11,7 @@ import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
 import { Figure } from "../../components/Figure";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -25,6 +26,7 @@ import { EntrySheet } from "./EntrySheet";
 import styles from "./People.module.css";
 import { type PersonAction, type PersonView, usePerson, usePersonAction } from "./queries";
 import { useTabTitle } from "../../app/title";
+import { useGoBack } from "../../app/trail";
 
 const SAID = {
   archived: "Person archived. Their history stays.",
@@ -37,7 +39,7 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
   const act = usePersonAction(view.id);
   const queryClient = useQueryClient();
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   // Dropped only once the page has closed: a page still shown would ask for the person again and keep the answer.
   const gone = useRef(false);
   useEffect(
@@ -56,7 +58,7 @@ function PersonMenu({ view, onError }: { view: PersonView; onError: (message: st
         // Gone from the list: the way back does not return to the page, and a person removed for good is not kept to
         // come back to (dropped as this page closes, above).
         gone.current = outcome === "deleted";
-        void navigate("/people", { replace: true });
+        goBack("/people");
       },
       onError: (e) => {
         setOpen(null);
@@ -168,10 +170,10 @@ export function PersonPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/people">
+        <BackLink className={look.back} to="/people">
           <Icon name="back" />
           People
-        </Link>
+        </BackLink>
       </InBar>
       <InBarActions>
         <PersonMenu view={view} onError={setError} />

@@ -1,10 +1,11 @@
 // Your data: Export and Backup as downloads from the API, Restore and Import (a preview first),
 // and under "Erase or leave" Erase my books and Delete my account, each asking first and wanting the confirm word.
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useToast } from "../../app/toast";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -79,10 +80,10 @@ export function DataPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/settings">
+        <BackLink className={look.back} to="/settings">
           <Icon name="back" />
           Settings
-        </Link>
+        </BackLink>
       </InBar>
       <div className={look.pageHead}>
         <h1>Your data</h1>

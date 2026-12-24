@@ -25,10 +25,15 @@ struct Loaded<T, Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
         .task(id: "\(key)-\(attempt)") {
-            state = await openSaved(state, fresh: fresh, load)
+            let opened = await openSaved(state, fresh: fresh, load)
+            // A read another has replaced says nothing: a list scrolled on meanwhile would shrink back.
+            if Task.isCancelled { return }
+            state = opened
             do {
-                state = .loaded(try await load())
+                let value = try await load()
+                if !Task.isCancelled { state = .loaded(value) }
             } catch {
+                if Task.isCancelled { return }
                 // What is showing stays (the phone's copy, offline); the error only where there is nothing.
                 if case .loaded = state { return }
                 state = .failed(error.localizedDescription)
@@ -44,6 +49,33 @@ func openSaved<T>(_ current: Load<T>, fresh: Bool, _ load: () async throws -> T)
     if !fresh, let copy = await savedCopy(load) { return .loaded(copy) }
     if case .loaded = current { return current }
     return .loading
+}
+
+/// The end of a list with more to come: the next part comes by itself as this nears the screen, with nothing to tap (the
+/// owner's choice, 2026-12-24, replacing "Show more"). A button only when that failed. Give it an `id` with how many
+/// rows are listed, so that each part ends in a new one, which appears only when the person gets there.
+struct LoadsMore: View {
+    let failed: Bool
+    let retry: () -> Void
+    let more: () -> Void
+
+    /// The row whose appearing asks for the next part, some way before the end, so that the scroll rarely meets it.
+    static func early<Row: Identifiable>(_ rows: [Row]) -> Row.ID? { rows.dropLast(10).last?.id }
+
+    var body: some View {
+        Group {
+            if failed {
+                VStack(spacing: 8) {
+                    Text("Couldn’t load the rest.").font(.footnote).foregroundStyle(Tokens.muted)
+                    Button("Try again", action: retry)
+                }
+            } else {
+                ProgressView().accessibilityLabel("Loading").onAppear(perform: more)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .pageBlock()
+    }
 }
 
 // MARK: - Accounts

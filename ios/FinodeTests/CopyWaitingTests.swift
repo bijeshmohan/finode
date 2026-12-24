@@ -132,7 +132,7 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(payee(tea), "Tea")
     }
 
-    /// "Show more" on an account, then a delete (2026-12-24): the page kept the part it had read before, so a deleted
+    /// Scrolling down an account, then a delete (2026-12-24): the page kept the part it had read before, so a deleted
     /// entry stayed listed and others were listed twice.
     func testAnAccountReadFurtherDownListsNothingDeletedAndNothingTwice() async throws {
         let phone = await phone()
@@ -161,6 +161,15 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertTrue(Set(left).isDisjoint(with: gone))
         XCTAssertEqual(Set(left).count, left.count)
         XCTAssertTrue(Set(left).isSuperset(of: Set(both.entries.map(\.id)).subtracting(gone)))
+
+        // The month's list reads as far down the same way.
+        let pages = await phone.copy.pages()
+        let month = try XCTUnwrap(pages).lists.transactions(month: "2026-09", limit: shown)
+        let ids = month.rows.map(\.id)
+        XCTAssertGreaterThanOrEqual(ids.count, shown)
+        XCTAssertLessThanOrEqual(ids.count, month.total)
+        XCTAssertTrue(Set(ids).isDisjoint(with: gone))
+        XCTAssertEqual(Set(ids).count, ids.count)
     }
 
     func testAChangeWhoseAnswerWasLostIsMadeOnce() async throws {

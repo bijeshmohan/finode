@@ -28,7 +28,7 @@ Tap the **+** beside the Accounts title. The form asks for a **Name**, the **Kin
 
 <img src="img/accounts.png" alt="The Accounts page: a list of accounts under each kind" width="300">
 
-An account page shows its balance (the **+** at the bottom adds an entry for this account), a small **i** beside the name when you wrote a description for the account (tap it to read the note), a **…** menu (Edit, close it), and its transactions (the newest 30, then **Load more**). Entries dated in the future are in one **upcoming** card at the top of that list.
+An account page shows its balance (the **+** at the bottom adds an entry for this account), a small **i** beside the name when you wrote a description for the account (tap it to read the note), a **…** menu (Edit, close it), and its transactions (the newest first; older ones load as you scroll down). Entries dated in the future are in one **upcoming** card at the top of that list.
 
 Each kind has its own icon, shown before each of its accounts and when you choose a kind for a new account: a banknote for Cash and a card for Credit. A transfer between your accounts shows the icon of the account the money went into (paying your card bill shows the card). Each kind is also an account of its own that holds yours: an account sits under its kind (as `Assets:Cash:HDFC` in an export), and the kind's total is the sum of its accounts. You cannot rename, close or record an entry on a kind itself.
 

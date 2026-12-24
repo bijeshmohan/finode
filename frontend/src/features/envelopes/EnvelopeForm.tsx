@@ -3,12 +3,14 @@
 // 2026-12-19 an envelope is its own record, apart from categories (docs/developer/categories-and-envelopes.md).
 // Opened with `back` (Envelopes, an envelope's page) it goes back there; otherwise to Envelopes.
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useTabTitle } from "../../app/title";
 import { useToast } from "../../app/toast";
+import { useGoBack } from "../../app/trail";
 import form from "../../components/Forms.module.css";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
@@ -18,7 +20,7 @@ import { type EnvelopeInfo, type EnvelopeUpdate, useEnvelopeChange, useEnvelopeI
 
 function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: string | null }) {
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const change = useEnvelopeChange();
   const remove = useEnvelopeChange();
   const [name, setName] = useState(envelope?.name ?? "");
@@ -33,7 +35,7 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
     const details = note.trim() || null;
     const done = (said: string, to: string) => () => {
       toast(said);
-      void navigate(to, { replace: true });
+      goBack(to);
     };
     const failed = (e: unknown) => {
       setProblem(messageOf(e));
@@ -49,7 +51,7 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
     if (name.trim() !== envelope.name) changes.name = name.trim();
     if (details !== (envelope.details ?? null)) changes.details = details;
     if (Object.keys(changes).length === 0) {
-      void navigate(back);
+      goBack(back);
       return;
     }
     change.mutate(
@@ -61,10 +63,10 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
   return (
     <>
       <InBar>
-        <Link className={look.back} to={back}>
+        <BackLink className={look.back} to={back}>
           <Icon name="back" />
           {back === "/envelopes" ? "Envelopes" : (envelope?.name ?? "Back")}
-        </Link>
+        </BackLink>
       </InBar>
       <h1 className={form.title}>{title}</h1>
       <form
@@ -131,7 +133,7 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
                 {
                   onSuccess: () => {
                     toast("Envelope deleted");
-                    void navigate("/envelopes", { replace: true });
+                    goBack("/envelopes");
                   },
                 },
               );

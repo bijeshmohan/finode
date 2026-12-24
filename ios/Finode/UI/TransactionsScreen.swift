@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One month's entries, newest first, under a heading per day; "Show more" reads the next page. As on the web: the
+/// One month's entries, newest first, under a heading per day; the rest loads as it scrolls. As on the web: the
 /// Filter sheet (account, category, merchant, tag) with what is set shown at the top, the count of what matched and
 /// what it came to, and what is dated ahead in one card at the top of the current month.
 struct TransactionsScreen: View {
@@ -12,9 +12,14 @@ struct TransactionsScreen: View {
     @State private var month = ""
     @State private var filter = ListFilter()
     @State private var started = false
-    @State private var load: Load<(view: TransactionsView, rows: [TransactionRow])> = .loading
+    @State private var load: Load<TransactionsView> = .loading
+    /// The month and filter `load` is of.
+    @State private var loaded = ""
+    /// How many entries scrolling has come to. The whole list is read again with every change to the books, never added
+    /// to, as on an account's page.
+    @State private var shown = 0
+    @State private var moreFailed = false
     @State private var attempt = 0
-    @State private var loadingMore = false
     @State private var filtering = false
     @State private var choosingMonth = false
     @State private var upcomingOpen = false
@@ -26,7 +31,7 @@ struct TransactionsScreen: View {
             switch load {
             case .loading: Placeholder(hero: false, rows: 8)
             case .failed(let message): LoadError(message: message) { attempt += 1 }
-            case .loaded(let page): list(page.view, page.rows)
+            case .loaded(let view): list(view)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -53,45 +58,62 @@ struct TransactionsScreen: View {
         .sheet(isPresented: $choosingMonth) {
             MonthSheet(month: current, thisMonth: thisMonth, max: thisMonth) { picked in
                 choosingMonth = false
-                if picked != current { month = picked == thisMonth ? "" : picked }
+                if picked != current { (month, shown) = (picked == thisMonth ? "" : picked, 0) }
             }
         }
         .sheet(isPresented: $filtering) {
-            FilterSheet(api: api, current: filter) { filter = $0 }
+            FilterSheet(api: api, current: filter) { (filter, shown) = ($0, 0) }
         }
         .onAppear {
             if !started { filter.tag = tag; started = true }
         }
-        .task(id: "\(current)-\(changes)-\(attempt)-\(filter.hashValue)-\(started)") {
+        .task(id: "\(place)-\(shown)-\(changes)-\(attempt)-\(started)") {
             guard started else { return }
             // The phone's copy of this month at once; the placeholder only when it has none (2026-12-13).
-            let read = { [api, current, filter] in try await api.transactions(month: current, filter: filter) }
-            if let copy = await savedCopy(read) { load = .loaded((copy, copy.rows)) } else { load = .loading }
+            let read = { [api, current, filter, shown] in try await api.transactions(month: current, shown: shown, filter: filter) }
+            let asked = place
+            let copy = await savedCopy(read)
+            // A read another has replaced says nothing: a list scrolled on meanwhile would shrink back.
+            if Task.isCancelled { return }
+            if let copy {
+                (load, loaded) = (.loaded(copy), asked)
+            } else if loaded != asked {
+                (load, loaded) = (.loading, "")
+            }
             do {
                 let view = try await read()
-                load = .loaded((view, view.rows))
+                if Task.isCancelled { return }
+                (load, loaded, moreFailed) = (.loaded(view), asked, false)
             } catch {
-                if case .loaded = load { return }
+                if Task.isCancelled { return }
+                if case .loaded(let view) = load {
+                    moreFailed = view.rows.count < min(shown, view.total)
+                    return
+                }
                 load = .failed(error.localizedDescription)
             }
         }
     }
 
     private var current: String { month.isEmpty ? thisMonth : month }
+    private var place: String { "\(current)-\(filter.hashValue)" }
 
     private var subtitle: String {
         let name = monthName(current) + (current.prefix(4) == thisMonth.prefix(4) ? "" : " \(current.prefix(4))")
-        guard case .loaded(let page) = load else { return name }
-        let count = page.view.summary?.count ?? page.view.total
+        guard case .loaded(let view) = load else { return name }
+        let count = view.summary?.count ?? view.total
         var line = "\(name) · \(count) \(count == 1 ? "transaction" : "transactions")"
-        if let s = page.view.summary, let total = s.total {
+        if let s = view.summary, let total = s.total {
             line += " · \(withCurrency(formatMoney(total, books.grouping), books.currency)) \(s.word)"
         }
         return line
     }
 
     @ViewBuilder
-    private func list(_ view: TransactionsView, _ rows: [TransactionRow]) -> some View {
+    private func list(_ view: TransactionsView) -> some View {
+        let rows = view.rows
+        let early = rows.count < view.total ? LoadsMore.early(rows) : nil
+        let more = { shown = rows.count + ListPages.page }
         List {
             ForEach(view.applied) { a in
                 HStack {
@@ -139,42 +161,28 @@ struct TransactionsScreen: View {
                     ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
                         NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }
                             .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
+                            .onAppear { if r.id == early { more() } }
                     }
                 } header: {
                     DayHeader(date: day.day, books: books, spent: spent[day.day])
                 }
             }
             if rows.count < view.total {
-                Button(loadingMore ? "Loading…" : "Show more (\(view.total - rows.count))") { more(view, rows) }
-                    .disabled(loadingMore)
-                    .frame(maxWidth: .infinity)
-                    .pageBlock()
+                LoadsMore(failed: moreFailed, retry: { attempt += 1 }, more: more).id("more-\(rows.count)")
             }
         }
         .pageList()
+        // Another month or filter starts at its top, not as far down as the last one was read.
+        .id(place)
     }
 
     private func clear(_ key: String) {
+        shown = 0
         switch key {
         case "account": filter.account = nil
         case "category": filter.category = nil
         case "merchant": filter.merchant = nil
         default: filter.tag = nil
-        }
-    }
-
-    private func more(_ view: TransactionsView, _ rows: [TransactionRow]) {
-        loadingMore = true
-        Task {
-            do {
-                let next = try await api.transactions(month: current, offset: rows.count, filter: filter)
-                var merged = view
-                merged.days = (view.days ?? []) + (next.days ?? [])
-                load = .loaded((merged, rows + next.rows))
-            } catch {
-                load = .failed(error.localizedDescription)
-            }
-            loadingMore = false
         }
     }
 }

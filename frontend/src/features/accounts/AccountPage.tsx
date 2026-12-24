@@ -1,8 +1,8 @@
 // An account's (or a group's) own page: its balance and kind, a card's bill, a group's accounts as a list,
-// what is dated ahead, and its entries with the running balance, a chunk at a time. The pin and the "…" menu pin, close,
+// what is dated ahead, and its entries with the running balance, loaded as the page scrolls. The pin and the "…" menu pin, close,
 // reopen and edit it. The "…" menu (pin, edit, close or reopen) sits in the top bar, so a long name has the whole width.
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useCurrency, useGrouping } from "../../app/currency";
@@ -10,9 +10,11 @@ import { useNewEntryHere } from "../../app/newEntry";
 import { useToast } from "../../app/toast";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { formatMoney, withCurrency } from "../../lib/money";
@@ -29,6 +31,7 @@ import { AccountMonth } from "./AccountMonth";
 import { CardCycle } from "./CardCycle";
 import { type AccountView, useAccount, useAccountAction } from "./queries";
 import { useTabTitle } from "../../app/title";
+import { useGoBack } from "../../app/trail";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -52,7 +55,7 @@ function AccountMenu({
   const grouping = useGrouping();
   const code = useCurrency();
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const act = useAccountAction();
   const many = view.has_children;
   const it = many ? "them" : "it";
@@ -141,7 +144,7 @@ function AccountMenu({
                 {
                   onSuccess: () => {
                     toast("Account closed");
-                    void navigate("/accounts");
+                    goBack("/accounts");
                   },
                   onError: (e) => {
                     onToggle(false);
@@ -189,10 +192,10 @@ export function AccountPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/accounts">
+        <BackLink className={look.back} to="/accounts">
           <Icon name="back" />
           Accounts
-        </Link>
+        </BackLink>
       </InBar>
       {(view.can_edit || view.can_pin) && (
         <InBarActions>
@@ -292,18 +295,7 @@ export function AccountPage() {
       {entries.length > 0 ? (
         <>
           <RegisterList rows={entries} onOpen={openEntry} />
-          {pages.hasNextPage && (
-            <div className={look.more}>
-              <button
-                type="button"
-                className={look.secondary}
-                disabled={pages.isFetchingNextPage}
-                onClick={() => void pages.fetchNextPage()}
-              >
-                Load more
-              </button>
-            </div>
-          )}
+          <LoadsMore list={pages} />
         </>
       ) : (
         <div className={look.empty}>
