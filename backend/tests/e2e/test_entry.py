@@ -431,10 +431,18 @@ def test_the_amount_is_a_bare_figure_with_the_rupee_sign_against_it(signed_in_pa
     # On the kind's page the sign is the page's ink, raised and smaller than the digits (mock-up, 2026-12-13).
     size = "e => parseFloat(getComputedStyle(e).fontSize)"
     assert sign.evaluate(size) < field.evaluate(size), "smaller than the digits"
-    sign_box, field_box = sign.bounding_box(), field.bounding_box()
-    assert sign_box and field_box
-    assert 0 <= field_box["x"] - (sign_box["x"] + sign_box["width"]) <= 16, "the sign sits against the digits"
-    assert field_box["width"] < 200, "the field is as wide as what is typed"
+    # Reduced motion cuts every transition to 0.01ms, not to nothing: a new width is there a frame later (base.css). Both
+    # are measured in the same moment, once it is.
+    gap, width = field.evaluate(
+        """async (e, sign) => {
+            await Promise.all(document.getAnimations().map((a) => a.finished));
+            const box = e.getBoundingClientRect();
+            return [box.x - sign.getBoundingClientRect().right, box.width];
+        }""",
+        sign.element_handle(),
+    )
+    assert 0 <= gap <= 16, "the sign sits against the digits"
+    assert width < 200, "the field is as wide as what is typed"
 
 
 def tile(page: Page, title: str):
