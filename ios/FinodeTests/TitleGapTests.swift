@@ -82,20 +82,6 @@ final class TitleGapTests: XCTestCase {
         let plain = try await rowHeights(List { ForEach(0..<3) { ListRow(icon: nil, title: "Row \($0)") } }.pageList())
         let categories = try await rowHeights(CategoriesScreen(api: api(), changes: 0, changed: {}))
         let height = try XCTUnwrap(plain.first)
-        // TEMPORARY: the pictures in the log.
-        print("GAP|plain \(plain)|categories \(categories)")
-        for style in [UIUserInterfaceStyle.light, .dark] {
-            let window = try XCTUnwrap(self.window)
-            window.overrideUserInterfaceStyle = style
-            try await Task.sleep(for: .milliseconds(1500))
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 2
-            let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-            let data = picture.jpegData(compressionQuality: 0.7)!.base64EncodedString()
-            for (n, start) in stride(from: 0, to: data.count, by: 4000).enumerated() {
-                print("PIC|\(style.rawValue)|\(n)|" + data.dropFirst(start).prefix(4000))
-            }
-        }
         XCTAssertFalse(categories.isEmpty)
         for row in categories { XCTAssertEqual(row, height, accuracy: 0.5) }
     }
