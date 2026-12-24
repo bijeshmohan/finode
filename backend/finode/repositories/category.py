@@ -32,7 +32,6 @@ class Category:
     kind: str  # "expense" or "income"
     icon: str
     tint: str | None
-    details: str | None
     closed_on: date | None
     # Set only on a root read as Uncategorised.
     system_key: str | None
@@ -63,7 +62,6 @@ class CategoryRepository:
                 kind=kind,
                 icon=UNCATEGORISED_ICON,
                 tint=None,
-                details=None,
                 closed_on=None,
                 system_key=f"uncategorised.{kind}",
                 root_id=root_id,
@@ -77,7 +75,6 @@ class CategoryRepository:
                 kind=kinds[a.parent_id],
                 icon=a.icon or UNCATEGORISED_ICON,
                 tint=a.tint,
-                details=a.details,
                 closed_on=a.closed_on,
                 system_key=None,
                 root_id=a.parent_id,
@@ -114,7 +111,7 @@ class CategoryRepository:
             is not None
         )
 
-    def add(self, name: str, kind: str, icon: str, tint: str | None, details: str | None) -> Account:
+    def add(self, name: str, kind: str, icon: str, tint: str | None) -> Account:
         """A new category: an account under its kind's root."""
         root = self.roots().get(kind)
         if root is None:
@@ -126,7 +123,6 @@ class CategoryRepository:
             parent_id=root,
             icon=icon,
             tint=tint,
-            details=details,
         )
         self.db.add(account)
         self.db.flush()

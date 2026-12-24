@@ -56,7 +56,7 @@ struct SortingPages {
             .filter { $0.parentId != nil && ledger.root($0.id) == root && $0.closedOn == nil }
             .sorted { inOrder($0.name.lowercased(), $1.name.lowercased()) }
         return CategoriesView(tab: kind, rows: open.map {
-            CategoryRowRead(id: $0.id, name: $0.name, icon: $0.icon ?? EntryRows.uncategorised, tint: $0.tint, details: $0.details, builtIn: false)
+            CategoryRowRead(id: $0.id, name: $0.name, icon: $0.icon ?? EntryRows.uncategorised, tint: $0.tint, builtIn: false)
         })
     }
 
@@ -73,7 +73,9 @@ struct SortingPages {
             .sorted { inOrder($1.entry.date + $1.entry.created + $1.entry.id, $0.entry.date + $0.entry.created + $0.entry.id) }
         return CategoryView(
             id: account.id, builtIn: builtIn, closedOn: account.closedOn, canDelete: !builtIn && account.closedOn == nil,
-            name: builtIn ? uncategorisedName : account.name, kind: kind, month: picked.monthText,
+            name: builtIn ? uncategorisedName : account.name,
+            icon: builtIn ? EntryRows.uncategorised : account.icon ?? EntryRows.uncategorised, tint: builtIn ? nil : account.tint,
+            kind: kind, month: picked.monthText,
             total: amountText(found.map(\.change).total()), budget: nil,
             entries: found.map { registerRow($0.entry, $0.change, earning) })
     }

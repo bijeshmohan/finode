@@ -1556,7 +1556,6 @@ def _category_row(c: CategoryRead) -> dict[str, Any]:
         "kind": c.kind,
         "icon": c.icon,
         **({"closed": c.closed_on.isoformat()} if c.closed_on else {}),
-        **({"details": c.details} if c.details else {}),
     }
 
 
@@ -1601,11 +1600,10 @@ def create_category(
             description="Its icon, a name from list_category_icons: the one the person names, else the closest",
         ),
     ],
-    details: Annotated[str | None, Field(max_length=200, description="What it is for")] = None,
 ) -> dict[str, Any]:
     """Make a category (categories are one flat list) with its icon. Check list_categories first."""
     with services() as s:
-        made = s.categories.create(CategoryCreate(name=name, kind=kind, details=details, icon=_icon(icon)))
+        made = s.categories.create(CategoryCreate(name=name, kind=kind, icon=_icon(icon)))
         return {"created": _category_row(made)}
 
 
@@ -1613,21 +1611,18 @@ def create_category(
 def update_category(
     category: Annotated[str, Field(description="The category's path or id")],
     name: Annotated[str | None, Field(max_length=40, description="New name")] = None,
-    details: Annotated[str | None, Field(max_length=200, description="New note; an empty string clears it")] = None,
     icon: Annotated[str | None, Field(max_length=40, description="New icon, a name from list_category_icons")] = None,
 ) -> dict[str, Any]:
-    """Rename a category, or change its note or its icon. Its id never changes."""
+    """Rename a category, or change its icon. Its id never changes."""
     with services() as s:
         found = _categories(s).find(category)
         fields: dict[str, Any] = {}
         if name is not None:
             fields["name"] = name
-        if details is not None:
-            fields["details"] = details.strip() or None
         if icon is not None:
             fields["icon"] = _icon(icon)
         if not fields:
-            raise ToolError("nothing to change: give name, details or icon!")
+            raise ToolError("nothing to change: give name or icon!")
         return {"updated": _category_row(s.categories.update(found.id, CategoryUpdate(**fields)))}
 
 

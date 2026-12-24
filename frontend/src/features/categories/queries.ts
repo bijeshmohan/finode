@@ -66,3 +66,8 @@ export function useCategoryChange() {
     },
   });
 }
+
+/** The Categories page with the switch on a category's kind: where its page and its form go back to. */
+export function listOf(kind: "expense" | "income"): string {
+  return kind === "expense" ? "/categories?kind=expense" : "/categories";
+}

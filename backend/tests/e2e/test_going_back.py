@@ -75,3 +75,26 @@ def test_an_account_goes_back_to_its_place_among_the_accounts(signed_in_page: Pa
     page.get_by_label("Top bar").get_by_role("link", name="Accounts").click()
     expect(page).to_have_url(re.compile("/accounts$"))
     expect_place(page, place)
+
+
+def test_a_category_goes_back_to_its_place_on_the_same_side_of_the_switch(signed_in_page: Page, api: Api):
+    page = signed_in_page
+    for i in range(30):
+        api.post("/categories/", name=f"Kind {i:02d}", kind="expense", icon="tag")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto("/categories?kind=expense")
+    page.get_by_role("link", name="Kind 25").scroll_into_view_if_needed()
+    place = scrolled(page)
+    assert place > 300, place
+    page.get_by_role("link", name="Kind 25").click()
+    expect(page.get_by_role("heading", level=1, name="Kind 25")).to_be_visible()
+    # An edit on the way: saved, it returns to the category, and from there back to the list.
+    page.get_by_label("More actions").click()
+    page.get_by_role("link", name="Edit", exact=True).click()
+    page.get_by_label("Name").fill("Kind 25 again")
+    page.get_by_role("button", name=re.compile("^Save")).click()
+    expect(page.get_by_role("heading", level=1, name="Kind 25 again")).to_be_visible()
+    page.get_by_label("Top bar").get_by_role("link", name="Categories").click()
+    expect(page).to_have_url(re.compile(r"/categories\?kind=expense$"))
+    expect_place(page, place)
+    expect(page.get_by_role("link", name="Kind 25 again")).to_be_in_viewport()

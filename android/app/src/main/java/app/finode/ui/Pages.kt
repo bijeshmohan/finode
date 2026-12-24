@@ -34,8 +34,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import app.finode.api.CategoryRowRead
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
@@ -323,12 +321,12 @@ private fun KeyLine(colour: Color, text: String) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
-    // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart.
+    // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart. Only
+    // the + by the title adds a category, with no line for it after the list. A category opens its own
+    // page, the only place it is changed or deleted (the owner's choices, 2026-12-24).
     var tab by rememberSaveable { mutableStateOf("income") }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
     if (adding) NewCategorySheet(api, tab, { adding = false }, done)
-    chosen?.let { c -> CategorySheet(api, c, tab, { chosen = null }, open, done) }
     val kinds = listOf("income" to "Income", "expense" to "Expense")
     Loaded(tab, changes, load = { api.categories(tab) }, modifier = modifier) { v: CategoriesView ->
         val t = LocalTokens.current
@@ -362,63 +360,10 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
             itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
                 Box(Modifier.listCardPiece(i, v.rows.size)) {
-                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
+                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { open("category/${c.id}") }, tint = c.tint, inCard = true)
                 }
             }
-            item {
-                TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add $tab category") }
-            }
         }
-    }
-}
-
-/** A category's sheet, as on the web: its icon, name, kind and note, then Edit and Delete (asked first; one with
- * entries is closed instead). The built-in Uncategorised has no Delete. */
-@Composable
-private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: () -> Unit, open: Open, done: Done) {
-    val t = LocalTokens.current
-    var editing by remember { mutableStateOf(false) }
-    var asking by remember { mutableStateOf(false) }
-    val saving = rememberSaving()
-    if (editing) {
-        CategoryFormSheet(api, tab, { editing = false; onDismiss() }, done, categoryId = c.id)
-        return
-    }
-    ActionSheet(c.name, onDismiss) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (c.icon.isNotEmpty()) IconTile(c.icon, tint = c.tint)
-            Text(if (tab == "income") "Income category" else "Expense category", color = t.muted, fontSize = 14.sp)
-        }
-        c.details?.let { Text(it, color = t.text, fontSize = 15.sp) }
-        ConnectedButtons(
-            listOf(
-                GroupButton("Edit", primary = true) { editing = true },
-                GroupButton("Entries") {
-                    onDismiss()
-                    open("category/${c.id}")
-                },
-            ),
-        )
-        saving.problem?.let { Text(it, color = t.danger) }
-        if (!c.builtIn) TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete", color = t.danger) }
-    }
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text("Delete ${c.name}?") },
-            text = { Text("An unused category goes for good. One with entries is closed instead; Restore brings it back.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = false
-                    saving.run {
-                        val answer = api.deleteCategory(c.id)
-                        onDismiss()
-                        done(if (answer.outcome == "deleted") "Category deleted" else "Category closed: it has entries")
-                    }
-                }) { Text("Delete", color = t.danger) }
-            },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
-        )
     }
 }
 

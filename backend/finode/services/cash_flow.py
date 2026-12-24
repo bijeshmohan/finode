@@ -280,7 +280,7 @@ class CashFlowConversion:
 
         made: dict[tuple[str, str], UUID] = {}
         for (key, kind), name in work.new_categories.items():
-            made[(key, kind)] = self.categories.cr.add(name, kind, DEFAULT_ICON, None, None).id
+            made[(key, kind)] = self.categories.cr.add(name, kind, DEFAULT_ICON, None).id
             result.categories_made.append(name)
         if work.reopen:
             self.categories.cr.set_closed(builtins.list(work.reopen), None)

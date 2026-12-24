@@ -321,7 +321,6 @@ data class CategoryRowRead(
     val icon: String = "",
     /** The colour picked for its category; null: the icon's own (2026-12-13). */
     val tint: String? = null,
-    val details: String? = null,
     @SerialName("built_in") val builtIn: Boolean = false,
 )
 
@@ -862,7 +861,6 @@ data class CategoryFormView(
     val editing: Boolean = false,
     val kind: String = "spending",
     val name: String = "",
-    val details: String? = null,
     val icon: String? = null,
     @SerialName("icon_fixed") val iconFixed: Boolean = false,
     /** The colour picked (null: the icon's own) and the eight the form offers (2026-12-13). */
@@ -900,7 +898,6 @@ data class NewCategory(
     val kind: String,
     val icon: String,
     val tint: String? = null,
-    val details: String? = null,
 )
 
 @Serializable

@@ -88,7 +88,9 @@ class BackupCategory(BaseModel):
     kind: str
     # Files from before version 7: the group a category was in. Read (a restore flattens such a file), never written.
     parent_id: UUID | None = Field(default=None, exclude=True)
-    details: str | None = None
+    # A category's note, gone since 2026-12-24. Read (a file from before version 9 hands it to the envelope the category
+    # becomes), never written.
+    details: str | None = Field(default=None, exclude=True)
     closed_on: Day | None = None
     # Files before version 10: "uncategorised.spending" / "uncategorised.earning" on the built-in ones, whose lines a
     # restore leaves on the root.

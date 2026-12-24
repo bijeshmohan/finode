@@ -248,16 +248,16 @@ private struct KeyLine: View {
 // MARK: - Categories
 
 /// Categories: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that kind's
-/// categories. The switch stays under the bar while a long list scrolls (the owner's choice, 2026-12-24). Envelopes are
-/// apart from categories and live on the Envelopes tab.
+/// categories. The switch stays under the bar while a long list scrolls, and only the
+/// bar's + adds a category, with no line for it after the list. A category opens its own page, the only place it is
+/// changed or deleted (the owner's choices, 2026-12-24). Envelopes are apart from categories and live on the
+/// Envelopes tab.
 struct CategoriesScreen: View {
     let api: Api
-    let books: Books
     let changes: Int
     let changed: () -> Void
     @State private var tab = "income"
     @State private var adding = false
-    @State private var chosen: CategoryRowRead?
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
@@ -266,16 +266,11 @@ struct CategoriesScreen: View {
                     Section {
                         if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
                         ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                            Button { chosen = c } label: {
-                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+                            NavigationLink(value: Page.category(c.id)) {
+                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
                             }
-                            .buttonStyle(.plain)
                             .listCardRow(i, of: v.rows.count)
                         }
-                        Button { adding = true } label: {
-                            Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
-                        }
-                        .pageBlock()
                     } header: {
                         // The list's own header, not a bar over it: it stays pinned while the list scrolls, and the big
                         // title still follows the page's scroll, which it does only when the list fills the page.
@@ -307,7 +302,6 @@ struct CategoriesScreen: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: tab, done: changed) }
-        .sheet(item: $chosen) { c in CategorySheet(api: api, books: books, category: c, tab: tab, done: changed) }
     }
 }
 
@@ -335,74 +329,5 @@ private struct NetWorthSheet: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium])
-    }
-}
-
-/// A category's sheet, as on the web: its icon, name, kind and note, then Edit, its entries and Delete (asked first; one
-/// with entries is closed instead). The built-in Uncategorised has no Delete.
-private struct CategorySheet: View {
-    let api: Api
-    let books: Books
-    let category: CategoryRowRead
-    let tab: String
-    let done: () -> Void
-    @State private var editing = false
-    @State private var asking = false
-    @State private var problem: String?
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 12) {
-                        if !category.icon.isEmpty { IconTile(name: category.icon, tint: category.tint) }
-                        VStack(alignment: .leading) {
-                            Text(category.name).font(.headline)
-                            Text(tab == "income" ? "Income category" : "Expense category").font(.subheadline).foregroundStyle(Tokens.muted)
-                        }
-                    }
-                    if let details = category.details { Text(details) }
-                }
-                Section {
-                    Button("Edit", systemImage: "pencil") { editing = true }
-                    NavigationLink {
-                        CategoryScreen(api: api, books: books, id: category.id, changes: 0, changed: done)
-                    } label: {
-                        Label("Entries", systemImage: "list.bullet")
-                    }
-                    if !category.builtIn {
-                        Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
-                    }
-                } footer: {
-                    if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                }
-            }
-            .navigationTitle(category.name)
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium, .large])
-        .sheet(isPresented: $editing) {
-            CategoryFormSheet(api: api, tab: tab, categoryId: category.id) {
-                done()
-                dismiss()
-            }
-        }
-        .alert("Delete \(category.name)?", isPresented: $asking) {
-            Button("Delete", role: .destructive) {
-                Task {
-                    do {
-                        _ = try await api.deleteCategory(category.id)
-                        done()
-                        dismiss()
-                    } catch {
-                        problem = error.localizedDescription
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("An unused category goes for good. One with entries is closed instead; Restore brings it back.")
-        }
     }
 }

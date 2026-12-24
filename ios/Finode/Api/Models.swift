@@ -315,7 +315,6 @@ struct CategoryRowRead: Decodable, Identifiable {
     let icon: String
     /// The colour picked for its category; nil: the icon's own (2026-12-13).
     let tint: String?
-    let details: String?
     let builtIn: Bool
 }
 
@@ -434,6 +433,9 @@ struct CategoryView: Decodable {
     let closedOn: String?
     let canDelete: Bool
     let name: String
+    let icon: String
+    /// The colour picked for it; nil: the icon's own.
+    let tint: String?
     let kind: String
     let month: String
     let total: String
@@ -817,7 +819,6 @@ struct CategoryFormView: Decodable {
     let editing: Bool
     let kind: String
     let name: String
-    let details: String?
     let icon: String?
     let iconFixed: Bool
     /// The colour picked (nil: the icon's own) and the eight the form offers (2026-12-13).
@@ -861,7 +862,6 @@ struct NewCategory: Encodable {
     let kind: String
     let icon: String
     var tint: String? = nil
-    var details: String? = nil
 }
 
 struct Settle: Encodable { let direction: String; let amount: String; let accountId: String }

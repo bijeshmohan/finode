@@ -2,9 +2,11 @@
 page show (a category's for a month), worked out by services/categories_view.py."""
 
 from datetime import date, timedelta
+from uuid import UUID
 
 import pytest
 
+from finode.models.account import Account
 from tests.books import fill, leg, new_envelope
 from tests.budget.test_budget import account
 from tests.guards.test_isolation import B_USER, signed_in_as
@@ -48,21 +50,43 @@ def view(client, path="/api/views/categories", **params):
     return response.json()
 
 
-def test_categories_are_listed_by_name_with_their_note_and_no_figures(client, books):
+def test_categories_are_listed_by_name_with_no_note_and_no_figures(client, books):
     entry(client, books["rent"], books["bank"], "600", THIS_MONTH)
-    note = {"details": "Flat in Indiranagar, paid on the 5th"}
-    assert client.patch(f"/api/categories/{books['rent']['id']}", json=note).status_code == 200
     seen = view(client)
     assert seen["tab"] == "expense" and not {"month", "is_current", "grand"} & set(seen)
-    assert [(r["name"], r["details"]) for r in seen["rows"]] == [
-        ("Dining", None),
-        ("Food", None),
-        ("Groceries", None),
-        ("Rent", "Flat in Indiranagar, paid on the 5th"),
-        ("Travel", None),
-    ]
+    assert [r["name"] for r in seen["rows"]] == ["Dining", "Food", "Groceries", "Rent", "Travel"]
+    assert set(seen["rows"][0]) == {"id", "name", "icon", "tint", "built_in"}
     assert not {"total", "share"} & set(seen["rows"][0])
     assert {r["built_in"] for r in seen["rows"]} == {False}
+
+
+def test_a_category_is_a_name_an_icon_and_a_colour(client, books, session):
+    """No note (the owner's choice, 2026-12-24): one an older app still sends is passed over, and one written before
+    is shown nowhere but left as it is in the database."""
+    sent = {"name": "Gifts", "kind": "expense", "icon": "gift", "tint": "rose", "details": "for birthdays"}
+    made = client.post("/api/categories/", json=sent)
+    assert made.status_code == 201, made.text
+    gifts = made.json()["id"]
+    account = session.get(Account, UUID(gifts))
+    assert account.details is None
+    account.details = "written before"
+    session.add(account)
+    session.commit()
+    changed = client.patch(f"/api/categories/{gifts}", json={"name": "Presents", "details": "new"})
+    assert changed.status_code == 200 and changed.json()["name"] == "Presents"
+    session.expire_all()
+    assert session.get(Account, UUID(gifts)).details == "written before"
+    answers = [
+        changed.json(),
+        client.get(f"/api/categories/{gifts}").json(),
+        view(client),
+        view(client, f"/api/views/categories/{gifts}"),
+        view(client, "/api/views/category-form", category_id=gifts),
+        client.get("/api/backup").json(),
+        client.get("/api/export", params={"format": "ledger"}).text,
+    ]
+    assert not [a for a in answers if "written before" in str(a)]
+    assert not [a for a in answers[:2] + answers[3:5] if "details" in a]
 
 
 def test_the_root_read_as_uncategorised_is_not_a_row(client, books, session):

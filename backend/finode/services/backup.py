@@ -174,7 +174,6 @@ class BackupService:
                     id=c.id,
                     name=c.name,
                     kind=c.kind,
-                    details=c.details,
                     closed_on=c.closed_on,
                     icon=c.icon,
                     tint=c.tint,
@@ -888,7 +887,6 @@ class BackupService:
                     c.kind,
                     c.icon or DEFAULT_ICON,
                     c.tint if c.tint in TINTS else None,
-                    c.details,
                 )
                 made_category.closed_on = c.closed_on
                 cats[c.id] = made_category.id

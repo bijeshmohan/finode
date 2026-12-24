@@ -127,7 +127,10 @@ struct CategoryScreen: View {
     let changed: () -> Void
     @State private var month: String?
     @State private var reread = 0
+    @State private var editing = false
+    @State private var asking = false
     @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", load: { try await api.category(id, month: month) }) { (v: CategoryView) in
@@ -137,7 +140,6 @@ struct CategoryScreen: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
                             .font(.subheadline).foregroundStyle(Tokens.muted)
-                        if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                         Button("Restore category") {
                             Task {
                                 do {
@@ -166,7 +168,10 @@ struct CategoryScreen: View {
                         Text(formatMoney(b.activity, books.grouping) + (b.of.map { " spent of " + formatMoney($0, books.grouping) } ?? " spent"))
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     } else {
-                        Text((v.kind == "income" ? "Earned in " : "Spent in ") + monthName(v.month)).font(.subheadline).foregroundStyle(Tokens.muted)
+                        HStack(spacing: 10) {
+                            IconTile(name: v.icon, size: 32, tint: v.tint)
+                            Text((v.kind == "income" ? "Earned in " : "Spent in ") + monthName(v.month)).font(.subheadline).foregroundStyle(Tokens.muted)
+                        }
                         HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
                     }
                 }
@@ -186,8 +191,49 @@ struct CategoryScreen: View {
             .pageList()
             .navigationTitle(v.name)
             .navigationSubtitle((v.kind == "income" ? "Income category" : "Expense category") + (v.closedOn != nil ? " · closed" : ""))
+            // A category is changed and deleted here and nowhere else (the owner's choice, 2026-12-24). The built-in
+            // Uncategorised has no menu.
+            .toolbar {
+                if !v.builtIn {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Edit category", systemImage: "pencil") { editing = true }
+                            if v.canDelete {
+                                Button("Delete category", systemImage: "trash", role: .destructive) { asking = true }
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("More")
+                    }
+                }
+            }
+            .sheet(isPresented: $editing) {
+                CategoryFormSheet(api: api, tab: v.kind, categoryId: v.id) { reread += 1; changed() }
+            }
+            .alert("Delete \(v.name)?", isPresented: $asking) {
+                Button("Delete", role: .destructive) {
+                    Task {
+                        do {
+                            _ = try await api.deleteCategory(v.id)
+                            changed()
+                            dismiss()
+                        } catch {
+                            problem = error.localizedDescription
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("An unused category goes for good. One with entries is closed instead; Restore brings it back.")
+            }
         }
         .bigTitle()
+        .alert("Couldn't change this category", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
     }
 }
 

@@ -11,9 +11,9 @@ export function categories(over: Partial<CategoriesView> = {}): CategoriesView {
   return {
     tab: "expense",
     rows: [
-      { id: ids.food, name: "Food", icon: "utensils", details: null, built_in: false },
-      { id: ids.rent, name: "Rent", icon: "house", details: "Flat in Indiranagar, paid on the 5th", built_in: false },
-      { id: ids.groceries, name: "Uncategorised", icon: "circle-dashed", details: null, built_in: true },
+      { id: ids.food, name: "Food", icon: "utensils", built_in: false },
+      { id: ids.rent, name: "Rent", icon: "house", built_in: false },
+      { id: ids.groceries, name: "Uncategorised", icon: "circle-dashed", built_in: true },
     ],
     ...over,
   };
@@ -24,7 +24,6 @@ export function category(over: Partial<CategoryView> = {}): CategoryView {
     id: ids.food,
     name: "Food",
     icon: "utensils",
-    details: null,
     kind: "expense",
     built_in: false,
     closed_on: null,
@@ -51,7 +50,6 @@ export function categoryForm(over: Partial<CategoryFormView> = {}): CategoryForm
     editing: false,
     kind: "expense",
     name: "",
-    details: null,
     icon: null,
     icon_fixed: false,
     tint: null,

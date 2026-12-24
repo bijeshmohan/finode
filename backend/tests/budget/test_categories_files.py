@@ -79,7 +79,7 @@ def as_old_file(doc, version=3):
                 "id": c["id"],
                 "parent_id": c.get("parent_id") or root_of[c["kind"]],
                 "name": c["name"],
-                "details": c["details"],
+                "details": None,
                 "closed_on": c["closed_on"],
             }
         )
