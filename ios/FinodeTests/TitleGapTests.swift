@@ -80,7 +80,7 @@ final class TitleGapTests: XCTestCase {
         try await measure("x No page", check: false, LoadError(message: "You're offline.", retry: go))
         try await measure("x Kinds", check: false, AccountsScreen(api: api, books: books, changes: 0, changed: go)
             .sheet(isPresented: .constant(true)) { KindSheet { _ in } })
-        let some = ["Asha", "Bob", "Carol"].map { PickOption(id: $0, label: $0) }
+        let some = ["Asha", "Bob", "Carol"].map { PickOption(id: $0, label: $0, balance: nil) }
         try await measure("x Split", check: false, AccountsScreen(api: api, books: books, changes: 0, changed: go)
             .sheet(isPresented: .constant(true)) { BillSplitSheet(api: api, books: books, people: some, total: "1240", date: today, split: BillSplit(), onDone: { _ in }) })
         try save("/api/views/envelopes", busy)
