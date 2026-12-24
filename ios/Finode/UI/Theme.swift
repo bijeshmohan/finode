@@ -57,6 +57,10 @@ struct Books {
     var grouping: Grouping { Finode.grouping(for: currency) }
 }
 
+/// How far under its title every page starts, whatever comes first: its card, a heading or a switch (2026-12-24: it had
+/// differed from page to page). What comes first says so with `leads`.
+let titleGap: CGFloat = 8
+
 /// A page's hero: its one card, with the large continuous corner the glass controls are concentric with.
 struct HeroCard<Content: View>: View {
     @ViewBuilder let content: Content
@@ -211,18 +215,22 @@ extension View {
     }
 
     /// A row of rows grouped on one rounded card (Budgets): the card's top corners on the first, its bottom ones on the
-    /// last, a hairline between that starts after the icon.
-    func cardRow(first: Bool, last: Bool, textInset: CGFloat = 48) -> some View {
+    /// last, a hairline between that starts after the icon. `leads`: the card starts the page (`titleGap`).
+    func cardRow(first: Bool, last: Bool, textInset: CGFloat = 48, leads: Bool = false) -> some View {
         let r: CGFloat = 22
+        let gap = first && leads ? titleGap : 0
+        // The list's least height for a row counts the gap in: the row under it keeps its own 44 points.
         return self
+            .frame(minHeight: gap > 0 ? 44 : nil)
             .listRowBackground(
                 UnevenRoundedRectangle(topLeadingRadius: first ? r : 0, bottomLeadingRadius: last ? r : 0,
                                        bottomTrailingRadius: last ? r : 0, topTrailingRadius: first ? r : 0,
                                        style: .continuous)
                     .fill(Tokens.surface)
                     .padding(.horizontal, 16)
+                    .padding(.top, gap)
             )
-            .listRowInsets(EdgeInsets(top: 0, leading: 32, bottom: 0, trailing: 32))
+            .listRowInsets(EdgeInsets(top: gap, leading: 32, bottom: 0, trailing: 32))
             .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
             .listRowSeparator(.hidden, edges: .top)
             .listRowSeparatorTint(Tokens.border)
@@ -232,8 +240,8 @@ extension View {
 
     /// A row of a list in a card (the owner's choice, 2026-12-13: every list whose rows open something sits in one),
     /// by its place in the list; `tiled` when the rows lead with a 40pt tile, so the hairline starts at the text.
-    func listCardRow(_ index: Int, of count: Int, tiled: Bool = true) -> some View {
-        cardRow(first: index == 0, last: index == count - 1, textInset: tiled ? 54 : 0)
+    func listCardRow(_ index: Int, of count: Int, tiled: Bool = true, leads: Bool = false) -> some View {
+        cardRow(first: index == 0, last: index == count - 1, textInset: tiled ? 54 : 0, leads: leads)
     }
 
     /// A row of a day card (2026-12-13): the card's corners on its first and last rows, the hairline from the text,
@@ -242,10 +250,10 @@ extension View {
         cardRow(first: first, last: last, textInset: IconGlyph.width + 14)
     }
 
-    /// A hero or heading in a plain list: no separator, no row background.
-    func pageBlock() -> some View {
+    /// A hero or heading in a plain list: no separator, no row background. `leads`: it starts the page (`titleGap`).
+    func pageBlock(leads: Bool = false) -> some View {
         self.listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+            .listRowInsets(EdgeInsets(top: leads ? titleGap : 4, leading: 20, bottom: 4, trailing: 20))
             .listRowSeparator(.hidden)
     }
 }
@@ -257,6 +265,8 @@ struct DayHeader: View {
     let date: String
     let books: Books
     var spent: String? = nil
+    /// The day starts the page, right under the title.
+    var leads = false
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(friendlyDate(date, today: books.today)).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.text)
@@ -267,7 +277,7 @@ struct DayHeader: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 16)
+        .padding(.top, leads ? titleGap : 16)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.bg)
@@ -291,8 +301,10 @@ func byDay<Row>(_ rows: [Row], date: (Row) -> String) -> [(day: String, rows: [R
 /// A section's heading inside a page.
 struct SectionHeading: View {
     let text: String
+    /// It starts the page, right under the title.
+    var leads = false
     var body: some View {
-        Text(text).font(.title3.weight(.bold)).foregroundStyle(Tokens.text).padding(.top, 14)
+        Text(text).font(.title3.weight(.bold)).foregroundStyle(Tokens.text).padding(.top, leads ? 0 : 14)
     }
 }
 
@@ -368,7 +380,7 @@ struct Placeholder: View {
                     .padding(.vertical, 8)
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, titleGap)
         }
         .scrollDisabled(true)
         .opacity(shown ? (dim ? 0.55 : 1) : 0)

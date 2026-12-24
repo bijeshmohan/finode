@@ -16,7 +16,7 @@ struct TagsScreen: View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.tags() }) { (tags: [TagRead]) in
             List {
                 if tags.isEmpty {
-                    Text("No tags yet. Add them on an entry, from the tag row.").foregroundStyle(Tokens.muted).pageBlock()
+                    Text("No tags yet. Add them on an entry, from the tag row.").foregroundStyle(Tokens.muted).pageBlock(leads: true)
                 }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 ForEach(Array(tags.enumerated()), id: \.element.id) { i, tag in
@@ -32,7 +32,7 @@ struct TagsScreen: View {
                         Button("Delete", role: .destructive) { deleting = tag }
                         Button("Rename") { newName = tag.tag; renaming = tag }
                     }
-                    .listCardRow(i, of: tags.count, tiled: false)
+                    .listCardRow(i, of: tags.count, tiled: false, leads: problem == nil)
                 }
             }
             .pageList()

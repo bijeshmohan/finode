@@ -33,6 +33,13 @@ jobs:
         env:
           # A repository variable pointing at the server, so the APK works on a phone; else the emulator's localhost.
           ORG_GRADLE_PROJECT_finodeApiUrl: ${{ vars.FINODE_API_URL || 'http://10.0.2.2:8000' }}
+      - name: TEMP the pages as they were
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin develop
+          git checkout -q FETCH_HEAD -- app/src/main
+          echo "BEFORE-STARTS"
+          ./gradlew --no-daemon testDebugUnitTest --tests '*TitleGapTest*'
       - uses: actions/upload-artifact@v5
         if: always()
         with:

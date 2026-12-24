@@ -32,6 +32,8 @@
   --radius: 14px;
   --radius-sm: 10px; /* fields */
   --radius-button: 10px; /* buttons; chips and switchers stay fully round */
+  /* How far under its title every page starts, whatever comes first: its card, a heading or a switch (2026-12-24). */
+  --title-gap: var(--space-4);
   --topbar-h: 56px;
   --tabbar-h: 62px;
   --sidebar-w: 248px;

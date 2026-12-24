@@ -17,7 +17,6 @@ import { formatMoney } from "../../lib/money";
 import { type Chosen, FilterSheet, type FilterKey } from "./FilterSheet";
 import { type ListFilters, useTransactionsPages } from "./queries";
 import { TransactionList } from "./TransactionList";
-import look from "../../components/Page.module.css";
 import styles from "./TransactionsPage.module.css";
 import { TransactionSheet } from "./TransactionSheet";
 import { UpcomingCard } from "./UpcomingCard";
@@ -87,15 +86,6 @@ export function TransactionsPage() {
       <InBar>
         <h1>Transactions</h1>
       </InBar>
-      <div className={look.pillRow}>
-        <MonthPill
-          month={month}
-          max={thisMonth}
-          onChange={(m) => {
-            setParams(new URLSearchParams(addressWith({ month: m }).split("?")[1]));
-          }}
-        />
-      </div>
       {list.isError && !first && <LoadError error={list.error} onRetry={() => void list.refetch()} />}
       {!first && !list.isError && <Skeleton hero={false} rows={8} />}
       {first?.error && (
@@ -129,6 +119,13 @@ export function TransactionsPage() {
           <Icon name="filter" />
           {applied.length ? `Filter · ${String(applied.length)}` : "Filter"}
         </button>
+        <MonthPill
+          month={month}
+          max={thisMonth}
+          onChange={(m) => {
+            setParams(new URLSearchParams(addressWith({ month: m }).split("?")[1]));
+          }}
+        />
       </div>
       {applied.length > 0 && (
         <p className={styles.applied}>

@@ -28,9 +28,10 @@ struct AccountScreen: View {
             let early = v.hasMore ? LoadsMore.early(v.entries) : nil
             let more = { shown = v.nextOffset + AccountPages.page }
             List {
-                if let details = v.details { Text(details).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
-                HeroCard { hero(v) }.pageBlock()
+                HeroCard { hero(v) }.pageBlock(leads: true)
+                // Under the card, so that the card starts right under the title on every page.
+                if let details = v.details { Text(details).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
                 if !v.upcoming.isEmpty {
                     HStack {
                         SectionHeading(text: "Coming up")

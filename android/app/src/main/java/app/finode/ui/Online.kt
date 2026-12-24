@@ -184,9 +184,9 @@ fun rememberChanges(api: Api): List<Waiting> {
 
 /** The entries with people saved on the phone and not yet sent, as rows at the top of a list. One the server refused shows its
  * reason; tapping a row offers Try again and Delete. Nothing shows while nothing waits. */
-fun LazyListScope.waitingToSync(books: Books, waiting: List<Pending>, choose: (Pending) -> Unit) {
+fun LazyListScope.waitingToSync(books: Books, waiting: List<Pending>, first: Boolean = false, choose: (Pending) -> Unit) {
     if (waiting.isEmpty()) return
-    item(key = "waiting-heading") { SectionHeading("Waiting to sync", Modifier.padding(horizontal = 16.dp)) }
+    item(key = "waiting-heading") { SectionHeading("Waiting to sync", Modifier.padding(horizontal = 16.dp), first = first) }
     items(waiting, key = { "waiting-${it.id}" }) { item ->
         val t = LocalTokens.current
         Box(Modifier.padding(horizontal = 16.dp)) {

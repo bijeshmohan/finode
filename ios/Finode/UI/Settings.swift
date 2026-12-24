@@ -68,7 +68,8 @@ struct SettingsScreen: View {
     var body: some View {
         Loaded(key: "\(reread)", load: { try await api.profile() }) { (p: ProfileRead) in
             List {
-                Section("You") {
+                // No heading of its own: the first card starts right under the title, as on every page.
+                Section {
                     NavigationLink {
                         NameForm(api: api, profile: p) { saved("Name saved") }
                     } label: {
@@ -155,6 +156,7 @@ struct SettingsScreen: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
+            .contentMargins(.top, titleGap, for: .scrollContent)
         }
         .navigationTitle("Settings")
         .bigTitle()
@@ -258,6 +260,7 @@ private struct NameForm: View {
             }
             .frame(maxWidth: .infinity)
         }
+        .contentMargins(.top, titleGap, for: .scrollContent)
         .navigationTitle("Your name")
     }
 }
@@ -295,6 +298,7 @@ private struct CurrencyList: View {
                 }
             }
         }
+        .contentMargins(.top, titleGap, for: .scrollContent)
         .navigationTitle("Currency")
     }
 }
@@ -342,6 +346,7 @@ private struct TypeOrderList: View {
             }
         }
         .environment(\.editMode, .constant(.active))
+        .contentMargins(.top, titleGap, for: .scrollContent)
         .navigationTitle("Order of account types")
     }
 }

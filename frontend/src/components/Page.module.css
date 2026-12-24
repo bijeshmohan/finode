@@ -5,12 +5,16 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--space-4);
-  min-height: 2.75rem;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--title-gap);
 }
 
-.pageHead h1 {
+.pageHead h1,
+.head h1 {
   margin: 0;
+}
+/* A title with a line under it. */
+.head {
+  margin-bottom: var(--title-gap);
 }
 /* The hero: the page's one card (look A, the owner's choice, 2026-11-24), its figure and what explains it; the lists
    under it stay plain. `.heroCard` is the same card around an account's, a category's or a person's balance. */
@@ -34,7 +38,7 @@
 }
 .heroCard {
   gap: 0;
-  margin: var(--space-3) 0 0;
+  margin: var(--title-gap) 0 0;
 }
 .heroCard > :first-child {
   margin-top: 0;
@@ -244,14 +248,4 @@
 }
 .empty p {
   margin: 0;
-}
-
-/* A page's month at the right, on its own row under the top bar (Transactions, a category's page): with its arrows it
-   is too wide to share the bar on a phone. Home and Budgets keep theirs at the hero's top right. */
-.pillRow {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  min-height: 2.75rem;
-  margin-bottom: var(--space-4);
 }

@@ -187,7 +187,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     }
                 }
             }
-            v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp)) } }
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
@@ -210,6 +209,8 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     }
                 }
             }
+            // Under the card, so that the card starts right under the title on every page.
+            v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
             if (!v.archived) {
                 item {
                     // The short-hands: a bill shared with them, money lent or borrowed, and settling up.

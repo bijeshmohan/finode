@@ -51,3 +51,10 @@ jobs:
           -destination "id=${{ steps.sim.outputs.id }}"
           CODE_SIGNING_ALLOWED=NO
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
+      - name: TEMP the pages as they were
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin develop
+          git checkout -q FETCH_HEAD -- Finode
+          echo "BEFORE-STARTS"
+          xcodebuild test -project Finode.xcodeproj -scheme Finode -destination "id=${{ steps.sim.outputs.id }}" CODE_SIGNING_ALLOWED=NO -only-testing:FinodeTests/TitleGapTests

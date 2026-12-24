@@ -70,7 +70,10 @@ android {
     }
 
     testOptions {
+        // TitleGapTest draws pages, which read the app's own resources and icons.
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            it.testLogging.showStandardStreams = true // TEMP: TitleGapTest's pictures
             // The cases the web app and the server are held to: the Android app's formatting answers the same.
             it.systemProperty("finode.formatCases", rootProject.file("../backend/tests/format_cases.json").absolutePath)
             // Books, and the server's own answer for every page on them.
