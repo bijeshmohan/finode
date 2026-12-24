@@ -1,7 +1,9 @@
 package app.finode.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -139,17 +141,54 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
 @Composable
 fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    // A category is changed and deleted here and nowhere else (the owner's choice, 2026-12-24).
+    var menu by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
     val saving = rememberSaving()
     Loaded(id, changes, month, load = { api.category(id, month) }, modifier = modifier) { v: CategoryView ->
         val t = LocalTokens.current
+        if (editing) CategoryFormSheet(api, v.kind, { editing = false }, done, categoryId = v.id)
+        if (asking) {
+            AlertDialog(
+                onDismissRequest = { asking = false },
+                title = { Text("Delete ${v.name}?") },
+                text = { Text("An unused category goes for good. One with entries is closed instead; Restore brings it back.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        asking = false
+                        saving.run {
+                            val answer = api.deleteCategory(v.id)
+                            onBack()
+                            done(if (answer.outcome == "deleted") "Category deleted" else "Category closed: it has entries")
+                        }
+                    }) { Text("Delete", color = t.danger) }
+                },
+                dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            )
+        }
         val thisMonth = books.today.substring(0, 7)
         PageList(modifier) {
-            item { PageTitle(v.name, sub = (if (v.kind == "income") "Income category" else "Expense category") + if (v.closedOn != null) " · closed" else "", onBack = onBack) }
+            item {
+                val sub = (if (v.kind == "income") "Income category" else "Expense category") + if (v.closedOn != null) " · closed" else ""
+                PageTitle(v.name, sub = sub, onBack = onBack, actions = {
+                    // The built-in Uncategorised has no menu.
+                    if (!v.builtIn) Box {
+                        ActionButton("more", "More") { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Edit category") }, onClick = { menu = false; editing = true })
+                            if (v.canDelete) {
+                                DropdownMenuItem(text = { Text("Delete category", color = t.danger) }, onClick = { menu = false; asking = true })
+                            }
+                        }
+                    }
+                })
+            }
+            saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             if (v.closedOn != null) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         Text("Closed on ${shortDate(v.closedOn, books.today)}: nothing new can be labelled with it.", color = t.muted, fontSize = 14.sp)
-                        saving.problem?.let { Text(it, color = t.danger) }
                         TextButton(onClick = {
                             saving.run {
                                 api.reopenCategory(v.id)
@@ -183,7 +222,10 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                 fontSize = 13.sp,
                             )
                         } else {
-                            Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, fontSize = 15.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (v.icon.isNotEmpty()) IconTile(v.icon, size = 32.dp, tint = v.tint)
+                                Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, fontSize = 15.sp)
+                            }
                             HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
                         }
                     }

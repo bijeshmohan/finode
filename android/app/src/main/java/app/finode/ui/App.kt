@@ -31,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -157,6 +158,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val back: () -> Unit = { stack = pages.dropLast(1).joinToString("|") }
     // Bumped after a save, so the lists read the books again.
     var changes by rememberSaveable { mutableIntStateOf(0) }
+    val places = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
@@ -362,10 +364,12 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             "todo" -> TodoScreen(api, books, changes, modifier, open, back)
             "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
             else -> when (tab) {
-                Tab.BUDGETS -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
-                Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
-                Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
-                Tab.TAGS -> TagsScreen(api, books, changes, modifier, open, avatar, done)
+                // Each tab keeps its place (the switch on Categories, how far a list is scrolled) while a page is
+                // open over it. Not Add: a new entry always starts blank.
+                Tab.BUDGETS -> places.SaveableStateProvider(tab) { EnvelopesScreen(api, books, changes, modifier, open, avatar, done) }
+                Tab.ACCOUNTS -> places.SaveableStateProvider(tab) { AccountsScreen(api, books, changes, modifier, open, avatar, done) }
+                Tab.CATEGORIES -> places.SaveableStateProvider(tab) { CategoriesScreen(api, changes, modifier, open, avatar, done) }
+                Tab.TAGS -> places.SaveableStateProvider(tab) { TagsScreen(api, books, changes, modifier, open, avatar, done) }
                 // Keyed by the pick, so a page's remembered state can never carry one kind into another.
                 Tab.ADD -> key(addKind) {
                     AddScreen(api, books, modifier, onBack = { tab = addedFrom }, startKind = addKind) { message ->

@@ -2178,7 +2178,7 @@
         "type": "object"
       },
       "CategoryRowRead": {
-        "description": "One row of the Categories page: a category's name, icon and colour; no figures. `built_in` (the\nbuilt-in Uncategorised) cannot be deleted: its sheet offers no Delete.",
+        "description": "One row of the Categories page: a category's name, icon and colour; no figures. `built_in` (the\nbuilt-in Uncategorised) cannot be deleted.",
         "properties": {
           "built_in": {
             "title": "Built In",

@@ -433,6 +433,9 @@ struct CategoryView: Decodable {
     let closedOn: String?
     let canDelete: Bool
     let name: String
+    let icon: String
+    /// The colour picked for it; nil: the icon's own.
+    let tint: String?
     let kind: String
     let month: String
     let total: String

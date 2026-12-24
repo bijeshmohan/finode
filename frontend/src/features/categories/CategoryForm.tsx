@@ -1,5 +1,5 @@
 // Adding or editing an Income or Expense category: its name, its icon and its colour. An edit sends only what
-// changed. Opened with `back` (the Categories page's sheet and +, a category's page) it goes back there; otherwise to
+// changed. Opened with `back` (the Categories page's add line, a category's page) it goes back there; otherwise to
 // Categories. Envelopes are apart from categories (2026-12-19) and have their own form (features/envelopes).
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -16,7 +16,7 @@ import form from "../../components/Forms.module.css";
 import { useAddCategory } from "../../components/lines/queries";
 import { safeNext } from "../../lib/safeNext";
 import { useTabTitle } from "../../app/title";
-import { type CategoryFormView, type CategoryUpdate, useCategoryChange, useCategoryForm } from "./queries";
+import { type CategoryFormView, type CategoryUpdate, listOf, useCategoryChange, useCategoryForm } from "./queries";
 
 function FormBody({
   view,
@@ -39,7 +39,7 @@ function FormBody({
   const [problem, setProblem] = useState<string | null>(null);
   const noun = "category";
   const Noun = "Category";
-  const home = "/categories";
+  const home = listOf(view.kind);
   const back = from ? safeNext(from) : home;
   useTabTitle(editing ? `Edit ${noun}` : `Add ${noun}`);
   const backName = back.startsWith("/categories?") || back === "/categories" ? "Categories" : view.name;

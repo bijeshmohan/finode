@@ -73,7 +73,9 @@ struct SortingPages {
             .sorted { inOrder($1.entry.date + $1.entry.created + $1.entry.id, $0.entry.date + $0.entry.created + $0.entry.id) }
         return CategoryView(
             id: account.id, builtIn: builtIn, closedOn: account.closedOn, canDelete: !builtIn && account.closedOn == nil,
-            name: builtIn ? uncategorisedName : account.name, kind: kind, month: picked.monthText,
+            name: builtIn ? uncategorisedName : account.name,
+            icon: builtIn ? EntryRows.uncategorised : account.icon ?? EntryRows.uncategorised, tint: builtIn ? nil : account.tint,
+            kind: kind, month: picked.monthText,
             total: amountText(found.map(\.change).total()), budget: nil,
             entries: found.map { registerRow($0.entry, $0.change, earning) })
     }

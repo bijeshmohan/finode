@@ -3065,7 +3065,7 @@ export interface components {
         /**
          * CategoryRowRead
          * @description One row of the Categories page: a category's name, icon and colour; no figures. `built_in` (the
-         *     built-in Uncategorised) cannot be deleted: its sheet offers no Delete.
+         *     built-in Uncategorised) cannot be deleted.
          */
         CategoryRowRead: {
             /** Built In */

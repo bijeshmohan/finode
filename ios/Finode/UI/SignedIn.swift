@@ -115,7 +115,7 @@ private struct Tabs: View {
             }
             Tab("Categories", systemImage: "tag", value: AppTab.categories) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    CategoriesScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
+                    CategoriesScreen(api: api, changes: changes, changed: { changes += 1 })
                 }
             }
             // SF Symbols' own # ("number").
