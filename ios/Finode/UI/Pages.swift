@@ -259,34 +259,36 @@ struct CategoriesScreen: View {
     @State private var tab = "income"
     @State private var adding = false
 
+    /// The switch, on Liquid Glass: what scrolls behind it shows through.
+    private var kinds: some View {
+        Picker("Kind of category", selection: $tab) {
+            Text("Income").tag("income")
+            Text("Expense").tag("expense")
+        }
+        .pickerStyle(.segmented)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .padding(.horizontal, 20)
+        .padding(.top, titleGap)
+        .padding(.bottom, 8)
+    }
+
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             ScrollViewReader { scroll in
                 List {
-                    Section {
-                        if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                        ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                            NavigationLink(value: Page.category(c.id)) {
-                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
-                            }
-                            .listCardRow(i, of: v.rows.count)
+                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
+                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                        NavigationLink(value: Page.category(c.id)) {
+                            ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
                         }
-                    } header: {
-                        // The list's own header, not a bar over it: it stays pinned while the list scrolls, and the big
-                        // title still follows the page's scroll, which it does only when the list fills the page.
-                        Picker("Kind of category", selection: $tab) {
-                            Text("Income").tag("income")
-                            Text("Expense").tag("expense")
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal, 20)
-                        .padding(.top, titleGap)
-                        .padding(.bottom, 8)
-                        .background(Tokens.bg)
-                        .listRowInsets(EdgeInsets())
+                        .listCardRow(i, of: v.rows.count)
                     }
                 }
                 .pageList()
+                // A bar of the list's own safe area, not a view over it or a pinned header: the top's soft blur reaches down
+                // to it, so rows fade out behind the switch (the owner's ask, 2026-12-24; a pinned header let them run
+                // sharp into the title), and the big title still follows the page's scroll.
+                .safeAreaBar(edge: .top, spacing: 0) { kinds }
                 // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
                 // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
                 .onChange(of: v.tab) {
