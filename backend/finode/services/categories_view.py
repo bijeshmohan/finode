@@ -1,5 +1,5 @@
 """What the Categories page and a category's own page show: the categories of one kind (expense or income) by name,
-each with its note and no figures (the Budgets page has them; the owner's choice, 2026-11-30, mock-ups
+each a name, an icon and a colour, with no figures (the Budgets page has them; the owner's choice, 2026-11-30, mock-ups
 https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx); for one category, its month, its entries and, for a spending one,
 its budget that month, set and moved from the page. The finode app's views (/api/views/categories) read from here."""
 

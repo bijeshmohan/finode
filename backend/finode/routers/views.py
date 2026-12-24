@@ -660,8 +660,8 @@ def account_view(
 
 @router.get("/categories", response_model=CategoriesView)
 def categories_view(categories: Categories, tab: str = "expense"):
-    """The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note and
-    whether it is built in."""
+    """The Categories page for a tab (`expense` or `income`): the open categories by name, each with its icon and
+    colour, and whether it is built in."""
     shown = tab if tab in TABS else "expense"
     return CategoriesView(
         tab="income" if shown == "income" else "expense",
@@ -671,7 +671,6 @@ def categories_view(categories: Categories, tab: str = "expense"):
                 name=c.name,
                 icon=c.icon,
                 tint=c.tint,
-                details=c.details,
                 built_in=c.system_key is not None,
             )
             for c in categories_page(categories, TABS[shown])
@@ -707,7 +706,6 @@ def category_view(category_id: UUID, categories: Categories, budget: Budget, mon
         name=category.name,
         icon=category.icon,
         tint=category.tint,
-        details=category.details,
         kind=category.kind,
         built_in=category.system_key is not None,
         closed_on=category.closed_on,
@@ -762,7 +760,6 @@ def category_form_view(categories: Categories, category_id: UUID | None = None, 
         editing=current is not None,
         kind="income" if form.kind == "income" else "expense",
         name=current.name if current else "",
-        details=current.details if current else None,
         icon=current.icon if current else None,
         icon_fixed=current is not None and current.system_key is not None,
         tint=current.tint if current else None,

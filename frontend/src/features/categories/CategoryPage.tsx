@@ -1,7 +1,7 @@
 // A category's own page: its month (the month pill beside the way back), for a spending category its budget that month
 // (set and moved here: a Budgets row leads here, option A of https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx), and its
-// entries. Opened from Budgets it goes back there (`back`), otherwise to Categories. The menu edits, deletes or restores
-// it.
+// entries. It goes back to `back`, otherwise to its kind's list on Categories, whose rows lead here. The menu edits,
+// deletes or restores it: nowhere else does (the owner's choice, 2026-12-24).
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -15,7 +15,7 @@ import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
-import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
+import { Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthName } from "../../lib/dates";
@@ -23,7 +23,7 @@ import { safeNext } from "../../lib/safeNext";
 import { RegisterList } from "../transactions/RegisterList";
 import { TransactionSheet } from "../transactions/TransactionSheet";
 import { useOpenEntry } from "../transactions/useOpenEntry";
-import { type CategoryView, useCategory, useCategoryChange } from "./queries";
+import { type CategoryView, listOf, useCategory, useCategoryChange } from "./queries";
 import { useTabTitle } from "../../app/title";
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -95,7 +95,7 @@ function CategoryMenu({
                 {
                   onSuccess: () => {
                     toast("Category deleted");
-                    void navigate("/categories");
+                    void navigate(listOf(view.kind));
                   },
                   onError: (e) => {
                     onToggle(false);
@@ -121,7 +121,7 @@ export function CategoryPage() {
   const asked = params.get("month");
   const back = params.get("back");
   const query = useCategory(categoryId, asked);
-  const [heroOpen, setHeroOpen] = useState<HeroOpen>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openId, openEntry, closeEntry] = useOpenEntry();
   const view = query.data;
@@ -137,11 +137,8 @@ export function CategoryPage() {
       </>
     );
   const earning = view.kind === "income";
-  const leave = back ? safeNext(back) : "/categories";
+  const leave = back ? safeNext(back) : listOf(view.kind);
   const leaveName = leave.startsWith("/categories") ? "Categories" : "Back";
-  const toggle = (which: "menu" | "info") => (open: boolean) => {
-    setHeroOpen(open ? which : null);
-  };
 
   return (
     <>
@@ -152,7 +149,7 @@ export function CategoryPage() {
         </Link>
       </InBar>
       <InBarActions>
-        <CategoryMenu view={view} open={heroOpen === "menu"} onToggle={toggle("menu")} onError={setError} />
+        <CategoryMenu view={view} open={menuOpen} onToggle={setMenuOpen} onError={setError} />
       </InBarActions>
       <div className={look.pillRow}>
         <MonthPill
@@ -174,14 +171,6 @@ export function CategoryPage() {
                 {view.built_in && <span className={look.badge}>built in</span>}
                 {view.closed_on && <span className={look.badge}>closed</span>}
               </h1>
-              {view.details && (
-                <InfoNote
-                  open={heroOpen === "info"}
-                  onToggle={toggle("info")}
-                  label={`About ${view.name}`}
-                  text={view.details}
-                />
-              )}
             </div>
             <p className={look.sub}>{earning ? "Income category" : "Expense category"}</p>
           </div>

@@ -211,13 +211,13 @@ def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: 
             {"account_id": books["checking"]["id"], "side": "credit", "amount": "40"},
         ],
     )
-    # Categories lists income only (2026-12-19): an earning one with a note, two lines, as a person's row.
-    api.post("/categories/", name="Freelance", kind="income", icon="tag", details="Design work for clients")
+    # A category row is a name alone (2026-12-24), as tall as a person's two lines.
+    api.post("/categories/", name="Freelance", kind="income", icon="tag")
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/people")
     person_row = page.locator("main").get_by_role("link", name=re.compile("^Alice")).bounding_box()
     page.goto("/categories")
-    category_row = page.locator("main").get_by_role("button", name=re.compile("^Freelance")).bounding_box()
+    category_row = page.locator("main").get_by_role("link", name=re.compile("^Freelance")).bounding_box()
     assert person_row and category_row and abs(person_row["height"] - category_row["height"]) <= 2
     page.goto(f"/people/{who['id']}")
     size = figure(page).evaluate("e => getComputedStyle(e).fontSize")

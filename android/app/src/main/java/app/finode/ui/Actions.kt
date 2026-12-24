@@ -338,7 +338,8 @@ private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, o
 fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, startName: String = "") =
     CategoryFormSheet(api, tab, onDismiss, done, startName = startName)
 
-/** The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note. */
+/** The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and
+ * a colour. It has no note (2026-12-24). */
 @Composable
 fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, categoryId: String? = null, startName: String = "") {
     val kind = if (tab == "income") "income" else "expense"
@@ -346,18 +347,18 @@ fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, 
     ActionSheet(title, onDismiss) {
         SheetData("category-form-$categoryId", load = { api.categoryForm(categoryId, tab) }) { form: CategoryFormView ->
             NameIconFields(
-                form.name.ifEmpty { startName }, form.details, form.icon, form.tint, form.iconFixed, form.tints,
+                form.name.ifEmpty { startName }, startDetails = null, form.icon, form.tint, form.iconFixed, form.tints,
                 button = if (categoryId != null) "Save changes" else "Add category",
-            ) { name, note, icon, tint ->
+            ) { name, _, icon, tint ->
                 if (categoryId != null) {
                     api.updateCategory(
                         categoryId,
-                        CategoryUpdate(name, note, icon.takeIf { !form.iconFixed }, tint = tint, sendsTint = !form.iconFixed && tint != form.tint),
+                        CategoryUpdate(name, icon = icon.takeIf { !form.iconFixed }, tint = tint, sendsTint = !form.iconFixed && tint != form.tint),
                     )
                     onDismiss()
                     done("Category saved")
                 } else {
-                    api.newCategory(NewCategory(name, kind, icon ?: "", tint = tint, details = note.ifEmpty { null }))
+                    api.newCategory(NewCategory(name, kind, icon ?: "", tint = tint))
                     onDismiss()
                     done("Category added")
                 }
@@ -373,7 +374,7 @@ fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: S
     ActionSheet(if (envelopeId != null) "Edit envelope" else "New envelope", onDismiss) {
         SheetData("envelope-form-$envelopeId", load = { envelopeId?.let { api.envelopeInfo(it) } ?: EnvelopeInfo() }) { info: EnvelopeInfo ->
             NameIconFields(
-                info.name.ifEmpty { startName }, info.details, startIcon = null, startTint = null, iconFixed = true, tints = emptyList(),
+                info.name.ifEmpty { startName }, info.details ?: "", startIcon = null, startTint = null, iconFixed = true, tints = emptyList(),
                 button = if (envelopeId != null) "Save changes" else "Add envelope",
             ) { name, note, _, _ ->
                 if (envelopeId != null) {
@@ -390,9 +391,8 @@ fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: S
     }
 }
 
-/** A name, a note, and one of finode's icons and a colour unless [iconFixed]: the form of a category, and of an
- * envelope, which has neither. [save] gets the
- * trimmed name and note, the icon and the colour. */
+/** A name, a note unless [startDetails] is null, and one of finode's icons and a colour unless [iconFixed]: the form
+ * of a category, which has no note, and of an envelope, which has only that. [save] gets the trimmed name and note, the icon and the colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NameIconFields(
@@ -412,7 +412,7 @@ private fun NameIconFields(
     var tint by rememberSaveable { mutableStateOf(startTint) }
     val saving = rememberSaving()
     FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+    if (startDetails != null) FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
     SaveButton(button, saving) {
         when {
             name.isBlank() -> saving.problem = "Give it a name"

@@ -37,7 +37,7 @@ nothing links them.
   accounts. A name is unique under its root, capitals aside, like every account.
 - It has no account type (`accounts.type` stays null; the "every account has a type" rule is for what sits under
   Assets and Liabilities). It keeps what a category has today: **icon** and **colour** (new columns on `accounts`,
-  set only on categories; the icon from the fixed set, `category_icons.py`), details, closed or open.
+  set only on categories; the icon from the fixed set, `category_icons.py`), closed or open. **Nothing else: no note** (the owner's choice, 2026-12-24).
 - **An income or expense entry splits its amount across zero or more categories**, each a posting with its own
   amount. That is plain double entry: 1,000 at the shop is 600 on `Expenses:Groceries` and 400 on
   `Expenses:Household`.

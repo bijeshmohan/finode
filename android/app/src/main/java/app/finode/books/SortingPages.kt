@@ -72,7 +72,7 @@ class SortingPages(private val ledger: Ledger, private val today: LocalDate, pri
             rows = ledger.accounts.values
                 .filter { ledger.isCategory(it) && ledger.root(it.id) == root && it.closedOn == null }
                 .sortedBy { it.name.lowercase() }
-                .map { CategoryRowRead(it.id, it.name, it.icon ?: EntryRows.UNCATEGORISED, it.tint, it.details) },
+                .map { CategoryRowRead(it.id, it.name, it.icon ?: EntryRows.UNCATEGORISED, it.tint) },
         )
     }
 

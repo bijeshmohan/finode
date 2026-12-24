@@ -18,6 +18,9 @@ LEGACY_KINDS = {"spending": "expense", "earning": "income"}
 
 
 class CategoryCreate(BaseModel):
+    """A category is a name, an icon and a colour, under its kind. It has no note (the owner's choice, 2026-12-24): a
+    `details` an older app still sends is passed over."""
+
     name: str = Field(max_length=40)
     kind: CategoryKindName
 
@@ -30,7 +33,6 @@ class CategoryCreate(BaseModel):
     icon: str
     # A colour from finode's tints (category_icons.TINTS); left out, the category takes its icon's colour.
     tint: str | None = None
-    details: str | None = Field(default=None, max_length=200)
 
     @field_validator("tint")
     @classmethod
@@ -50,7 +52,6 @@ class CategoryCreate(BaseModel):
 
 class CategoryUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=40)
-    details: str | None = Field(default=None, max_length=200)
     icon: str | None = None
     # A colour from finode's tints; null (sent) goes back to the icon's colour, left out keeps it.
     tint: str | None = None
@@ -78,7 +79,6 @@ class CategoryRead(BaseModel):
     icon: str
     # The colour the person picked, or null: its icon's colour.
     tint: str | None = None
-    details: str | None = None
     closed_on: Date | None = None
     # "uncategorised.expense" / "uncategorised.income" on the built-in ones.
     system_key: str | None = None

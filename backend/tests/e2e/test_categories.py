@@ -20,7 +20,7 @@ def spend(api: Api, books, category, amount="300"):
 
 def row(page: Page | Locator, name: str):
     where = page.locator("main") if isinstance(page, Page) else page
-    return where.get_by_role("button", name=re.compile(f"^{name}"))
+    return where.get_by_role("link", name=re.compile(f"^{name}"))
 
 
 def test_the_tab_bar_has_categories_and_no_transactions(signed_in_page: Page, books):
@@ -31,21 +31,23 @@ def test_the_tab_bar_has_categories_and_no_transactions(signed_in_page: Page, bo
     expect(bar.get_by_role("link", name="Transactions")).to_have_count(0)
 
 
-def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet(signed_in_page: Page, api: Api, books):
-    """A sliding switch picks Income or Expense (the owner's choice, 2026-12-20); no month, no figures, the note as the second
-    line; a row opens its sheet with Edit and Delete (option B of https://claude.ai/artifact/SKHj94hshuGeEv12xioze7,
-    the owner's choice, 2026-11-30)."""
+def test_categories_are_listed_by_name_and_a_row_opens_its_page(signed_in_page: Page, api: Api, books):
+    """A sliding switch picks Income or Expense (the owner's choice, 2026-12-20); no month, no figures, no
+    note (2026-12-24); a row opens the category's own page, the only place it is changed
+    (the owner's choice, 2026-12-24)."""
     page = signed_in_page
     api.post("/categories/", name="Freelance", kind="income", icon="laptop")
-    api.patch(f"/categories/{books['salary']['id']}", details="From the office, on the 1st")
     page.goto("/categories")
     income = page.get_by_role("region", name="Income")
-    expect(row(income, "Salary")).to_contain_text("From the office, on the 1st")
+    expect(row(income, "Salary")).to_have_text("Salary")
     expect(row(page, "Rent")).to_have_count(0)
     # No explanation under the switch (the owner's choice, 2026-12-23).
     expect(page.locator("main").get_by_role("paragraph")).to_have_count(0)
     names = income.locator("[data-icon-tile] + span > span:first-child").all_text_contents()
     assert names == sorted(names, key=str.lower), names
+    tile = row(income, "Salary").locator("[data-icon-tile]").bounding_box()
+    name = row(income, "Salary").get_by_text("Salary", exact=True).bounding_box()
+    assert tile and name and abs(tile["y"] + tile["height"] / 2 - name["y"] - name["height"] / 2) <= 1, "level"
     page.get_by_role("radio", name="Expense").click()
     page.wait_for_url(re.compile(r"kind=expense"))
     expect(row(page.get_by_role("region", name="Expense"), "Rent")).to_have_count(1)
@@ -53,27 +55,35 @@ def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet
     page.get_by_role("radio", name="Income").click()
     expect(page.locator("main")).not_to_contain_text("₹")
     expect(page.get_by_role("button", name=re.compile("choose a month"))).to_have_count(0)
+    page.get_by_role("radio", name="Expense").click()
+    row(page, "Rent").click()
+    page.wait_for_url(re.compile(rf"/categories/{books['rent']['id']}$"))
+    page.get_by_role("banner", name="Top bar").get_by_role("link", name="Categories").click()
+    page.wait_for_url(re.compile(r"/categories\?kind=expense$"))  # back on the list it came from
+    page.get_by_role("radio", name="Income").click()
     row(page, "Salary").click()
-    sheet = page.get_by_role("dialog", name="Salary")
-    expect(sheet).to_contain_text("Income")
-    expect(sheet.get_by_role("button", name="Delete", exact=True)).to_be_visible()
-    sheet.get_by_role("link", name="Edit").click()
+    page.wait_for_url(re.compile(rf"/categories/{books['salary']['id']}$"))
+    page.get_by_label("More actions").click()
+    page.get_by_role("link", name="Edit", exact=True).click()
     page.wait_for_url(re.compile(rf"/categories/{books['salary']['id']}/edit"))
+    expect(page.get_by_text("note")).to_have_count(0)  # a name, an icon and a colour, no note (2026-12-24)
     page.get_by_label("Name").fill("Pay")
     page.get_by_role("button", name="Save changes").click()
-    page.wait_for_url(re.compile(r"/categories$"))
+    expect(page.get_by_role("heading", level=1, name="Pay")).to_be_visible()
+    page.get_by_role("banner", name="Top bar").get_by_role("link", name="Categories").click()
     expect(row(page, "Pay")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-def test_deleting_from_the_sheet_asks_first_and_takes_it_off_the_list(signed_in_page: Page, api: Api, books):
+def test_deleting_from_its_page_asks_first_and_takes_it_off_the_list(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     page.goto("/categories")
     row(page, "Salary").click()
+    page.get_by_label("More actions").click()
     page.once("dialog", lambda dialog: dialog.accept())  # the confirmation
-    page.get_by_role("dialog", name="Salary").get_by_role("button", name="Delete", exact=True).click()
+    page.get_by_role("button", name="Delete category").click()
     expect(page.get_by_text("Category deleted")).to_be_visible()
-    expect(page.get_by_role("dialog", name="Salary")).to_have_count(0)
+    page.wait_for_url(re.compile(r"/categories$"))
     expect(row(page, "Salary")).to_have_count(0)
 
 

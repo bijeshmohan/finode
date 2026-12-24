@@ -22,7 +22,7 @@ final class TitleBarTests: XCTestCase {
         let rows = (1...40).map { #"{"id": "c\#($0)", "name": "Category \#($0)", "icon": "tag", "built_in": false}"# }
         ViewCache().write("\(base)/api/views/categories?tab=income",
                           Data(#"{"tab": "income", "rows": [\#(rows.joined(separator: ","))]}"#.utf8))
-        try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), books: books, changes: 0, changed: {}))
+        try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), changes: 0, changed: {}))
     }
 
     /// The Income/Expense switch stays under the bar while the list scrolls, and the other kind's list starts at its top
@@ -33,7 +33,7 @@ final class TitleBarTests: XCTestCase {
             ViewCache().write("\(base)/api/views/categories?tab=\(tab)",
                               Data(#"{"tab": "\#(tab)", "rows": [\#(rows.joined(separator: ","))]}"#.utf8))
         }
-        try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), books: books, changes: 0, changed: {}))
+        try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), changes: 0, changed: {}))
         let window = try XCTUnwrap(window)
         let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "The switch is gone after scrolling")
         let frame = control.convert(control.bounds, to: window)

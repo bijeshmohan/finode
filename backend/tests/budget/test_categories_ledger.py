@@ -82,9 +82,8 @@ def test_a_category_is_an_account_one_level_under_its_root(client, session, book
 
 def test_renaming_and_closing_a_category(client, session, books):
     groceries = books["groceries"]["id"]
-    client.patch(f"/api/categories/{groceries}", json={"name": "Supermarket", "details": "weekly"})
-    got = categories(session)
-    assert got["Supermarket"].details == "weekly"
+    client.patch(f"/api/categories/{groceries}", json={"name": "Supermarket"})
+    assert "Supermarket" in categories(session)
     client.post(f"/api/categories/{groceries}/close")
     session.expire_all()
     assert categories(session)["Supermarket"].closed_on is not None
