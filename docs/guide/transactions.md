@@ -8,11 +8,11 @@ Tap **+** (phone) or **New transaction** (wide screen).
 
 1. **Kind**: choose **Expense**, **Income** or **Transfer**. Tap its name at the top of the page to change it.
 2. **Amount**: type it on the keypad (or your keyboard). Amounts are grouped as you type (1,24,500 for rupees).
-3. **The card** under it has a row for each thing to choose. Only the account is needed:
-   - Expense: **From** an account or card, then a **Category** and an **Envelope**.
-   - Income: **Into** an account, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
+3. **The rows** under it are the things to choose. Only the account is needed:
+   - Expense: the **Account** or card you paid with, then a **Category** and an **Envelope**.
+   - Income: the **Account** it came into, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
    - Transfer: **From** and **To** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
-4. **+ Payee**, **Note** and the date (at the top right) if you want them.
+4. **+ Payee**, under the amount, and the date (at the top right) if you want them. Everything else is behind **…**, beside Save: tags, splitting with people, a note, and swapping the two accounts of a transfer. What you add there shows as a small line under the payee; tap it to change it.
 5. **Save**. To enter a similar one next, open the saved entry and tap **Repeat**.
 
 Category and envelope are optional: what you leave out waits under **To sort** on Envelopes. Choosing a category never chooses an envelope for you.
@@ -25,15 +25,15 @@ As you type a payee, finode suggests names you have used. Only the name is fille
 
 ### Splitting across accounts, categories or envelopes
 
-Open a row's list and tap **Select** at the top right to tick several (on Android you can also touch and hold one). Each gets its own row and amount: tap an amount to type it, and the last row takes the rest by itself. If you type less than the whole, the remainder reads *None yet* and waits to be sorted. To add one or take one off, open any of those rows and change the ticks. The same account cannot be on both sides of one entry.
+Open a row's list and tap **Select** at the top right to tick several (on Android you can also touch and hold one). Each gets its own row and amount: tap an amount to type it, and the last row takes the rest by itself. If you type less than the whole, the remainder reads *No category* or *No envelope* and waits to be sorted. To add one or take one off, open any of those rows and change the ticks. The same account cannot be on both sides of one entry.
 
 ### The date a card posts a line
 
-Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). Under **More**, choose the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
+Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). Tap **…** and **Posting day**, and choose the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
 
 ### Repeat
 
-**Tags.** A tag is a label on an entry (`goa-trip`, `reimbursable`, `emi`), apart from its note. On the Add page, one row of tags sits right above the keypad: the tags you usually use with this payee come first, then your most recent ones. Tap a tag to put it on (it turns solid with a tick) and tap it again to take it off. The search button at the start of the row turns it into a field: type to find a tag, or tap **Create** to make a new one. A tag is lower-case letters, digits and hyphens, up to 30: it starts with a letter, doesn't end with a hyphen and never has two hyphens together (a space you type becomes a hyphen). If a name breaks a rule, the row says why. An entry can have up to 10 tags. A `#` you type in the note is just text.
+**Tags.** A tag is a label on an entry (`goa-trip`, `reimbursable`, `emi`), apart from its note. On the Add page, tap **…** and **Tags**: one row of tags opens right above the keypad: the tags you usually use with this payee come first, then your most recent ones. Tap a tag to put it on (it turns solid with a tick) and tap it again to take it off. The search button at the start of the row turns it into a field: type to find a tag, or tap **Create** to make a new one. A tag is lower-case letters, digits and hyphens, up to 30: it starts with a letter, doesn't end with a hyphen and never has two hyphens together (a space you type becomes a hyphen). If a name breaks a rule, the row says why. An entry can have up to 10 tags. A `#` you type in the note is just text.
 
 In the app: a row shows the note but not the tags. The details sheet and the edit form show them: the sheet has a **Tags** row; tap a tag to see that month's entries that carry it. The **Filter** sheet has a **Tag** row that opens a searchable list of your tags (how many entries, the last day, and what they come to when they all go one way); with a tag chosen, the line under the title adds up what the entries came to ("12 transactions · 43,200.00 spent"), and the ✕ removes the filter. **Settings › Your data › Tags** lists all your tags: tap one to **rename** it (a misspelling is fixed once, for every entry), **merge** it into another tag, or **delete** it (the entries stay, only the label goes). A tag that no entry carries any more disappears by itself.
 
@@ -43,7 +43,7 @@ Open a transaction and tap **Repeat** (under Edit) to start a new one pre-filled
 
 ### Related entries
 
-A refund, a reversal or a cash-back belongs with the purchase it follows. Open the original and tap **Related** (under Edit): a new, empty entry opens with a "Related to…" line above Save, and you fill it in as usual. From any form you can also tap **Transaction** (next to the date) and pick one from a searchable list, which is how to link something you have already recorded (the ✕ on the line takes the link off, on a new entry or when editing).
+A refund, a reversal or a cash-back belongs with the purchase it follows. Open the original and tap **Related** (under Edit): a new, empty entry opens with a "Related to…" line under the payee, and you fill it in as usual. On the web you can also tap **…** and **Related entry** and pick one from a searchable list, which is how to link something you have already recorded (tap the line to take the link off, on a new entry or when editing).
 
 In the lists the linked entry (the refund) carries a small grey pill after its payee with a link glyph and the original's date and amount; tap the pill to open the original, tap the row to open the refund itself. The original has no marker. Both entries show the link in their details sheet: the new one says "Related to" the original, the original lists what is related to it, and tapping either opens the other. A link is only a link: it changes no amounts, balances or budget, and deleting the original simply drops it.
 

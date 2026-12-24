@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { pickKind } from "../../test/kinds";
+import { fromMenu, pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
 import { EntryScreen } from "./EntryScreen";
 import { envelopeIds, ids, view } from "./fixtures";
@@ -68,10 +68,13 @@ describe("the Add screen", () => {
 
   it("a transfer can swap its sides, an expense cannot", async () => {
     await screenWith();
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.queryByRole("button", { name: "Swap From and To" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "Note" })).not.toBeInTheDocument();
     await pickKind("Transfer");
     await choose("From", "Bank");
-    await userEvent.click(screen.getByRole("button", { name: "Swap From and To" }));
+    await fromMenu("Swap From and To");
     expect(screen.getByRole("button", { name: /^To/ })).toHaveTextContent("Bank");
   });
 
@@ -154,7 +157,7 @@ describe("the Add screen", () => {
     await choose("Category", "Food");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("every posting needs an account!");
-    expect(screen.getByLabelText("Amount")).toHaveValue("30.00"); // kept, and written out whole on leaving it
+    expect(screen.getByLabelText("Amount")).toHaveValue("30"); // kept, the short way
   });
 
   it("an edit starts from what was recorded and saves changes in place", async () => {
@@ -168,7 +171,7 @@ describe("the Add screen", () => {
       { "/api/entries/t9": [200, { transaction_id: "t9", recorded: "transaction" }] },
       "t9",
     );
-    expect(screen.getByLabelText("Amount")).toHaveValue("30.00");
+    expect(screen.getByLabelText("Amount")).toHaveValue("30");
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Bank");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => {
@@ -189,7 +192,7 @@ describe("the Add screen", () => {
       { "/api/entries/t1": [200, { transaction_id: "t1", recorded: "transaction" }] },
       "t1",
     );
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("optional");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     const { rows } = (await bodySent(fetch)) as { rows: { choice: string | null }[] };
     expect(rows.map((r) => r.choice)).toEqual([ids.bank, null]);
@@ -258,7 +261,7 @@ describe("several in one part", () => {
     await type("EMI", "300");
     const rows = screen.getAllByRole("button", { name: /^Category/ });
     expect(rows).toHaveLength(3);
-    expect(rows[2]).toHaveTextContent("None yet");
+    expect(rows[2]).toHaveTextContent("No category");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect((await bodySent(fetch)).rows).toContainEqual(
       expect.objectContaining({ choice: null, side: "debit", amount: "100.00" }),
@@ -293,12 +296,12 @@ describe("several in one part", () => {
     expect(calledPaths(fetch)).toContain("/api/entries");
   });
 
-  it("several accounts, each with its own amount and, under More, its own day", async () => {
+  it("several accounts, each with its own amount and its own day", async () => {
     const { fetch } = await screenWith(view({ kind: "income" }), { ...SAVED, ...INR });
     await userEvent.type(screen.getByLabelText("Amount"), "1000");
     await chooseSeveral("Into", "Bank", "Index fund");
     await type("Bank", "880");
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await fromMenu("Posting day");
     fireEvent.change(await screen.findByLabelText("Bank posts it on"), { target: { value: "2026-11-14" } });
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByRole("button", { name: /^Into Bank/ })).toHaveTextContent("Posts 14 Nov");
@@ -317,7 +320,7 @@ describe("several in one part", () => {
 describe("the envelope (2026-12-24)", () => {
   it("is optional, says what it would hold, and is sent with the entry", async () => {
     const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
-    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Optional");
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("optional");
     await userEvent.type(screen.getByLabelText("Amount"), "300");
     await choose("From", "Bank");
     await userEvent.click(screen.getByRole("button", { name: /^Envelope/ }));
@@ -354,7 +357,7 @@ describe("the envelope (2026-12-24)", () => {
     await choose("To", "Visa");
     expect(screen.queryByRole("button", { name: /^Envelope/ })).not.toBeInTheDocument();
     await choose("To", "Index fund");
-    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Optional");
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("optional");
   });
 
   it("an edit starts with the entry's envelopes and what they do not cover", async () => {
@@ -373,7 +376,7 @@ describe("the envelope (2026-12-24)", () => {
     const rows = screen.getAllByRole("button", { name: /^Envelope/ });
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("Rent"),
-      expect.stringContaining("None yet"),
+      expect.stringContaining("No envelope"),
     ]);
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect((await bodySent(fetch)).envelopes).toEqual([{ envelope_id: envelopeIds.rent, amount: "200.00" }]);
@@ -404,7 +407,7 @@ describe("the bold Add page (2026-12-13)", () => {
     const { fetch } = await screenWith();
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("From", "Bank");
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("optional");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");

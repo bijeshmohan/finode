@@ -31,3 +31,11 @@
   cursor: pointer;
   font-size: var(--text-input);
 }
+/* The day in plain words, with nothing around it. */
+.bare {
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}

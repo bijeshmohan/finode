@@ -5,7 +5,7 @@ import re
 from playwright.sync_api import Locator, Page, expect
 
 from .conftest import Api, pick_kind
-from .test_entry import choose, choose_several, type_payee
+from .test_entry import choose, choose_several, from_menu, type_payee
 from .test_entry_lines import amount_of
 
 
@@ -22,7 +22,10 @@ def split(page: Page, *names: str):
 
 
 def open_split(page: Page) -> Locator:
-    page.get_by_role("button", name=re.compile("^(Split|With)")).click()
+    if split_row(page).count():
+        split_row(page).click()
+    else:
+        from_menu(page, "Split with people")
     sheet = page.get_by_role("dialog", name=re.compile("^Split"))
     expect(sheet).to_be_visible()
     return sheet
@@ -161,7 +164,7 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     pick_kind(page, "Income")
     page.get_by_label("Amount", exact=True).fill("10000")
     type_payee(page, "Rent, Flat 4B")
-    page.get_by_role("button", name="Split").click()
+    from_menu(page, "Split with people")
     field(page, "Category", "Salary")
     field(page, "Into", "Checking")
     add_people(page, "Alice")
@@ -175,14 +178,13 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     assert float(next(a for a in api.get("/accounts/") if a["name"] == "Checking")["balance"]) == 15000
     entry = next(t for t in api.get("/transactions/") if t["payee"] == "Rent, Flat 4B")
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(page.get_by_role("button", name="Split")).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_label("Alice's part")).to_have_value("4,000.00")
 
 
-def test_the_mode_switch_is_drawn_in_the_kinds_colour(signed_in_page: Page, books, api: Api):
+def test_the_menu_button_is_drawn_in_the_kinds_colour(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     person(api)
     page.goto("/transactions/new")
     ink = page.locator("[data-entry-kind]").evaluate("(el) => getComputedStyle(el).color")
-    mode = page.get_by_role("button", name="Split").evaluate("(el) => getComputedStyle(el).color")
-    assert ink == "rgb(255, 255, 255)" and mode in (ink, "rgba(255, 255, 255, 0.78)"), (ink, mode)
+    more = page.get_by_role("button", name="More", exact=True).evaluate("(el) => getComputedStyle(el).color")
+    assert ink == "rgb(255, 255, 255)" and more == ink, (ink, more)

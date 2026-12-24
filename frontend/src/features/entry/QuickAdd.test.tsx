@@ -123,6 +123,6 @@ describe("adding from the picker", () => {
     const sheet = await openNew("From", "account");
     await userEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "New account" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Choose");
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Account");
   });
 });

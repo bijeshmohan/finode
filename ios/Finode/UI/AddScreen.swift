@@ -85,9 +85,17 @@ extension AddScreen {
 
 /// The bold page's small sheets.
 private enum Panel: String, Identifiable {
-    case payee, note, date, more
+    case note, date, posting, related, income
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .note: "Note"
+        case .date: "Date"
+        case .posting: "Posting day"
+        case .related: "Related entry"
+        case .income: "Split with people"
+        }
+    }
 }
 
 private struct EntryEditor: View {
@@ -138,7 +146,7 @@ private struct EntryEditor: View {
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
     @State private var bill = BillSplit()
     @State private var splittingBill = false
-    // An income shared with people, set under More: each one's part, and what they received of it for you.
+    // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
     @State private var sharesIncome = false
     @State private var people: [String] = []
     @State private var values: [String: String] = [:]
@@ -156,6 +164,10 @@ private struct EntryEditor: View {
     // Money lent to or borrowed from a person kept outside the budget (a large loan).
     @State private var outside: Bool
     @State private var panel: Panel?
+    /// The payee is being typed, in its place under the amount.
+    @State private var naming = false
+    /// The tag row shows above the keypad.
+    @State private var tagging = false
     @FocusState private var writing: String?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
@@ -202,6 +214,10 @@ private struct EntryEditor: View {
         page
             .sensoryFeedback(.selection, trigger: kind)
             .onChange(of: date) { _, _ in card.dated(day) }
+            .onChange(of: writing) { before, now in
+                // Leaving the payee's field any way at all closes it.
+                if before == "payee", now != "payee" { naming = false }
+            }
             .onChange(of: known) { _, _ in takeMade() }
             .task(id: previewKey) { await askPreview() }
             .task(id: "\(payee)|\(person?.id ?? "")") { await askSuggestions() }
@@ -214,52 +230,101 @@ private struct EntryEditor: View {
 
     // MARK: The page
 
-    /// The whole screen in the kind's colour (2026-12-13). Close, the kind (a menu) and the date on glass at the top; the
-    /// amount large, with the payee under it once there is one; the card (2026-12-24); the chips, + Payee first; the tag row;
-    /// finode's own keypad; and "Save expense" at the bottom.
+    /// The whole screen in the kind's colour (2026-12-13), and quiet (2026-12-24, the owner's choice): Close, the kind (a
+    /// menu) and the date at the top; the amount large, with + Payee right under it; the rows; finode's own keypad; and at
+    /// the bottom "…", a menu with all an entry may also say, beside Save. While the payee is typed the phone's keyboard
+    /// takes the place of what is below.
     private var page: some View {
         VStack(spacing: 0) {
             topBar
             Spacer(minLength: 4)
             hero
             Spacer(minLength: 4)
-            VStack(spacing: laid.count > 4 ? 6 : 8) {
-                // The card is given its height first, then the keypad; one longer than the screen scrolls.
-                ViewThatFits(in: .vertical) {
-                    cards
-                    ScrollView { cards }.scrollIndicators(.hidden)
-                }
-                .layoutPriority(2)
-                chips
-                TagRow(api: api, tags: $tags, payee: payee, paint: paint)
-                Keypad(amount: keypadTarget, paint: paint)
-                    .padding(.horizontal, 12)
-                    .layoutPriority(1)
-                if let problem {
-                    Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(ink).multilineTextAlignment(.center)
-                }
-                Button(action: save) {
-                    Text(saving ? "Saving…" : editId == nil ? "Save \(kind.rawValue)" : "Save changes")
-                        .font(.headline)
-                        .foregroundStyle(paint.buttonInk)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(paint.button, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(saving)
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-            .layoutPriority(1)
+            if !naming { lower }
         }
         .background(paint.page.ignoresSafeArea())
         .animation(.snappy(duration: 0.3), value: kind)
+        .animation(.snappy(duration: 0.25), value: naming)
+        .animation(.snappy(duration: 0.25), value: tagging)
         .sheet(item: $panel) { which in
             panelSheet(which)
                 .presentationBackground(paint.page)
                 .environment(\.colorScheme, paint.scheme)
                 .tint(ink)
         }
+    }
+
+    private var lower: some View {
+        VStack(spacing: 8) {
+            // The rows are given their height first, then the keypad; more than the screen holds scroll.
+            ViewThatFits(in: .vertical) {
+                rows
+                ScrollView { rows }.scrollIndicators(.hidden)
+            }
+            .padding(.horizontal, 4)
+            .layoutPriority(2)
+            if tagging { TagRow(api: api, tags: $tags, payee: payee, paint: paint) }
+            Keypad(amount: keypadTarget, paint: paint)
+                .padding(.horizontal, 12)
+                .layoutPriority(1)
+            if let problem {
+                Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(ink).multilineTextAlignment(.center)
+            }
+            HStack(spacing: 10) {
+                more
+                Button(action: save) {
+                    Text(saving ? "Saving…" : editId == nil ? "Save" : "Save changes")
+                        .font(.headline)
+                        .foregroundStyle(paint.buttonInk)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(paint.button, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(saving)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .layoutPriority(1)
+    }
+
+    private var rows: some View {
+        EntryCardView(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, paint: paint, typing: $typing,
+                      pick: { part, row in picking = Picking(part: part, row: row.choice == nil ? nil : row.id) })
+    }
+
+    /// Everything an entry may also say, a line each. What was said reads as quiet text under the payee.
+    private var more: some View {
+        Menu {
+            Button { tagging.toggle() } label: { Label("Tags", systemImage: "tag") }
+            if canShare {
+                Button {
+                    if kind == .expense { splittingBill = true } else if sharesIncome { panel = .income } else { shareIncome(true) }
+                } label: { Label("Split with people", systemImage: "person.2") }
+            }
+            Button { panel = .note } label: { Label("Note", systemImage: "text.alignleft") }
+            if kind == .transfer {
+                Button {
+                    typing = nil
+                    card.swap()
+                } label: { Label("Swap From and To", systemImage: "arrow.up.arrow.down") }
+            }
+            if !postings.isEmpty {
+                Button { panel = .posting } label: { Label("Posting day", systemImage: "calendar") }
+            }
+            if related != nil {
+                Button { panel = .related } label: { Label("Related entry", systemImage: "link") }
+            }
+            if laid.person, !isShared {
+                // A large loan kept apart from the budget.
+                Toggle(isOn: $outside) { Label("Outside the budget", systemImage: "tray") }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(ink).frame(width: 54, height: 54).contentShape(Circle())
+        }
+        .menuOrder(.fixed)
+        .glassEffect(.regular.tint(paint.field).interactive(), in: .circle)
+        .accessibilityLabel("More")
     }
 
     private var topBar: some View {
@@ -272,15 +337,9 @@ private struct EntryEditor: View {
             .accessibilityLabel("Close")
             Spacer()
             Button { panel = .date } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "calendar").font(.footnote.weight(.semibold))
-                    Text(dateLabel).font(.subheadline.weight(.semibold))
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 36)
+                Text(dateLabel).font(.headline).padding(.horizontal, 4).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.tint(paint.field), in: .capsule)
             .accessibilityLabel("Date: \(dateLabel)")
         }
         // The kind sits on the page's centre line whatever the widths of Close and the date beside it
@@ -296,9 +355,9 @@ private struct EntryEditor: View {
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .padding(.horizontal, 16)
-                .frame(height: 40)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .glassEffect(.regular.tint(paint.field), in: .capsule)
             .accessibilityLabel("Kind: \(kind.label)")
         }
         .foregroundStyle(ink)
@@ -307,39 +366,99 @@ private struct EntryEditor: View {
     }
 
     private var hero: some View {
-        let small = laid.count > 4
-        return VStack(spacing: 4) {
+        let small = laid.count > 5
+        return VStack(spacing: small ? 2 : 6) {
             HStack(alignment: .top, spacing: 2) {
                 if books.currency == "INR" {
-                    Text("₹").font(.bigFigure(small ? 24 : 30, weight: .semibold)).foregroundStyle(ink).padding(.top, small ? 6 : 8)
+                    Text("₹").font(.bigFigure(small ? 24 : 32, weight: .semibold)).foregroundStyle(ink).padding(.top, small ? 6 : 10)
                 }
                 Text(typedFigure)
-                    .font(.bigFigure(small ? 56 : 76, weight: .bold))
+                    .font(.bigFigure(small ? 56 : 84, weight: .bold))
                     .tracking(-2)
                     .foregroundStyle(card.total.isEmpty ? faint : ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .contentTransition(.numericText())
                     .animation(.snappy(duration: 0.25), value: card.total)
-                Capsule().fill(ink.opacity(typing == nil ? 0.7 : 0)).frame(width: 3, height: small ? 48 : 66).padding(.top, small ? 8 : 10)
+                Capsule().fill(ink.opacity(typing == nil && !naming ? 0.7 : 0)).frame(width: 3, height: small ? 48 : 72).padding(.top, small ? 8 : 10)
             }
             .padding(.horizontal, 20)
             // While a row is typed into, a tap on the amount gives the keypad back to it.
             .contentShape(Rectangle())
-            .onTapGesture { typing = nil }
+            .onTapGesture {
+                typing = nil
+                naming = false
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Amount")
             .accessibilityValue(card.total.isEmpty ? "None" : typedFigure)
             .accessibilityAddTraits(.isButton)
-            // No line waits for a payee: it is here once there is one.
-            if !payee.isEmpty {
-                Button { panel = .payee } label: {
-                    Text(payee).font(.title3.weight(.semibold)).foregroundStyle(ink).lineLimit(1).padding(.horizontal, 20)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Payee: \(payee)")
-            }
+            payeeLine(small)
+            if !naming { said }
         }
+    }
+
+    /// The payee has one place: + Payee, which turns into the field, which turns into the name (a tap changes it).
+    @ViewBuilder private func payeeLine(_ small: Bool) -> some View {
+        if naming {
+            payeeField
+        } else if payee.isEmpty {
+            Button { naming = true } label: {
+                Label("Payee", systemImage: "plus")
+                    .labelStyle(.titleAndIcon)
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: small ? 32 : 38)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(ink)
+            .glassEffect(.regular.tint(paint.field).interactive(), in: .capsule)
+            .accessibilityLabel("Add a payee")
+        } else {
+            Button { naming = true } label: {
+                Text(payee).font(small ? .headline : .title3.weight(.semibold)).foregroundStyle(ink).lineLimit(1)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: small ? 28 : 38)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Payee: \(payee)")
+        }
+    }
+
+    /// What else was said, in quiet text under the payee: who shares it, the tags, the note, the entry it belongs with. A
+    /// tap changes it.
+    private var said: some View {
+        VStack(spacing: 2) {
+            if isShared { sharedLine }
+            if !tags.isEmpty || !note.isEmpty {
+                HStack(spacing: 14) {
+                    if !tags.isEmpty {
+                        quiet(tags.joined(separator: ", "), "tag") { tagging.toggle() }.accessibilityLabel("Tags: \(tags.joined(separator: ", "))")
+                    }
+                    if !note.isEmpty { quiet(note, "text.alignleft") { panel = .note }.accessibilityLabel("Note: \(note)") }
+                }
+            }
+            if let related { quiet("Related to \(related.title)", "link") { panel = .related } }
+            if let person, canName {
+                quiet("In \(person.name)'s activity, nothing owed", "xmark.circle") { self.person = nil }.accessibilityLabel("Take \(person.name) off")
+            }
+            if laid.person, !isShared, outside { quiet("Outside the budget", "tray") { outside = false } }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func quiet(_ text: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).font(.footnote)
+                Text(text).font(.subheadline).lineLimit(1)
+            }
+            .foregroundStyle(muted)
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// "Today", or the day.
@@ -353,52 +472,20 @@ private struct EntryEditor: View {
         return parts.count > 1 ? whole + "." + parts[1] : whole
     }
 
-    /// The entry, and with a share, who it is with.
-    private var cards: some View {
-        VStack(spacing: 8) {
-            EntryCardView(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, paint: paint, typing: $typing,
-                          pick: { part, row in picking = Picking(part: part, row: row.choice == nil ? nil : row.id) },
-                          swap: {
-                              typing = nil
-                              card.swap()
-                          })
-            if isShared { withRow }
-        }
-    }
-
     /// Who shares it, and what they owe: "Asha and Ravi owe ₹2,000", or what the server or the split still asks for.
-    private var withRow: some View {
+    private var sharedLine: some View {
         let names = (peopleGroup?.options ?? []).filter { (sharesBill ? bill.people : people).contains($0.id) }.map(\.label)
         var says = names.isEmpty ? "Choose who shares it" : namesOf(names)
-        var quiet: String?
         if let e = worked?.expense {
             says += " \(names.count == 1 ? "owes" : "owe") \(money(e.othersOwe))"
         } else if let income = worked?.income {
-            quiet = "Yours: \(money(income.yourIncome))"
+            says += ", yours \(money(income.yourIncome))"
         } else if let previewNote {
-            quiet = previewNote
+            says = previewNote
         } else if case .missing(let what) = draftShare, !names.isEmpty {
-            quiet = what
+            says += ": \(what)"
         }
-        return Button { if sharesBill { splittingBill = true } else { panel = .more } } label: {
-            HStack(spacing: 10) {
-                Text("With").font(.footnote).foregroundStyle(muted)
-                Image(systemName: "person.2").font(.footnote.weight(.semibold)).frame(width: 30, height: 30)
-                    .background(paint.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(says).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if let quiet { Text(quiet).font(.caption).foregroundStyle(muted).multilineTextAlignment(.leading) }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(muted)
-            }
-            .foregroundStyle(ink)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 46)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        return quiet(says, "person.2") { if sharesBill { splittingBill = true } else { panel = .income } }
     }
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
@@ -408,39 +495,6 @@ private struct EntryEditor: View {
         guard let row = typing, card[row.part].count > 1, card[row.part].contains(where: { $0.id == row.id }) else { return $card.total }
         return Binding(get: { card[row.part].first { $0.id == row.id }?.amount ?? "" },
                        set: { typed in if let at = card[row.part].firstIndex(where: { $0.id == row.id }) { card[row.part][at].amount = typed } })
-    }
-
-    /// + Payee while there is none, Split, Note, and More for the rest; the tags have their row above the keypad.
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if payee.isEmpty { chip("Payee", "plus", on: false) { panel = .payee }.accessibilityLabel("Add a payee") }
-                // A shared entry says who it is with in a row of its own.
-                if canShare && !isShared {
-                    chip("Split", "person.2", on: false) {
-                        if kind == .expense { splittingBill = true } else { shareIncome(true) }
-                    }
-                }
-                chip("Note", "line.3.horizontal", on: !note.isEmpty) { panel = .note }
-                chip("More", "ellipsis", on: related != nil || outside || (card.from + card.to).contains { $0.postsOn != nil }) { panel = .more }
-            }
-            .padding(.horizontal, 2)
-        }
-    }
-
-    private func chip(_ label: String, _ symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.caption.weight(.bold))
-                Text(label).font(.subheadline.weight(.semibold))
-            }
-            .foregroundStyle(ink)
-            .padding(.horizontal, 14)
-            .frame(height: 36)
-            .background(on ? ink.opacity(0.28) : .clear, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(paint.field), in: .capsule)
     }
 
     // MARK: Choosing
@@ -461,7 +515,7 @@ private struct EntryEditor: View {
             card[part] = Array(card[part].prefix(1))
             for i in card[part].indices { card[part][i].amount = "" }
         }
-        panel = .more
+        panel = .income
     }
 
     private func picker(_ at: Picking) -> some View {
@@ -524,12 +578,11 @@ private struct EntryEditor: View {
 
     // MARK: The small sheets
 
-    /// The small sheets the page opens: the payee, the note, the date, and More.
+    /// The small sheets the page opens: the note, the date, and what the menu asks more about.
     @ViewBuilder private func panelSheet(_ which: Panel) -> some View {
         NavigationStack {
             Group {
                 switch which {
-                case .payee: payeeForm
                 case .note:
                     Form {
                         TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(faint), axis: .vertical)
@@ -542,7 +595,7 @@ private struct EntryEditor: View {
                             .datePickerStyle(.graphical)
                             .listRowBackground(paint.field)
                     }
-                case .more: moreForm
+                case .posting, .related, .income: moreForm(which)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -553,19 +606,24 @@ private struct EntryEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
             }
         }
-        .presentationDetents(which == .payee ? [.height(220)] : which == .note ? [.medium] : [.large])
-        .onAppear { if which == .payee || which == .note { writing = which.rawValue } }
+        .presentationDetents(which == .date || which == .income ? [.large] : [.medium, .large])
+        .onAppear { if which == .note { writing = "note" } }
     }
 
-    /// The payee, opened by + Payee or by its name: the field, and under it the names paid before as they are typed, or
-    /// after an "@" the people.
-    private var payeeForm: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            TextField("Payee", text: $payee, prompt: Text("Payee or merchant").foregroundStyle(faint))
-                .font(.title2.weight(.semibold))
+    /// The payee being typed, where its name will stand, and under it the names paid before, or after an "@" the people.
+    private var payeeField: some View {
+        VStack(spacing: 12) {
+            TextField("Payee", text: $payee, prompt: Text("Payee").foregroundStyle(faint))
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(ink)
+                .tint(ink)
+                .multilineTextAlignment(.center)
                 .submitLabel(.done)
                 .focused($writing, equals: "payee")
-                .onSubmit { panel = nil }
+                .onSubmit { naming = false }
+                .frame(minHeight: 38)
+                .padding(.horizontal, 20)
+                .onAppear { writing = "payee" }
             let offeredPeople = canName ? suggestions.people : []
             if !suggestions.names.isEmpty || !offeredPeople.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -573,22 +631,12 @@ private struct EntryEditor: View {
                         ForEach(suggestions.names, id: \.self) { name in payeeChip(name) { take(name, nil) } }
                         ForEach(offeredPeople, id: \.id) { p in payeeChip("@" + p.name) { take(p.name, p) } }
                     }
+                    .padding(.horizontal, 16)
                 }
                 .scrollClipDisabled()
+                .defaultScrollAnchor(.center, for: .alignment)
             }
-            if let chosen = person, canName {
-                HStack {
-                    Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(muted)
-                    Spacer()
-                    Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Take the person off")
-                }
-            }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
     }
 
     private func payeeChip(_ name: String, action: @escaping () -> Void) -> some View {
@@ -603,14 +651,14 @@ private struct EntryEditor: View {
         pickedName = name
         payee = name
         if let someone { person = someone }
-        panel = nil
+        naming = false
     }
 
-    /// What few entries need: a shared income, a loan kept outside the budget, the day an account posts, the related entry.
-    private var moreForm: some View {
+    /// What few entries need: a shared income, the day an account posts, the related entry.
+    private func moreForm(_ which: Panel) -> some View {
         Form {
             Group {
-                if kind == .income, canShare, let peopleGroup {
+                if which == .income, kind == .income, canShare, let peopleGroup {
                     Section {
                         Toggle("Shared with people", isOn: Binding(get: { sharesIncome }, set: { shareIncome($0) }))
                         if sharesIncome { incomeRows(peopleGroup.options) }
@@ -618,23 +666,10 @@ private struct EntryEditor: View {
                         Text(sharesIncome ? shareFooter : "").foregroundStyle(muted)
                     }
                 }
-                if laid.person, !isShared {
-                    Section {
-                        Picker("Budget", selection: $outside) {
-                            Text("Inside the budget").tag(false)
-                            Text("Outside the budget").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        Text(outside
-                             ? "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit still leaves or enters the budget."
-                             : "Counts in the budget, like any of your accounts.")
-                            .font(.footnote).foregroundStyle(muted)
-                    }
-                }
-                if !postings.isEmpty {
+                if which == .posting {
                     Section { ForEach(postings, id: \.id) { postingRow($0) } }
                 }
-                if let r = related {
+                if which == .related, let r = related {
                     Section {
                         HStack {
                             VStack(alignment: .leading) {
@@ -642,7 +677,10 @@ private struct EntryEditor: View {
                                 Text("\(r.title) · \(shortDate(r.date, today: books.today))")
                             }
                             Spacer()
-                            Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                            Button {
+                                related = nil
+                                panel = nil
+                            } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel("Not related")
                         }

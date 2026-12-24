@@ -9,15 +9,15 @@ interface ChipProps {
   onChange: (day: string) => void;
   /** What the chip is called to a screen reader. */
   label?: string;
-  /** Only "Today", or the day, as the Add page's top bar has it (2026-12-13). */
+  /** Only "Today", or the day, in plain words, as the Add page's top bar has it (2026-12-24). */
   short?: boolean;
 }
 
 export function DateChip({ value, onChange, label = "Date", short = false }: ChipProps) {
   const today = useToday();
   return (
-    <label className={styles.chip}>
-      <Icon name="calendar" />
+    <label className={short ? `${styles.chip} ${styles.bare}` : styles.chip}>
+      {!short && <Icon name="calendar" />}
       <span>{short && value === today ? "Today" : dateChip(value, today)}</span>
       <input
         type="date"
