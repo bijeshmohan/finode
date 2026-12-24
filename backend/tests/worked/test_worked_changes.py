@@ -65,6 +65,10 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ends = {"from_envelope_id": source, "to_envelope_id": to}
         return {"do": "move", "id": _id(name), "move": {"date": "2026-09-10", "amount": amount, **ends, **extra}}
 
+    def paid(*parts) -> dict:
+        return {"envelopes": [{"envelope_id": part, "amount": amount} for part, amount in parts]}
+
+    lunch, sip, back = _id("lunch"), _id("sip"), _id("refund")
     tea, card, bill, pay, old = _id("tea"), _id("card"), _id("bill"), _id("pay"), by_payee["DMart", "2026-09-03"]
     return [
         ("spending from the bank, not sorted yet", record("tea", "expense", [(None, "120")], [(hdfc, "120")], payee=" Tea  stall ")),
@@ -99,6 +103,16 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("more than it holds, meant", move("meant", "100000", source=home, allow_short=True)),
         ("into a closed envelope", move("closed", "10", to=spare)),
         ("an envelope to itself", move("same", "10", to=shop, source=shop)),
+        ("sorted as it is recorded: two categories, two envelopes", record("lunch", "expense", [(food, "300"), (groceries, "100")], [(hdfc, "250"), (visa, "150")], **paid((shop, "350"), (home, "50")))),
+        ("changed without a word on envelopes: they stay", change(lunch, "expense", [(food, "450")], [(hdfc, "450")])),
+        ("changed with its envelopes", change(lunch, "expense", [(food, "90")], [(hdfc, "90")], **paid((shop, "40")))),
+        ("changed to no envelope", change(lunch, "expense", [(food, "90")], [(hdfc, "90")], **paid())),
+        ("partly from outside the budget: an envelope covers only what left it", record("part", "expense", [(food, "500")], [(hdfc, "200"), (fund, "300")], **paid((shop, "201")))),
+        ("out of the budget into a fund, from an envelope", record("sip", "transfer", [(fund, "500")], [(hdfc, "500")], **paid((home, "500")))),
+        ("a move inside the budget takes no envelope", change(sip, "transfer", [(visa, "500")], [(hdfc, "500")], **paid((home, "500")))),
+        ("a refund given back to its envelope", record("refund", "income", [(hdfc, "80")], [(None, "80")], **paid((shop, "80")))),
+        ("a closed envelope", record("shut", "expense", [(food, "10")], [(hdfc, "10")], **paid((spare, "10")))),
+        ("the same envelope twice adds up", change(back, "income", [(hdfc, "80")], [(None, "80")], **paid((shop, "30"), (shop, "20")))),
         ("deleting an entry another is related to", {"do": "delete", "id": tea}),
         ("deleting the last entry with a tag", {"do": "delete", "id": card}),
         ("deleting one that crossed", {"do": "delete", "id": bill}),

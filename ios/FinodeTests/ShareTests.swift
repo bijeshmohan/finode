@@ -28,16 +28,6 @@ final class ShareTests: XCTestCase {
         XCTAssertEqual(split.people, ["ravi"])
     }
 
-    func testABillIsPaidFromOneAccountOrSeveral() {
-        XCTAssertEqual(paidFrom("3000", account: "bank", several: [], names: { $0 }),
-                       .ready([EntryRow(choice: "bank", side: "credit", amount: "3000")]))
-        XCTAssertEqual(paidFrom("3000", account: nil, several: [], names: { $0 }), .missing("Choose where it was paid from"))
-        let two = [AccountShare(account: "bank", amount: "2000"), AccountShare(account: "card")]
-        XCTAssertEqual(paidFrom("3000", account: "bank", several: two, names: { $0 }),
-                       .ready([EntryRow(choice: "bank", side: "credit", amount: "2000"),
-                               EntryRow(choice: "card", side: "credit", amount: "1000")]))
-    }
-
     func testAnIncomeIsEarnedFromACategoryIntoAnAccountWithEachPersonsPart() {
         XCTAssertEqual(incomeShare("1000", from: "salary", to: "bank", people: ["asha"], values: ["asha": "300"], received: ["asha": "200"]),
                        .ready(Share(kind: "income", categoryId: "salary", accountId: "bank",

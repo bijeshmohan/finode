@@ -1,44 +1,36 @@
 import Foundation
 
-// Editing an entry starts the Add screen from what the server says the entry is. The app edits the shapes it can
-// show: one line each way, or an expense split across categories. Anything else (a bill shared with people, an entry
-// a person's page looks after, a general entry) is edited where it can be shown whole.
+// Where the Add screen starts: from what the server (or the phone's own books) says an entry is. An expense, an income
+// or a transfer is changed here whatever it is split into; a bill shared with people, an entry a person's page looks
+// after and a general entry are changed where they can be shown whole.
 
 enum EditStart: Equatable {
-    /// `postedOn`: the day the account posts it, when not the entry's own (a card that posts a day or two later).
-    case ready(kind: Kind, amount: String, from: String?, to: String?, category: String?, lines: [SplitLine]?,
-               postedOn: String? = nil)
+    case ready(EntryCard)
     /// Why this entry is not edited here: `person` (their page looks after it), `shared` or `other`.
     case elsewhere(String)
 }
 
-private func amountOf(_ value: String?) -> String { cleanAmount(value ?? "", places: 2) }
-
 func editStart(_ form: EntryFormView) -> EditStart {
     if form.personPage != nil { return .elsewhere("person") }
     if form.mode == "split" { return .elsewhere("shared") }
-    guard let kind = Kind(rawValue: form.kind ?? "") else { return .elsewhere("other") }
-    let from = form.fromRows ?? []
-    let to = form.toRows ?? []
-    if from.count == 1 && to.count == 1 {
-        return .ready(kind: kind, amount: amountOf(form.total ?? from[0].amount ?? to[0].amount), from: from[0].choice,
-                      to: to[0].choice, category: from[0].categoryId ?? to[0].categoryId, lines: nil,
-                      postedOn: kind == .income ? to[0].postedOn : from[0].postedOn)
-    }
-    if kind == .expense && from.count == 1 && to.count >= 2 {
-        return .ready(kind: kind, amount: amountOf(form.total ?? from[0].amount), from: from[0].choice, to: nil, category: nil,
-                      lines: to.map { SplitLine(category: $0.choice, amount: amountOf($0.amount)) }, postedOn: from[0].postedOn)
-    }
-    return .elsewhere("other")
+    guard Kind(rawValue: form.kind ?? "") != nil else { return .elsewhere("other") }
+    return .ready(started(form))
 }
 
-/// A new entry started from somewhere (Pay bill, an account's or a category's page): what it already says, or nil when
-/// it says nothing this screen shows (a blank form).
-func newStart(_ form: EntryFormView) -> EditStart? {
-    guard let kind = Kind(rawValue: form.kind ?? "") else { return nil }
-    let from = form.fromRows?.first
-    let to = form.toRows?.first
-    if from == nil && to == nil && form.total == nil { return nil }
-    return .ready(kind: kind, amount: amountOf(form.total ?? from?.amount ?? to?.amount), from: from?.choice, to: to?.choice,
-                  category: from?.categoryId ?? to?.categoryId, lines: nil)
+/// The form's rows and envelopes as the card shows them. An unknown kind (every account offered, on the web) is an expense.
+func started(_ form: EntryFormView) -> EntryCard {
+    let known = Set(form.groups.flatMap { $0.options.map(\.id) })
+    var card = EntryCard(kind: Kind(rawValue: form.kind ?? "") ?? .expense)
+    card.total = typedAmount(form.total ?? form.fromRows?.first?.amount ?? form.toRows?.first?.amount)
+    card.from = startRows(form.fromRows ?? [], offers: known.contains)
+    card.to = startRows(form.toRows ?? [], offers: known.contains)
+    for part in [Part.from, .to] {
+        for i in card[part].indices where card[part][i].postsOn == form.date { card[part][i].postsOn = nil }
+    }
+    // The envelopes may cover only some of what they could: they start against all of it.
+    let covers = layOut(card, form.groups).whole[.envelopes]
+    let envelopes = Set((form.envelopes ?? []).map(\.id))
+    card.envelopes = startRows((form.envelopeRows ?? []).map { FormRow(choice: $0.envelopeId, amount: $0.amount) }, whole: covers,
+                               offers: envelopes.contains)
+    return card
 }

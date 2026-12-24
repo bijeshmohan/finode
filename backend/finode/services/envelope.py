@@ -555,7 +555,8 @@ class EnvelopeService:
                 for envelope_id, amount in spends:
                     balances[envelope_id] += amount
         parts = [EnvelopePart(envelope_id=i, amount=abs(amount)) for i, amount in spends if i in offered]
-        parts.sort(key=lambda p: -p.amount)
+        names = {e.id: e.name.lower() for e in every}
+        parts.sort(key=lambda p: (-p.amount, names[p.envelope_id]))
         return [(e.id, e.name, balances[e.id]) for e in every if e.id in offered], parts
 
     def set_split(self, transaction_id: UUID, parts: list[EnvelopePart]) -> EnvelopeSplitRead:

@@ -41,7 +41,7 @@ has to be run from Xcode again; do not delete it first, or entries still waiting
 
 `xcodebuild test -project Finode.xcodeproj -scheme Finode -destination 'platform=iOS Simulator,name=iPhone 17'` (any
 iPhone simulator). The unit tests hold the money and date formatting to `backend/tests/format_cases.json`, the same
-cases the server, the web app and the Android app answer, and the entry rules (which line carries a category) to the
+cases the server, the web app and the Android app answer, and the entry rules to the
 server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 
 ## What is here
@@ -52,7 +52,8 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 | `Finode/Auth/TokenStore.swift` | The session in the Keychain, this device only |
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `Finode/Books/` | The person's books on the phone and the pages worked out from them (see Offline) |
-| `Finode/Entry/Kinds.swift` | What each kind of entry offers, and which line carries a category |
+| `Finode/Entry/Kinds.swift` | What each kind of entry offers on each side |
+| `Finode/Entry/Card.swift` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
 | `Finode/UI/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |
 | `Shared/WidgetSnapshot.swift` | What the widgets show, saved by the app (`UI/WidgetFeed.swift`) in the app group |
 | `FinodeWidgets/` | The widgets: Left to spend (home and lock screen) and Coming up |

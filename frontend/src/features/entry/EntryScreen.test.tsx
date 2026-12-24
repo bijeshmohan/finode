@@ -176,6 +176,25 @@ describe("the Add screen", () => {
     });
   });
 
+  it("an edit of an entry on plain Expenses starts with no category chosen", async () => {
+    // Uncategorised is the root itself, which no picker offers.
+    const row = (choice: string) => ({ choice, amount: "30", category_id: null, posted_on: null });
+    const { fetch } = await screenWith(
+      view({
+        editing: true,
+        total: "30",
+        from_rows: [row(ids.bank)],
+        to_rows: [row("00000000-0000-4000-8000-0000000000ff")],
+      }),
+      { "/api/entries/t1": [200, { transaction_id: "t1", recorded: "transaction" }] },
+      "t1",
+    );
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const { rows } = (await bodySent(fetch)) as { rows: { choice: string | null }[] };
+    expect(rows.map((r) => r.choice)).toEqual([ids.bank, null]);
+  });
+
   it("an edit keeps each line's own posting date", async () => {
     const { fetch } = await screenWith(
       view({

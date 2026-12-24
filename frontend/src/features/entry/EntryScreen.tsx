@@ -57,14 +57,17 @@ export interface EntryState extends LinesState {
 }
 
 function startState(form: EntryFormView, grouping: Grouping, places: number): EntryState {
+  // What no picker offers is not chosen: a line on plain Expenses waits for its category.
+  const offered = (rows: EntryFormView["from_rows"]) =>
+    rows.map((r) => (labelOf(r.choice, form.groups) === null ? { ...r, choice: null } : r));
   const start: EntryState = {
     kind: form.kind,
     total: form.total ? groupAmount(form.total, grouping) : "",
     payee: form.payee,
     payeePerson: form.payee_person,
     date: form.date,
-    credit: startRows(form.from_rows, grouping),
-    debit: startRows(form.to_rows, grouping),
+    credit: startRows(offered(form.from_rows), grouping),
+    debit: startRows(offered(form.to_rows), grouping),
     envelopes: [],
     comment: form.comment,
     tags: form.tags,

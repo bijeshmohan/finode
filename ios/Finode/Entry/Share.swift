@@ -2,7 +2,7 @@ import Foundation
 
 // A bill or an income shared with people, as the Add screen builds it. The server works out every share and what is
 // owed; this only says what is still missing before it is asked. A bill is always one you paid (2026-12-22): who else
-// paid is not asked, and its account is the page's own "Paid from".
+// paid is not asked, and its accounts, category and envelope are the page's own (Entry/Card.swift).
 
 /// How a bill is shared: equally, or by each one's amount, percentage or number of shares.
 enum SplitMethod: String, CaseIterable, Identifiable {
@@ -63,24 +63,12 @@ func billShare(_ amount: String, _ split: BillSplit) -> ShareDraft {
                         people: split.people.map { SharePerson(contactId: $0, value: split.values[$0]) }))
 }
 
-/// The accounts a shared bill was paid from, as its rows: one, or several with the last taking the rest.
-func paidFrom(_ amount: String, account: String?, several: [AccountShare], names: (String) -> String) -> Draft {
-    if several.count > 1 {
-        guard case .ready(let rows) = severalDraft(amount, side: "credit", several, other: nil, names: names) else {
-            return severalDraft(amount, side: "credit", several, other: nil, names: names)
-        }
-        return .ready(rows.filter { $0.side == "credit" })
-    }
-    guard let account else { return .missing("Choose where it was paid from") }
-    return .ready([EntryRow(choice: account, side: "credit", amount: amount)])
-}
-
 /// An income: `from` is the earning category, `to` the account it was paid into, `values` each person's part of it, and
 /// `received` what each of them received of it for you.
 func incomeShare(_ amount: String, from: String?, to: String?, people: [String], values: [String: String],
                  received: [String: String] = [:]) -> ShareDraft {
     if nothing(amount) { return .missing("Enter an amount") }
-    guard let from else { return .missing("Choose where it was earned from") }
+    guard let from else { return .missing("Choose a category for shared income") }
     guard let to else { return .missing("Choose where it was paid into") }
     if people.isEmpty { return .missing("Choose who shares it") }
     if people.contains(where: { (values[$0] ?? "").isEmpty }) { return .missing("Say each person's part") }

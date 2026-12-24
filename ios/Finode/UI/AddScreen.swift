@@ -20,7 +20,8 @@ struct AddScreen: View {
     /// Whether the bold page shows, which draws its own top bar (Close, the kind).
     private var bold: Bool {
         guard case .loaded(let view) = form else { return false }
-        return editId == nil || EntryStart(editStart(view), view) != nil
+        if case .elsewhere = editStart(view) { return editId == nil }
+        return true
     }
 
     var body: some View {
@@ -63,11 +64,10 @@ extension AddScreen {
     @ViewBuilder fileprivate func editor(_ view: EntryFormView) -> some View {
         let reload = { attempt += 1 }
         if let editId {
-            let started = editStart(view)
-            if let first = EntryStart(started, view) {
-                EntryEditor(api: api, books: books, groups: view.groups, editId: editId, seen: seen, start: first, related: view.related,
-                            person: view.payeePerson, onSaved: onSaved, reload: reload)
-            } else if case .elsewhere(let why) = started {
+            switch editStart(view) {
+            case .ready:
+                EntryEditor(api: api, books: books, form: view, editId: editId, seen: seen, onSaved: onSaved, reload: reload)
+            case .elsewhere(let why):
                 ContentUnavailableView {
                     Label("Edit this entry on the web", systemImage: "globe")
                 } description: {
@@ -77,364 +77,166 @@ extension AddScreen {
                 }
             }
         } else {
-            EntryEditor(api: api, books: books, groups: view.groups, start: newStart(view).flatMap { EntryStart($0, view) },
-                        related: view.related, person: view.payeePerson, sharedWith: ask["mode"] == "split" ? ask["with"] : nil,
-                        startKind: startKind, onSaved: onSaved, reload: reload)
+            EntryEditor(api: api, books: books, form: view, sharedWith: ask["mode"] == "split" ? ask["with"] : nil, startKind: startKind,
+                        onSaved: onSaved, reload: reload)
         }
-    }
-}
-
-/// What an edited entry starts as.
-private struct EntryStart {
-    let kind: Kind
-    let amount: String
-    let from: String?
-    let to: String?
-    let category: String?
-    let lines: [SplitLine]?
-    let date: String
-    let payee: String
-    let note: String
-    let tags: String
-    var postedOn: String? = nil
-    /// Money with a person kept outside the budget (settling what is owed outside it).
-    var outside = false
-
-    /// What the form says, for a shape this screen shows.
-    init?(_ start: EditStart, _ view: EntryFormView) {
-        guard case .ready(let kind, let amount, let from, let to, let category, let lines, let postedOn) = start else { return nil }
-        self.kind = kind
-        self.amount = amount
-        self.from = from
-        self.to = to
-        self.category = category
-        self.lines = lines
-        self.postedOn = postedOn
-        date = view.date
-        payee = view.payee ?? ""
-        note = view.comment ?? ""
-        tags = (view.tags ?? []).joined(separator: ", ")
-        outside = view.outside ?? false
     }
 }
 
 /// The bold page's small sheets.
 private enum Panel: String, Identifiable {
-    case payee, note, tags, date, more
+    case payee, note, date, more
     var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .payee: "Payee"
-        case .note: "Note"
-        case .tags: "Tags"
-        case .date: "Date"
-        case .more: "More"
-        }
-    }
-}
-
-private enum Picking: String, Identifiable {
-    case from, to, category
-    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
 }
 
 private struct EntryEditor: View {
     let api: Api
     let books: Books
-    let groups: [PickGroup]
+    let form: EntryFormView
     var editId: String? = nil
     var seen: String? = nil
     let onSaved: () -> Void
     let reload: () -> Void
-    private let startDate: String?
 
-    init(api: Api, books: Books, groups: [PickGroup], editId: String? = nil, seen: String? = nil, start: EntryStart? = nil, related: DetailRow? = nil,
-         person: PersonRef? = nil, sharedWith: String? = nil, startKind: Kind? = nil,
-         onSaved: @escaping () -> Void,
-         reload: @escaping () -> Void = {}) {
+    init(api: Api, books: Books, form: EntryFormView, editId: String? = nil, seen: String? = nil, sharedWith: String? = nil,
+         startKind: Kind? = nil, onSaved: @escaping () -> Void, reload: @escaping () -> Void) {
         self.api = api
         self.books = books
-        self.groups = groups
+        self.form = form
         self.editId = editId
         self.seen = seen
         self.onSaved = onSaved
         self.reload = reload
-        startDate = start?.date
-        _related = State(initialValue: related)
+        var card = started(form)
+        // The kind picked from the + sheet wins over the one a blank form names (the bug Bijesh hit twice, 2026-12-13).
+        if let startKind, editId == nil { card.turn(startKind, form.groups) }
+        _card = State(initialValue: card)
+        _date = State(initialValue: Day(form.date)?.localDate ?? Date())
+        _payee = State(initialValue: form.payee ?? "")
+        _note = State(initialValue: form.comment ?? "")
+        _tags = State(initialValue: form.tags ?? [])
+        _outside = State(initialValue: form.outside ?? false)
+        _related = State(initialValue: form.related)
+        _person = State(initialValue: form.payeePerson)
         // A person's page starts a bill shared with them.
-        if let sharedWith {
-            _bill = State(initialValue: BillSplit(people: [sharedWith]))
-        }
-        _person = State(initialValue: person)
-        if let posted = start?.postedOn, posted != start?.date { _postsOn = State(initialValue: Day(posted)?.localDate) }
-        if let start {
-            _kind = State(initialValue: start.kind)
-            _amount = State(initialValue: start.amount)
-            _from = State(initialValue: start.from)
-            _to = State(initialValue: start.to)
-            _category = State(initialValue: start.category)
-            _payee = State(initialValue: start.payee)
-            _note = State(initialValue: start.note)
-            _tags = State(initialValue: start.tags)
-            _outside = State(initialValue: start.outside)
-            if let lines = start.lines {
-                _mode = State(initialValue: "lines")
-                _lines = State(initialValue: lines + Array(repeating: SplitLine(), count: max(0, 2 - lines.count)))
-            }
-        }
-        // The kind picked from the + sheet wins. It comes after the start on purpose: a blank form still says a kind
-        // (expense), and setting it first let that overwrite the pick (the bug Bijesh hit twice, 2026-12-13).
-        if let startKind, editId == nil { _kind = State(initialValue: startKind) }
+        if let sharedWith { _bill = State(initialValue: BillSplit(people: [sharedWith])) }
     }
 
-    @State private var kind = Kind.expense
-    @State private var amount = ""
-    @State private var from: String?
-    @State private var to: String?
-    @State private var category: String?
-    @State private var date = Date()
-    @State private var payee = ""
-    @State private var note = ""
-    @State private var tags = ""
+    @State private var card: EntryCard
+    @State private var typing: TypingRow?
+    @State private var date: Date
+    @State private var payee: String
+    @State private var note: String
+    @State private var tags: [String]
     @State private var picking: Picking?
-    // Several accounts on one side (2026-12-15): chosen with Select in the picker, on a new entry only. Empty: one
-    // account, the plain tile. `typingRow`: the share the keypad types into (none: the amount).
-    @State private var several: [AccountShare] = []
-    @State private var severalSide: Picking?
-    @State private var typingRow: Int?
-    @State private var adding = false
-    @State private var tuningRow: RowRef?
+    @State private var making: Making?
+    /// What was just made, until the form comes back with it.
+    @State private var made: Making?
     @State private var saving = false
     @State private var problem: String?
-    // One category, a split across several ("lines"), or an income shared with people ("people").
-    @State private var mode = "one"
-    @State private var lines = [SplitLine(), SplitLine()]
-    @State private var people: [String] = []
-    @State private var preview: SharePreview?
-    @State private var values: [String: String] = [:]
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
     @State private var bill = BillSplit()
     @State private var splittingBill = false
+    // An income shared with people, set under More: each one's part, and what they received of it for you.
+    @State private var sharesIncome = false
+    @State private var people: [String] = []
+    @State private var values: [String: String] = [:]
+    @State private var othersReceived = false
+    @State private var received: [String: String] = [:]
+    // What the server makes of a share, and what it was asked: the figures of another amount are never shown.
+    @State private var preview: SharePreview?
+    @State private var previewOf = ""
     @State private var previewNote: String?
-    // The day the account posts it, when not the entry's own (a card that posts a day or two later).
-    @State private var postsOn: Date?
     @State private var related: DetailRow?
     // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
     @State private var person: PersonRef?
     @State private var pickedName: String?
     @State private var suggestions = PayeeSuggestions()
-    // Who received some of an income for you.
-    @State private var othersReceived = false
-    @State private var received: [String: String] = [:]
-    // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
-    @State private var making: String?
-    // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
-    @State private var outside = false
-    // The bold page (2026-12-13): the small sheet it has open (payee, note, tags, date, More).
+    // Money lent to or borrowed from a person kept outside the budget (a large loan).
+    @State private var outside: Bool
     @State private var panel: Panel?
-    @State private var typing = true
     @FocusState private var writing: String?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 
+    private var kind: Kind { card.kind }
+    private var groups: [PickGroup] { form.groups }
+    private var envelopes: [PickOption] { form.envelopes ?? [] }
     /// The kind's colour: every entry's page has one.
     private var paint: KindPaint { kind.paint(dark: scheme == .dark) }
     private var ink: Color { paint.ink }
     private var muted: Color { paint.muted }
     private var faint: Color { paint.faint }
-    private var danger: Color { paint.ink }
+    private var day: String { Day(local: date).iso }
 
-    // Sharing a bill is for a new entry; a shared bill is edited on the web.
+    // Sharing is for a new entry; a shared bill is edited on the web.
     private var peopleGroup: PickGroup? { editId == nil ? groups.first { $0.title == "People" } : nil }
-    // Splitting across categories is part of saying what it was for, so only where a category is asked (editing).
-    private var canSplit: Bool { kind == .expense && !bareTo && asksCategory }
-    private var canShare: Bool { peopleGroup != nil && (kind == .expense || (kind == .income && !bareFrom)) }
-    private var shown: String {
-        if mode == "lines" && canSplit { return "lines" }
-        if canShare && (kind == .expense ? !bill.people.isEmpty : mode == "people") { return "people" }
-        return "one"
-    }
-    private var sharesBill: Bool { shown == "people" && kind == .expense }
+    private var canShare: Bool { peopleGroup != nil && kind != .transfer }
+    private var sharesBill: Bool { canShare && kind == .expense && !bill.people.isEmpty }
+    private var isShared: Bool { sharesBill || (canShare && kind == .income && sharesIncome) }
     private var draftShare: ShareDraft {
-        kind == .expense ? billShare(amount, bill)
-            : incomeShare(amount, from: from, to: to, people: people, values: values, received: othersReceived ? received : [:])
+        kind == .expense ? billShare(card.total, bill)
+            : incomeShare(card.total, from: card.from.first?.choice, to: card.to.first?.choice, people: people, values: values,
+                          received: othersReceived ? received : [:])
     }
-    private var canName: Bool { shown == "one" && kind != .transfer }
-    private var postingAccount: String? { kind == .income ? to : from }
+    private var canName: Bool { !isShared && kind != .transfer }
     private var previewKey: String {
-        guard shown == "people", case .ready(let share) = draftShare else { return "none" }
-        return "\(amount)|\(share)"
+        guard isShared, case .ready(let share) = draftShare else { return "none" }
+        return "\(card.total)|\(share)"
     }
-
-    private var personMove: Bool { withPerson(kind, from: from, to: to, groups) }
-    private var outsidePeople: Bool { personMove && outside }
-    private var bareTo: Bool { kind == .expense && noCategory(kind, account: from, groups) }
-    private var bareFrom: Bool { kind == .income && noCategory(kind, account: to, groups) }
-    /// The Add page asks for no category (2026-12-15, the owner's choice): a new entry is filed later from Envelopes.
-    /// Editing an entry still shows it.
-    private var asksCategory: Bool { editId != nil }
-    /// Select (several accounts) is offered on a new entry with one account per side, a shared bill included.
-    private var canSelect: Bool { editId == nil && (shown == "one" || sharesBill) }
-    private func accountSide(_ which: Picking) -> Bool {
-        switch kind {
-        case .expense: which == .from
-        case .income: which == .to
-        case .transfer: which != .category
-        }
+    /// The server's figures for the share as it stands, once they are there.
+    private var worked: SharePreview? { previewOf == previewKey ? preview : nil }
+    /// What is yours of a bill; empty until the server has said.
+    private var share: BillShare? {
+        sharesBill ? BillShare(mine: worked?.expense?.userShare ?? "", owed: worked?.expense?.othersOwe ?? "") : nil
     }
+    private var laid: CardLayout {
+        let all = layOut(card, groups, bill: share)
+        return isShared && kind == .income ? CardLayout(rows: all.rows, whole: all.whole, way: nil, person: true) : all
+    }
+    /// Every account, category and envelope the form offers.
+    private var known: Set<String> { Set((groups.flatMap(\.options) + envelopes).map(\.id)) }
 
     var body: some View {
         page
-        .sensoryFeedback(.selection, trigger: kind)
-        .onChange(of: kind) { _, k in
-            mode = "one"
-            several = []; severalSide = nil; typingRow = nil
-            from = keep(from, fromSide(k))
-            to = keep(to, toSide(k))
-            category = nil
-        }
-        .onChange(of: writing) { _, now in if now != nil { typing = false } }
-        .onChange(of: picking) { _, now in if now != nil { typing = false } }
-        .onAppear { if let day = Day(startDate ?? books.today) { date = day.localDate } }
-        .task(id: previewKey) { await askPreview() }
-        .task(id: "\(payee)|\(person?.id ?? "")") { await askSuggestions() }
-        .sheet(item: $picking) { which in
-            PickerSheet(groups: shown(which), books: books, makes: makes(which), onNew: { what in
-                picking = nil
-                making = what
-            }, onMany: canSelect && accountSide(which) && !adding ? { ids in chooseSeveral(ids, which) } : nil) { id in
-                if adding {
-                    if !several.contains(where: { $0.account == id }) { several.append(AccountShare(account: id)) }
-                    adding = false
-                    picking = nil
-                    return
-                }
-                switch which {
-                case .from: from = id; category = nil
-                case .to: to = id; category = nil
-                case .category: category = id
-                }
-                picking = nil
+            .sensoryFeedback(.selection, trigger: kind)
+            .onChange(of: date) { _, _ in card.dated(day) }
+            .onChange(of: known) { _, _ in takeMade() }
+            .task(id: previewKey) { await askPreview() }
+            .task(id: "\(payee)|\(person?.id ?? "")") { await askSuggestions() }
+            .sheet(item: $picking) { picker($0) }
+            .sheet(isPresented: $splittingBill) {
+                BillSplitSheet(api: api, books: books, people: peopleGroup?.options ?? [], total: card.total, date: day, split: bill) { bill = $0 }
             }
-        }
-        .sheet(isPresented: $splittingBill) {
-            BillSplitSheet(api: api, books: books, people: peopleGroup?.options ?? [], total: amount, date: Day(local: date).iso,
-                           split: bill) { bill = $0 }
-        }
-        .sheet(item: $tuningRow) { row in
-            rowSheet(row.id)
-        }
-        .sheet(item: Binding(get: { making.map { Making(id: $0) } }, set: { making = $0?.id })) { what in
-            if what.id == "account" {
-                NewAccountSheet(api: api) {
-                    making = nil
-                    reload()
-                }
-            } else {
-                NewCategorySheet(api: api, tab: what.id) {
-                    making = nil
-                    reload()
-                }
-            }
-        }
+            .sheet(item: $making) { maker($0) }
     }
 
+    // MARK: The page
+
+    /// The whole screen in the kind's colour (2026-12-13). Close, the kind (a menu) and the date on glass at the top; the
+    /// amount large, with the payee under it once there is one; the card (2026-12-24); the chips, + Payee first; the tag row;
+    /// finode's own keypad; and "Save expense" at the bottom.
     private var page: some View {
-        boldPage(paint)
-    }
-
-    /// The Add page (2026-12-13, the owner's choice, drawn as mock-up 3): the whole screen in the kind's colour. Close,
-    /// the kind (a menu) and the date on glass at the top; the amount large with the payee under it; the accounts and
-    /// the category as glass tiles (the category dashed and optional); Split and Note chips; the tag row (2026-12-14); finode's own keypad;
-    /// and "Save expense" at the bottom. What the mock-up leaves out (a split, sharing, posting day, related,
-    /// inside or outside the budget) lives behind the More chip.
-    private func boldPage(_ paint: KindPaint) -> some View {
         VStack(spacing: 0) {
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+            topBar
+            Spacer(minLength: 4)
+            hero
+            Spacer(minLength: 4)
+            VStack(spacing: laid.count > 4 ? 6 : 8) {
+                // The card is given its height first, then the keypad; one longer than the screen scrolls.
+                ViewThatFits(in: .vertical) {
+                    cards
+                    ScrollView { cards }.scrollIndicators(.hidden)
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(paint.field), in: .circle)
-                .accessibilityLabel("Close")
-                Spacer()
-                Button { panel = .date } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar").font(.footnote.weight(.semibold))
-                        Text(dateLabel).font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 36)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(paint.field), in: .capsule)
-                .accessibilityLabel("Date: \(dateLabel)")
-            }
-            // The kind sits on the page's centre line whatever the widths of Close and the date beside it
-            // (Bijesh, 2026-12-13: with Spacers it drifted towards the narrower side).
-            .overlay {
-                Menu {
-                    ForEach([Kind.income, .transfer, .expense]) { k in
-                        Button { kind = k } label: { Label(k.label, systemImage: k.symbol) }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(kind.label).font(.headline)
-                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                }
-                .glassEffect(.regular.tint(paint.field), in: .capsule)
-                .accessibilityLabel("Kind: \(kind.label)")
-            }
-            .foregroundStyle(paint.ink)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-
-            Spacer(minLength: 8)
-            VStack(spacing: 6) {
-                HStack(alignment: .top, spacing: 2) {
-                    if books.currency == "INR" {
-                        Text("₹").font(.figure(30, weight: .semibold)).foregroundStyle(paint.ink).padding(.top, 8)
-                    }
-                    Text(typedFigure)
-                        .font(.figure(76, weight: .bold))
-                        .tracking(-2)
-                        .foregroundStyle(amount.isEmpty ? paint.faint : paint.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .contentTransition(.numericText())
-                        .animation(.snappy(duration: 0.25), value: amount)
-                    Capsule().fill(paint.ink.opacity(0.7)).frame(width: 3, height: 66).padding(.top, 10)
-                }
-                .padding(.horizontal, 20)
-                // With several accounts, a tap on the amount gives the keypad back to it.
-                .contentShape(Rectangle())
-                .onTapGesture { typingRow = nil }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Amount")
-                .accessibilityValue(amount.isEmpty ? "None" : typedFigure)
-                Button { panel = .payee } label: {
-                    Text(payee.isEmpty ? "Add a payee or note" : payee)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(payee.isEmpty ? paint.muted : paint.ink)
-                        .lineLimit(1)
-                        .padding(.horizontal, 20)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(payee.isEmpty ? "Add a payee" : "Payee: \(payee)")
-            }
-            Spacer(minLength: 8)
-
-            VStack(spacing: 8) {
-                tiles(paint)
-                chips(paint)
-                TagRow(api: api, tags: tagList, payee: payee, paint: paint)
+                .layoutPriority(2)
+                chips
+                TagRow(api: api, tags: $tags, payee: payee, paint: paint)
                 Keypad(amount: keypadTarget, paint: paint)
                     .padding(.horizontal, 12)
+                    .layoutPriority(1)
                 if let problem {
-                    Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(paint.ink).multilineTextAlignment(.center)
+                    Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(ink).multilineTextAlignment(.center)
                 }
                 Button(action: save) {
                     Text(saving ? "Saving…" : editId == nil ? "Save \(kind.rawValue)" : "Save changes")
@@ -448,403 +250,290 @@ private struct EntryEditor: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .layoutPriority(1)
         }
         .background(paint.page.ignoresSafeArea())
         .animation(.snappy(duration: 0.3), value: kind)
         .sheet(item: $panel) { which in
-            panelSheet(which, paint)
+            panelSheet(which)
                 .presentationBackground(paint.page)
                 .environment(\.colorScheme, paint.scheme)
-                .tint(paint.ink)
+                .tint(ink)
+        }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(paint.field), in: .circle)
+            .accessibilityLabel("Close")
+            Spacer()
+            Button { panel = .date } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar").font(.footnote.weight(.semibold))
+                    Text(dateLabel).font(.subheadline.weight(.semibold))
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(paint.field), in: .capsule)
+            .accessibilityLabel("Date: \(dateLabel)")
+        }
+        // The kind sits on the page's centre line whatever the widths of Close and the date beside it
+        // (Bijesh, 2026-12-13: with Spacers it drifted towards the narrower side).
+        .overlay {
+            Menu {
+                ForEach([Kind.income, .transfer, .expense]) { k in
+                    Button { turn(k) } label: { Label(k.label, systemImage: k.symbol) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(kind.label).font(.headline)
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 40)
+            }
+            .glassEffect(.regular.tint(paint.field), in: .capsule)
+            .accessibilityLabel("Kind: \(kind.label)")
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    private var hero: some View {
+        let small = laid.count > 4
+        return VStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 2) {
+                if books.currency == "INR" {
+                    Text("₹").font(.figure(small ? 24 : 30, weight: .semibold)).foregroundStyle(ink).padding(.top, small ? 6 : 8)
+                }
+                Text(typedFigure)
+                    .font(.figure(small ? 56 : 76, weight: .bold))
+                    .tracking(-2)
+                    .foregroundStyle(card.total.isEmpty ? faint : ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .contentTransition(.numericText())
+                    .animation(.snappy(duration: 0.25), value: card.total)
+                Capsule().fill(ink.opacity(typing == nil ? 0.7 : 0)).frame(width: 3, height: small ? 48 : 66).padding(.top, small ? 8 : 10)
+            }
+            .padding(.horizontal, 20)
+            // While a row is typed into, a tap on the amount gives the keypad back to it.
+            .contentShape(Rectangle())
+            .onTapGesture { typing = nil }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Amount")
+            .accessibilityValue(card.total.isEmpty ? "None" : typedFigure)
+            .accessibilityAddTraits(.isButton)
+            // No line waits for a payee: it is here once there is one.
+            if !payee.isEmpty {
+                Button { panel = .payee } label: {
+                    Text(payee).font(.title3.weight(.semibold)).foregroundStyle(ink).lineLimit(1).padding(.horizontal, 20)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Payee: \(payee)")
+            }
         }
     }
 
     /// "Today", or the day.
-    private var dateLabel: String {
-        let day = Day(local: date).iso
-        return day == books.today ? "Today" : shortDate(day, today: books.today)
+    private var dateLabel: String { day == books.today ? "Today" : shortDate(day, today: books.today) }
+
+    /// The amount as typed, grouped, with what was typed after the point kept as it is.
+    private var typedFigure: String {
+        if card.total.isEmpty { return "0" }
+        let parts = card.total.split(separator: ".", omittingEmptySubsequences: false)
+        let whole = formatMoney(parts[0].isEmpty ? "0" : String(parts[0]), books.grouping)
+        return parts.count > 1 ? whole + "." + parts[1] : whole
     }
 
-    /// The accounts and the category as glass tiles: the category dashed while it is left out (it is optional).
-    @ViewBuilder private func tiles(_ paint: KindPaint) -> some View {
-        let fromTitle = fromSide(kind).title, toTitle = toSide(kind).title
-        switch kind {
-        case .expense:
-            accountTile(fromTitle, .from, from, paint)
-            if shown == "lines" {
-                more("Split across categories", paint)
-            } else if sharesBill {
-                splitRow(paint)
-            } else if !bareTo && asksCategory {
-                categoryTile(to, paint) { picking = .to }
-            }
-        case .income:
-            accountTile(toTitle, .to, to, paint)
-            if shown != "one" {
-                more("Shared with people", paint)
-            } else if !bareFrom && asksCategory {
-                categoryTile(from, paint) { picking = .from }
-            }
-        case .transfer:
-            VStack(spacing: 8) {
-                accountTile(fromTitle, .from, from, paint)
-                accountTile(toTitle, .to, to, paint)
-            }
-            .overlay(alignment: .trailing) {
-                Button {
-                    let was = from
-                    from = to
-                    to = was
-                    category = nil
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down").font(.footnote.weight(.bold)).foregroundStyle(paint.ink)
-                        .frame(width: 34, height: 34)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(paint.field), in: .circle)
-                .padding(.trailing, 44)
-                .accessibilityLabel("Swap")
-            }
+    /// The entry, and with a share, who it is with.
+    private var cards: some View {
+        VStack(spacing: 8) {
+            EntryCardView(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, paint: paint, typing: $typing,
+                          pick: { part, row in picking = Picking(part: part, row: row.choice == nil ? nil : row.id) },
+                          swap: {
+                              typing = nil
+                              card.swap()
+                          })
+            if isShared { withRow }
         }
     }
 
-    /// A side's account: the plain tile, or, with several, a small card of them.
-    @ViewBuilder private func accountTile(_ title: String, _ which: Picking, _ id: String?, _ paint: KindPaint) -> some View {
-        if severalSide == which && several.count > 1 {
-            severalCard(title, paint)
-        } else {
-            tile(title, id, paint) { picking = which }
+    /// Who shares it, and what they owe: "Asha and Ravi owe ₹2,000", or what the server or the split still asks for.
+    private var withRow: some View {
+        let names = (peopleGroup?.options ?? []).filter { (sharesBill ? bill.people : people).contains($0.id) }.map(\.label)
+        var says = names.isEmpty ? "Choose who shares it" : namesOf(names)
+        var quiet: String?
+        if let e = worked?.expense {
+            says += " \(names.count == 1 ? "owes" : "owe") \(money(e.othersOwe))"
+        } else if let income = worked?.income {
+            quiet = "Yours: \(money(income.yourIncome))"
+        } else if let previewNote {
+            quiet = previewNote
+        } else if case .missing(let what) = draftShare, !names.isEmpty {
+            quiet = what
         }
-    }
-
-    /// Several accounts on one side (mock-up several-accounts/ios.png): a row each with its share; the keypad types
-    /// into the underlined one, the last takes the rest. A row opens its own sheet: the day it posts, or Remove.
-    private func severalCard(_ title: String, _ paint: KindPaint) -> some View {
-        let amounts = shareAmounts(amount, several)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("\(title) · \(several.count) accounts").font(.caption).foregroundStyle(paint.muted)
-                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
-            ForEach(Array(several.enumerated()), id: \.element.id) { index, share in
-                let last = index == several.count - 1
-                HStack(spacing: 12) {
-                    Button { tuningRow = RowRef(id: index) } label: {
-                        HStack(spacing: 12) {
-                            mark(optionOf(share.account, groups), paint, category: false)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(optionOf(share.account, groups)?.label ?? "Account").font(.body.weight(.semibold))
-                                    .foregroundStyle(paint.ink).lineLimit(1)
-                                if let day = share.postsOn {
-                                    Text("Posts \(shortDate(day, today: books.today))").font(.caption).foregroundStyle(paint.muted)
-                                }
-                            }
-                            Spacer(minLength: 4)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(optionOf(share.account, groups)?.label ?? "Account"): posting day or remove")
-                    if last {
-                        Text("the rest ·").font(.subheadline).foregroundStyle(paint.muted)
-                        Text(formatMoney(amounts[index], books.grouping)).font(.figure(17, weight: .bold)).foregroundStyle(paint.ink)
-                    } else {
-                        Button { typingRow = index } label: {
-                            Text(share.amount.isEmpty ? "Amount" : formatMoney(share.amount, books.grouping))
-                                .font(.figure(17, weight: .bold))
-                                .foregroundStyle(share.amount.isEmpty ? paint.faint : paint.ink)
-                                .padding(.vertical, 4)
-                                .overlay(alignment: .bottom) {
-                                    if typingRow == index { Capsule().fill(paint.ink).frame(height: 2.5) }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Amount for \(optionOf(share.account, groups)?.label ?? "this account")")
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                if !last { Divider().overlay(paint.ink.opacity(0.18)).padding(.leading, 58) }
-            }
-            Button {
-                adding = true
-                picking = severalSide
-            } label: {
-                Label("Another account", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(paint.muted)
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 10)
-        }
-        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-
-    /// What the keypad types into: a share of several accounts, or the amount.
-    private var keypadTarget: Binding<String> {
-        guard let row = typingRow, several.indices.contains(row), row < several.count - 1 else { return $amount }
-        return Binding(get: { several.indices.contains(row) ? several[row].amount : "" },
-                       set: { if several.indices.contains(row) { several[row].amount = $0 } })
-    }
-
-    /// The accounts ticked in the picker become the side's rows; the keypad moves to the first one's share.
-    private func chooseSeveral(_ ids: [String], _ which: Picking) {
-        picking = nil
-        if ids.contains(where: { groupOf($0, groups) == "People" }) {
-            problem = "A person goes alone on their side."
-            return
-        }
-        several = ids.map { AccountShare(account: $0) }
-        severalSide = which
-        typingRow = 0
-        postsOn = nil
-        if which == .from { from = ids.first } else { to = ids.first }
-    }
-
-    /// A row of several accounts: the day it posts, and Remove (one left folds back into the plain tile).
-    @ViewBuilder private func rowSheet(_ index: Int) -> some View {
-        if several.indices.contains(index) {
-            let share = several[index]
-            NavigationStack {
-                Form {
-                    if let day = share.postsOn, let local = Day(day)?.localDate {
-                        HStack {
-                            DatePicker("Posts on", selection: Binding(get: { local }, set: { new in
-                                if several.indices.contains(index) {
-                                    let iso = Day(local: new).iso
-                                    several[index].postsOn = iso == Day(local: date).iso ? nil : iso
-                                }
-                            }), in: date..., displayedComponents: .date)
-                            Button { several[index].postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Same day as the entry")
-                        }
-                    } else {
-                        Button("Posts on another day") { several[index].postsOn = Day(local: date).iso }
-                    }
-                    Button("Remove", role: .destructive) {
-                        tuningRow = nil
-                        removeShare(index)
-                    }
-                }
-                .navigationTitle(optionOf(share.account, groups)?.label ?? "Account")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { tuningRow = nil } }
-                }
-            }
-            .presentationDetents([.medium])
-        }
-    }
-
-    private func removeShare(_ index: Int) {
-        guard several.indices.contains(index) else { return }
-        several.remove(at: index)
-        typingRow = nil
-        if several.count <= 1 {
-            let left = several.first
-            if severalSide == .from { from = left?.account } else { to = left?.account }
-            postsOn = left?.postsOn.flatMap { Day($0)?.localDate }
-            several = []
-            severalSide = nil
-        } else if severalSide == .from {
-            from = several.first?.account
-        } else {
-            to = several.first?.account
-        }
-    }
-
-    /// An account (or a chosen category) on glass: its mark, the side's name small, what was chosen, a chevron.
-    private func tile(_ label: String, _ id: String?, _ paint: KindPaint, category: Bool = false,
-                      action: @escaping () -> Void) -> some View {
-        let option = optionOf(id, groups)
-        return Button(action: action) {
-            HStack(spacing: 12) {
-                mark(option, paint, category: category)
+        return Button { if sharesBill { splittingBill = true } else { panel = .more } } label: {
+            HStack(spacing: 10) {
+                Text("With").font(.footnote).foregroundStyle(muted)
+                Image(systemName: "person.2").font(.footnote.weight(.semibold)).frame(width: 30, height: 30)
+                    .background(paint.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(label).font(.caption).foregroundStyle(paint.muted)
-                    Text(option?.label ?? "Choose").font(.body.weight(.semibold))
-                        .foregroundStyle(option == nil ? paint.faint : paint.ink).lineLimit(1)
+                    Text(says).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    if let quiet { Text(quiet).font(.caption).foregroundStyle(muted).multilineTextAlignment(.leading) }
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(muted)
             }
+            .foregroundStyle(ink)
             .padding(.horizontal, 14)
-            .frame(minHeight: 56)
+            .frame(minHeight: 46)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-
-    /// The category: optional, so while it is left out the tile is dashed and says "Later is fine".
-    @ViewBuilder private func categoryTile(_ id: String?, _ paint: KindPaint, action: @escaping () -> Void) -> some View {
-        // An Expense or Income category (envelopes are apart from categories, 2026-12-19).
-        let word = "Category"
-        if id == nil {
-            Button(action: action) {
-                HStack(spacing: 12) {
-                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(paint.ink)
-                        .frame(width: 32, height: 32)
-                        .background(paint.field, in: Circle())
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) {
-                            Text(word).font(.caption).foregroundStyle(paint.muted)
-                            Text("optional").font(.caption2.weight(.semibold)).foregroundStyle(paint.ink)
-                                .padding(.horizontal, 6).padding(.vertical, 1)
-                                .background(paint.field, in: Capsule())
-                        }
-                        Text("Later is fine").font(.body.weight(.semibold)).foregroundStyle(paint.muted)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 56)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(paint.ink.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(word), optional")
-        } else {
-            tile(word, id, paint, category: true, action: action)
-        }
-    }
-
-    /// A split or a shared bill: the tile says so and opens More, where it is set.
-    private func more(_ text: String, _ paint: KindPaint) -> some View {
-        Button { panel = .more } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "square.split.2x1").foregroundStyle(paint.ink).frame(width: 32, height: 32)
-                    .background(paint.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Text(text).font(.body.weight(.semibold)).foregroundStyle(paint.ink)
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 56)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-
-    /// Who shares the bill, on one row: "Split with Asha and Ravi", what is yours and what they owe you. A tap changes it.
-    private func splitRow(_ paint: KindPaint) -> some View {
-        let names = (peopleGroup?.options ?? []).filter { bill.people.contains($0.id) }.map(\.label)
-        return Button { splittingBill = true } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "person.2").font(.footnote.weight(.semibold)).foregroundStyle(paint.ink)
-                    .frame(width: 32, height: 32)
-                    .background(paint.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Split with " + namesOf(names)).font(.body.weight(.semibold)).foregroundStyle(paint.ink).lineLimit(1)
-                    if let says = splitSays {
-                        Text(says).font(.caption).foregroundStyle(paint.muted).multilineTextAlignment(.leading)
-                    }
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.muted)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(paint.field), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-
-    /// "You ₹1,000 · they owe you ₹2,000", or what the server or the split still asks for.
-    private var splitSays: String? {
-        if let e = preview?.expense { return "You \(money(e.userShare)) · they owe you \(money(e.othersOwe))" }
-        if let previewNote { return previewNote }
-        if case .missing(let what) = draftShare { return what }
-        return nil
     }
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
-    /// A tile's mark: the category's own tile, or the account type's sign on glass.
-    @ViewBuilder private func mark(_ option: PickOption?, _ paint: KindPaint, category: Bool) -> some View {
-        if let option, let icon = option.icon {
-            IconTile(name: icon, size: 32, tint: option.tint)
-        } else {
-            let group = groupOf(option?.id, groups) ?? ""
-            let symbol = category ? "tag" : group == "Credit" ? "creditcard" : group == "Reserve" ? "chart.line.uptrend.xyaxis"
-                : group == "Loan" ? "building.columns" : group == "People" ? "person" : "banknote"
-            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(paint.ink)
-                .frame(width: 32, height: 32)
-                .background(paint.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        }
+    /// What the keypad types into: a row of several, or the amount.
+    private var keypadTarget: Binding<String> {
+        guard let row = typing, card[row.part].count > 1, card[row.part].contains(where: { $0.id == row.id }) else { return $card.total }
+        return Binding(get: { card[row.part].first { $0.id == row.id }?.amount ?? "" },
+                       set: { typed in if let at = card[row.part].firstIndex(where: { $0.id == row.id }) { card[row.part][at].amount = typed } })
     }
 
-    /// The tags as the row picks them; kept as the one text the rest of the form reads.
-    private var tagList: Binding<[String]> {
-        Binding(get: { tagsOf(tags) }, set: { tags = $0.joined(separator: ", ") })
-    }
-
-    /// Split and Note (as the mock-up), and More for the rest; the tags have their row above the keypad.
-    private func chips(_ paint: KindPaint) -> some View {
+    /// + Payee while there is none, Split, Note, and More for the rest; the tags have their row above the keypad.
+    private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                // A shared bill has its own row in its place.
-                if (canSplit || canShare) && !sharesBill {
-                    chip("Split", "person.2", on: shown != "one", paint) {
-                        if kind == .expense && canShare {
-                            splittingBill = true
-                            return
-                        }
-                        if shown == "one" { mode = canSplit ? "lines" : "people" }
-                        panel = .more
+                if payee.isEmpty { chip("Payee", "plus", on: false) { panel = .payee }.accessibilityLabel("Add a payee") }
+                // A shared entry says who it is with in a row of its own.
+                if canShare && !isShared {
+                    chip("Split", "person.2", on: false) {
+                        if kind == .expense { splittingBill = true } else { shareIncome(true) }
                     }
                 }
-                chip("Note", "line.3.horizontal", on: !note.isEmpty, paint) { panel = .note }
-                chip("More", "ellipsis", on: postsOn != nil || related != nil || outside, paint) {
-                    panel = .more
-                }
+                chip("Note", "line.3.horizontal", on: !note.isEmpty) { panel = .note }
+                chip("More", "ellipsis", on: related != nil || outside || (card.from + card.to).contains { $0.postsOn != nil }) { panel = .more }
             }
             .padding(.horizontal, 2)
         }
     }
 
-    private func chip(_ label: String, _ symbol: String, on: Bool, _ paint: KindPaint, action: @escaping () -> Void) -> some View {
+    private func chip(_ label: String, _ symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.caption.weight(.bold))
                 Text(label).font(.subheadline.weight(.semibold))
             }
-            .foregroundStyle(paint.ink)
+            .foregroundStyle(ink)
             .padding(.horizontal, 14)
             .frame(height: 36)
-            .background(on ? paint.ink.opacity(0.28) : .clear, in: Capsule())
+            .background(on ? ink.opacity(0.28) : .clear, in: Capsule())
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(paint.field), in: .capsule)
     }
 
-    /// The small sheets the page opens: the payee, the note, the tags, the date, and More.
-    @ViewBuilder private func panelSheet(_ which: Panel, _ paint: KindPaint) -> some View {
+    // MARK: Choosing
+
+    private func turn(_ next: Kind) {
+        guard next != kind else { return }
+        typing = nil
+        sharesIncome = false
+        card.turn(next, groups)
+    }
+
+    /// An income shared with people has one category and one account.
+    private func shareIncome(_ on: Bool) {
+        sharesIncome = on
+        guard on else { return }
+        typing = nil
+        for part in [Part.from, .to] {
+            card[part] = Array(card[part].prefix(1))
+            for i in card[part].indices { card[part][i].amount = "" }
+        }
+        panel = .more
+    }
+
+    private func picker(_ at: Picking) -> some View {
+        let filing = at.part == .envelopes
+        let category = at.part == categoryPart(kind)
+        let rows = card[at.part]
+        let makes = filing ? "envelope" : category ? (kind == .income ? "income" : "expense") : "account"
+        // One side cannot hold what the other has, nor one row what another row has.
+        let taken = Set((filing || category ? [] : card[at.part == .from ? .to : .from].map(\.choice)) + rows.filter { $0.id != at.row }.map(\.choice))
+        let shared = isShared && kind == .income
+        return PickerSheet(
+            title: side(kind, at.part).title,
+            groups: filing ? [PickGroup(title: "", options: envelopes)] : offered(side(kind, at.part), groups),
+            books: books, holds: filing, makes: makes, taken: taken,
+            onNew: { name in
+                picking = nil
+                making = Making(what: makes, name: name, picking: at, known: known)
+            },
+            onMany: shared ? nil : { ids in choose(ids, at.part) },
+            // A part that has several opens with them ticked: that is how one is added or taken off.
+            ticked: rows.count > 1 && at.row != nil ? rows.map(\.choice) : nil
+        ) { id in
+            card.choose(id, at.part, row: at.row)
+            picking = nil
+        }
+    }
+
+    /// The ones ticked become the part's rows; the keypad moves to the first that waits for its amount.
+    private func choose(_ ids: [String], _ part: Part) {
+        picking = nil
+        if ids.count > 1, part != .envelopes, ids.contains(where: { groupOf($0, groups) == "People" }) {
+            problem = "A person goes alone on their side."
+            return
+        }
+        card.tick(ids, part)
+        typing = card[part].count > 1 ? card[part].first { !$0.typed }.map { TypingRow(part: part, id: $0.id) } : nil
+    }
+
+    @ViewBuilder private func maker(_ what: Making) -> some View {
+        let done = {
+            made = what
+            making = nil
+            reload()
+        }
+        switch what.what {
+        case "account": NewAccountSheet(api: api, done: done)
+        case "envelope": EnvelopeFormSheet(api: api, startName: what.name, done: done)
+        default: NewCategorySheet(api: api, tab: what.what, startName: what.name, done: done)
+        }
+    }
+
+    /// What was just made goes on the row it was made for.
+    private func takeMade() {
+        guard let made else { return }
+        let options = made.picking.part == .envelopes ? envelopes : offered(side(kind, made.picking.part), groups).flatMap(\.options)
+        guard let new = options.first(where: { !made.known.contains($0.id) }) else { return }
+        card.choose(new.id, made.picking.part, row: made.picking.row)
+        self.made = nil
+    }
+
+    // MARK: The small sheets
+
+    /// The small sheets the page opens: the payee, the note, the date, and More.
+    @ViewBuilder private func panelSheet(_ which: Panel) -> some View {
         NavigationStack {
             Group {
                 switch which {
-                case .payee:
-                    Form {
-                        Group {
-                            TextField("Payee", text: $payee, prompt: Text("Payee or merchant").foregroundStyle(paint.faint))
-                                .focused($writing, equals: "payee")
-                            payeeChips
-                        }
-                        .listRowBackground(paint.field)
-                    }
+                case .payee: payeeForm
                 case .note:
                     Form {
-                        TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(paint.faint), axis: .vertical)
+                        TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(faint), axis: .vertical)
                             .focused($writing, equals: "note")
-                            .listRowBackground(paint.field)
-                    }
-                case .tags:
-                    Form {
-                        TextField("Tags", text: $tags, prompt: Text("Tags, parted by commas").foregroundStyle(paint.faint))
-                            .textInputAutocapitalization(.never)
-                            .focused($writing, equals: "tags")
                             .listRowBackground(paint.field)
                     }
                 case .date:
@@ -853,225 +542,167 @@ private struct EntryEditor: View {
                             .datePickerStyle(.graphical)
                             .listRowBackground(paint.field)
                     }
-                case .more:
-                    moreForm
+                case .more: moreForm
                 }
             }
             .scrollContentBackground(.hidden)
-            .foregroundStyle(paint.ink)
+            .foregroundStyle(ink)
             .navigationTitle(which.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
             }
         }
-        .presentationDetents(which == .more || which == .date ? [.large] : [.medium])
-        .onAppear { if which != .more && which != .date { writing = which.rawValue } }
+        .presentationDetents(which == .payee ? [.height(220)] : which == .note ? [.medium] : [.large])
+        .onAppear { if which == .payee || which == .note { writing = which.rawValue } }
     }
 
-    /// Names while typing, and people after an "@".
-    @ViewBuilder private var payeeChips: some View {
-        let chipPeople = canName ? suggestions.people : []
-        if !suggestions.names.isEmpty || !chipPeople.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(suggestions.names, id: \.self) { name in
-                        Button(name) {
-                            pickedName = name
-                            payee = name
-                            panel = nil
-                        }
-                        .buttonStyle(.glass)
-                    }
-                    ForEach(chipPeople, id: \.id) { p in
-                        Button("@" + p.name) {
-                            pickedName = p.name
-                            payee = p.name
-                            person = p
-                            panel = nil
-                        }
-                        .buttonStyle(.glass)
+    /// The payee, opened by + Payee or by its name: the field, and under it the names paid before as they are typed, or
+    /// after an "@" the people.
+    private var payeeForm: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            TextField("Payee", text: $payee, prompt: Text("Payee or merchant").foregroundStyle(faint))
+                .font(.title2.weight(.semibold))
+                .submitLabel(.done)
+                .focused($writing, equals: "payee")
+                .onSubmit { panel = nil }
+            let offeredPeople = canName ? suggestions.people : []
+            if !suggestions.names.isEmpty || !offeredPeople.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(suggestions.names, id: \.self) { name in payeeChip(name) { take(name, nil) } }
+                        ForEach(offeredPeople, id: \.id) { p in payeeChip("@" + p.name) { take(p.name, p) } }
                     }
                 }
+                .scrollClipDisabled()
             }
-        }
-        if let chosen = person, canName {
-            HStack {
-                Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(muted)
-                Spacer()
-                Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Take the person off")
+            if let chosen = person, canName {
+                HStack {
+                    Text("Saved in \(chosen.name)'s activity. Nothing is owed.").font(.footnote).foregroundStyle(muted)
+                    Spacer()
+                    Button { person = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Take the person off")
+                }
             }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
     }
 
-    /// What the page leaves out: one category, a split or a share; inside or outside the budget; the account's own
-    /// posting day; the related entry.
+    private func payeeChip(_ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(ink).padding(.horizontal, 14).frame(height: 36)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(paint.field), in: .capsule)
+    }
+
+    private func take(_ name: String, _ someone: PersonRef?) {
+        pickedName = name
+        payee = name
+        if let someone { person = someone }
+        panel = nil
+    }
+
+    /// What few entries need: a shared income, a loan kept outside the budget, the day an account posts, the related entry.
     private var moreForm: some View {
         Form {
-          Group {
-            Section {
-                // A bill is shared from its own sheet (Split on the page); this is a split category or a shared income.
-                if canSplit || (canShare && kind == .income) {
-                    Picker("How", selection: $mode) {
-                        Text("One").tag("one")
-                        if canSplit { Text("Split").tag("lines") }
-                        if canShare && kind == .income { Text("Share").tag("people") }
+            Group {
+                if kind == .income, canShare, let peopleGroup {
+                    Section {
+                        Toggle("Shared with people", isOn: Binding(get: { sharesIncome }, set: { shareIncome($0) }))
+                        if sharesIncome { incomeRows(peopleGroup.options) }
+                    } footer: {
+                        Text(sharesIncome ? shareFooter : "").foregroundStyle(muted)
                     }
-                    .pickerStyle(.segmented)
                 }
-                if (bareTo && !sharesBill) || bareFrom {
-                    Text("Stays outside the budget, so it takes no category.").font(.footnote).foregroundStyle(muted)
-                }
-                if personMove {
-                    Picker("Budget", selection: $outside) {
-                        Text("Inside the budget").tag(false)
-                        Text("Outside the budget").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: outside) { _, _ in category = nil }
-                    Text(outside
-                         ? "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit says what it was for."
-                         : "Counts in the budget, like any of your accounts.")
-                        .font(.footnote).foregroundStyle(muted)
-                }
-                if (shown != "people" || sharesBill) && several.isEmpty && postingAccount != nil {
-                    if let posts = postsOn {
-                        HStack {
-                            DatePicker("\(optionOf(postingAccount, groups)?.label ?? "The account") posts it on",
-                                       selection: Binding(get: { posts }, set: { postsOn = $0 }), displayedComponents: .date)
-                            Button { postsOn = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Same day as the entry")
+                if laid.person, !isShared {
+                    Section {
+                        Picker("Budget", selection: $outside) {
+                            Text("Inside the budget").tag(false)
+                            Text("Outside the budget").tag(true)
                         }
-                    } else {
-                        Button("The account posts it on another day") { postsOn = date }
+                        .pickerStyle(.segmented)
+                        Text(outside
+                             ? "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit still leaves or enters the budget."
+                             : "Counts in the budget, like any of your accounts.")
+                            .font(.footnote).foregroundStyle(muted)
                     }
                 }
-            }
-            splitSections
-            Section {
+                if !postings.isEmpty {
+                    Section { ForEach(postings, id: \.id) { postingRow($0) } }
+                }
                 if let r = related {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("Related to").font(.caption).foregroundStyle(muted)
-                            Text("\(r.title) · \(shortDate(r.date, today: books.today))")
-                        }
-                        Spacer()
-                        Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Not related")
-                    }
-                }
-            }
-          }
-          .listRowBackground(paint.field)
-        }
-    }
-
-    /// The amount as typed, grouped, with what was typed after the point kept as it is.
-    private var typedFigure: String {
-        if amount.isEmpty { return "0" }
-        let parts = amount.split(separator: ".", omittingEmptySubsequences: false)
-        let whole = formatMoney(parts[0].isEmpty ? "0" : String(parts[0]), books.grouping)
-        return parts.count > 1 ? whole + "." + parts[1] : whole
-    }
-
-    /// A choice stays only while the kind still offers it.
-    private func keep(_ choice: String?, _ spec: SideSpec) -> String? {
-        guard let choice, offered(spec, groups).contains(where: { g in g.options.contains { $0.id == choice } }) else { return nil }
-        return choice
-    }
-
-    private func shown(_ which: Picking) -> [PickGroup] {
-        switch which {
-        case .from: return offered(fromSide(kind), groups)
-        case .to: return offered(toSide(kind), groups)
-        case .category: return []
-        }
-    }
-
-    /// What a picker can make: an account where the side takes accounts, a category ("expense", "income") where it takes
-    /// categories.
-    private func makes(_ which: Picking) -> [String] {
-        let titles: [String]
-        switch which {
-        case .from: titles = fromSide(kind).groups
-        case .to: titles = toSide(kind).groups
-        case .category: titles = []
-        }
-        var out: [String] = []
-        if titles.contains(where: { budgetGroups.contains($0) || outsideGroups.contains($0) }) { out.append("account") }
-        if titles.contains(spendingGroup) { out.append("expense") } else if titles.contains(earningGroup) { out.append("income") }
-        return out
-    }
-
-    /// The chips under the payee: names while typing, people after an "@" (an edit offers people only).
-    private func askSuggestions() async {
-        let typed = payee.trimmingCharacters(in: .whitespaces)
-        if typed.isEmpty || person != nil || typed == pickedName {
-            suggestions = PayeeSuggestions()
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(250))
-        if Task.isCancelled { return }
-        suggestions = (try? await api.payeeSuggestions(typed, peopleOnly: editId != nil)) ?? PayeeSuggestions()
-    }
-
-    @ViewBuilder private var splitSections: some View {
-        if shown == "lines" {
-            Section {
-                ForEach($lines) { $line in
-                    HStack {
-                        PickRow(title: "Category", groups: offered(toSide(kind), groups), books: books, selection: $line.category)
-                            .buttonStyle(.borderless)
-                        TextField("Amount", text: $line.amount)
-                            .keyboardType(.decimalPad)
-                            .font(.figure(16))
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 110)
-                            .onChange(of: line.amount) { _, typed in
-                                let clean = cleanAmount(typed, places: 2)
-                                if clean != typed { line.amount = clean }
+                    Section {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("Related to").font(.caption).foregroundStyle(muted)
+                                Text("\(r.title) · \(shortDate(r.date, today: books.today))")
                             }
-                    }
-                }
-                .onDelete { offsets in if lines.count > 2 { lines.remove(atOffsets: offsets) } }
-                Button("Add a line") { lines.append(SplitLine()) }
-            } footer: {
-                let left = leftToAllocate(amount, lines)
-                Text(left == "0" ? "All allocated" : "Left " + formatMoney(left, books.grouping))
-                    .foregroundStyle(left.hasPrefix("-") ? danger : muted)
-            }
-        }
-        if shown == "people" && kind == .income, let peopleGroup {
-            let names = Dictionary(uniqueKeysWithValues: peopleGroup.options.map { ($0.id, $0.label) })
-            Section {
-                PeopleRow(options: peopleGroup.options, chosen: $people)
-                ForEach(people, id: \.self) { id in
-                    amountRow(names[id] ?? "", text: Binding(get: { values[id] ?? "" }, set: { values[id] = $0 }))
-                }
-                if !people.isEmpty {
-                    Toggle("Someone else received some of it for you", isOn: $othersReceived)
-                    if othersReceived {
-                        ForEach(people, id: \.self) { id in
-                            amountRow((names[id] ?? "") + " received",
-                                      text: Binding(get: { received[id] ?? "" }, set: { received[id] = $0 }))
+                            Spacer()
+                            Button { related = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Not related")
                         }
                     }
                 }
-                if let income = preview?.income {
-                    previewLine("Your income", income.yourIncome, strong: true)
-                    ForEach(Array(income.theirs.enumerated()), id: \.offset) { _, part in
-                        previewLine(part.name + " (you hold it for them)", part.amount, strong: false)
-                    }
-                    ForEach(Array(income.receivedBy.enumerated()), id: \.offset) { _, part in
-                        previewLine(part.name + " owes you", part.amount, strong: false)
-                    }
+            }
+            .listRowBackground(paint.field)
+        }
+    }
+
+    /// The accounts chosen, which may post on a day of their own (a card that posts later).
+    private var postings: [TypingRow] {
+        if isShared && kind == .income { return [] }
+        return [Part.from, .to].filter { $0 != categoryPart(kind) }.flatMap { part in
+            card[part].filter { groupOf($0.choice, groups) != "People" }.map { TypingRow(part: part, id: $0.id) }
+        }
+    }
+
+    @ViewBuilder private func postingRow(_ at: TypingRow) -> some View {
+        if let index = card[at.part].firstIndex(where: { $0.id == at.id }) {
+            let row = card[at.part][index]
+            let name = optionOf(row.choice, groups)?.label ?? "The account"
+            let post = { (day: String?) in
+                if let now = card[at.part].firstIndex(where: { $0.id == at.id }) { card[at.part][now].postsOn = day }
+            }
+            if let posts = row.postsOn, let local = Day(posts)?.localDate {
+                HStack {
+                    DatePicker("\(name) posts it on", selection: Binding(get: { local }, set: { post(Day(local: $0).iso) }),
+                               in: date..., displayedComponents: .date)
+                    Button { post(nil) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(faint) }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Same day as the entry")
                 }
-            } footer: {
-                Text(shareFooter)
+            } else {
+                Button("\(name) posts it on another day") { post(day) }
+            }
+        }
+    }
+
+    @ViewBuilder private func incomeRows(_ options: [PickOption]) -> some View {
+        let names = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0.label) })
+        PeopleRow(options: options, chosen: $people)
+        ForEach(people, id: \.self) { id in
+            amountRow(names[id] ?? "", text: Binding(get: { values[id] ?? "" }, set: { values[id] = $0 }))
+        }
+        if !people.isEmpty {
+            Toggle("Someone else received some of it for you", isOn: $othersReceived)
+            if othersReceived {
+                ForEach(people, id: \.self) { id in
+                    amountRow((names[id] ?? "") + " received", text: Binding(get: { received[id] ?? "" }, set: { received[id] = $0 }))
+                }
+            }
+        }
+        if let income = worked?.income {
+            previewLine("Your income", income.yourIncome, strong: true)
+            ForEach(Array(income.theirs.enumerated()), id: \.offset) { _, part in
+                previewLine(part.name + " (you hold it for them)", part.amount, strong: false)
+            }
+            ForEach(Array(income.receivedBy.enumerated()), id: \.offset) { _, part in
+                previewLine(part.name + " owes you", part.amount, strong: false)
             }
         }
     }
@@ -1093,7 +724,7 @@ private struct EntryEditor: View {
     }
 
     private var shareFooter: String {
-        if preview?.income != nil { return "" }
+        if worked?.income != nil { return "" }
         if let previewNote { return previewNote }
         if case .missing(let what) = draftShare, !people.isEmpty { return what }
         return "Share an income you received with the people you choose."
@@ -1107,56 +738,86 @@ private struct EntryEditor: View {
         }
     }
 
+    // MARK: Asking the server
+
+    /// The chips under the payee: names while typing, people after an "@" (an edit offers people only).
+    private func askSuggestions() async {
+        let typed = payee.trimmingCharacters(in: .whitespaces)
+        if typed.isEmpty || person != nil || typed == pickedName {
+            suggestions = PayeeSuggestions()
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        if Task.isCancelled { return }
+        suggestions = (try? await api.payeeSuggestions(typed, peopleOnly: editId != nil)) ?? PayeeSuggestions()
+    }
+
     /// What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
     private func askPreview() async {
-        preview = nil
         previewNote = nil
-        guard shown == "people", case .ready(let share) = draftShare else { return }
+        let key = previewKey
+        guard isShared, key != previewOf, case .ready(let share) = draftShare else { return }
         try? await Task.sleep(for: .milliseconds(400))
         if Task.isCancelled { return }
-        let ask = SharePreviewAsk(total: amount, date: Day(local: date).iso, payee: payee.trimmingCharacters(in: .whitespaces), share: share)
+        let ask = SharePreviewAsk(total: card.total, date: day, payee: payee.trimmingCharacters(in: .whitespaces), share: share)
         do {
-            preview = try await api.sharePreview(ask)
+            let answer = try await api.sharePreview(ask)
+            if Task.isCancelled { return }
+            preview = answer
+            previewOf = key
         } catch {
             if !Task.isCancelled { previewNote = error.localizedDescription }
         }
     }
 
-    private func saveShared() {
-        let share: Share
-        switch draftShare {
-        case .missing(let what): problem = what; return
-        case .ready(let ready): share = ready
-        }
-        var rows: [EntryRow] = []
-        if sharesBill {
-            let paid = paidFrom(amount, account: from, several: severalSide == .from ? several : [],
-                                names: { optionOf($0, groups)?.label ?? "each account" })
-            switch paid {
-            case .missing(let what): problem = what; return
-            case .ready(let ready):
-                rows = several.count > 1 ? ready
-                    : withPostingDay(ready, account: from, day: postsOn.map { Day(local: $0).iso }, date: Day(local: date).iso)
+    // MARK: Saving
+
+    /// The entry as it is sent, or nil with the problem said.
+    private func ready() -> EntryForm? {
+        let text = payee.trimmingCharacters(in: .whitespaces), words = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        var entry = EntryForm(kind: kind.rawValue, date: day, payee: text.isEmpty ? nil : text, comment: words.isEmpty ? nil : words,
+                              tags: tags, relatedId: related?.id)
+        if isShared {
+            switch draftShare {
+            case .missing(let what): problem = what; return nil
+            case .ready(let share): entry.share = share
             }
+            entry.total = card.total
+            if kind == .income { return entry }
+        } else {
+            entry.payeeContact = canName ? person?.id : nil
+            entry.outside = laid.person && outside
         }
+        // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
+        // envelope need its figures.
+        let waiting = share?.mine.isEmpty == true
+        if waiting, card.to.count > 1 || !card.envelopes.isEmpty {
+            problem = previewNote ?? "Working out your share: try again in a moment"
+            return nil
+        }
+        let known = waiting ? layOut(card, groups, bill: BillShare(mine: card.total)) : laid
+        switch draft(card, known, groups, envelopes: envelopes) {
+        case .missing(let what):
+            problem = what
+            return nil
+        case .ready(let rows, let parts):
+            entry.rows = rows
+            entry.envelopes = parts
+            return entry
+        }
+    }
+
+    private func save() {
         problem = nil
+        guard let entry = ready() else { return }
         saving = true
-        let payeeText = payee.trimmingCharacters(in: .whitespaces)
-        let noteText = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let form = EntryForm(kind: kind.rawValue, date: Day(local: date).iso, payee: payeeText.isEmpty ? nil : payeeText,
-                             comment: noteText.isEmpty ? nil : noteText, rows: rows, tags: tagsOf(tags), relatedId: related?.id, total: amount,
-                             share: share)
         Task {
             do {
-                try await api.save(form)
-                clearShared()
-                Haptics.saved()
-                onSaved()
+                if let editId { try await api.update(editId, entry, seen: seen) } else { try await api.save(entry) }
+                finished()
             } catch {
-                if keepOffline(form, error) {
-                    clearShared()
-                    Haptics.saved()
-                    onSaved()
+                if keepOffline(entry, error) {
+                    finished()
                 } else {
                     Haptics.refused()
                     problem = error.localizedDescription
@@ -1166,169 +827,23 @@ private struct EntryEditor: View {
         }
     }
 
-    private func clearShared() {
-        amount = ""; payee = ""; note = ""; tags = ""; people = []; values = [:]; bill = BillSplit(); received = [:]
-        othersReceived = false; related = nil; postsOn = nil; several = []; severalSide = nil; typingRow = nil
+    private func finished() {
+        card.total = ""
+        Haptics.saved()
+        onSaved()
     }
 
-    /// An entry with a person on it is the server's to save. Offline, a new one waits on the phone and is sent when the network returns (Transactions lists it
-    /// until then). A change needs the server there and then. False when it was not kept.
-    private func keepOffline(_ form: EntryForm, _ error: Error) -> Bool {
-        guard (error as? ApiError)?.offline == true, editId == nil, let body = try? api.body(form) else { return false }
-        api.outbox.add(body: body, title: form.payee ?? kind.label, amount: amount, kind: kind.rawValue, date: form.date)
+    /// An entry with a person on it is the server's to save. Offline, a new one waits on the phone and is sent when the
+    /// network returns (Transactions lists it until then). A change needs the server there and then. False when it was not
+    /// kept.
+    private func keepOffline(_ entry: EntryForm, _ error: Error) -> Bool {
+        guard (error as? ApiError)?.offline == true, editId == nil, let body = try? api.body(entry) else { return false }
+        api.outbox.add(body: body, title: entry.payee ?? kind.label, amount: card.total, kind: kind.rawValue, date: entry.date)
         return true
     }
-
-    private func save() {
-        if shown == "people" { return saveShared() }
-        let names: (String) -> String = { optionOf($0, groups)?.label ?? "each account" }
-        let ready: Draft
-        if several.count > 1, let side = severalSide {
-            // The other side: the other account of a transfer, else the category (none on the Add page: it waits).
-            let other = side == .from ? to : from
-            let otherSide = kind == .transfer ? other : (asksCategory ? other : nil)
-            ready = severalDraft(amount, side: side == .from ? "credit" : "debit", several, other: otherSide, names: names)
-        } else if shown == "lines" {
-            ready = splitDraft(amount, from: from, lines)
-        } else {
-            // On the Add page the category side is not drawn, so nothing it may still hold is sent.
-            let f = kind == .income && !asksCategory ? nil : from
-            let t = kind == .expense && !asksCategory ? nil : to
-            ready = draft(kind, amount: amount, from: f, to: t, groups)
-        }
-        switch ready {
-        case .missing(let what):
-            problem = what
-        case .ready(let rows):
-            problem = nil
-            saving = true
-            let day = Day(local: date).iso
-            let form = EntryForm(
-                kind: kind.rawValue,
-                date: day,
-                payee: payee.trimmingCharacters(in: .whitespaces).isEmpty ? nil : payee.trimmingCharacters(in: .whitespaces),
-                comment: note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? nil : note.trimmingCharacters(in: .whitespacesAndNewlines),
-                rows: withPostingDay(rows, account: postingAccount, day: postsOn.map { Day(local: $0).iso }, date: day),
-                tags: tagsOf(tags),
-                relatedId: related?.id,
-                payeeContact: canName ? person?.id : nil,
-                outside: outsidePeople)
-            Task {
-                do {
-                    if let editId {
-                        try await api.update(editId, form, seen: seen)
-                    } else {
-                        try await api.save(form)
-                    }
-                    amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
-                    postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil
-                    Haptics.saved()
-                    onSaved()
-                } catch {
-                    if keepOffline(form, error) {
-                        amount = ""; payee = ""; note = ""; tags = ""; category = nil; lines = [SplitLine(), SplitLine()]
-                        postsOn = nil; related = nil; person = nil; several = []; severalSide = nil; typingRow = nil
-                        Haptics.saved()
-                        onSaved()
-                    } else {
-                        Haptics.refused()
-                        problem = error.localizedDescription
-                    }
-                }
-                saving = false
-            }
-        }
-    }
 }
 
-/// The groups of a side, in a sheet: accounts by type with their balances, or categories. Where a side may hold
-/// several accounts, Select (top right, where Photos and Mail put it) ticks more than one (2026-12-15).
-struct PickerSheet: View {
-    let groups: [PickGroup]
-    let books: Books
-    /// What can be made from here: "account", "expense" or "income" (a category), each handed to `onNew`.
-    var makes: [String] = []
-    var onNew: (String) -> Void = { _ in }
-    /// Offer Select: the accounts ticked, in the list's order (two or more; one is an ordinary pick).
-    var onMany: (([String]) -> Void)? = nil
-    let onPick: (String) -> Void
-    /// While choosing several: what is ticked so far.
-    @State var ticked: [String]? = nil
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if groups.isEmpty && makes.isEmpty {
-                    Text("Nothing to choose yet: add one in finode first.").foregroundStyle(Tokens.muted)
-                }
-                ForEach(groups, id: \.title) { group in
-                    Section(group.title == "Expenses" ? "Expense categories" : group.title == "Income" ? "Income categories" : group.title) {
-                        ForEach(group.options) { option in
-                            Button { tap(option.id) } label: {
-                                HStack(spacing: 12) {
-                                    if let ticked {
-                                        let on = ticked.contains(option.id)
-                                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                            .font(.title3)
-                                            .foregroundStyle(on ? Color.accentColor : Tokens.faint)
-                                            .contentTransition(.symbolEffect(.replace))
-                                    }
-                                    Text(option.label).foregroundStyle(Tokens.text)
-                                    Spacer()
-                                    if let balance = option.balance {
-                                        Text(formatMoney(balance, books.grouping)).font(.figure(14)).foregroundStyle(Tokens.muted)
-                                    }
-                                }
-                            }
-                            .accessibilityAddTraits(ticked?.contains(option.id) == true ? .isSelected : [])
-                        }
-                    }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if !makes.isEmpty && ticked == nil {
-                    HStack {
-                        ForEach(makes, id: \.self) { what in
-                            Button(what == "account" ? "New account" : what == "expense" ? "New expense category" : "New income category", systemImage: "plus") { onNew(what) }
-                                .buttonStyle(.glass)
-                        }
-                    }
-                    .padding()
-                }
-            }
-            .navigationTitle(ticked.map { "\($0.count) selected" } ?? "Choose")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if onMany != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        if let ticked {
-                            Button("Done") { done(ticked) }
-                                .buttonStyle(.inkProminent)
-                                .disabled(ticked.isEmpty)
-                        } else {
-                            Button("Select") { withAnimation(.snappy) { ticked = [] } }
-                        }
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func tap(_ id: String) {
-        guard var now = ticked else { return onPick(id) }
-        if let at = now.firstIndex(of: id) { now.remove(at: at) } else { now.append(id) }
-        withAnimation(.snappy(duration: 0.2)) { ticked = now }
-    }
-
-    private func done(_ chosen: [String]) {
-        let order = groups.flatMap { $0.options.map(\.id) }.filter { chosen.contains($0) }
-        if order.count == 1, let one = order.first { onPick(one) } else if order.count > 1 { onMany?(order) }
-    }
-}
-
-/// Who shares a bill: the person's own list, each ticked on or off.
+/// Who shares an income: the person's own list, each ticked on or off.
 private struct PeopleRow: View {
     let options: [PickOption]
     @Binding var chosen: [String]
@@ -1371,8 +886,20 @@ private struct PeopleRow: View {
     }
 }
 
-/// A new account or category being made from a picker.
-private struct Making: Identifiable { let id: String }
+/// A row being chosen: one there is, or the one still open (`row` nil).
+private struct Picking: Identifiable, Equatable {
+    let part: Part
+    let row: UUID?
+    var id: String { part.rawValue }
+}
 
-/// A row of several accounts, opened in its own sheet.
-private struct RowRef: Identifiable { let id: Int }
+/// A new account, category or envelope being made from a picker, for the row that was being chosen: when the form comes
+/// back with it, it is that row's.
+private struct Making: Identifiable, Equatable {
+    /// "account", "expense", "income" (a category) or "envelope".
+    let what: String
+    let name: String
+    let picking: Picking
+    let known: Set<String>
+    var id: String { what }
+}

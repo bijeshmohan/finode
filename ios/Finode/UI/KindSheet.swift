@@ -65,27 +65,31 @@ struct KindSheet: View {
 }
 
 /// finode's own keypad for the amount on the Add page (2026-12-13): the digits, a decimal point and delete, drawn in
-/// the page's ink. It keeps the amount to two decimal places, as the field did.
+/// the page's ink. It keeps the amount to two decimal places, as the field did. Its keys give way where the screen is short.
 struct Keypad: View {
     @Binding var amount: String
     let paint: KindPaint
 
-    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]
+    private let keys = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".", "0", "⌫"]]
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 6) {
-            ForEach(keys, id: \.self) { key in
-                Button { press(key) } label: {
-                    Group {
-                        if key == "⌫" { Image(systemName: "delete.left") } else { Text(key) }
+        VStack(spacing: 6) {
+            ForEach(keys, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.self) { key in
+                        Button { press(key) } label: {
+                            Group {
+                                if key == "⌫" { Image(systemName: "delete.left") } else { Text(key) }
+                            }
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(paint.ink)
+                            .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 52)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(key == "⌫" ? "Delete a digit" : key == "." ? "Decimal point" : key)
                     }
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(paint.ink)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(key == "⌫" ? "Delete a digit" : key == "." ? "Decimal point" : key)
             }
         }
         .sensoryFeedback(.selection, trigger: amount)
