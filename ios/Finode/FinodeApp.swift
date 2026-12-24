@@ -36,9 +36,7 @@ struct FinodeApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let trial = SwitchTrial.asked {
-                    SwitchTrial(kind: trial)
-                } else if model.signedIn {
+                if model.signedIn {
                     SignedIn(api: model.api)
                         .environmentObject(model.outbox)
                         .environmentObject(model.changes)
