@@ -1,12 +1,11 @@
 package app.finode.entry
 
-import app.finode.api.EntryRow
 import app.finode.api.Share
 import app.finode.api.SharePerson
 
 // A bill or an income shared with people, as the Add screen builds it. The server works out every share and what is
 // owed; this only says what is still missing before it is asked. A bill is always one you paid (2026-12-22): who else
-// paid is not asked, and its account is the page's own "Paid from".
+// paid is not asked, and its accounts are the page's own.
 
 /** How a bill is shared: equally, or by each one's amount, percentage or number of shares. */
 enum class Method(val key: String, val label: String) {
@@ -56,18 +55,6 @@ fun billShare(amount: String, split: BillSplit): ShareDraft {
     return ShareDraft.Ready(
         Share("expense", method = split.method.key, selfValue = split.mine, people = split.people.map { SharePerson(it, value = split.valueOf(it)) }),
     )
-}
-
-/** The accounts a shared bill was paid from, as its rows: one, or several with the last taking the rest. */
-fun paidFrom(amount: String, account: String?, several: List<AccountShare>, names: (String) -> String): Draft {
-    if (several.size > 1) {
-        return when (val d = severalDraft(amount, "credit", several, null, names)) {
-            is Draft.Missing -> d
-            is Draft.Ready -> Draft.Ready(d.rows.filter { it.side == "credit" })
-        }
-    }
-    if (account == null) return Draft.Missing("Choose where it was paid from")
-    return Draft.Ready(listOf(EntryRow(account, "credit", amount)))
 }
 
 /** An income: [from] is the earning category, [to] the account it was paid into, [values] each person's part of it, and

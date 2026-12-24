@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Who shares a bill you paid, and how (2026-12-22, mock-up split-flow/ios.png). You are always in it; tick the others.
-/// It says only that: what the bill was paid from is the page's own "Paid from", and what your share was for is said
-/// later on the entry's page. Every figure is the server's (the share preview). Done keeps it, ✕ leaves it as it was.
+/// It says only that: what the bill was paid from and what your share was for are the page's own rows. Every figure is the server's (the share preview). Done keeps it, ✕ leaves it as it was.
 struct BillSplitSheet: View {
     let api: Api
     let books: Books
@@ -42,7 +41,7 @@ struct BillSplitSheet: View {
                 ScrollView { list }
                     .scrollBounceBehavior(.basedOnSize)
                 summary
-                if valued { Keypad(amount: typed, paint: paper) }
+                if valued { Keypad(amount: typed, paint: paper).layoutPriority(1) }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)

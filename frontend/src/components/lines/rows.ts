@@ -1,6 +1,6 @@
-// The rows of one side of an entry: a row whose amount was typed
-// is "touched"; at most one open row waits for the rest while something is left, and suggests it; a side with one row
-// is the whole amount. The server checks that the sides add up.
+// The rows of one part of an entry (its accounts, its categories, its envelopes): a row whose amount was typed is
+// "touched"; the last row that was not takes the rest, so one row is the whole amount and the rest follows the total.
+// What nobody has taken yet is one more row, still to be chosen. The server checks that the sides add up.
 import { type Grouping, groupAmount } from "../../lib/amount";
 import { allocation } from "../../lib/split";
 import type { FormRow } from "./queries";
@@ -8,8 +8,6 @@ import type { FormRow } from "./queries";
 export interface RowState {
   key: string;
   choice: string | null;
-  /** What a row on a Reserve or a Loan was for, when the money crosses the budget's edge (rowCategoryShown). */
-  category: string | null;
   /** What was typed for the row (only a touched row has one). */
   amount: string;
   /** The day the account posts this line, when it is not the entry's own. */
@@ -17,28 +15,40 @@ export interface RowState {
   touched: boolean;
 }
 
+/** The row still to be chosen is always this one: it is drawn, never kept. */
+export const OPEN = "open";
+const openRow: RowState = { key: OPEN, choice: null, amount: "", postedOn: null, touched: false };
+
 let made = 0;
 
-export function blankRow(): RowState {
+export function rowFor(choice: string): RowState {
   made += 1;
-  return { key: `row-${String(made)}`, choice: null, category: null, amount: "", postedOn: null, touched: false };
+  return { ...openRow, key: `row-${String(made)}`, choice };
 }
 
-/** The rows an entry starts with. Several rows keep their own amounts; one row follows the total. */
-export function startRows(rows: FormRow[], grouping: Grouping): RowState[] {
-  const several = rows.length > 1;
-  const start = rows.map((r) => ({
-    ...blankRow(),
-    choice: r.choice,
-    category: r.category_id,
-    postedOn: r.posted_on,
-    amount: several && r.amount ? groupAmount(r.amount, grouping) : "",
-    touched: several && r.amount !== null,
-  }));
-  return start.length ? start : [blankRow()];
+/** The rows an entry starts with. Several rows keep their own amounts, the last following the total; one row is the
+ * whole. What was left unfiled is not a row: it is worked out. `whole` is what they should add up to, where they may
+ * add up to less (envelopes): then each keeps its amount. */
+export function startRows(
+  rows: Pick<FormRow, "choice" | "amount" | "posted_on">[],
+  grouping: Grouping,
+  whole?: string,
+) {
+  const chosen = rows.filter((r) => r.choice !== null);
+  const amounts = chosen.map((r) => r.amount ?? "");
+  const all = whole === undefined ? chosen.length === rows.length : allocation(whole, amounts, 8).balanced;
+  return chosen.map((r, index): RowState => {
+    const touched = r.amount !== null && !(all && index === chosen.length - 1);
+    return {
+      ...rowFor(r.choice ?? ""),
+      postedOn: r.posted_on,
+      amount: touched ? groupAmount((r.amount ?? "").replace(/\.0+$/, ""), grouping) : "",
+      touched,
+    };
+  });
 }
 
-function rest(rows: RowState[], total: string, places: number) {
+function left(rows: RowState[], total: string, places: number) {
   return allocation(
     total,
     rows.filter((r) => r.touched).map((r) => r.amount),
@@ -46,42 +56,49 @@ function rest(rows: RowState[], total: string, places: number) {
   );
 }
 
-function something(left: ReturnType<typeof rest>): boolean {
-  return !left.over && !left.balanced;
+/** The rows as they are drawn: the chosen ones, and an open one while nothing is chosen or something is left. */
+export function drawn(rows: RowState[], total: string, places: number): RowState[] {
+  if (rows.length === 0) return [openRow];
+  const rest = left(rows, total, places);
+  return rows.every((r) => r.touched) && !rest.over && !rest.balanced ? [...rows, openRow] : rows;
 }
 
-/** The side tidied after a change: an open row added while something is left, spare open rows without an account
- * dropped. */
-export function settle(rows: RowState[], total: string, places: number): RowState[] {
-  const left = rest(rows, total, places);
-  let out = [...rows];
-  const open = () => out.filter((r) => !r.touched);
-  if (something(left) && open().length === 0) out.push(blankRow());
-  const spare = open().slice(1);
-  out = out.filter((r) => !(spare.includes(r) && r.choice === null));
-  if (!something(left) && out.length > 1) out = out.filter((r) => r.touched || r.choice !== null);
-  return out.length ? out : [blankRow()];
+/** Which row takes the rest: the last one nobody typed an amount for (-1: none). */
+export function restIndex(rows: RowState[]): number {
+  return rows.findLastIndex((r) => !r.touched);
 }
 
-/** A row's amount as it is shown and sent: what was typed, or for the first open row what is left. */
+/** A row's amount as it is shown and sent: what was typed, or for the row that takes the rest what is left. */
 export function amountOf(rows: RowState[], index: number, total: string, places: number): string {
   const row = rows[index];
   if (!row) return "";
   if (row.touched) return row.amount;
-  const first = rows.findIndex((r) => !r.touched);
-  const left = rest(rows, total, places);
-  return index === first && something(left) ? left.left : "";
+  const rest = left(rows, total, places);
+  return index === restIndex(rows) && !rest.over && !rest.balanced ? rest.left : "";
 }
 
-/** A row taken away. The last one is emptied instead; one row left on a category side is the whole amount again. */
-export function removeRow(rows: RowState[], index: number, categorySide: boolean): RowState[] {
-  if (rows.length === 1) {
-    const only = rows[0] ?? blankRow();
-    return [{ ...only, choice: null, category: null, amount: "", postedOn: null, touched: false }];
+/** An amount typed into a row; an emptied one is no longer typed. */
+export function withAmount(rows: RowState[], key: string, amount: string): RowState[] {
+  return rows.map((r) => (r.key === key ? { ...r, amount, touched: amount !== "" } : r));
+}
+
+/** Choose `id` on a row (the open one becomes a row of its own). */
+export function withChoice(rows: RowState[], key: string, id: string): RowState[] {
+  if (key === OPEN) return [...rows, rowFor(id)];
+  return rows.map((r) => (r.key === key ? { ...r, choice: id } : r));
+}
+
+/** The ones ticked become the rows: those already there keep their amounts, the new ones wait for theirs. Where a row
+ * went and nobody is left to take its share, the last one does. */
+export function withTicked(rows: RowState[], ids: string[]): RowState[] {
+  const kept = rows.filter((r) => r.choice !== null && ids.includes(r.choice));
+  const fresh = ids.filter((id) => !kept.some((r) => r.choice === id)).map(rowFor);
+  const next = [...kept, ...fresh];
+  const gone = kept.length < rows.length;
+  if ((gone || next.length === 1) && next.every((r) => r.touched)) {
+    return next.map((r, i) => (i === next.length - 1 ? { ...r, amount: "", touched: false } : r));
   }
-  const left = rows.filter((_, i) => i !== index);
-  if (left.length === 1 && categorySide) return left.map((r) => ({ ...r, amount: "", touched: false }));
-  return left;
+  return next;
 }
 
 /** A line cannot post before the entry: moving the entry's date past a posting date puts the line back on it. */

@@ -1,117 +1,108 @@
 package app.finode.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
-import app.finode.api.savedCopy
 import app.finode.api.EntryForm
 import app.finode.api.EntryFormView
+import app.finode.api.IncomePreview
+import app.finode.api.PayeeSuggestions
+import app.finode.api.PersonRef
 import app.finode.api.PickGroup
+import app.finode.api.PickOption
+import app.finode.api.SharePreview
+import app.finode.api.SharePreviewAsk
+import app.finode.api.savedCopy
+import app.finode.entry.BillShare
+import app.finode.entry.BillSplit
+import app.finode.entry.CardRow
 import app.finode.entry.Draft
-import app.finode.entry.newStart
-import app.finode.entry.tagsOf
+import app.finode.entry.EditStart
+import app.finode.entry.EntryCard
 import app.finode.entry.Kind
-import app.finode.entry.SideSpec
+import app.finode.entry.Part
+import app.finode.entry.ShareDraft
+import app.finode.entry.billShare
+import app.finode.entry.categoryPart
 import app.finode.entry.draft
-import app.finode.entry.fromSide
-import app.finode.entry.noCategory
-import app.finode.entry.withPerson
+import app.finode.entry.editStart
+import app.finode.entry.groupOf
+import app.finode.entry.incomeShare
+import app.finode.entry.layOut
+import app.finode.entry.namesOf
 import app.finode.entry.offered
 import app.finode.entry.optionOf
-import app.finode.entry.toSide
+import app.finode.entry.side
+import app.finode.entry.started
+import app.finode.entry.tagsOf
 import app.finode.money.cleanAmount
 import app.finode.money.dateChip
 import app.finode.money.formatMoney
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
-import app.finode.api.SharePreview
-import app.finode.entry.BillSplit
-import app.finode.entry.ShareDraft
-import app.finode.entry.billShare
-import app.finode.entry.incomeShare
-import app.finode.entry.namesOf
-import app.finode.entry.paidFrom
 import app.finode.money.withCurrency
-import app.finode.api.PickOption
-import app.finode.api.SharePreviewAsk
-import app.finode.entry.SplitLine
-import app.finode.entry.leftToAllocate
-import app.finode.entry.splitDraft
-import app.finode.entry.EditStart
-import app.finode.entry.editStart
-import kotlinx.coroutines.delay
 import java.time.LocalDate
-import androidx.compose.material3.SuggestionChip
-import app.finode.api.PayeeSuggestions
-import app.finode.entry.BUDGET_GROUPS
-import app.finode.entry.EARNING
-import app.finode.entry.OUTSIDE_GROUPS
-import app.finode.entry.SPENDING
-import app.finode.entry.withPostingDay
-import app.finode.entry.AccountShare
-import app.finode.entry.severalDraft
-import app.finode.entry.shareAmounts
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-
-private enum class Picking { FROM, TO, CATEGORY }
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 internal const val SAVED_OFFLINE = "Saved on this phone. It will sync when you're back online."
 
@@ -167,11 +158,11 @@ fun AddScreen(
     if (editId == null) {
         // A person's page starts a bill shared with them: "mode=split&with=<person>".
         val sharedWith = ask["with"]?.takeIf { ask["mode"] == "split" }
-        EntryEditor(api, books, f, modifier, null, newStart(f), onBack, onSaved, reload = reload, sharedWith = sharedWith, startKind = startKind)
+        EntryEditor(api, books, f, modifier, null, onBack, onSaved, reload, sharedWith = sharedWith, startKind = startKind)
         return
     }
     when (val start = editStart(f)) {
-        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, start, onBack, onSaved, reload = reload, seen = seen)
+        is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, onBack, onSaved, reload, seen = seen)
         is EditStart.Elsewhere -> EditElsewhere(start.why, f, modifier, onBack, open)
     }
 }
@@ -198,6 +189,24 @@ private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, 
     }
 }
 
+/** The bold page's small sheets. */
+private enum class Panel { PAYEE, NOTE, MORE }
+
+/** A row being chosen: one there is, or the one still open ([row] null). */
+private data class Picking(val part: Part, val row: String?)
+
+/** A new account, category or envelope being made from a picker, for the row that was being chosen: when the form comes
+ * back with it, it is that row's. [what]: "account", "expense" or "income" (a category), or "envelope". */
+private data class Making(val what: String, val name: String, val picking: Picking, val known: Set<String>)
+
+/** Which day is being chosen: the entry's ([row] null), or the day an account posts. */
+private data class Choosing(val row: TypingRow?)
+
+private val cardSaver = Saver<EntryCard, String>(
+    save = { Json.encodeToString(EntryCard.serializer(), it) },
+    restore = { Json.decodeFromString(EntryCard.serializer(), it) },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EntryEditor(
@@ -206,158 +215,126 @@ private fun EntryEditor(
     form: EntryFormView,
     modifier: Modifier,
     editId: String?,
-    start: EditStart.Ready?,
     onBack: (() -> Unit)?,
     onSaved: (String) -> Unit,
-    reload: () -> Unit = {},
+    reload: () -> Unit,
     sharedWith: String? = null,
     startKind: Kind? = null,
     seen: String? = null,
 ) {
-    val t = LocalTokens.current
-    val groups = form.groups
-    // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
-    var kind by rememberSaveable { mutableStateOf(startKind?.takeIf { editId == null } ?: start?.kind ?: Kind.EXPENSE) }
-    // The bold page (2026-12-13): its keypad shows while the amount is being typed; the small sheet it has open.
-    var typing by rememberSaveable { mutableStateOf(true) }
-    var panel by rememberSaveable { mutableStateOf<String?>(null) }
-    var amount by rememberSaveable { mutableStateOf(start?.amount ?: "") }
-    var from by rememberSaveable { mutableStateOf(start?.from) }
-    var to by rememberSaveable { mutableStateOf(start?.to) }
-    var category by rememberSaveable { mutableStateOf(start?.category) }
-    // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
-    var outside by rememberSaveable { mutableStateOf(form.outside) }
-    // An edited entry, or a new one started from somewhere (the same again, a bill to pay), starts from what the form says.
-    val started = editId != null || start != null
-    var date by rememberSaveable { mutableStateOf(if (started) form.date else books.today) }
-    var payee by rememberSaveable { mutableStateOf(if (started) form.payee else "") }
-    var note by rememberSaveable { mutableStateOf(if (started) form.comment else "") }
-    var tags by rememberSaveable { mutableStateOf(if (started) form.tags.joinToString(", ") else "") }
-    // The day the account posts it, when not the entry's own (a card that posts a day or two later).
-    var postsOn by rememberSaveable { mutableStateOf(start?.postedOn) }
-    var related by remember { mutableStateOf(form.related) }
-    // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
-    var person by remember { mutableStateOf(form.payeePerson) }
-    var picked by remember { mutableStateOf(false) }
-    var suggestions by remember { mutableStateOf(PayeeSuggestions()) }
-    var picking by remember { mutableStateOf<Picking?>(null) }
-    // Which day is being chosen: the entry's ("date") or the account's posting day ("posts").
-    var choosing by remember { mutableStateOf<String?>(null) }
-    // A new account or category made from a picker: "account", or the category's tab ("expense", "income").
-    var making by remember { mutableStateOf<String?>(null) }
-    // One category, a split across several ("lines"), or an income shared with people ("people").
-    var mode by rememberSaveable { mutableStateOf(if (start?.lines != null) "lines" else "one") }
-    val lines = remember {
-        val first = start?.lines.orEmpty()
-        mutableStateListOf(*(first + List((2 - first.size).coerceAtLeast(0)) { SplitLine() }).toTypedArray())
-    }
-    var people by remember { mutableStateOf(emptyList<String>()) }
-    // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
-    var bill by remember { mutableStateOf(BillSplit(people = listOfNotNull(sharedWith))) }
-    var splittingBill by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<SharePreview?>(null) }
-    val values = remember { mutableStateMapOf<String, String>() }
-    // Who received some of an income for you.
-    val received = remember { mutableStateMapOf<String, String>() }
-    var othersReceived by rememberSaveable { mutableStateOf(false) }
-    var previewNote by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    // Several accounts on one side (2026-12-15): chosen with Select in the picker; the keypad types into one share
-    // ([typingRow]); a row's sheet ([tuningRow]) sets its posting day or removes it; [adding] picks one more.
-    val several = remember { mutableStateListOf<AccountShare>() }
-    var severalSide by remember { mutableStateOf<Picking?>(null) }
-    var typingRow by remember { mutableStateOf<Int?>(null) }
-    var tuningRow by remember { mutableStateOf<Int?>(null) }
-    var adding by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // Recording asks no category (2026-12-15, the owner's choice): it is given later, on Envelopes. Editing an entry
-    // still names one.
-    val asksCategory = editId != null
+    val groups = form.groups
+    val envelopes = form.envelopes
+    var card by rememberSaveable(stateSaver = cardSaver) {
+        // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
+        mutableStateOf(started(form).let { if (startKind != null && editId == null) it.turned(startKind, form.groups) else it })
+    }
+    var typing by remember { mutableStateOf<TypingRow?>(null) }
+    var date by rememberSaveable { mutableStateOf(form.date) }
+    var payee by rememberSaveable { mutableStateOf(form.payee) }
+    var note by rememberSaveable { mutableStateOf(form.comment) }
+    var tags by rememberSaveable { mutableStateOf(form.tags.joinToString(", ")) }
+    // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
+    var outside by rememberSaveable { mutableStateOf(form.outside) }
+    var related by remember { mutableStateOf(form.related) }
+    // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
+    var person by remember { mutableStateOf(form.payeePerson) }
+    var pickedName by remember { mutableStateOf<String?>(null) }
+    var suggestions by remember { mutableStateOf(PayeeSuggestions()) }
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
+    var picking by remember { mutableStateOf<Picking?>(null) }
+    var choosing by remember { mutableStateOf<Choosing?>(null) }
+    var making by remember { mutableStateOf<Making?>(null) }
+    // What was just made, until the form comes back with it.
+    var made by remember { mutableStateOf<Making?>(null) }
+    // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
+    var bill by remember { mutableStateOf(BillSplit(people = listOfNotNull(sharedWith))) }
+    var splittingBill by remember { mutableStateOf(false) }
+    // An income shared with people, set under More: each one's part, and what they received of it for you.
+    var sharesIncome by rememberSaveable { mutableStateOf(false) }
+    var people by remember { mutableStateOf(emptyList<String>()) }
+    val values = remember { mutableStateMapOf<String, String>() }
+    val received = remember { mutableStateMapOf<String, String>() }
+    var othersReceived by rememberSaveable { mutableStateOf(false) }
+    // What the server makes of a share, and what it was asked: the figures of another amount are never shown.
+    var preview by remember { mutableStateOf<SharePreview?>(null) }
+    var previewOf by remember { mutableStateOf("") }
+    var previewNote by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
 
-    // A choice stays only while the kind still offers it.
-    fun keep(choice: String?, spec: SideSpec) =
-        choice?.takeIf { id -> offered(spec, groups).any { g -> g.options.any { it.id == id } } }
-
-    val personMove = withPerson(kind, from, to, groups)
-    val outsidePeople = personMove && outside
-    val bareTo = kind == Kind.EXPENSE && noCategory(kind, from, groups)
-    val bareFrom = kind == Kind.INCOME && noCategory(kind, to, groups)
-    // Sharing a bill is for a new entry; a shared bill is edited on the web.
+    val kind = card.kind
+    val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
+    // Sharing is for a new entry; a shared bill is edited on the web.
     val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
-    val manyAccounts = several.size > 1 && severalSide != null
-    val canSplit = kind == Kind.EXPENSE && !bareTo && asksCategory
-    val canShare = peopleGroup != null && (kind == Kind.EXPENSE || (kind == Kind.INCOME && !bareFrom && !manyAccounts))
-    val shown = when {
-        mode == "lines" && canSplit -> "lines"
-        canShare && (if (kind == Kind.EXPENSE) bill.people.isNotEmpty() else mode == "people") -> "people"
-        else -> "one"
-    }
-    val sharesBill = shown == "people" && kind == Kind.EXPENSE
+    val canShare = peopleGroup != null && kind != Kind.TRANSFER
+    val sharesBill = canShare && kind == Kind.EXPENSE && bill.people.isNotEmpty()
+    val sharedIncome = canShare && kind == Kind.INCOME && sharesIncome
+    val isShared = sharesBill || sharedIncome
     val draftShare = if (kind == Kind.EXPENSE) {
-        billShare(amount, bill)
+        billShare(card.total, bill)
     } else {
-        incomeShare(amount, from, to, people, values.toMap(), if (othersReceived) received.toMap() else emptyMap())
+        incomeShare(
+            card.total, card.from.firstOrNull()?.choice, card.to.firstOrNull()?.choice, people, values.toMap(),
+            if (othersReceived) received.toMap() else emptyMap(),
+        )
     }
-    val canName = shown == "one" && kind != Kind.TRANSFER
-    val postingAccount = if (kind == Kind.INCOME) to else from
-    val canSelect = editId == null && (shown == "one" || sharesBill)
+    val canName = !isShared && kind != Kind.TRANSFER
+    val previewKey = if (isShared && draftShare is ShareDraft.Ready) "${card.total}|${draftShare.share}" else "none"
+    val worked = preview.takeIf { previewOf == previewKey }
+    // What is yours of a bill; empty until the server has said.
+    val share = if (sharesBill) BillShare(worked?.expense?.userShare.orEmpty(), worked?.expense?.othersOwe.orEmpty()) else null
+    val laid = layOut(card, groups, share).let { if (sharedIncome) it.copy(way = null, person = true) else it }
+    // Every account, category and envelope the form offers.
+    val known = remember(form) { (groups.flatMap { it.options } + envelopes).map { it.id }.toSet() }
 
-    // The account sides (not the category) take several accounts.
-    fun accountSide(which: Picking) = when (kind) {
-        Kind.EXPENSE -> which == Picking.FROM
-        Kind.INCOME -> which == Picking.TO
-        Kind.TRANSFER -> which != Picking.CATEGORY
+    fun turn(next: Kind) {
+        if (next == kind) return
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        typing = null
+        sharesIncome = false
+        card = card.turned(next, groups)
     }
 
-    fun clearSeveral() {
-        several.clear()
-        severalSide = null
-        typingRow = null
-        tuningRow = null
-        adding = false
+    // An income shared with people has one category and one account.
+    fun shareIncome(on: Boolean) {
+        sharesIncome = on
+        if (!on) return
+        typing = null
+        fun one(rows: List<CardRow>) = rows.take(1).map { it.copy(amount = "") }
+        card = card.copy(from = one(card.from), to = one(card.to))
+        panel = Panel.MORE
     }
 
-    // The accounts ticked in the picker become the side's rows; the keypad moves to the first one's share.
-    fun chooseSeveral(ids: List<String>, which: Picking) {
+    // The ones ticked become the part's rows; the keypad moves to the first that waits for its amount.
+    fun choose(ids: List<String>, part: Part) {
         picking = null
-        if (ids.any { app.finode.entry.groupOf(it, groups) == "People" }) {
+        if (ids.size > 1 && part != Part.ENVELOPES && ids.any { groupOf(it, groups) == "People" }) {
             problem = "A person goes alone on their side."
             return
         }
-        several.clear()
-        several.addAll(ids.map { AccountShare(it) })
-        severalSide = which
-        typingRow = 0
-        postsOn = null
-        if (which == Picking.FROM) from = ids.first() else to = ids.first()
+        card = card.ticked(ids, part)
+        val rows = card[part]
+        typing = rows.firstOrNull { it.amount.isEmpty() }?.takeIf { rows.size > 1 }?.let { TypingRow(part, it.id) }
     }
 
-    // A row taken away; one left folds back into the plain tile, keeping its posting day.
-    fun removeShare(index: Int) {
-        if (index !in several.indices) return
-        several.removeAt(index)
-        typingRow = null
-        tuningRow = null
-        if (several.size <= 1) {
-            val left = several.firstOrNull()
-            if (severalSide == Picking.FROM) from = left?.account else to = left?.account
-            postsOn = left?.postsOn
-            clearSeveral()
-        } else if (severalSide == Picking.FROM) {
-            from = several.first().account
-        } else {
-            to = several.first().account
-        }
+    // What was just made goes on the row it was made for.
+    LaunchedEffect(known) {
+        val new = made ?: return@LaunchedEffect
+        val part = new.picking.part
+        val options = if (part == Part.ENVELOPES) envelopes else offered(side(kind, part), groups).flatMap { it.options }
+        val option = options.firstOrNull { it.id !in new.known } ?: return@LaunchedEffect
+        card = card.chosen(option.id, part, new.picking.row)
+        made = null
     }
 
     // The chips under the payee: names while typing, people after an "@" (an edit offers people only).
-    LaunchedEffect(payee, person, picked) {
+    LaunchedEffect(payee, person) {
         suggestions = PayeeSuggestions()
         val typed = payee.trim()
-        if (typed.isEmpty() || person != null || picked) return@LaunchedEffect
+        if (typed.isEmpty() || person != null || typed == pickedName) return@LaunchedEffect
         delay(250)
         suggestions = try {
             api.payeeSuggestions(typed, editId != null)
@@ -367,626 +344,261 @@ private fun EntryEditor(
     }
 
     // What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
-    LaunchedEffect(shown, draftShare, amount) {
-        preview = null
+    LaunchedEffect(previewKey) {
         previewNote = null
-        val ready = draftShare as? ShareDraft.Ready
-        if (shown != "people" || ready == null) return@LaunchedEffect
+        if (!isShared || previewKey == previewOf || draftShare !is ShareDraft.Ready) return@LaunchedEffect
         delay(400)
         try {
-            preview = api.sharePreview(SharePreviewAsk(amount, date, payee.trim(), ready.share))
+            preview = api.sharePreview(SharePreviewAsk(card.total, date, payee.trim(), draftShare.share))
+            previewOf = previewKey
         } catch (e: ApiError) {
             previewNote = e.message
         }
     }
 
+    // The entry as it is sent, or null with the problem said.
+    fun ready(): EntryForm? {
+        var entry = EntryForm(
+            kind = kind.key,
+            date = date,
+            payee = payee.trim().ifEmpty { null },
+            comment = note.trim().ifEmpty { null },
+            tags = tagsOf(tags),
+            relatedId = related?.id,
+        )
+        if (isShared) {
+            when (draftShare) {
+                is ShareDraft.Missing -> {
+                    problem = draftShare.what
+                    return null
+                }
+                is ShareDraft.Ready -> entry = entry.copy(share = draftShare.share, total = card.total)
+            }
+            if (kind == Kind.INCOME) return entry
+        } else {
+            entry = entry.copy(payeeContact = if (canName) person?.id else null, outside = laid.person && outside)
+        }
+        // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
+        // envelope need its figures.
+        val waiting = share != null && share.mine.isEmpty()
+        if (waiting && (card.to.size > 1 || card.envelopes.isNotEmpty())) {
+            problem = previewNote ?: "Working out your share: try again in a moment"
+            return null
+        }
+        val figures = if (waiting) layOut(card, groups, BillShare(mine = card.total)) else laid
+        return when (val d = draft(card, figures, groups, envelopes)) {
+            is Draft.Missing -> {
+                problem = d.what
+                null
+            }
+            is Draft.Ready -> entry.copy(rows = d.rows, envelopes = d.envelopes)
+        }
+    }
+
     fun save() {
-        if (shown == "people") {
-            when (val d = draftShare) {
-                is ShareDraft.Missing -> problem = d.what
-                is ShareDraft.Ready -> {
-                    // A bill's rows are the accounts it was paid from.
-                    val rows = if (!sharesBill) {
-                        emptyList()
-                    } else {
-                        val names = { id: String -> optionOf(id, groups)?.label ?: "an account" }
-                        when (val accounts = paidFrom(amount, from, if (manyAccounts) several.toList() else emptyList(), names)) {
-                            is Draft.Missing -> {
-                                problem = accounts.what
-                                return
-                            }
-                            is Draft.Ready -> if (manyAccounts) accounts.rows else withPostingDay(accounts.rows, postingAccount, postsOn, date)
-                        }
-                    }
-                    problem = null
-                    saving = true
-                    scope.launch {
-                        val shared = EntryForm(
-                            kind = kind.key,
-                            date = date,
-                            payee = payee.trim().ifEmpty { null },
-                            comment = note.trim().ifEmpty { null },
-                            rows = rows,
-                            tags = tagsOf(tags),
-                            relatedId = related?.id,
-                            total = amount,
-                            share = d.share,
-                        )
-                        try {
-                            api.saveEntry(shared)
-                            onSaved("Saved")
-                        } catch (e: ApiError) {
-                            if (e.offline && keepOffline(api, context, shared, payee, kind, amount)) onSaved(SAVED_OFFLINE)
-                            else {
-                                haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                                problem = e.message
-                            }
-                        } finally {
-                            saving = false
-                        }
-                    }
-                }
-            }
-            return
-        }
-        val side = severalSide
-        val ready = when {
-            manyAccounts && side != null -> {
-                // The other side: the other account of a transfer, else the category (none on the Add page: it waits).
-                val other = if (side == Picking.FROM) to else from
-                severalDraft(
-                    amount,
-                    if (side == Picking.FROM) "credit" else "debit",
-                    several.toList(),
-                    if (kind == Kind.TRANSFER || asksCategory) other else null,
-                ) { optionOf(it, groups)?.label ?: "an account" }
-            }
-            shown == "lines" -> splitDraft(amount, from, lines)
-            // On the Add page the category side is not drawn, so nothing it may still hold is sent.
-            else -> draft(
-                kind,
-                amount,
-                if (kind == Kind.INCOME && !asksCategory) null else from,
-                if (kind == Kind.EXPENSE && !asksCategory) null else to,
-                groups,
-            )
-        }
-        when (val d = ready) {
-            is Draft.Missing -> problem = d.what
-            is Draft.Ready -> {
-                problem = null
-                saving = true
-                scope.launch {
-                    var built: EntryForm? = null
-                    try {
-                        val entry = EntryForm(
-                            kind = kind.key,
-                            date = date,
-                            payee = payee.trim().ifEmpty { null },
-                            comment = note.trim().ifEmpty { null },
-                            rows = withPostingDay(d.rows, postingAccount, postsOn, date),
-                            tags = tagsOf(tags),
-                            relatedId = related?.id,
-                            payeeContact = if (canName) person?.id else null,
-                            outside = outsidePeople,
-                        )
-                        built = entry
-                        if (editId != null) api.updateEntry(editId, entry, seen) else api.saveEntry(entry)
-                        onSaved("Saved")
-                    } catch (e: ApiError) {
-                        // An entry with a person on it is the server's to save. Offline, a new one waits to be sent; a
-                        // change needs the server there and then.
-                        val waiting = built?.takeIf { e.offline && editId == null }
-                        problem = when {
-                            waiting != null && keepOffline(api, context, waiting, payee, kind, amount) -> {
-                                onSaved(SAVED_OFFLINE)
-                                null
-                            }
-                            else -> e.message
-                        }
-                        if (problem != null) haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                    } finally {
-                        saving = false
-                    }
-                }
-            }
-        }
-    }
-
-    fun setKind(k: Kind) {
-        if (k != kind) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        kind = k
-        mode = "one"
-        clearSeveral()
-        from = keep(from, fromSide(k))
-        to = keep(to, toSide(k))
-        category = null
-    }
-
-    LaunchedEffect(picking, choosing) { if (picking != null || choosing != null) typing = false }
-
-    // The card that stands in for a side holding several accounts.
-    fun severalCard(title: String, paint: KindPaint): @Composable () -> Unit = {
-        val amounts = shareAmounts(amount, several.toList())
-        SeveralCard(
-            title = title,
-            rows = several.mapIndexed { index, share ->
-                SeveralRow(
-                    option = optionOf(share.account, groups),
-                    amount = amounts[index],
-                    rest = index == several.lastIndex,
-                    active = typingRow == index,
-                    posts = share.postsOn?.let { dateChip(it, books.today) },
-                )
-            },
-            paint = paint,
-            books = books,
-            onShare = { typingRow = it },
-            onRow = { tuningRow = it },
-            onAnother = {
-                adding = true
-                picking = severalSide
-            },
-        )
-    }
-
-    // The whole form, as a column: the bold page's More sheet.
-    val formFields: @Composable () -> Unit = {
-        val t = LocalTokens.current
-        val fromSpec = fromSide(kind)
-        val toSpec = toSide(kind)
-        // The category of an expense or an income is optional (2026-12-13): left out, it waits on Envelopes.
-        // On the Add page the category is not asked (2026-12-15); several accounts on a side are set on the page.
-        val fromHere = !bareFrom && !(kind == Kind.INCOME && !asksCategory) && !(manyAccounts && severalSide == Picking.FROM)
-        val toHere = !bareTo && shown != "lines" && !(kind == Kind.EXPENSE && !asksCategory) && !(manyAccounts && severalSide == Picking.TO)
-        if (fromHere) ChoiceField(fromSpec.title, optionOf(from, groups)?.label, empty = if (kind == Kind.INCOME) "Optional" else "Choose") { picking = Picking.FROM }
-        // A bill is shared from its own sheet (Split on the page); this is a split category or a shared income.
-        if (canSplit || (canShare && kind == Kind.INCOME)) {
-            val modes = listOf("one" to "One") +
-                (if (canSplit) listOf("lines" to "Split") else emptyList()) +
-                (if (canShare) listOf("people" to "Share") else emptyList())
-            KindToggle(modes, shown) { mode = it }
-        }
-        if (toHere) ChoiceField(toSpec.title, optionOf(to, groups)?.label, empty = if (kind == Kind.EXPENSE) "Optional" else "Choose") { picking = Picking.TO }
-        if (shown == "lines") {
-            lines.forEachIndexed { i, line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        PickField("Category ${i + 1}", offered(toSpec, groups), line.category, books) { lines[i] = line.copy(category = it) }
-                    }
-                    FilledField(
-                        value = line.amount,
-                        onValueChange = { lines[i] = line.copy(amount = cleanAmount(it, 2)) },
-                        label = { Text("Amount") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.width(130.dp),
-                    )
-                    if (lines.size > 2) {
-                        IconButton(onClick = { lines.removeAt(i) }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Remove line") }
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { lines.add(SplitLine()) }) { Text("Add a line") }
-                Spacer(Modifier.weight(1f))
-                val left = leftToAllocate(amount, lines)
-                Text(
-                    if (left == "0") "All allocated" else "Left " + formatMoney(left, books.grouping),
-                    color = if (left.startsWith("-")) t.danger else t.muted,
-                    fontSize = 13.sp,
-                )
-            }
-        }
-        if (shown == "people" && kind == Kind.INCOME && peopleGroup != null) {
-            PeopleField(peopleGroup.options, people, books) { people = it }
-            val names = peopleGroup.options.associate { it.id to it.label }
-            people.forEach { id -> ShareValueField(names[id] ?: "", values[id] ?: "", "Amount") { values[id] = it } }
-            if (people.isNotEmpty()) {
-                Text("Each person's part of the income", color = t.muted, fontSize = 13.sp)
-                Row(Modifier.fillMaxWidth().clickable { othersReceived = !othersReceived }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = othersReceived, onCheckedChange = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Someone else received some of it for you", color = t.text, fontSize = 15.sp)
-                }
-                if (othersReceived) {
-                    people.forEach { id -> ShareValueField((names[id] ?: "") + " received", received[id] ?: "", "Amount") { received[id] = it } }
-                }
-            }
-            val income = preview?.income
-            when {
-                income != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    PreviewLine("Your income", income.yourIncome, true, books)
-                    income.theirs.forEach { part -> PreviewLine(part.name + " (you hold it for them)", part.amount, false, books) }
-                    income.receivedBy.forEach { part -> PreviewLine(part.name + " owes you", part.amount, false, books) }
-                }
-                previewNote != null -> Text(previewNote ?: "", color = t.muted, fontSize = 13.sp)
-                draftShare is ShareDraft.Missing && people.isNotEmpty() -> Text(draftShare.what, color = t.muted, fontSize = 13.sp)
-                else -> Text("Share an income you received with the people you choose.", color = t.muted, fontSize = 13.sp)
-            }
-        }
-        if ((bareTo || bareFrom) && asksCategory) {
-            Text("Stays outside the budget, so it takes no category.", color = t.muted, fontSize = 13.sp)
-        }
-        if (personMove) {
-            KindToggle(listOf("inside" to "Inside the budget", "outside" to "Outside the budget"), if (outside) "outside" else "inside") {
-                outside = it == "outside"
-                category = null
-            }
-            Text(
-                if (outside) {
-                    "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit says what it was for."
+        problem = null
+        val entry = ready() ?: return
+        saving = true
+        scope.launch {
+            try {
+                if (editId != null) api.updateEntry(editId, entry, seen) else api.saveEntry(entry)
+                onSaved("Saved")
+            } catch (e: ApiError) {
+                // An entry with a person on it is the server's to save. Offline, a new one waits to be sent; a change
+                // needs the server there and then.
+                if (e.offline && editId == null && keepOffline(api, context, entry, payee, kind, card.total)) {
+                    onSaved(SAVED_OFFLINE)
                 } else {
-                    "Counts in the budget, like any of your accounts."
-                },
-                color = t.muted,
-                fontSize = 13.sp,
-            )
-        }
-        ChoiceField("Date", dateChip(date, books.today)) { choosing = "date" }
-        if ((shown != "people" || sharesBill) && postingAccount != null && !manyAccounts) {
-            val posts = postsOn
-            if (posts == null || posts == date) {
-                TextButton(onClick = { choosing = "posts" }) { Text("The account posts it on another day") }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        ChoiceField("${optionOf(postingAccount, groups)?.label ?: "The account"} posts it on", dateChip(posts, books.today)) { choosing = "posts" }
-                    }
-                    IconButton(onClick = { postsOn = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Same day as the entry") }
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    problem = e.message
                 }
+            } finally {
+                saving = false
             }
         }
-        FilledField(
-            value = payee,
-            onValueChange = {
-                payee = it
-                picked = false
-            },
-            label = { Text("Payee") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) typing = false },
-        )
-        val chosenPerson = person
-        if (chosenPerson != null && canName) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Saved in ${chosenPerson.name}'s activity. Nothing is owed.", color = t.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = { person = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Take the person off") }
-            }
-        }
-        val chipNames = suggestions.names
-        val chipPeople = if (canName) suggestions.people else emptyList()
-        if (chipNames.isNotEmpty() || chipPeople.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                chipNames.forEach { name ->
-                    SuggestionChip(onClick = {
-                        picked = true
-                        payee = name
-                    }, label = { Text(name) })
-                }
-                chipPeople.forEach { p ->
-                    SuggestionChip(onClick = {
-                        picked = true
-                        payee = p.name
-                        person = p
-                    }, label = { Text("@" + p.name) })
-                }
-            }
-        }
-        FilledField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Note") },
-            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) typing = false },
-        )
-        FilledField(
-            value = tags,
-            onValueChange = { tags = it },
-            label = { Text("Tags, parted by commas") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) typing = false },
-        )
-        related?.let { r ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Related to", color = t.muted, fontSize = 12.sp)
-                    Text(r.title + " · " + dateChip(r.date, books.today), color = t.text, fontSize = 15.sp)
-                }
-                IconButton(onClick = { related = null }) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Not related") }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
     }
 
     // An entry's page takes its kind's colour (2026-12-13).
     KindPage(kind) { paint ->
+        val row = typing?.takeIf { at -> card[at.part].size > 1 }?.let { at -> card[at.part].firstOrNull { it.id == at.id } }
         BoldEntryPage(
             paint = paint,
             kind = kind,
-            amount = amount,
+            amount = card.total,
+            typing = row == null,
             payee = payee,
             dateLabel = if (date == books.today) "Today" else dateChip(date, books.today),
             books = books,
             modifier = modifier,
-            from = optionOf(from, groups),
-            to = optionOf(to, groups),
-            fromGroup = app.finode.entry.groupOf(from, groups),
-            toGroup = app.finode.entry.groupOf(to, groups),
-            categorySide = when {
-                shown != "one" || !asksCategory -> null
-                kind == Kind.EXPENSE && !bareTo -> "to"
-                kind == Kind.INCOME && !bareFrom -> "from"
-                else -> null
+            dense = laid.count >= DENSE_CARD,
+            card = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EntryCardView(
+                        card, laid, groups, envelopes, books, paint, typing,
+                        onType = { typing = it },
+                        onPick = { part, at -> picking = Picking(part, at.id.takeIf { at.choice != null }) },
+                        onSwap = {
+                            typing = null
+                            card = card.swapped()
+                        },
+                    )
+                    if (isShared) {
+                        val names = peopleGroup?.options.orEmpty().filter { it.id in (if (sharesBill) bill.people else people) }.map { it.label }
+                        val owed = worked?.expense
+                        val income = worked?.income
+                        // "Asha and Ravi owe ₹2,000", or what the server or the split still asks for.
+                        WithCard(
+                            says = if (names.isEmpty()) "Choose who shares it" else {
+                                namesOf(names) + if (owed != null) " ${if (names.size == 1) "owes" else "owe"} ${money(owed.othersOwe)}" else ""
+                            },
+                            quiet = when {
+                                owed != null -> null
+                                income != null -> "Yours: ${money(income.yourIncome)}"
+                                else -> previewNote ?: (draftShare as? ShareDraft.Missing)?.what?.takeIf { names.isNotEmpty() }
+                            },
+                            paint = paint,
+                        ) { if (sharesBill) splittingBill = true else panel = Panel.MORE }
+                    }
+                }
             },
-            splitLabel = when (shown) {
-                "lines" -> "Split across categories"
-                "people" -> "Shared with people"
-                else -> null
+            chips = {
+                if (payee.isEmpty()) PageChip("Payee", "plus", false, paint) { panel = Panel.PAYEE }
+                // A shared entry says who it is with on a card of its own.
+                if (canShare && !isShared) PageChip("Split", "user", false, paint) { if (kind == Kind.EXPENSE) splittingBill = true else shareIncome(true) }
+                PageChip("Note", "list", note.isNotEmpty(), paint) { panel = Panel.NOTE }
+                val more = related != null || outside || (card.from + card.to).any { it.postsOn != null }
+                PageChip("More", "more", more, paint) { panel = Panel.MORE }
             },
-            canSplit = canSplit || canShare,
-            noteSet = note.isNotEmpty(),
             tagRow = { TagRow(api, tagsOf(tags), { tags = it.joinToString(", ") }, payee, paint) },
-            moreSet = postsOn != null || related != null || outside,
+            keypadAmount = row?.amount ?: card.total,
             problem = problem,
             saving = saving,
             saveLabel = if (editId != null) "Save changes" else "Save ${kind.key}",
             onClose = { onBack?.invoke() },
-            onKind = { setKind(it) },
-            onDate = { choosing = "date" },
-            onAmount = { amount = it },
-            onPick = { which ->
-                picking = when (which) {
-                    "from" -> Picking.FROM
-                    "to" -> Picking.TO
-                    else -> Picking.CATEGORY
-                }
-            },
-            onSwap = {
-                val was = from
-                from = to
-                to = was
-                category = null
-            },
-            splitCard = if (!sharesBill) null else ({
-                val names = peopleGroup?.options.orEmpty().filter { it.id in bill.people }.map { it.label }
-                val money = { value: String -> withCurrency(formatMoney(value, books.grouping), books.currency) }
-                // What is yours and what they owe you, or what the split still asks for.
-                val says = preview?.expense?.let { "You ${money(it.userShare)} · they owe you ${money(it.othersOwe)}" }
-                    ?: previewNote ?: (draftShare as? ShareDraft.Missing)?.what
-                BillSplitTile(namesOf(names), says, paint) { splittingBill = true }
-            }),
-            onSplit = split@{
-                if (kind == Kind.EXPENSE && canShare) {
-                    splittingBill = true
-                    return@split
-                }
-                if (shown == "one") mode = if (canSplit) "lines" else "people"
-                panel = "more"
-            },
-            onPanel = { panel = it },
-            onSave = { save() },
-            fromCard = if (manyAccounts && severalSide == Picking.FROM) severalCard(fromSide(kind).title, paint) else null,
-            toCard = if (manyAccounts && severalSide == Picking.TO) severalCard(toSide(kind).title, paint) else null,
-            keypadAmount = typingRow?.takeIf { manyAccounts && it < several.lastIndex }?.let { several[it].amount } ?: amount,
+            onKind = { turn(it) },
+            onDate = { choosing = Choosing(null) },
+            onPayee = { panel = Panel.PAYEE },
             onKeypad = { typed ->
-                val row = typingRow?.takeIf { manyAccounts && it < several.lastIndex }
-                if (row != null) several[row] = several[row].copy(amount = typed) else amount = typed
+                val at = typing
+                card = if (row != null && at != null) card.changed(at.part, at.id) { it.copy(amount = typed) } else card.copy(total = typed)
             },
-            onAmountTap = { typingRow = null },
+            onAmountTap = { typing = null },
+            onSave = { save() },
         )
-        when (panel) {
-            "payee", "note", "tags" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
-                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (panel) {
-                        "payee" -> {
-                            FilledField(value = payee, onValueChange = {
-                                payee = it
-                                picked = false
-                            }, label = { Text("Payee or merchant") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            val chipPeople = if (canName) suggestions.people else emptyList()
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                suggestions.names.forEach { name ->
-                                    SuggestionChip(onClick = {
-                                        picked = true
-                                        payee = name
-                                        panel = null
-                                    }, label = { Text(name) })
+        panel?.let { which ->
+            ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
+                Column(
+                    Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when (which) {
+                        Panel.PAYEE -> PayeeFields(
+                            payee, suggestions.names, if (canName) suggestions.people else emptyList(), person?.takeIf { canName },
+                            onType = { payee = it },
+                            onTake = { name, someone ->
+                                pickedName = name
+                                payee = name
+                                if (someone != null) person = someone
+                                panel = null
+                            },
+                            onPerson = { person = null },
+                            onDone = { panel = null },
+                        )
+                        Panel.NOTE -> FocusedField(note, { note = it }, "Note", singleLine = false) { panel = null }
+                        Panel.MORE -> {
+                            // What few entries need: a shared income, a loan kept outside the budget, the day an account
+                            // posts, the related entry.
+                            if (kind == Kind.INCOME && peopleGroup != null) {
+                                TickRow("Shared with people", sharesIncome) { shareIncome(!sharesIncome) }
+                                if (sharesIncome) {
+                                    IncomeShareFields(
+                                        peopleGroup.options, people, values, received, othersReceived, worked?.income, books,
+                                        note = previewNote ?: (draftShare as? ShareDraft.Missing)?.what?.takeIf { people.isNotEmpty() }
+                                            ?: "Share an income you received with the people you choose.",
+                                        onPeople = { people = it },
+                                        onOthers = { othersReceived = !othersReceived },
+                                    )
                                 }
-                                chipPeople.forEach { p ->
-                                    SuggestionChip(onClick = {
-                                        picked = true
-                                        payee = p.name
-                                        person = p
-                                        panel = null
-                                    }, label = { Text("@" + p.name) })
+                            }
+                            if (laid.person && !isShared) {
+                                KindToggle(listOf("inside" to "Inside the budget", "outside" to "Outside the budget"), if (outside) "outside" else "inside") { outside = it == "outside" }
+                                Text(
+                                    if (outside) {
+                                        "A large loan kept apart: it does not count in Unallocated. Money from or into Cash or Credit still leaves or enters the budget."
+                                    } else {
+                                        "Counts in the budget, like any of your accounts."
+                                    },
+                                    color = paint.muted,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            // The accounts chosen, which may post on a day of their own (a card that posts later).
+                            if (!sharedIncome) {
+                                listOf(Part.FROM, Part.TO).filter { it != categoryPart(kind) }.forEach { part ->
+                                    card[part].filter { groupOf(it.choice, groups) != "People" }.forEach { at ->
+                                        PostingDay(
+                                            optionOf(at.choice, groups)?.label ?: "The account", at.postsOn, books,
+                                            onChoose = { choosing = Choosing(TypingRow(part, at.id)) },
+                                            onClear = { card = card.changed(part, at.id) { it.copy(postsOn = null) } },
+                                        )
+                                    }
+                                }
+                            }
+                            related?.let { r ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Related to", color = paint.muted, fontSize = 12.sp)
+                                        Text(r.title + " · " + dateChip(r.date, books.today), color = paint.ink, fontSize = 15.sp)
+                                    }
+                                    IconButton(onClick = { related = null }) { FinIcon("close", size = 20.dp, tint = paint.muted, label = "Not related") }
                                 }
                             }
                         }
-                        "note" -> FilledField(value = note, onValueChange = { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-                        else -> FilledField(value = tags, onValueChange = { tags = it }, label = { Text("Tags, parted by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
                 }
             }
-            "more" -> ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
-                Column(
-                    Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    formFields()
-                    Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
-                    Spacer(Modifier.height(16.dp))
-                }
-            }
-            else -> {}
         }
     }
 
     if (splittingBill && peopleGroup != null) {
-        BillSplitSheet(api, books, peopleGroup.options, amount, date, bill, onDismiss = { splittingBill = false }) {
+        BillSplitSheet(api, books, peopleGroup.options, card.total, date, bill, onDismiss = { splittingBill = false }) {
             bill = it
             splittingBill = false
         }
     }
 
-    picking?.let { which ->
-        val shown: List<PickGroup> = when (which) {
-            Picking.FROM -> offered(fromSide(kind), groups)
-            Picking.TO -> offered(toSide(kind), groups)
-            Picking.CATEGORY -> emptyList()
-        }
-        // Select (2026-12-15, the owner's choice, as on iOS): ticks several accounts for one side. A casual user never
-        // meets it; touching and holding an account starts it too.
-        val selectable = canSelect && accountSide(which) && !adding && (severalSide == null || severalSide == which)
-        var ticked by remember(which) { mutableStateOf<List<String>?>(null) }
-        fun pick(id: String) {
-            if (adding) {
-                if (several.none { it.account == id }) several.add(AccountShare(id))
-                adding = false
+    picking?.let { at ->
+        val filing = at.part == Part.ENVELOPES
+        val category = at.part == categoryPart(kind)
+        val rows = card[at.part]
+        val makes = if (filing) "envelope" else if (!category) "account" else if (kind == Kind.INCOME) "income" else "expense"
+        // One side cannot hold what the other has, nor one row what another row has.
+        val across = if (filing || category) emptyList() else card[if (at.part == Part.FROM) Part.TO else Part.FROM]
+        PickerSheet(
+            title = side(kind, at.part).title,
+            groups = if (filing) listOf(PickGroup("", envelopes)) else offered(side(kind, at.part), groups),
+            books = books,
+            holds = filing,
+            noun = if (makes == "income" || makes == "expense") "category" else makes,
+            taken = (across + rows.filter { it.id != at.row }).mapTo(mutableSetOf()) { it.choice },
+            // A part that has several opens with them ticked: that is how one is added or taken off.
+            startTicked = rows.map { it.choice }.takeIf { rows.size > 1 && at.row != null },
+            onDismiss = { picking = null },
+            onNew = { name ->
                 picking = null
-                return
-            }
-            when (which) {
-                Picking.FROM -> from = id
-                Picking.TO -> to = id
-                Picking.CATEGORY -> category = id
-            }
-            if (which != Picking.CATEGORY) category = null
+                making = Making(makes, name, at, known)
+            },
+            onMany = if (sharedIncome) null else ({ ids -> choose(ids, at.part) }),
+        ) { id ->
+            card = card.chosen(id, at.part, at.row)
             picking = null
-        }
-        fun done() {
-            val order = shown.flatMap { g -> g.options.map { it.id } }.filter { it in ticked.orEmpty() }.distinct()
-            when {
-                order.size == 1 -> pick(order.first())
-                order.size > 1 -> chooseSeveral(order, which)
-                else -> ticked = null
-            }
-        }
-        ModalBottomSheet(onDismissRequest = {
-            picking = null
-            adding = false
-        }) {
-            LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                if (selectable) {
-                    item(key = "select") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val chosen = ticked
-                            Text(
-                                if (chosen == null) {
-                                    if (which == Picking.FROM) fromSide(kind).title else toSide(kind).title
-                                } else {
-                                    "${chosen.size} selected"
-                                },
-                                color = t.text,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (chosen == null) {
-                                TextButton(onClick = { ticked = emptyList() }) { Text("Select") }
-                            } else {
-                                Button(onClick = { done() }) { Text("Done") }
-                            }
-                        }
-                    }
-                }
-                shown.forEach { group ->
-                    item(key = "g-${group.title}") {
-                        Text(groupTitle(group.title), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                    }
-                    items(group.options, key = { "${group.title}-${it.id}" }) { option ->
-                        val chosen = ticked
-                        val on = chosen != null && option.id in chosen
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .pickRow(
-                                    onClick = {
-                                        if (chosen != null) {
-                                            ticked = if (on) chosen - option.id else chosen + option.id
-                                        } else {
-                                            pick(option.id)
-                                        }
-                                    },
-                                    onLongClick = if (selectable && chosen == null) {
-                                        {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            ticked = listOf(option.id)
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
-                                .padding(vertical = if (chosen != null) 2.dp else 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (chosen != null) {
-                                Checkbox(checked = on, onCheckedChange = { ticked = if (on) chosen - option.id else chosen + option.id })
-                            }
-                            Text(option.label, color = t.text, modifier = Modifier.weight(1f))
-                            option.balance?.let {
-                                Text(formatMoney(it, books.grouping), color = t.muted, fontFamily = FigureFont, fontSize = 14.sp)
-                            }
-                        }
-                        HorizontalDivider(color = t.border)
-                    }
-                }
-                val titles = shown.map { it.title }.toSet() + when (which) {
-                    Picking.FROM -> fromSide(kind).groups
-                    Picking.TO -> toSide(kind).groups
-                    Picking.CATEGORY -> emptyList()
-                }
-                if (ticked == null) {
-                    item(key = "new") {
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (titles.any { it in BUDGET_GROUPS || it in OUTSIDE_GROUPS }) {
-                                TextButton(onClick = {
-                                    picking = null
-                                    making = "account"
-                                }) { Text("+ New account") }
-                            }
-                            if (SPENDING in titles || EARNING in titles) {
-                                TextButton(onClick = {
-                                    picking = null
-                                    making = if (SPENDING in titles) "expense" else "income"
-                                }) { Text(if (SPENDING in titles) "+ New expense category" else "+ New income category") }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // A row of several accounts: the day it posts, and Remove (one left folds back into the plain tile).
-    tuningRow?.takeIf { it in several.indices }?.let { index ->
-        val share = several[index]
-        ModalBottomSheet(onDismissRequest = { tuningRow = null }) {
-            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(optionOf(share.account, groups)?.label ?: "Account", color = t.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                val day = share.postsOn
-                if (day == null) {
-                    TextButton(onClick = { choosing = "row" }) { Text("Posts on another day") }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { ChoiceField("Posts on", dateChip(day, books.today)) { choosing = "row" } }
-                        IconButton(onClick = { several[index] = share.copy(postsOn = null) }) {
-                            FinIcon("close", size = 20.dp, tint = t.muted, label = "Same day as the entry")
-                        }
-                    }
-                }
-                TextButton(onClick = { removeShare(index) }) { Text("Remove", color = t.danger) }
-                Button(onClick = { tuningRow = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
-            }
         }
     }
 
     choosing?.let { which ->
-        val initial = when (which) {
-            "posts" -> postsOn ?: date
-            "row" -> tuningRow?.let { several.getOrNull(it)?.postsOn } ?: date
-            else -> date
-        }
+        val at = which.row
+        val initial = at?.let { r -> card[r.part].firstOrNull { it.id == r.id }?.postsOn } ?: date
         val state = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(initial).toEpochDay() * DAY_MS)
         DatePickerDialog(
             onDismissRequest = { choosing = null },
@@ -994,10 +606,12 @@ private fun EntryEditor(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
                         val day = LocalDate.ofEpochDay(it / DAY_MS).toString()
-                        when (which) {
-                            "posts" -> postsOn = day
-                            "row" -> tuningRow?.takeIf { it in several.indices }?.let { several[it] = several[it].copy(postsOn = if (day == date) null else day) }
-                            else -> date = day
+                        if (at == null) {
+                            date = day
+                            card = card.dated(day)
+                        } else {
+                            // A line cannot post before its entry.
+                            card = card.changed(at.part, at.id) { row -> row.copy(postsOn = day.takeIf { day > date }) }
                         }
                     }
                     choosing = null
@@ -1007,26 +621,126 @@ private fun EntryEditor(
         ) { DatePicker(state = state) }
     }
 
-    // A new account or category from a picker: once saved, the pickers are loaded again with it in them.
-    when (val what = making) {
-        null -> Unit
-        "account" -> NewAccountSheet(api, { making = null }) {
+    // A new account, category or envelope from a picker: once saved, the form is read again with it in it.
+    making?.let { what ->
+        val dismiss = { making = null }
+        val done: Done = {
+            made = what
             making = null
             reload()
         }
-        else -> NewCategorySheet(api, what, { making = null }) {
-            making = null
-            reload()
+        when (what.what) {
+            "account" -> NewAccountSheet(api, dismiss, done)
+            "envelope" -> EnvelopeFormSheet(api, dismiss, done, startName = what.name)
+            else -> NewCategorySheet(api, what.what, dismiss, done, startName = what.name)
         }
     }
 }
 
 private const val DAY_MS = 86_400_000L
 
-/** A picker row: a tap, and a touch and hold when it starts Select. */
-@OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.pickRow(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
-    combinedClickable(onClick = onClick, onLongClick = onLongClick)
+/** A field that has the keyboard as soon as its sheet opens. */
+@Composable
+private fun FocusedField(value: String, onChange: (String) -> Unit, label: String, singleLine: Boolean, onDone: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    FilledField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = singleLine,
+        keyboardOptions = if (singleLine) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+    )
+}
+
+/** The payee, opened by + Payee or by its name: the field, and under it the names paid before as they are typed, or after
+ * an "@" the people. */
+@Composable
+private fun PayeeFields(
+    payee: String,
+    names: List<String>,
+    people: List<PersonRef>,
+    person: PersonRef?,
+    onType: (String) -> Unit,
+    onTake: (String, PersonRef?) -> Unit,
+    onPerson: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val t = LocalTokens.current
+    FocusedField(payee, onType, "Payee or merchant", singleLine = true, onDone = onDone)
+    if (names.isNotEmpty() || people.isNotEmpty()) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            names.forEach { name -> SuggestionChip(onClick = { onTake(name, null) }, label = { Text(name) }) }
+            people.forEach { p -> SuggestionChip(onClick = { onTake(p.name, p) }, label = { Text("@" + p.name) }) }
+        }
+    }
+    if (person != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Saved in ${person.name}'s activity. Nothing is owed.", color = t.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            IconButton(onClick = onPerson) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Take the person off") }
+        }
+    }
+}
+
+@Composable
+private fun TickRow(label: String, on: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = on, onCheckedChange = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = LocalTokens.current.text, fontSize = 15.sp)
+    }
+}
+
+/** The day an account posts its line, when not the entry's own (a card that posts a day or two later). */
+@Composable
+private fun PostingDay(name: String, day: String?, books: Books, onChoose: () -> Unit, onClear: () -> Unit) {
+    if (day == null) {
+        TextButton(onClick = onChoose) { Text("$name posts it on another day") }
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { ChoiceField("$name posts it on", dateChip(day, books.today), onClick = onChoose) }
+        IconButton(onClick = onClear) { FinIcon("close", size = 20.dp, tint = LocalTokens.current.muted, label = "Same day as the entry") }
+    }
+}
+
+/** An income shared with people: who, each one's part, who received some of it for you, and what the server makes of it. */
+@Composable
+private fun IncomeShareFields(
+    options: List<PickOption>,
+    people: List<String>,
+    values: MutableMap<String, String>,
+    received: MutableMap<String, String>,
+    othersReceived: Boolean,
+    income: IncomePreview?,
+    books: Books,
+    note: String,
+    onPeople: (List<String>) -> Unit,
+    onOthers: () -> Unit,
+) {
+    val t = LocalTokens.current
+    val names = options.associate { it.id to it.label }
+    PeopleField(options, people, onPeople)
+    people.forEach { id -> ShareValueField(names[id].orEmpty(), values[id].orEmpty(), "Amount") { values[id] = it } }
+    if (people.isNotEmpty()) {
+        Text("Each person's part of the income", color = t.muted, fontSize = 13.sp)
+        TickRow("Someone else received some of it for you", othersReceived, onOthers)
+        if (othersReceived) {
+            people.forEach { id -> ShareValueField(names[id].orEmpty() + " received", received[id].orEmpty(), "Amount") { received[id] = it } }
+        }
+    }
+    if (income == null) {
+        Text(note, color = t.muted, fontSize = 13.sp)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        PreviewLine("Your income", income.yourIncome, true, books)
+        income.theirs.forEach { part -> PreviewLine(part.name + " (you hold it for them)", part.amount, false, books) }
+        income.receivedBy.forEach { part -> PreviewLine(part.name + " owes you", part.amount, false, books) }
+    }
+}
 
 /** One person's share (or part) as typed: their name, and the figure at the right. */
 @Composable
@@ -1057,7 +771,7 @@ private fun PreviewLine(label: String, amount: String, strong: Boolean, books: B
 /** Who shares a bill: the person's own list, each ticked on or off. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeopleField(options: List<PickOption>, chosen: List<String>, books: Books, onChange: (List<String>) -> Unit) {
+private fun PeopleField(options: List<PickOption>, chosen: List<String>, onChange: (List<String>) -> Unit) {
     val t = LocalTokens.current
     var open by remember { mutableStateOf(false) }
     val names = options.filter { it.id in chosen }.joinToString(", ") { it.label }
@@ -1114,6 +828,7 @@ internal fun FilledField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val t = LocalTokens.current
     TextField(
@@ -1122,12 +837,8 @@ internal fun FilledField(
         label = label,
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         colors = TextFieldDefaults.colors(focusedContainerColor = t.container, unfocusedContainerColor = t.container),
         modifier = modifier,
     )
-}
-
-@Composable
-private fun PageTitleInline(title: String) {
-    Text(title, style = MaterialTheme.typography.headlineLarge, color = LocalTokens.current.text, modifier = Modifier.padding(top = 24.dp, bottom = 4.dp))
 }

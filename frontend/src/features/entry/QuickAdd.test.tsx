@@ -17,7 +17,7 @@ const PARENTS: Partial<EntryFormView> = {
 };
 
 async function screenWith(form: EntryFormView, answers: Answers) {
-  const rendered = renderInApp(<EntryScreen form={form} categories />, {
+  const rendered = renderInApp(<EntryScreen form={form} />, {
     ...SIGNED_IN,
     "/api/entries": [201, { transaction_id: "t1", recorded: "transaction" }],
     ...answers,
@@ -45,7 +45,7 @@ describe("adding from the picker", () => {
   it("from an expense's To side it makes an expense category and chooses it", async () => {
     const { fetch } = await screenWith(view(PARENTS), { "/api/categories/": [201, { id: NEW, name: "Coffee" }] });
     await userEvent.type(screen.getByLabelText("Amount"), "30");
-    const sheet = await openNew("Spent on", "category");
+    const sheet = await openNew("Category", "category");
     expect(within(sheet).getByPlaceholderText("e.g. Pharmacy")).toBeInTheDocument();
     await userEvent.type(within(sheet).getByLabelText("Name"), "Coffee");
     expect(within(sheet).queryByLabelText("Under")).not.toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("adding from the picker", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "New category" })).not.toBeInTheDocument();
     });
-    await userEvent.click(screen.getByRole("button", { name: /^Paid from/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^From/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect((await sent(fetch, "/api/entries")).rows).toContainEqual(
@@ -73,7 +73,7 @@ describe("adding from the picker", () => {
     const { fetch } = await screenWith(view({ ...PARENTS, kind: "income" }), {
       "/api/categories/": [201, { id: NEW, name: "Freelance" }],
     });
-    const sheet = await openNew("Earned from", "category");
+    const sheet = await openNew("Category", "category");
     expect(within(sheet).getByPlaceholderText("e.g. Freelance")).toBeInTheDocument();
     await userEvent.type(within(sheet).getByLabelText("Name"), "Freelance");
     await userEvent.click(within(sheet).getByRole("button", { name: /Choose an icon/ }));
@@ -86,7 +86,7 @@ describe("adding from the picker", () => {
 
   it("an account of the type chosen, with a balance", async () => {
     const { fetch } = await screenWith(view(PARENTS), { "/api/accounts/": [201, { id: NEW, name: "Pluxee" }] });
-    const sheet = await openNew("Paid from", "account");
+    const sheet = await openNew("From", "account");
     const kind = within(sheet).getByRole("radiogroup", { name: "Kind of account" });
     expect(
       within(kind)
@@ -111,7 +111,7 @@ describe("adding from the picker", () => {
     await screenWith(view(PARENTS), {
       "/api/accounts/": [400, { detail: "'Assets' already has an account called 'Bank'!" }],
     });
-    const sheet = await openNew("Paid from", "account");
+    const sheet = await openNew("From", "account");
     await userEvent.type(within(sheet).getByLabelText("Name"), "Bank");
     await userEvent.click(within(sheet).getByRole("button", { name: "Add account" }));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("already has an account called 'Bank'!");
@@ -120,9 +120,9 @@ describe("adding from the picker", () => {
 
   it("Cancel keeps the row as it was", async () => {
     await screenWith(view(PARENTS), {});
-    const sheet = await openNew("Paid from", "account");
+    const sheet = await openNew("From", "account");
     await userEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "New account" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Account…");
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Choose");
   });
 });

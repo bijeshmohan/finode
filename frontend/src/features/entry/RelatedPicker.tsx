@@ -1,12 +1,11 @@
-// Relating an entry to an earlier one (a refund, a reversal): the Related button, the sheet that finds the earlier
-// entry, and the chip that names it with ✕ to remove the link.
+// Relating an entry to an earlier one (a refund, a reversal): the sheet that finds the earlier entry (opened from
+// More, MoreSheet.tsx, which names it).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { useGrouping } from "../../app/currency";
-import { Icon } from "../../components/Icon";
 import { lineText } from "../../components/RowLine";
 import { Sheet } from "../../components/Sheet";
 import { formatMoney } from "../../lib/money";
@@ -20,67 +19,13 @@ function dayMonth(iso: string): string {
   return `${day.padStart(2, "0")} ${MONTHS[Number(month) - 1] ?? ""}`;
 }
 
-interface RelatedProps {
-  value: Row | null;
-  onChange: (row: Row | null) => void;
-  /** The entry being edited: never related to itself. */
-  exclude?: string | undefined;
-}
-
-export function Related({ value, onChange, exclude }: RelatedProps) {
+/** An entry named in one line: "Zepto · 02 Nov · 450". */
+export function useRowName(): (row: Row) => string {
   const grouping = useGrouping();
-  const [open, setOpen] = useState(false);
-  if (value) {
-    return (
-      <div className={styles.chipNote}>
-        <span>
-          <small>Related to</small>
-          <b>
-            {value.title} · {dayMonth(value.date)} · {formatMoney(value.amount, grouping)}
-          </b>
-        </span>
-        <button
-          type="button"
-          className={styles.linkButton}
-          aria-label="Remove the link"
-          onClick={() => {
-            onChange(null);
-          }}
-        >
-          ✕
-        </button>
-      </div>
-    );
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className={styles.metaChip}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        <Icon name="link" />
-        Related
-      </button>
-      {open && (
-        <RelatedSheet
-          exclude={exclude}
-          onClose={() => {
-            setOpen(false);
-          }}
-          onPick={(row) => {
-            onChange(row);
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
+  return (row) => `${row.title} · ${dayMonth(row.date)} · ${formatMoney(row.amount, grouping)}`;
 }
 
-function RelatedSheet({
+export function RelatedSheet({
   exclude,
   onClose,
   onPick,

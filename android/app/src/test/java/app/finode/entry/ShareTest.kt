@@ -1,6 +1,5 @@
 package app.finode.entry
 
-import app.finode.api.EntryRow
 import app.finode.api.Share
 import app.finode.api.SharePerson
 import app.finode.api.SharedPerson
@@ -36,17 +35,6 @@ class ShareTest {
         assertEquals(listOf("ravi"), split.toggled("asha").toggled("ravi").people)
         assertEquals("40", split.withValue("asha", "40").valueOf("asha"))
         assertEquals("60", split.withValue(null, "60").mine)
-    }
-
-    @Test
-    fun aBillIsPaidFromOneAccountOrSeveral() {
-        val names = { id: String -> id }
-        assertEquals(Draft.Ready(listOf(EntryRow("bank", "credit", "3000"))), paidFrom("3000", "bank", emptyList(), names))
-        assertEquals(Draft.Missing("Choose where it was paid from"), paidFrom("3000", null, emptyList(), names))
-        assertEquals(
-            Draft.Ready(listOf(EntryRow("bank", "credit", "2000"), EntryRow("card", "credit", "1000"))),
-            paidFrom("3000", "bank", listOf(AccountShare("bank", "2000"), AccountShare("card")), names),
-        )
     }
 
     @Test

@@ -1,8 +1,9 @@
-// The payee, with the chips of people you pay: names only, while you type; a chip fills the
-// payee and moves on to the amount, never an account. After an "@", your people: choosing one names them on an expense
+// The payee (optional): nothing is drawn until "+ Payee" opens the field (the owner's choice, 2026-12-24), and once there
+// is a name it stands under the amount and opens the field again. With the chips of people you pay: names only, while you type; a chip fills the
+// payee, never an account. After an "@", your people: choosing one names them on an expense
 // or an income (a gift, nothing owed), shown in a chip with ✕ to take them off.
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
@@ -17,19 +18,18 @@ interface PayeeProps {
   editing: boolean;
   /** People can be named on an expense or an income only. */
   canName: boolean;
-  /** What the empty field says. */
-  placeholder?: string;
+  /** Whether the field is open to type in. */
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
 }
 
-export function PayeeField({
-  value,
-  onChange,
-  person,
-  onPerson,
-  editing,
-  canName,
-  placeholder = "Payee or Merchant?",
-}: PayeeProps) {
+/** A tap on a chip keeps the field's focus, so the field is still there when the tap lands. */
+const keepFocus = (event: MouseEvent) => {
+  event.preventDefault();
+};
+
+export function PayeeField({ value, onChange, person, onPerson, editing, canName, open, onOpen, onClose }: PayeeProps) {
   const api = useApi();
   // A chip just chosen: the suggestions go until something is typed again.
   const [picked, setPicked] = useState(false);
@@ -42,31 +42,48 @@ export function PayeeField({
           params: { query: { payee: typed, ...(editing ? { only: "people" } : {}) } },
         }),
       ),
-    enabled: typed !== "" && !person && !picked,
+    enabled: open && typed !== "" && !person && !picked,
     staleTime: 30_000,
   });
   const shown = picked || typed === "" ? undefined : suggestions.data;
   const names = shown?.names ?? [];
   const people = canName ? (shown?.people ?? []) : [];
 
+  if (!open && typed === "") return null;
   return (
     <div className={styles.payee}>
-      <label className={styles.payeeLabel}>
-        <span className="sr-only">Payee</span>
-        <input
-          id="payee"
-          type="text"
-          maxLength={40}
-          placeholder={placeholder}
-          autoComplete="off"
-          autoCapitalize="words"
-          value={value}
-          onChange={(event) => {
-            setPicked(false);
-            onChange(event.target.value);
-          }}
-        />
-      </label>
+      {!open && (
+        <button type="button" className={styles.payeeName} aria-label={`Payee: ${typed}`} onClick={onOpen}>
+          {typed}
+        </button>
+      )}
+      {open && (
+        <label className={styles.payeeLabel}>
+          <span className="sr-only">Payee</span>
+          <input
+            id="payee"
+            type="text"
+            maxLength={40}
+            placeholder="Payee"
+            enterKeyHint="done"
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field opens because the person asked to type in it
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="words"
+            value={value}
+            onChange={(event) => {
+              setPicked(false);
+              onChange(event.target.value);
+            }}
+            onBlur={onClose}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== "Escape") return;
+              event.preventDefault(); // Enter ends the name, it does not save the entry
+              onClose();
+            }}
+          />
+        </label>
+      )}
       {person && (
         <div className={styles.chipNote}>
           <span>
@@ -93,10 +110,11 @@ export function PayeeField({
               key={name}
               type="button"
               className={styles.chip}
+              onMouseDown={keepFocus}
               onClick={() => {
                 setPicked(true);
                 onChange(name);
-                document.getElementById("total")?.focus();
+                onClose();
               }}
             >
               {name}
@@ -107,10 +125,12 @@ export function PayeeField({
               key={p.id}
               type="button"
               className={`${styles.chip} ${styles.personChip}`}
+              onMouseDown={keepFocus}
               onClick={() => {
                 setPicked(true);
                 onChange(p.name);
                 onPerson({ id: p.id, name: p.name });
+                onClose();
               }}
             >
               {p.name}

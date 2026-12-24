@@ -57,6 +57,12 @@ def named_person(person: UUID | None, kind: str) -> tuple[UUID | None, str]:
     return person, "sent" if kind == "expense" else "received"
 
 
+def no_envelopes(form: EntryForm, what: str) -> None:
+    """The form chooses envelopes for ordinary entries and bills; what people's entries need is filed from their page."""
+    if form.envelopes:
+        raise ValueError(f"envelopes are not chosen here for {what}: set them on the entry's page!")
+
+
 def person_transfer(people: set[UUID], rows: list[EntryRow], form: EntryForm) -> tuple[UUID, TransferCreate]:
     """The loan or borrowing the form describes: one person and one of your accounts, one amount. A person on the To side
     is money lent to them, on the From side money borrowed from them. Kept outside the budget (`form.outside`), the
@@ -193,10 +199,12 @@ class EntryService:
                 comment=comment,
                 tags=form.tags,
                 related_id=form.related_id,
+                envelopes=form.envelopes,
             )
             return EntrySaved(transaction_id=self._shared_id(bill.transaction_id), recorded="expense-shared")
         if form.share is None:
             raise ValueError("nothing is shared!")
+        no_envelopes(form, "income shared with people")
         income = self.incomes.create(
             income_create(form, form.share, people),
             key=key,
@@ -227,11 +235,17 @@ class EntryService:
         if isinstance(form.share, ExpenseShare):
             self.release(transaction_id, purposes, "bill")
             self.expenses.convert(
-                transaction_id, expense_create(form, form.share, people), comment, form.tags, form.related_id
+                transaction_id,
+                expense_create(form, form.share, people),
+                comment,
+                form.tags,
+                form.related_id,
+                form.envelopes,
             )
             return EntrySaved(transaction_id=transaction_id, recorded="expense-shared")
         if form.share is None:
             raise ValueError("nothing is shared!")
+        no_envelopes(form, "income shared with people")
         self.release(transaction_id, purposes, "income")
         self.incomes.convert(
             transaction_id, income_create(form, form.share, people), comment, form.tags, form.related_id
@@ -252,6 +266,7 @@ class EntryService:
             if people & {r.choice for r in form.rows}:
                 if form.tags or form.related_id:
                     raise ValueError("tags and related entries are not available for money moved to or from a person!")
+                no_envelopes(form, "money moved to or from a person")
                 person, data = person_transfer(people, form.rows, form)
                 return EntrySaved(transaction_id=self.transfers.move(person, data, key), recorded="transfer")
             gift, way = named_person(form.payee_contact, form.kind)
@@ -263,6 +278,7 @@ class EntryService:
                     postings=self.postings(form.rows),
                     related_id=form.related_id,
                     tags=form.tags,
+                    envelopes=form.envelopes or [],
                 ),
                 commit=False,
                 transaction_id=transaction_id,
@@ -310,6 +326,7 @@ class EntryService:
                 return self._update_shared(transaction_id, form, people, purposes)
             if people & {r.choice for r in form.rows}:
                 # A person on one side of a transfer: the entry becomes (or stays) a loan or a borrowing, in place.
+                no_envelopes(form, "money moved to or from a person")
                 self.release(transaction_id, purposes, "loan")
                 person, loan = person_transfer(people, form.rows, form)
                 self.transfers.convert(transaction_id, person, loan, form.tags, form.related_id)
@@ -325,6 +342,8 @@ class EntryService:
                 "related_id": form.related_id,
                 "tags": form.tags,
             }
+            if form.envelopes is not None:
+                changes["envelopes"] = form.envelopes
             if form.date:
                 changes["date"] = form.date  # without one, the entry keeps its own
             self.transactions.update(transaction_id, TransactionUpdate.model_validate(changes))

@@ -3416,6 +3416,20 @@
             ],
             "title": "Date"
           },
+          "envelopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EnvelopePart-Input"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envelopes"
+          },
           "kind": {
             "default": "other",
             "enum": [
@@ -3548,6 +3562,20 @@
             "title": "Editing",
             "type": "boolean"
           },
+          "envelope_rows": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopePart-Output"
+            },
+            "title": "Envelope Rows",
+            "type": "array"
+          },
+          "envelopes": {
+            "items": {
+              "$ref": "#/components/schemas/EnvelopeOption"
+            },
+            "title": "Envelopes",
+            "type": "array"
+          },
           "expense_share": {
             "$ref": "#/components/schemas/ExpenseShare-Output"
           },
@@ -3679,7 +3707,9 @@
           "income_share",
           "person_page",
           "groups",
-          "account_types"
+          "account_types",
+          "envelopes",
+          "envelope_rows"
         ],
         "title": "EntryFormView",
         "type": "object"
@@ -4205,7 +4235,33 @@
         "title": "EnvelopeMoveRead",
         "type": "object"
       },
-      "EnvelopePart": {
+      "EnvelopeOption": {
+        "description": "An envelope the Add screen can choose, with what it holds before the entry on the form takes anything from it.",
+        "properties": {
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "balance"
+        ],
+        "title": "EnvelopeOption",
+        "type": "object"
+      },
+      "EnvelopePart-Input": {
         "description": "Part of an entry's money that crossed the budget's edge, from (or back into) one envelope.",
         "properties": {
           "amount": {
@@ -4220,6 +4276,27 @@
               }
             ],
             "title": "Amount"
+          },
+          "envelope_id": {
+            "format": "uuid",
+            "title": "Envelope Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "amount"
+        ],
+        "title": "EnvelopePart",
+        "type": "object"
+      },
+      "EnvelopePart-Output": {
+        "description": "Part of an entry's money that crossed the budget's edge, from (or back into) one envelope.",
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,25}0*$)\\d{0,16}\\.\\d{0,8}0*$)",
+            "title": "Amount",
+            "type": "string"
           },
           "envelope_id": {
             "format": "uuid",
@@ -4422,7 +4499,7 @@
         "properties": {
           "parts": {
             "items": {
-              "$ref": "#/components/schemas/EnvelopePart"
+              "$ref": "#/components/schemas/EnvelopePart-Input"
             },
             "title": "Parts",
             "type": "array"
@@ -8506,7 +8583,7 @@
           },
           "parts": {
             "items": {
-              "$ref": "#/components/schemas/EnvelopePart"
+              "$ref": "#/components/schemas/EnvelopePart-Input"
             },
             "title": "Parts",
             "type": "array"
@@ -9134,7 +9211,7 @@
           },
           "envelopes": {
             "items": {
-              "$ref": "#/components/schemas/EnvelopePart"
+              "$ref": "#/components/schemas/EnvelopePart-Input"
             },
             "title": "Envelopes",
             "type": "array"
@@ -9701,7 +9778,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/EnvelopePart"
+                  "$ref": "#/components/schemas/EnvelopePart-Input"
                 },
                 "type": "array"
               },
@@ -16463,7 +16540,7 @@
     },
     "/api/views/entry-form": {
       "get": {
-        "description": "Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a\n`category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,\ninside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their\nbalances and budget flags, the people, the categories, and where a new account or category can go.",
+        "description": "Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a\n`category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,\ninside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their\nbalances and budget flags, the people, the categories, the envelopes, and where a new account or category can go.",
         "operationId": "entry_form_api_views_entry_form_get",
         "parameters": [
           {

@@ -29,7 +29,8 @@ artifact.
 | `auth/TokenStore.kt` | The session sealed with a Keystore key, excluded from backups |
 | `money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `books/` | The person's books on the phone and the pages worked out from them (see Offline) |
-| `entry/Kinds.kt` | What each kind of entry offers, and which line carries a category |
+| `entry/Kinds.kt` | What each kind of entry offers on each side |
+| `entry/Card.kt` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
 | `ui/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |
 
 ## Offline and opening instantly

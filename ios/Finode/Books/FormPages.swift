@@ -29,7 +29,30 @@ struct FormPages {
     /// An entry to edit, or a new one: blank, or opened from somewhere (`ask`, the address of `/api/views/entry-form`).
     /// Nil when what it asks for is not in the books.
     func entry(_ entryId: String?, ask: [String: String] = [:]) -> EntryFormView? {
-        entryId.map { ledger.entriesById[$0].map(edit) } ?? new(ask)
+        var form = entryId.map { ledger.entriesById[$0].map(edit) } ?? new(ask)
+        let held = spent(entryId ?? ask["repeat"])
+        form?.envelopes = envelopes(editing: entryId, used: entryId == nil ? [] : Set(held.map(\.envelopeId)))
+        let offered = Set(form?.envelopes?.map(\.id) ?? [])
+        form?.envelopeRows = held.filter { offered.contains($0.envelopeId) }
+        return form
+    }
+
+    /// What an entry's envelopes paid (or got back), most first.
+    private func spent(_ entryId: String?) -> [EnvelopePartBody] {
+        guard let entryId else { return [] }
+        return ledger.legs.filter { $0.move.transactionId == entryId }
+            .compactMap { leg in ledger.envelopes[leg.envelopeId].flatMap { $0.systemKey == nil ? ($0.name.lowercased(), abs(leg.amount), $0.id) : nil } }
+            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : inOrder($0.0, $1.0) }
+            .map { EnvelopePartBody(envelopeId: $0.2, amount: amountText($0.1)) }
+    }
+
+    /// The open envelopes (and the closed ones the entry being changed uses), A to Z, each with what it holds today
+    /// without that entry.
+    private func envelopes(editing entryId: String?, used: Set<String>) -> [PickOption] {
+        let day = today.iso
+        let held = Dictionary(grouping: ledger.legs.filter { $0.move.date <= day && (entryId == nil || $0.move.transactionId != entryId) }) { $0.envelopeId }
+        return byName(ledger.envelopes.values.filter { $0.systemKey == nil && ($0.closedOn == nil || used.contains($0.id)) }, \.name)
+            .map { PickOption(id: $0.id, label: $0.name, balance: amountText((held[$0.id] ?? []).map(\.amount).total())) }
     }
 
     private func sum(_ lines: [Line]) -> String { amountText(lines.filter(\.debit).total()) }

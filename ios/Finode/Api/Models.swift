@@ -159,6 +159,9 @@ struct EntryFormView: Decodable {
     var payeePerson: PersonRef? = nil
     /// Money with a person kept outside the budget (their Outside account).
     var outside: Bool? = nil
+    /// The envelopes it can come from, A to Z, and the ones it starts with (an edited or repeated entry's).
+    var envelopes: [PickOption]? = nil
+    var envelopeRows: [EnvelopePartBody]? = nil
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
@@ -197,6 +200,9 @@ struct EntryForm: Codable, Equatable {
     /// A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
     /// other side is a Cash or Credit account.
     var outside: Bool = false
+    /// How what left the budget (or came back into it) is split across envelopes. Nil: not said (a new entry waits to be
+    /// sorted, a changed one keeps its split); empty: in none.
+    var envelopes: [EnvelopePartBody]? = nil
 }
 
 extension EntryForm {
@@ -209,7 +215,8 @@ extension EntryForm {
             rows: try box.decodeIfPresent([EntryRow].self, forKey: .rows) ?? [], tags: try box.decodeIfPresent([String].self, forKey: .tags) ?? [],
             relatedId: try box.decodeIfPresent(String.self, forKey: .relatedId), payeeContact: try box.decodeIfPresent(String.self, forKey: .payeeContact),
             total: try box.decodeIfPresent(String.self, forKey: .total), share: try box.decodeIfPresent(Share.self, forKey: .share),
-            outside: try box.decodeIfPresent(Bool.self, forKey: .outside) ?? false)
+            outside: try box.decodeIfPresent(Bool.self, forKey: .outside) ?? false,
+            envelopes: try box.decodeIfPresent([EnvelopePartBody].self, forKey: .envelopes))
     }
 }
 

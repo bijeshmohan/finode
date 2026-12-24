@@ -269,7 +269,7 @@ fun budgetColour(inBudget: Boolean): Color {
 /** An account type's Material Symbol (res/drawable/ic_type_*), bare, in the budget's colour or the rest's. The server
  * names the type by its icon in the shared set (category-icons.json `types`); here each becomes the platform's own. */
 @Composable
-fun TypeIcon(icon: String, inBudget: Boolean, size: Dp = 22.dp) {
+fun TypeIcon(icon: String, inBudget: Boolean, size: Dp = 22.dp, tint: Color = budgetColour(inBudget)) {
     val drawable = when (icon) {
         "banknote" -> R.drawable.ic_type_cash
         "credit-card" -> R.drawable.ic_type_credit
@@ -278,9 +278,9 @@ fun TypeIcon(icon: String, inBudget: Boolean, size: Dp = 22.dp) {
         else -> null
     }
     if (drawable == null) {
-        FinIcon(icon, size = size, tint = budgetColour(inBudget))
+        FinIcon(icon, size = size, tint = tint)
     } else {
-        Icon(painterResource(drawable), contentDescription = null, tint = budgetColour(inBudget), modifier = Modifier.size(size))
+        Icon(painterResource(drawable), contentDescription = null, tint = tint, modifier = Modifier.size(size))
     }
 }
 

@@ -59,9 +59,9 @@ The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) 
 
 - A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. On a phone nothing is focused (that would raise the keypad over the screen); the grey `0.00` stays until the first digit.
 - A kind switcher, **Expense · Income · Transfer**, whose pill glides to the chosen button. The kind only narrows the account pickers.
-- **From** and **To** tiles (their headings follow the kind: Paid from / Spent on…). A side lists its rows; a chosen row's settings glyph opens its amount, its day and Remove. Only "left to allocate" and "over" speak under a side.
-- The **date is a chip** ("Today, 24 Oct"), the note a plain field, and the form ends with Save alone.
-- **Payee chips**: only while typing (nothing for an empty field), one row on any width, chips that would not fit are hidden; they go once one is chosen.
+- **One card** laid out like an entry's own page: a row for the account, the category and the envelope, each with a quiet label. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
+- The **date is a chip** at the top, and nothing optional takes room before it is used: **+ Payee**, **Note**, **Split** and **More** are chips under the card, and the form ends with Save alone.
+- **Payee suggestions** only while typing, one row on any width.
 
 ## Amounts
 

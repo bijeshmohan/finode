@@ -139,6 +139,7 @@ private class Changing(private val rows: Rows, private val now: Instant, private
         val lines = kept(entry.id, form.rows, before)
         val spent = spends(entry.id)
         val parts = when {
+            form.envelopes != null -> checked(lines, form.envelopes, keep = spent.keys)
             spent.isEmpty() -> emptyMap()
             letsGo(lines, spent) -> emptyMap()
             else -> spent
@@ -272,7 +273,8 @@ private class Changing(private val rows: Rows, private val now: Instant, private
         return false
     }
 
-    private fun checked(lines: List<LineRow>, parts: List<EnvelopePartBody>): Map<String, BigDecimal> {
+    /** The parts as they are kept. [keep]: envelopes the entry already uses, which may be closed by now. */
+    private fun checked(lines: List<LineRow>, parts: List<EnvelopePartBody>, keep: Set<String> = emptySet()): Map<String, BigDecimal> {
         val flow = flow(lines)
         val merged = parts.groupBy({ it.envelopeId }, { BigDecimal(it.amount) }).mapValues { (_, all) -> all.fold(ZERO, BigDecimal::add) }
         if (merged.isNotEmpty() && flow.signum() == 0) {
@@ -280,7 +282,7 @@ private class Changing(private val rows: Rows, private val now: Instant, private
         }
         for ((id, amount) in merged) {
             val envelope = envelopes[id]?.takeIf { it.systemKey == null } ?: throw Refused("envelope not found!")
-            if (envelope.closedOn != null) throw Refused("'${envelope.name}' is closed: reopen it to use it!")
+            if (envelope.closedOn != null && id !in keep) throw Refused("'${envelope.name}' is closed: reopen it to use it!")
             if (amount.signum() <= 0) throw Refused("an envelope's part must be more than zero!")
         }
         val total = merged.values.fold(ZERO, BigDecimal::add)

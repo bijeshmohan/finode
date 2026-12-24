@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..models.transaction import PostingSide
 from .day import Day
+from .envelope import EnvelopePart
 
 
 class EntryRow(BaseModel):
@@ -87,6 +88,10 @@ class EntryForm(BaseModel):
     # income has no rows.
     total: Decimal | None = None
     share: Share | None = None
+    # How the money that leaves (or comes back into) the budget is split across envelopes, chosen on the form
+    # (2026-12-24); your own share's on a shared bill. None: not said (a new entry waits to be filed, an edit keeps the
+    # split it has); []: in no envelope.
+    envelopes: list[EnvelopePart] | None = None
 
 
 class EntrySaved(BaseModel):

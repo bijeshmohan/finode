@@ -1,0 +1,70 @@
+/* The More sheet of the Add screen: a line for each thing it can say. */
+.sheet {
+  margin-bottom: var(--space-4);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.25rem;
+  color: var(--text);
+}
+.line + .line {
+  border-top: 1px solid var(--border);
+}
+.line > span {
+  min-width: 0;
+}
+.line small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.line b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.line input {
+  flex: none;
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+}
+.wide {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link {
+  flex: none;
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.done {
+  width: 100%;
+  min-height: 3.125rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -39,6 +39,7 @@ from ..schemas.envelope import (
     EnvelopesRead,
     EnvelopeUpdate,
 )
+from ..schemas.transaction import TransactionRead
 from .account import AccountService
 from .account_types import in_budget as budgeted
 from .envelope_split import EnvelopeError, EnvelopeSplit
@@ -536,6 +537,27 @@ class EnvelopeService:
             parts=parts,
             dues=self.er.dues_paid(transaction_id) if flow == 0 else ZERO,
         )
+
+    def choices(
+        self, editing: TransactionRead | None = None, repeat: UUID | None = None
+    ) -> tuple[list[tuple[UUID, str, Decimal]], list[EnvelopePart]]:
+        """What the Add screen offers: the envelopes A to Z (id, name, what it holds without the entry being edited),
+        closed ones only when that entry uses them, and the split it starts with (the entry's, or the repeated one's)."""
+        source = editing.id if editing else repeat
+        spends = self.er.spends_of([source]).get(source, []) if source is not None else []
+        every = self.er.envelopes()
+        offered = {e.id for e in every if e.closed_on is None}
+        today = local_today()
+        balances = self.er.balances(today)
+        if editing is not None:
+            offered |= {i for i, _ in spends}
+            if editing.date <= today:
+                for envelope_id, amount in spends:
+                    balances[envelope_id] += amount
+        parts = [EnvelopePart(envelope_id=i, amount=abs(amount)) for i, amount in spends if i in offered]
+        names = {e.id: e.name.lower() for e in every}
+        parts.sort(key=lambda p: (-p.amount, names[p.envelope_id]))
+        return [(e.id, e.name, balances[e.id]) for e in every if e.id in offered], parts
 
     def set_split(self, transaction_id: UUID, parts: list[EnvelopePart]) -> EnvelopeSplitRead:
         """Make an entry's envelope split the given parts ([] takes it off), and save."""

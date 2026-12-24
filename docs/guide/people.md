@@ -31,20 +31,18 @@ An entry you already recorded can become a loan too: open it, choose **Transfer*
 
 ## A gift
 
-A gift to or from a person is an ordinary expense or income. In the **Payee** field type **@** and choose the person: the entry is saved in their **Activity** as a gift and nothing is owed. Type over the name, or tap the cross, to take them off again. It can be edited and deleted like any other entry.
+A gift to or from a person is an ordinary expense or income. Tap **+ Payee**, type **@** and choose the person: the entry is saved in their **Activity** as a gift and nothing is owed. Type over the name, or tap the cross, to take them off again. It can be edited and deleted like any other entry.
 
-## Record an entry two ways
+## Share an expense or an income
 
-Under **Expense**, **Income** and **Transfer** there is a second switch: **Simple** and **Split**. The sides are named for what they are: an expense is **Paid from** and **Spent on**, an income is **Earned from** and **Paid into**, a transfer is **From** and **To**.
+**Split**, under the card on an expense or an income, shares the amount with people.
 
-- **Simple** is the accounts and categories for the whole amount: one on each side, or several that add up to it, for example two categories. Typing less than the amount in a row adds the next one by itself.
-- **Split** shares the amount with people.
-  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **Split** and tick the people who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each person takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page the split is one row; tap it to change it.
+  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **Split** and tick the people who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each person takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, **With** says who owes what; tap it to change it. The category and the envelope you choose cover only your share.
   - **Income:** money that came in, part of it not yours (rent you collect for a co-owner). Choose the category it is earned under and the account it was paid into, tap **Add people** to choose them, and type each person's part in the box next to their name. Only the rest is your income; the parts you hold for people are money you owe them. If someone else received some of it for you, open **Someone else received some of it for you**: they now owe you that amount. A person is on one side only.
 
-A transfer has no such switch: people are simply listed with your accounts on it (see above).
+A transfer has no Split: people are simply listed with your accounts on it (see above).
 
-An entry you already recorded can change between the two: open it, choose another way and save. It keeps its date, tags and related link. Editing a shared bill or shared income later opens on **Split** as you entered it. None of this works once a share has been paid back. **Expense** on a person's page opens the same screen with that person ticked.
+A shared bill or income can be changed later: open it on the web, change it and save. It keeps its date, tags and related link. None of this works once a share has been paid back. **Expense** on a person's page opens the same screen with that person ticked.
 
 ## How a shared bill is worked out
 

@@ -257,8 +257,9 @@ private struct AccountFields: View {
 struct NewCategorySheet: View {
     let api: Api
     let tab: String
+    var startName = ""
     let done: () -> Void
-    var body: some View { CategoryFormSheet(api: api, tab: tab, done: done) }
+    var body: some View { CategoryFormSheet(api: api, tab: tab, startName: startName, done: done) }
 }
 
 /// The category form: a name, one of finode's icons and a colour (the built-in Uncategorised keeps its own) and a note.
@@ -266,12 +267,13 @@ struct CategoryFormSheet: View {
     let api: Api
     let tab: String
     var categoryId: String? = nil
+    var startName = ""
     let done: () -> Void
 
     var body: some View {
         ActionSheet {
             Loaded(key: "category-form-\(categoryId ?? "")", fresh: true, load: { try await api.categoryForm(categoryId, root: tab) }) { (form: CategoryFormView) in
-                CategoryFields(api: api, form: form, tab: tab, categoryId: categoryId, done: done)
+                CategoryFields(api: api, form: form, tab: tab, categoryId: categoryId, startName: startName, done: done)
             }
         }
     }
@@ -282,6 +284,7 @@ private struct CategoryFields: View {
     let form: CategoryFormView
     let tab: String
     let categoryId: String?
+    let startName: String
     let done: () -> Void
 
     var body: some View {
@@ -289,7 +292,7 @@ private struct CategoryFields: View {
         NameIconForm(
             title: categoryId != nil ? "Edit category" : "New \(kind) category",
             button: categoryId != nil ? "Save changes" : "Add category",
-            name: form.name, details: form.details ?? "", icon: form.icon, tint: form.tint,
+            name: form.name.isEmpty ? startName : form.name, details: form.details ?? "", icon: form.icon, tint: form.tint,
             iconFixed: form.iconFixed, tints: form.tints,
             save: { name, note, icon, tint, tintChanged in
                 if let categoryId {
@@ -309,13 +312,14 @@ private struct CategoryFields: View {
 struct EnvelopeFormSheet: View {
     let api: Api
     var envelopeId: String? = nil
+    var startName = ""
     let done: () -> Void
 
     var body: some View {
         ActionSheet {
             Loaded(key: "envelope-form-\(envelopeId ?? "")", fresh: true, load: {
                 if let envelopeId { return try await api.envelopeInfo(envelopeId) }
-                return EnvelopeInfo(id: "", name: "", details: nil)
+                return EnvelopeInfo(id: "", name: startName, details: nil)
             }) { (info: EnvelopeInfo) in
                 NameIconForm(
                     title: envelopeId != nil ? "Edit envelope" : "New envelope",

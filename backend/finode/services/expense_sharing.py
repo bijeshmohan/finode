@@ -24,6 +24,7 @@ from ..models.transaction import PostingSide
 from ..repositories.obligation import ObligationRepository
 from ..repositories.shared_expense import SharedExpenseRepository
 from ..schemas.day import Day
+from ..schemas.envelope import EnvelopePart
 from ..schemas.shared_expense import (
     ExpensePreview,
     OwedRead,
@@ -341,9 +342,11 @@ class ExpenseSharingService:
         comment: str | None = None,
         tags: builtins.list[str] | None = None,
         related_id: UUID | None = None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> SharedExpenseRead:
         """Save a shared expense and record it: the ledger entry, what each contact owes or is owed, and their activity,
-        all in one commit. `comment`, `tags` and `related_id` belong to the entry."""
+        all in one commit. `comment`, `tags`, `related_id` and `envelopes` (what pays for the owner's share) belong to
+        the entry."""
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, data)
         plan = self._plan(data)
@@ -351,7 +354,7 @@ class ExpenseSharingService:
         lines = self._lines(plan, data, data.spent)
         try:
             expense = self._store(plan)
-            self._confirm(expense, plan, lines, key, comment, tags=tags, related_id=related_id)
+            self._confirm(expense, plan, lines, key, comment, tags=tags, related_id=related_id, envelopes=envelopes)
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -377,6 +380,7 @@ class ExpenseSharingService:
         onto: UUID | None = None,
         tags: builtins.list[str] | None = None,
         related_id: UUID | None = None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> None:
         """Record the ledger entry and everything about it (the caller commits). With `onto`, an entry that already exists
         becomes the bill, in place (it keeps its id; tags and related link are the ones given)."""
@@ -389,6 +393,7 @@ class ExpenseSharingService:
                     postings=lines,
                     tags=tags or [],
                     related_id=related_id,
+                    envelopes=envelopes or [],
                 ),
                 commit=False,
             )
@@ -401,7 +406,9 @@ class ExpenseSharingService:
                 tags=tags or [],
                 related_id=related_id,
             )
-            if (envelopes := self.transactions.shrunk_split(onto, lines)) is not None:
+            if envelopes is None:
+                envelopes = self.transactions.shrunk_split(onto, lines)
+            if envelopes is not None:
                 changes.envelopes = envelopes
             changed = self.transactions.update(onto, changes, commit=False)
             if changed is None:
@@ -443,9 +450,11 @@ class ExpenseSharingService:
         comment: str | None,
         tags: builtins.list[str],
         related_id: UUID | None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> SharedExpenseRead:
         """Make an existing entry a bill shared with people, in place: it keeps its id, tags and related link, its lines
-        become the shared bill's (its categories kept, unless `data.spent` names others, and its envelopes, both cut down to the owner's share), and the shares and obligations are made. An entry that already is a shared bill
+        become the shared bill's (its categories kept, unless `data.spent` names others, and its envelopes unless `envelopes` says others, both cut
+        down to the owner's share), and the shares and obligations are made. An entry that already is a shared bill
         is re-recorded with the new rows (until something was paid back)."""
         plan = self._plan(data)
         self._check_spent(data.spent)
@@ -453,7 +462,17 @@ class ExpenseSharingService:
         try:
             self.detach(transaction_id)
             expense = self._store(plan)
-            self._confirm(expense, plan, lines, None, comment, onto=transaction_id, tags=tags, related_id=related_id)
+            self._confirm(
+                expense,
+                plan,
+                lines,
+                None,
+                comment,
+                onto=transaction_id,
+                tags=tags,
+                related_id=related_id,
+                envelopes=envelopes,
+            )
             self.db.commit()
         except Exception:
             self.db.rollback()

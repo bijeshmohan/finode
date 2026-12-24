@@ -15,7 +15,7 @@ describe("the Add and Edit addresses", () => {
         return [200, view({ payee: "Swiggy" })];
       },
     });
-    expect(await screen.findByPlaceholderText("Add a payee")).toHaveValue("Swiggy");
+    expect(await screen.findByRole("button", { name: "Payee: Swiggy" })).toBeInTheDocument();
     expect(asked[0]).toBe("?repeat=r1");
     expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/envelopes");
   });
@@ -41,7 +41,7 @@ describe("the Add and Edit addresses", () => {
         ];
       },
     });
-    expect(await screen.findByRole("button", { name: /^Split with Ada/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^With Ada/ })).toBeInTheDocument();
     expect(asked[0]).toBe(`?with=${ids.ada}&mode=split`);
   });
 
@@ -50,7 +50,7 @@ describe("the Add and Edit addresses", () => {
       ...SIGNED_IN,
       "/api/views/entry-form": [200, view({ editing: true, mode: "split", people: [{ id: ids.ada, name: "Ada" }] })],
     });
-    expect(await screen.findByRole("button", { name: /^Split with/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^With/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
   });
 
@@ -68,7 +68,7 @@ describe("the Add and Edit addresses", () => {
         }),
       ],
     });
-    expect(await screen.findAllByRole("button", { name: /^Spent on/ })).toHaveLength(2);
+    expect(await screen.findAllByRole("button", { name: /^Category/ })).toHaveLength(2);
   });
 
   it("edits the entry in the address", async () => {

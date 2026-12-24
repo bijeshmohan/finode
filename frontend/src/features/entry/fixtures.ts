@@ -4,6 +4,11 @@ import type { EntryFormView } from "./queries";
 
 export { ids };
 
+export const envelopeIds = {
+  eating: "00000000-0000-4000-8000-0000000000v1",
+  rent: "00000000-0000-4000-8000-0000000000v2",
+};
+
 export function view(overrides: Partial<EntryFormView> = {}): EntryFormView {
   return {
     editing: false,
@@ -30,6 +35,11 @@ export function view(overrides: Partial<EntryFormView> = {}): EntryFormView {
     person_page: null,
     groups,
     account_types: [],
+    envelopes: [
+      { id: envelopeIds.eating, label: "Eating", balance: "1000.00" },
+      { id: envelopeIds.rent, label: "Rent", balance: "-120.00" },
+    ],
+    envelope_rows: [],
     ...overrides,
   };
 }

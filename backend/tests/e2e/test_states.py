@@ -7,6 +7,7 @@ from playwright.sync_api import Page, Route, expect
 
 from ..books import leg
 from .conftest import Api
+from .test_entry import type_payee
 
 
 def old_entry(api: Api, books: dict) -> dict:
@@ -32,7 +33,7 @@ def test_a_save_that_cannot_reach_the_server_keeps_the_entry_and_says_so(signed_
     page = signed_in_page
     entry = old_entry(api, books)
     page.goto(f"/transactions/{entry['id']}/edit")
-    page.get_by_label("Payee").fill("Changed")
+    type_payee(page, "Changed")
     failing = {"on": True}
     page.route(
         re.compile(r".*/api/entries/"),
@@ -40,7 +41,7 @@ def test_a_save_that_cannot_reach_the_server_keeps_the_entry_and_says_so(signed_
     )
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_text("finode can't be reached. Check your connection.")).to_be_visible()
-    expect(page.get_by_label("Payee")).to_have_value("Changed")
+    expect(page.get_by_role("button", name="Payee: Changed")).to_be_visible()
     failing["on"] = False
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(re.compile(r"/transactions$"))
@@ -51,14 +52,14 @@ def test_a_server_error_is_explained_without_clearing_the_form(signed_in_page: P
     page = signed_in_page
     entry = old_entry(api, books)
     page.goto(f"/transactions/{entry['id']}/edit")
-    page.get_by_label("Payee").fill("Changed")
+    type_payee(page, "Changed")
     page.route(
         re.compile(r".*/api/entries/"),
         lambda route: route.fulfill(status=500, body="boom") if route.request.method == "PUT" else route.continue_(),
     )
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_text("Something went wrong. Please try again.")).to_be_visible()
-    expect(page.get_by_label("Payee")).to_have_value("Changed")
+    expect(page.get_by_role("button", name="Payee: Changed")).to_be_visible()
     assert api.get(f"/transactions/{entry['id']}")["payee"] == "Old"
 
 

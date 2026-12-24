@@ -1,55 +1,41 @@
 package app.finode.entry
 
 import app.finode.api.EntryFormView
-import app.finode.money.cleanAmount
+import app.finode.api.FormRow
 
-// Editing an entry starts the Add screen from what the server says the entry is. The app edits the shapes it can
-// show: one line each way, or an expense split across categories. Anything else (a bill shared with people, an entry
-// a person's page looks after, a general entry) is edited where it can be shown whole.
+// Where the Add screen starts: from what the server (or the phone's own books) says an entry is. An expense, an income
+// or a transfer is changed here whatever it is split into; a bill shared with people, an entry a person's page looks
+// after and a general entry are changed where they can be shown whole.
 
 sealed interface EditStart {
-    data class Ready(
-        val kind: Kind,
-        val amount: String,
-        val from: String?,
-        val to: String?,
-        val category: String?,
-        val lines: List<SplitLine>?,
-        // The day the account posts it, when not the entry's own (a card that posts a day or two later).
-        val postedOn: String? = null,
-    ) : EditStart
+    data class Ready(val card: EntryCard) : EditStart
 
     /** Why this entry is not edited here: `person` (their page looks after it), `shared` or `other`. */
     data class Elsewhere(val why: String) : EditStart
 }
 
-private fun amountOf(value: String?): String = cleanAmount(value ?: "", 2)
+private fun kindOf(form: EntryFormView): Kind? = Kind.entries.firstOrNull { it.key == form.kind }
 
-fun editStart(form: EntryFormView): EditStart {
-    if (form.personPage != null) return EditStart.Elsewhere("person")
-    if (form.mode == "split") return EditStart.Elsewhere("shared")
-    val kind = Kind.entries.firstOrNull { it.key == form.kind } ?: return EditStart.Elsewhere("other")
-    val from = form.fromRows
-    val to = form.toRows
-    if (from.size == 1 && to.size == 1) {
-        val amount = amountOf(form.total ?: from[0].amount ?: to[0].amount)
-        val posted = if (kind == Kind.INCOME) to[0].postedOn else from[0].postedOn
-        return EditStart.Ready(kind, amount, from[0].choice, to[0].choice, from[0].categoryId ?: to[0].categoryId, null, posted)
-    }
-    if (kind == Kind.EXPENSE && from.size == 1 && to.size >= 2) {
-        val amount = amountOf(form.total ?: from[0].amount)
-        return EditStart.Ready(kind, amount, from[0].choice, null, null, to.map { SplitLine(it.choice, amountOf(it.amount)) }, from[0].postedOn)
-    }
-    return EditStart.Elsewhere("other")
+fun editStart(form: EntryFormView): EditStart = when {
+    form.personPage != null -> EditStart.Elsewhere("person")
+    form.mode == "split" -> EditStart.Elsewhere("shared")
+    kindOf(form) == null -> EditStart.Elsewhere("other")
+    else -> EditStart.Ready(started(form))
 }
 
-/** A new entry started from somewhere (Pay bill, an account's or a category's page): what it already says, or null
- * when it says nothing this screen shows (a blank form). */
-fun newStart(form: EntryFormView): EditStart.Ready? {
-    val kind = Kind.entries.firstOrNull { it.key == form.kind } ?: return null
-    val from = form.fromRows.firstOrNull()
-    val to = form.toRows.firstOrNull()
-    if (from == null && to == null && form.total == null) return null
-    val amount = amountOf(form.total ?: from?.amount ?: to?.amount)
-    return EditStart.Ready(kind, amount, from?.choice, to?.choice, from?.categoryId ?: to?.categoryId, null)
+/** The form's rows and envelopes as the card shows them. An unknown kind (every account offered, on the web) is an
+ * expense. */
+fun started(form: EntryFormView): EntryCard {
+    val known = form.groups.flatMapTo(mutableSetOf()) { g -> g.options.map { it.id } }
+    fun side(rows: List<FormRow>) = startRows(rows) { it in known }.map { if (it.postsOn == form.date) it.copy(postsOn = null) else it }
+    val card = EntryCard(
+        kind = kindOf(form) ?: Kind.EXPENSE,
+        total = typedAmount(form.total ?: form.fromRows.firstOrNull()?.amount ?: form.toRows.firstOrNull()?.amount),
+        from = side(form.fromRows),
+        to = side(form.toRows),
+    )
+    // The envelopes may cover only some of what they could: they start against all of it.
+    val covers = layOut(card, form.groups).whole.getValue(Part.ENVELOPES)
+    val envelopes = form.envelopes.mapTo(mutableSetOf()) { it.id }
+    return card.copy(envelopes = startRows(form.envelopeRows.map { FormRow(it.envelopeId, it.amount) }, covers) { it in envelopes })
 }

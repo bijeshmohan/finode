@@ -23,6 +23,10 @@ export function Keypad({ onKey, places }: { onKey: (key: Key) => void; places: n
             type="button"
             className={styles.key}
             aria-label={key === "back" ? "Delete a digit" : key === "." ? "Decimal point" : key}
+            // The amount being typed keeps its place: leaving it would write it out whole (900.00) under the finger.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
             onClick={() => {
               onKey(key);
             }}

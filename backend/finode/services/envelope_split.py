@@ -14,7 +14,7 @@ entry's move, with Outflow or Inflow on the other side and the rest from (or int
 (repositories/envelope.py). Nothing here touches categories: the two are unrelated (the owner's rule, 2026-12-19).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Protocol
@@ -64,8 +64,11 @@ class EnvelopeSplit:
     def flow(self, postings: Iterable[_Line]) -> Decimal:
         return budget_flow(postings, self.er.budget_accounts())
 
-    def check(self, postings: Sequence[_Line], parts: list[EnvelopePart]) -> list[tuple[UUID, Decimal]]:
-        """The parts as they would be stored (signed), or a refusal: called before anything is written."""
+    def check(
+        self, postings: Sequence[_Line], parts: list[EnvelopePart], keep: Collection[UUID] = frozenset()
+    ) -> list[tuple[UUID, Decimal]]:
+        """The parts as they would be stored (signed), or a refusal: called before anything is written. `keep` are the
+        envelopes the entry already uses, which may be closed by now."""
         flow = self.flow(postings)
         merged: dict[UUID, Decimal] = {}
         for part in parts:
@@ -79,7 +82,7 @@ class EnvelopeSplit:
             envelope = envelopes.get(envelope_id)
             if envelope is None:
                 raise EnvelopeError("envelope not found!")
-            if envelope.closed_on is not None:
+            if envelope.closed_on is not None and envelope_id not in keep:
                 raise EnvelopeError(f"'{envelope.name}' is closed: reopen it to use it!")
             if amount <= 0:
                 raise EnvelopeError("an envelope's part must be more than zero!")

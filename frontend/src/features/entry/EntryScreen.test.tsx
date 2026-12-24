@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import { pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
 import { EntryScreen } from "./EntryScreen";
-import { ids, view } from "./fixtures";
+import { envelopeIds, ids, view } from "./fixtures";
 import type { EntryFormView } from "./queries";
 
 const SAVED: Answers = { "/api/entries": [201, { transaction_id: "t1", recorded: "transaction" }] };
 
 async function screenWith(form: EntryFormView = view(), answers: Answers = SAVED, transactionId?: string) {
-  const rendered = renderInApp(<EntryScreen form={form} categories {...(transactionId ? { transactionId } : {})} />, {
+  const rendered = renderInApp(<EntryScreen form={form} {...(transactionId ? { transactionId } : {})} />, {
     ...SIGNED_IN,
     ...answers,
   });
@@ -34,8 +34,8 @@ describe("the Add screen", () => {
   it("saves an expense as the rows the person chose", async () => {
     const { fetch } = await screenWith();
     await userEvent.type(screen.getByLabelText("Amount"), "30");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
+    await choose("From", "Bank");
+    await choose("Category", "Food");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
@@ -59,11 +59,11 @@ describe("the Add screen", () => {
 
   it("a choice survives a kind that still offers it and goes with one that does not", async () => {
     await screenWith();
-    await choose("Paid from", "Bank");
+    await choose("From", "Bank");
     await pickKind("Transfer");
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Bank");
     await pickKind("Income");
-    expect(screen.getByRole("button", { name: /^Earned from/ })).not.toHaveTextContent("Bank");
+    expect(screen.getByRole("button", { name: /^Category/ })).not.toHaveTextContent("Bank");
   });
 
   it("a transfer can swap its sides, an expense cannot", async () => {
@@ -136,8 +136,8 @@ describe("the Add screen", () => {
   it("two quick taps on Save send one entry", async () => {
     const { fetch } = await screenWith(view(), { "/api/entries": "never" });
     await userEvent.type(screen.getByLabelText("Amount"), "30");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
+    await choose("From", "Bank");
+    await choose("Category", "Food");
     const form = screen.getByRole("button", { name: /^Save/ }).closest("form");
     if (!form) throw new Error("no form");
     fireEvent.submit(form);
@@ -150,8 +150,8 @@ describe("the Add screen", () => {
   it("a refusal shows the server's words and keeps what was typed", async () => {
     await screenWith(view(), { "/api/entries": [400, { detail: "every posting needs an account!" }] });
     await userEvent.type(screen.getByLabelText("Amount"), "30");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
+    await choose("From", "Bank");
+    await choose("Category", "Food");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("every posting needs an account!");
     expect(screen.getByLabelText("Amount")).toHaveValue("30.00"); // kept, and written out whole on leaving it
@@ -169,11 +169,30 @@ describe("the Add screen", () => {
       "t9",
     );
     expect(screen.getByLabelText("Amount")).toHaveValue("30.00");
-    expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Bank");
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Bank");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries/t9");
     });
+  });
+
+  it("an edit of an entry on plain Expenses starts with no category chosen", async () => {
+    // Uncategorised is the root itself, which no picker offers.
+    const row = (choice: string) => ({ choice, amount: "30", category_id: null, posted_on: null });
+    const { fetch } = await screenWith(
+      view({
+        editing: true,
+        total: "30",
+        from_rows: [row(ids.bank)],
+        to_rows: [row("00000000-0000-4000-8000-0000000000ff")],
+      }),
+      { "/api/entries/t1": [200, { transaction_id: "t1", recorded: "transaction" }] },
+      "t1",
+    );
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const { rows } = (await bodySent(fetch)) as { rows: { choice: string | null }[] };
+    expect(rows.map((r) => r.choice)).toEqual([ids.bank, null]);
   });
 
   it("an edit keeps each line's own posting date", async () => {
@@ -194,98 +213,189 @@ describe("the Add screen", () => {
   });
 });
 
-function nth(found: HTMLElement[], index: number): HTMLElement {
-  const element = found[index];
-  if (!element) throw new Error(`no element ${String(index)}`);
-  return element;
-}
-
 const INR: Answers = { "/api/profile/": [200, { default_currency: "INR" }] };
 
-async function settings(index: number, amount: string | null, date?: string) {
-  await userEvent.click(nth(screen.getAllByRole("button", { name: "Amount and date" }), index));
-  const sheet = await screen.findByRole("dialog");
-  if (amount !== null) {
-    const field = within(sheet).getByLabelText("Amount");
-    await userEvent.clear(field);
-    await userEvent.type(field, amount);
-  }
-  if (date !== undefined) fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: date } });
-  await userEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+/** Choose several for a part: Select, tick, Done. */
+async function chooseSeveral(part: string, ...labels: string[]) {
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${part}`) }));
+  await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+  for (const label of labels) await userEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
+  await userEvent.click(screen.getByRole("button", { name: "Done" }));
 }
 
-describe("several lines on a side", () => {
-  it("typing less in a row adds a row with what is left", async () => {
-    await screenWith(view(), { ...SAVED, ...INR });
-    await userEvent.type(screen.getByLabelText("Amount"), "1000");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
-    await settings(1, "600");
-    const spent = screen.getAllByRole("button", { name: /^Spent on/ });
-    expect(spent).toHaveLength(2);
-    expect(spent[0]).toHaveTextContent("600");
-    expect(spent[1]).toHaveTextContent("400 left");
-  });
+async function type(name: string, amount: string) {
+  const field = screen.getByLabelText(`Amount for ${name}`);
+  await userEvent.clear(field);
+  await userEvent.type(field, amount);
+}
 
-  it("removing a row brings the remainder back to one row", async () => {
-    await screenWith(view(), { ...SAVED, ...INR });
-    await userEvent.type(screen.getByLabelText("Amount"), "1000");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
-    await settings(1, "600");
-    await userEvent.click(nth(screen.getAllByRole("button", { name: "Amount and date" }), 1));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
-    const spent = screen.getAllByRole("button", { name: /^Spent on/ });
-    expect(spent).toHaveLength(1);
-    expect(spent[0]).not.toHaveTextContent("1,000");
-  });
-
-  it("several rows are sent, each with its amount and posting date", async () => {
+describe("several in one part", () => {
+  it("each has its amount, the last takes the rest and follows the total", async () => {
     const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
-    await userEvent.type(screen.getByLabelText("Amount"), "1000");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
-    await settings(1, "600");
-    await userEvent.click(nth(screen.getAllByRole("button", { name: /^Spent on/ }), 1));
-    await userEvent.click(await screen.findByRole("button", { name: /EMI/ }));
-    await settings(0, null, "2026-11-20");
-    expect(screen.getByRole("button", { name: /^Paid from/ })).toHaveTextContent("Posts 20 Nov");
+    await userEvent.type(screen.getByLabelText("Amount"), "1740");
+    await choose("From", "Bank");
+    await chooseSeveral("Category", "Food", "EMI");
+    expect(screen.getByLabelText("Amount for Food")).toHaveFocus();
+    await type("Food", "1200");
+    expect(screen.getByLabelText("Amount for EMI")).toHaveValue("540");
+    await userEvent.clear(screen.getByLabelText("Amount"));
+    await userEvent.type(screen.getByLabelText("Amount"), "2000");
+    expect(screen.getByLabelText("Amount for EMI")).toHaveValue("800");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect((await bodySent(fetch)).rows).toEqual([
-      { choice: ids.bank, side: "credit", amount: "1000.00", category_id: null, posted_on: "2026-11-20" },
-      { choice: ids.food, side: "debit", amount: "600.00", category_id: null, posted_on: null },
-      { choice: ids.emi, side: "debit", amount: "400.00", category_id: null, posted_on: null },
+      { choice: ids.bank, side: "credit", amount: "2000.00", category_id: null, posted_on: null },
+      { choice: ids.food, side: "debit", amount: "1200.00", category_id: null, posted_on: null },
+      { choice: ids.emi, side: "debit", amount: "800.00", category_id: null, posted_on: null },
     ]);
   });
 
-  it("a side that does not add up says so; Save still sends it and shows the server's refusal", async () => {
+  it("typing less leaves some for later, on purpose", async () => {
+    const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
+    await userEvent.type(screen.getByLabelText("Amount"), "1000");
+    await choose("From", "Bank");
+    await chooseSeveral("Category", "Food", "EMI");
+    await type("Food", "600");
+    await type("EMI", "300");
+    const rows = screen.getAllByRole("button", { name: /^Category/ });
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toHaveTextContent("None yet");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect((await bodySent(fetch)).rows).toContainEqual(
+      expect.objectContaining({ choice: null, side: "debit", amount: "100.00" }),
+    );
+  });
+
+  it("opening a part that has several shows them ticked: unticking takes one off", async () => {
+    await screenWith(view(), { ...SAVED, ...INR });
+    await userEvent.type(screen.getByLabelText("Amount"), "1000");
+    await chooseSeveral("Category", "Food", "EMI");
+    await userEvent.click(screen.getByRole("button", { name: /^Category Food/ }));
+    expect(await screen.findByText("2 selected")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /EMI/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getAllByRole("button", { name: /^Category/ })).toHaveLength(1);
+    expect(screen.queryByLabelText("Amount for Food")).not.toBeInTheDocument();
+  });
+
+  it("a part that goes over says so; Save still sends it and shows the server's refusal", async () => {
     const { fetch } = await screenWith(view(), {
       ...INR,
-      "/api/entries": [400, { detail: "debits (1,000.00) must equal credits (1,200.00)!" }],
+      "/api/entries": [400, { detail: "debits (1,200.00) must equal credits (1,000.00)!" }],
     });
     await userEvent.type(screen.getByLabelText("Amount"), "1000");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
-    await settings(0, "1200");
+    await choose("From", "Bank");
+    await chooseSeveral("Category", "Food", "EMI");
+    await type("EMI", "200");
+    await type("Food", "1000");
     expect(await screen.findByText("200 INR over")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("debits (1,000.00) must equal credits (1,200.00)!");
+    expect(await screen.findByRole("alert")).toHaveTextContent("debits (1,200.00) must equal credits (1,000.00)!");
     expect(calledPaths(fetch)).toContain("/api/entries");
   });
 
-  it("the date is asked only on an account, and Remove only when the side has several rows", async () => {
-    await screenWith(view(), { ...SAVED, ...INR });
+  it("several accounts, each with its own amount and, under More, its own day", async () => {
+    const { fetch } = await screenWith(view({ kind: "income" }), { ...SAVED, ...INR });
     await userEvent.type(screen.getByLabelText("Amount"), "1000");
-    await choose("Paid from", "Bank");
-    await choose("Spent on", "Food");
-    await userEvent.click(nth(screen.getAllByRole("button", { name: "Amount and date" }), 0));
-    let sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByLabelText("Date")).toHaveValue("2026-11-13");
-    expect(within(sheet).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
-    await userEvent.click(within(sheet).getByRole("button", { name: "Done" }));
-    await userEvent.click(nth(screen.getAllByRole("button", { name: "Amount and date" }), 1));
-    sheet = await screen.findByRole("dialog");
-    expect(within(sheet).queryByLabelText("Date")).not.toBeInTheDocument();
+    await chooseSeveral("Into", "Bank", "Index fund");
+    await type("Bank", "880");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.change(await screen.findByLabelText("Bank posts it on"), { target: { value: "2026-11-14" } });
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("button", { name: /^Into Bank/ })).toHaveTextContent("Posts 14 Nov");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await bodySent(fetch)).toMatchObject({
+      rows: [
+        { choice: null, side: "credit", amount: "1000.00", posted_on: null },
+        { choice: ids.bank, side: "debit", amount: "880.00", posted_on: "2026-11-14" },
+        { choice: ids.fund, side: "debit", amount: "120.00", posted_on: null },
+      ],
+      envelopes: [],
+    });
+  });
+});
+
+describe("the envelope (2026-12-24)", () => {
+  it("is optional, says what it would hold, and is sent with the entry", async () => {
+    const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Optional");
+    await userEvent.type(screen.getByLabelText("Amount"), "300");
+    await choose("From", "Bank");
+    await userEvent.click(screen.getByRole("button", { name: /^Envelope/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("button", { name: /^Eating/ })).toHaveTextContent("₹1,000 left");
+    expect(within(sheet).getByRole("button", { name: /^Rent/ })).toHaveTextContent("₹120 short");
+    await userEvent.click(within(sheet).getByRole("button", { name: /^Eating/ }));
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Eating ₹700 left");
+    await userEvent.clear(screen.getByLabelText("Amount"));
+    await userEvent.type(screen.getByLabelText("Amount"), "1240");
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Eating ₹240 short");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect((await bodySent(fetch)).envelopes).toEqual([{ envelope_id: envelopeIds.eating, amount: "1240.00" }]);
+  });
+
+  it("covers only what left the budget, and says how much", async () => {
+    const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
+    await userEvent.type(screen.getByLabelText("Amount"), "1000");
+    await chooseSeveral("From", "Bank", "Index fund");
+    await type("Bank", "200");
+    await choose("Envelope", "Eating");
+    const card = screen.getByTestId("entry-card");
+    expect(within(card).getByRole("heading", { name: "Envelope" }).parentElement).toHaveTextContent("₹200");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect((await bodySent(fetch)).envelopes).toEqual([{ envelope_id: envelopeIds.eating, amount: "200.00" }]);
+  });
+
+  it("money coming in goes to Unallocated by itself; a transfer inside the budget has no envelope", async () => {
+    await screenWith(view({ kind: "income" }), { ...SAVED, ...INR });
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Unallocated");
+    await pickKind("Transfer");
+    expect(screen.queryByRole("button", { name: /^Envelope/ })).not.toBeInTheDocument();
+    await choose("From", "Bank");
+    await choose("To", "Visa");
+    expect(screen.queryByRole("button", { name: /^Envelope/ })).not.toBeInTheDocument();
+    await choose("To", "Index fund");
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Optional");
+  });
+
+  it("an edit starts with the entry's envelopes and what they do not cover", async () => {
+    const line = (choice: string) => ({ choice, amount: "300.00", category_id: null, posted_on: null });
+    const { fetch } = await screenWith(
+      view({
+        editing: true,
+        total: "300.00",
+        from_rows: [line(ids.bank)],
+        to_rows: [line(ids.food)],
+        envelope_rows: [{ envelope_id: envelopeIds.rent, amount: "200.00" }],
+      }),
+      { ...INR, "/api/entries/t9": [200, { transaction_id: "t9", recorded: "transaction" }] },
+      "t9",
+    );
+    const rows = screen.getAllByRole("button", { name: /^Envelope/ });
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Rent"),
+      expect.stringContaining("None yet"),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await bodySent(fetch)).envelopes).toEqual([{ envelope_id: envelopeIds.rent, amount: "200.00" }]);
+  });
+
+  it("a new one can be made from the name typed in the search", async () => {
+    const { fetch } = await screenWith(view(), {
+      ...SAVED,
+      ...INR,
+      "/api/envelopes/": [201, { id: envelopeIds.eating, name: "Trips" }],
+    });
+    await userEvent.click(screen.getByRole("button", { name: /^Envelope/ }));
+    await userEvent.type(await screen.findByLabelText("Search or add new"), "Trips");
+    await userEvent.click(screen.getByRole("button", { name: "＋ New envelope “Trips”" }));
+    expect(within(await screen.findByRole("dialog")).getByLabelText("Name")).toHaveValue("Trips");
+    await userEvent.click(screen.getByRole("button", { name: "Add envelope" }));
+    await waitFor(() => {
+      expect(calledPaths(fetch)).toContain("/api/envelopes/");
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Eating");
+    });
   });
 });
 
@@ -293,8 +403,8 @@ describe("the bold Add page (2026-12-13)", () => {
   it("saves an expense with no category, to be filed later", async () => {
     const { fetch } = await screenWith();
     await userEvent.type(screen.getByLabelText("Amount"), "30");
-    await choose("Paid from", "Bank");
-    expect(screen.getByText("Later is fine")).toBeInTheDocument();
+    await choose("From", "Bank");
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
@@ -312,6 +422,32 @@ describe("the bold Add page (2026-12-13)", () => {
     renderInApp(<EntryScreen form={view()} startKind="income" />, { ...SIGNED_IN, ...SAVED });
     expect(await screen.findByRole("button", { name: "Kind: Income" })).toBeInTheDocument();
     expect(document.querySelector("[data-entry-kind]")).toHaveAttribute("data-entry-kind", "income");
+  });
+
+  it("the keypad types into the amount, or into the row being typed", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const press = async (...keys: string[]) => {
+      for (const key of keys) await userEvent.click(screen.getByRole("button", { name: key }));
+    };
+    try {
+      await screenWith(view(), { ...SAVED, ...INR });
+      await press("9", "0", "0");
+      await chooseSeveral("Category", "Food", "EMI");
+      await press("2", "5", "0");
+      expect(screen.getByLabelText("Amount")).toHaveValue("900");
+      expect(screen.getByLabelText("Amount for Food")).toHaveValue("250");
+      expect(screen.getByLabelText("Amount for EMI")).toHaveValue("650");
+      await userEvent.click(screen.getByLabelText("Amount"));
+      await press("0");
+      expect(screen.getByLabelText("Amount for EMI")).toHaveValue("8,750");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("brings its own keypad on a touch screen", async () => {
@@ -333,57 +469,5 @@ describe("the bold Add page (2026-12-13)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-});
-
-describe("recording without categories (2026-12-15)", () => {
-  async function plainScreen(form: EntryFormView = view()) {
-    const rendered = renderInApp(<EntryScreen form={form} />, { ...SIGNED_IN, ...SAVED, ...INR });
-    await screen.findByLabelText("Amount");
-    return rendered;
-  }
-
-  it("a new expense asks for no category and is saved to be filed later", async () => {
-    const { fetch } = await plainScreen();
-    expect(screen.queryByRole("button", { name: /^Spent on/ })).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Amount"), "30");
-    await choose("Paid from", "Bank");
-    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
-    expect((await bodySent(fetch)).rows).toEqual([
-      { choice: ids.bank, side: "credit", amount: "30.00", category_id: null, posted_on: null },
-      { choice: null, side: "debit", amount: "30.00", category_id: null, posted_on: null },
-    ]);
-  });
-
-  it("money into a Reserve asks nothing of it either", async () => {
-    await plainScreen(view({ kind: "transfer" }));
-    await userEvent.type(screen.getByLabelText("Amount"), "500");
-    await choose("From", "Bank");
-    await choose("To", "Index fund");
-    expect(screen.queryByText("What for")).not.toBeInTheDocument();
-  });
-
-  it("Select in the picker puts several accounts on one side, each with its own amount and day", async () => {
-    const { fetch } = await plainScreen(view({ kind: "income" }));
-    await userEvent.type(screen.getByLabelText("Amount"), "1000");
-    await userEvent.click(screen.getByRole("button", { name: /^Paid into/ }));
-    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
-    await userEvent.click(screen.getByRole("button", { name: /Bank/ }));
-    await userEvent.click(screen.getByRole("button", { name: /Index fund/ }));
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    // The first account's amount is asked at once; the other takes the rest.
-    const sheet = await screen.findByRole("dialog");
-    const field = within(sheet).getByLabelText("Amount");
-    await userEvent.clear(field);
-    await userEvent.type(field, "880");
-    fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-14" } });
-    await userEvent.click(within(sheet).getByRole("button", { name: "Done" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
-    expect((await bodySent(fetch)).rows).toEqual([
-      { choice: null, side: "credit", amount: "1000.00", category_id: null, posted_on: null },
-      { choice: ids.bank, side: "debit", amount: "880.00", category_id: null, posted_on: "2026-11-14" },
-      { choice: ids.fund, side: "debit", amount: "120.00", category_id: null, posted_on: null },
-    ]);
   });
 });

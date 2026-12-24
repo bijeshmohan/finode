@@ -1,10 +1,11 @@
 // Who shares a bill you paid, and how (2026-12-22): a sheet over the Add screen. You are always in it; tick the others.
-// It says only that: what the bill was paid from is the page's own "Paid from", and what your share was for is said
-// later on the entry's page. Every figure is the server's (the share preview). Done keeps it, closing leaves it as it was.
+// It says only that: what the bill was paid from is the page's own "From", and what your share was for its
+// Category and Envelope. Every figure is the server's (the share preview). Done keeps it, closing leaves it as it was.
 import { useState } from "react";
 
 import { messageOf } from "../../api/messages";
 import { useSignedMoney } from "../../app/currency";
+import { Icon } from "../../components/Icon";
 import { Sheet } from "../../components/Sheet";
 import { positive } from "../../lib/split";
 import { type EntryFormView, type SharePreviewAsk, useSharePreview } from "./queries";
@@ -183,7 +184,8 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
   );
 }
 
-/** The split on the Add screen: one row that says who and how much, and opens the sheet to change it. */
+/** The split on the Add screen: a card of its own under the entry's, that says who and how much they owe, and opens the
+ * sheet to change it. */
 export function SplitRow({
   share,
   people,
@@ -201,15 +203,24 @@ export function SplitRow({
   const names = people.filter((p) => share.people.some((q) => q.contactId === p.id)).map((p) => p.name);
   const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
   const says = bill
-    ? `You ${cash(bill.user_share, "")} · they owe you ${cash(bill.others_owe, "")}`
+    ? `${names.length === 1 ? "owes" : "owe"} ${cash(bill.others_owe, "")}`
     : ask !== null && preview.isError
       ? messageOf(preview.error)
       : "";
   return (
     <button type="button" className={styles.row} aria-haspopup="dialog" onClick={onOpen}>
-      <span className={styles.rowName}>{`Split with ${namesOf(names)}`}</span>{" "}
-      <span className={styles.rowSays} aria-live="polite">
-        {says}
+      <span className={styles.rowLabel}>With</span>{" "}
+      <span className={styles.rowMark} aria-hidden="true">
+        <Icon name="user" />
+      </span>
+      <span className={styles.rowText}>
+        <span className={styles.rowName}>{namesOf(names)}</span>{" "}
+        <span className={styles.rowSays} aria-live="polite">
+          {says}
+        </span>
+      </span>
+      <span className={styles.rowMore} aria-hidden="true">
+        <Icon name="chevron-right" />
       </span>
     </button>
   );

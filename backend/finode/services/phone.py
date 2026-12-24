@@ -90,15 +90,16 @@ class PhoneService:
                     r.model_copy(update={"choice": _now(now, r.choice), "category_id": _now(now, r.category_id)})
                     for r in rows
                 ]
-                return action.model_copy(update={"form": action.form.model_copy(update={"rows": moved})})
+                form = action.form.model_copy(update={"rows": moved})
+                if form.envelopes:
+                    form = form.model_copy(update={"envelopes": self._envelopes_now(form.envelopes)})
+                return action.model_copy(update={"form": form})
             case SortCategories():
                 sums = self._added_up([(p.category_id, p.amount) for p in action.parts])
                 parts = [CategoryPart(category_id=i, amount=amount) for i, amount in sums]
                 return action.model_copy(update={"parts": parts})
             case SortEnvelopes():
-                sums = self._added_up([(p.envelope_id, p.amount) for p in action.parts])
-                parts = [EnvelopePart(envelope_id=i, amount=amount) for i, amount in sums]
-                return action.model_copy(update={"parts": parts})
+                return action.model_copy(update={"parts": self._envelopes_now(action.parts)})
             case MoveMoney():
                 ends = {"from_envelope_id": action.move.from_envelope_id, "to_envelope_id": action.move.to_envelope_id}
                 now = self.merges.where(x for x in ends.values() if x is not None)
@@ -106,6 +107,10 @@ class PhoneService:
                 return action.model_copy(update={"move": action.move.model_copy(update=moved)})
             case Delete():
                 return action
+
+    def _envelopes_now(self, parts: list[EnvelopePart]) -> list[EnvelopePart]:
+        sums = self._added_up([(p.envelope_id, p.amount) for p in parts])
+        return [EnvelopePart(envelope_id=i, amount=amount) for i, amount in sums]
 
     def _added_up(self, parts: list[tuple[UUID, Decimal]]) -> list[tuple[UUID, Decimal]]:
         """The parts of a split where they are now. One named twice by the person stays twice: that is theirs to put

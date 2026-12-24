@@ -6,27 +6,30 @@ A transaction is money moving from one or more places to one or more places. Eve
 
 Tap **+** (phone) or **New transaction** (wide screen).
 
-1. **Amount**: type it at the top. The amount field cleans itself as you type: only digits, one decimal point and a leading minus are kept, so `42.00.00` cannot happen. On a phone, tap the amount to open the keyboard. Amounts are grouped as you type (1,24,500 for rupees).
-2. **Kind**: **Expense** (the default), **Income** or **Transfer**. The kind only narrows the lists:
-   - Expense: **Paid from** an account or card, **Spent on** a category.
-   - Income: a **Category** (such as Salary) it is **Earned from**, the account it is **Paid into**.
-   - Transfer: **From** and **To** your own accounts (including paying a card or a loan).
-   - Tap the selected kind again to select *none*: every account is offered. Use this for anything unusual.
-3. **Accounts and category**: each side shows a **Choose account…** row (a **Category…** row for the category). Tap it and a sheet lists the accounts (groups with their balances, with a search). Tap the one you want and the sheet closes. A chosen row has a small **settings** glyph at its right: tap it to change the **Amount** or the **Date** (both already filled in: the whole total, and the entry's date) and tap **Done**; **Remove** (in red, below it) takes the row off. A row shows the account's name; its amount appears beside it only when it is not the whole total, and a date ("Posts 18 Oct") only when it is not the entry's, and the glyph is filled in then. Tap the name to change the account. When you pay *into* a loan or a fund from your budget, a **Category** line appears under it too (EMI, SIP). It is optional and starts empty. Several accounts or categories on one entry make it a split.
-4. **Payee**, **note** and **date** (a chip that reads "Today, 24 Oct"; tap it to pick another day).
+1. **Kind**: choose **Expense**, **Income** or **Transfer**. Tap its name at the top of the page to change it.
+2. **Amount**: type it on the keypad (or your keyboard). Amounts are grouped as you type (1,24,500 for rupees).
+3. **The card** under it has a row for each thing to choose. Only the account is needed:
+   - Expense: **From** an account or card, then a **Category** and an **Envelope**.
+   - Income: **Into** an account, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
+   - Transfer: **From** and **To** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
+4. **+ Payee**, **Note** and the date (at the top right) if you want them.
 5. **Save**. To enter a similar one next, open the saved entry and tap **Repeat**.
 
-### Payee chips
+Category and envelope are optional: what you leave out waits under **To sort** on Envelopes. Choosing a category never chooses an envelope for you.
 
-Under the payee field, finode suggests the payees you use most. Tapping one fills the payee and moves you to the amount; typing narrows the chips. Only the name is filled in: you choose the account and the category yourself.
+The envelope row says what the envelope would hold after this entry: *₹4,260 left*, or *₹1,240 short*. It warns you, and the entry still saves. Envelopes cover only what leaves your bank, cash and cards: when a hospital bill of ₹1,00,000 is paid ₹20,000 from the bank and the rest from a deposit, the envelopes take ₹20,000.
 
-### Splitting across accounts
+### Payee names
 
-When you need more than one account on a side (a bill paid half by cash and half by card, or a shop receipt with Food and Household), change the amount in a row's sheet: a new **Choose account…** row appears by itself with what is left ("450.00 left"), until the side adds up to the total. Both sides must add up to the same total. The same account cannot be on both sides of one entry (money cannot move from an account to itself); it can appear on several rows of the same side.
+As you type a payee, finode suggests names you have used. Only the name is filled in: you choose the rest yourself.
+
+### Splitting across accounts, categories or envelopes
+
+Open a row's list and tap **Select** at the top right to tick several (on Android you can also touch and hold one). Each gets its own row and amount: tap an amount to type it, and the last row takes the rest by itself. If you type less than the whole, the remainder reads *None yet* and waits to be sorted. To add one or take one off, open any of those rows and change the ticks. The same account cannot be on both sides of one entry.
 
 ### The date a card posts a line
 
-Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). In that account's settings (the glyph on its row) set its **Date** to the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
+Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). Under **More**, choose the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
 
 ### Repeat
 

@@ -1,31 +1,66 @@
 package app.finode.entry
 
 import app.finode.api.EntryFormView
-import app.finode.api.EntryRow
+import app.finode.api.EnvelopePartBody
 import app.finode.api.FormRow
+import app.finode.api.PickOption
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EditTest {
-    private fun form(kind: String, from: List<FormRow>, to: List<FormRow>, total: String? = null, mode: String = "simple", person: String? = null) =
-        EntryFormView("2026-12-08", emptyList(), editing = true, kind = kind, total = total, fromRows = from, toRows = to, mode = mode, personPage = person)
+    private fun form(
+        kind: String,
+        from: List<FormRow>,
+        to: List<FormRow>,
+        total: String? = null,
+        mode: String = "simple",
+        person: String? = null,
+        envelopes: List<EnvelopePartBody> = emptyList(),
+    ) = EntryFormView(
+        "2026-12-08", CARD_GROUPS, kind = kind, total = total, fromRows = from, toRows = to, mode = mode, personPage = person,
+        envelopes = listOf(PickOption("fun", "Fun", balance = "100"), PickOption("home", "Home", balance = "0")), envelopeRows = envelopes,
+    )
+
+    private fun ready(form: EntryFormView) = (editStart(form) as EditStart.Ready).card.bare()
+    private fun row(choice: String, amount: String = "", postsOn: String? = null) = CardRow(choice, amount, postsOn, id = "")
 
     @Test
-    fun anExpenseStartsWithItsAccountCategoryAndAmount() {
-        val start = editStart(form("expense", listOf(FormRow("bank", "120.00000000")), listOf(FormRow("food", "120.00000000")), total = "120.00000000"))
-        assertEquals(EditStart.Ready(Kind.EXPENSE, "120.00", "bank", "food", null, null), start)
+    fun anExpenseStartsWithItsAccountCategoryEnvelopeAndAmount() {
+        assertEquals(
+            EntryCard(total = "120", from = listOf(row("bank")), to = listOf(row("food")), envelopes = listOf(row("fun"))),
+            ready(
+                form(
+                    "expense", listOf(FormRow("bank", "120.00000000")), listOf(FormRow("food", "120.00000000")), total = "120.00000000",
+                    envelopes = listOf(EnvelopePartBody("fun", "120.00")),
+                ),
+            ),
+        )
     }
 
     @Test
-    fun aTransferIntoALoanKeepsItsCategory() {
-        val start = editStart(form("transfer", listOf(FormRow("bank", "500")), listOf(FormRow("loan", "500", "emi"))))
-        assertEquals(EditStart.Ready(Kind.TRANSFER, "500", "bank", "loan", "emi", null), start)
+    fun aSplitKeepsItsAmountsAndTheLastFollowsTheTotal() {
+        assertEquals(
+            EntryCard(total = "100", from = listOf(row("bank")), to = listOf(row("food", "60"), row("emi")), envelopes = listOf(row("fun", "30.50"))),
+            ready(
+                form(
+                    "expense", listOf(FormRow("bank", "100")), listOf(FormRow("food", "60"), FormRow("emi", "40")), total = "100",
+                    envelopes = listOf(EnvelopePartBody("fun", "30.50")),
+                ),
+            ),
+        )
     }
 
     @Test
-    fun aSplitExpenseStartsAsLines() {
-        val start = editStart(form("expense", listOf(FormRow("bank", "100")), listOf(FormRow("food", "60"), FormRow("fuel", "40")), total = "100"))
-        assertEquals(EditStart.Ready(Kind.EXPENSE, "100", "bank", null, null, listOf(SplitLine("food", "60"), SplitLine("fuel", "40"))), start)
+    fun aLineOnPlainExpensesWaitsForItsCategory() {
+        val bank = listOf(FormRow("bank", "9"))
+        assertEquals(
+            EntryCard(total = "9", from = listOf(row("bank"))),
+            ready(form("expense", bank, listOf(FormRow("the root", "9")), total = "9")),
+        )
+        assertEquals(
+            EntryCard(total = "9", from = listOf(row("bank")), to = listOf(row("food", "4"))),
+            ready(form("expense", bank, listOf(FormRow("food", "4"), FormRow("the root", "5")), total = "9")),
+        )
     }
 
     @Test
@@ -37,27 +72,17 @@ class EditTest {
 
     @Test
     fun payingABillStartsAsATransferToTheCardWithTheBill() {
-        val start = newStart(form("transfer", emptyList(), listOf(FormRow("card", "4500.00000000")), total = "4500.00000000"))
-        assertEquals(EditStart.Ready(Kind.TRANSFER, "4500.00", null, "card", null, null), start)
+        assertEquals(
+            EntryCard(Kind.TRANSFER, "4500", to = listOf(row("card"))),
+            started(form("transfer", listOf(FormRow()), listOf(FormRow("card")), total = "4500.00000000")).bare(),
+        )
     }
 
     @Test
-    fun aBlankFormHasNoStart() {
-        assertEquals(null, newStart(form("expense", emptyList(), emptyList())))
-    }
-
-    @Test
-    fun aCardLinePostedLaterKeepsItsDay() {
-        val start = editStart(form("expense", listOf(FormRow("card", "30", postedOn = "2026-11-02")), listOf(FormRow("food", "30"))))
-        assertEquals("2026-11-02", (start as EditStart.Ready).postedOn)
-    }
-
-    @Test
-    fun onlyTheAccountsLineTakesAnotherPostingDay() {
-        val rows = listOf(EntryRow("card", "credit", "30"), EntryRow("food", "debit", "30"))
-        assertEquals(rows, withPostingDay(rows, "card", "2026-11-01", "2026-11-01"))
-        assertEquals(rows, withPostingDay(rows, "card", null, "2026-11-01"))
-        val moved = withPostingDay(rows, "card", "2026-11-03", "2026-11-01")
-        assertEquals(listOf(EntryRow("card", "credit", "30", postedOn = "2026-11-03"), rows[1]), moved)
+    fun aLinePostedLaterKeepsItsDay() {
+        assertEquals(
+            EntryCard(total = "30", from = listOf(row("card", postsOn = "2026-12-10")), to = listOf(row("food"))),
+            ready(form("expense", listOf(FormRow("card", "30", postedOn = "2026-12-10")), listOf(FormRow("food", "30", postedOn = "2026-12-08")))),
+        )
     }
 }

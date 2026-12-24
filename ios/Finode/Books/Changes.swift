@@ -202,7 +202,12 @@ private struct Changing {
     private func write(_ entry: KeptEntry, _ form: EntryForm) throws -> Rows {
         let lines = try kept(entry.id, form.rows, before: lines(of: entry.id))
         let spent = spends(entry.id)
-        let parts = spent.isEmpty ? [] : try letsGo(lines, spent) ? [] : spent
+        let parts: [Part]
+        if let chosen = form.envelopes {
+            parts = try checked(lines, chosen, keep: Set(spent.map(\.id)))
+        } else {
+            parts = spent.isEmpty ? [] : try letsGo(lines, spent) ? [] : spent
+        }
         var changed = rows
         changed.entries.removeAll { $0.id == entry.id }
         changed.entries.append(entry)
@@ -356,7 +361,8 @@ private struct Changing {
         return false
     }
 
-    private func checked(_ lines: [KeptLine], _ parts: [EnvelopePartBody]) throws -> [Part] {
+    /// The parts as they are kept. `keep`: envelopes the entry already uses, which may be closed by now.
+    private func checked(_ lines: [KeptLine], _ parts: [EnvelopePartBody], keep: Set<String> = []) throws -> [Part] {
         let flow = flow(lines)
         let merged = grouped(parts, by: \.envelopeId).map { Part(id: $0.key, amount: $0.items.map { amountValue($0.amount) }.total()) }
         if !merged.isEmpty, flow == 0 {
@@ -364,7 +370,7 @@ private struct Changing {
         }
         for part in merged {
             guard let envelope = envelopes[part.id], envelope.systemKey == nil else { throw Refused("envelope not found!") }
-            if envelope.closedOn != nil { throw Refused("'\(envelope.name)' is closed: reopen it to use it!") }
+            if envelope.closedOn != nil, !keep.contains(part.id) { throw Refused("'\(envelope.name)' is closed: reopen it to use it!") }
             if part.amount <= 0 { throw Refused("an envelope's part must be more than zero!") }
         }
         let total = merged.map(\.amount).total()

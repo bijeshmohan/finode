@@ -177,7 +177,12 @@ fun FinodeTheme(content: @Composable () -> Unit) {
  * green, Transfer yellow, as the web's tokens.css draws them. Light pages are the full colour; dark ones a deep shade
  * with the bright colour on Save. [dot] and [dotInk] are the round mark in the kind sheet. */
 @Immutable
-data class KindPaint(val page: Color, val ink: Color, val button: Color, val buttonInk: Color, val dot: Color, val dotInk: Color)
+data class KindPaint(val page: Color, val ink: Color, val button: Color, val buttonInk: Color, val dot: Color, val dotInk: Color) {
+    /** What the page's parts sit on, and the quieter inks. */
+    val field: Color get() = ink.copy(alpha = 0.14f)
+    val muted: Color get() = ink.copy(alpha = 0.8f)
+    val faint: Color get() = ink.copy(alpha = 0.62f)
+}
 
 fun kindPaint(kind: app.finode.entry.Kind, dark: Boolean): KindPaint = when (kind) {
     app.finode.entry.Kind.EXPENSE ->
