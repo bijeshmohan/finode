@@ -196,7 +196,7 @@ private fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit
 
 @Composable
 private fun GroupHeading(text: String) {
-    SectionHeading(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp))
+    SectionHeading(text, Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable

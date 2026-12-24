@@ -112,7 +112,7 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
 private fun Fact(label: String, height: Dp, rows: @Composable ColumnScope.() -> Unit) {
     val t = LocalTokens.current
     // As wide as the longest label at the person's own text size.
-    val column = with(LocalDensity.current) { 68.sp.toDp() }
+    val column = with(LocalDensity.current) { 76.sp.toDp() }
     HorizontalDivider(color = t.border)
     Row(Modifier.fillMaxWidth()) {
         Box(Modifier.width(column).heightIn(min = height), contentAlignment = Alignment.CenterStart) {

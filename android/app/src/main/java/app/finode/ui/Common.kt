@@ -210,6 +210,7 @@ fun ListRow(
                 }
             }
         },
+        top = below != null,
     ) { Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
@@ -242,7 +243,7 @@ fun lineText(line: List<LinePart>): String = line.joinToString("") { it.joint + 
 fun DayHeading(date: String, books: Books, spent: String? = null, first: Boolean = false) {
     val t = LocalTokens.current
     Row(
-        Modifier.fillMaxWidth().background(t.bg).padding(start = 20.dp, end = 20.dp, top = if (first) 0.dp else 18.dp, bottom = 8.dp).semantics { heading() },
+        Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = if (first) 0.dp else 18.dp, bottom = 8.dp).semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(friendlyDate(date, books.today), color = t.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -384,17 +385,18 @@ fun BudgetBar(percent: Int, over: Boolean = false) {
 /** One button in a group. */
 data class GroupButton(val label: String, val primary: Boolean = false, val onClick: () -> Unit)
 
-/** Actions side by side in Material's button group: separate buttons, the pressed one widening; those with no room go
- * into its menu. */
+/** Actions side by side in Material's button group: separate buttons, the pressed one widening. Up to four share the
+ * width; more keep their own, and those with no room go into the group's menu, so what matters most comes first. */
 @Composable
 fun ActionButtons(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
+    val share = buttons.size <= 4
     ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }, modifier = modifier.fillMaxWidth()) {
         buttons.forEach { b ->
             customItem(
                 buttonGroupContent = {
                     val presses = remember { MutableInteractionSource() }
-                    val shape = Modifier.weight(1f).animateWidth(presses).height(48.dp)
-                    val padding = PaddingValues(horizontal = 8.dp)
+                    val shape = (if (share) Modifier.weight(1f) else Modifier).animateWidth(presses).height(48.dp)
+                    val padding = PaddingValues(horizontal = if (share) 8.dp else 16.dp)
                     if (b.primary) {
                         Button(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
                     } else {

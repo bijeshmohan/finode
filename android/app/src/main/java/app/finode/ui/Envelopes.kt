@@ -110,7 +110,7 @@ private fun EnvelopeHeading(text: String, total: String, first: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = if (first) 0.dp else 22.dp, bottom = 8.dp)
+            .padding(start = 16.dp, end = 16.dp, top = if (first) 0.dp else 22.dp, bottom = 8.dp)
             .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

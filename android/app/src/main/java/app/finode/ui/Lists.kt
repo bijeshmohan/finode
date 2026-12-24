@@ -15,6 +15,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -74,8 +75,11 @@ fun ListCell(
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** The icon and the figure stand at the row's top, so that rows of several heights read alike. */
+    top: Boolean = false,
     headline: @Composable () -> Unit,
 ) {
+    val align = if (top) Alignment.Top else ListItemDefaults.verticalAlignment()
     if (onClick == null) {
         SegmentedListItem(
             shapes = pieceShapes(),
@@ -83,6 +87,7 @@ fun ListCell(
             leadingContent = leading,
             trailingContent = trailing,
             supportingContent = supporting,
+            verticalAlignment = align,
             colors = pieceColors(),
             content = headline,
         )
@@ -94,6 +99,7 @@ fun ListCell(
             leadingContent = leading,
             trailingContent = trailing,
             supportingContent = supporting,
+            verticalAlignment = align,
             colors = pieceColors(),
             content = headline,
         )

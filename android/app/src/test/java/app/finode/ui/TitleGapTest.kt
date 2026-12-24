@@ -24,9 +24,14 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import app.finode.api.Api
+import app.finode.api.EntryFormView
+import app.finode.api.PickGroup
+import app.finode.api.PickOption
 import app.finode.api.ViewCache
 import app.finode.auth.TokenStore
 import app.finode.books.ListPages
+import app.finode.entry.BillSplit
+import app.finode.entry.Method
 import app.finode.money.Grouping
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -49,10 +54,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.time.Duration
 
-/** Every page starts the same distance under its title (2026-12-24): each page is drawn from the worked examples'
+/** Every page starts right under Material's large top app bar, whose title stands the same distance above its edge
+ * (2026-12-24): each page is drawn from the worked examples'
  * answers (backend/tests/worked), and the gap is measured on the picture. The pictures are kept in the build's reports. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
@@ -129,7 +136,7 @@ class TitleGapTest {
 
         // TEMPORARY: more pictures, to look at.
         val scroll = { nodes: List<SemanticsNode> ->
-            repeat(6) { nodes.firstNotNullOf { it.config.getOrNull(SemanticsActions.ScrollBy)?.action }.invoke(0f, 300f); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)) }
+            repeat(6) { nodes.mapNotNull { it.config.getOrNull(SemanticsActions.ScrollBy)?.action }.forEach { it(0f, 300f) }; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)) }
         }
         fun menu(content: @Composable () -> Unit): @Composable () -> Unit = {
             content()
@@ -147,18 +154,39 @@ class TitleGapTest {
         measure("x Transactions scrolled", "Transactions", scroll) { TransactionsScreen(api, books, 0, at, open, back) }
         measure("x Categories scrolled", "Categories", scroll) { CategoriesScreen(api, 0, at, open, {}, done) }
         runCatching { measure("x Entry", "", {}) { EntryScreen(api, books, entry, at, back, open, back) } }.onFailure { println("GAP|x Entry|$it") }
+        fun tap(label: String) = { nodes: List<SemanticsNode> ->
+            val node = nodes.first { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true || text(n) == label }
+            generateSequence(node) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }.invoke()
+            Unit
+        }
+        val picks = listOf("HDFC" to "192070.50", "Visa" to "-210", "Wallet" to "450").map { (n, b) -> PickOption(n, n, budget = true, balance = b) }
+        val spent = listOf("Food" to "utensils", "Groceries" to "cart", "Rent" to "home").map { (n, i) -> PickOption(n, n, icon = i) }
+        save("/api/views/entry-form", Json.encodeToJsonElement(EntryFormView.serializer(), EntryFormView(books.today, listOf(PickGroup("Cash", picks), PickGroup("Expense", spent)), total = "1240", payee = "DMart")))
+        fun more(name: String, title: String, act: (List<SemanticsNode>) -> Unit, content: @Composable () -> Unit) {
+            runCatching { measure(name, title, act, content) }.onFailure { println("GAP|$name|$it") }
+        }
+        more("y Filter", "Transactions", tap("Filter")) { TransactionsScreen(api, books, 0, at, open, back) }
+        more("y New account", "Accounts", tap("New account"), accounts)
+        more("y Order", "Settings", tap("Order of account types")) { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
+        more("y Look", "Settings", tap("Appearance")) { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
+        more("y Month", "Transactions", tap("September")) { TransactionsScreen(api, books, 0, at, open, back) }
+        more("y Pick", "Accounts", {}) { accounts(); PickerSheet("From", listOf(PickGroup("Cash", picks), PickGroup("Expense", spent)), books, false, "account", emptySet(), null, {}, {}, {}) {} }
+        more("y Pick several", "Accounts", {}) { accounts(); PickerSheet("From", listOf(PickGroup("Cash", picks)), books, false, "account", emptySet(), listOf("HDFC"), {}, {}, {}) {} }
+        more("y Split", "Accounts", {}) { accounts(); BillSplitSheet(api, books, listOf(PickOption("a", "Alice"), PickOption("b", "Bob"), PickOption("c", "Carol")), "1240", books.today, BillSplit(people = listOf("a", "b")), {}) {} }
+        more("y Add", "", {}) { AddScreen(api, books, at, onBack = back) { } }
         RuntimeEnvironment.setQualifiers("+night")
+        more("y Split dark", "Accounts", {}) { accounts(); BillSplitSheet(api, books, listOf(PickOption("a", "Alice"), PickOption("b", "Bob")), "1240", books.today, BillSplit(method = Method.EXACT, people = listOf("a")), {}) {} }
+        more("y Person dark", "Alice", {}) { PersonScreen(api, books, id("/api/views/people/", "Alice"), 0, at, open, back, done) }
         measure("x Accounts dark", "Accounts", press, menu(accounts))
         measure("x Transactions dark", "Transactions", {}) { TransactionsScreen(api, books, 0, at, open, back) }
         measure("x Envelopes dark", "Envelopes", {}) { EnvelopesScreen(api, books, 0, at, open, {}, done) }
 
-        // The distance is Material's own (its large top app bar), so only that every page has the same one is held.
-        val same = gaps.getValue("Accounts")
-        assertEquals("$gaps", emptyMap<String, Float>(), gaps.filterValues { kotlin.math.abs(it - same) > 0.6f })
+        // Right under the bar; a switch is a little smaller than the room it is tapped in.
+        assertEquals("$gaps", emptyMap<String, Float>(), gaps.filterValues { it !in -0.6f..4.6f })
     }
 
-    /** Draws a page and answers how far under its title (or the quiet line under that) the first thing is drawn: a card's
-     * edge, a switch's, or the line of text that a heading sits on. */
+    /** Draws a page and answers how far under its top bar (120dp, or 152dp with a quiet line under the title: Material's
+     * own heights) the first thing is drawn: a card's edge, a switch's, or the line of text that a heading sits on. */
     private fun measure(name: String, title: String, act: (List<SemanticsNode>) -> Unit, content: @Composable () -> Unit): Float {
         // Frames come as the clock is moved on, as on a phone. Left alone each frame moves the clock itself, and the
         // loading page's endless pulse never lets the test go on.
@@ -190,10 +218,11 @@ class TitleGapTest {
         }
 
         act(roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) })
-        repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+        repeat(30) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
 
         val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
         window.draw(Canvas(picture))
+        ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.draw(Canvas(picture))
         // Read once drawn: drawing lays out what came last.
         texts = roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) }.filter { it.config.getOrNull(SemanticsProperties.Text) != null }
         val reports = File("build/reports/title-gap").apply { mkdirs() }
@@ -207,12 +236,12 @@ class TitleGapTest {
 
         val density = activity.resources.displayMetrics.density
         val head = texts.filter { text(it) == title }.maxByOrNull { it.boundsInWindow.height } ?: error("$name never showed its title: ${texts.map(::text)}")
-        val sub = texts.firstOrNull { it.boundsInWindow.top - head.boundsInWindow.bottom in 0f..(3 * density) }
-        val end = (sub ?: head).boundsInWindow.bottom
+        val sub = texts.any { it.boundsInWindow.top - head.boundsInWindow.bottom in 0f..(3 * density) }
+        val end = (if (sub) 152 else 120) * density
         val paper = Color(0xFFF4F5F2).toArgb() // The light page, Theme.kt
         val first = (end.toInt() until picture.height).firstOrNull { y -> (0 until picture.width).any { x -> picture.getPixel(x, y) != paper } } ?: picture.height
         // A card is cut from the page's edge to edge; text starts at the top of its line, not of its ink.
-        val line = texts.map { it.boundsInWindow.top }.filter { it > end }.minOrNull() ?: Float.MAX_VALUE
+        val line = texts.map { it.boundsInWindow.top }.filter { it >= end }.minOrNull() ?: Float.MAX_VALUE
         val gap = (minOf(first.toFloat(), line) - end) / density
         println("GAP|$name|$gap")
         controller.pause().stop().destroy()

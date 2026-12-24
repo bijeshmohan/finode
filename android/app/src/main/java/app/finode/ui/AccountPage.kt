@@ -182,7 +182,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                 }
             }
             // Under the card, so that the card starts right under the title on every page.
-            v.details?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
+            v.details?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
             if (v.upcoming.isNotEmpty()) {
                 item {
                     SectionHeading("Coming up", Modifier.padding(horizontal = 16.dp)) {

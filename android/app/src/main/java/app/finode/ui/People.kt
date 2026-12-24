@@ -214,20 +214,21 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                 }
             }
             // Under the card, so that the card starts right under the title on every page.
-            v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
+            v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
             if (!v.archived) {
                 item {
-                    // The short-hands: a bill shared with them, money lent or borrowed, and settling up.
-                    val buttons = listOf(
-                        GroupButton("Expense") { open("add/mode=split&with=${v.id}") },
-                        GroupButton("Lend") { open("add/move=lend&with=${v.id}") },
-                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}") },
-                    ) + (if (owesInside) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()) +
+                    // The short-hands: settling up, a bill shared with them, and money lent or borrowed.
+                    val settle = (if (owesInside) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()) +
                         if (owesOutside) {
                             listOf(GroupButton(if (owesInside) "Settle outside" else "Settle", primary = true) { open("add/move=settle&with=${v.id}&outside=1") })
                         } else {
                             emptyList()
                         }
+                    val buttons = settle + listOf(
+                        GroupButton("Expense") { open("add/mode=split&with=${v.id}") },
+                        GroupButton("Lend") { open("add/move=lend&with=${v.id}") },
+                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}") },
+                    )
                     ActionButtons(buttons, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
             }
