@@ -233,7 +233,8 @@ private struct EntryEditor: View {
     /// The whole screen in the kind's colour (2026-12-13), and quiet (2026-12-24, the owner's choice): Close, the kind (a
     /// menu) and the date at the top; the amount large, with + Payee right under it; the rows; finode's own keypad; and at
     /// the bottom "…", a menu with all an entry may also say, beside Save. While the payee is typed the phone's keyboard
-    /// takes the place of what is below.
+    /// takes the place of what is below. Its glass is lit for the ink on it (`paint.scheme`), not for the phone's look: light
+    /// glass under white ink is hard to read.
     private var page: some View {
         VStack(spacing: 0) {
             topBar
@@ -263,7 +264,7 @@ private struct EntryEditor: View {
             }
             .padding(.horizontal, 4)
             .layoutPriority(2)
-            if tagging { TagRow(api: api, tags: $tags, payee: payee, paint: paint) }
+            if tagging { TagRow(api: api, tags: $tags, payee: payee, paint: paint).environment(\.colorScheme, paint.scheme) }
             Keypad(amount: keypadTarget, paint: paint)
                 .padding(.horizontal, 12)
                 .layoutPriority(1)
@@ -324,6 +325,7 @@ private struct EntryEditor: View {
         }
         .menuOrder(.fixed)
         .glassEffect(.regular.tint(paint.field).interactive(), in: .circle)
+        .environment(\.colorScheme, paint.scheme)
         .accessibilityLabel("More")
     }
 
@@ -334,6 +336,7 @@ private struct EntryEditor: View {
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.tint(paint.field), in: .circle)
+            .environment(\.colorScheme, paint.scheme)
             .accessibilityLabel("Close")
             Spacer()
             Button { panel = .date } label: {
@@ -413,6 +416,7 @@ private struct EntryEditor: View {
             .buttonStyle(.plain)
             .foregroundStyle(ink)
             .glassEffect(.regular.tint(paint.field).interactive(), in: .capsule)
+            .environment(\.colorScheme, paint.scheme)
             .accessibilityLabel("Add a payee")
         } else {
             Button { naming = true } label: {
@@ -645,6 +649,7 @@ private struct EntryEditor: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(paint.field), in: .capsule)
+        .environment(\.colorScheme, paint.scheme)
     }
 
     private func take(_ name: String, _ someone: PersonRef?) {

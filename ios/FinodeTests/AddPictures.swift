@@ -28,7 +28,7 @@ final class AddPictures: XCTestCase {
         let many = repeats.max { (($0.1["to_rows"] as? [Any]) ?? []).count < (($1.1["to_rows"] as? [Any]) ?? []).count }
         let cases: [(String, [String: String]?, Kind?, Bool)] = [
             ("1-start", [:], .expense, false), ("2-expense", ask("expense", envelopes: true), nil, false),
-            ("3-transfer", ask("transfer", envelopes: false), nil, false), ("4-income-dark", ask("income", envelopes: false), nil, true),
+            ("3-transfer", ask("transfer", envelopes: false), nil, false), ("4-income", [:], .income, false),
             ("5-many", many.map { ["repeat": String($0.0.split(separator: "=").last!)] }, nil, false), ("6-dark", [:], .expense, true),
         ]
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
