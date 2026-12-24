@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.getOrNull
 import app.finode.api.Api
 import app.finode.api.ViewCache
 import app.finode.auth.TokenStore
+import app.finode.books.ListPages
 import app.finode.money.Grouping
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -88,7 +89,11 @@ class TitleGapTest {
         val open: Open = {}
         val back = {}
         val done: Done = {}
-        val month = "/api/views/transactions?month=2026-09&offset=0&limit=20"
+        // The whole month as the app asks for it: the examples have it in two parts.
+        val month = "/api/views/transactions?month=2026-09&offset=0&limit=${ListPages.PAGE}"
+        val parts = listOf(0, 20).map { pages.getValue("/api/views/transactions?month=2026-09&offset=$it&limit=20").jsonObject }
+        val entries = parts[0].with("rows" to JsonArray(parts.flatMap { it.getValue("rows").jsonArray }))
+        save(month, entries)
         val envelope = pages.keys.first { it.startsWith("/api/views/envelope/") }.removePrefix("/api/views/envelope/")
 
         val gaps = linkedMapOf<String, Float>()
@@ -104,7 +109,7 @@ class TitleGapTest {
         page("Categories", "Categories") { CategoriesScreen(api, 0, at, open, {}, done) }
         page("Tags", "Tags") { TagsScreen(api, books, 0, at, open, {}, done) }
         page("Transactions, upcoming", "Transactions") { TransactionsScreen(api, books, 0, at, open, back) }
-        save(month, pages.getValue(month).with("upcoming" to JsonArray(emptyList())))
+        save(month, entries.with("upcoming" to JsonArray(emptyList())))
         page("Transactions", "Transactions") { TransactionsScreen(api, books, 0, at, open, back) }
         page("To sort", "To sort") { ToSortScreen(api, books, 0, at, open, back) }
         page("To-do", "To-do") { TodoScreen(api, books, 0, at, open, back) }
@@ -120,7 +125,7 @@ class TitleGapTest {
         page("Envelope", envelopeName) { EnvelopeScreen(api, books, envelope, 0, at, open, back, done) }
         page("Settings", "Settings") { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
 
-        assertEquals(emptyMap<String, Float>(), gaps.filterValues { kotlin.math.abs(it - 12f) > 0.6f })
+        assertEquals(emptyMap<String, Float>(), gaps.filterValues { kotlin.math.abs(it - TITLE_GAP.value) > 0.6f })
     }
 
     /** Draws a page and answers how far under its title (or the quiet line under that) the first thing is drawn: a card's
@@ -130,19 +135,6 @@ class TitleGapTest {
         // loading page's endless pulse never lets the test go on.
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
-        val started = System.nanoTime() // TEMP
-        val drawing = Thread.currentThread() // TEMP
-        val watch = kotlin.concurrent.thread(isDaemon = true) { // TEMP
-            try {
-                Thread.sleep(60_000)
-                println("STUCK|$name")
-                drawing.stackTrace.take(60).forEach { println("STUCK|  $it") }
-                System.out.flush()
-                Thread.sleep(2_000)
-                Runtime.getRuntime().halt(3)
-            } catch (_: InterruptedException) {
-            }
-        }
         val app = RuntimeEnvironment.getApplication()
         val component = ComponentName(app, ComponentActivity::class.java)
         shadowOf(app.packageManager).addOrUpdateActivity(ActivityInfo().apply {
@@ -162,7 +154,11 @@ class TitleGapTest {
             if (texts.any { text(it) == title }) break
             Thread.sleep(10)
         }
-        repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+        // Transactions shows its title before its entries are read.
+        repeat(10) {
+            Thread.sleep(20)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        }
         texts = roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) }.filter { it.config.getOrNull(SemanticsProperties.Text) != null }
 
         val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
@@ -179,13 +175,6 @@ class TitleGapTest {
         // A card is cut from the page's edge to edge; text starts at the top of its line, not of its ink.
         val line = texts.map { it.boundsInWindow.top }.filter { it > end }.minOrNull() ?: Float.MAX_VALUE
         val gap = (minOf(first.toFloat(), line) - end) / density
-        // TEMP: the pictures, through the log.
-        val small = java.io.ByteArrayOutputStream().also { out ->
-            Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height * 62 / 100).compress(Bitmap.CompressFormat.JPEG, 75, out)
-        }.toByteArray()
-        java.util.Base64.getEncoder().encodeToString(small).chunked(900).forEachIndexed { n, part -> println("SHOT|$name|$n|$part") }
-        println("GAP|$name|title ${head.boundsInWindow}|sub ${sub?.let(::text)}|gap $gap|${(System.nanoTime() - started) / 1_000_000} ms")
-        watch.interrupt() // TEMP
         controller.pause().stop().destroy()
         return gap
     }

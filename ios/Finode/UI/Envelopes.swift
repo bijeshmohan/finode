@@ -225,6 +225,8 @@ struct EnvelopesScreen: View {
                 }
             }
             .pageList()
+            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
+            .environment(\.defaultMinListRowHeight, 1)
             .sheet(isPresented: $filling) {
                 FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                    done: { reread += 1; changed() })

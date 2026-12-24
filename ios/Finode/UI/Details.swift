@@ -282,6 +282,8 @@ struct TodoScreen: View {
                 }
             }
             .pageList()
+            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
+            .environment(\.defaultMinListRowHeight, 1)
         }
         .navigationTitle("To-do")
         .bigTitle()

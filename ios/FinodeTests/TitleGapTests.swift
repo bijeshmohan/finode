@@ -26,11 +26,13 @@ final class TitleGapTests: XCTestCase {
         super.tearDown()
     }
 
-    func testMeasure() async throws {
+    func testEveryPageStartsTheSameDistanceUnderItsTitle() async throws {
         let api = self.api()
         for (path, answer) in answers { try save(path, answer) }
-        // A page of transactions is asked for with its query in any order.
-        let month = try XCTUnwrap(answers["/api/views/transactions?month=2026-09&offset=0&limit=20"] as? [String: Any])
+        // The whole month as the app asks for it: the examples have it in two parts.
+        let parts = try [0, 20].map { try XCTUnwrap(answers["/api/views/transactions?month=2026-09&offset=\($0)&limit=20"] as? [String: Any]) }
+        var month = parts[0]
+        month["rows"] = parts.flatMap { $0["rows"] as? [Any] ?? [] }
         try saveMonth(month)
         try save("/api/profile/", ["default_currency": "INR", "first_name": "Asha", "last_name": "Rao", "account_type_order": []])
 
@@ -50,7 +52,7 @@ final class TitleGapTests: XCTestCase {
         var calm = try XCTUnwrap(answers["/api/views/envelopes"] as? [String: Any])
         calm["unallocated"] = "0.00"; calm["short"] = [Any](); calm["to_sort"] = 0; calm["credit"] = NSNull()
         try save("/api/views/envelopes", calm)
-        try await measure("Envelopes, nothing to do", EnvelopesScreen(api: api, books: books, changes: 0))
+        try await measure("Envelopes, nothing to do", words: true, EnvelopesScreen(api: api, books: books, changes: 0))
         try await measure("Accounts", AccountsScreen(api: api, books: books, changes: 0, changed: go))
         try await measure("Categories", CategoriesScreen(api: api, changes: 0, changed: go))
         try await measure("Tags", TagsScreen(api: api, books: books, changes: 0, changed: go))
@@ -58,9 +60,9 @@ final class TitleGapTests: XCTestCase {
         var plain = month
         plain["upcoming"] = [Any]()
         try saveMonth(plain)
-        try await measure("Transactions", TransactionsScreen(api: api, books: books, changes: 0))
+        try await measure("Transactions", words: true, TransactionsScreen(api: api, books: books, changes: 0))
         try await measure("To sort", ToSortScreen(api: api, books: books, changes: 0))
-        try await measure("To-do", TodoScreen(api: api, books: books, changes: 0))
+        try await measure("To-do", words: true, TodoScreen(api: api, books: books, changes: 0))
         try await measure("People", PeopleScreen(api: api, books: books, changes: 0, changed: go))
         for name in ["Alice", "Bob"] {
             try await measure("Person \(name)", PersonScreen(api: api, books: books, id: try id("/api/views/people/", name), changes: 0, changed: go))
@@ -87,13 +89,16 @@ final class TitleGapTests: XCTestCase {
     }
 
     private func saveMonth(_ answer: Any) throws {
-        let q = ["month=2026-09", "offset=0", "limit=20"]
+        // The query's parts come in any order.
+        let q = ["month=2026-09", "offset=0", "limit=\(ListPages.page)"]
         for (a, b, c) in [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)] {
             try save("/api/views/transactions?\(q[a])&\(q[b])&\(q[c])", answer)
         }
     }
 
-    private func measure(_ name: String, _ page: some View) async throws {
+    /// Draws a page and holds its start to `titleGap` under the bar, which holds the big title. `words`: it starts with
+    /// a line of text, whose ink begins a little below the top of the line.
+    private func measure(_ name: String, words: Bool = false, _ page: some View) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
         let window = UIWindow(windowScene: scene)
@@ -105,42 +110,28 @@ final class TitleGapTests: XCTestCase {
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
-        let labels = views(UILabel.self, in: window).filter { l in
-            sequence(first: l as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 }
-        }.map { "\($0.text ?? "")@\($0.convert($0.bounds, to: window))" }
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        let at = try marks(picture, from: bar.maxY)
-        print("GAP|\(name)|bar \(bar.maxY)|first \(at.first - bar.maxY)|card \(at.card - bar.maxY)|safe \(window.safeAreaInsets.top)|\(labels.prefix(4))")
-        let small = CGSize(width: window.bounds.width, height: window.bounds.height * 0.62)
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1.5
-        let jpeg = UIGraphicsImageRenderer(size: small, format: format).jpegData(withCompressionQuality: 0.7) { _ in picture.draw(at: .zero) }
-        let text = Array(jpeg.base64EncodedString())
-        for (n, i) in stride(from: 0, to: text.count, by: 900).enumerated() {
-            print("SHOT|\(name)|\(n)|\(String(text[i..<min(i + 900, text.count)]))")
-        }
+        let gap = try start(picture, under: bar.maxY)
+        XCTAssertGreaterThan(gap, titleGap - 1, name)
+        XCTAssertLessThan(gap, titleGap + (words ? 7 : 1), name)
     }
 
-    /// Where, under `top`, the first thing is drawn, and where the first card starts (its colour at both sides and the
-    /// middle), in points.
-    private func marks(_ picture: UIImage, from top: CGFloat) throws -> (first: CGFloat, card: CGFloat) {
+    /// How far under `top` the first thing is drawn, in points.
+    private func start(_ picture: UIImage, under top: CGFloat) throws -> CGFloat {
         let image = try XCTUnwrap(picture.cgImage)
         let (w, h, scale) = (image.width, image.height, picture.scale)
         var px = [UInt8](repeating: 0, count: w * h * 4)
         let context = try XCTUnwrap(CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        func near(_ x: Int, _ y: Int, _ c: (Int, Int, Int), _ by: Int) -> Bool {
+        let paper = (0xF4, 0xF5, 0xF2)
+        func drawn(_ x: Int, _ y: Int) -> Bool {
             let i = (y * w + x) * 4
-            return abs(Int(px[i]) - c.0) <= by && abs(Int(px[i + 1]) - c.1) <= by && abs(Int(px[i + 2]) - c.2) <= by
+            return abs(Int(px[i]) - paper.0) > 6 || abs(Int(px[i + 1]) - paper.1) > 6 || abs(Int(px[i + 2]) - paper.2) > 6
         }
-        let paper = (0xF4, 0xF5, 0xF2), card = (0xFF, 0xFF, 0xFF)
-        let side = Int(60 * scale)
-        var first: Int?, tile: Int?
-        for y in Int(top * scale)..<h {
-            if first == nil, stride(from: Int(12 * scale), to: w - Int(12 * scale), by: 2).contains(where: { !near($0, y, paper, 6) }) { first = y }
-            if [side, w / 2, w - side].allSatisfy({ near($0, y, card, 2) }) { tile = y; break }
-        }
-        return (CGFloat(first ?? h) / scale, CGFloat(tile ?? h) / scale)
+        let across = stride(from: Int(12 * scale), to: w - Int(12 * scale), by: 2)
+        let first = (Int(top * scale)..<h).first { y in across.contains { drawn($0, y) } }
+        return CGFloat(first ?? h) / scale - top
     }
 
     private func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
