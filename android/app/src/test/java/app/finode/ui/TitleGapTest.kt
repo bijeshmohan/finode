@@ -45,6 +45,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import java.io.File
 import java.time.Duration
 
@@ -125,6 +126,21 @@ class TitleGapTest {
     /** Draws a page and answers how far under its title (or the quiet line under that) the first thing is drawn: a card's
      * edge, a switch's, or the line of text that a heading sits on. */
     private fun measure(name: String, title: String, content: @Composable () -> Unit): Float {
+        // As a phone draws, not a frame for every millisecond.
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        val started = System.nanoTime() // TEMP
+        val drawing = Thread.currentThread() // TEMP
+        val watch = kotlin.concurrent.thread(isDaemon = true) { // TEMP
+            try {
+                Thread.sleep(60_000)
+                println("STUCK|$name")
+                drawing.stackTrace.take(60).forEach { println("STUCK|  $it") }
+                System.out.flush()
+                Thread.sleep(2_000)
+                Runtime.getRuntime().halt(3)
+            } catch (_: InterruptedException) {
+            }
+        }
         val app = RuntimeEnvironment.getApplication()
         val component = ComponentName(app, ComponentActivity::class.java)
         shadowOf(app.packageManager).addOrUpdateActivity(ActivityInfo().apply {
@@ -144,7 +160,7 @@ class TitleGapTest {
             if (texts.any { text(it) == title }) break
             Thread.sleep(10)
         }
-        repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+        repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
         texts = roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) }.filter { it.config.getOrNull(SemanticsProperties.Text) != null }
 
         val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
@@ -166,7 +182,8 @@ class TitleGapTest {
             Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height * 62 / 100).compress(Bitmap.CompressFormat.JPEG, 75, out)
         }.toByteArray()
         java.util.Base64.getEncoder().encodeToString(small).chunked(900).forEachIndexed { n, part -> println("SHOT|$name|$n|$part") }
-        println("GAP|$name|title ${head.boundsInWindow}|sub ${sub?.let(::text)}|gap $gap")
+        println("GAP|$name|title ${head.boundsInWindow}|sub ${sub?.let(::text)}|gap $gap|${(System.nanoTime() - started) / 1_000_000} ms")
+        watch.interrupt() // TEMP
         controller.pause().stop().destroy()
         return gap
     }
