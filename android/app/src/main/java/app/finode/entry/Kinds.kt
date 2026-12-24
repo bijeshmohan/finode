@@ -1,12 +1,9 @@
 package app.finode.entry
 
-import app.finode.api.EntryRow
 import app.finode.api.PickGroup
 import app.finode.api.PickOption
 
-// What each kind of entry offers on each side, and which lines carry a category. The server holds the same rules
-// (TransactionService._check_crossing, services/entry.check_blank) and refuses anything else; this only keeps the
-// screen from offering what it would refuse.
+// What each kind of entry offers on each side, and what the sides are called.
 
 enum class Kind(val key: String, val label: String) {
     EXPENSE("expense", "Expense"),
@@ -25,73 +22,32 @@ const val EARNING = "Income"
 
 data class SideSpec(val title: String, val groups: List<String>)
 
-fun fromSide(kind: Kind) = when (kind) {
-    Kind.EXPENSE -> SideSpec("Paid from", ACCOUNT_GROUPS)
-    Kind.INCOME -> SideSpec("Earned from", listOf(EARNING))
-    Kind.TRANSFER -> SideSpec("From", TRANSFER_GROUPS)
+/** An expense or an income may touch only a Reserve or a Loan (interest): it takes a category like any other. */
+fun side(kind: Kind, part: Part): SideSpec = when (part) {
+    Part.ENVELOPES -> SideSpec("Envelope", emptyList())
+    Part.FROM -> when (kind) {
+        Kind.EXPENSE -> SideSpec("From", ACCOUNT_GROUPS)
+        Kind.INCOME -> SideSpec("Category", listOf(EARNING))
+        Kind.TRANSFER -> SideSpec("From", TRANSFER_GROUPS)
+    }
+    Part.TO -> when (kind) {
+        Kind.EXPENSE -> SideSpec("Category", listOf(SPENDING))
+        Kind.INCOME -> SideSpec("Into", ACCOUNT_GROUPS)
+        Kind.TRANSFER -> SideSpec("To", TRANSFER_GROUPS)
+    }
 }
 
-fun toSide(kind: Kind) = when (kind) {
-    Kind.EXPENSE -> SideSpec("Spent on", listOf(SPENDING))
-    Kind.INCOME -> SideSpec("Paid into", ACCOUNT_GROUPS)
-    Kind.TRANSFER -> SideSpec("To", TRANSFER_GROUPS)
+/** The side that says what an expense or an income was for; a transfer has none. */
+fun categoryPart(kind: Kind): Part? = when (kind) {
+    Kind.EXPENSE -> Part.TO
+    Kind.INCOME -> Part.FROM
+    Kind.TRANSFER -> null
 }
 
 fun offered(spec: SideSpec, groups: List<PickGroup>): List<PickGroup> = groups.filter { it.title in spec.groups }
 
 fun groupOf(id: String?, groups: List<PickGroup>): String? =
-    groups.firstOrNull { g -> g.options.any { it.id == id } }?.title
+    if (id == null) null else groups.firstOrNull { g -> g.options.any { it.id == id } }?.title
 
 fun optionOf(id: String?, groups: List<PickGroup>): PickOption? =
-    groups.firstNotNullOfOrNull { g -> g.options.firstOrNull { it.id == id } }
-
-/** An expense paid from a Reserve or a Loan, or income paid into one, stays outside the budget (interest added to a
- * loan, interest earned on a fund): it takes no category at all. */
-fun noCategory(kind: Kind, account: String?, groups: List<PickGroup>): Boolean =
-    kind != Kind.TRANSFER && groupOf(account, groups) in OUTSIDE_GROUPS
-
-/** Whether a transfer is with a person, so it can be kept inside the budget or outside it. */
-fun withPerson(kind: Kind, from: String?, to: String?, groups: List<PickGroup>): Boolean =
-    kind == Kind.TRANSFER && (groupOf(from, groups) == "People" || groupOf(to, groups) == "People")
-
-/** What the person chose, as /api/entries rows (a credit and a debit of the same amount), or why it can't be saved. */
-sealed interface Draft {
-    data class Ready(val rows: List<EntryRow>) : Draft
-    data class Missing(val what: String) : Draft
-}
-
-/** A transfer, over the budget's edge too, takes no category (2026-12-19): what the budget learns of it comes from
- * the entry's envelopes, set on its page. */
-fun draft(
-    kind: Kind,
-    amount: String,
-    from: String?,
-    to: String?,
-    groups: List<PickGroup>,
-): Draft {
-    if (amount.isEmpty() || amount.all { it == '0' || it == '.' }) return Draft.Missing("Enter an amount")
-    return when (kind) {
-        Kind.EXPENSE -> {
-            if (from == null) return Draft.Missing("Choose where it was paid from")
-            // The category is optional (2026-12-13): left out, the entry waits as Uncategorised and is filed from Envelopes.
-            val bare = noCategory(kind, from, groups)
-            Draft.Ready(listOf(EntryRow(from, "credit", amount), EntryRow(if (bare) null else to, "debit", amount)))
-        }
-        Kind.INCOME -> {
-            if (to == null) return Draft.Missing("Choose where it was paid into")
-            val bare = noCategory(kind, to, groups)
-            Draft.Ready(listOf(EntryRow(if (bare) null else from, "credit", amount), EntryRow(to, "debit", amount)))
-        }
-        Kind.TRANSFER -> {
-            if (from == null || to == null) return Draft.Missing("Choose both accounts")
-            if (from == to) return Draft.Missing("Choose two different accounts")
-            Draft.Ready(listOf(EntryRow(from, "credit", amount), EntryRow(to, "debit", amount)))
-        }
-    }
-}
-
-/** The rows with [account]'s line posted on [day] instead of the entry's own [date] (a card that posts later). */
-fun withPostingDay(rows: List<EntryRow>, account: String?, day: String?, date: String): List<EntryRow> {
-    if (account == null || day == null || day == date) return rows
-    return rows.map { if (it.choice == account) it.copy(postedOn = day) else it }
-}
+    if (id == null) null else groups.firstNotNullOfOrNull { g -> g.options.firstOrNull { it.id == id } }

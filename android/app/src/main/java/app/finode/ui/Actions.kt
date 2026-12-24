@@ -335,17 +335,18 @@ private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, o
 
 /** A new category of one kind (`expense` or `income`, as the Categories tab shows). */
 @Composable
-fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done) = CategoryFormSheet(api, tab, onDismiss, done)
+fun NewCategorySheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, startName: String = "") =
+    CategoryFormSheet(api, tab, onDismiss, done, startName = startName)
 
 /** The category form: a name, one of finode's icons (the built-in Uncategorised keeps its own) and a note. */
 @Composable
-fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, categoryId: String? = null) {
+fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, categoryId: String? = null, startName: String = "") {
     val kind = if (tab == "income") "income" else "expense"
     val title = if (categoryId != null) "Edit category" else "New $kind category"
     ActionSheet(title, onDismiss) {
         SheetData("category-form-$categoryId", load = { api.categoryForm(categoryId, tab) }) { form: CategoryFormView ->
             NameIconFields(
-                form.name, form.details, form.icon, form.tint, form.iconFixed, form.tints,
+                form.name.ifEmpty { startName }, form.details, form.icon, form.tint, form.iconFixed, form.tints,
                 button = if (categoryId != null) "Save changes" else "Add category",
             ) { name, note, icon, tint ->
                 if (categoryId != null) {
@@ -368,11 +369,11 @@ fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, 
 /** An envelope's form (2026-12-19: envelopes are apart from categories): a name and a
  * note, with no icon and no colour (2026-12-23). Opened without an id it adds one. */
 @Composable
-fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: String? = null) {
+fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: String? = null, startName: String = "") {
     ActionSheet(if (envelopeId != null) "Edit envelope" else "New envelope", onDismiss) {
         SheetData("envelope-form-$envelopeId", load = { envelopeId?.let { api.envelopeInfo(it) } ?: EnvelopeInfo() }) { info: EnvelopeInfo ->
             NameIconFields(
-                info.name, info.details, startIcon = null, startTint = null, iconFixed = true, tints = emptyList(),
+                info.name.ifEmpty { startName }, info.details, startIcon = null, startTint = null, iconFixed = true, tints = emptyList(),
                 button = if (envelopeId != null) "Save changes" else "Add envelope",
             ) { name, note, _, _ ->
                 if (envelopeId != null) {

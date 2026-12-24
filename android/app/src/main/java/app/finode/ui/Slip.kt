@@ -197,7 +197,7 @@ private fun Mark(mark: SlipMark, size: Dp) {
 }
 
 /** A dashed circle just inside the edge: a place nothing has been chosen for. */
-private fun Modifier.dashedRing(color: Color): Modifier = drawBehind {
+internal fun Modifier.dashedRing(color: Color): Modifier = drawBehind {
     val line = 1.dp.toPx()
     val dash = 3.dp.toPx()
     drawCircle(color, radius = (size.minDimension - line) / 2, style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))

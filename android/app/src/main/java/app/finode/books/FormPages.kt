@@ -3,6 +3,7 @@ package app.finode.books
 import app.finode.api.DetailRow
 import app.finode.api.EntryForm
 import app.finode.api.EntryFormView
+import app.finode.api.EnvelopePartBody
 import app.finode.api.FormRow
 import app.finode.api.PayeeSuggestions
 import app.finode.api.PersonRef
@@ -25,8 +26,28 @@ class FormPages(
 ) {
     /** An entry to edit, or a new one: blank, or opened from somewhere ([ask], the address of `/api/views/entry-form`).
      * Null when what it asks for is not in the books. */
-    fun entry(entryId: String?, ask: Map<String, String> = emptyMap()): EntryFormView? =
-        if (entryId != null) ledger.entriesById[entryId]?.let(::edit) else new(ask)
+    fun entry(entryId: String?, ask: Map<String, String> = emptyMap()): EntryFormView? {
+        val form = (if (entryId != null) ledger.entriesById[entryId]?.let(::edit) else new(ask)) ?: return null
+        val held = spent(entryId ?: ask["repeat"])
+        val offered = envelopes(entryId, if (entryId == null) emptySet() else held.mapTo(mutableSetOf()) { it.envelopeId })
+        val ids = offered.mapTo(mutableSetOf()) { it.id }
+        return form.copy(envelopes = offered, envelopeRows = held.filter { it.envelopeId in ids })
+    }
+
+    /** What an entry's envelopes paid (or got back), most first. */
+    private fun spent(entryId: String?): List<EnvelopePartBody> = if (entryId == null) emptyList() else ledger.legs
+        .filter { it.move.entryId == entryId && ledger.envelopes[it.envelopeId]?.let { e -> e.systemKey == null } == true }
+        .sortedWith(compareByDescending<Leg> { it.amount.abs() }.thenBy { ledger.envelopes.getValue(it.envelopeId).name.lowercase() })
+        .map { EnvelopePartBody(it.envelopeId, it.amount.abs().toPlainString()) }
+
+    /** The open envelopes (and the closed ones the entry being changed uses), A to Z, each with what it holds today
+     * without that entry. */
+    private fun envelopes(editing: String?, used: Set<String>): List<PickOption> {
+        val day = today.toString()
+        val held = ledger.legs.filter { it.move.date <= day && (editing == null || it.move.entryId != editing) }.groupBy { it.envelopeId }
+        return ledger.envelopes.values.filter { it.systemKey == null && (it.closedOn == null || it.id in used) }.sortedBy { it.name.lowercase() }
+            .map { PickOption(it.id, it.name, balance = held[it.id].orEmpty().fold(ZERO) { sum, leg -> sum + leg.amount }.toPlainString()) }
+    }
 
     private fun sum(lines: List<Line>) = lines.filter { it.debit }.sum().toPlainString()
 

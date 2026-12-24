@@ -163,6 +163,9 @@ data class EntryFormView(
     @SerialName("person_page") val personPage: String? = null,
     // Money with a person kept outside the budget (their Outside account).
     val outside: Boolean = false,
+    // The envelopes it can take from, each with what it holds without this entry, and what each has of it.
+    val envelopes: List<PickOption> = emptyList(),
+    @SerialName("envelope_rows") val envelopeRows: List<EnvelopePartBody> = emptyList(),
 )
 
 /** One row of an entry as the Add screen starts it: an account, a category or a person, with its amount. */
@@ -204,6 +207,8 @@ data class EntryForm(
     // A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
     // other side is a Cash or Credit account.
     val outside: Boolean = false,
+    // How much of it each envelope covers; null says nothing (a new entry waits to be sorted, a change keeps its split).
+    val envelopes: List<EnvelopePartBody>? = null,
 )
 
 /** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part, `received`:
