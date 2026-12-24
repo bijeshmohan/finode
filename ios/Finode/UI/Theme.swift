@@ -476,24 +476,29 @@ extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
 
 /// `pageList(under:)`. The bar takes no height of its own from the page: with one, iOS worked out the title's height and
 /// the bar's in turns while the big title shrank, each undoing the other, and the title blinked (2026-12-24). The list
-/// leaves the room instead. It is still a `safeAreaBar`, for the soft edge the rows fade into.
+/// leaves the room instead, and the bar is drawn over it, placed by the list's own scroll. An unseen copy in a
+/// `safeAreaBar` without height is what brings the soft edge the rows fade into down to it; a bar shown there gets no taps.
 private struct ListUnderBar<Bar: View>: ViewModifier {
     let bar: Bar
     /// The bar's height, as a segmented control with its gaps has until it is measured.
     @State private var height: CGFloat = 47
-    /// How far the page is pulled down past its top: the big title comes down with it, so the bar does too.
-    @State private var pulled: CGFloat = 0
+    /// Where the bar starts: under the top bar and its title, and further down while the page is pulled past its top.
+    @State private var top: CGFloat?
 
     func body(content: Content) -> some View {
         content
             .pageList(room: height)
-            .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+            .onScrollGeometryChange(for: CGFloat.self) { max($0.contentInsets.top, -$0.contentOffset.y) } action: { top = $1 }
             .safeAreaBar(edge: .top, spacing: 0) {
-                Color.clear.frame(height: 0).overlay(alignment: .top) {
-                    bar.fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                        .offset(y: pulled)
-                }
+                Color.clear.frame(height: 0).overlay(alignment: .top) { bar.fixedSize(horizontal: false, vertical: true).hidden() }
+            }
+            .overlay(alignment: .top) {
+                bar.fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .offset(y: top ?? 0)
+                    .opacity(top == nil ? 0 : 1)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea(edges: .top)
             }
     }
 }

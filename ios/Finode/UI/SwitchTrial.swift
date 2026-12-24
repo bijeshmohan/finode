@@ -14,13 +14,20 @@ struct SwitchTrial: View {
             .padding(.horizontal, 20).padding(.top, titleGap).padding(.bottom, 8)
     }
 
-    private var rows: some View { List { ForEach(0..<40) { Text("Row \($0)") } } }
+    @State private var pulled: CGFloat = 0
+    private var rows: some View { List { ForEach(0..<40) { Text("\(tab) \($0 + 1)") } } }
     private var list: some View { rows.pageList() }
 
     @ViewBuilder private var page: some View {
         switch kind {
         case "real":
             CategoriesScreen(api: Api(base: URL(string: Self.base)!, outbox: Outbox(), changes: Changes(), onSignedOut: {}), changes: 0, changed: {})
+        case "neg":
+            rows.pageList(room: 47)
+                .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+                .safeAreaPadding(.top, -47)
+                .safeAreaBar(edge: .top, spacing: 0) { kinds.offset(y: pulled) }
+                .navigationTitle("Categories").bigTitle()
         default: list.navigationTitle("Categories").bigTitle()
         }
     }
@@ -76,7 +83,7 @@ private final class TrialNotes: NSObject {
             return String(format: "%.1f/%.1f/%.2f", at(label).minY, at(label).height, shown)
         }
         let line = String(format: "%.1f,%.1f,%.1f,%.1f,%d,", list.contentOffset.y, list.adjustedContentInset.top, at(all(UINavigationBar.self, window).first).maxY,
-                          at(all(UISegmentedControl.self, window).first).minY, list.isTracking ? 1 : 0) + titles.joined(separator: ";")
+                          at(all(UISegmentedControl.self, window).first { sequence(first: $0 as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 } }).minY, list.isTracking ? 1 : 0) + titles.joined(separator: ";")
         guard line != last else { return }
         last = line
         file?.write(Data("\(Int((CACurrentMediaTime() - began) * 1000)),\(line)\n".utf8))

@@ -3,7 +3,7 @@ import XCTest
 /// Temporary: real drags over the Categories page's top, drawn in each way; the app notes every frame.
 final class SwitchTrialTests: XCTestCase {
     @MainActor func testDrags() throws {
-        for kind in ["real"] {
+        for kind in ["real", "neg"] {
             let app = XCUIApplication()
             app.launchArguments = ["-trial", kind]
             app.launch()

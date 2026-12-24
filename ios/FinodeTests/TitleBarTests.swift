@@ -35,7 +35,7 @@ final class TitleBarTests: XCTestCase {
         }
         try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), changes: 0, changed: {}))
         let window = try XCTUnwrap(window)
-        let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "The switch is gone after scrolling")
+        let control = try XCTUnwrap(switches(in: window).first, "The switch is gone after scrolling")
         let frame = control.convert(control.bounds, to: window)
         XCTAssertGreaterThan(frame.minY, window.safeAreaInsets.top, "The switch is under the bar: \(frame)")
         XCTAssertLessThan(frame.maxY, 220, "The switch is not at the top: \(frame)")
@@ -43,7 +43,7 @@ final class TitleBarTests: XCTestCase {
         control.selectedSegmentIndex = 1
         control.sendActions(for: .valueChanged)
         try await Task.sleep(for: .milliseconds(1500))
-        let moved = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "The switch is gone after a change of kind")
+        let moved = try XCTUnwrap(switches(in: window).first, "The switch is gone after a change of kind")
         XCTAssertLessThan(moved.convert(moved.bounds, to: window).maxY, 280, "The switch left the top")
         let list = try XCTUnwrap(views(UICollectionView.self, in: window).first { $0.contentSize.height > window.bounds.height })
         XCTAssertLessThan(list.contentOffset.y + list.adjustedContentInset.top, 60, "The expense list does not start at its top")
@@ -59,7 +59,7 @@ final class TitleBarTests: XCTestCase {
         try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), changes: 0, changed: {}))
         let window = try XCTUnwrap(window)
         let list = try XCTUnwrap(views(UICollectionView.self, in: window).first { $0.contentSize.height > window.bounds.height })
-        let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first)
+        let control = try XCTUnwrap(switches(in: window).first)
         let bar = try XCTUnwrap(views(UINavigationBar.self, in: window).first)
         func frame(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
         XCTAssertEqual(list.adjustedContentInset.top, frame(bar).maxY, accuracy: 1, "The switch takes height from the page")
@@ -150,6 +150,13 @@ final class TitleBarTests: XCTestCase {
         views(UILabel.self, in: window).filter { label in
             label.text == title && sequence(first: label as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 }
         }.map { $0.convert($0.bounds, to: window) }.filter { window.bounds.intersects($0) }
+    }
+
+    /// The switch as it shows, not the unseen copy that shapes the page's soft edge.
+    private func switches(in window: UIWindow) -> [UISegmentedControl] {
+        views(UISegmentedControl.self, in: window).filter { control in
+            sequence(first: control as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 }
+        }
     }
 
     private func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
