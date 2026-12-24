@@ -49,6 +49,41 @@ final class TitleBarTests: XCTestCase {
         XCTAssertLessThan(list.contentOffset.y + list.adjustedContentInset.top, 60, "The expense list does not start at its top")
     }
 
+    /// The switch comes down with the big title when the page is pulled past its top (the title slid under it), and takes
+    /// no height from the page: with a height of its own the big title blinked as it shrank (the owner's reports,
+    /// 2026-12-24).
+    func testCategoriesSwitchKeepsWithTheTitle() async throws {
+        let rows = (1...40).map { #"{"id": "c\#($0)", "name": "Category \#($0)", "icon": "tag", "built_in": false}"# }
+        ViewCache().write("\(base)/api/views/categories?tab=income",
+                          Data(#"{"tab": "income", "rows": [\#(rows.joined(separator: ","))]}"#.utf8))
+        try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), changes: 0, changed: {}))
+        let window = try XCTUnwrap(window)
+        let list = try XCTUnwrap(views(UICollectionView.self, in: window).first { $0.contentSize.height > window.bounds.height })
+        let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first)
+        let bar = try XCTUnwrap(views(UINavigationBar.self, in: window).first)
+        func frame(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
+        XCTAssertEqual(list.adjustedContentInset.top, frame(bar).maxY, accuracy: 1, "The switch takes height from the page")
+        let middle = CGPoint(x: frame(control).midX, y: frame(control).midY)
+        let touched = try XCTUnwrap(window.hitTest(middle, with: nil))
+        XCTAssertTrue(touched.isDescendant(of: control) || control.isDescendant(of: touched), "A tap misses the switch: \(touched)")
+
+        list.setContentOffset(CGPoint(x: 0, y: -400), animated: false)
+        try await Task.sleep(for: .milliseconds(300))
+        let start = -list.adjustedContentInset.top
+        list.contentOffset.y = start
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(list.adjustedContentInset.top, frame(bar).maxY, accuracy: 1, "The switch takes height from the page")
+        let title = try XCTUnwrap(titles("Categories", in: window).first).minY
+        let rest = frame(control).minY
+        XCTAssertGreaterThan(rest, title + 30, "The switch is not under the big title")
+        for pull in [10, 40, 80] as [CGFloat] {
+            list.contentOffset.y = start - pull
+            try await Task.sleep(for: .milliseconds(120))
+            XCTAssertEqual(try XCTUnwrap(titles("Categories", in: window).first).minY - title, pull, accuracy: 1, "The title is not with the page")
+            XCTAssertEqual(frame(control).minY - rest, pull, accuracy: 1, "The switch is not with the title at \(pull)")
+        }
+    }
+
     func testAccountsTitleMovesToTheLeftOfTheBar() async throws {
         let cards = (1...40).map { #"{"id": "a\#($0)", "name": "Account \#($0)", "balance": "10.00", "owed": false, "closed": false}"# }
         ViewCache().write("\(base)/api/views/accounts", Data("""

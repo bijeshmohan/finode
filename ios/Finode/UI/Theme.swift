@@ -199,15 +199,20 @@ struct BudgetBar: View {
 extension View {
     /// Every page's list: iOS's own inset grouped one (the owner's rule, 2026-12-24: the platform's parts, not our own),
     /// so its cards, margins, separators and headings are the system's. Only the paper behind it is ours.
-    func pageList(under bar: CGFloat = 0) -> some View {
+    func pageList(room: CGFloat = 0) -> some View {
         self.listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
-            .contentMargins(.top, titleGap + bar, for: .scrollContent)
+            .contentMargins(.top, titleGap + room, for: .scrollContent)
             // Room under the last card (2026-12-15): the tab bar shrinks while a page scrolls down and grows back when
             // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
             // clear of the full bar, with a little air above it.
             .contentMargins(.bottom, 32, for: .scrollContent)
+    }
+
+    /// `pageList` with a bar that stays under the page's title as the list scrolls behind it (Categories' switch).
+    func pageList(under bar: some View) -> some View {
+        modifier(ListUnderBar(bar: bar))
     }
 
     /// A page's big title: it moves up into the bar as the page scrolls, small and at the left on every page (the
@@ -456,4 +461,28 @@ struct InkProminentButtonStyle: PrimitiveButtonStyle {
 
 extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
     static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
+}
+
+/// `pageList(under:)`. The bar takes no height of its own from the page: with one, iOS worked out the title's height and
+/// the bar's in turns while the big title shrank, each undoing the other, and the title blinked (2026-12-24). The list
+/// leaves the room instead. It is still a `safeAreaBar`, for the soft edge the rows fade into.
+private struct ListUnderBar<Bar: View>: ViewModifier {
+    let bar: Bar
+    /// The bar's height, as a segmented control with its gaps has until it is measured.
+    @State private var height: CGFloat = 47
+    /// How far the page is pulled down past its top: the big title comes down with it, so the bar does too.
+    @State private var pulled: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .pageList(room: height)
+            .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0).overlay(alignment: .top) {
+                    bar.fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                        .offset(y: pulled)
+                }
+            }
+    }
 }
