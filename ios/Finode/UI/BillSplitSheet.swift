@@ -68,7 +68,9 @@ struct BillSplitSheet: View {
     private var list: some View {
         List {
             row(id: "", name: "You", on: true)
+                .listRowBackground(Tokens.surface)
             ForEach(people, id: \.id) { p in row(id: p.id, name: p.label, on: split.people.contains(p.id)) }
+                .listRowBackground(Tokens.surface)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

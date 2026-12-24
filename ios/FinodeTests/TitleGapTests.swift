@@ -112,7 +112,7 @@ final class TitleGapTests: XCTestCase {
     }
 
     /// Draws a page and holds its start to `titleGap` under the bar, which holds the big title. `words`: it starts with
-    /// a line of text, whose ink begins a little below the top of the line.
+    /// a section's heading, which keeps the space the system's grouped list gives it.
     private func measure(_ name: String, words: Bool = false, check: Bool = true, dark: Bool = false, _ page: some View) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
@@ -121,7 +121,7 @@ final class TitleGapTests: XCTestCase {
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
             page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
-        }.environmentObject(outbox).environmentObject(made))
+        }.environmentObject(outbox).environmentObject(made).tint(Tokens.text))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
@@ -136,7 +136,7 @@ final class TitleGapTests: XCTestCase {
         }
         guard check else { return }
         XCTAssertGreaterThan(gap, titleGap - 1, name)
-        XCTAssertLessThan(gap, titleGap + (words ? 7 : 1), name)
+        XCTAssertLessThan(gap, titleGap + (words ? 15 : 1), name)
     }
 
     /// How far under `top` the first thing is drawn, in points.

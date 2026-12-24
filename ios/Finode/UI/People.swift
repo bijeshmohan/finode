@@ -109,11 +109,10 @@ struct PersonScreen: View {
                     }
                 }
                 if !v.archived {
-                    // The short-hands: a bill shared with them, money lent or borrowed, and settling up.
+                    // The short-hands: settling up, a bill shared with them, and money lent or borrowed. Five have no room
+                    // in one row, so with two ways to settle the last two wait in a menu.
+                    let both = owesInside && owesOutside
                     HStack {
-                        Button("Expense") { sheet = PersonSheet(id: "add/split") }
-                        Button("Lend") { sheet = PersonSheet(id: "add/lend") }
-                        Button("Borrow") { sheet = PersonSheet(id: "add/borrow") }
                         if owesInside {
                             Button("Settle") { settling = true }.buttonStyle(.inkProminent)
                         }
@@ -121,7 +120,22 @@ struct PersonScreen: View {
                             Button(owesInside ? "Settle outside" : "Settle") { sheet = PersonSheet(id: "add/settle-outside") }
                                 .buttonStyle(.inkProminent)
                         }
+                        Button("Expense") { sheet = PersonSheet(id: "add/split") }
+                        if both {
+                            Menu {
+                                Button("Lend") { sheet = PersonSheet(id: "add/lend") }
+                                Button("Borrow") { sheet = PersonSheet(id: "add/borrow") }
+                            } label: {
+                                Image(systemName: "ellipsis").frame(minHeight: 20)
+                            }
+                            .accessibilityLabel("More")
+                        } else {
+                            Button("Lend") { sheet = PersonSheet(id: "add/lend") }
+                            Button("Borrow") { sheet = PersonSheet(id: "add/borrow") }
+                        }
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .buttonStyle(.glass)
                     .onPaper()
                 }

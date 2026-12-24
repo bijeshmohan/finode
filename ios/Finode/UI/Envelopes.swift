@@ -44,7 +44,7 @@ struct EnvelopeRowView: View {
     let books: Books
 
     var body: some View {
-        HStack(spacing: 12) {
+        RowStack {
             VStack(alignment: .leading, spacing: 6) {
                 Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
                 if !row.short, let percent = row.percent {
@@ -231,7 +231,7 @@ struct EnvelopesScreen: View {
         switch need {
         case let .unallocated(amount):
             let over = sign(of: amount) == .outgoing
-            HStack(spacing: 12) {
+            RowStack {
                 Text("Unallocated").foregroundStyle(Tokens.text).lineLimit(1)
                 Spacer(minLength: 8)
                 EnvelopeFigure(text: balanceText(amount, books), short: over)
@@ -247,7 +247,7 @@ struct EnvelopesScreen: View {
                 }
             }
         case let .short(row):
-            HStack(spacing: 12) {
+            RowStack {
                 NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
                 Button {
                     // With nothing in Unallocated the money has to come out of an envelope: the fullest, to begin with.
@@ -260,7 +260,7 @@ struct EnvelopesScreen: View {
             }
         case let .sort(count, total):
             NavigationLink(value: Page.toSort) {
-                HStack(spacing: 12) {
+                RowStack {
                     Text(count == 1 ? "1 entry to sort" : "\(count) entries to sort").foregroundStyle(Tokens.text).lineLimit(1)
                     Spacer(minLength: 8)
                     if sign(of: total) != .none { EnvelopeFigure(text: plainMoney(total, books)) }

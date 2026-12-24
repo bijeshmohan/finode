@@ -132,7 +132,7 @@ struct ListRow: View {
     var bare = false
 
     var body: some View {
-        HStack(spacing: 14) {
+        RowStack(spacing: 14) {
             if let icon {
                 if bare { IconGlyph(name: icon, tint: tint) } else { IconTile(name: icon, tint: tint) }
             }
@@ -149,6 +149,20 @@ struct ListRow: View {
             }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// A row's parts side by side, or one under the other at the accessibility text sizes, where a name and an amount have
+/// no room beside each other (as iOS's own Settings does).
+struct RowStack<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
