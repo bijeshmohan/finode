@@ -11,6 +11,7 @@ from sqlmodel import Session
 from finode.clock import local_today
 from tests.api.test_sync import Phone
 from tests.books import category, new_envelope, post_account
+from tests.svc import services
 
 
 @pytest.fixture
@@ -201,6 +202,87 @@ def test_books_erased_since_are_not_written_to(client, books):
     phone = pulled(client)
     phone.epoch = "0" * 32
     assert send(client, phone, {"do": "record", "id": str(uuid4()), "form": spend(books)})["status"] == "reset"
+
+
+def merged(client, what: str, source: str, target: str) -> None:
+    response = client.post(f"/api/{what}/{source}/merge", json={"into": target})
+    assert response.status_code == 200, response.text
+
+
+def split_of(phone: Phone, entry: str) -> dict[str, str]:
+    """What an entry's move takes from each envelope."""
+    move = next(m["id"] for m in phone.tables["moves"].values() if m["transaction_id"] == entry)
+    return {x["envelope_id"]: Decimal(x["amount"]) for x in phone.tables["legs"].values() if x["move_id"] == move}
+
+
+def test_a_change_follows_what_was_merged_since(client, session, books):
+    """Recorded on the phone on an account, a category and an envelope that were merged before it was sent, twice over."""
+    accounts = {a["name"]: a["id"] for a in client.get("/api/accounts/").json()}
+    bank, last = (
+        post_account(client, {"name": name, "parent_id": accounts["Assets"]}).json()["id"] for name in ("Bank", "Last")
+    )
+    snacks, meals = category(client, "Snacks")["id"], category(client, "Meals")["id"]
+    fun = new_envelope(client, "Fun")["id"]
+    phone = pulled(client)
+    old, _ = record(client, phone, {**books, "hdfc": last, "food": meals})
+    phone.pull()
+    based_on = phone.revision
+    merged(client, "accounts", bank, books["cash"])
+    merged(client, "accounts", books["cash"], last)
+    merged(client, "categories", snacks, books["food"])
+    merged(client, "categories", books["food"], meals)
+    merged(client, "envelopes", fun, books["treats"])
+
+    entry, revision = record(client, phone, {**books, "hdfc": bank, "food": snacks})
+    phone.pull()
+    lines = {p["account_id"] for p in phone.tables["postings"].values() if p["transaction_id"] == entry}
+    assert lines == {last, meals}
+    changed = {"do": "change", "id": entry, "based_on": revision, "form": spend({**books, "hdfc": books["cash"]}, "80")}
+    assert send(client, phone, changed)["status"] == "done"
+
+    # Two parts that meet in one are one. The entry itself was not touched by the merges, so nothing clashes.
+    parts = [{"category_id": snacks, "amount": "30"}, {"category_id": meals, "amount": "20"}]
+    sent = send(client, phone, {"do": "categories", "id": old, "based_on": based_on, "parts": parts})
+    assert sent["status"] == "done", sent
+    parts = [{"envelope_id": fun, "amount": "30"}, {"envelope_id": books["treats"], "amount": "20"}]
+    sent = send(client, phone, {"do": "envelopes", "id": old, "based_on": sent["revision"], "parts": parts})
+    assert sent["status"] == "done", sent
+    move = {"date": str(local_today()), "to_envelope_id": fun, "amount": "10"}
+    assert send(client, phone, {"do": "move", "id": str(uuid4()), "move": move})["status"] == "done"
+    phone.pull()
+    lines = {p["account_id"]: p["amount"] for p in phone.tables["postings"].values() if p["transaction_id"] == old}
+    assert Decimal(lines[meals]) == 50
+    assert split_of(phone, old)[books["treats"]] == -50
+    assert services(session).reports.trial_balance().balanced
+
+
+def test_a_merge_that_leaves_no_sense_in_a_change_or_moved_its_entry(client, books):
+    phone = pulled(client)
+    entry, revision = record(client, phone, books)
+    phone.pull()
+    merged(client, "accounts", books["hdfc"], books["cash"])
+    merged(client, "envelopes", books["rent"], books["treats"])
+    between = {
+        "kind": "transfer",
+        "date": str(local_today()),
+        "rows": [
+            {"choice": books["cash"], "side": "debit", "amount": "10"},
+            {"choice": books["hdfc"], "side": "credit", "amount": "10"},
+        ],
+    }
+    move = {"date": str(local_today()), "from_envelope_id": books["rent"], "to_envelope_id": books["treats"]}
+    for action in ({"do": "record", "form": between}, {"do": "move", "move": {**move, "amount": "1"}}):
+        sent = send(client, phone, {**action, "id": str(uuid4())})
+        assert sent["status"] == "refused" and sent["reason"], sent
+
+    # The merge moved this one: the person is asked, and what they then want follows the merge.
+    change = {"do": "change", "id": entry, "based_on": revision, "form": spend(books, "70")}
+    assert send(client, phone, change)["status"] == "clash"
+    phone.pull()
+    assert send(client, phone, {**change, "based_on": phone.revision})["status"] == "done"
+    phone.pull()
+    lines = {p["account_id"] for p in phone.tables["postings"].values() if p["transaction_id"] == entry}
+    assert lines == {books["cash"], books["food"]}
 
 
 def test_every_change_is_one_commit_with_its_receipt(client, books, monkeypatch):

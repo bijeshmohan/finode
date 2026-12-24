@@ -14,6 +14,7 @@ from .repositories import (
     TransactionRepository,
 )
 from .repositories.api_token import ApiTokenRepository
+from .repositories.merges import MergeRepository
 from .repositories.oauth_grant import OAuthGrantRepository
 from .repositories.obligation import ObligationRepository
 from .repositories.shared_expense import SharedExpenseRepository
@@ -308,7 +309,9 @@ def get_phone_service(
     categorise: CategoriseService = Depends(get_categorise_service),
     envelopes: EnvelopeService = Depends(get_envelope_service),
 ) -> PhoneService:
-    return PhoneService(SyncRepository(db, user.id), transactions, entries, categorise, envelopes)
+    return PhoneService(
+        SyncRepository(db, user.id), MergeRepository(db, user.id), transactions, entries, categorise, envelopes
+    )
 
 
 Accounts = Annotated[AccountService, Depends(get_account_service)]

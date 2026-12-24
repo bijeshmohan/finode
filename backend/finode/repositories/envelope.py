@@ -23,6 +23,7 @@ from ..models.transaction import Posting, PostingSide
 from .account import AccountRepository
 from .book import BookRepository
 from .cache import remembered
+from .merges import MergeRepository
 
 ZERO = Decimal(0)
 # An entry's envelope split: what was spent from each envelope (below zero: given back to it).
@@ -136,7 +137,8 @@ class EnvelopeRepository:
     def merge(self, source: UUID, target: UUID) -> None:
         """Every leg of one envelope becomes the other's. A move may have one leg for each envelope, so where it has both
         they are added up: an entry split across the two spent the sum from the one that stays, and a move of the
-        person's between the two says nothing any more and goes. Nothing is committed."""
+        person's between the two says nothing any more and goes. Where it went is remembered. Nothing is committed."""
+        MergeRepository(self.db, self.uid).record(source, target)
         ours, theirs = aliased(Leg), aliased(Leg)
         both = self.db.exec(
             select(ours.move_id, ours.id, theirs.id, ours.amount + theirs.amount)
