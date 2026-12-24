@@ -23,7 +23,6 @@ import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +46,6 @@ import app.finode.books.ListPages
 import app.finode.entry.BillSplit
 import app.finode.entry.Method
 import app.finode.money.Grouping
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -162,10 +160,9 @@ class TitleGapTest {
         val accounts: @Composable () -> Unit = { AccountsScreen(api, books, 0, at, open, {}, done) }
         val entry = entries.getValue("rows").jsonArray.first().jsonObject.getValue("id").jsonPrimitive.content
         measure("x Accounts plus", "Accounts", press, menu(accounts))
-        measure("x Plain menu", "Accounts", {}) {
-            var on by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { delay(500); on = true }
-            accounts()
+        fun plain(start: Boolean): @Composable () -> Unit = {
+            var on by remember { mutableStateOf(start) }
+            Text("Plain")
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
                 FloatingActionButtonMenu(on, { ToggleFloatingActionButton(on, { on = it }) { Text("+") } }) {
                     FloatingActionButtonMenuItem({}, { Text("One") }, { Text("1") })
@@ -173,6 +170,11 @@ class TitleGapTest {
                 }
             }
         }
+        measure("x Plain open", "Plain", {}, plain(true))
+        val plus = { nodes: List<SemanticsNode> -> nodes.first { text(it) == "+" }.boundsInWindow.center.let { touch(it.x, it.y, it.x, it.y) } }
+        measure("x Plain touched", "Plain", plus, plain(false))
+        measure("x Plain slow", "Plain", { n -> plus(n); repeat(20) { Thread.sleep(50); screen!!.invalidate(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) } }, plain(false))
+        measure("x Accounts plus slow", "Accounts", { n -> press(n); repeat(20) { Thread.sleep(50); screen!!.invalidate(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) } }, menu(accounts))
         measure("x Accounts scrolled", "Accounts", scroll, menu(accounts))
         measure("x Transactions scrolled", "Transactions", scroll) { TransactionsScreen(api, books, 0, at, open, back) }
         measure("x Categories scrolled", "Categories", scroll) { CategoriesScreen(api, 0, at, open, {}, done) }
