@@ -3,12 +3,13 @@
 // checked. An app already decided is sent back at once.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { messageOf } from "../../api/messages";
 import { leaveTo } from "../../app/leave";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import look from "../../components/Page.module.css";
@@ -21,10 +22,10 @@ function CantConnect({ message }: { message: string }) {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/profile/assistants">
+        <BackLink className={look.back} to="/profile/assistants">
           <Icon name="back" />
           AI assistants
-        </Link>
+        </BackLink>
       </InBar>
       <h1>Can&apos;t connect</h1>
       <p className={styles.error} role="alert">

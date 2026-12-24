@@ -2,12 +2,13 @@
 // envelope; components/lines/Lines), then the chips for what few entries need. The server decides what the choices record
 // (services/entry.py); this screen only sends them.
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
 import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
+import { useGoBack } from "../../app/trail";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { type EntryKind, KIND_NAMES, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
@@ -119,7 +120,7 @@ function firstChoice(rows: RowState[]): string | null {
 export function EntryScreen({ form, transactionId, back = null, startKind = null }: ScreenProps) {
   const grouping = useGrouping();
   const places = usePlaces();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const save = useSaveEntry(transactionId);
   const remove = useDeleteTransaction();
@@ -148,7 +149,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const note = outside ? "" : noteForPeople(state, groups, grouping);
   const editing = transactionId !== undefined;
   const noteShown = noteOpen || state.comment !== "";
-  const leave = () => void navigate(back ? safeNext(back) : "/transactions", { replace: true });
+  const leave = () => {
+    goBack(back ? safeNext(back) : "/transactions");
+  };
 
   const change = (next: Partial<EntryState>) => {
     update((now) => ({ ...now, ...next }));
@@ -299,9 +302,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   return (
     <div className={bold.page} data-entry-kind={colour}>
       <div className={bold.top}>
-        <Link className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
+        <BackLink className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
           <Icon name="close" />
-        </Link>
+        </BackLink>
         <button
           type="button"
           className={bold.kind}

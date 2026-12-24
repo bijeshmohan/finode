@@ -1,4 +1,5 @@
 // Server data lives in TanStack Query: cached screens show at once and refresh in the background.
+// A page left is kept half an hour, so that going back finds its list whole and at the same place.
 import { QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "./client";
@@ -10,5 +11,5 @@ export function retry(failures: number, error: Error): boolean {
 }
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry } },
+  defaultOptions: { queries: { staleTime: 30_000, gcTime: 30 * 60_000, retry } },
 });

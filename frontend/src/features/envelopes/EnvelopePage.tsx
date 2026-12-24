@@ -8,6 +8,7 @@ import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Figure } from "../../components/Figure";
 import form from "../../components/Forms.module.css";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
@@ -212,10 +213,10 @@ export function EnvelopePage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/envelopes">
+        <BackLink className={look.back} to="/envelopes">
           <Icon name="back" />
           Envelopes
-        </Link>
+        </BackLink>
       </InBar>
       {query.data && !query.data.system && (
         <InBarActions>

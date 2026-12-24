@@ -23,6 +23,7 @@ import { NewEntryProvider, useNewEntryUrl } from "./newEntry";
 import { type Motion, screenMotion } from "./screenMotion";
 import { Offline } from "./Offline";
 import { useSession } from "./session";
+import { TrailProvider } from "./trail";
 
 interface Page {
   to: string;
@@ -126,8 +127,10 @@ export function Layout() {
   // page's scroll, and on iOS Safari a shorter page showed as a blank screen until you scrolled up.
   return (
     <NewEntryProvider>
-      <ScrollRestoration />
-      <Frame />
+      <TrailProvider>
+        <ScrollRestoration />
+        <Frame />
+      </TrailProvider>
     </NewEntryProvider>
   );
 }

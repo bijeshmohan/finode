@@ -1,13 +1,15 @@
 // Adding or editing a person: the name and details; when adding, what they already owed (an opening
 // balance), saved with them or not at all (services/people_view.add_person).
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { usePlaces } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
+import { useGoBack } from "../../app/trail";
 import form from "../../components/Forms.module.css";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -31,6 +33,7 @@ function FormBody({ start, contactId }: { start: Details | null; contactId: stri
   const today = useToday();
   const toast = useToast();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const add = useAddPerson();
   const update = useUpdatePerson(contactId ?? "");
   const editing = contactId !== undefined;
@@ -56,7 +59,7 @@ function FormBody({ start, contactId }: { start: Details | null; contactId: stri
       update.mutate(details, {
         onSuccess: () => {
           toast("Person saved");
-          void navigate(back, { replace: true });
+          goBack(back);
         },
         onError: failed,
       });
@@ -80,10 +83,10 @@ function FormBody({ start, contactId }: { start: Details | null; contactId: stri
   return (
     <>
       <InBar>
-        <Link className={look.back} to={back}>
+        <BackLink className={look.back} to={back}>
           <Icon name="back" />
           {editing ? (start?.name ?? "") : "People"}
-        </Link>
+        </BackLink>
       </InBar>
       <h1 className={form.title}>{editing ? "Edit person" : "Add person"}</h1>
       <form

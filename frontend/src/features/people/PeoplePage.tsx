@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { useGrouping } from "../../app/currency";
 import { Chips } from "../../components/Chips";
 import { Figure } from "../../components/Figure";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -65,10 +66,10 @@ export function PeoplePage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/settings">
+        <BackLink className={look.back} to="/settings">
           <Icon name="back" />
           Settings
-        </Link>
+        </BackLink>
       </InBar>
       <div className={look.pageHead}>
         <h1>People</h1>

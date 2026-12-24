@@ -1,12 +1,14 @@
 // Adding or editing what a person already owed before finode. Once part of it was paid back, who
 // owes whom stays as it is and the amount can't go below what was paid (the server says so).
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
+import { useGoBack } from "../../app/trail";
 import form from "../../components/Forms.module.css";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -30,7 +32,7 @@ function FormBody({
   const grouping = useGrouping();
   const places = usePlaces();
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const add = useAddOpening(contactId);
   const update = useUpdateOpening(transactionId ?? "");
   const [direction, setDirection] = useState<Direction>(view.direction);
@@ -45,7 +47,7 @@ function FormBody({
 
   const done = (said: string) => () => {
     toast(said);
-    void navigate(back, { replace: true });
+    goBack(back);
   };
   const failed = (e: unknown) => {
     setProblem(messageOf(e));
@@ -72,7 +74,7 @@ function FormBody({
     if (since !== view.date) changes.date = since;
     if (description !== (view.description || null)) changes.description = description;
     if (Object.keys(changes).length === 0) {
-      void navigate(back);
+      goBack(back);
       return;
     }
     update.mutate(changes, { onSuccess: done("Opening balance saved"), onError: failed });
@@ -81,10 +83,10 @@ function FormBody({
   return (
     <>
       <InBar>
-        <Link className={look.back} to={back}>
+        <BackLink className={look.back} to={back}>
           <Icon name="back" />
           {name}
-        </Link>
+        </BackLink>
       </InBar>
       <h1 className={form.title}>{view.editing ? "Edit opening balance" : "Opening balance"}</h1>
       {view.editing ? (

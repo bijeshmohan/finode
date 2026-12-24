@@ -6,7 +6,7 @@
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
 // the form asks for its type (the owner's choice, 2026-11-28: an add line under every list was tapped by accident).
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { useSignedMoney } from "../../app/currency";
 import { CalcButton, CalcPanel } from "../../components/CalcInfo";
@@ -28,7 +28,9 @@ import { useAccounts } from "./queries";
 export function AccountsPage() {
   const money = useSignedMoney();
   const view = useAccounts();
-  const [showClosed, setShowClosed] = useState(false);
+  // In the address, so that coming back to the page finds the closed accounts still listed.
+  const [params, setParams] = useSearchParams();
+  const showClosed = params.has("closed");
   const [explaining, setExplaining] = useState(false);
 
   if (view.isError) return <LoadError error={view.error} onRetry={() => void view.refetch()} />;
@@ -129,7 +131,7 @@ export function AccountsPage() {
                 type="button"
                 className={look.linkButton}
                 onClick={() => {
-                  setShowClosed(true);
+                  setParams({ closed: "1" }, { replace: true, preventScrollReset: true });
                 }}
               >
                 Load more

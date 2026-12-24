@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +51,7 @@ import app.finode.money.withCurrency
 fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, tag: String? = null) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
-    var filter by remember { mutableStateOf(ListFilter(tag = tag)) }
+    var filter by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(ListFilter(tag = tag)) }
     // How many entries scrolling has come to. The whole list is read again with every change to the books, never added
     // to, as on an account's page.
     var shown by rememberSaveable(month, filter) { mutableIntStateOf(0) }
@@ -59,7 +62,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var filtering by remember { mutableStateOf(false) }
-    var upcomingOpen by remember { mutableStateOf(false) }
+    var upcomingOpen by rememberSaveable { mutableStateOf(false) }
     val t = LocalTokens.current
     // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
     val waiting = rememberWaiting(api).takeIf { tag == null && filter.count == 0 }.orEmpty()
@@ -88,7 +91,11 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
 
     val rows = view?.rows.takeIf { viewOf != null }
     val total = view?.total ?: 0
-    LazyColumn(modifier.fillMaxSize()) {
+    // Where the list was when it was left (the page behind another keeps it). While its rows are still being read, a list
+    // of its own stands in: one with nothing in it would lose the place.
+    val place = rememberLazyListState()
+    val start = remember { LazyListState() }
+    LazyColumn(modifier.fillMaxSize(), state = if (rows == null) start else place) {
         item {
             val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
             val found = view?.summary
@@ -169,6 +176,12 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     }
     if (filtering) FilterSheet(api, filter, { filtering = false }) { filter = it; filtering = false }
 }
+
+/** What the list is narrowed to, kept while a page is open over it. */
+private val FilterSaver = listSaver<ListFilter, String?>(
+    save = { listOf(it.account, it.category, it.merchant, it.tag) },
+    restore = { (account, category, merchant, tag) -> ListFilter(account, category, merchant, tag) },
+)
 
 private fun without(filter: ListFilter, key: String): ListFilter = when (key) {
     "account" -> filter.copy(account = null)

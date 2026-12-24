@@ -1,11 +1,11 @@
 // Coming up: until when, what it comes to and how many payments touch the budget's accounts, then the
 // days, soonest first. A row opens its entry's edit screen and comes back here.
 // Each row's words and a day's total are the server's (services/coming_up_view.py).
-import { Link } from "react-router";
 
 import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
 import { Figure } from "../../components/Figure";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -28,10 +28,10 @@ export function ComingUpPage() {
   return (
     <>
       <InBar>
-        <Link className={look.back} to="/envelopes">
+        <BackLink className={look.back} to="/envelopes">
           <Icon name="back" />
           Envelopes
-        </Link>
+        </BackLink>
       </InBar>
       <div className={look.pageHead}>
         <h1>Coming up</h1>

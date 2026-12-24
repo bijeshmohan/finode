@@ -3,13 +3,15 @@
 // takes a category. What is owed outside the budget (`?outside=1`) is let go outside it, with no category. The server
 // offers what is owed and refuses more.
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { useGrouping, usePlaces } from "../../app/currency";
 import { useToast } from "../../app/toast";
+import { useGoBack } from "../../app/trail";
 import { AmountField } from "../../components/AmountField";
 import form from "../../components/Forms.module.css";
+import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { Picker } from "../../components/lines/Picker";
 import { InBar } from "../../components/TopBar";
@@ -24,7 +26,7 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
   const grouping = useGrouping();
   const places = usePlaces();
   const toast = useToast();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const forgive = useForgive(contactId);
   const [amount, setAmount] = useState(groupAmount(view.owed, grouping));
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -40,10 +42,10 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
 
   const intro = (
     <InBar>
-      <Link className={look.back} to={back}>
+      <BackLink className={look.back} to={back}>
         <Icon name="back" />
         {name}
-      </Link>
+      </BackLink>
     </InBar>
   );
   if (direction === null) {
@@ -80,7 +82,7 @@ function FormBody({ view, contactId }: { view: ForgiveFormView; contactId: strin
       {
         onSuccess: () => {
           toast(theyOwe ? "Forgiven" : "Let off");
-          void navigate(back, { replace: true });
+          goBack(back);
         },
         onError: (e) => {
           setProblem(messageOf(e));
