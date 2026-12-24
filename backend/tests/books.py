@@ -38,7 +38,7 @@ def post_account(client, body):
     kinds = {c["id"]: c["kind"] for c in client.get("/api/categories/", params={"include_closed": True}).json()}
     if roots.get(parent) in ("Expenses", "Income") or parent in kinds:
         kind = ("expense" if roots[parent] == "Expenses" else "income") if parent in roots else kinds[parent]
-        send = {"name": body["name"], "kind": kind, "icon": "tag", "details": body.get("details")}
+        send = {"name": body["name"], "kind": kind, "icon": "tag"}
         if parent in kinds:
             send["parent_id"] = parent
         return Made(client.post("/api/categories/", json=send))

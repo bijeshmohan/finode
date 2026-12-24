@@ -1,4 +1,4 @@
-// Adding or editing an Income or Expense category: its name, its icon, its colour and a note. An edit sends only what
+// Adding or editing an Income or Expense category: its name, its icon and its colour. An edit sends only what
 // changed. Opened with `back` (the Categories page's sheet and +, a category's page) it goes back there; otherwise to
 // Categories. Envelopes are apart from categories (2026-12-19) and have their own form (features/envelopes).
 import { useState } from "react";
@@ -34,7 +34,6 @@ function FormBody({
   const remove = useCategoryChange();
   const editing = view.editing;
   const [name, setName] = useState(view.name);
-  const [note, setNote] = useState(view.details ?? "");
   const [icon, setIcon] = useState<string | null>(view.icon ?? null);
   const [tint, setTint] = useState<string | null>(view.tint ?? null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -47,7 +46,6 @@ function FormBody({
 
   const submit = () => {
     setProblem(null);
-    const details = note.trim() || null;
     const failed = (e: unknown) => {
       setProblem(messageOf(e));
     };
@@ -57,7 +55,7 @@ function FormBody({
         return;
       }
       add.mutate(
-        { name: name.trim(), kind: view.kind, icon, tint, details },
+        { name: name.trim(), kind: view.kind, icon, tint },
         {
           onSuccess: () => {
             toast(`${Noun} added`);
@@ -70,7 +68,6 @@ function FormBody({
     }
     const changes: CategoryUpdate = {};
     if (name.trim() !== view.name) changes.name = name.trim();
-    if (details !== view.details) changes.details = details;
     if (icon && icon !== view.icon && !view.icon_fixed) changes.icon = icon;
     if (tint !== (view.tint ?? null) && !view.icon_fixed) changes.tint = tint;
     if (!categoryId || Object.keys(changes).length === 0) {
@@ -129,20 +126,6 @@ function FormBody({
           />
         )}
         {!view.icon_fixed && <ColourPicker tints={view.tints} value={tint} icon={icon} onChange={setTint} />}
-        <details className={form.note} open={view.details ? true : undefined}>
-          <summary>{view.details ? "Note" : "+ Add a note"}</summary>
-          <label>
-            <input
-              type="text"
-              maxLength={200}
-              aria-label="Notes"
-              value={note}
-              onChange={(event) => {
-                setNote(event.target.value);
-              }}
-            />
-          </label>
-        </details>
         {problem && (
           <p className={form.error} role="alert">
             {problem}

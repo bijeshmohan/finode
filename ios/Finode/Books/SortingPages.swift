@@ -56,7 +56,7 @@ struct SortingPages {
             .filter { $0.parentId != nil && ledger.root($0.id) == root && $0.closedOn == nil }
             .sorted { inOrder($0.name.lowercased(), $1.name.lowercased()) }
         return CategoriesView(tab: kind, rows: open.map {
-            CategoryRowRead(id: $0.id, name: $0.name, icon: $0.icon ?? EntryRows.uncategorised, tint: $0.tint, details: $0.details, builtIn: false)
+            CategoryRowRead(id: $0.id, name: $0.name, icon: $0.icon ?? EntryRows.uncategorised, tint: $0.tint, builtIn: false)
         })
     }
 

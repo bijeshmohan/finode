@@ -1798,8 +1798,8 @@ export interface paths {
         };
         /**
          * Categories View
-         * @description The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note and
-         *     whether it is built in.
+         * @description The Categories page for a tab (`expense` or `income`): the open categories by name, each with its icon and
+         *     colour, and whether it is built in.
          */
         get: operations["categories_view_api_views_categories_get"];
         put?: never;
@@ -2937,10 +2937,12 @@ export interface components {
             /** Tint */
             tint?: string | null;
         };
-        /** CategoryCreate */
+        /**
+         * CategoryCreate
+         * @description A category is a name, an icon and a colour, under its kind. It has no note (the owner's choice, 2026-12-24): a
+         *     `details` an older app still sends is passed over.
+         */
         CategoryCreate: {
-            /** Details */
-            details?: string | null;
             /** Icon */
             icon: string;
             /**
@@ -2964,8 +2966,6 @@ export interface components {
         };
         /** CategoryFormView */
         CategoryFormView: {
-            /** Details */
-            details: string | null;
             /** Editing */
             editing: boolean;
             /** Icon */
@@ -3043,8 +3043,6 @@ export interface components {
         CategoryRead: {
             /** Closed On */
             closed_on?: string | null;
-            /** Details */
-            details?: string | null;
             /** Icon */
             icon: string;
             /**
@@ -3066,14 +3064,12 @@ export interface components {
         };
         /**
          * CategoryRowRead
-         * @description One row of the Categories page: a category and its note (the row's second line); no figures. `built_in` (the
+         * @description One row of the Categories page: a category's name, icon and colour; no figures. `built_in` (the
          *     built-in Uncategorised) cannot be deleted: its sheet offers no Delete.
          */
         CategoryRowRead: {
             /** Built In */
             built_in: boolean;
-            /** Details */
-            details: string | null;
             /** Icon */
             icon: string;
             /**
@@ -3124,8 +3120,6 @@ export interface components {
         };
         /** CategoryUpdate */
         CategoryUpdate: {
-            /** Details */
-            details?: string | null;
             /** Icon */
             icon?: string | null;
             /** Name */
@@ -3145,8 +3139,6 @@ export interface components {
             can_delete: boolean;
             /** Closed On */
             closed_on: string | null;
-            /** Details */
-            details: string | null;
             /** Entries */
             entries: components["schemas"]["RegisterRowRead"][];
             /** Icon */

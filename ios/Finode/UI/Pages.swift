@@ -216,8 +216,9 @@ private struct KeyLine: View {
 // MARK: - Categories
 
 /// Categories: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that kind's
-/// categories. The switch stays under the bar while a long list scrolls (the owner's choice, 2026-12-24). Envelopes are
-/// apart from categories and live on the Envelopes tab.
+/// categories. The switch stays under the bar while a long list scrolls, and only the
+/// bar's + adds a category, with no line for it after the list (the owner's choices, 2026-12-24). Envelopes are apart
+/// from categories and live on the Envelopes tab.
 struct CategoriesScreen: View {
     let api: Api
     let books: Books
@@ -235,15 +236,11 @@ struct CategoriesScreen: View {
                         if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
                         ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
                             Button { chosen = c } label: {
-                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, line: c.details, tint: c.tint)
+                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
                             }
                             .buttonStyle(.plain)
                             .listCardRow(i, of: v.rows.count)
                         }
-                        Button { adding = true } label: {
-                            Label("Add \(tab) category", systemImage: "plus").font(.subheadline)
-                        }
-                        .pageBlock()
                     } header: {
                         // The list's own header, not a bar over it: it stays pinned while the list scrolls, and the big
                         // title still follows the page's scroll, which it does only when the list fills the page.
@@ -330,7 +327,6 @@ private struct CategorySheet: View {
                             Text(tab == "income" ? "Income category" : "Expense category").font(.subheadline).foregroundStyle(Tokens.muted)
                         }
                     }
-                    if let details = category.details { Text(details) }
                 }
                 Section {
                     Button("Edit", systemImage: "pencil") { editing = true }

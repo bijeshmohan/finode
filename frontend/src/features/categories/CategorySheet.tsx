@@ -1,4 +1,4 @@
-// A category's sheet on the Categories page: its icon, name, kind and note, then Edit (the category form, which comes
+// A category's sheet on the Categories page: its icon, name and kind, then Edit (the category form, which comes
 // back to Categories) and Delete (asked first; never for the built-in Uncategorised). Option B of
 // https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, the owner's choice, 2026-11-30: the Categories page is for adding,
 // changing and removing categories; what each one took is on its own page.
@@ -29,12 +29,6 @@ export function CategorySheet({ row, tab, onClose }: { row: Row; tab: "expense" 
           <dt>Kind</dt>
           <dd>{tab === "income" ? "Income" : "Expense"}</dd>
         </div>
-        {row.details && (
-          <div>
-            <dt>Note</dt>
-            <dd>{row.details}</dd>
-          </div>
-        )}
       </dl>
       {change.isError && (
         <p className={styles.error} role="alert">

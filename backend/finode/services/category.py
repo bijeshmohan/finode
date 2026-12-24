@@ -50,7 +50,6 @@ class CategoryService:
             kind="expense" if category.kind == "expense" else "income",
             icon=category.icon,
             tint=category.tint,
-            details=category.details,
             closed_on=category.closed_on,
             system_key=category.system_key,
         )
@@ -95,19 +94,19 @@ class CategoryService:
         ensure_room(len(self.cr.list()), settings.max_categories, "categories")
         self._check_name_free(data.name, data.kind)
         self.accounts.ensure_roots()
-        made = self.cr.add(data.name, data.kind, data.icon, data.tint, data.details)
+        made = self.cr.add(data.name, data.kind, data.icon, data.tint)
         self.db.commit()
         return self._read(made.id)
 
     def update(self, category_id: UUID, data: CategoryUpdate) -> CategoryRead:
-        """Rename it, change its note, its icon or its colour. The built-in Uncategorised keeps its icon and colour."""
+        """Rename it, change its icon or its colour. The built-in Uncategorised keeps its icon and colour."""
         category = self._get(category_id)
         if category.system_key is not None:
             if data.icon is not None and data.icon != category.icon:
                 raise ValueError("the built-in Uncategorised keeps its icon")
             if "tint" in data.model_fields_set and data.tint != category.tint:
                 raise ValueError("the built-in Uncategorised keeps its colour")
-            if (data.name is not None and data.name != category.name) or "details" in data.model_fields_set:
+            if data.name is not None and data.name != category.name:
                 raise ValueError("the built-in Uncategorised cannot be renamed")
             return self._read(category_id)
         account = self.cr.account(category_id)
@@ -117,8 +116,6 @@ class CategoryService:
         if name != account.name:
             self._check_name_free(name, category.kind, exclude=category_id)
         account.name = name
-        if "details" in data.model_fields_set:
-            account.details = data.details
         if "tint" in data.model_fields_set:
             account.tint = data.tint
         self.cr.save(account)

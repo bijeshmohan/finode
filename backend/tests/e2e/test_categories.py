@@ -31,16 +31,15 @@ def test_the_tab_bar_has_categories_and_no_transactions(signed_in_page: Page, bo
     expect(bar.get_by_role("link", name="Transactions")).to_have_count(0)
 
 
-def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet(signed_in_page: Page, api: Api, books):
-    """A sliding switch picks Income or Expense (the owner's choice, 2026-12-20); no month, no figures, the note as the second
-    line; a row opens its sheet with Edit and Delete (option B of https://claude.ai/artifact/SKHj94hshuGeEv12xioze7,
+def test_categories_are_listed_by_name_and_a_row_opens_its_sheet(signed_in_page: Page, api: Api, books):
+    """A sliding switch picks Income or Expense (the owner's choice, 2026-12-20); no month, no figures, no
+    note (2026-12-24); a row opens its sheet with Edit and Delete (option B of https://claude.ai/artifact/SKHj94hshuGeEv12xioze7,
     the owner's choice, 2026-11-30)."""
     page = signed_in_page
     api.post("/categories/", name="Freelance", kind="income", icon="laptop")
-    api.patch(f"/categories/{books['salary']['id']}", details="From the office, on the 1st")
     page.goto("/categories")
     income = page.get_by_role("region", name="Income")
-    expect(row(income, "Salary")).to_contain_text("From the office, on the 1st")
+    expect(row(income, "Salary")).to_have_text("Salary")
     expect(row(page, "Rent")).to_have_count(0)
     # No explanation under the switch (the owner's choice, 2026-12-23).
     expect(page.locator("main").get_by_role("paragraph")).to_have_count(0)
@@ -59,6 +58,7 @@ def test_categories_are_listed_by_name_with_their_note_and_a_row_opens_its_sheet
     expect(sheet.get_by_role("button", name="Delete", exact=True)).to_be_visible()
     sheet.get_by_role("link", name="Edit").click()
     page.wait_for_url(re.compile(rf"/categories/{books['salary']['id']}/edit"))
+    expect(page.get_by_text("note")).to_have_count(0)  # a name, an icon and a colour, no note (2026-12-24)
     page.get_by_label("Name").fill("Pay")
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(re.compile(r"/categories$"))

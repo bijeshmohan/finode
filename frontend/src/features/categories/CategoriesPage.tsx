@@ -1,5 +1,5 @@
 // The Categories page: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that
-// kind's categories by name with each one's note as the row's second line. The switch stays under the top bar while a
+// kind's categories by name, each a name, an icon and a colour with no note (the owner's choice, 2026-12-24). The switch stays under the top bar while a
 // long list scrolls (the owner's choice, 2026-12-24). Envelopes are apart from categories and live on the Envelopes
 // page. No month and no figures. A row opens its sheet (Edit, Delete;
 // https://claude.ai/artifact/SKHj94hshuGeEv12xioze7, option B); the line after each list adds one.
@@ -35,7 +35,6 @@ function Rows({ view, onOpen }: { view: CategoriesView; onOpen: (row: Row) => vo
           <CategoryIconTile name={r.icon} tint={r.tint} />
           <span className={styles.main}>
             <span className={styles.name}>{r.name}</span>
-            {r.details && <span className={styles.rowSub}>{r.details}</span>}
           </span>
         </button>
       ))}

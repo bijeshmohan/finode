@@ -240,7 +240,7 @@ def canonical(doc: dict) -> dict:
             for a in doc["accounts"]
         )
         + sorted(
-            (paths[c["id"]], c["details"], c["closed_on"] is not None, c["system_key"], c["icon"], c.get("tint"))
+            (paths[c["id"]], c["closed_on"] is not None, c["system_key"], c["icon"], c.get("tint"))
             for c in doc["categories"]
         ),
         "transactions": [

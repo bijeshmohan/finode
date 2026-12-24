@@ -1873,19 +1873,8 @@
         "type": "object"
       },
       "CategoryCreate": {
+        "description": "A category is a name, an icon and a colour, under its kind. It has no note (the owner's choice, 2026-12-24): a\n`details` an older app still sends is passed over.",
         "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          },
           "icon": {
             "title": "Icon",
             "type": "string"
@@ -1946,17 +1935,6 @@
       },
       "CategoryFormView": {
         "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          },
           "editing": {
             "title": "Editing",
             "type": "boolean"
@@ -2012,8 +1990,7 @@
         "required": [
           "editing",
           "kind",
-          "name",
-          "details"
+          "name"
         ],
         "title": "CategoryFormView",
         "type": "object"
@@ -2147,17 +2124,6 @@
             ],
             "title": "Closed On"
           },
-          "details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          },
           "icon": {
             "title": "Icon",
             "type": "string"
@@ -2212,22 +2178,11 @@
         "type": "object"
       },
       "CategoryRowRead": {
-        "description": "One row of the Categories page: a category and its note (the row's second line); no figures. `built_in` (the\nbuilt-in Uncategorised) cannot be deleted: its sheet offers no Delete.",
+        "description": "One row of the Categories page: a category's name, icon and colour; no figures. `built_in` (the\nbuilt-in Uncategorised) cannot be deleted: its sheet offers no Delete.",
         "properties": {
           "built_in": {
             "title": "Built In",
             "type": "boolean"
-          },
-          "details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
           },
           "icon": {
             "title": "Icon",
@@ -2258,7 +2213,6 @@
           "id",
           "name",
           "icon",
-          "details",
           "built_in"
         ],
         "title": "CategoryRowRead",
@@ -2350,18 +2304,6 @@
       },
       "CategoryUpdate": {
         "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          },
           "icon": {
             "anyOf": [
               {
@@ -2433,17 +2375,6 @@
             ],
             "title": "Closed On"
           },
-          "details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/RegisterRowRead"
@@ -2512,7 +2443,6 @@
           "id",
           "name",
           "icon",
-          "details",
           "kind",
           "built_in",
           "closed_on",
@@ -16310,7 +16240,7 @@
     },
     "/api/views/categories": {
       "get": {
-        "description": "The Categories page for a tab (`expense` or `income`): the open categories by name, each with its note and\nwhether it is built in.",
+        "description": "The Categories page for a tab (`expense` or `income`): the open categories by name, each with its icon and\ncolour, and whether it is built in.",
         "operationId": "categories_view_api_views_categories_get",
         "parameters": [
           {

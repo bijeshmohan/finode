@@ -15,7 +15,7 @@ import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
-import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
+import { Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { MonthPill } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthName } from "../../lib/dates";
@@ -121,7 +121,7 @@ export function CategoryPage() {
   const asked = params.get("month");
   const back = params.get("back");
   const query = useCategory(categoryId, asked);
-  const [heroOpen, setHeroOpen] = useState<HeroOpen>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openId, openEntry, closeEntry] = useOpenEntry();
   const view = query.data;
@@ -139,9 +139,6 @@ export function CategoryPage() {
   const earning = view.kind === "income";
   const leave = back ? safeNext(back) : "/categories";
   const leaveName = leave.startsWith("/categories") ? "Categories" : "Back";
-  const toggle = (which: "menu" | "info") => (open: boolean) => {
-    setHeroOpen(open ? which : null);
-  };
 
   return (
     <>
@@ -152,7 +149,7 @@ export function CategoryPage() {
         </Link>
       </InBar>
       <InBarActions>
-        <CategoryMenu view={view} open={heroOpen === "menu"} onToggle={toggle("menu")} onError={setError} />
+        <CategoryMenu view={view} open={menuOpen} onToggle={setMenuOpen} onError={setError} />
       </InBarActions>
       <div className={look.pillRow}>
         <MonthPill
@@ -174,14 +171,6 @@ export function CategoryPage() {
                 {view.built_in && <span className={look.badge}>built in</span>}
                 {view.closed_on && <span className={look.badge}>closed</span>}
               </h1>
-              {view.details && (
-                <InfoNote
-                  open={heroOpen === "info"}
-                  onToggle={toggle("info")}
-                  label={`About ${view.name}`}
-                  text={view.details}
-                />
-              )}
             </div>
             <p className={look.sub}>{earning ? "Income category" : "Expense category"}</p>
           </div>

@@ -117,7 +117,7 @@ class _Plan:
     summary: ImportSummary = field(default_factory=ImportSummary)
     new_accounts: list[tuple[Key, str | None]] = field(default_factory=list)  # key, note
     # key (Expenses:Groceries), note, icon
-    new_categories: list[tuple[Key, str | None, str]] = field(default_factory=list)
+    new_categories: list[tuple[Key, str]] = field(default_factory=list)
     # Each category path of the file (Expenses:Food:Groceries) as the flat category it becomes (Expenses:Groceries).
     category_flat: dict[Key, Key] = field(default_factory=dict)
     transactions: list[_Planned] = field(default_factory=list)
@@ -264,7 +264,7 @@ class DataService:
                 ("Expenses" if c.kind == "expense" else "Income")
                 + ":"
                 + ":".join(_segment(n) for n in names[c.id].split(":")),
-                c.details,
+                None,
                 icon=c.icon,
             )
             for c in sorted(categories, key=lambda c: (c.kind, c.name))
@@ -496,7 +496,7 @@ class DataService:
             plan.new_accounts.append((key, note))
 
         for key in sorted((k for k in plan.category_flat if k not in existing_categories), key=lambda k: (len(k), k)):
-            note, line = category_notes.get(key, (None, 0))
+            _, line = category_notes.get(key, (None, 0))  # an older export's note on a category is passed over
             flat = plan.category_flat[key]
             icon, icon_line = category_icons.get(key, (DEFAULT_ICON, line))
             if icon in SYSTEM_ICONS:  # a mark no category chooses (an older export's Uncategorised): as if unlabelled
@@ -505,10 +505,10 @@ class DataService:
                 errors.append(f"line {icon_line}: '{icon}' is not one of finode's category icons")
                 icon = DEFAULT_ICON
             try:
-                CategoryCreate(name=flat[-1], kind=CATEGORY_ROOTS[key[0]], details=note, icon=icon)  # type: ignore[arg-type]
+                CategoryCreate(name=flat[-1], kind=CATEGORY_ROOTS[key[0]], icon=icon)  # type: ignore[arg-type]
             except ValidationError as e:
                 errors.append(f"line {line}: category '{':'.join(key)}': {_message(e)}")
-            plan.new_categories.append((flat, note, icon))
+            plan.new_categories.append((flat, icon))
 
         totals = {"Assets": Decimal("0.00"), "Liabilities": Decimal("0.00")}
         for transaction in journal.transactions:
@@ -661,8 +661,8 @@ class DataService:
             flat = plan.category_flat
             categories = self._category_keys()
             repository = CategoryRepository(self.ar.db, self.ar.uid)
-            for key, note, icon in plan.new_categories:
-                made = repository.add(key[-1], CATEGORY_ROOTS[key[0]], icon, None, note)
+            for key, icon in plan.new_categories:
+                made = repository.add(key[-1], CATEGORY_ROOTS[key[0]], icon, None)
                 categories[key] = made.id
 
             def line(

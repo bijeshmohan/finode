@@ -299,7 +299,8 @@ private fun KeyLine(colour: Color, text: String) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
-    // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart.
+    // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart. Only
+    // the + by the title adds a category, with no line for it after the list (the owner's choice, 2026-12-24).
     var tab by rememberSaveable { mutableStateOf("income") }
     var adding by rememberSaveable { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<CategoryRowRead?>(null) }
@@ -338,17 +339,14 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
             if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
             itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
                 Box(Modifier.listCardPiece(i, v.rows.size)) {
-                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = c.details, onClick = { chosen = c }, tint = c.tint, inCard = true)
+                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { chosen = c }, tint = c.tint, inCard = true)
                 }
-            }
-            item {
-                TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add $tab category") }
             }
         }
     }
 }
 
-/** A category's sheet, as on the web: its icon, name, kind and note, then Edit and Delete (asked first; one with
+/** A category's sheet, as on the web: its icon, name and kind, then Edit and Delete (asked first; one with
  * entries is closed instead). The built-in Uncategorised has no Delete. */
 @Composable
 private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: () -> Unit, open: Open, done: Done) {
@@ -365,7 +363,6 @@ private fun CategorySheet(api: Api, c: CategoryRowRead, tab: String, onDismiss: 
             if (c.icon.isNotEmpty()) IconTile(c.icon, tint = c.tint)
             Text(if (tab == "income") "Income category" else "Expense category", color = t.muted, fontSize = 14.sp)
         }
-        c.details?.let { Text(it, color = t.text, fontSize = 15.sp) }
         ConnectedButtons(
             listOf(
                 GroupButton("Edit", primary = true) { editing = true },

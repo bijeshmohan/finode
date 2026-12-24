@@ -495,7 +495,7 @@ class AccountView(BaseModel):
 
 
 class CategoryRowRead(BaseModel):
-    """One row of the Categories page: a category and its note (the row's second line); no figures. `built_in` (the
+    """One row of the Categories page: a category's name, icon and colour; no figures. `built_in` (the
     built-in Uncategorised) cannot be deleted: its sheet offers no Delete."""
 
     id: UUID
@@ -503,7 +503,6 @@ class CategoryRowRead(BaseModel):
     icon: str
     # The colour the person picked for the category; null: its icon's own (category-icons.json).
     tint: str | None = None
-    details: str | None
     built_in: bool
 
 
@@ -537,7 +536,6 @@ class CategoryView(BaseModel):
     icon: str
     # The colour the person picked for the category; null: its icon's own (category-icons.json).
     tint: str | None = None
-    details: str | None
     kind: Literal["expense", "income"]
     built_in: bool
     closed_on: Date | None
@@ -579,7 +577,6 @@ class CategoryFormView(BaseModel):
     editing: bool
     kind: Literal["expense", "income"]
     name: str
-    details: str | None
     # Its icon; none for a new category until one is chosen.
     icon: str | None = None
     # The built-in Uncategorised keeps its icon: the form offers no choice.
