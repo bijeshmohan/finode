@@ -196,9 +196,14 @@ private final class Stepper: NSObject {
         return nil
     }
 
-    private func bigTitle() -> CGRect {
+    /// Every "Categories" in the window: its top, height and how solid it is drawn (its own fade and its parents').
+    private func titles() -> String {
         func all(_ view: UIView) -> [UILabel] { ((view as? UILabel).map { [$0] } ?? []) + view.subviews.flatMap(all) }
-        return onScreen(all(window).filter { $0.text == "Categories" }.max { $0.bounds.height < $1.bounds.height })
+        return all(window).filter { $0.text == "Categories" }.map { label in
+            let shown = sequence(first: label as UIView, next: \.superview).reduce(1.0) { $1.isHidden ? 0 : $0 * Double($1.layer.presentation()?.opacity ?? $1.layer.opacity) }
+            let at = onScreen(label)
+            return String(format: "%.1f/%.1f/%.2f", at.minY, at.height, shown)
+        }.joined(separator: ";")
     }
 
     /// Where a view is on the glass this very frame, moving parts included.
@@ -211,7 +216,7 @@ private final class Stepper: NSObject {
     @objc private func tick(_ link: CADisplayLink) {
         let n = { (v: Double) in String(format: "%.1f", v) }
         let bar = onScreen(find(UINavigationBar.self, window)), control = onScreen(find(UISegmentedControl.self, window))
-        lines.append([asked.map(n) ?? "-", n(list.contentOffset.y), n(list.adjustedContentInset.top), n(bar.maxY), n(control.minY), n(bigTitle().maxY)].joined(separator: ","))
+        lines.append([asked.map(n) ?? "-", n(list.contentOffset.y), n(list.adjustedContentInset.top), n(bar.maxY), n(control.minY), titles()].joined(separator: ","))
         guard !left.isEmpty else {
             link.invalidate()
             done?.resume(returning: lines.joined(separator: " "))
