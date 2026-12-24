@@ -3,7 +3,7 @@ import XCTest
 /// Temporary: real drags over the Categories page's top, drawn in each way; the app notes every frame.
 final class SwitchTrialTests: XCTestCase {
     @MainActor func testDrags() throws {
-        for kind in ["real", "plain", "geo", "geoNoBar", "geoFlat", "geoPad", "zeroPad", "soft", "split"] {
+        for kind in ["real", "old"] {
             let app = XCUIApplication()
             app.launchArguments = ["-trial", kind]
             app.launch()
@@ -19,16 +19,23 @@ final class SwitchTrialTests: XCTestCase {
                     print("SHOT|\(kind)-\(name)|\(n)|\(String(text[from..<min(from + 900, text.count)]))")
                 }
             }
-            app.buttons["Expense"].firstMatch.tap()
-            sleep(2)
-            print("STATE|\(kind)|TAP at rest \(app.staticTexts["expense 3"].exists)")
-            for dy in [-65, 65, -45, 60] as [CGFloat] { drag(dy) }
-            drag(-300)
-            app.buttons["Income"].firstMatch.tap()
-            sleep(2)
-            print("STATE|\(kind)|TAP stuck \(app.staticTexts["income 3"].exists || app.staticTexts["income 7"].exists)")
-            drag(-260)
-            shoot("stuck")
+            func taps(_ at: String) {
+                for n in 0..<8 {
+                    let kind2 = n % 2 == 0 ? "Expense" : "Income"
+                    app.buttons[kind2].firstMatch.tap()
+                    usleep(1_200_000)
+                    print("STATE|\(kind)|TAP \(at) \(n) \(app.buttons[kind2].firstMatch.isSelected) \(app.staticTexts["\(kind2.lowercased()) 3"].exists)")
+                }
+            }
+            taps("rest")
+            if kind == "real" {
+                shoot("rest")
+                for dy in [-90, 90, -65, 65, -45, 60, 90, -150, 200] as [CGFloat] { drag(dy) }
+                drag(-300)
+                shoot("stuck")
+                taps("scrolled")
+                shoot("tapped")
+            }
             app.terminate()
             let notes = (try? String(contentsOfFile: "/tmp/finode-trial-\(kind).txt", encoding: .utf8)) ?? "none"
             for line in notes.split(separator: "\n") { print("STATE|\(kind)|\(line)") }

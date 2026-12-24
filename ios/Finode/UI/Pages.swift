@@ -252,14 +252,15 @@ struct CategoriesScreen: View {
     @State private var tab = "income"
     @State private var adding = false
 
-    /// The switch, on Liquid Glass: what scrolls behind it shows through.
+    /// The switch, on Liquid Glass: what scrolls behind it shows through. Not `interactive()`: the control answers a touch
+    /// with glass of its own, and the two together lost some taps (2026-12-24).
     private var kinds: some View {
         Picker("Kind of category", selection: $tab) {
             Text("Income").tag("income")
             Text("Expense").tag("expense")
         }
         .pickerStyle(.segmented)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 20)
         .padding(.top, titleGap)
         .padding(.bottom, 8)

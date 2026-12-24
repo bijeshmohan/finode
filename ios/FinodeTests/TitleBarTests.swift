@@ -152,10 +152,10 @@ final class TitleBarTests: XCTestCase {
         }.map { $0.convert($0.bounds, to: window) }.filter { window.bounds.intersects($0) }
     }
 
-    /// The switch as it shows, not the unseen copy that shapes the page's soft edge.
+    /// The switch as it shows, not the faint copy that shapes the page's soft edge.
     private func switches(in window: UIWindow) -> [UISegmentedControl] {
         views(UISegmentedControl.self, in: window).filter { control in
-            sequence(first: control as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 }
+            sequence(first: control as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.5 }
         }
     }
 

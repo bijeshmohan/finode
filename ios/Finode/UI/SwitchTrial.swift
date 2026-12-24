@@ -40,6 +40,7 @@ struct SwitchTrial: View {
         switch kind {
         case "real":
             CategoriesScreen(api: Api(base: URL(string: Self.base)!, outbox: Outbox(), changes: Changes(), onSignedOut: {}), changes: 0, changed: {})
+        case "old": list.safeAreaBar(edge: .top, spacing: 0) { kinds }.navigationTitle("Categories").bigTitle()
         case "none": list.navigationTitle("Categories").bigTitle()
         default:
             rows.pageList(room: 47)
@@ -136,7 +137,7 @@ private final class TrialNotes: NSObject {
             return String(format: "%.1f/%.1f/%.2f", at(label).minY, at(label).height, shown)
         }
         let line = String(format: "%.1f,%.1f,%.1f,%.1f,%d,", list.contentOffset.y, list.adjustedContentInset.top, at(all(UINavigationBar.self, window).first).maxY,
-                          at(all(UISegmentedControl.self, window).first { sequence(first: $0 as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 } }).minY, list.isTracking ? 1 : 0) + titles.joined(separator: ";")
+                          at(all(UISegmentedControl.self, window).first { sequence(first: $0 as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.5 } }).minY, list.isTracking ? 1 : 0) + titles.joined(separator: ";")
         guard line != last else { return }
         last = line
         file?.write(Data("\(Int((CACurrentMediaTime() - began) * 1000)),\(line)\n".utf8))
