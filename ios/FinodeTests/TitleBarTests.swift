@@ -74,6 +74,47 @@ final class TitleBarTests: XCTestCase {
         try await assertTitleCollapses("Tags", TagsScreen(api: api(), books: books, changes: 0, changed: {}))
     }
 
+    // MARK: - Temporary: what shakes as the switch sticks
+
+    func testTemporaryMeasureTheSwitch() async throws {
+        for tab in ["income", "expense"] {
+            let rows = (1...40).map { #"{"id": "\#(tab)\#($0)", "name": "\#(tab) \#($0)", "icon": "tag", "built_in": false}"# }
+            ViewCache().write("\(base)/api/views/categories?tab=\(tab)",
+                              Data(#"{"tab": "\#(tab)", "rows": [\#(rows.joined(separator: ","))]}"#.utf8))
+        }
+        try await measure("real", CategoriesScreen(api: api(), changes: 0, changed: {}))
+        for kind in TrialPage.Kind.allCases { try await measure(kind.rawValue, TrialPage(kind: kind)) }
+    }
+
+    private func measure(_ name: String, _ page: some View) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        self.window?.isHidden = true
+        self.window = window
+        window.rootViewController = UIHostingController(rootView: NavigationStack {
+            page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
+        })
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .milliseconds(1500))
+        guard let list = views(UICollectionView.self, in: window).first(where: { $0.contentSize.height > window.bounds.height }) else {
+            return print("STATE|\(name)|no list")
+        }
+        let start = Double(list.contentOffset.y)
+        func steps(_ from: Double, _ by: Double) -> [Double?] { stride(from: from, through: from == start ? start + 130 : start, by: by).map { Optional($0) } }
+        for speed in [1.0, 5.0] as [Double] {
+            let there = await Stepper.run(list: list, window: window, offsets: steps(start, speed))
+            print("STATE|\(name)|down \(speed)|\(there)")
+            let back = await Stepper.run(list: list, window: window, offsets: steps(start + 130, -speed))
+            print("STATE|\(name)|up \(speed)|\(back)")
+            list.contentOffset.y = start
+            try await Task.sleep(for: .milliseconds(600))
+        }
+        // UIKit's own scroll, as after a flick, with nothing of ours setting the offset frame by frame.
+        list.setContentOffset(CGPoint(x: 0, y: start + 130), animated: true)
+        let free = await Stepper.run(list: list, window: window, offsets: [Double?](repeating: nil, count: 50))
+        print("STATE|\(name)|free|\(free)")
+    }
+
     // MARK: - Parts
 
     private func api() -> Api {
@@ -120,4 +161,74 @@ final class TitleBarTests: XCTestCase {
     private func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
         ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { views(type, in: $0) }
     }
+}
+
+/// Temporary. Sets one offset a frame and notes what the frame before came to: asked, offset, inset, bar's bottom, switch's top.
+@MainActor
+private final class Stepper: NSObject {
+    private let list: UICollectionView, window: UIWindow
+    private var left: [Double?], asked: Double?, lines: [String] = [], done: CheckedContinuation<String, Never>?
+
+    private init(_ list: UICollectionView, _ window: UIWindow, _ offsets: [Double?]) { (self.list, self.window, left) = (list, window, offsets) }
+
+    static func run(list: UICollectionView, window: UIWindow, offsets: [Double?]) async -> String {
+        let stepper = Stepper(list, window, offsets)
+        return await withCheckedContinuation { stepper.done = $0; CADisplayLink(target: stepper, selector: #selector(tick)).add(to: .main, forMode: .common) }
+    }
+
+    private func find<V: UIView>(_ type: V.Type, _ view: UIView) -> V? {
+        if let v = view as? V { return v }
+        for sub in view.subviews { if let v = find(type, sub) { return v } }
+        return nil
+    }
+
+    /// Where a view is on the glass this very frame, moving parts included.
+    private func onScreen(_ view: UIView?) -> CGRect {
+        guard let view else { return .zero }
+        let layer = view.layer.presentation() ?? view.layer
+        return layer.convert(layer.bounds, to: window.layer.presentation() ?? window.layer)
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let n = { (v: Double) in String(format: "%.1f", v) }
+        let bar = onScreen(find(UINavigationBar.self, window)), control = onScreen(find(UISegmentedControl.self, window))
+        lines.append([asked.map(n) ?? "-", n(list.contentOffset.y), n(list.adjustedContentInset.top), n(bar.maxY), n(control.minY)].joined(separator: ","))
+        guard !left.isEmpty else {
+            link.invalidate()
+            done?.resume(returning: lines.joined(separator: " "))
+            done = nil
+            return
+        }
+        asked = left.removeFirst()
+        if let asked { list.contentOffset.y = asked }
+    }
+}
+
+/// Temporary. The ways a switch can be kept at the top, side by side.
+private struct TrialPage: View {
+    enum Kind: String, CaseIterable { case none, bar, barNoMargin, inset, outerBar, header, headerPlain }
+    let kind: Kind
+    @State private var tab = "income"
+
+    private var kinds: some View {
+        Picker("Kind", selection: $tab) { Text("Income").tag("income"); Text("Expense").tag("expense") }
+            .pickerStyle(.segmented).glassEffect(.regular.interactive(), in: Capsule())
+            .padding(.horizontal, 20).padding(.top, titleGap).padding(.bottom, 8)
+    }
+
+    private var rows: some View { ForEach(0..<40) { Text("Row \($0)") } }
+
+    @ViewBuilder private var page: some View {
+        switch kind {
+        case .none: List { rows }.pageList()
+        case .bar: List { rows }.pageList().safeAreaBar(edge: .top, spacing: 0) { kinds }
+        case .barNoMargin: List { rows }.listStyle(.insetGrouped).safeAreaBar(edge: .top, spacing: 0) { kinds }
+        case .inset: List { rows }.pageList().safeAreaInset(edge: .top, spacing: 0) { kinds }
+        case .outerBar: VStack(spacing: 0) { List { rows }.pageList() }.safeAreaBar(edge: .top, spacing: 0) { kinds }
+        case .header: List { Section { rows } header: { kinds.textCase(nil).listRowInsets(EdgeInsets()) } }.pageList()
+        case .headerPlain: List { Section { rows } header: { kinds.textCase(nil).listRowInsets(EdgeInsets()) } }.pageList().listStyle(.plain)
+        }
+    }
+
+    var body: some View { page.navigationTitle("Categories").bigTitle() }
 }
