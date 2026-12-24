@@ -52,20 +52,21 @@ class Phone:
 
     @staticmethod
     def key(table: str, row: dict) -> str:
-        return "profile" if table == "profiles" else ":".join(row[part] for part in SYNCED[table])
+        """As both apps name a row they keep (`StoredRow.init` in Copy.swift, `keyOf` in Copy.kt): ids without hyphens."""
+        return "profile" if table == "profiles" else ":".join(row[part].replace("-", "") for part in SYNCED[table])
 
     def check(self, totals: dict) -> None:
         accounts: dict[str, Decimal] = {}
         for line in self.tables["postings"].values():
-            assert line["transaction_id"] in self.tables["transactions"], "a line without its entry"
-            assert line["account_id"] in self.tables["accounts"], "a line without its account"
+            assert UUID(line["transaction_id"]).hex in self.tables["transactions"], "a line without its entry"
+            assert UUID(line["account_id"]).hex in self.tables["accounts"], "a line without its account"
             signed = Decimal(line["amount"]) * (1 if line["side"] == "debit" else -1)
             accounts[line["account_id"]] = accounts.get(line["account_id"], Decimal(0)) + signed
         assert accounts == {k: Decimal(v) for k, v in totals["accounts"].items()}
         assert sum(accounts.values()) == 0
         envelopes: dict[str, Decimal] = {}
         for leg in self.tables["legs"].values():
-            assert leg["move_id"] in self.tables["moves"], "a leg without its move"
+            assert UUID(leg["move_id"]).hex in self.tables["moves"], "a leg without its move"
             envelopes[leg["envelope_id"]] = envelopes.get(leg["envelope_id"], Decimal(0)) + Decimal(leg["amount"])
         assert envelopes == {k: Decimal(v) for k, v in totals["envelopes"].items()}
 
@@ -165,6 +166,25 @@ def test_two_phones_follow_a_random_history(client, root_accounts, seed):
     assert often.downloads == seldom.downloads == 1
 
 
+def test_an_unused_envelope_and_a_tag_that_go_leave_the_phone(client, root_accounts):
+    """Nothing in the totals tells of these, so only the deleted key can (2026-12-24: a deleted envelope stayed)."""
+    phone = Phone(client)
+    envelope = new_envelope(client, "Vacation")["id"]
+    lines = [{"category_id": category(client, "Food")["id"], "side": "debit", "amount": "5"}]
+    lines.append({"account_id": post_account(client, {"name": "Bank", "type": "assets.cash"}).json()["id"]})
+    lines[1] |= {"side": "credit", "amount": "5"}
+    made = client.post("/api/transactions/", json={"postings": lines, "tags": ["trip"]})
+    assert made.status_code == 201, made.text
+    phone.pull()
+    assert "Vacation" in {e["name"] for e in phone.tables["envelopes"].values()} and phone.tables["transaction_tags"]
+    assert client.delete(f"/api/envelopes/{envelope}").json()["outcome"] == "deleted"
+    assert client.patch(f"/api/transactions/{made.json()['id']}", json={"tags": []}).status_code == 200
+    phone.pull()
+    assert "Vacation" not in {e["name"] for e in phone.tables["envelopes"].values()}
+    assert not phone.tables["transaction_tags"]
+    assert phone.downloads == 1
+
+
 def test_a_merge_reaches_the_phone(client, root_accounts):
     keep, gone = (post_account(client, {"name": n, "type": "assets.cash"}).json()["id"] for n in ("Keep", "Gone"))
     food = category(client, "Food")["id"]
@@ -177,7 +197,7 @@ def test_a_merge_reaches_the_phone(client, root_accounts):
     merged = client.post(f"/api/accounts/{gone}/merge", json={"into": keep})
     assert merged.status_code == 200, merged.text
     phone.pull()
-    assert gone not in phone.tables["accounts"]
+    assert {UUID(gone).hex, UUID(keep).hex} & set(phone.tables["accounts"]) == {UUID(keep).hex}
     assert {p["account_id"] for p in phone.tables["postings"].values()} == {keep, food}
 
 
