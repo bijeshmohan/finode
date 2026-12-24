@@ -190,7 +190,7 @@ struct AccountScreen: View {
         HStack {
             Text(label).font(.subheadline).foregroundStyle(Tokens.muted)
             Spacer()
-            Text(value).font(.figure(15)).foregroundStyle(color)
+            Text(value).font(.figure(.callout)).foregroundStyle(color)
         }
     }
 

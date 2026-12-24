@@ -103,9 +103,9 @@ struct PickerSheet: View {
         if holds {
             let now = envelopeAfter(balance, "0")
             Text("\(withCurrency(formatMoney(now.amount, books.grouping), books.currency)) \(now.short ? "short" : "left")")
-                .font(.figure(14)).foregroundStyle(now.short ? Tokens.negative : Tokens.muted)
+                .font(.figure(.subheadline)).foregroundStyle(now.short ? Tokens.negative : Tokens.muted)
         } else {
-            Text(formatMoney(balance, books.grouping)).font(.figure(14)).foregroundStyle(Tokens.muted)
+            Text(formatMoney(balance, books.grouping)).font(.figure(.subheadline)).foregroundStyle(Tokens.muted)
         }
     }
 

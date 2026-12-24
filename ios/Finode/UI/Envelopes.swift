@@ -36,7 +36,6 @@ private func plainMoney(_ value: String, _ books: Books) -> String {
     withCurrency(formatMoney(value, books.grouping).replacingOccurrences(of: minus, with: ""), books.currency)
 }
 
-/// A quiet heading over the card of envelopes, with what they hold together at the right.
 /// An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it at the
 /// right, red only when short. The bar has one length, so the envelopes compare. No icon: those are a category's (the
 /// owner's rule, 2026-12-23).
@@ -65,7 +64,7 @@ private struct EnvelopeFigure: View {
     var short = false
     var body: some View {
         Text(text)
-            .font(.figure(15, weight: .semibold))
+            .font(.figure(.callout, weight: .semibold))
             .foregroundStyle(short ? Tokens.negative : Tokens.text)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -73,21 +72,22 @@ private struct EnvelopeFigure: View {
     }
 }
 
-/// A line's one action, as a pill: ink for the lead (Fill, Take back), quiet for the rest. Its colours are set here, so
-/// they hold in dark mode.
-private struct PillLabel: View {
+/// The words on a line's one action, all as wide as the widest short one so the figures beside them line up.
+private struct LineActionLabel: View {
     let text: String
-    var lead = false
-    var body: some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(lead ? Tokens.bg : Tokens.text)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 14)
-            .frame(minWidth: 74, minHeight: 34)
-            .background(lead ? Tokens.text : Tokens.surface2, in: Capsule())
-            .contentShape(Capsule())
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize().frame(minWidth: 44) }
+}
+
+private extension View {
+    /// iOS's small capsule button, in ink for the lead (Fill, Take back) and quiet for the rest. The label's colour on
+    /// ink is set here, so it holds in dark mode.
+    @ViewBuilder func lineAction(lead: Bool = false) -> some View {
+        if lead {
+            foregroundStyle(Tokens.bg).buttonStyle(.borderedProminent).tint(Tokens.text).buttonBorderShape(.capsule).controlSize(.small)
+        } else {
+            foregroundStyle(Tokens.text).buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+        }
     }
 }
 
@@ -174,7 +174,8 @@ struct EnvelopesScreen: View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.envelopes() }) { (v: EnvelopesView) in
             List {
                 let needs = EnvelopeNeed.all(v)
-                if !needs.isEmpty { Section { ForEach(needs) { line($0, v) } } }
+                // Each line has its button, so none has a › as well.
+                if !needs.isEmpty { Section { ForEach(needs) { line($0, v) } }.navigationLinkIndicatorVisibility(.hidden) }
                 if !v.hasBudgetAccounts {
                     Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.")
                         .foregroundStyle(Tokens.muted)
@@ -237,11 +238,11 @@ struct EnvelopesScreen: View {
                 if over, let fullest = v.fullest {
                     Button {
                         moving = Moving(title: "Take back", from: fullest.envelopeId, to: unallocated, amount: startAmount(amount))
-                    } label: { PillLabel(text: "Take back", lead: true) }
-                        .buttonStyle(.plain)
+                    } label: { LineActionLabel("Take back") }
+                        .lineAction(lead: true)
                 } else if !over, v.hasBudgetAccounts, !(v.short + v.rows).isEmpty {
-                    Button { filling = true } label: { PillLabel(text: "Fill", lead: true) }
-                        .buttonStyle(.plain)
+                    Button { filling = true } label: { LineActionLabel("Fill") }
+                        .lineAction(lead: true)
                         .accessibilityLabel("Fill envelopes")
                 }
             }
@@ -253,8 +254,8 @@ struct EnvelopesScreen: View {
                     let from = sign(of: v.unallocated) == .incoming ? unallocated : v.fullest?.envelopeId ?? unallocated
                     moving = Moving(title: "Cover \(row.name)", from: from, to: row.envelopeId,
                                     amount: startAmount(row.toCover ?? row.balance))
-                } label: { PillLabel(text: "Cover") }
-                    .buttonStyle(.plain)
+                } label: { LineActionLabel("Cover") }
+                    .lineAction()
                     .accessibilityLabel("Cover \(row.name)")
             }
         case let .sort(count, total):
@@ -263,7 +264,9 @@ struct EnvelopesScreen: View {
                     Text(count == 1 ? "1 entry to sort" : "\(count) entries to sort").foregroundStyle(Tokens.text).lineLimit(1)
                     Spacer(minLength: 8)
                     if sign(of: total) != .none { EnvelopeFigure(text: plainMoney(total, books)) }
-                    PillLabel(text: "Sort").accessibilityHidden(true)
+                    Button { open(.toSort) } label: { LineActionLabel("Sort") }
+                        .lineAction()
+                        .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
@@ -583,7 +586,7 @@ struct FillEnvelopesSheet: View {
                             HStack(spacing: 10) {
                                 Text(e.name).foregroundStyle(Tokens.text).lineLimit(1)
                                 Spacer(minLength: 8)
-                                Text(balanceText(e.balance, books)).font(.figure(13))
+                                Text(balanceText(e.balance, books)).font(.figure(.footnote))
                                     .foregroundStyle(e.short ? Tokens.negative : Tokens.muted)
                             }
                             AmountRow(title: "Fill \(e.name)", amount: Binding(

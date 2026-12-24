@@ -18,57 +18,67 @@ struct SignInScreen: View {
     @State private var note: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("finode").font(.largeTitle.weight(.semibold)).foregroundStyle(Tokens.text).padding(.top, 48)
-                Text(signingUp ? "Create your account. finode is invite-only for now." : "Sign in to your books")
-                    .foregroundStyle(Tokens.muted)
-                field { TextField("Email", text: $email) }
+        // iOS's own form, as Settings has: the fields are one group, the words around them its headings and notes.
+        Form {
+            Section {
+                TextField("Email", text: $email)
                     .textContentType(signingUp ? .emailAddress : .username)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                field { SecureField(signingUp ? "Password (\(minPassword) characters or more)" : "Password", text: $password) }
+                SecureField(signingUp ? "Password (\(minPassword) characters or more)" : "Password", text: $password)
                     .textContentType(signingUp ? .newPassword : .password)
                     .onSubmit { if !signingUp { submit() } }
                 if signingUp {
-                    field { SecureField("Confirm password", text: $confirm) }.textContentType(.newPassword)
-                    field { TextField("Invite code", text: $invite) }
+                    SecureField("Confirm password", text: $confirm).textContentType(.newPassword)
+                    TextField("Invite code", text: $invite)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    if options.testNotice {
-                        Text("\(Text("This is a test. ").bold())This is a test version run by a person, not a company. Your data is stored on a server I can technically access, but I won't look at it unless you ask me to help with a problem. Data may be reset. Nothing here is financial advice.")
-                            .font(.subheadline)
-                            .padding(14)
-                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        Toggle("I understand this is a test and have read the notice above.", isOn: $accept)
-                            .font(.subheadline)
-                    }
                 }
-                if let note { Text(note).foregroundStyle(Tokens.text) }
-                if let error { Text(error).foregroundStyle(Tokens.danger) }
+            } header: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("finode").font(.largeTitle.weight(.bold)).foregroundStyle(Tokens.text).accessibilityAddTraits(.isHeader)
+                    Text(signingUp ? "Create your account. finode is invite-only for now." : "Sign in to your books")
+                        .font(.body).foregroundStyle(Tokens.muted)
+                }
+                .textCase(nil)
+                .padding(.bottom, 10)
+            }
+            if signingUp && options.testNotice {
+                Section {
+                    Text("\(Text("This is a test. ").bold())This is a test version run by a person, not a company. Your data is stored on a server I can technically access, but I won't look at it unless you ask me to help with a problem. Data may be reset. Nothing here is financial advice.")
+                        .font(.subheadline)
+                    Toggle("I understand this is a test and have read the notice above.", isOn: $accept)
+                        .font(.subheadline)
+                }
+            }
+            Section {
                 Button(action: submit) {
                     Text(buttonTitle).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
                 }
                 .buttonStyle(.inkProminent)
                 .controlSize(.large)
                 .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
+                .onPaper()
+            } header: {
+                if let note { Text(note).font(.body).foregroundStyle(Tokens.text).textCase(nil) }
+                if let error { Text(error).font(.body).foregroundStyle(Tokens.danger).textCase(nil) }
+            }
+            Section {
                 if options.signupEnabled || signingUp {
                     Button(signingUp ? "I have an account: sign in" : "New here? Create an account") {
                         signingUp.toggle()
                         error = nil
                         note = nil
                     }
-                    .frame(maxWidth: .infinity)
                 }
                 // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
                 if options.resetEnabled && !signingUp {
                     Link("Forgotten your password?", destination: api.web("/forgot"))
-                        .frame(maxWidth: .infinity)
                 }
             }
-            .padding(24)
         }
+        .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Tokens.bg.ignoresSafeArea())
         .task { options = await api.options() }
@@ -81,12 +91,6 @@ struct SignInScreen: View {
         case (false, true): return "Create account"
         case (false, false): return "Sign in"
         }
-    }
-
-    private func field<F: View>(@ViewBuilder _ content: () -> F) -> some View {
-        content()
-            .padding(14)
-            .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var problem: String? {

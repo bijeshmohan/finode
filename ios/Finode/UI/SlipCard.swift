@@ -120,7 +120,7 @@ struct SlipCard: View {
             Spacer(minLength: 0)
             if let amount = item.amount {
                 Text(signedMoney(amount, books.grouping, books.currency, item.sign))
-                    .font(.figure(15))
+                    .font(.figure(.subheadline))
                     .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
                     .lineLimit(1)
                     .fixedSize()

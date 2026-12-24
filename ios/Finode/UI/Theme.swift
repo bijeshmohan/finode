@@ -44,8 +44,14 @@ enum Tokens {
 
 extension Font {
     /// Amounts: SF Pro with monospaced (tabular) digits, so they line up without a typewriter face (the owner's choice,
-    /// 2026-12-12, in place of SF Mono).
-    static func figure(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
+    /// 2026-12-12, in place of SF Mono). One of iOS's text styles, so an amount grows with the phone's text size as the
+    /// words beside it do (2026-12-24).
+    static func figure(_ style: Font.TextStyle, weight: Font.Weight = .medium) -> Font {
+        .system(style, weight: weight).monospacedDigit()
+    }
+
+    /// A page's one big amount, larger than any text style. Whoever draws it scales `size` with the phone's text.
+    static func bigFigure(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
         .system(size: size, weight: weight).monospacedDigit()
     }
 }
@@ -84,13 +90,14 @@ struct HeroFigure: View {
     let text: String
     var color: Color = Tokens.text
     var size: CGFloat = 46
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
         let lead = String(text.prefix { !$0.isNumber })
         let digits = String(text.dropFirst(lead.count))
-        Text("\(Text(lead).font(.figure(size * 0.61, weight: .medium)).foregroundStyle(Tokens.muted))\(Text(digits))")
-            .font(.figure(size, weight: .semibold))
+        Text("\(Text(lead).font(.bigFigure(size * scale * 0.61)).foregroundStyle(Tokens.muted))\(Text(digits))")
+            .font(.bigFigure(size * scale, weight: .semibold))
             .tracking(-1)
             .foregroundStyle(color)
             .lineLimit(1)
@@ -136,7 +143,7 @@ struct ListRow: View {
             Spacer(minLength: 8)
             if let figure {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(figure).font(.figure(15)).foregroundStyle(figureColor).lineLimit(1)
+                    Text(figure).font(.figure(.callout)).foregroundStyle(figureColor).lineLimit(1)
                     if let subFigure { Text(subFigure).font(.caption).foregroundStyle(Tokens.muted) }
                 }
             }
@@ -163,28 +170,15 @@ struct EntryRowView: View {
     }
 }
 
-/// A budget bar: ink for what is spent, red when over.
+/// A budget bar: iOS's own progress bar, ink for what is spent, red when over.
 struct BudgetBar: View {
     let percent: Int
     var over = false
-    /// The bar grows from empty when it first shows and springs to a new amount (2026-12-12); not with Reduce Motion.
-    @State private var grown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Tokens.surface2)
-                Capsule().fill(over ? Tokens.negative : Tokens.text)
-                    .frame(width: grown || reduceMotion ? geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100 : 0)
-                    .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.15), value: percent)
-            }
-        }
-        .frame(height: 8) // thicker (2026-12-13), as the mock-up draws it
-        .onAppear {
-            guard !grown else { return }
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.15).delay(0.05)) { grown = true }
-        }
-        .accessibilityLabel("\(percent)% used")
+        ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
+            .tint(over ? Tokens.negative : Tokens.text)
+            .animation(.default, value: percent)
+            .accessibilityLabel("\(percent)% used")
     }
 }
 
@@ -200,8 +194,6 @@ extension View {
             // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
             // clear of the full bar, with a little air above it.
             .contentMargins(.bottom, 32, for: .scrollContent)
-            // No › at the end of a row that opens something (the owner's choice, 2026-12-14).
-            .navigationLinkIndicatorVisibility(.hidden)
     }
 
     /// A page's big title: it moves up into the bar as the page scrolls, small and at the left on every page (the
@@ -271,29 +263,21 @@ struct Avatar: View {
     }
 }
 
-/// When a screen could not be read: calm and centred, a quiet mark, a heading, the server's words and Try again
-/// (2026-12-12). Nothing was lost, so no red.
+/// When a screen could not be read: iOS's own page for that, with the server's words and Try again. Nothing was lost,
+/// so no red.
 struct LoadError: View {
     let message: String
     let retry: () -> Void
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "icloud.slash")
-                .font(.title3)
-                .foregroundStyle(Tokens.muted)
-                .frame(width: 48, height: 48)
-                .background(Tokens.surface2, in: Circle())
-                .padding(.bottom, 6)
-                .accessibilityHidden(true)
-            Text("Couldn’t load this").font(.headline).foregroundStyle(Tokens.text)
-            Text(message).foregroundStyle(Tokens.muted).multilineTextAlignment(.center)
-                .padding(.bottom, 10)
+        ContentUnavailableView {
+            Label("Couldn’t load this", systemImage: "icloud.slash")
+        } description: {
+            Text(message)
+        } actions: {
             Button("Try again", action: retry)
                 .buttonStyle(.glass)
                 .controlSize(.large)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

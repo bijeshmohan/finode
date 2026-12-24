@@ -38,14 +38,13 @@ struct BillSplitSheet: View {
                     ForEach(SplitMethod.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                ScrollView { list }
-                    .scrollBounceBehavior(.basedOnSize)
-                summary
-                if valued { Keypad(amount: typed, paint: paper).layoutPriority(1) }
+                .padding(.horizontal, 16)
+                list
+                summary.padding(.horizontal, 20)
+                if valued { Keypad(amount: typed, paint: paper).padding(.horizontal, 16).layoutPriority(1) }
             }
-            .padding(.horizontal, 16)
             .padding(.bottom, 12)
-            .background(Tokens.surface.ignoresSafeArea())
+            .background(Tokens.bg.ignoresSafeArea())
             .navigationTitle(total.isEmpty ? "Split" : "Split \(money(total))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -67,14 +66,14 @@ struct BillSplitSheet: View {
     }
 
     private var list: some View {
-        VStack(spacing: 0) {
+        List {
             row(id: "", name: "You", on: true)
-            ForEach(people, id: \.id) { p in
-                Divider().padding(.leading, 50)
-                row(id: p.id, name: p.label, on: split.people.contains(p.id))
-            }
+            ForEach(people, id: \.id) { p in row(id: p.id, name: p.label, on: split.people.contains(p.id)) }
         }
-        .background(Tokens.surface2, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.vertical, 0, for: .scrollContent)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func row(id: String, name: String, on: Bool) -> some View {
@@ -94,25 +93,23 @@ struct BillSplitSheet: View {
             .accessibilityAddTraits(on ? .isSelected : [])
             if on { figure(id, name) }
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 52)
     }
 
     /// The end of a row: what the share comes to, and, when shares are typed, its box.
     @ViewBuilder private func figure(_ id: String, _ name: String) -> some View {
         if let part = part(id), split.method != .exact {
-            Text(money(part)).font(.figure(valued ? 14 : 16, weight: valued ? .regular : .semibold))
+            Text(money(part)).font(.figure(valued ? .footnote : .callout, weight: valued ? .regular : .semibold))
                 .foregroundStyle(valued ? Tokens.muted : Tokens.text)
         }
         if valued {
             let text = id.isEmpty ? split.mine : split.values[id] ?? ""
             Button { typing = id } label: {
                 Text(text.isEmpty ? " " : split.method == .exact ? formatMoney(text, books.grouping) : text)
-                    .font(.figure(16, weight: .semibold))
+                    .font(.figure(.callout, weight: .semibold))
                     .foregroundStyle(Tokens.text)
                     .frame(width: 92, height: 36, alignment: .trailing)
                     .padding(.horizontal, 10)
-                    .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Tokens.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay {
                         if typing == id {
                             RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Tokens.text, lineWidth: 2)
@@ -136,14 +133,13 @@ struct BillSplitSheet: View {
             }
         }
         .frame(minHeight: 44, alignment: .top)
-        .padding(.horizontal, 4)
     }
 
     private func line(_ label: String, _ amount: String) -> some View {
         HStack {
             Text(label).font(.subheadline).foregroundStyle(Tokens.muted)
             Spacer()
-            Text(money(amount)).font(.figure(15, weight: .semibold)).foregroundStyle(Tokens.text)
+            Text(money(amount)).font(.figure(.subheadline, weight: .semibold)).foregroundStyle(Tokens.text)
         }
     }
 
@@ -155,8 +151,8 @@ struct BillSplitSheet: View {
 
     /// The keypad on the sheet's own paper.
     private var paper: KindPaint {
-        KindPaint(page: Tokens.surface, ink: Tokens.text, button: Tokens.text, buttonInk: Tokens.surface, dot: Tokens.text,
-                  dotInk: Tokens.surface, scheme: scheme)
+        KindPaint(page: Tokens.bg, ink: Tokens.text, button: Tokens.text, buttonInk: Tokens.bg, dot: Tokens.text,
+                  dotInk: Tokens.bg, scheme: scheme)
     }
 
     private var typed: Binding<String> {

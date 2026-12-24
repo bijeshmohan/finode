@@ -50,6 +50,7 @@ final class TitleGapTests: XCTestCase {
 
         try await measure("Envelopes, something to do", EnvelopesScreen(api: api, books: books, changes: 0))
         var calm = try XCTUnwrap(answers["/api/views/envelopes"] as? [String: Any])
+        let busy = calm
         calm["unallocated"] = "0.00"; calm["short"] = [Any](); calm["to_sort"] = 0; calm["credit"] = NSNull()
         try save("/api/views/envelopes", calm)
         try await measure("Envelopes, nothing to do", words: true, EnvelopesScreen(api: api, books: books, changes: 0))
@@ -74,6 +75,20 @@ final class TitleGapTests: XCTestCase {
         try await measure("Envelope", EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
+        // TEMPORARY: pictures only.
+        try await measure("x Sign in", check: false, SignInScreen(api: api, onSignedIn: go))
+        try await measure("x No page", check: false, LoadError(message: "You're offline.", retry: go))
+        try await measure("x Kinds", check: false, AccountsScreen(api: api, books: books, changes: 0, changed: go)
+            .sheet(isPresented: .constant(true)) { KindSheet { _ in } })
+        let some = ["Asha", "Bob", "Carol"].map { PickOption(id: $0, label: $0) }
+        try await measure("x Split", check: false, AccountsScreen(api: api, books: books, changes: 0, changed: go)
+            .sheet(isPresented: .constant(true)) { BillSplitSheet(api: api, books: books, people: some, total: "1240", date: today, split: BillSplit(), onDone: { _ in }) })
+        try save("/api/views/envelopes", busy)
+        for dark in [false, true] {
+            try await measure("x Envelopes \(dark)", check: false, dark: dark, EnvelopesScreen(api: api, books: books, changes: 0))
+            try await measure("x Accounts \(dark)", check: false, dark: dark, AccountsScreen(api: api, books: books, changes: 0, changed: go))
+        }
+        try await measure("x Large", check: false, EnvelopesScreen(api: api, books: books, changes: 0).dynamicTypeSize(.accessibility1))
     }
 
     // MARK: - Parts
@@ -98,11 +113,11 @@ final class TitleGapTests: XCTestCase {
 
     /// Draws a page and holds its start to `titleGap` under the bar, which holds the big title. `words`: it starts with
     /// a line of text, whose ink begins a little below the top of the line.
-    private func measure(_ name: String, words: Bool = false, _ page: some View) async throws {
+    private func measure(_ name: String, words: Bool = false, check: Bool = true, dark: Bool = false, _ page: some View) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
         let window = UIWindow(windowScene: scene)
-        window.overrideUserInterfaceStyle = .light
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
             page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
@@ -119,6 +134,7 @@ final class TitleGapTests: XCTestCase {
         for (n, start) in stride(from: 0, to: data.count, by: 4000).enumerated() {
             print("PIC|\(name)|\(n)|" + data.dropFirst(start).prefix(4000))
         }
+        guard check else { return }
         XCTAssertGreaterThan(gap, titleGap - 1, name)
         XCTAssertLessThan(gap, titleGap + (words ? 7 : 1), name)
     }

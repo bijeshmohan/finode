@@ -89,6 +89,7 @@ struct AccountsScreen: View {
     @State private var adding = false
     @State private var showClosed = false
     @State private var explaining = false
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
     var body: some View {
         Loaded(key: "\(changes)", load: { try await api.accounts() }) { (v: AccountsView) in
@@ -106,9 +107,9 @@ struct AccountsScreen: View {
                     HStack(alignment: .lastTextBaseline, spacing: 0) {
                         let symbol = withCurrency("", books.currency)
                         Text(sign(of: v.netWorth).rawValue + (symbol.hasPrefix(" ") ? "" : symbol))
-                            .font(.figure(28)).foregroundStyle(Tokens.muted)
+                            .font(.bigFigure(28 * scale)).foregroundStyle(Tokens.muted)
                         Text(formatMoney(v.netWorth, books.grouping).replacingOccurrences(of: minus, with: ""))
-                            .font(.figure(46, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
+                            .font(.bigFigure(46 * scale, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
                             .lineLimit(1).minimumScaleFactor(0.55)
                     }
                     if let inBudget = v.inBudget, let outside = v.outsideBudget {

@@ -83,7 +83,7 @@ struct AmountRow: View {
 
     var body: some View {
         TextField(title, text: $amount)
-            .font(.figure(20))
+            .font(.figure(.title3))
             .keyboardType(.decimalPad)
             .onChange(of: amount) { _, typed in
                 let clean = cleanAmount(typed, places: 2)
