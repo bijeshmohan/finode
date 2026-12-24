@@ -57,18 +57,25 @@ struct Books {
     var grouping: Grouping { Finode.grouping(for: currency) }
 }
 
-/// How far under its title every page starts, whatever comes first: its card, a heading or a switch (2026-12-24: it had
-/// differed from page to page). What comes first says so with `leads`.
+/// How far under its title every page starts (2026-12-24: it had differed from page to page). `pageList` sets it once
+/// for every list; a page never adds its own.
 let titleGap: CGFloat = 8
 
-/// A page's hero: its one card, with the large continuous corner the glass controls are concentric with.
+/// A page's hero: the list's first section, one row with the page's figure and what explains it. `notes` go under the
+/// card as the section's footer (an account's description, a person's phone).
 struct HeroCard<Content: View>: View {
+    var notes: [String] = []
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) { content }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        Section {
+            VStack(alignment: .leading, spacing: 10) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+        } footer: {
+            if !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 4) { ForEach(notes, id: \.self) { Text($0) } }
+            }
+        }
     }
 }
 
@@ -134,7 +141,6 @@ struct ListRow: View {
                 }
             }
         }
-        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }
@@ -182,12 +188,14 @@ struct BudgetBar: View {
     }
 }
 
-/// A plain list on the page's paper, rows parted by hairlines.
 extension View {
+    /// Every page's list: iOS's own inset grouped one (the owner's rule, 2026-12-24: the platform's parts, not our own),
+    /// so its cards, margins, separators and headings are the system's. Only the paper behind it is ours.
     func pageList() -> some View {
-        self.listStyle(.plain)
+        self.listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
+            .contentMargins(.top, titleGap, for: .scrollContent)
             // Room under the last card (2026-12-15): the tab bar shrinks while a page scrolls down and grows back when
             // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
             // clear of the full bar, with a little air above it.
@@ -207,81 +215,38 @@ extension View {
         }
     }
 
-    /// A row of a plain list: the paper behind it, the page's margins, a hairline under it.
-    func pageRow() -> some View {
-        self.listRowBackground(Tokens.bg)
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-            .listRowSeparatorTint(Tokens.border)
-    }
-
-    /// A row of rows grouped on one rounded card (Budgets): the card's top corners on the first, its bottom ones on the
-    /// last, a hairline between that starts after the icon. `leads`: the card starts the page (`titleGap`).
-    func cardRow(first: Bool, last: Bool, textInset: CGFloat = 48, leads: Bool = false) -> some View {
-        let r: CGFloat = 22
-        let gap = first && leads ? titleGap : 0
-        // The list's least height for a row counts the gap in: the row under it keeps its own 44 points.
-        return self
-            .frame(minHeight: gap > 0 ? 44 : nil)
-            .listRowBackground(
-                UnevenRoundedRectangle(topLeadingRadius: first ? r : 0, bottomLeadingRadius: last ? r : 0,
-                                       bottomTrailingRadius: last ? r : 0, topTrailingRadius: first ? r : 0,
-                                       style: .continuous)
-                    .fill(Tokens.surface)
-                    .padding(.horizontal, 16)
-                    .padding(.top, gap)
-            )
-            .listRowInsets(EdgeInsets(top: gap, leading: 32, bottom: 0, trailing: 32))
-            .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
-            .listRowSeparator(.hidden, edges: .top)
-            .listRowSeparatorTint(Tokens.border)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in textInset }
-            .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
-    }
-
-    /// A row of a list in a card (the owner's choice, 2026-12-13: every list whose rows open something sits in one),
-    /// by its place in the list; `tiled` when the rows lead with a 40pt tile, so the hairline starts at the text.
-    func listCardRow(_ index: Int, of count: Int, tiled: Bool = true, leads: Bool = false) -> some View {
-        cardRow(first: index == 0, last: index == count - 1, textInset: tiled ? 54 : 0, leads: leads)
-    }
-
-    /// A row of a day card (2026-12-13): the card's corners on its first and last rows, the hairline from the text,
-    /// after the bare icon.
-    func dayCardRow(first: Bool, last: Bool) -> some View {
-        cardRow(first: first, last: last, textInset: IconGlyph.width + 14)
-    }
-
-    /// A hero or heading in a plain list: no separator, no row background. `leads`: it starts the page (`titleGap`).
-    func pageBlock(leads: Bool = false) -> some View {
+    /// A row that is not a card's: a switch, a row of buttons or a quiet line, straight on the page's paper.
+    func onPaper() -> some View {
         self.listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: leads ? titleGap : 4, leading: 20, bottom: 4, trailing: 20))
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
     }
 }
 
-/// A day's heading over its card (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for another
-/// year's day), in sentence case, with what the day spent quiet at the right when it had more than one entry. Used as a
-/// Section's header, so it stays pinned at the top while its day scrolls by, on the page's paper.
+/// A day's heading, the header of its section (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for
+/// another year's day), with what the day spent at the right when it had more than one entry. It looks as iOS draws a
+/// section's header, and scrolls with its day.
 struct DayHeader: View {
     let date: String
     let books: Books
     var spent: String? = nil
-    /// The day starts the page, right under the title.
-    var leads = false
+    var body: some View {
+        TotalHeader(text: friendlyDate(date, today: books.today),
+                    total: spent.map { "\(withCurrency(formatMoney($0, books.grouping), books.currency)) spent" })
+    }
+}
+
+/// A section's header with a quiet total at the right.
+struct TotalHeader: View {
+    let text: String
+    let total: String?
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(friendlyDate(date, today: books.today)).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.text)
+            Text(text)
             Spacer(minLength: 12)
-            if let spent {
-                Text("\(withCurrency(formatMoney(spent, books.grouping), books.currency)) spent")
-                    .font(.footnote).foregroundStyle(Tokens.muted)
-            }
+            if let total { Text(total).font(.footnote).monospacedDigit().foregroundStyle(Tokens.muted) }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, leads ? titleGap : 16)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Tokens.bg)
-        .listRowInsets(EdgeInsets())
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -296,16 +261,6 @@ func byDay<Row>(_ rows: [Row], date: (Row) -> String) -> [(day: String, rows: [R
         days[day, default: []].append(row)
     }
     return order.map { ($0, days[$0]!) }
-}
-
-/// A section's heading inside a page.
-struct SectionHeading: View {
-    let text: String
-    /// It starts the page, right under the title.
-    var leads = false
-    var body: some View {
-        Text(text).font(.title3.weight(.bold)).foregroundStyle(Tokens.text).padding(.top, leads ? 0 : 14)
-    }
 }
 
 /// The avatar that opens Settings, on glass in the toolbar.

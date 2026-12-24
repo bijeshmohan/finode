@@ -33,27 +33,27 @@ struct PeopleScreen: View {
                     Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
                     HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
                 }
-                .pageBlock(leads: true)
                 let shows = v.shows.filter { $0.key != "archived" || v.hasArchived }
                 if shows.count > 1 {
                     Picker("Show", selection: $show) {
                         ForEach(shows, id: \.key) { Text($0.name).tag($0.key) }
                     }
                     .pickerStyle(.segmented)
-                    .pageBlock()
+                    .onPaper()
                 }
                 if v.rows.isEmpty {
                     Text(!v.everyone && v.show == "all" ? "No one yet. Add the people you share bills with, lend to or borrow from." : "No one here.")
-                        .foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
-                ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, p in
-                    NavigationLink(value: Page.person(p.id)) {
-                        ListRow(icon: "user", title: p.name,
-                                line: [owesLine(p.net), p.sub].filter { !$0.isEmpty }.joined(separator: " · "),
-                                figure: unsigned(p.net, books),
-                                figureColor: sign(of: p.net) == .incoming ? Tokens.positive : Tokens.text)
+                Section {
+                    ForEach(v.rows) { p in
+                        NavigationLink(value: Page.person(p.id)) {
+                            ListRow(icon: "user", title: p.name,
+                                    line: [owesLine(p.net), p.sub].filter { !$0.isEmpty }.joined(separator: " · "),
+                                    figure: unsigned(p.net, books),
+                                    figureColor: sign(of: p.net) == .incoming ? Tokens.positive : Tokens.text)
+                        }
                     }
-                    .listCardRow(i, of: v.rows.count)
                 }
             }
             .pageList()
@@ -95,8 +95,10 @@ struct PersonScreen: View {
             let owesOutside = !isZero(v.receivableOutside ?? "0") || !isZero(v.payableOutside ?? "0")
             let owes = owesInside || owesOutside
             List {
-                if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
-                HeroCard {
+                if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                // The note and how to reach them stand under the card, so that the card starts right under the title.
+                let reach = [v.archived ? "archived" : nil, v.phone, v.email].compactMap { $0 }.joined(separator: " · ")
+                HeroCard(notes: [v.notes ?? "", reach].filter { !$0.isEmpty }) {
                     Text(sign(of: v.net) == .none ? "All settled up" : owesLine(v.net, v.name)).font(.subheadline).foregroundStyle(Tokens.muted)
                     HeroFigure(text: unsigned(v.net, books))
                     if owesOutside {
@@ -106,11 +108,6 @@ struct PersonScreen: View {
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }
-                .pageBlock(leads: true)
-                // Under the card, so that the card starts right under the title on every page.
-                if let notes = v.notes, !notes.isEmpty { Text(notes).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
-                let details = [v.archived ? "archived" : nil, v.phone, v.email].compactMap { $0 }
-                if !details.isEmpty { Text(details.joined(separator: " · ")).font(.footnote).foregroundStyle(Tokens.muted).pageBlock() }
                 if !v.archived {
                     // The short-hands: a bill shared with them, money lent or borrowed, and settling up.
                     HStack {
@@ -126,37 +123,37 @@ struct PersonScreen: View {
                         }
                     }
                     .buttonStyle(.glass)
-                    .pageBlock()
+                    .onPaper()
                 }
                 if !v.open.isEmpty {
-                    SectionHeading(text: "Open").pageBlock()
-                    ForEach(Array(v.open.enumerated()), id: \.element.id) { i, o in
-                        Button { sheet = PersonSheet(id: "entry/\(o.transactionId)") } label: {
-                            ListRow(icon: nil, title: o.name, line: openLine(o),
-                                    figure: withCurrency(formatMoney(o.outstanding, books.grouping), books.currency),
-                                    figureColor: o.receivable ? Tokens.positive : Tokens.text)
+                    Section("Open") {
+                        ForEach(v.open) { o in
+                            Button { sheet = PersonSheet(id: "entry/\(o.transactionId)") } label: {
+                                ListRow(icon: nil, title: o.name, line: openLine(o),
+                                        figure: withCurrency(formatMoney(o.outstanding, books.grouping), books.currency),
+                                        figureColor: o.receivable ? Tokens.positive : Tokens.text)
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .listCardRow(i, of: v.open.count, tiled: false)
                     }
+                    .headerProminence(.increased)
                 }
-                SectionHeading(text: "Activity").pageBlock()
-                if v.activity.isEmpty { Text("Nothing yet with \(v.name).").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(Array(v.activity.enumerated()), id: \.element.id) { i, a in
-                    Button { sheet = PersonSheet(id: "entry/\(a.transactionId)") } label: {
-                        ListRow(icon: nil, title: a.title,
-                                line: [shortDate(a.date, today: books.today), a.sub ?? "", a.outside == true ? "outside the budget" : ""]
-                                    .filter { !$0.isEmpty }.joined(separator: " · "),
-                                figure: withCurrency(formatMoney(a.amount, books.grouping), books.currency),
-                                figureColor: a.income ? Tokens.positive : Tokens.text)
+                Section {
+                    if v.activity.isEmpty { Text("Nothing yet with \(v.name).").foregroundStyle(Tokens.muted) }
+                    ForEach(v.activity) { a in
+                        Button { sheet = PersonSheet(id: "entry/\(a.transactionId)") } label: {
+                            ListRow(icon: nil, title: a.title,
+                                    line: [shortDate(a.date, today: books.today), a.sub ?? "", a.outside == true ? "outside the budget" : ""]
+                                        .filter { !$0.isEmpty }.joined(separator: " · "),
+                                    figure: withCurrency(formatMoney(a.amount, books.grouping), books.currency),
+                                    figureColor: a.income ? Tokens.positive : Tokens.text)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .listCardRow(i, of: v.activity.count, tiled: false)
+                } header: {
+                    Text("Activity")
+                } footer: {
+                    if v.moreActivity > 0 { Text("\(v.moreActivity) older \(v.moreActivity == 1 ? "entry" : "entries") not shown.") }
                 }
-                if v.moreActivity > 0 {
-                    Text("\(v.moreActivity) older \(v.moreActivity == 1 ? "entry" : "entries") not shown.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
-                }
+                .headerProminence(.increased)
             }
             .pageList()
             .navigationTitle(v.name)

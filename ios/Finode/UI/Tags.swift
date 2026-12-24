@@ -16,10 +16,10 @@ struct TagsScreen: View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.tags() }) { (tags: [TagRead]) in
             List {
                 if tags.isEmpty {
-                    Text("No tags yet. Add them on an entry, from the tag row.").foregroundStyle(Tokens.muted).pageBlock(leads: true)
+                    Text("No tags yet. Add them on an entry, from the tag row.").foregroundStyle(Tokens.muted)
                 }
-                if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
-                ForEach(Array(tags.enumerated()), id: \.element.id) { i, tag in
+                if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                ForEach(tags) { tag in
                     NavigationLink(value: Page.tag(tag.tag)) {
                         ListRow(icon: nil, title: tag.tag,
                                 line: "\(tag.uses) \(tag.uses == 1 ? "entry" : "entries") · last \(shortDate(tag.lastUsed, today: books.today))")
@@ -32,7 +32,6 @@ struct TagsScreen: View {
                         Button("Delete", role: .destructive) { deleting = tag }
                         Button("Rename") { newName = tag.tag; renaming = tag }
                     }
-                    .listCardRow(i, of: tags.count, tiled: false, leads: problem == nil)
                 }
             }
             .pageList()

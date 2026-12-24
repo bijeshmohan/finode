@@ -154,9 +154,7 @@ struct SettingsScreen: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, titleGap, for: .scrollContent)
+            .pageList()
         }
         .navigationTitle("Settings")
         .bigTitle()

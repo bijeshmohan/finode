@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// An account's or a category's entry: green with a + when money came in, − when it went out. It sits in a day card
-/// (`dayCardRow`, at the call), led by the bare icon (2026-12-13).
+/// (a section of the list, at the call), led by the bare icon (2026-12-13).
 struct RegisterRowView: View {
     let row: RegisterRow
     let books: Books
@@ -138,7 +138,7 @@ struct CategoryScreen: View {
             let thisMonth = String(books.today.prefix(7))
             List {
                 if let closedOn = v.closedOn {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
                             .font(.subheadline).foregroundStyle(Tokens.muted)
                         Button("Restore category") {
@@ -153,9 +153,8 @@ struct CategoryScreen: View {
                             }
                         }
                     }
-                    .pageBlock(leads: true)
                 }
-                HeroCard {
+                HeroCard(notes: ["\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")"]) {
                     // Its month leads the card, as on an account's page. A category is what money went on or came in as:
                     // no month ahead (envelopes hold the budget).
                     MonthButton(month: v.month, thisMonth: thisMonth, max: thisMonth) { month = $0 }
@@ -175,14 +174,9 @@ struct CategoryScreen: View {
                         HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
                     }
                 }
-                .pageBlock(leads: v.closedOn == nil)
-                SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
-                        ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
-                            RegisterRowView(row: r, books: books)
-                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
-                        }
+                        ForEach(day.rows) { RegisterRowView(row: $0, books: books) }
                     } header: {
                         DayHeader(date: day.day, books: books)
                     }
@@ -251,30 +245,31 @@ struct TodoScreen: View {
         Loaded(key: "\(changes)", load: { (try await api.todo(), try await api.comingUp()) }) { (pair: (TodoView, ComingUpView)) in
             let (todo, coming) = pair
             List {
-                SectionHeading(text: "Needs you", leads: true).pageBlock(leads: true)
-                if todo.cardBills.isEmpty {
-                    Text("Nothing needs you.").foregroundStyle(Tokens.muted).pageBlock()
-                }
-                ForEach(Array(todo.cardBills.enumerated()), id: \.element.id) { i, b in
-                    NavigationLink(value: Page.account(b.accountId)) {
-                        ListRow(icon: "liabilities.cards", title: "Pay the \(b.name) bill",
-                                line: b.daysToDue < 0 ? "Overdue" : "Due " + shortDate(b.dueDate, today: books.today),
-                                figure: withCurrency(formatMoney(b.bill, books.grouping), books.currency),
-                                figureColor: b.daysToDue < 0 ? Tokens.negative : Tokens.text)
+                Section("Needs you") {
+                    if todo.cardBills.isEmpty { Text("Nothing needs you.").foregroundStyle(Tokens.muted) }
+                    ForEach(todo.cardBills) { b in
+                        NavigationLink(value: Page.account(b.accountId)) {
+                            ListRow(icon: "liabilities.cards", title: "Pay the \(b.name) bill",
+                                    line: b.daysToDue < 0 ? "Overdue" : "Due " + shortDate(b.dueDate, today: books.today),
+                                    figure: withCurrency(formatMoney(b.bill, books.grouping), books.currency),
+                                    figureColor: b.daysToDue < 0 ? Tokens.negative : Tokens.text)
+                        }
                     }
-                    .listCardRow(i, of: todo.cardBills.count)
                 }
-                SectionHeading(text: "Coming up this month").pageBlock()
-                if coming.days.isEmpty { Text("Nothing else this month.").foregroundStyle(Tokens.muted).pageBlock() }
+                .headerProminence(.increased)
+                // Its days follow, each a section with its own heading.
+                Section("Coming up this month") {
+                    if coming.days.isEmpty { Text("Nothing else this month.").foregroundStyle(Tokens.muted) }
+                }
+                .headerProminence(.increased)
                 ForEach(coming.days) { day in
                     Section {
-                        ForEach(Array(day.rows.enumerated()), id: \.offset) { i, r in
+                        ForEach(Array(day.rows.enumerated()), id: \.offset) { _, r in
                             ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title,
                                     line: r.line.map { $0.joint + $0.text }.joined(),
                                     figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)),
                                     figureColor: r.kind == "income" ? Tokens.positive : Tokens.text,
                                     tint: r.tint, bare: true)
-                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
                         }
                     } header: {
                         DayHeader(date: day.date, books: books)
@@ -282,8 +277,6 @@ struct TodoScreen: View {
                 }
             }
             .pageList()
-            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
-            .environment(\.defaultMinListRowHeight, 1)
         }
         .navigationTitle("To-do")
         .bigTitle()

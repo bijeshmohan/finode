@@ -22,9 +22,9 @@ struct ToSortScreen: View {
         Loaded(key: "to-sort-\(changes)", load: { try await api.toSort() }) { (v: ToSortView) in
             List {
                 if v.entries.isEmpty {
-                    ContentUnavailableView("Everything is sorted", systemImage: "checkmark.circle").pageBlock(leads: true)
+                    ContentUnavailableView("Everything is sorted", systemImage: "checkmark.circle").onPaper()
                 }
-                ForEach(Array(v.entries.enumerated()), id: \.element.id) { i, e in
+                ForEach(v.entries) { e in
                     NavigationLink(value: Page.entry(e.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             EntryRowView(row: e.row, books: books)
@@ -33,10 +33,8 @@ struct ToSortScreen: View {
                                 if !isZero(e.categoryLeft) { Badge(text: "Category · \(plain(e.categoryLeft, books))") }
                             }
                             .padding(.leading, IconGlyph.width + 14)
-                            .padding(.bottom, 4)
                         }
                     }
-                    .listCardRow(i, of: v.entries.count, tiled: false, leads: true)
                 }
             }
             .pageList()

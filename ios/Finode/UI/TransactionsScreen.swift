@@ -115,9 +115,6 @@ struct TransactionsScreen: View {
         let rows = view.rows
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
-        // What comes first, right under the title: what the list is narrowed to, what waits, what is dated ahead, a day.
-        let waits = tag == nil && view.applied.isEmpty && !outbox.items.isEmpty
-        let plain = view.applied.isEmpty && !waits
         List {
             ForEach(view.applied) { a in
                 HStack {
@@ -127,49 +124,38 @@ struct TransactionsScreen: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Clear \(a.label)")
                 }
-                .pageBlock(leads: a.id == view.applied.first?.id)
             }
             // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
-            if tag == nil && view.applied.isEmpty { WaitingToSync(api: api, books: books, leads: true) }
+            if tag == nil && view.applied.isEmpty { WaitingToSync(api: api, books: books) }
             if !view.upcoming.isEmpty {
-                HeroCard {
-                    Button { upcomingOpen.toggle() } label: {
-                        HStack {
-                            Text("\(view.upcoming.count) upcoming" + (view.upcomingTotal.map { " · \(withCurrency(formatMoney($0, books.grouping), books.currency)) in all" } ?? ""))
-                            Spacer()
-                            Image(systemName: upcomingOpen ? "chevron.up" : "chevron.down")
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    if upcomingOpen {
+                Section {
+                    DisclosureGroup(isExpanded: $upcomingOpen) {
                         ForEach(view.upcoming) { u in
                             NavigationLink(value: Page.entry(u.id)) {
                                 ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
                                         line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
                                         figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
-                                    tint: u.tint)
+                                        tint: u.tint, bare: true)
                             }
                         }
+                    } label: {
+                        Text("\(view.upcoming.count) upcoming" + (view.upcomingTotal.map { " · \(withCurrency(formatMoney($0, books.grouping), books.currency)) in all" } ?? ""))
                     }
                 }
-                .pageBlock(leads: plain)
             }
             if rows.isEmpty {
                 Text(filter.count > 0 ? "Nothing matches in \(monthName(current))." : "Nothing recorded in \(monthName(current)).")
                     .foregroundStyle(Tokens.muted)
-                    .pageBlock(leads: plain && view.upcoming.isEmpty)
             }
             let spent = Dictionary((view.days ?? []).map { ($0.date, $0.spent) }, uniquingKeysWith: { a, _ in a })
             ForEach(byDay(rows, date: \.date), id: \.day) { day in
                 Section {
-                    ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
+                    ForEach(day.rows) { r in
                         NavigationLink(value: Page.entry(r.id)) { EntryRowView(row: r, books: books) }
-                            .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
                             .onAppear { if r.id == early { more() } }
                     }
                 } header: {
-                    DayHeader(date: day.day, books: books, spent: spent[day.day],
-                              leads: plain && view.upcoming.isEmpty && day.day == rows.first?.date)
+                    DayHeader(date: day.day, books: books, spent: spent[day.day])
                 }
             }
             if rows.count < view.total {

@@ -112,6 +112,13 @@ final class TitleGapTests: XCTestCase {
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let gap = try start(picture, under: bar.maxY)
+        // TEMPORARY: the picture in the log.
+        let small = UIGraphicsImageRenderer(size: window.bounds.size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1.5; return f }()).image { _ in picture.draw(in: window.bounds) }
+        let data = small.jpegData(compressionQuality: 0.6)!.base64EncodedString()
+        print("GAP|\(name)|\(gap)")
+        for (n, start) in stride(from: 0, to: data.count, by: 4000).enumerated() {
+            print("PIC|\(name)|\(n)|" + data.dropFirst(start).prefix(4000))
+        }
         XCTAssertGreaterThan(gap, titleGap - 1, name)
         XCTAssertLessThan(gap, titleGap + (words ? 7 : 1), name)
     }

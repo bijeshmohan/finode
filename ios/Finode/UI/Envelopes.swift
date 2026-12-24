@@ -37,25 +37,6 @@ private func plainMoney(_ value: String, _ books: Books) -> String {
 }
 
 /// A quiet heading over the card of envelopes, with what they hold together at the right.
-private struct EnvelopeHeading: View {
-    let text: String
-    let total: String
-    /// It starts the page, right under the title.
-    var leads = false
-    var body: some View {
-        HStack {
-            Text(text)
-            Spacer(minLength: 8)
-            Text(total).monospacedDigit()
-        }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(Tokens.muted)
-        .padding(.top, leads ? 0 : 14)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it at the
 /// right, red only when short. The bar has one length, so the envelopes compare. No icon: those are a category's (the
 /// owner's rule, 2026-12-23).
@@ -74,8 +55,6 @@ struct EnvelopeRowView: View {
             Spacer(minLength: 8)
             EnvelopeFigure(text: balanceText(rowFigure(row), books), short: row.short)
         }
-        .frame(minHeight: 40)
-        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }
@@ -195,38 +174,35 @@ struct EnvelopesScreen: View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.envelopes() }) { (v: EnvelopesView) in
             List {
                 let needs = EnvelopeNeed.all(v)
-                ForEach(Array(needs.enumerated()), id: \.element.id) { index, need in
-                    line(need, v).listCardRow(index, of: needs.count, tiled: false, leads: true)
-                }
+                if !needs.isEmpty { Section { ForEach(needs) { line($0, v) } } }
                 if !v.hasBudgetAccounts {
                     Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
                 if v.showIntro && v.hasBudgetAccounts {
                     Text("Put money in an envelope for each thing you spend on. Spending comes out of it.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
                 if !v.rows.isEmpty {
-                    let leads = needs.isEmpty && !v.showIntro
-                    EnvelopeHeading(text: "In envelopes", total: plainMoney(v.inEnvelopes, books), leads: leads).pageBlock(leads: leads)
-                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { index, row in
-                        NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
-                            .listCardRow(index, of: v.rows.count, tiled: false)
+                    Section {
+                        ForEach(v.rows) { row in
+                            NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
+                        }
+                    } header: {
+                        TotalHeader(text: "In envelopes", total: plainMoney(v.inEnvelopes, books))
                     }
                 } else if v.short.isEmpty && v.hasBudgetAccounts {
                     Text("There are no envelopes yet. Add one with +.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
                 // finode's own: entries fill and empty it; its page moves money in and out.
                 if let credit = v.creditLineRow {
-                    Color.clear.frame(height: 6).pageBlock().accessibilityHidden(true)
-                    NavigationLink(value: Page.envelope(credit.envelopeId)) { EnvelopeRowView(row: credit, books: books) }
-                        .listCardRow(0, of: 1, tiled: false)
+                    Section {
+                        NavigationLink(value: Page.envelope(credit.envelopeId)) { EnvelopeRowView(row: credit, books: books) }
+                    }
                 }
             }
             .pageList()
-            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
-            .environment(\.defaultMinListRowHeight, 1)
             .sheet(isPresented: $filling) {
                 FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                    done: { reread += 1; changed() })
@@ -269,8 +245,6 @@ struct EnvelopesScreen: View {
                         .accessibilityLabel("Fill envelopes")
                 }
             }
-            .frame(minHeight: 40)
-            .padding(.vertical, 6)
         case let .short(row):
             HStack(spacing: 12) {
                 NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
@@ -291,8 +265,6 @@ struct EnvelopesScreen: View {
                     if sign(of: total) != .none { EnvelopeFigure(text: plainMoney(total, books)) }
                     PillLabel(text: "Sort").accessibilityHidden(true)
                 }
-                .frame(minHeight: 40)
-                .padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
         }
@@ -353,17 +325,13 @@ struct EnvelopeScreen: View {
                         .padding(.top, 6)
                     }
                 }
-                .pageBlock(leads: true)
                 if v.lines.isEmpty {
-                    Text("Nothing has gone in or out of this envelope yet.").font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                    Text("Nothing has gone in or out of this envelope yet.").foregroundStyle(Tokens.muted)
                 }
                 let numbered = v.lines.enumerated().map { NumberedLine(id: $0.offset, line: $0.element) }
                 ForEach(byDay(numbered, date: { $0.line.date }), id: \.day) { day in
                     Section {
-                        ForEach(day.rows) { item in
-                            line(item.line)
-                                .cardRow(first: item.id == day.rows.first?.id, last: item.id == day.rows.last?.id, textInset: 0)
-                        }
+                        ForEach(day.rows) { line($0.line) }
                     } header: {
                         DayHeader(date: day.day, books: books)
                     }
