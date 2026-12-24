@@ -11,6 +11,16 @@
 .catBar > * {
   flex: 1 1 auto;
 }
+/* Stays under the top bar while the list scrolls (Categories, the owner's choice, 2026-12-24), on the page's paper; the
+   padding keeps the rows from touching it and is taken back from the margins, so nothing moves when it is not pinned. */
+.pinned {
+  position: sticky;
+  top: calc(var(--topbar-h) + env(safe-area-inset-top));
+  z-index: 10;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1);
+  padding: var(--space-2) 0;
+  background: var(--bg);
+}
 /* A list whose rows open something sits in a card (the owner's choice, 2026-12-13, replacing look A's rows plain on
    the page); the rows part with a hairline inside it. */
 .tile {

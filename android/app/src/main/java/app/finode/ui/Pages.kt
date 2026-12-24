@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import app.finode.remind.BillReminders
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -28,7 +29,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import app.finode.api.CategoryRowRead
@@ -97,8 +100,8 @@ fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifie
 
 /** A page's scrolling list, with room at the bottom for the Add button. */
 @Composable
-fun PageList(modifier: Modifier, content: LazyListScope.() -> Unit) {
-    LazyColumn(modifier.fillMaxSize()) {
+fun PageList(modifier: Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+    LazyColumn(modifier.fillMaxSize(), state = state) {
         content()
         item { Spacer(Modifier.height(96.dp)) }
     }
@@ -293,7 +296,7 @@ private fun KeyLine(colour: Color, text: String) {
 // ---------------------------------------------------------------- Categories
 
 /** Categories: what money comes in as. Spending goes in envelopes, added and edited from the Envelopes tab. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart.
@@ -305,16 +308,24 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
     val kinds = listOf("income" to "Income", "expense" to "Expense")
     Loaded(tab, changes, load = { api.categories(tab) }, modifier = modifier) { v: CategoriesView ->
         val t = LocalTokens.current
-        // The title and the switch are in the list, so they scroll away with it as on the other pages (2026-12-23).
-        PageList(modifier) {
+        val list = rememberLazyListState()
+        // The other kind's list starts at its top, with the switch still pinned; coming back to the page keeps its place.
+        var shown by rememberSaveable { mutableStateOf(v.tab) }
+        LaunchedEffect(v.tab) {
+            if (shown != v.tab && list.firstVisibleItemIndex >= 1) list.scrollToItem(1)
+            shown = v.tab
+        }
+        // The title scrolls away with the list as on the other pages (2026-12-23); the switch stays at the top (the
+        // owner's choice, 2026-12-24).
+        PageList(modifier, list) {
             item {
                 PageTitle("Categories", actions = {
                     ActionButton("plus", "New category") { adding = true }
                     avatar()
                 })
             }
-            item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+            stickyHeader(key = "kind") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
                     kinds.forEachIndexed { i, (key, label) ->
                         SegmentedButton(
                             selected = tab == key,

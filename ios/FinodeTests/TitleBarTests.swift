@@ -25,6 +25,30 @@ final class TitleBarTests: XCTestCase {
         try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), books: books, changes: 0, changed: {}))
     }
 
+    /// The Income/Expense switch stays under the bar while the list scrolls, and the other kind's list starts at its top
+    /// (the owner's choice, 2026-12-24).
+    func testCategoriesSwitchStaysAtTheTop() async throws {
+        for tab in ["income", "expense"] {
+            let rows = (1...40).map { #"{"id": "\#(tab)\#($0)", "name": "\#(tab) \#($0)", "icon": "tag", "built_in": false}"# }
+            ViewCache().write("\(base)/api/views/categories?tab=\(tab)",
+                              Data(#"{"tab": "\#(tab)", "rows": [\#(rows.joined(separator: ","))]}"#.utf8))
+        }
+        try await assertTitleCollapses("Categories", CategoriesScreen(api: api(), books: books, changes: 0, changed: {}))
+        let window = try XCTUnwrap(window)
+        let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "The switch is gone after scrolling")
+        let frame = control.convert(control.bounds, to: window)
+        XCTAssertGreaterThan(frame.minY, window.safeAreaInsets.top, "The switch is under the bar: \(frame)")
+        XCTAssertLessThan(frame.maxY, 220, "The switch is not at the top: \(frame)")
+
+        control.selectedSegmentIndex = 1
+        control.sendActions(for: .valueChanged)
+        try await Task.sleep(for: .milliseconds(1500))
+        let moved = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "The switch is gone after a change of kind")
+        XCTAssertLessThan(moved.convert(moved.bounds, to: window).maxY, 280, "The switch left the top")
+        let list = try XCTUnwrap(views(UICollectionView.self, in: window).first { $0.contentSize.height > window.bounds.height })
+        XCTAssertLessThan(list.contentOffset.y + list.adjustedContentInset.top, 60, "The expense list does not start at its top")
+    }
+
     func testAccountsTitleMovesToTheLeftOfTheBar() async throws {
         let cards = (1...40).map { #"{"id": "a\#($0)", "name": "Account \#($0)", "balance": "10.00", "owed": false, "closed": false}"# }
         ViewCache().write("\(base)/api/views/accounts", Data("""

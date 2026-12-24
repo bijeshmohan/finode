@@ -74,3 +74,23 @@ def test_opening_and_closing_an_entry_keeps_your_place_in_the_list(signed_in_pag
     expect(details).to_be_hidden()
     page.wait_for_timeout(300)
     assert page.evaluate("window.scrollY") == place, "and is where you left it once the sheet closes"
+
+
+def test_the_income_expense_switch_stays_at_the_top_of_a_long_list(signed_in_page: Page, api: Api):
+    """The switch stays under the top bar (the owner's choice, 2026-12-24); the other kind's list starts at its top."""
+    page = signed_in_page
+    for i in range(40):
+        api.post("/categories/", name=f"Spend {i:02}", kind="expense", icon="tag")
+    _long_lists(page, api)
+    switch = page.get_by_role("radiogroup", name="Kind of category")
+    bar = page.get_by_role("banner", name="Top bar").bounding_box()
+    assert bar
+    page.evaluate("window.scrollTo(0, 900)")
+    page.wait_for_function("window.scrollY > 800")
+    box = switch.bounding_box()
+    assert box
+    assert bar["y"] + bar["height"] <= box["y"] < bar["y"] + bar["height"] + 20
+    switch.get_by_role("radio", name="Expense").click()  # a real tap: nothing lies over it
+    expect(page.get_by_text("Spend 39")).to_be_attached()
+    page.wait_for_function("window.scrollY < 10")
+    expect(page.get_by_text("Spend 00")).to_be_in_viewport()
