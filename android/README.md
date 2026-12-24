@@ -31,7 +31,7 @@ artifact.
 | `books/` | The person's books on the phone and the pages worked out from them (see Offline) |
 | `entry/Kinds.kt` | What each kind of entry offers on each side |
 | `entry/Card.kt` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
-| `ui/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |
+| `ui/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add; `PageStack.kt` holds the open pages and what a back swipe shows |
 
 ## Offline and opening instantly
 

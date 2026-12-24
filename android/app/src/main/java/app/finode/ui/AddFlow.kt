@@ -78,7 +78,8 @@ fun AddMenu(modifier: Modifier = Modifier, onPick: (Kind) -> Unit) {
     val haptics = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
     val pick by rememberUpdatedState(onPick)
-    BackHandler(enabled = open) { open = false }
+    // Registered as the menu opens, so that Back closes it before the page under it.
+    if (open) BackHandler { open = false }
     FloatingActionButtonMenu(
         expanded = open,
         modifier = modifier,
