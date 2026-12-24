@@ -108,6 +108,29 @@ class CopyWaitingTest {
         assertEquals(phone().entry(tea), phone.entry(tea))
     }
 
+    /** "Show more" on an account, then a delete (2026-12-24): a part kept from before would still list what is gone. */
+    @Test
+    fun `an account read further down lists nothing deleted and nothing twice`() {
+        val phone = phone()
+        repeat(60) { i -> phone.make(Record(newId(), spent("10", "Tea $i").copy(date = "2026-09-%02d".format(10 - i / 10)))) }
+        fun read(offset: Int = 0, shown: Int = 0) = phone.copy.pages()!!.accounts.account(hdfc, offset, atLeast = shown)!!
+        val first = read()
+        val second = read(first.nextOffset)
+        assertTrue(first.hasMore)
+        val shown = first.nextOffset + AccountPages.PAGE
+        val both = read(shown = shown)
+        assertEquals(first.entries + second.entries, both.entries)
+        assertEquals(second.nextOffset to second.hasMore, both.nextOffset to both.hasMore)
+
+        // One from the first part, which moves where that part ends, and one from the part after it.
+        val gone = setOf(first.entries[0].id, second.entries[0].id)
+        gone.forEach { phone.make(DeleteEntry(it, 0)) }
+        val left = read(shown = shown).entries.map { it.id }
+        assertEquals(emptySet<String>(), left.toSet() intersect gone)
+        assertEquals(left.toSet().size, left.size)
+        assertTrue(left.containsAll(both.entries.map { it.id } - gone))
+    }
+
     @Test
     fun `a change whose answer was lost is made once`() {
         val phone = phone()

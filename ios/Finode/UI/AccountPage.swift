@@ -11,8 +11,9 @@ struct AccountScreen: View {
     let changed: () -> Void
     @State private var cycle: String?
     @State private var month: String?
-    @State private var extra: [RegisterRow] = []
-    @State private var next: Int?
+    /// How many entries "Show more" has come to. The whole list is read again with every change to the books, never
+    /// added to: a part kept from before listed deleted entries, and others twice (2026-12-24).
+    @State private var shown = 0
     @State private var reread = 0
     @State private var editing = false
     @State private var asking = false
@@ -21,8 +22,8 @@ struct AccountScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)-\(reread)-\(cycle ?? "")-\(month ?? "")",
-               load: { try await api.account(id, cycle: cycle, month: month) }) { (v: AccountView) in
+        Loaded(key: "\(id)-\(changes)-\(reread)-\(cycle ?? "")-\(month ?? "")-\(shown)",
+               load: { try await api.account(id, shown: shown, cycle: cycle, month: month) }) { (v: AccountView) in
             List {
                 if let details = v.details { Text(details).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
@@ -46,7 +47,7 @@ struct AccountScreen: View {
                 }
                 SectionHeading(text: "Entries").pageBlock()
                 if v.entries.isEmpty { Text("No entries here.").foregroundStyle(Tokens.muted).pageBlock() }
-                ForEach(byDay(v.entries + extra, date: \.date), id: \.day) { day in
+                ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
                         ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
                             RegisterRowView(row: r, books: books, showBalance: true)
@@ -56,15 +57,8 @@ struct AccountScreen: View {
                         DayHeader(date: day.day, books: books)
                     }
                 }
-                if let offset = next ?? (v.hasMore ? v.nextOffset : nil), offset >= 0 {
-                    Button("Show more") {
-                        Task {
-                            if let page = try? await api.account(id, offset: offset, cycle: cycle, month: month) {
-                                extra += page.entries
-                                next = page.hasMore ? page.nextOffset : -1
-                            }
-                        }
-                    }
+                if v.hasMore {
+                    Button("Show more") { shown = v.nextOffset + AccountPages.page }
                     .frame(maxWidth: .infinity)
                     .pageBlock()
                 }
@@ -114,8 +108,6 @@ struct AccountScreen: View {
             }
         }
         .bigTitle()
-        .onChange(of: cycle) { extra = []; next = nil }
-        .onChange(of: month) { extra = []; next = nil }
         .sheet(isPresented: $editing) { AccountSheet(api: api, accountId: id) { reread += 1; changed() } }
         .sheet(item: Binding(get: { paying.map { Paying(amount: $0) } }, set: { paying = $0?.amount })) { pay in
             AddScreen(api: api, books: books, ask: ["pay": id, "amount": pay.amount]) {
@@ -128,7 +120,7 @@ struct AccountScreen: View {
 
     @ViewBuilder private func hero(_ v: AccountView) -> some View {
         if let c = v.cycle {
-            CycleButton(cycle: c, today: books.today, money: money) { cycle = $0 }
+            CycleButton(cycle: c, today: books.today, money: money) { (cycle, shown) = ($0, 0) }
             if c.current {
                 Text("Spent").font(.subheadline).foregroundStyle(Tokens.muted)
                 HeroFigure(text: money(c.spent))
@@ -155,7 +147,7 @@ struct AccountScreen: View {
             }
         } else if let m = v.month {
             let thisMonth = String(books.today.prefix(7))
-            MonthButton(month: m.month, thisMonth: thisMonth, max: thisMonth) { month = $0 == thisMonth ? nil : $0 }
+            MonthButton(month: m.month, thisMonth: thisMonth, max: thisMonth) { (month, shown) = ($0 == thisMonth ? nil : $0, 0) }
             Text("Balance").font(.subheadline).foregroundStyle(Tokens.muted)
             HeroFigure(text: signedMoney(m.closing, books.grouping, books.currency, sign(of: m.closing)))
             Text((m.current ? "Today" : "At the month's end") + " · started at " + signedMoney(m.opening, books.grouping, books.currency, sign(of: m.opening)))

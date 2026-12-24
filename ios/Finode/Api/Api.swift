@@ -428,10 +428,21 @@ actor Api {
         if let page = try await local({ $0.sorting.categories(tab) }) { return page }
         return try await call(url("/api/views/categories", ["tab": tab]))
     }
-    /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month.
-    func account(_ id: String, offset: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
-        if let page = try await local(more: offset > 0, { $0.accounts.account(id, offset: offset, cycle: cycle, month: month) }) { return page }
-        return try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
+    /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. At
+    /// least `shown` of its entries, read together: a part kept from an earlier read goes stale when the books change.
+    func account(_ id: String, shown: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
+        if let page = try await local({ $0.accounts.account(id, shown: shown, cycle: cycle, month: month) }) { return page }
+        func read(_ offset: Int) async throws -> AccountView {
+            try await call(url("/api/views/accounts/\(id)", ["offset": offset > 0 ? String(offset) : nil, "cycle": cycle, "month": month]))
+        }
+        var page = try await read(0)
+        while page.hasMore, page.nextOffset < shown {
+            let next = try await read(page.nextOffset)
+            page.entries += next.entries
+            page.hasMore = next.hasMore
+            page.nextOffset = next.nextOffset
+        }
+        return page
     }
     func category(_ id: String, month: String? = nil) async throws -> CategoryView {
         if let page = try await local({ $0.sorting.category(id, month: month) }) { return page }

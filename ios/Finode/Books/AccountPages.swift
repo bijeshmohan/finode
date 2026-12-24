@@ -6,7 +6,7 @@ struct AccountPages {
     let today: CalendarDay
     private var rows: EntryRows { EntryRows(ledger: ledger) }
 
-    private static let page = 30
+    static let page = 30
     private static let worthOrder = ["assets.cash", "assets.investment", "liabilities.cards", "liabilities.loan"]
 
     private func balance(_ accountId: String) -> Decimal { ledger.balance(accountId, today.iso) }
@@ -119,8 +119,9 @@ struct AccountPages {
     }
 
     /// An account's page, or nil when there is no such account. A card with its bill days shows the billing cycle the
-    /// day `cycle` falls in (the open one by default); a Cash account the month `month` (this one by default).
-    func account(_ accountId: String, offset: Int = 0, cycle: String? = nil, month: String? = nil) -> AccountView? {
+    /// day `cycle` falls in (the open one by default); a Cash account the month `month` (this one by default). At least
+    /// `shown` of its entries, once more of them were asked for.
+    func account(_ accountId: String, offset: Int = 0, shown atLeast: Int = 0, cycle: String? = nil, month: String? = nil) -> AccountView? {
         guard let account = ledger.accounts[accountId] else { return nil }
         let root = ledger.root(accountId)
         let opening = accountId == ledger.openingBalances
@@ -148,7 +149,7 @@ struct AccountPages {
             return day >= span.first && day <= span.last
         })
         let upcoming = span.map { $0.last >= today.iso } ?? true ? all.filter { $0.entry.date > today.iso } : []
-        let page = wholeDays(history, from: offset, size: AccountPages.page) { $0.entry.date }
+        let page = wholeDays(history, from: offset, size: max(AccountPages.page, atLeast)) { $0.entry.date }
         let oneWay = Set(upcoming.map { $0.amount > 0 }).count == 1
 
         return AccountView(

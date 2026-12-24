@@ -14,9 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.sp
 import app.finode.api.AccountUpdate
 import app.finode.api.AccountView
 import app.finode.api.Api
-import app.finode.api.ApiError
 import app.finode.api.CardBill
+import app.finode.books.AccountPages
 import app.finode.money.Sign
 import app.finode.money.formatMoney
 import app.finode.money.shortDate
@@ -35,7 +35,6 @@ import app.finode.money.signOf
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
-import kotlinx.coroutines.launch
 
 /**
  * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
@@ -46,16 +45,15 @@ import kotlinx.coroutines.launch
 fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var cycle by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    // How many entries "Show more" has come to. The whole list is read again with every change to the books, never added
+    // to: a part kept from before would list deleted entries, and others twice (2026-12-24).
+    var shown by rememberSaveable(id, cycle, month) { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val saving = rememberSaving()
-    Loaded(id, changes, cycle, month, load = { api.account(id, cycle = cycle, month = month) }, modifier = modifier) { v: AccountView ->
+    Loaded(id, changes, cycle, month, shown, load = { api.account(id, shown, cycle = cycle, month = month) }, modifier = modifier) { v: AccountView ->
         val t = LocalTokens.current
-        var rows by remember(v) { mutableStateOf(v.entries) }
-        var more by remember(v) { mutableStateOf(v.hasMore) }
-        var next by remember(v) { mutableStateOf(v.nextOffset) }
-        val scope = rememberCoroutineScope()
         fun money(value: String) = withCurrency(formatMoney(value, books.grouping), books.currency)
         val closed = v.badge == "closed"
         PageList(modifier) {
@@ -187,23 +185,12 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                 }
             }
             item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
-            if (rows.isEmpty()) item { Text("No entries here.", color = t.muted, modifier = Modifier.padding(16.dp)) }
-            byDay(rows, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = true) }
-            if (more) {
+            if (v.entries.isEmpty()) item { Text("No entries here.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+            byDay(v.entries, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = true) }
+            if (v.hasMore) {
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                try {
-                                    val page = api.account(id, next, cycle = cycle, month = month)
-                                    rows = rows + page.entries
-                                    more = page.hasMore
-                                    next = page.nextOffset
-                                } catch (_: ApiError) {
-                                    more = false
-                                }
-                            }
-                        }) { Text("Show more") }
+                        TextButton(onClick = { shown = v.nextOffset + AccountPages.PAGE }) { Text("Show more") }
                     }
                 }
             }
