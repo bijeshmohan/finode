@@ -272,7 +272,7 @@ struct CategoriesScreen: View {
                     if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted) }
                     ForEach(v.rows) { c in
                         NavigationLink(value: Page.category(c.id)) {
-                            ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
+                            ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint, compact: true)
                         }
                     }
                 }
