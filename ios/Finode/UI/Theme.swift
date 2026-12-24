@@ -476,29 +476,29 @@ extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
 
 /// `pageList(under:)`. The bar takes no height of its own from the page: with one, iOS worked out the title's height and
 /// the bar's in turns while the big title shrank, each undoing the other, and the title blinked (2026-12-24). The list
-/// leaves the room instead, and the bar is drawn over it, placed by the list's own scroll. A copy too faint to
-/// see, in a `safeAreaBar` without height, is what brings the soft edge the rows fade into down to it: iOS draws none for a
-/// hidden one, and a bar shown there gets no taps.
+/// leaves the room instead, and the bar is drawn over it, placed by the list's own scroll. What brings the soft edge the
+/// rows fade into down to the bar is a copy of it, too faint to see, in a `safeAreaBar` without height (iOS draws no edge
+/// for a hidden one, and a bar shown there gets no taps); only while rows are behind it, or the edge blurs the big title.
 private struct ListUnderBar<Bar: View>: ViewModifier {
     let bar: Bar
     /// The bar's height, as a segmented control with its gaps has until it is measured.
     @State private var height: CGFloat = 47
     /// Where the bar starts: under the top bar and its title, and further down while the page is pulled past its top.
     @State private var top: CGFloat?
-
-    /// How far the page is pulled down past its top.
-    @State private var pulled: CGFloat = 0
+    /// Whether rows are behind the bar.
+    @State private var scrolled = false
 
     func body(content: Content) -> some View {
         content
             .pageList(room: height)
             .onScrollGeometryChange(for: CGFloat.self) { max($0.contentInsets.top, -$0.contentOffset.y) } action: { top = $1 }
-            .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: { scrolled = $1 }
             .safeAreaBar(edge: .top, spacing: 0) {
-                Color.clear.frame(height: 0).overlay(alignment: .top) { 
-                    bar.fixedSize(horizontal: false, vertical: true)
-                        .opacity(0.02).allowsHitTesting(false).accessibilityHidden(true)
-                        .offset(y: pulled)
+                Color.clear.frame(height: 0).overlay(alignment: .top) {
+                    if scrolled {
+                        bar.fixedSize(horizontal: false, vertical: true)
+                            .opacity(0.02).allowsHitTesting(false).accessibilityHidden(true)
+                    }
                 }
             }
             .overlay(alignment: .top) {

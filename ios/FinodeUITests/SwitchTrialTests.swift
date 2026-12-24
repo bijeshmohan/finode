@@ -27,15 +27,14 @@ final class SwitchTrialTests: XCTestCase {
                     print("STATE|\(kind)|TAP \(at) \(n) \(app.buttons[kind2].firstMatch.isSelected) \(app.staticTexts["\(kind2.lowercased()) 3"].exists)")
                 }
             }
+            shoot("a-launch")
             taps("rest")
-            if kind == "real" {
-                shoot("rest")
-                for dy in [-90, 90, -65, 65, -45, 60, 90, -150, 200] as [CGFloat] { drag(dy) }
-                drag(-300)
-                shoot("stuck")
-                taps("scrolled")
-                shoot("tapped")
-            }
+            shoot("b-tapped")
+            for dy in [-90, 90, -65, 65, -45, 60, 90, -150, 200] as [CGFloat] { drag(dy) }
+            shoot("c-back")
+            drag(-300)
+            shoot("d-stuck")
+            if kind == "real" { taps("scrolled"); drag(-75); shoot("e-first") }
             app.terminate()
             let notes = (try? String(contentsOfFile: "/tmp/finode-trial-\(kind).txt", encoding: .utf8)) ?? "none"
             for line in notes.split(separator: "\n") { print("STATE|\(kind)|\(line)") }
