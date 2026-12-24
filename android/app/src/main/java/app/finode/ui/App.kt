@@ -1,6 +1,5 @@
 package app.finode.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -29,7 +28,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,7 +61,6 @@ private enum class Tab(val label: String, val icon: String?) {
     ACCOUNTS("Accounts", "accounts"),
     CATEGORIES("Categories", "tag"),
     TAGS("Tags", null),
-    ADD("Add", "plus"),
 }
 
 
@@ -145,37 +142,21 @@ private data class Who(val email: String?, val initial: String)
 @Composable
 private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
-    // The tab the Add page was opened from: closing or saving comes back to it.
-    var addedFrom by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
     // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
     val pages = stack.split("|").filter { it.isNotEmpty() }
     val page = pages.lastOrNull()
-    val open: Open = { route -> stack = (pages + route).joinToString("|") }
-    val back: () -> Unit = { stack = pages.dropLast(1).joinToString("|") }
-    // What each page under the one on screen was left like; one that was closed is forgotten, and opens at its top again.
-    val kept = rememberSaveableStateHolder()
-    var stackBefore by rememberSaveable { mutableStateOf(stack) }
-    LaunchedEffect(stack) {
-        closedPages(stackBefore, stack).forEach(kept::removeState)
-        stackBefore = stack
-    }
     // Bumped after a save, so the lists read the books again.
     var changes by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
     // The + asks which kind first (AddMenu); the pick opens the Add page, full screen in that kind's colour.
-    var addKind by rememberSaveable { mutableStateOf(Kind.EXPENSE) }
-    val startAdd: (Kind) -> Unit = { kind ->
-        addKind = kind
-        stack = ""
-        if (tab != Tab.ADD) addedFrom = tab
-        tab = Tab.ADD
-    }
+    // Closing or saving it comes back to the tab.
+    val startAdd: (Kind) -> Unit = { kind -> stack = "new/${kind.name}" }
     val pageRoute = (page ?: "").substringBefore("/")
     // Add and Edit fill the screen: no navigation bar and no + over them.
-    val bare = (page == null && tab == Tab.ADD) || pageRoute == "add" || pageRoute == "edit"
+    val bare = pageRoute == "new" || pageRoute == "add" || pageRoute == "edit"
 
     // The home screen widgets follow the books: read again at the start and after every change.
     val context = LocalContext.current
@@ -198,10 +179,6 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         Shortcuts.taken()
     }
 
-    BackHandler(enabled = page != null || tab != Tab.BUDGETS) {
-        if (page != null) back() else tab = if (tab == Tab.ADD) addedFrom else Tab.BUDGETS
-    }
-    val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
     val online = rememberOnline()
     var wasOffline by remember { mutableStateOf(false) }
     val waiting = rememberWaiting(api)
@@ -282,7 +259,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         },
         bottomBar = {
             if (!bare) ShortNavigationBar(containerColor = t.container) {
-                Tab.entries.filter { it != Tab.ADD }.forEach { item ->
+                Tab.entries.forEach { item ->
                     val on = tab == item && page == null
                     ShortNavigationBarItem(
                         selected = on,
@@ -305,37 +282,38 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         val full = Modifier.padding(padding).consumeWindowInsets(padding)
         // Every save and delete ends here: a firm tap under the finger (2026-12-12), then the snackbar.
         val haptics = LocalHapticFeedback.current
-        val (route, id) = (page ?: "").split("/", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        val deleted: () -> Unit = {
-            changes++
-            back()
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            scope.launch { snackbar.showSnackbar("Deleted") }
-        }
         val done: Done = { message ->
             changes++
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch { snackbar.showSnackbar(message) }
         }
-        val screen: @Composable () -> Unit = {
+        val screen: @Composable (String) -> Unit = { place ->
+            // Two pages are on screen while one slides over the other. Only the one that stays opens and closes pages, so a
+            // second tap on a page already leaving does nothing.
+            fun here() = place == placesOf(tab.name, stack.split("|").filter { it.isNotEmpty() }).last()
+            val open: Open = { route -> if (here()) stack = if (stack.isEmpty()) route else "$stack|$route" }
+            val back: () -> Unit = { if (here()) stack = stack.substringBeforeLast("|", "") }
+            val saved: (String) -> Unit = { message ->
+                back()
+                done(message)
+            }
+            // And a page that is leaving stays as it was: one just deleted has nothing left to read.
+            val read = remember { intArrayOf(changes) }
+            if (here()) read[0] = changes
+            val changes = read[0]
+            val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
+            val route = place.substringAfterLast("|").substringBefore("/")
+            val id = place.substringAfterLast("|").substringAfter("/", "")
             when (route) {
                 "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
                 "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty() && waiting.isEmpty()) api.signOut() else leaving = true })
                 "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
-                "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
+                "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open) { saved("Deleted") } }
+                // The pick from the + menu.
+                "new" -> AddScreen(api, books, full, onBack = back, startKind = Kind.valueOf(id), onSaved = saved)
                 // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
-                "add" -> AddScreen(api, books, full, ask = askOf(id), onBack = back, open = open) { message ->
-                    changes++
-                    back()
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    scope.launch { snackbar.showSnackbar(message) }
-                }
-                "edit" -> AddScreen(api, books, full, editId = id, onBack = back, open = open) { message ->
-                    changes++
-                    back()
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    scope.launch { snackbar.showSnackbar(message) }
-                }
+                "add" -> AddScreen(api, books, full, ask = askOf(id), onBack = back, open = open, onSaved = saved)
+                "edit" -> AddScreen(api, books, full, editId = id, onBack = back, open = open, onSaved = saved)
                 "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
                 "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
                 "envelope" -> EnvelopeScreen(api, books, id, changes, modifier, open, back, done)
@@ -343,36 +321,20 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                 "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
                 "todo" -> TodoScreen(api, books, changes, modifier, open, back)
                 "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
-                else -> when (tab) {
-                    Tab.BUDGETS -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
-                    Tab.ACCOUNTS -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
-                    Tab.CATEGORIES -> CategoriesScreen(api, changes, modifier, open, avatar, done)
-                    Tab.TAGS -> TagsScreen(api, books, changes, modifier, open, avatar, done)
-                    // Keyed by the pick, so a page's remembered state can never carry one kind into another.
-                    Tab.ADD -> key(addKind) {
-                        AddScreen(api, books, full, onBack = { tab = addedFrom }, startKind = addKind) { message ->
-                            changes++
-                            tab = addedFrom
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            scope.launch { snackbar.showSnackbar(message) }
-                        }
-                    }
-                }
+                Tab.BUDGETS.name -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
+                Tab.ACCOUNTS.name -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
+                Tab.CATEGORIES.name -> CategoriesScreen(api, changes, modifier, open, avatar, done)
+                Tab.TAGS.name -> TagsScreen(api, books, changes, modifier, open, avatar, done)
             }
         }
-        // A page left for another keeps its place in its list, its month and its filter for when Back returns to it (the
-        // owner's rule, 2026-12-24). The Add tab starts afresh each time.
-        if (page == null && tab == Tab.ADD) screen() else kept.SaveableStateProvider(stack.ifEmpty { tab.name }, screen)
+        PageStack(
+            tabs = Tab.entries.map { it.name },
+            tab = tab.name,
+            pages = pages,
+            onBack = { if (stack.isEmpty()) tab = Tab.BUDGETS else stack = stack.substringBeforeLast("|", "") },
+            content = screen,
+        )
     }
-}
-
-/** The pages of the stack [before] that [now] no longer holds, each as the stack that led to it ("people|person/1"). */
-internal fun closedPages(before: String, now: String): List<String> {
-    fun each(stack: String): List<String> {
-        val pages = stack.split("|").filter { it.isNotEmpty() }
-        return pages.indices.map { pages.take(it + 1).joinToString("|") }
-    }
-    return each(before) - each(now).toSet()
 }
 
 /** "pay=1&amount=2" as the entry form's query. */
