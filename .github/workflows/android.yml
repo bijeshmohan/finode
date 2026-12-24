@@ -38,6 +38,7 @@ jobs:
         run: |
           git fetch -q --depth 1 origin develop
           git checkout -q FETCH_HEAD -- app/src/main
+          git checkout -q HEAD -- app/src/main/java/app/finode/api/Api.kt
           echo "BEFORE-STARTS"
           ./gradlew --no-daemon testDebugUnitTest --tests '*TitleGapTest*'
       - uses: actions/upload-artifact@v5
