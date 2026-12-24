@@ -72,20 +72,6 @@ final class TitleGapTests: XCTestCase {
         try await measure("Envelope", EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
-
-        // TEMP: does a top margin leave a gap over a pinned header?
-        for margin in [0.0, 8.0] {
-            let list = List {
-                ForEach(1..<9) { d in
-                    Section {
-                        ForEach(0..<6) { i in Text("Row \(d) \(i)").dayCardRow(first: i == 0, last: i == 5) }
-                    } header: { DayHeader(date: "2026-09-0\(d)", books: books) }
-                }
-            }
-            .pageList().contentMargins(.top, margin, for: .scrollContent).navigationTitle("Pinned \(Int(margin))").bigTitle()
-            try await measure("Pinned \(Int(margin)) top", list)
-            try await measure("Pinned \(Int(margin)) scrolled", list, scrolled: true)
-        }
     }
 
     // MARK: - Parts
@@ -107,7 +93,7 @@ final class TitleGapTests: XCTestCase {
         }
     }
 
-    private func measure(_ name: String, _ page: some View, scrolled: Bool = false) async throws {
+    private func measure(_ name: String, _ page: some View) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
         let window = UIWindow(windowScene: scene)
@@ -118,10 +104,6 @@ final class TitleGapTests: XCTestCase {
         }.environmentObject(outbox).environmentObject(made))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
-        if scrolled, let list = views(UICollectionView.self, in: window).first {
-            list.setContentOffset(CGPoint(x: 0, y: 300), animated: true)
-            try await Task.sleep(for: .milliseconds(1200))
-        }
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
         let labels = views(UILabel.self, in: window).filter { l in
             sequence(first: l as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 }
