@@ -82,7 +82,7 @@ final class TitleGapTests: XCTestCase {
             .sheet(isPresented: .constant(true)) { KindSheet { _ in } })
         let some = ["Asha", "Bob", "Carol"].map { PickOption(id: $0, label: $0, balance: nil) }
         try await measure("x Split", check: false, AccountsScreen(api: api, books: books, changes: 0, changed: go)
-            .sheet(isPresented: .constant(true)) { BillSplitSheet(api: api, books: books, people: some, total: "1240", date: today, split: BillSplit(), onDone: { _ in }) })
+            .sheet(isPresented: .constant(true)) { BillSplitSheet(api: api, books: self.books, people: some, total: "1240", date: self.today, split: BillSplit(), onDone: { _ in }) })
         try save("/api/views/envelopes", busy)
         for dark in [false, true] {
             try await measure("x Envelopes \(dark)", check: false, dark: dark, EnvelopesScreen(api: api, books: books, changes: 0))
