@@ -49,6 +49,10 @@ import app.finode.entry.namesOf
 import app.finode.money.formatMoney
 import app.finode.money.withCurrency
 import kotlinx.coroutines.delay
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.ui.text.style.TextOverflow
 
 /** Who shares a bill you paid, and how (2026-12-22, mock-up split-flow/android.png). You are always in it; tick the
  * others. It says only that: what the bill was paid from is the page's own "Paid from", and what your share was for is
@@ -99,60 +103,67 @@ internal fun BillSplitSheet(
         val on = id == null || id in split.people
         val part = preview?.shares?.firstOrNull { if (id == null) it.isSelf else it.contactId == id }?.shareAmount
         val blue = t.tints["blue"]
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(if (id != null && on && blue != null) blue.first else t.surface)
-                .clickable(enabled = id != null, onClickLabel = if (on) "Take off the split" else "Share with $name") {
-                    if (id != null) {
-                        split = split.toggled(id)
-                        typing = id.takeIf { it in split.people }
-                    }
-                }
-                .heightIn(min = 54.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        val tick: @Composable () -> Unit = {
             Checkbox(
                 checked = on,
                 onCheckedChange = null,
-                colors = CheckboxDefaults.colors(checkedColor = if (id == null) t.muted else blue?.second ?: t.text, checkmarkColor = t.surface),
+                enabled = id != null,
+                colors = CheckboxDefaults.colors(checkedColor = blue?.second ?: t.text, checkmarkColor = t.surface),
             )
-            Text(name, color = t.text, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            if (on && part != null && split.method != Method.EXACT) {
-                Text(
-                    money(part),
-                    color = if (valued) t.muted else t.text,
-                    fontFamily = FigureFont,
-                    fontSize = if (valued) 14.sp else 16.sp,
-                    fontWeight = if (valued) FontWeight.Normal else FontWeight.SemiBold,
-                )
-            }
-            if (on && valued) {
-                val typed = split.valueOf(id)
-                Box(
-                    Modifier
-                        .width(104.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(t.bg)
-                        .border(if (typing == id) 2.dp else 1.dp, if (typing == id) t.text else t.border, RoundedCornerShape(10.dp))
-                        .clickable(onClickLabel = "Type this share") { typing = id }
-                        .semantics { contentDescription = (if (id == null) "Your share" else "$name's share") + " $typed" }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                ) {
+        }
+        val share: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (on && part != null && split.method != Method.EXACT) {
                     Text(
-                        if (split.method == Method.EXACT && typed.isNotEmpty()) formatMoney(typed, books.grouping) else typed,
-                        color = t.text,
+                        money(part),
+                        color = if (valued) t.muted else t.text,
                         fontFamily = FigureFont,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = if (valued) 14.sp else 16.sp,
+                        fontWeight = if (valued) FontWeight.Normal else FontWeight.SemiBold,
                     )
                 }
+                if (on && valued) {
+                    val typed = split.valueOf(id)
+                    Box(
+                        Modifier
+                            .width(104.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(t.bg)
+                            .border(if (typing == id) 2.dp else 1.dp, if (typing == id) t.text else t.border, RoundedCornerShape(10.dp))
+                            .clickable(onClickLabel = "Type this share") { typing = id }
+                            .semantics { contentDescription = (if (id == null) "Your share" else "$name's share") + " $typed" }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (split.method == Method.EXACT && typed.isNotEmpty()) formatMoney(typed, books.grouping) else typed,
+                            color = t.text,
+                            fontFamily = FigureFont,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
+        }
+        val title: @Composable () -> Unit = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (id == null) {
+            SegmentedListItem(shapes = pieceShapes(), colors = pieceColors(), leadingContent = tick, trailingContent = share, content = title)
+        } else {
+            SegmentedListItem(
+                checked = on,
+                onCheckedChange = {
+                    split = split.toggled(id)
+                    typing = id.takeIf { it in split.people }
+                },
+                shapes = pieceShapes(),
+                colors = pieceColors(chosen = blue?.first ?: t.containerHigh),
+                leadingContent = tick,
+                trailingContent = share,
+                content = title,
+            )
         }
     }
 
@@ -166,7 +177,7 @@ internal fun BillSplitSheet(
                 Text(
                     if (total.isEmpty()) "Split" else "Split ${money(total)}",
                     color = t.text,
-                    fontSize = 22.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
@@ -177,11 +188,11 @@ internal fun BillSplitSheet(
                 typing = null
             }
             Column(
-                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
-                PersonRow(null, "You")
-                people.forEach { PersonRow(it.id, it.label) }
+                Piece(0, people.size + 1) { PersonRow(null, "You") }
+                people.forEachIndexed { i, one -> Piece(i + 1, people.size + 1) { PersonRow(one.id, one.label) } }
             }
             Column(Modifier.heightIn(min = 46.dp).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val bill = preview
@@ -190,7 +201,7 @@ internal fun BillSplitSheet(
                     SummaryLine("Your share", money(bill.userShare))
                     SummaryLine("${namesOf(names)} ${if (names.size == 1) "owes" else "owe"} you", money(bill.othersOwe))
                 } else {
-                    note?.let { Text(it, color = t.muted, fontSize = 14.sp) }
+                    note?.let { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
             if (valued) {
@@ -205,7 +216,7 @@ internal fun BillSplitSheet(
 private fun SummaryLine(label: String, amount: String) {
     val t = LocalTokens.current
     Row {
-        Text(label, color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Text(amount, color = t.text, fontFamily = FigureFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = t.muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(amount, color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     }
 }

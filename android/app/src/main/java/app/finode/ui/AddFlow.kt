@@ -23,8 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,8 +45,23 @@ import androidx.compose.ui.unit.sp
 import app.finode.entry.Kind
 import app.finode.money.cleanAmount
 import app.finode.money.formatMoney
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.pointerInput
 
-/** The kind sheet's glyph (components/icons.json) and line. */
+/** The kind's glyph in the + menu (components/icons.json). */
 internal val Kind.glyph: String
     get() = when (this) {
         Kind.EXPENSE -> "money-out"
@@ -56,55 +69,70 @@ internal val Kind.glyph: String
         Kind.TRANSFER -> "between"
     }
 
-private val Kind.hint: String
-    get() = when (this) {
-        Kind.EXPENSE -> "Money going out"
-        Kind.INCOME -> "Money coming in"
-        Kind.TRANSFER -> "Money between your accounts"
-    }
-
-/** What the + asks first (2026-12-13, the owner's choice): Income, Transfer or Expense, Expense nearest the thumb. A
- * pick opens the Add page in that kind's colour. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The + on every page (2026-12-24, Material's FAB menu, in place of a sheet): it opens Income, Transfer and Expense right
+ * above it, Expense nearest the thumb, and a pick opens the Add page in that kind's colour. Holding it goes straight to
+ * Expense. */
 @Composable
-fun KindSheet(onDismiss: () -> Unit, onPick: (Kind) -> Unit) {
+fun AddMenu(modifier: Modifier = Modifier, onPick: (Kind) -> Unit) {
     val t = LocalTokens.current
-    val dark = isDarkLook()
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = t.surface) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("What are you adding?", color = t.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 13.dp))
-            // One connected group, as Material 3 Expressive lists are: round outer corners, tight inner ones.
-            val kinds = listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE)
-            kinds.forEachIndexed { index, kind ->
-                val paint = kindPaint(kind, dark)
-                val outer = 24.dp
-                val inner = 6.dp
-                val shape = RoundedCornerShape(
-                    topStart = if (index == 0) outer else inner,
-                    topEnd = if (index == 0) outer else inner,
-                    bottomStart = if (index == kinds.lastIndex) outer else inner,
-                    bottomEnd = if (index == kinds.lastIndex) outer else inner,
-                )
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(t.container)
-                        .clickable(onClickLabel = kind.label) { onPick(kind) }
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(paint.dot), contentAlignment = Alignment.Center) {
-                        FinIcon(kind.glyph, size = 22.dp, tint = paint.dotInk)
+    val haptics = LocalHapticFeedback.current
+    var open by remember { mutableStateOf(false) }
+    val pick by rememberUpdatedState(onPick)
+    BackHandler(enabled = open) { open = false }
+    FloatingActionButtonMenu(
+        expanded = open,
+        modifier = modifier,
+        button = {
+            ToggleFloatingActionButton(
+                checked = open,
+                onCheckedChange = { open = it },
+                modifier = Modifier
+                    .semantics {
+                        stateDescription = if (open) "Open" else "Closed"
+                        onLongClick("Add an expense") {
+                            pick(Kind.EXPENSE)
+                            true
+                        }
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(kind.label, color = t.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(kind.hint, color = t.muted, fontSize = 13.sp)
-                    }
-                }
+                    .onHold {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        pick(Kind.EXPENSE)
+                    },
+                containerColor = ToggleFloatingActionButtonDefaults.containerColor(t.text, t.text),
+                containerSize = ToggleFloatingActionButtonDefaults.containerSizeMedium(),
+                containerCornerRadius = ToggleFloatingActionButtonDefaults.containerCornerRadiusMedium(),
+            ) {
+                val closing = checkedProgress > 0.5f
+                FinIcon(if (closing) "close" else "plus", size = if (closing) 20.dp else 28.dp, tint = t.onInk, label = if (open) "Close" else "New transaction")
             }
-            Text("Hold + to go straight to Expense", color = t.faint, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp))
+        },
+    ) {
+        listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { kind ->
+            FloatingActionButtonMenuItem(
+                onClick = {
+                    open = false
+                    onPick(kind)
+                },
+                text = { Text(kind.label) },
+                icon = { FinIcon(kind.glyph) },
+            )
+        }
+    }
+}
+
+/** A press that lasts, seen before the button under it sees the finger lift, so that lifting is not a tap. Material's
+ * toggling button has no long press of its own. */
+private fun Modifier.onHold(held: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        try {
+            withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
+        } catch (_: PointerEventTimeoutCancellationException) {
+            held()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
         }
     }
 }
@@ -173,7 +201,7 @@ internal fun BoldEntryPage(
                         .semantics { contentDescription = "Kind: ${kind.label}" },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(kind.label, color = paint.ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text(kind.label, color = paint.ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.width(4.dp))
                     FinIcon("caret", size = 20.dp, tint = paint.ink)
                 }
@@ -201,7 +229,7 @@ internal fun BoldEntryPage(
             ) {
                 FinIcon("calendar", size = 16.dp, tint = paint.ink)
                 Spacer(Modifier.width(6.dp))
-                Text(dateLabel, color = paint.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(dateLabel, color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         }
         BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp)) {
@@ -215,7 +243,7 @@ internal fun BoldEntryPage(
                         Text(
                             payee,
                             color = paint.ink,
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -231,14 +259,14 @@ internal fun BoldEntryPage(
             tagRow()
             TonalKeypad(keypadAmount, paint, if (dense) 42.dp else 50.dp, onKeypad)
             problem?.let {
-                Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(it, color = paint.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             androidx.compose.material3.Button(
                 enabled = !saving,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = paint.button, contentColor = paint.buttonInk),
                 modifier = Modifier.fillMaxWidth().height(60.dp),
                 onClick = onSave,
-            ) { Text(if (saving) "Saving…" else saveLabel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text(if (saving) "Saving…" else saveLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -285,11 +313,11 @@ internal fun WithCard(says: String, quiet: String?, paint: KindPaint, onClick: (
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("With", color = paint.muted, fontSize = 13.sp)
+        Text("With", color = paint.muted, style = MaterialTheme.typography.bodyMedium)
         Box(Modifier.size(30.dp).clip(CircleShape).background(paint.field), contentAlignment = Alignment.Center) { FinIcon("user", size = 16.dp, tint = paint.ink) }
         Column(Modifier.weight(1f)) {
-            Text(says, color = paint.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            quiet?.let { Text(it, color = paint.muted, fontSize = 12.sp) }
+            Text(says, color = paint.ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            quiet?.let { Text(it, color = paint.muted, style = MaterialTheme.typography.bodySmall) }
         }
         FinIcon("chevron-right", size = 18.dp, tint = paint.muted)
     }
@@ -309,7 +337,7 @@ internal fun PageChip(label: String, icon: String, on: Boolean, paint: KindPaint
     ) {
         FinIcon(icon, size = 16.dp, tint = paint.ink)
         Spacer(Modifier.width(6.dp))
-        Text(label, color = paint.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -341,7 +369,7 @@ internal fun TonalKeypad(amount: String, paint: KindPaint, keyHeight: Dp = 50.dp
                         contentAlignment = Alignment.Center,
                     ) {
                         if (key == "⌫") FinIcon("backspace", size = 24.dp, tint = paint.ink)
-                        else Text(key, color = paint.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, fontFamily = FigureFont)
+                        else Text(key, color = paint.ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium, fontFamily = FigureFont)
                     }
                 }
             }

@@ -38,7 +38,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.AuthOptions
@@ -155,12 +154,12 @@ fun SignInScreen(api: Api) {
                         "server I can technically access, but I won't look at it unless you ask me to help with a problem. " +
                         "Data may be reset. Nothing here is financial advice.",
                     color = t.text,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(t.container).padding(14.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = accept, onCheckedChange = { accept = it })
-                    Text("I understand this is a test and have read the notice above.", color = t.text, fontSize = 14.sp)
+                    Text("I understand this is a test and have read the notice above.", color = t.text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -178,7 +177,7 @@ fun SignInScreen(api: Api) {
                     signingUp -> "Create account"
                     else -> "Sign in"
                 },
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
             )
         }
         if (options.signupEnabled || signingUp) {

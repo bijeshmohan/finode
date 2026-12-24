@@ -54,6 +54,7 @@ import app.finode.money.Grouping
 import app.finode.money.formatMoney
 import app.finode.money.shortDate
 import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
 
 /** The row the keypad types into; none: the amount. */
 internal data class TypingRow(val part: Part, val id: String)
@@ -131,7 +132,7 @@ private fun PartRows(
     val column = with(LocalDensity.current) { 68.sp.toDp() }
     Row(Modifier.fillMaxWidth()) {
         Box(Modifier.width(column).heightIn(min = height), contentAlignment = Alignment.CenterStart) {
-            Text(title, color = paint.muted, fontSize = 13.sp)
+            Text(title, color = paint.muted, style = MaterialTheme.typography.bodyMedium)
         }
         Column(Modifier.weight(1f)) {
             rows.forEach { row ->
@@ -156,13 +157,13 @@ private fun PartRows(
                     }
                     when {
                         several && row.choice != null -> RowAmount(row, name, part != Part.ENVELOPES && row.rest, typing == TypingRow(part, row.id), paint, height, money) { onType(TypingRow(part, row.id)) }
-                        several || partly -> Text(money(row.value), color = paint.ink, fontFamily = FigureFont, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        several || partly -> Text(money(row.value), color = paint.ink, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         else -> FinIcon("chevron-right", size = 18.dp, tint = paint.muted)
                     }
                 }
             }
             laid.over(part)?.let {
-                Text("${money(it)} over", color = paint.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+                Text("${money(it)} over", color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
     }
@@ -190,7 +191,7 @@ private fun RowWords(name: String, row: LaidRow, part: Part, option: PickOption?
             }
             row.postsOn?.let { withStyle(SpanStyle(paint.muted, 12.sp)) { append("  Posts ${shortDate(it, books.today)}") } }
         },
-        fontSize = 15.sp,
+        style = MaterialTheme.typography.bodyLarge,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -214,12 +215,12 @@ private fun RowAmount(row: LaidRow, name: String, rest: Boolean, active: Boolean
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (rest) Text("the rest", color = paint.muted, fontSize = 12.sp)
+        if (rest) Text("the rest", color = paint.muted, style = MaterialTheme.typography.bodySmall)
         Text(
             words,
             color = if (row.value.isEmpty()) paint.faint else paint.ink,
             fontFamily = FigureFont,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier

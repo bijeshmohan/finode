@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import app.finode.lock.AppLock
 
@@ -34,10 +33,10 @@ fun LockScreen() {
     ) {
         IconTile("key", size = 72.dp)
         Text("finode is locked", style = MaterialTheme.typography.headlineSmall, color = t.text)
-        Text("Use your fingerprint, face or screen lock to open your books.", color = t.muted, fontSize = 15.sp)
+        Text("Use your fingerprint, face or screen lock to open your books.", color = t.muted, style = MaterialTheme.typography.bodyLarge)
         Button(
             onClick = { activity?.let { AppLock.unlock(it) } },
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp),
-        ) { Text("Unlock", fontSize = 16.sp) }
+        ) { Text("Unlock", style = MaterialTheme.typography.bodyLarge) }
     }
 }

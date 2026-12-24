@@ -1,10 +1,8 @@
 package app.finode.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.CategoryPartBody
@@ -39,6 +36,8 @@ import app.finode.money.cleanAmount
 import app.finode.money.formatMoney
 import app.finode.money.signOf
 import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.FlowRow
 
 // Sorting entries (2026-12-20): categories and envelopes are two unrelated things. An entry's expense or income is
 // split across zero or more categories (what is left waits as "None yet"), and money that leaves the budget is
@@ -56,21 +55,22 @@ private fun isZero(value: String): Boolean = signOf(value) == Sign.NONE
 fun ToSortScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
     Loaded(changes, load = { api.toSort() }, modifier = modifier) { v: ToSortView ->
         val t = LocalTokens.current
-        PageList(modifier) {
-            item { PageTitle("To sort", onBack = onBack) }
+        PageList(
+            modifier,
+            "To sort",
+            onBack = onBack,
+        ) {
             if (v.entries.isEmpty()) {
                 item { Text("Everything is sorted.", color = t.muted, modifier = Modifier.padding(20.dp)) }
             }
             itemsIndexed(v.entries, key = { _, e -> e.row.id }) { i, e ->
-                Column(Modifier.listCardPiece(i, v.entries.size).clickable { open("entry/${e.row.id}") }) {
-                    EntryRowView(e.row, books, bare = true)
-                    Row(
-                        Modifier.padding(start = 56.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (!isZero(e.envelopeLeft)) Badge("Envelope · ${plain(e.envelopeLeft, books)}")
-                        if (!isZero(e.categoryLeft)) Badge("Category · ${plain(e.categoryLeft, books)}")
-                    }
+                ListPiece(i, v.entries.size) {
+                    EntryRowView(e.row, books, below = {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!isZero(e.envelopeLeft)) Badge("Envelope · ${plain(e.envelopeLeft, books)}")
+                            if (!isZero(e.categoryLeft)) Badge("Category · ${plain(e.categoryLeft, books)}")
+                        }
+                    }) { open("entry/${e.row.id}") }
                 }
             }
         }
@@ -83,7 +83,7 @@ private fun Badge(text: String) {
     Text(
         text,
         color = t.muted,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.Medium,
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(t.container).padding(horizontal = 8.dp, vertical = 3.dp),
     )
@@ -150,7 +150,7 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
                 else -> if (categories) "${plain(left, books)} with no category yet" else "${plain(left, books)} in no envelope"
             },
             color = if (signOf(left) == Sign.OUT) t.negative else t.muted,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
         )
         SaveButton("Save", saving) {
             val ids = lines.mapNotNull { it.category }

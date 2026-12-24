@@ -1,6 +1,5 @@
 package app.finode.ui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -14,10 +13,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.TagRead
 import app.finode.money.shortDate
+import androidx.compose.material3.MaterialTheme
 
 /** Tags: each with how many entries carry it; its sheet views the entries, renames (or merges) and deletes it. */
 @Composable
@@ -25,21 +24,23 @@ fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
     var chosen by remember { mutableStateOf<TagRead?>(null) }
     Loaded(changes, load = { api.tags() }, modifier = modifier) { tags: List<TagRead> ->
         val t = LocalTokens.current
-        PageList(modifier) {
-            item { PageTitle("Tags", actions = { avatar() }) }
+        PageList(
+            modifier,
+            "Tags",
+            actions = { avatar() },
+        ) {
             if (tags.isEmpty()) {
                 item {
                     Text("No tags yet. Add them on an entry, from the tag row.", color = t.muted, modifier = Modifier.padding(16.dp))
                 }
             }
             itemsIndexed(tags, key = { _, x -> x.tag }) { i, tag ->
-                Box(Modifier.listCardPiece(i, tags.size)) {
+                ListPiece(i, tags.size) {
                     ListRow(
                         icon = null,
                         title = tag.tag,
                         line = "${tag.uses} ${if (tag.uses == 1) "entry" else "entries"} · last ${shortDate(tag.lastUsed, books.today)}",
                         onClick = { chosen = tag },
-                        inCard = true,
                     )
                 }
             }
@@ -55,8 +56,8 @@ private fun TagSheet(api: Api, tag: TagRead, onDismiss: () -> Unit, open: Open, 
     var name by remember { mutableStateOf(tag.tag) }
     var asking by remember { mutableStateOf(false) }
     ActionSheet(tag.tag, onDismiss) {
-        Text("${tag.uses} ${if (tag.uses == 1) "entry" else "entries"}", color = t.muted, fontSize = 14.sp)
-        ConnectedButtons(
+        Text("${tag.uses} ${if (tag.uses == 1) "entry" else "entries"}", color = t.muted, style = MaterialTheme.typography.bodyMedium)
+        ActionButtons(
             listOf(
                 GroupButton("View entries", primary = true) {
                     onDismiss()
@@ -65,7 +66,7 @@ private fun TagSheet(api: Api, tag: TagRead, onDismiss: () -> Unit, open: Open, 
             ),
         )
         FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Naming another of your tags merges the two.", color = t.muted, fontSize = 13.sp)
+        Text("Naming another of your tags merges the two.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         SaveButton("Rename", saving) {
             val to = name.trim()
             if (to.isEmpty() || to == tag.tag) return@SaveButton

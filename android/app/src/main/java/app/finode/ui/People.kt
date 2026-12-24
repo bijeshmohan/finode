@@ -26,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ContactWrite
 import app.finode.api.Forgive
@@ -44,6 +43,7 @@ import app.finode.money.shortDate
 import app.finode.money.signOf
 import app.finode.money.withCurrency
 import java.time.LocalDate
+import androidx.compose.material3.MaterialTheme
 
 // People: who owes whom with each person, what is still open and what was done together. Every figure and line is the
 // server's (services/people_view.py); these screens only show it and send what the person chose.
@@ -64,16 +64,18 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
     if (adding) PersonFormSheet(api, books, null, { adding = false }, done)
     Loaded(changes, show, load = { api.people(show) }, modifier = modifier) { v: PeopleView ->
         val t = LocalTokens.current
-        PageList(modifier) {
-            item {
-                PageTitle("People", onBack = onBack) {
-                    ActionButton("plus", "Add a person") { adding = true }
-                }
-            }
+        PageList(
+            modifier,
+            "People",
+            onBack = onBack,
+            actions = {
+                ActionButton("plus", "Add a person") { adding = true }
+            },
+        ) {
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text(v.label, color = t.muted, fontSize = 15.sp)
+                        Text(v.label, color = t.muted, style = MaterialTheme.typography.bodyLarge)
                         HeroFigure(withCurrency(formatMoney(v.difference, books.grouping), books.currency))
                     }
                 }
@@ -99,7 +101,7 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                 }
             }
             itemsIndexed(v.rows, key = { _, x -> x.id }) { i, p ->
-                Box(Modifier.listCardPiece(i, v.rows.size)) {
+                ListPiece(i, v.rows.size) {
                     ListRow(
                         icon = "user",
                         title = p.name,
@@ -107,7 +109,6 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                         figure = withCurrency(formatMoney(p.net, books.grouping).removePrefix("−"), books.currency),
                         figureColor = if (signOf(p.net) == Sign.IN) t.positive else t.text,
                         onClick = { open("person/${p.id}") },
-                        inCard = true,
                     )
                 }
             }
@@ -147,51 +148,54 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             work()
             done(message)
         }
-        PageList(modifier) {
-            item {
-                val badges = listOfNotNull(if (v.archived) "archived" else null)
-                val details = listOfNotNull(v.phone, v.email).joinToString(" · ")
-                PageTitle(v.name, sub = (badges + listOfNotNull(details.ifEmpty { null })).joinToString(" · ").ifEmpty { null }, onBack = onBack) {
-                    Box {
-                        ActionButton("more", "More") { menu = true }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            @Composable
-                            fun item(label: String, danger: Boolean = false, onClick: () -> Unit) = DropdownMenuItem(
-                                text = { Text(label, color = if (danger) t.danger else t.text) },
-                                onClick = {
-                                    menu = false
-                                    onClick()
-                                },
-                            )
-                            item("Edit") { sheet = "edit" }
-                            if (!v.archived) item("Add an opening balance") { sheet = "opening" }
-                            if (!v.archived && owesInside) item(if (!isZero(v.receivable)) "Forgive ${v.name}" else "${v.name} let you off") { sheet = "forgive" }
-                            if (!v.archived && owesOutside) {
-                                item((if (!isZero(v.receivableOutside)) "Forgive ${v.name}" else "${v.name} let you off") + " (outside the budget)") {
-                                    sheet = "forgive-outside"
-                                }
+        val badges = listOfNotNull(if (v.archived) "archived" else null)
+        val details = listOfNotNull(v.phone, v.email).joinToString(" · ")
+        PageList(
+            modifier,
+            v.name,
+            sub = (badges + listOfNotNull(details.ifEmpty { null })).joinToString(" · ").ifEmpty { null },
+            onBack = onBack,
+            actions = {
+                Box {
+                    ActionButton("more", "More") { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        @Composable
+                        fun item(label: String, danger: Boolean = false, onClick: () -> Unit) = DropdownMenuItem(
+                            text = { Text(label, color = if (danger) t.danger else t.text) },
+                            onClick = {
+                                menu = false
+                                onClick()
+                            },
+                        )
+                        item("Edit") { sheet = "edit" }
+                        if (!v.archived) item("Add an opening balance") { sheet = "opening" }
+                        if (!v.archived && owesInside) item(if (!isZero(v.receivable)) "Forgive ${v.name}" else "${v.name} let you off") { sheet = "forgive" }
+                        if (!v.archived && owesOutside) {
+                            item((if (!isZero(v.receivableOutside)) "Forgive ${v.name}" else "${v.name} let you off") + " (outside the budget)") {
+                                sheet = "forgive-outside"
                             }
-                            if (v.archived) {
-                                item("Restore ${v.name}") { act("Person restored") { api.personAction(v.id, "restore") } }
-                            } else if (!owes) {
-                                item("Archive") {
-                                    saving.run {
-                                        api.personAction(v.id, "archive")
-                                        done("Person archived. Their history stays.")
-                                        onBack()
-                                    }
-                                }
-                            }
-                            item("Remove", danger = true) { asking = "remove" }
                         }
+                        if (v.archived) {
+                            item("Restore ${v.name}") { act("Person restored") { api.personAction(v.id, "restore") } }
+                        } else if (!owes) {
+                            item("Archive") {
+                                saving.run {
+                                    api.personAction(v.id, "archive")
+                                    done("Person archived. Their history stays.")
+                                    onBack()
+                                }
+                            }
+                        }
+                        item("Remove", danger = true) { asking = "remove" }
                     }
                 }
-            }
+            },
+        ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text(owesLine(v.net, v.name).replace("Settled up", "All settled up"), color = t.muted, fontSize = 15.sp)
+                        Text(owesLine(v.net, v.name).replace("Settled up", "All settled up"), color = t.muted, style = MaterialTheme.typography.bodyLarge)
                         HeroFigure(withCurrency(formatMoney(v.net, books.grouping).removePrefix("−"), books.currency))
                         if (owesOutside) {
                             // Who owes whom on each side of the budget's edge.
@@ -203,14 +207,14 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                             Text(
                                 listOfNotNull(says(v.insideNet, "inside the budget"), says(v.outsideNet, "outside the budget")).joinToString(" · "),
                                 color = t.muted,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
                 }
             }
             // Under the card, so that the card starts right under the title on every page.
-            v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
+            v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
             if (!v.archived) {
                 item {
                     // The short-hands: a bill shared with them, money lent or borrowed, and settling up.
@@ -224,13 +228,13 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                         } else {
                             emptyList()
                         }
-                    ConnectedButtons(buttons, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                    ActionButtons(buttons, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
             }
             if (v.open.isNotEmpty()) {
                 item { SectionHeading("Open", Modifier.padding(horizontal = 16.dp)) }
                 itemsIndexed(v.open, key = { _, x -> "open-" + x.transactionId }) { i, o ->
-                    Box(Modifier.listCardPiece(i, v.open.size)) {
+                    ListPiece(i, v.open.size) {
                         ListRow(
                             icon = null,
                             title = o.name,
@@ -243,7 +247,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                             figure = withCurrency(formatMoney(o.outstanding, books.grouping), books.currency),
                             figureColor = if (o.receivable) t.positive else t.text,
                             onClick = { sheet = "entry/${o.transactionId}" },
-                            inCard = true,
                         )
                     }
                 }
@@ -251,7 +254,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             item { SectionHeading("Activity", Modifier.padding(horizontal = 16.dp)) }
             if (v.activity.isEmpty()) item { Text("Nothing yet with ${v.name}.", color = t.muted, modifier = Modifier.padding(16.dp)) }
             itemsIndexed(v.activity, key = { _, x -> x.transactionId }) { i, a ->
-                Box(Modifier.listCardPiece(i, v.activity.size)) {
+                ListPiece(i, v.activity.size) {
                     ListRow(
                         icon = null,
                         title = a.title,
@@ -259,7 +262,6 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                         figure = withCurrency(formatMoney(a.amount, books.grouping), books.currency),
                         figureColor = if (a.income) t.positive else t.text,
                         onClick = { sheet = "entry/${a.transactionId}" },
-                        inCard = true,
                     )
                 }
             }
@@ -268,7 +270,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     Text(
                         "${v.moreActivity} older ${if (v.moreActivity == 1) "entry" else "entries"} not shown.",
                         color = t.muted,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
@@ -313,7 +315,7 @@ private fun PersonFormSheet(api: Api, books: Books, person: PersonView?, onDismi
         FilledField(email, { email = it }, label = { Text("Email (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         FilledField(notes, { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
         if (person == null) {
-            Text("Already owed? (optional)", color = t.muted, fontSize = 13.sp)
+            Text("Already owed? (optional)", color = t.muted, style = MaterialTheme.typography.bodyMedium)
             KindToggle(listOf("receivable" to "They owe you", "payable" to "You owe them"), direction) { direction = it }
             MoneyField(amount, { amount = it }, "Amount")
             if (amount.isNotEmpty()) DateChoice("Since", date, books) { date = it }
@@ -363,7 +365,7 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
         "What was owed with ${form.personName} before finode. None of your accounts move; " +
             if (outside) "outside the budget it does not count in Unallocated (a large loan)." else "it counts in Unallocated.",
         color = t.muted,
-        fontSize = 14.sp,
+        style = MaterialTheme.typography.bodyMedium,
     )
     if (paid == null) {
         KindToggle(listOf("receivable" to "${form.personName} owes you", "payable" to "You owe ${form.personName}"), direction) { direction = it }
@@ -373,10 +375,10 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
             outside = it == "outside"
         }
     } else if (outside) {
-        Text("Outside the budget.", color = t.muted, fontSize = 13.sp)
+        Text("Outside the budget.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
     }
     MoneyField(amount, { amount = it }, "Amount")
-    paid?.let { Text("${formatMoney(it, books.grouping)} of it is paid back already, so it can't go below that.", color = t.muted, fontSize = 13.sp) }
+    paid?.let { Text("${formatMoney(it, books.grouping)} of it is paid back already, so it can't go below that.", color = t.muted, style = MaterialTheme.typography.bodyMedium) }
     DateChoice("Since", date, books) { date = it }
     FilledField(note, { note = it.take(200) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
     SaveButton("Save", saving) {
@@ -428,7 +430,7 @@ private fun ForgiveFields(api: Api, books: Books, contactId: String, form: Forgi
                 else -> ". What they let you off is earning in the category you choose."
             },
         color = t.muted,
-        fontSize = 14.sp,
+        style = MaterialTheme.typography.bodyMedium,
     )
     MoneyField(amount, { amount = it }, "Amount")
     if (!outside) PickField(if (theyOwe) "Spent as" else "Earned as", form.categories, category, books) { category = it }
@@ -465,9 +467,9 @@ private fun PersonEntrySheet(
     var asking by remember { mutableStateOf(false) }
     ActionSheet("Entry", onDismiss) {
         SheetData("person-entry-$contactId-$transactionId", load = { api.personEntry(contactId, transactionId) }) { e: PersonEntryView ->
-            Text(e.title, color = t.text, fontSize = 18.sp)
-            Text(shortDate(e.date, books.today) + " · " + withCurrency(formatMoney(e.amount, books.grouping), books.currency), color = t.muted, fontSize = 14.sp)
-            e.notes.forEach { Text(it, color = t.text, fontSize = 14.sp) }
+            Text(e.title, color = t.text, style = MaterialTheme.typography.titleMedium)
+            Text(shortDate(e.date, books.today) + " · " + withCurrency(formatMoney(e.amount, books.grouping), books.currency), color = t.muted, style = MaterialTheme.typography.bodyMedium)
+            e.notes.forEach { Text(it, color = t.text, style = MaterialTheme.typography.bodyMedium) }
             val buttons = buildList {
                 add(GroupButton("Open entry") {
                     onDismiss()
@@ -475,7 +477,7 @@ private fun PersonEntrySheet(
                 })
                 if (e.canEdit) add(GroupButton("Edit") { onEditOpening(e.transactionId) })
             }
-            ConnectedButtons(buttons)
+            ActionButtons(buttons)
             saving.problem?.let { Text(it, color = t.danger) }
             if (e.canReverse) {
                 TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Reverse", color = t.danger) }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -26,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.CategoryView
@@ -42,6 +40,7 @@ import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
 
 /** Where a row leads: a page pushed over the tab, by its route ("account/<id>", "entry/<id>"…). */
 typealias Open = (String) -> Unit
@@ -84,28 +83,30 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
         val t = LocalTokens.current
         val row = d.row
         splitting?.let { what -> SplitSheet(api, books, what, d, seen, { splitting = null }) { reread++ } }
-        PageList(modifier) {
-            item {
-                PageTitle("", onBack = onBack) {
-                    // What was done with a person is changed and reversed from their page; only the bill itself is
-                    // edited here.
-                    val person = d.person
-                    if (person != null && !d.loanLike) {
-                        TextButton(onClick = { open("person/${person.id}") }) { Text("Open ${person.name}") }
-                    } else {
-                        TextButton(onClick = { open("edit/$id") }) { Text("Edit") }
-                        if (person == null) Box {
-                            ActionButton("more", "More") { menu = true }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                // Repeat starts a new entry from this one; Related one that names it (a refund of a purchase).
-                                DropdownMenuItem(text = { Text("Repeat") }, onClick = { menu = false; open("add/repeat=$id") })
-                                DropdownMenuItem(text = { Text("Related") }, onClick = { menu = false; open("add/related=$id") })
-                                DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
-                            }
+        PageList(
+            modifier,
+            "",
+            onBack = onBack,
+            actions = {
+                // What was done with a person is changed and reversed from their page; only the bill itself is
+                // edited here.
+                val person = d.person
+                if (person != null && !d.loanLike) {
+                    TextButton(onClick = { open("person/${person.id}") }) { Text("Open ${person.name}") }
+                } else {
+                    TextButton(onClick = { open("edit/$id") }) { Text("Edit") }
+                    if (person == null) Box {
+                        ActionButton("more", "More") { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            // Repeat starts a new entry from this one; Related one that names it (a refund of a purchase).
+                            DropdownMenuItem(text = { Text("Repeat") }, onClick = { menu = false; open("add/repeat=$id") })
+                            DropdownMenuItem(text = { Text("Related") }, onClick = { menu = false; open("add/related=$id") })
+                            DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
                         }
                     }
                 }
-            }
+            },
+        ) {
             item { Box(Modifier.padding(horizontal = 16.dp)) { SlipCard(d, books, open) { splitting = it } } }
             problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(16.dp)) } }
         }
@@ -168,27 +169,30 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             )
         }
         val thisMonth = books.today.substring(0, 7)
-        PageList(modifier) {
-            item {
-                val sub = (if (v.kind == "income") "Income category" else "Expense category") + if (v.closedOn != null) " · closed" else ""
-                PageTitle(v.name, sub = sub, onBack = onBack, actions = {
-                    // The built-in Uncategorised has no menu.
-                    if (!v.builtIn) Box {
-                        ActionButton("more", "More") { menu = true }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Edit category") }, onClick = { menu = false; editing = true })
-                            if (v.canDelete) {
-                                DropdownMenuItem(text = { Text("Delete category", color = t.danger) }, onClick = { menu = false; asking = true })
-                            }
+        val sub = (if (v.kind == "income") "Income category" else "Expense category") + if (v.closedOn != null) " · closed" else ""
+        PageList(
+            modifier,
+            v.name,
+            sub = sub,
+            onBack = onBack,
+            actions = {
+                // The built-in Uncategorised has no menu.
+                if (!v.builtIn) Box {
+                    ActionButton("more", "More") { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Edit category") }, onClick = { menu = false; editing = true })
+                        if (v.canDelete) {
+                            DropdownMenuItem(text = { Text("Delete category", color = t.danger) }, onClick = { menu = false; asking = true })
                         }
                     }
-                })
-            }
+                }
+            },
+        ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             if (v.closedOn != null) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        Text("Closed on ${shortDate(v.closedOn, books.today)}: nothing new can be labelled with it.", color = t.muted, fontSize = 14.sp)
+                        Text("Closed on ${shortDate(v.closedOn, books.today)}: nothing new can be labelled with it.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = {
                             saving.run {
                                 api.reopenCategory(v.id)
@@ -206,7 +210,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
                         val b = v.budget
                         if (b != null) {
-                            Text("Left in ${monthName(v.month)}", color = t.muted, fontSize = 15.sp)
+                            Text("Left in ${monthName(v.month)}", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                             val negative = b.available.startsWith("-")
                             HeroFigure(
                                 signedMoney(b.available, books.grouping, books.currency, if (negative) Sign.OUT else Sign.NONE),
@@ -216,12 +220,12 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                             Text(
                                 formatMoney(b.activity, books.grouping) + (b.of?.let { " spent of " + formatMoney(it, books.grouping) } ?: " spent"),
                                 color = t.muted,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (v.icon.isNotEmpty()) IconTile(v.icon, size = 32.dp, tint = v.tint)
-                                Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, fontSize = 15.sp)
+                                Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, style = MaterialTheme.typography.bodyLarge)
                             }
                             HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
                         }
@@ -242,14 +246,17 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
 fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
     Loaded(changes, load = { api.todo() to api.comingUp() }, modifier = modifier) { (todo: TodoView, coming: ComingUpView) ->
         val t = LocalTokens.current
-        PageList(modifier) {
-            item { PageTitle("To-do", onBack = onBack) }
+        PageList(
+            modifier,
+            "To-do",
+            onBack = onBack,
+        ) {
             item { SectionHeading("Needs you", Modifier.padding(horizontal = 16.dp), first = true) }
             if (todo.cardBills.isEmpty()) {
                 item { Text("Nothing needs you.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }
             itemsIndexed(todo.cardBills, key = { _, x -> "bill-${x.accountId}" }) { i, b ->
-                Box(Modifier.listCardPiece(i, todo.cardBills.size)) {
+                ListPiece(i, todo.cardBills.size) {
                     ListRow(
                         icon = "liabilities.cards",
                         title = "Pay the ${b.name} bill",
@@ -257,7 +264,6 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                         figure = withCurrency(formatMoney(b.bill, books.grouping), books.currency),
                         figureColor = if (b.daysToDue < 0) t.negative else t.text,
                         onClick = { open("account/${b.accountId}") },
-                        inCard = true,
                     )
                 }
             }
@@ -266,7 +272,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             coming.days.forEach { day ->
                 stickyHeader(key = "day-${day.date}") { DayHeading(day.date, books) }
                 itemsIndexed(day.rows) { i, r ->
-                    Box(Modifier.dayCardPiece(first = i == 0, last = i == day.rows.lastIndex, surface = t.surface)) {
+                    ListPiece(i, day.rows.size) {
                         ListRow(
                             icon = r.icon.ifEmpty { null },
                             title = r.title,

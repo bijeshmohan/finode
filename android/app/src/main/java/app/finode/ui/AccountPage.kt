@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.AccountUpdate
 import app.finode.api.AccountView
 import app.finode.api.Api
@@ -39,6 +38,7 @@ import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 import kotlinx.coroutines.currentCoroutineContext
+import androidx.compose.material3.MaterialTheme
 
 /**
  * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
@@ -71,46 +71,49 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
         val closed = v.badge == "closed"
         val early = if (v.hasMore) earlyRow(v.entries)?.id else null
         val more = { shown = v.nextOffset + AccountPages.PAGE }
-        PageList(modifier) {
-            item {
-                val sub = listOfNotNull(v.sub.ifEmpty { null }, if (closed) "closed" else null, if (v.pinned) "Pinned" else null)
-                PageTitle(v.name, sub = sub.joinToString(" · ").ifEmpty { null }, onBack = onBack) {
-                    // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and iOS.
-                    if (v.canEdit || v.canPin) {
-                        Box {
-                            ActionButton("more", "More") { menu = true }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                if (v.canPin) {
-                                    DropdownMenuItem(
-                                        text = { Text(if (v.pinned) "Unpin" else "Pin to top") },
-                                        onClick = {
-                                            menu = false
-                                            saving.run {
-                                                api.updateAccount(v.id, AccountUpdate(pinned = !v.pinned))
-                                                done(if (v.pinned) "Unpinned" else "Pinned")
-                                            }
-                                        },
-                                    )
-                                }
-                                if (v.canEdit) {
-                                    DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
-                                    DropdownMenuItem(
-                                        text = { Text(if (closed) "Reopen" else "Close") },
-                                        onClick = {
-                                            menu = false
-                                            saving.run {
-                                                api.accountAction(v.id, if (closed) "reopen" else "close")
-                                                done(if (closed) "Reopened" else "Closed")
-                                            }
-                                        },
-                                    )
-                                    DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
-                                }
+        val sub = listOfNotNull(v.sub.ifEmpty { null }, if (closed) "closed" else null, if (v.pinned) "Pinned" else null)
+        PageList(
+            modifier,
+            v.name,
+            sub = sub.joinToString(" · ").ifEmpty { null },
+            onBack = onBack,
+            actions = {
+                // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and iOS.
+                if (v.canEdit || v.canPin) {
+                    Box {
+                        ActionButton("more", "More") { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (v.canPin) {
+                                DropdownMenuItem(
+                                    text = { Text(if (v.pinned) "Unpin" else "Pin to top") },
+                                    onClick = {
+                                        menu = false
+                                        saving.run {
+                                            api.updateAccount(v.id, AccountUpdate(pinned = !v.pinned))
+                                            done(if (v.pinned) "Unpinned" else "Pinned")
+                                        }
+                                    },
+                                )
+                            }
+                            if (v.canEdit) {
+                                DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
+                                DropdownMenuItem(
+                                    text = { Text(if (closed) "Reopen" else "Close") },
+                                    onClick = {
+                                        menu = false
+                                        saving.run {
+                                            api.accountAction(v.id, if (closed) "reopen" else "close")
+                                            done(if (closed) "Reopened" else "Closed")
+                                        }
+                                    },
+                                )
+                                DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
                             }
                         }
                     }
                 }
-            }
+            },
+        ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
@@ -121,22 +124,22 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                             c != null -> {
                                 CycleChip(c, books.today, ::money) { cycle = it }
                                 if (c.current) {
-                                    Text("Spent", color = t.muted, fontSize = 15.sp)
+                                    Text("Spent", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                                     HeroFigure(money(c.spent))
                                     val owed = v.bill?.owedTotal
                                     Text(
                                         "Statement on ${shortDate(c.end, books.today)}" + (owed?.let { " · ${money(it)} owed in all" } ?: ""),
                                         color = t.muted,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                     )
                                     v.bill?.let { bill -> if (signOf(bill.bill) != Sign.NONE) LastBill(bill, books, v.billSoon) { open("add/pay=${v.id}&amount=${bill.bill}") } }
                                 } else {
-                                    Text("Statement", color = t.muted, fontSize = 15.sp)
+                                    Text("Statement", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                                     HeroFigure(money(c.statementBalance ?: "0"))
                                     Text(
                                         "Statement of ${shortDate(c.end, books.today)} · spent ${money(c.spent)}, paid ${money(c.paid)}",
                                         color = t.muted,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                     )
                                     val bill = v.bill
                                     if (c.latestStatement && bill != null) {
@@ -144,30 +147,30 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                                         if (signOf(bill.roundedBy) != Sign.NONE) Line("Rounded", money(bill.roundedBy))
                                         Line("Left to pay", money(bill.bill))
                                         if (signOf(bill.bill) != Sign.NONE) {
-                                            Text("Due ${shortDate(bill.dueDate, books.today)}", color = if (bill.daysToDue < 0) t.negative else t.muted, fontSize = 13.sp)
-                                            ConnectedButtons(listOf(GroupButton("Pay bill", primary = true) { open("add/pay=${v.id}&amount=${bill.bill}") }))
+                                            Text("Due ${shortDate(bill.dueDate, books.today)}", color = if (bill.daysToDue < 0) t.negative else t.muted, style = MaterialTheme.typography.bodyMedium)
+                                            ActionButtons(listOf(GroupButton("Pay bill", primary = true) { open("add/pay=${v.id}&amount=${bill.bill}") }))
                                         }
                                     } else {
-                                        c.dueDate?.let { Text("Was due ${shortDate(it, books.today)}", color = t.muted, fontSize = 13.sp) }
+                                        c.dueDate?.let { Text("Was due ${shortDate(it, books.today)}", color = t.muted, style = MaterialTheme.typography.bodyMedium) }
                                     }
                                 }
                             }
                             m != null -> {
                                 val thisMonth = books.today.substring(0, 7)
                                 MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
-                                Text("Balance", color = t.muted, fontSize = 15.sp)
+                                Text("Balance", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                                 HeroFigure(signedMoney(m.closing, books.grouping, books.currency, signOf(m.closing)))
                                 Text(
                                     (if (m.current) "Today" else "At the month's end") + " · started at " +
                                         signedMoney(m.opening, books.grouping, books.currency, signOf(m.opening)),
                                     color = t.muted,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                                 if (signOf(m.moneyIn) != Sign.NONE) Line("Money in", "+" + money(m.moneyIn), t.positive)
                                 Line("Money out", money(m.moneyOut))
                             }
                             else -> {
-                                Text("Balance today", color = t.muted, fontSize = 15.sp)
+                                Text("Balance today", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                                 HeroFigure(signedMoney(v.balance, books.grouping, books.currency, signOf(v.balance)))
                                 v.bill?.let { bill -> if (signOf(bill.bill) != Sign.NONE) LastBill(bill, books, v.billSoon) { open("add/pay=${v.id}&amount=${bill.bill}") } }
                             }
@@ -179,15 +182,15 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                 }
             }
             // Under the card, so that the card starts right under the title on every page.
-            v.details?.let { item { Text(it, color = t.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
+            v.details?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) } }
             if (v.upcoming.isNotEmpty()) {
                 item {
                     SectionHeading("Coming up", Modifier.padding(horizontal = 16.dp)) {
-                        v.upcomingTotal?.let { Text(money(it), color = t.muted, fontSize = 13.sp) }
+                        v.upcomingTotal?.let { Text(money(it), color = t.muted, style = MaterialTheme.typography.bodyMedium) }
                     }
                 }
                 itemsIndexed(v.upcoming, key = { _, x -> "u-" + x.id }) { i, u ->
-                    Box(Modifier.listCardPiece(i, v.upcoming.size)) {
+                    ListPiece(i, v.upcoming.size) {
                         ListRow(
                             icon = u.icon.ifEmpty { null },
                             title = u.title,
@@ -239,9 +242,9 @@ private fun LastBill(bill: CardBill, books: Books, soon: Boolean, pay: () -> Uni
         Text(
             if (bill.daysToDue < 0) "Overdue since ${shortDate(bill.dueDate, books.today)}" else "Due ${shortDate(bill.dueDate, books.today)}",
             color = if (bill.daysToDue < 0) t.negative else if (soon) t.danger else t.muted,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
         )
-        ConnectedButtons(listOf(GroupButton("Pay bill", primary = true, onClick = pay)))
+        ActionButtons(listOf(GroupButton("Pay bill", primary = true, onClick = pay)))
     }
 }
 
@@ -249,7 +252,7 @@ private fun LastBill(bill: CardBill, books: Books, soon: Boolean, pay: () -> Uni
 private fun Line(label: String, value: String, color: androidx.compose.ui.graphics.Color = LocalTokens.current.text) {
     val t = LocalTokens.current
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = t.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = color, fontFamily = FigureFont, fontSize = 15.sp)
+        Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, color = color, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
     }
 }

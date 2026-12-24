@@ -4,12 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -25,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.savedCopy
@@ -41,6 +36,8 @@ import app.finode.money.shortDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 
 /**
  * One month's entries, newest first, under a heading per day; the rest loads as it scrolls. As on the web: the
@@ -99,22 +96,21 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val applied = view?.applied.orEmpty()
     // Nothing stands between the title and the days.
     val daysFirst = applied.isEmpty() && waiting.isEmpty() && upcoming.isEmpty() && !rows.isNullOrEmpty()
-    LazyColumn(modifier.fillMaxSize(), state = if (rows == null) start else place) {
-        item {
-            val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
-            val found = view?.summary
-            val count = found?.count ?: total
-            val spent = found?.total?.let { " · " + withCurrency(formatMoney(it, books.grouping), books.currency) + " " + found.word } ?: ""
-            PageTitle(
-                tag ?: "Transactions",
-                sub = monthName(month) + year + if (rows != null) " · $count ${if (count == 1) "transaction" else "transactions"}$spent" else "",
-                onBack = onBack,
-                pinned = daysFirst,
-            ) {
-                ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
-                MonthChip(month, thisMonth, max = thisMonth) { month = it }
-            }
-        }
+    val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
+    val found = view?.summary
+    val count = found?.count ?: total
+    val spent = found?.total?.let { " · " + withCurrency(formatMoney(it, books.grouping), books.currency) + " " + found.word } ?: ""
+    PageList(
+        modifier,
+        tag ?: "Transactions",
+        sub = monthName(month) + year + if (rows != null) " · $count ${if (count == 1) "transaction" else "transactions"}$spent" else "",
+        onBack = onBack,
+        actions = {
+            ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
+            MonthChip(month, thisMonth, max = thisMonth) { month = it }
+        },
+        state = if (rows == null) start else place,
+    ) {
         if (applied.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -131,13 +127,13 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                             Text(
                                 "${upcoming.size} upcoming" + (view?.upcomingTotal?.let { " · " + withCurrency(formatMoney(it, books.grouping), books.currency) + " in all" } ?: ""),
                                 color = t.text,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(if (upcomingOpen) "Hide" else "Show", color = t.muted, fontSize = 14.sp)
+                            Text(if (upcomingOpen) "Hide" else "Show", color = t.muted, style = MaterialTheme.typography.bodyMedium)
                         }
                         if (upcomingOpen) {
-                            upcoming.forEach { u ->
+                            PieceColumn(upcoming) { u ->
                                 ListRow(
                                     icon = u.icon.ifEmpty { null },
                                     title = u.title,
@@ -145,6 +141,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                                     figure = signedMoney(u.amount, books.grouping, books.currency, signOfKind(u.kind)),
                                     onClick = { open("entry/${u.id}") },
                                     tint = u.tint,
+                                    bare = true,
                                 )
                             }
                         }
@@ -176,7 +173,6 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 if (list.size < total) loadsMore(list.size, moreFailed, retry = { attempt++ }, more = more)
             }
         }
-        item { Spacer(Modifier.height(96.dp)) }
     }
     if (filtering) FilterSheet(api, filter, { filtering = false }) { filter = it; filtering = false }
 }
@@ -198,7 +194,7 @@ private fun without(filter: ListFilter, key: String): ListFilter = when (key) {
 private fun AppliedLine(a: AppliedFilter, onClear: () -> Unit) {
     val t = LocalTokens.current
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("${a.label}: ${a.name}", color = t.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text("${a.label}: ${a.name}", color = t.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         ActionButton("close", "Clear ${a.label}", onClear)
     }
 }
@@ -231,9 +227,10 @@ private fun FilterSheet(api: Api, current: ListFilter, onDismiss: () -> Unit, ap
                 else -> draft.tag
             }
             Column {
-                choices.take(60).forEach { (id, name, sub) ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
+                PieceColumn(choices.take(60)) { (id, name, sub) ->
+                    SegmentedListItem(
+                        selected = chosen == id,
+                        onClick = {
                             val pick = if (chosen == id) null else id
                             draft = when (tab) {
                                 "account" -> draft.copy(account = pick)
@@ -241,20 +238,17 @@ private fun FilterSheet(api: Api, current: ListFilter, onDismiss: () -> Unit, ap
                                 "merchant" -> draft.copy(merchant = pick)
                                 else -> draft.copy(tag = pick)
                             }
-                        }.padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(name, color = t.text, fontSize = 16.sp)
-                            if (sub.isNotEmpty()) Text(sub, color = t.muted, fontSize = 13.sp)
-                        }
-                        if (chosen == id) Text("✓", color = t.text, fontSize = 18.sp)
-                    }
+                        },
+                        shapes = pieceShapes(),
+                        colors = pieceColors(),
+                        supportingContent = if (sub.isEmpty()) null else ({ Text(sub) }),
+                        trailingContent = if (chosen == id) ({ FinIcon("check", label = "Chosen") }) else null,
+                    ) { Text(name) }
                 }
                 if (choices.isEmpty()) Text("Nothing here.", color = t.muted)
             }
         }
-        ConnectedButtons(
+        ActionButtons(
             listOf(
                 GroupButton("Show results", primary = true) { apply(draft) },
                 GroupButton("Clear all") { apply(ListFilter()) },

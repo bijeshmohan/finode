@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -47,7 +45,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.AccountFormView
 import app.finode.api.Api
 import app.finode.api.CategoryUpdate
@@ -70,6 +67,8 @@ import app.finode.money.signOf
 import app.finode.money.withCurrency
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.lazy.itemsIndexed
 
 // The actions a page offers, each in a bottom sheet: assign and move budget money, a new account or category,
 // settling up. Every rule stays on the server: a sheet sends what was typed and shows the
@@ -191,7 +190,7 @@ fun SaveButton(label: String, saving: Saving, onClick: () -> Unit) {
     val t = LocalTokens.current
     saving.problem?.let { Text(it, color = t.danger) }
     Button(enabled = !saving.busy, onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(56.dp)) {
-        Text(if (saving.busy) "Saving…" else label, fontSize = 16.sp)
+        Text(if (saving.busy) "Saving…" else label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -210,27 +209,22 @@ fun PickField(label: String, groups: List<PickGroup>, selected: String?, books: 
     var open by remember { mutableStateOf(false) }
     ChoiceField(label, optionOf(selected, groups)?.label) { open = true }
     if (!open) return
-    ModalBottomSheet(onDismissRequest = { open = false }) {
-        LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+    ModalBottomSheet(onDismissRequest = { open = false }, containerColor = t.bg) {
+        LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             groups.forEach { group ->
                 item(key = "g-${group.title}") {
-                    Text(groupTitle(group.title), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    Text(groupTitle(group.title), color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 }
-                items(group.options, key = { "${group.title}-${it.id}" }) { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
+                itemsIndexed(group.options, key = { _, x -> "${group.title}-${x.id}" }) { i, option ->
+                    Piece(i, group.options.size) {
+                        ListCell(
+                            onClick = {
                                 onPick(option.id)
                                 open = false
-                            }
-                            .padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(option.label, color = t.text, modifier = Modifier.weight(1f))
-                        option.balance?.let { Text(formatMoney(it, books.grouping), color = t.muted, fontFamily = FigureFont, fontSize = 14.sp) }
+                            },
+                            trailing = option.balance?.let { { Text(formatMoney(it, books.grouping), color = t.muted, fontFamily = FigureFont, style = MaterialTheme.typography.bodyMedium) } },
+                        ) { Text(option.label) }
                     }
-                    HorizontalDivider(color = t.border)
                 }
             }
             if (groups.all { it.options.isEmpty() }) {
@@ -281,18 +275,18 @@ private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, o
             else -> "Outside your budget: money moving in or out of it says what it was for."
         },
         color = t.muted,
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.bodyMedium,
     )
     FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
     MoneyField(balance, { balance = it }, if (owed) "Amount you owe now" else "Balance today")
-    if (form.editing) Text("A new balance is recorded as an adjustment.", color = t.muted, fontSize = 13.sp)
+    if (form.editing) Text("A new balance is recorded as an adjustment.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
     if (card) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DayField(statementDay, { statementDay = it }, "Statement day", Modifier.weight(1f))
             DayField(dueDay, { dueDay = it }, "Due day", Modifier.weight(1f))
         }
-        Text("The bank rounds the bill", color = t.muted, fontSize = 13.sp)
+        Text("The bank rounds the bill", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         KindToggle(listOf("none" to "Not at all", "nearest" to "To nearest", "up" to "Up"), rounding) { rounding = it }
     }
     SaveButton(if (form.editing) "Save changes" else "Add account", saving) {
@@ -422,7 +416,7 @@ private fun NameIconFields(
     }
     if (iconFixed) return
     // The colour (2026-12-13, the owner's choice): the chosen icon in each tint, after Automatic (the icon's own).
-    Text("Colour", color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+    Text("Colour", color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         (listOf<String?>(null) + tints).forEach { each ->
             val on = each == tint
@@ -439,7 +433,7 @@ private fun NameIconFields(
                     Text(
                         "Auto",
                         color = t.muted,
-                        fontSize = 9.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.BottomCenter).clip(CircleShape).background(t.surface).padding(horizontal = 3.dp),
                     )
@@ -448,7 +442,7 @@ private fun NameIconFields(
         }
     }
     IconBook.groups.forEach { (group, icons) ->
-        Text(group, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(group, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             icons.forEach { each ->
                 val on = each == icon
@@ -485,7 +479,7 @@ fun SettleUpSheet(api: Api, books: Books, person: PersonView, onDismiss: () -> U
                 (if (theyOwe) "${person.name} pays you back" else "You pay ${person.name} back") +
                     ". All of it is " + withCurrency(formatMoney(net, books.grouping).trimStart('−'), books.currency) + ".",
                 color = t.muted,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
             )
             MoneyField(amount, { amount = it }, "Amount")
             PickField(if (theyOwe) "Paid into" else "Paid from", groups, account, books) { account = it }

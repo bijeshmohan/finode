@@ -1,23 +1,17 @@
 package app.finode.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -31,27 +25,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.entry.TagRules
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.PaddingValues
 
 /** The Add page's tag row (the owner's choice, 2026-12-14), right above the keypad: a search chip, then the tags on the
  * entry and the ones suggested for it (the payee's usual tags first, then the most recent); a tap puts a tag on or takes
@@ -79,16 +79,12 @@ internal fun TagRow(api: Api, tags: List<String>, onTags: (List<String>) -> Unit
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, paint.ink.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                    .clickable(onClickLabel = "Find or add a tag") {
-                        searching = true
-                        scope.launch { all = runCatching { api.tags().map { it.tag } }.getOrDefault(emptyList()) }
-                    },
-                contentAlignment = Alignment.Center,
+            FilledTonalIconButton(
+                onClick = {
+                    searching = true
+                    scope.launch { all = runCatching { api.tags().map { it.tag } }.getOrDefault(emptyList()) }
+                },
+                modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize()),
             ) { FinIcon("search", size = 18.dp, tint = paint.ink, label = "Find or add a tag") }
             (tags + suggested.filter { it !in tags }).forEach { name ->
                 TagChip(name, name in tags, enabled = name in tags || !full, paint) { toggle(name) }
@@ -122,77 +118,60 @@ internal fun TagRow(api: Api, tags: List<String>, onTags: (List<String>) -> Unit
             matches.forEach { name -> TagChip(name, name in tags, enabled = name in tags || !full, paint) { toggle(name) } }
             if (creatable) {
                 val usable = problem == null && !full
-                Row(
-                    Modifier
-                        .alpha(if (usable) 1f else 0.45f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(paint.ink)
-                        .clickable(enabled = usable, onClickLabel = "Create $wanted", role = Role.Button) { create() }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Button(
+                    onClick = { create() },
+                    enabled = usable,
+                    modifier = Modifier.height(FilterChipDefaults.Height),
+                    shape = FilterChipDefaults.shape,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
                 ) {
-                    FinIcon("plus", size = 16.dp, tint = paint.page)
+                    FinIcon("plus", size = 18.dp, tint = LocalContentColor.current)
                     Spacer(Modifier.width(6.dp))
-                    Text("Create $wanted", color = paint.page, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Create $wanted")
                 }
             }
         }
         val line = problem ?: if (full) "An entry can have at most ${TagRules.MAX_PER_ENTRY} tags" else null
-        line?.let { Text(it, color = paint.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(paint.ink.copy(alpha = 0.14f))
-                .padding(start = 14.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FinIcon("search", size = 18.dp, tint = paint.ink)
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f)) {
-                if (typed.isEmpty()) Text("Find or create a tag", color = paint.ink.copy(alpha = 0.6f), fontSize = 16.sp)
-                BasicTextField(
-                    value = typed,
-                    onValueChange = { typed = it.take(40) },
-                    singleLine = true,
-                    textStyle = TextStyle(color = paint.ink, fontSize = 16.sp),
-                    cursorBrush = SolidColor(paint.ink),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (creatable && problem == null) create() else close() }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Find or create a tag" },
-                )
-            }
-            Box(
-                Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = "Close the search") { close() },
-                contentAlignment = Alignment.Center,
-            ) { FinIcon("close", size = 16.dp, tint = paint.ink, label = "Close the search") }
-        }
+        line?.let { Text(it, color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
+        TextField(
+            value = typed,
+            onValueChange = { typed = it.take(40) },
+            placeholder = { Text("Find or create a tag") },
+            leadingIcon = { FinIcon("search", size = 20.dp, tint = paint.ink) },
+            trailingIcon = { IconButton(onClick = { close() }) { FinIcon("close", size = 20.dp, tint = paint.ink, label = "Close the search") } },
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = paint.field,
+                unfocusedContainerColor = paint.field,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (creatable && problem == null) create() else close() }),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
     }
 }
 
-/** A filter chip: outlined on the page's colour, filled in its ink with a check when the tag is on the entry. */
+/** Material's filter chip: outlined on the page's colour, filled in its ink with a check when the tag is on the entry. */
 @Composable
 private fun TagChip(name: String, on: Boolean, enabled: Boolean, paint: KindPaint, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Row(
-        Modifier
-            .alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (on) paint.ink else Color.Transparent)
-            .border(1.dp, if (on) paint.ink else paint.ink.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, role = Role.Checkbox) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onClick()
-            }
-            .semantics { selected = on }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (on) {
-            FinIcon("check", size = 16.dp, tint = paint.page)
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(name, color = if (on) paint.page else paint.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
+    FilterChip(
+        selected = on,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onClick()
+        },
+        label = { Text(name) },
+        enabled = enabled,
+        leadingIcon = if (on) ({ FinIcon("check", size = FilterChipDefaults.IconSize, tint = paint.page) }) else null,
+        colors = FilterChipDefaults.filterChipColors(
+            labelColor = paint.ink,
+            selectedContainerColor = paint.ink,
+            selectedLabelColor = paint.page,
+        ),
+        border = FilterChipDefaults.filterChipBorder(enabled, on, borderColor = paint.ink.copy(alpha = 0.6f)),
+    )
 }
