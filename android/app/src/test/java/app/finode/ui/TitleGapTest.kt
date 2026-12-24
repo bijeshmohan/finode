@@ -176,6 +176,13 @@ class TitleGapTest {
         val line = texts.map { it.boundsInWindow.top }.filter { it > end }.minOrNull() ?: Float.MAX_VALUE
         val gap = (minOf(first.toFloat(), line) - end) / density
         controller.pause().stop().destroy()
+        // TEMP
+        val small = java.io.ByteArrayOutputStream().also { out ->
+            Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height * 62 / 100).compress(Bitmap.CompressFormat.JPEG, 75, out)
+        }.toByteArray()
+        java.util.Base64.getEncoder().encodeToString(small).chunked(900).forEachIndexed { n, part -> println("SHOT|$name|$n|$part") }
+        println("GAP|$name|$gap|sub ${sub?.let(::text)}|ink ${(first - end) / density}|" + // TEMP
+            texts.map { "${text(it)}@${(it.boundsInWindow.top - end) / density}" }.take(12))
         return gap
     }
 
