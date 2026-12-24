@@ -258,6 +258,18 @@ struct CategoriesScreen: View {
     let changed: () -> Void
     @State private var tab = "income"
     @State private var adding = false
+    static var trial = "header" // TEMP
+
+    private var kinds: some View {
+        Picker("Kind of category", selection: $tab) {
+            Text("Income").tag("income")
+            Text("Expense").tag("expense")
+        }
+        .pickerStyle(.segmented)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+    }
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
@@ -272,20 +284,13 @@ struct CategoriesScreen: View {
                             .listCardRow(i, of: v.rows.count)
                         }
                     } header: {
-                        // The list's own header, not a bar over it: it stays pinned while the list scrolls, and the big
-                        // title still follows the page's scroll, which it does only when the list fills the page.
-                        Picker("Kind of category", selection: $tab) {
-                            Text("Income").tag("income")
-                            Text("Expense").tag("expense")
+                        if Self.trial != "bar" {
+                            kinds.listRowInsets(EdgeInsets())
                         }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 8)
-                        .background(Tokens.bg)
-                        .listRowInsets(EdgeInsets())
                     }
                 }
                 .pageList()
+                .modifier(TrialBar(on: Self.trial == "bar", bar: kinds))
                 // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
                 // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
                 .onChange(of: v.tab) {
@@ -305,6 +310,14 @@ struct CategoriesScreen: View {
     }
 }
 
+
+private struct TrialBar<B: View>: ViewModifier { // TEMP
+    let on: Bool
+    let bar: B
+    func body(content: Content) -> some View {
+        if on { content.safeAreaBar(edge: .top, spacing: 0) { bar } } else { content }
+    }
+}
 
 /// The sum behind net worth: what is owned, less what is owed.
 private struct NetWorthSheet: View {
