@@ -221,6 +221,13 @@ extension View {
         }
     }
 
+    /// A bar under a page's big title, on every scroll of the page: it moves with the title, up until it sticks under
+    /// the top bar and down when the page is pulled past its top. The bar is the list's own (`safeAreaBar`), so the
+    /// top's soft blur reaches down to it and rows fade out behind it.
+    func barUnderTitle(@ViewBuilder _ bar: () -> some View) -> some View {
+        modifier(BarUnderTitle(bar: bar()))
+    }
+
     /// A row that is not a card's: a switch, a row of buttons or a quiet line, straight on the page's paper.
     func onPaper() -> some View {
         self.listRowBackground(Color.clear)
@@ -456,4 +463,28 @@ struct InkProminentButtonStyle: PrimitiveButtonStyle {
 
 extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
     static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
+}
+
+/// `barUnderTitle`: left alone, a `safeAreaBar` stands still while the big title moves under or away from it, then jumps
+/// as the title goes into the top bar (2026-12-24).
+private struct BarUnderTitle<Bar: View>: ViewModifier {
+    let bar: Bar
+    /// How far the page has moved the bar from its place.
+    @State private var shift: CGFloat = 0
+    /// The room above the list with the big title showing: less than this, and the title is in the top bar.
+    @State private var tallest: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Top.self) { Top(room: $0.contentInsets.top, moved: -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, now in
+                tallest = max(tallest, now.room)
+                shift = now.room < tallest - 1 ? max(0, now.moved) : now.moved
+            }
+            .safeAreaBar(edge: .top, spacing: 0) { bar.offset(y: shift) }
+    }
+
+    private struct Top: Equatable {
+        let room: CGFloat
+        let moved: CGFloat
+    }
 }
