@@ -35,7 +35,8 @@ class SyncPage(BaseModel):
     today: date
     # The rows added or changed, by table, each with its own `revision`.
     rows: dict[str, list[dict[str, Any]]]
-    # The keys of the rows deleted, by table (a tag on an entry: the entry's id, ":" and the tag's).
+    # The keys of the rows deleted, by table: the id without hyphens, as the phones keep it (a tag on an entry: the
+    # entry's id, ":" and the tag's).
     deleted: dict[str, list[str]]
     # On the last page only.
     totals: SyncTotals | None

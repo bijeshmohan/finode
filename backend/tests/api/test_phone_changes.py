@@ -3,7 +3,7 @@
 import random
 from datetime import timedelta
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlmodel import Session
@@ -76,10 +76,10 @@ def test_a_phone_names_its_entry_and_may_go_on_changing_it(client, books):
         revision = sent["revision"]
     phone.pull()
     assert revision == phone.revision
-    assert phone.tables["transactions"][entry]["payee"] == "Market"
+    assert phone.tables["transactions"][UUID(entry).hex]["payee"] == "Market"
     assert send(client, phone, {"do": "delete", "id": entry, "based_on": revision})["status"] == "done"
     phone.pull()
-    assert entry not in phone.tables["transactions"]
+    assert UUID(entry).hex not in phone.tables["transactions"]
 
 
 @pytest.mark.parametrize("deleted", [False, True])
@@ -91,7 +91,7 @@ def test_a_change_sent_twice_is_made_once(client, books, deleted):
         client.delete(f"/api/transactions/{action['id']}")
     assert send(client, phone, action, "the-same-key") == first
     phone.pull()
-    assert (action["id"] in phone.tables["transactions"]) != deleted
+    assert (UUID(action["id"]).hex in phone.tables["transactions"]) != deleted
     move = {"do": "move", "id": str(uuid4()), "move": {"date": str(local_today()), "to_envelope_id": books["rent"]}}
     move["move"]["amount"] = "40"
     assert send(client, phone, move, "a-move-key") == send(client, phone, move, "a-move-key")
@@ -322,7 +322,7 @@ def test_two_phones_and_the_web_end_with_the_same_books(client, books, seed):
 
     def act(n: int) -> None:
         phone, today = phones[n], local_today() - timedelta(days=dice.randrange(5))
-        known = [e for e, t in phone.tables["transactions"].items() if t["payee"] in {"a", "b", "c", "d"}]
+        known = [t["id"] for t in phone.tables["transactions"].values() if t["payee"] in {"a", "b", "c", "d"}]
         known += [q["action"]["id"] for q in queues[n] if q["action"]["do"] == "record"]
         kind = dice.choice(["record", "record", "change", "change", "delete", "move"])
         payee, amount = dice.choice("abcd"), str(dice.randrange(1, 90))
@@ -389,7 +389,7 @@ def test_two_phones_and_the_web_end_with_the_same_books(client, books, seed):
     for phone in phones:
         phone.pull()
         assert phone.tables == fresh.tables
-    recorded = {e: t["payee"] for e, t in fresh.tables["transactions"].items() if t["payee"] in {*"abcd", "web"}}
+    recorded = {t["id"]: t["payee"] for t in fresh.tables["transactions"].values() if t["payee"] in {*"abcd", "web"}}
     assert recorded == made
-    assert {m for m, row in fresh.tables["moves"].items() if row["transaction_id"] is None} == moved
+    assert {row["id"] for row in fresh.tables["moves"].values() if row["transaction_id"] is None} == moved
     assert lost and made, "the history was too quiet to prove anything"
