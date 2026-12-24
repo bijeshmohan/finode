@@ -130,11 +130,22 @@ struct ListRow: View {
     var tint: String? = nil
     /// The icon bare, with no tile behind it: an entry in a day card (2026-12-13).
     var bare = false
+    /// A list of names alone (Categories): the smaller tile iOS Settings has, reaching into the row's own margins, so
+    /// the row is no taller than one without an icon (the owner's choice, 2026-12-24).
+    var compact = false
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         RowStack(spacing: 14) {
             if let icon {
-                if bare { IconGlyph(name: icon, tint: tint) } else { IconTile(name: icon, tint: tint) }
+                if bare {
+                    IconGlyph(name: icon, tint: tint)
+                } else if compact {
+                    // At the accessibility sizes the name goes under the tile, which then needs its whole height.
+                    IconTile(name: icon, size: 30, tint: tint).padding(.vertical, size.isAccessibilitySize ? 0 : -5)
+                } else {
+                    IconTile(name: icon, tint: tint)
+                }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(Tokens.text).lineLimit(1)

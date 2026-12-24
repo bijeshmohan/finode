@@ -1,7 +1,6 @@
 """The change feed: what a phone needs to bring its own copy of the books up to date (docs/developer/reference/sync.md)."""
 
 from typing import Any
-from uuid import UUID
 
 from ..clock import local_today
 from ..models.sync_triggers import SYNCED
@@ -39,7 +38,7 @@ class SyncService:
         deleted: dict[str, list[str]] = {}
         for table, key, revision, gone in found:
             if gone:
-                deleted.setdefault(table, []).append(_readable(key))
+                deleted.setdefault(table, []).append(key)
             else:
                 keys.setdefault(table, {})[key] = revision
         rows: dict[str, list[dict[str, Any]]] = {}
@@ -63,7 +62,3 @@ class SyncService:
             accounts={k: normalize_amount(v) for k, v in self.sr.account_totals().items()},
             envelopes={k: normalize_amount(v) for k, v in self.sr.envelope_totals().items()},
         )
-
-
-def _readable(key: str) -> str:
-    return ":".join(str(UUID(part)) for part in key.split(":"))

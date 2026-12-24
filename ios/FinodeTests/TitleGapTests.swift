@@ -76,7 +76,22 @@ final class TitleGapTests: XCTestCase {
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
     }
 
+    /// A category's icon leaves its row as tall as a row with no icon (the owner's choice, 2026-12-24).
+    func testACategoryRowIsNoTallerThanAPlainOne() async throws {
+        try save("/api/views/categories?tab=income", XCTUnwrap(answers["/api/views/categories?tab=income"]))
+        let plain = try await rowHeights(List { ForEach(0..<3) { ListRow(icon: nil, title: "Row \($0)") } }.pageList())
+        let categories = try await rowHeights(CategoriesScreen(api: api(), changes: 0, changed: {}))
+        let height = try XCTUnwrap(plain.first)
+        XCTAssertFalse(categories.isEmpty)
+        for row in categories { XCTAssertEqual(row, height, accuracy: 0.5) }
+    }
+
     // MARK: - Parts
+
+    private func rowHeights(_ page: some View) async throws -> [CGFloat] {
+        let window = try await show(page)
+        return views(UICollectionViewCell.self, in: window).map(\.bounds.height)
+    }
 
     private let outbox = Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json"))
 
@@ -96,9 +111,8 @@ final class TitleGapTests: XCTestCase {
         }
     }
 
-    /// Draws a page and holds its start to `titleGap` under the bar, which holds the big title. `words`: it starts with
-    /// a section's heading, which keeps the space the system's grouped list gives it.
-    private func measure(_ name: String, words: Bool = false, _ page: some View) async throws {
+    /// A page in a real window, given time to settle.
+    private func show(_ page: some View) async throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
         let window = UIWindow(windowScene: scene)
@@ -109,6 +123,13 @@ final class TitleGapTests: XCTestCase {
         }.environmentObject(outbox).environmentObject(made).tint(Tokens.text))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
+        return window
+    }
+
+    /// Draws a page and holds its start to `titleGap` under the bar, which holds the big title. `words`: it starts with
+    /// a section's heading, which keeps the space the system's grouped list gives it.
+    private func measure(_ name: String, words: Bool = false, _ page: some View) async throws {
+        let window = try await show(page)
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let gap = try start(picture, under: bar.maxY)

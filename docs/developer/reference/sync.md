@@ -21,7 +21,7 @@ The iOS and Android apps are to keep the person's books in a database on the pho
 | `more` | Another page follows |
 | `today` | The day by finode's clock |
 | `rows` | The rows added or changed, by table, as they stand now, each with its `revision` |
-| `deleted` | The keys of the rows that are gone, by table |
+| `deleted` | The keys of the rows that are gone, by table: the row's id **without hyphens** (a tag on an entry: the entry's id, `:`, the tag's). The ids in `rows` have theirs, so a phone keeps each row under its id without them |
 | `totals` | On the last page: debits less credits per account and what each envelope holds, every date included |
 
 A row is its table's columns without `user_id`, `book_id` and `updated`. Amounts are strings; moments (`created`) are UTC to the microsecond, so they sort as text. A page is read as the books stood at one moment (`REPEATABLE READ`).
@@ -31,7 +31,7 @@ A row is its table's columns without `user_id`, `book_id` and `updated`. Amounts
 1. Ask with the epoch and revision it has, and go on with the answer's while there is `more`.
 2. **Apply all the pages together, in one database transaction, and only when the last has arrived.** Between pages an entry may be there without all its lines. If the download is cut off, throw the pages away or carry on from the last one; never show half.
 3. Store the last page's `epoch` and `revision` in that same transaction.
-4. Check its own sums against `totals`. A difference means its copy is wrong: ask again with no epoch, which downloads everything.
+4. Check its own sums against `totals`. A difference means its copy is wrong: ask again with no epoch, which downloads everything. The sums say nothing of a row that holds no money (an unused envelope, a tag): only its key in `deleted` does.
 
 A row can come twice (it changed again between two pages): the later one wins, and a delete of a row the phone never had is nothing to do. `backend/tests/api/test_sync.py` has a small phone that follows exactly these rules through random histories and compares it with a fresh download.
 
