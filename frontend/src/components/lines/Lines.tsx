@@ -154,7 +154,7 @@ export function Lines<S extends LinesState>({
     if (row.choice === null && !settled) {
       return (
         <span className={`${styles.mark} ${styles.dashed}`}>
-          {part === "envelopes" ? <Icon name="mail" /> : isFiling(part) ? null : <Icon name="plus" />}
+          {part === "envelopes" ? <Icon name="mail" /> : <Icon name={isFiling(part) ? "tag" : "plus"} />}
         </span>
       );
     }
