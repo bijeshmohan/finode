@@ -151,8 +151,9 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
     }
 
     /** An account's page, or null when there is no such account. A card with its bill days shows the billing cycle the
-     * day `cycle` falls in (the open one by default); a Cash account the month `month` (this one by default). */
-    fun account(accountId: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView? {
+     * day `cycle` falls in (the open one by default); a Cash account the month `month` (this one by default). At least
+     * [atLeast] of its entries, once more of them were asked for. */
+    fun account(accountId: String, offset: Int = 0, cycle: String? = null, month: String? = null, atLeast: Int = 0): AccountView? {
         val account = ledger.accounts[accountId] ?: return null
         val root = ledger.root(accountId)!!
         val opening = accountId == ledger.openingBalances
@@ -184,7 +185,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
         val dayOf: (Change) -> String = if (byMonth) { c -> c.entry.date } else { c -> c.posted }
         val history = before.asReversed().filter { span == null || dayOf(it) in span.first..span.second }
         val upcoming = if (span == null || span.second >= day) ahead else emptyList()
-        val page = wholeDays(history, offset, PAGE) { it.entry.date }
+        val page = wholeDays(history, offset, maxOf(PAGE, atLeast)) { it.entry.date }
 
         return AccountView(
             id = account.id,
@@ -243,9 +244,9 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
 
     private fun monthOf(month: String?): YearMonth = pickedMonth(month, today)
 
-    private companion object {
+    companion object {
         const val PAGE = 30
-        val WORTH_ORDER = listOf("assets.cash", "assets.investment", "liabilities.cards", "liabilities.loan")
+        private val WORTH_ORDER = listOf("assets.cash", "assets.investment", "liabilities.cards", "liabilities.loan")
     }
 }
 

@@ -414,9 +414,9 @@ struct AccountView: Decodable {
     let canEdit: Bool
     let upcoming: [UpcomingRow]
     let upcomingTotal: String?
-    let entries: [RegisterRow]
-    let hasMore: Bool
-    let nextOffset: Int
+    var entries: [RegisterRow]
+    var hasMore: Bool
+    var nextOffset: Int
 }
 
 struct CategoryBudget: Decodable {

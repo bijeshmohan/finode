@@ -482,14 +482,22 @@ class Api(
     suspend fun categories(tab: String): CategoriesView =
         local { it.sorting.categories(tab) } ?: get("/api/views/categories", CategoriesView.serializer(), mapOf("tab" to tab))
 
-    /** An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. */
-    suspend fun account(id: String, offset: Int = 0, cycle: String? = null, month: String? = null): AccountView = local(more = offset > 0) {
-        it.accounts.account(id, offset, cycle, month)
-    } ?: get(
-        "/api/views/accounts/$id",
-        AccountView.serializer(),
-        mapOf("offset" to offset.takeIf { it > 0 }?.toString(), "cycle" to cycle, "month" to month),
-    )
+    /** An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. At
+     * least [shown] of its entries, read together: a part kept from an earlier read goes stale when the books change. */
+    suspend fun account(id: String, shown: Int = 0, cycle: String? = null, month: String? = null): AccountView {
+        local { it.accounts.account(id, cycle = cycle, month = month, atLeast = shown) }?.let { return it }
+        suspend fun read(offset: Int) = get(
+            "/api/views/accounts/$id",
+            AccountView.serializer(),
+            mapOf("offset" to offset.takeIf { it > 0 }?.toString(), "cycle" to cycle, "month" to month),
+        )
+        var page = read(0)
+        while (page.hasMore && page.nextOffset < shown) {
+            val next = read(page.nextOffset)
+            page = page.copy(entries = page.entries + next.entries, hasMore = next.hasMore, nextOffset = next.nextOffset)
+        }
+        return page
+    }
 
     suspend fun category(id: String, month: String? = null): CategoryView =
         local { it.sorting.category(id, month) } ?: get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))

@@ -132,6 +132,37 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(payee(tea), "Tea")
     }
 
+    /// "Show more" on an account, then a delete (2026-12-24): the page kept the part it had read before, so a deleted
+    /// entry stayed listed and others were listed twice.
+    func testAnAccountReadFurtherDownListsNothingDeletedAndNothingTwice() async throws {
+        let phone = await phone()
+        for i in 0..<60 {
+            let form = EntryForm(kind: "expense", date: "2026-09-\(String(format: "%02d", 10 - i / 10))", payee: "Tea \(i)", comment: nil,
+                                 rows: spent("10").rows)
+            try await phone.make(.record(id: newId(), form: form))
+        }
+        let hdfc = account("HDFC")
+        func read(_ offset: Int = 0, _ shown: Int = 0) async throws -> AccountView {
+            let pages = await phone.copy.pages()
+            return try XCTUnwrap(pages?.accounts.account(hdfc, offset: offset, shown: shown))
+        }
+        let first = try await read(), second = try await read(first.nextOffset)
+        XCTAssertTrue(first.hasMore)
+        let shown = first.nextOffset + AccountPages.page
+        let both = try await read(0, shown)
+        XCTAssertEqual(both.entries.map(\.id), (first.entries + second.entries).map(\.id))
+        XCTAssertEqual(both.nextOffset, second.nextOffset)
+        XCTAssertEqual(both.hasMore, second.hasMore)
+
+        // One from the first part, which moves where that part ends, and one from the part after it.
+        let gone = [first.entries[0].id, second.entries[0].id]
+        for id in gone { try await phone.make(.delete(id: id, basedOn: 0)) }
+        let left = try await read(0, shown).entries.map(\.id)
+        XCTAssertTrue(Set(left).isDisjoint(with: gone))
+        XCTAssertEqual(Set(left).count, left.count)
+        XCTAssertTrue(Set(left).isSuperset(of: Set(both.entries.map(\.id)).subtracting(gone)))
+    }
+
     func testAChangeWhoseAnswerWasLostIsMadeOnce() async throws {
         let phone = await phone()
         phone.wire.loseAnswer = true
