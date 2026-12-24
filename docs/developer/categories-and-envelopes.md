@@ -77,10 +77,12 @@ that it is **its own thing**, no longer a spending category.
 - **Money coming into the budget** (salary, a refund, money redeemed from a fund) raises **Unallocated**. A refund
   may instead name the envelopes it goes back to (the same table, the entry's **budget inflow** as the limit): the
   owner's default to confirm; by default a refund lands in Unallocated.
-- **Recording and filing are apart** (the owner's rule, 2026-12-15). The Add screen asks for neither categories nor
-  envelopes. What is not yet split waits: an outflow not fully in envelopes lowers Unallocated (as uncategorised
-  spending does today), and an income or expense line on a root waits to be categorised. Both are filed later from
-  the entry and from one "to sort" card (on Envelopes; mock-ups first).
+- **Recording can file too** (the owner's rule, 2026-12-24, replacing "recording and filing are apart" of 2026-12-15).
+  The Add screen offers categories and envelopes, both optional and never derived from each other. What is not split
+  waits: an outflow not fully in envelopes lowers Unallocated, and an income or expense line on a root waits to be
+  categorised. Both are filed later from the entry and from the "to sort" card on Envelopes. `EntryForm.envelopes` is
+  saved in the same write as the entry (`services/envelope_split.py`): left out, a new entry waits and a change keeps its
+  split; `[]` says none.
 - **Editing an entry** keeps its envelope split while it still fits. If an edit makes the outflow smaller than the
   split, the save is refused with a message ("the envelopes hold 1,000 but 800 leaves the budget"); the edit screen
   shows the split to fix in the same step. An entry that no longer leaves the budget drops its split.
@@ -170,5 +172,5 @@ back.
    Envelopes shows "N entries to sort" under Unallocated, opening **To sort** (badges "Envelope · ₹300",
    "Category · ₹400"); the Categories page shows **Income** or **Expense** behind a sliding switch (the owner's rule,
    2026-12-20); envelopes are added and edited only through `/api/envelopes/`; the Add page asks no category on a
-   crossing; the old Categorise sheet is gone. The phones read `envelope_id` on the envelope views. iOS and Android
+   crossing (since 2026-12-24 it takes the envelopes of one); the old Categorise sheet is gone. The phones read `envelope_id` on the envelope views. iOS and Android
    are checked by their CI builds only.

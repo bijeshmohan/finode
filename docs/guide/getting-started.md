@@ -38,16 +38,16 @@ The bar at the top says which page you are on, or, on a page you opened from ano
 
 ## 5. Your first expense
 
-1. Tap **+**.
-2. Type the **amount** at the top.
-3. Optionally type a **payee** (who you paid).
-4. Keep **Expense** selected (the default), then choose **Paid from** (the account you paid with) and **Spent on** (the category, such as Groceries). You can create an account or category right there with *+ New category…* (a new category needs a name and an icon).
-5. Change the **date** if it was not today, and add a **note** if you like.
+1. Tap **+** and choose **Expense**.
+2. Type the **amount**.
+3. Tap **From** and choose the account you paid with.
+4. If you like, choose a **Category** (such as Groceries) and an **Envelope**. You can make a new one right there. What you leave out can be sorted later.
+5. Tap **+ Payee** to say who you paid, **Note** to add a note, or the date at the top if it was not today.
 6. **Save**.
 
-<img src="img/new-transaction.png" alt="The new transaction form: amount, payee, Expense, Income and Transfer, Paid from and Category, date" width="300">
+<img src="img/new-transaction.png" alt="Adding an expense: the amount, a card with From, Category and Envelope, the chips + Payee, Split, Note and More, and the keypad" width="300">
 
-After a few entries, tapping a payee chip under the payee field fills in the payee.
+As you type a payee you have used before, tap its name to fill it in.
 
 ## Where next
 
