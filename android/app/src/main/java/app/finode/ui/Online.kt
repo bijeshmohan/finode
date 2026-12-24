@@ -22,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -44,6 +42,8 @@ import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.sync.OutboxWorker
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.itemsIndexed
 
 /** Whether the phone has a network now; follows it as it comes and goes. */
 @Composable
@@ -87,7 +87,7 @@ fun OfflineBar(waiting: Int = 0) {
             1 -> "You're offline. 1 change will sync when you're back."
             else -> "You're offline. $waiting changes will sync when you're back."
         }
-        Text(line, color = t.onInk, fontSize = 14.sp)
+        Text(line, color = t.onInk, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -106,7 +106,7 @@ fun StuckBar(count: Int, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (count == 1) "1 change couldn't be saved. Tap to fix it." else "$count changes couldn't be saved. Tap to fix them.", color = t.onInk, fontSize = 14.sp)
+        Text(if (count == 1) "1 change couldn't be saved. Tap to fix it." else "$count changes couldn't be saved. Tap to fix them.", color = t.onInk, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -187,9 +187,9 @@ fun rememberChanges(api: Api): List<Waiting> {
 fun LazyListScope.waitingToSync(books: Books, waiting: List<Pending>, first: Boolean = false, choose: (Pending) -> Unit) {
     if (waiting.isEmpty()) return
     item(key = "waiting-heading") { SectionHeading("Waiting to sync", Modifier.padding(horizontal = 16.dp), first = first) }
-    items(waiting, key = { "waiting-${it.id}" }) { item ->
+    itemsIndexed(waiting, key = { _, x -> "waiting-${x.id}" }) { i, item ->
         val t = LocalTokens.current
-        Box(Modifier.padding(horizontal = 16.dp)) {
+        ListPiece(i, waiting.size) {
             ListRow(
                 icon = "smartphone",
                 title = item.title,

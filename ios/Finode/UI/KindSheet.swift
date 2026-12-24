@@ -6,59 +6,45 @@ struct KindSheet: View {
     let onPick: (Kind) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    /// The sheet is as tall as what it holds (measured), so nothing hangs empty below Expense (Bijesh, 2026-12-13).
+    /// The sheet is as tall as its bar and list (measured), so nothing hangs empty below Expense (Bijesh, 2026-12-13).
     @State private var height: CGFloat = 360
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // As the mock-up: a short title and the round glass Close, the way iOS 26 sheets head themselves.
-            HStack {
-                Text("Add")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Tokens.text)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Tokens.text)
-                        .frame(width: 36, height: 36)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: Circle())
-                .accessibilityLabel("Close")
-            }
-            .padding(.bottom, 6)
-            ForEach([Kind.income, .transfer, .expense]) { kind in
+        NavigationStack {
+            List([Kind.income, .transfer, .expense]) { kind in
                 let paint = kind.paint(dark: scheme == .dark)
                 Button { onPick(kind) } label: {
                     HStack(spacing: 14) {
                         Image(systemName: kind.symbol)
                             .font(.body.weight(.semibold))
                             .foregroundStyle(paint.dotInk)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 40, height: 40)
                             .background(paint.dot, in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text(kind.label).font(.headline).foregroundStyle(Tokens.text)
                             Text(kind.hint).font(.subheadline).foregroundStyle(Tokens.muted)
                         }
-                        Spacer(minLength: 8)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(Tokens.surface2.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .padding(.vertical, 2)
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(kind.label)
                 .accessibilityHint(kind.hint)
             }
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .contentMargins(.bottom, 16, for: .scrollContent)
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height + $0.contentInsets.top } action: { _, tall in
+                if tall > 0 { height = tall }
+            }
+            .navigationTitle("Add")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                }
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 20)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.height } action: { height = $0 }
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.hidden)
     }
@@ -81,7 +67,9 @@ struct Keypad: View {
                             Group {
                                 if key == "⌫" { Image(systemName: "delete.left") } else { Text(key) }
                             }
-                            .font(.system(size: 26, weight: .medium))
+                            .font(.title.weight(.medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             .foregroundStyle(paint.ink)
                             .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 52)
                             .contentShape(Rectangle())

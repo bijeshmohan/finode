@@ -34,7 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,14 +43,12 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -79,37 +76,56 @@ import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
-
-/** How far under its title every page starts, whatever comes first: its card, a heading or a switch (2026-12-24: it had
- * differed from page to page). */
-val TITLE_GAP = 12.dp
-
-/** The part of [TITLE_GAP] that a pinned header (a day's heading, Categories' switch) brings itself, so that it keeps
- * some air above it once it is pinned at the top. */
-val PINNED_TOP = 8.dp
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import app.finode.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 
 /** Who is signed in and how they write money and days: the server's today, the person's one currency. */
 data class Books(val today: String, val currency: String?, val grouping: Grouping)
 
-/** A page's hero: its one card, a tonal container with the expressive large corner. */
+/** A page's hero: its one card, Material's filled card with the expressive large corner. */
 @Composable
 fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
     val t = LocalTokens.current
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(t.container).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        content = content,
-    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = t.container, contentColor = t.text),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
 }
 
 /** A big figure in the hero. */
 @Composable
-fun HeroFigure(text: String, color: Color = LocalTokens.current.text, size: Int = 46) {
+fun HeroFigure(text: String, color: Color = LocalTokens.current.text, style: TextStyle = MaterialTheme.typography.displayMedium) {
     // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
     val lead = text.takeWhile { !it.isDigit() }
     val muted = LocalTokens.current.muted
     val figure = buildAnnotatedString {
-        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = (size * 0.61f).sp, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
+        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = style.fontSize * 0.61f, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
         append(text.drop(lead.length))
     }
     // A new amount slides up into place as the old one leaves (2026-12-12). Android's "Remove animations" setting
@@ -127,11 +143,11 @@ fun HeroFigure(text: String, color: Color = LocalTokens.current.text, size: Int 
             shown,
             color = color,
             fontFamily = FigureFont,
-            fontSize = size.sp,
+            style = style,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.6).sp,
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = (size * 0.61f).sp, maxFontSize = size.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.61f, maxFontSize = style.fontSize),
         )
     }
 }
@@ -159,9 +175,8 @@ fun IconGlyph(name: String, tint: String? = null) {
     Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { FinIcon(name, size = 22.dp, tint = ink) }
 }
 
-/** The shared row: an icon, the name, a quiet second line, the figure at the right; rows parted by a hairline. In a
- * day card ([bare]) the icon has no tile; in any card ([inCard]: every list whose rows open something, the owner's
- * choice, 2026-12-13) the card's pieces part the rows, so there is no hairline. */
+/** The shared row, Material's list item: an icon, the name, a quiet second line, the figure at the right. It stands in a
+ * [ListPiece], which gives it its corners. An entry's row ([bare]) leads with the bare icon, the others with its tile. */
 @Composable
 fun ListRow(
     icon: String?,
@@ -173,45 +188,37 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     tint: String? = null,
     bare: Boolean = false,
-    inCard: Boolean = bare,
     /** Drawn before the name in place of a category icon (an account type's own icon on Pinned, 2026-12-14). */
     leading: (@Composable () -> Unit)? = null,
+    /** Drawn under the second line (what an entry still needs, on To sort). */
+    below: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTokens.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = if (bare) 56.dp else 64.dp)
-            .padding(vertical = 10.dp, horizontal = if (inCard) 18.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (leading != null) {
-            leading()
-        } else if (icon != null) {
-            if (bare) IconGlyph(icon, tint) else IconTile(icon, tint = tint)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!line.isNullOrEmpty()) {
-                Text(line, color = t.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    ListCell(
+        onClick = onClick,
+        leading = leading ?: icon?.let { name -> { if (bare) IconGlyph(name, tint) else IconTile(name, tint = tint) } },
+        supporting = if (line.isNullOrEmpty() && below == null) null else ({
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!line.isNullOrEmpty()) Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                below?.invoke()
             }
-        }
-        if (figure != null) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(figure, color = figureColor, fontFamily = FigureFont, fontSize = 15.sp, maxLines = 1)
-                if (subFigure != null) Text(subFigure, color = t.muted, fontSize = 12.sp, maxLines = 1)
+        }),
+        trailing = figure?.let { amount ->
+            {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(amount, color = figureColor, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    if (subFigure != null) Text(subFigure, color = t.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
             }
-        }
-    }
-    if (!inCard) HorizontalDivider(color = t.border)
+        },
+        top = below != null,
+    ) { Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /** An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. In a day card ([bare]) it
  * leads with the bare icon and says a second line only when the server has one (2026-12-13). */
 @Composable
-fun EntryRowView(row: TransactionRow, books: Books, bare: Boolean = true, onClick: (() -> Unit)? = null) {
+fun EntryRowView(row: TransactionRow, books: Books, below: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
     val t = LocalTokens.current
     ListRow(
         icon = row.icon.ifEmpty { null },
@@ -221,7 +228,8 @@ fun EntryRowView(row: TransactionRow, books: Books, bare: Boolean = true, onClic
         figureColor = if (row.kind == "income") t.positive else t.text,
         onClick = onClick,
         tint = row.tint,
-        bare = bare,
+        bare = true,
+        below = below,
     )
 }
 
@@ -236,33 +244,14 @@ fun lineText(line: List<LinePart>): String = line.joinToString("") { it.joint + 
 fun DayHeading(date: String, books: Books, spent: String? = null, first: Boolean = false) {
     val t = LocalTokens.current
     Row(
-        Modifier.fillMaxWidth().background(t.bg).padding(start = 20.dp, end = 20.dp, top = if (first) PINNED_TOP else 18.dp, bottom = 8.dp).semantics { heading() },
+        Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = if (first) 0.dp else 18.dp, bottom = 8.dp).semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(friendlyDate(date, books.today), color = t.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(friendlyDate(date, books.today), color = t.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (spent != null) {
-            Text("${withCurrency(formatMoney(spent, books.grouping), books.currency)} spent", color = t.muted, fontSize = 13.sp)
+            Text("${withCurrency(formatMoney(spent, books.grouping), books.currency)} spent", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
-}
-
-/** One piece of a list's card, by its place in the list: every list whose rows open something sits in one. */
-@Composable
-fun Modifier.listCardPiece(index: Int, count: Int): Modifier =
-    dayCardPiece(first = index == 0, last = index == count - 1, surface = LocalTokens.current.surface)
-
-/** One piece of a day card, as Material 3 Expressive splits a list (2026-12-13): the rows of a day stand as separate
- * tonal pieces 3dp apart, the day's first and last with the card's big outer corners. */
-fun Modifier.dayCardPiece(first: Boolean, last: Boolean, surface: Color): Modifier {
-    val big = 24.dp
-    val small = 4.dp
-    val shape = RoundedCornerShape(
-        topStart = if (first) big else small,
-        topEnd = if (first) big else small,
-        bottomStart = if (last) big else small,
-        bottomEnd = if (last) big else small,
-    )
-    return this.padding(start = 16.dp, end = 16.dp, bottom = if (last) 0.dp else 3.dp).clip(shape).background(surface)
 }
 
 /** Rows in a card per day under a sticky heading, in the order they came (newest first), as the web lists them.
@@ -280,8 +269,7 @@ fun <T> LazyListScope.byDay(
     rows.groupBy(date).entries.forEachIndexed { at, (day, dayRows) ->
         stickyHeader(key = "day-$day") { DayHeading(day, books, spent[day], first = first && at == 0) }
         itemsIndexed(dayRows, key = key?.let { k -> { _, r -> k(r) } }) { i, r ->
-            val surface = LocalTokens.current.surface
-            Box(Modifier.dayCardPiece(first = i == 0, last = i == dayRows.lastIndex, surface = surface)) { row(r) }
+            ListPiece(i, dayRows.size) { row(r) }
         }
     }
 }
@@ -300,69 +288,74 @@ fun SectionHeading(
             leading()
             Spacer(Modifier.width(10.dp))
         }
-        Text(text, color = LocalTokens.current.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(text, color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing()
     }
 }
 
 /**
- * The expressive large top app bar: a row of actions (and the back arrow on a pushed page), then the page's title in
- * the big emphasized face with an optional quiet line under it, then [TITLE_GAP]. [pinned]: a pinned header comes next.
+ * A page under Material's large top app bar: the way back and the page's actions, then its title in the big emphasized
+ * face with an optional quiet line under it. As [body] scrolls the bar shrinks to one row that stays, the title in it
+ * (2026-12-24, the owner's rule: Google's own part, not one of ours). What comes first in [body] starts right under the
+ * bar, which leaves every page the same distance under its title. A page whose card says what it is (an entry) has no
+ * title, and the small bar.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PageTitle(
+fun Page(
+    modifier: Modifier,
     title: String,
     sub: String? = null,
     onBack: (() -> Unit)? = null,
-    pinned: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
+    body: @Composable () -> Unit,
 ) {
-    val t = LocalTokens.current
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) { FinIcon("back", label = "Back") }
-            }
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+    val large = title.isNotEmpty()
+    val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
+    val back: @Composable () -> Unit = {
+        if (onBack != null) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+    }
+    val bar: @Composable RowScope.() -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+    Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
+        if (large) {
+            LargeFlexibleTopAppBar(
+                title = {
+                    // A long name (an account's) gets smaller before it is cut.
+                    val size = LocalTextStyle.current.fontSize
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = size * 0.6f, maxFontSize = size))
+                },
+                subtitle = sub?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                navigationIcon = back,
+                actions = bar,
+                scrollBehavior = scroll,
+            )
+        } else {
+            TopAppBar(title = {}, navigationIcon = back, actions = bar, scrollBehavior = scroll)
         }
-        // A page whose card says what it is (an entry) has no title, and no empty line for one.
-        if (title.isNotEmpty()) {
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(horizontal = 16.dp))
-        }
-        if (sub != null) Text(sub, color = t.muted, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp))
-        Spacer(Modifier.height(if (title.isEmpty()) 4.dp else if (pinned) TITLE_GAP - PINNED_TOP else TITLE_GAP))
+        body()
     }
 }
 
 /** A tonal icon button for a page's actions. */
 @Composable
 fun ActionButton(icon: String, label: String, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    IconButton(
-        onClick = onClick,
-        colors = IconButtonDefaults.iconButtonColors(containerColor = t.container),
-    ) { FinIcon(icon, label = label) }
+    FilledTonalIconButton(onClick = onClick) { FinIcon(icon, label = label) }
 }
 
 /** The small caret beside a hero's label that opens how its figure is worked out (the "i" until 2026-12-12). */
 @Composable
 fun CaretButton(label: String, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    Box(
-        Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { FinIcon("caret", label = label, tint = t.muted, size = 18.dp) }
+    IconButton(onClick = onClick) { FinIcon("caret", label = label, tint = LocalTokens.current.muted, size = 18.dp) }
 }
 
 /** The avatar that opens Settings. */
 @Composable
 fun AvatarButton(initial: String, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    Box(
-        Modifier.padding(4.dp).size(40.dp).clip(RoundedCornerShape(14.dp)).background(t.text).clickable(onClickLabel = "Settings", onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(initial, color = t.onInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    FilledIconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "Settings" }) {
+        Text(initial, style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 /**
@@ -390,64 +383,70 @@ fun BudgetBar(percent: Int, over: Boolean = false) {
     }
 }
 
-/** One button in a connected group. */
+/** One button in a group. */
 data class GroupButton(val label: String, val primary: Boolean = false, val onClick: () -> Unit)
 
-/** Material 3 Expressive connected buttons: the outer corners round, the inner ones tight. */
+/** Actions side by side in Material's button group: separate buttons, the pressed one widening. Up to four share the
+ * width; more keep their own, and those with no room go into the group's menu, so what matters most comes first. */
 @Composable
-fun ConnectedButtons(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
-    val t = LocalTokens.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        buttons.forEachIndexed { i, b ->
-            val shape = when {
-                buttons.size == 1 -> RoundedCornerShape(28.dp)
-                i == 0 -> RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                i == buttons.lastIndex -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
-                else -> RoundedCornerShape(8.dp)
-            }
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(56.dp)
-                    .clip(shape)
-                    .background(if (b.primary) t.text else t.containerHigh)
-                    .clickable(onClick = b.onClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(b.label, color = if (b.primary) t.onInk else t.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+fun ActionButtons(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
+    val share = buttons.size <= 4
+    // The group fails to measure its menu button when it is made to fill a width, so only its box does.
+    Box(modifier.fillMaxWidth()) {
+        ButtonGroup(
+            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it, colors = IconButtonDefaults.filledTonalIconButtonColors()) },
+            modifier = if (share) Modifier.fillMaxWidth() else Modifier,
+        ) {
+            buttons.forEach { b ->
+                customItem(
+                    buttonGroupContent = {
+                        val presses = remember { MutableInteractionSource() }
+                        val shape = (if (share) Modifier.weight(1f) else Modifier).animateWidth(presses).height(48.dp)
+                        val padding = PaddingValues(horizontal = if (share) 8.dp else 16.dp)
+                        if (b.primary) {
+                            Button(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
+                        } else {
+                            FilledTonalButton(b.onClick, shape, contentPadding = padding, interactionSource = presses) { Text(b.label, maxLines = 1) }
+                        }
+                    },
+                    menuContent = { menu ->
+                        DropdownMenuItem(
+                            text = { Text(b.label) },
+                            onClick = {
+                                menu.dismiss()
+                                b.onClick()
+                            },
+                        )
+                    },
+                )
             }
         }
     }
 }
 
-/** A choice of one, as Material 3 Expressive connected toggle buttons: the chosen one fills with ink and rounds fully. */
+/** A choice of one, as Material's connected toggle buttons: the chosen one fills with ink and rounds fully. */
 @Composable
 fun KindToggle(options: List<Pair<String, String>>, selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
-    val t = LocalTokens.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { i, (key, label) ->
             val on = key == selected
-            val shape = when {
-                on -> RoundedCornerShape(24.dp)
-                i == 0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                i == options.lastIndex -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                else -> RoundedCornerShape(8.dp)
-            }
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(shape)
-                    .background(if (on) t.text else t.container)
-                    .clickable(onClickLabel = label) { onSelect(key) },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+            ToggleButton(
+                checked = on,
+                onCheckedChange = { onSelect(key) },
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                if (on) {
-                    FinIcon("check", size = 18.dp, tint = t.onInk)
+                // Four words leave no room for the tick; the ink and the shape say it too.
+                if (on && options.size < 4) {
+                    FinIcon("check", size = 18.dp, tint = LocalContentColor.current)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(label, color = if (on) t.onInk else t.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -463,10 +462,10 @@ fun LoadError(message: String, onRetry: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(t.surface2), contentAlignment = Alignment.Center) {
-            Text("!", color = t.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("!", color = t.muted, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(4.dp))
-        Text("Couldn’t load this", color = t.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Couldn’t load this", color = t.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(message, color = t.muted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         FilledTonalButton(onClick = onRetry) { Text("Try again") }

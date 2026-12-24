@@ -23,10 +23,7 @@ struct MonthButton: View {
         Button { choosing = true } label: {
             MonthButtonLabel(text: monthLabel(month, thisMonth: thisMonth))
         }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .buttonStyle(.glass)
         .accessibilityLabel("\(monthName(month)) \(month.prefix(4)), choose a month")
         .sheet(isPresented: $choosing) {
             MonthSheet(month: month, thisMonth: thisMonth, max: max) { picked in
@@ -163,10 +160,8 @@ struct CycleButton: View {
         } label: {
             MonthButtonLabel(text: cycleLabel(cycle.start, cycle.end, current: cycle.current))
         }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .menuStyle(.button)
+        .buttonStyle(.glass)
         .accessibilityLabel("\(cycleLabel(cycle.start, cycle.end, current: cycle.current)), choose a cycle")
     }
 

@@ -3,13 +3,11 @@ package app.finode.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MediumFloatingActionButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -36,12 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import app.finode.entry.Kind
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -58,6 +52,9 @@ import app.finode.api.savedCopy
 import app.finode.lock.AppLock
 import app.finode.money.groupingFor
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.consumeWindowInsets
 
 /** The tabs in the owner's order (2026-12-23); Home is put off for the first release. */
 private enum class Tab(val label: String, val icon: String?) {
@@ -168,38 +165,15 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
-    // The + asks which kind first (2026-12-13); the pick opens the Add page, full screen in that kind's colour.
-    var askingKind by remember { mutableStateOf(false) }
+    // The + asks which kind first (AddMenu); the pick opens the Add page, full screen in that kind's colour.
     var addKind by rememberSaveable { mutableStateOf(Kind.EXPENSE) }
     val startAdd: (Kind) -> Unit = { kind ->
-        askingKind = false
         addKind = kind
         stack = ""
         if (tab != Tab.ADD) addedFrom = tab
         tab = Tab.ADD
     }
     val pageRoute = (page ?: "").substringBefore("/")
-    // Holding + goes straight to Expense: the press that outlasts the wait opens it, and its release is not a tap.
-    val fabPresses = remember { MutableInteractionSource() }
-    var held by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
-    LaunchedEffect(fabPresses) {
-        var holding: Job? = null
-        fabPresses.interactions.collect { interaction ->
-            when (interaction) {
-                is PressInteraction.Press -> {
-                    held = false
-                    holding = launch {
-                        delay(450)
-                        held = true
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        startAdd(Kind.EXPENSE)
-                    }
-                }
-                is PressInteraction.Release, is PressInteraction.Cancel -> holding?.cancel()
-            }
-        }
-    }
     // Add and Edit fill the screen: no navigation bar and no + over them.
     val bare = (page == null && tab == Tab.ADD) || pageRoute == "add" || pageRoute == "edit"
 
@@ -302,13 +276,8 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (page != "settings" && !bare) {
-                MediumFloatingActionButton(
-                    onClick = { if (held) held = false else askingKind = true },
-                    containerColor = t.text,
-                    contentColor = t.onInk,
-                    shape = RoundedCornerShape(20.dp),
-                    interactionSource = fabPresses,
-                ) { FinIcon("plus", size = 28.dp, tint = t.onInk, label = "New transaction") }
+                // The menu keeps its own 16dp to the screen's edges, which the slot has too.
+                key(stack, tab) { AddMenu(Modifier.offset(x = 16.dp, y = 16.dp), onPick = startAdd) }
             }
         },
         bottomBar = {
@@ -329,7 +298,11 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             }
         },
     ) { padding ->
-        val modifier = Modifier.padding(padding)
+        // The bar over the pages has the status bar behind it; else a page's own top bar runs up behind the clock.
+        val barred = !online || stuck.isNotEmpty()
+        val inside = PaddingValues(top = if (barred) padding.calculateTopPadding() else 0.dp, bottom = padding.calculateBottomPadding())
+        val modifier = Modifier.padding(inside).consumeWindowInsets(padding.takeIf { barred } ?: inside)
+        val full = Modifier.padding(padding).consumeWindowInsets(padding)
         // Every save and delete ends here: a firm tap under the finger (2026-12-12), then the snackbar.
         val haptics = LocalHapticFeedback.current
         val (route, id) = (page ?: "").split("/", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
@@ -351,13 +324,13 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                 "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
                 "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open, deleted) }
                 // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
-                "add" -> AddScreen(api, books, modifier, ask = askOf(id), onBack = back, open = open) { message ->
+                "add" -> AddScreen(api, books, full, ask = askOf(id), onBack = back, open = open) { message ->
                     changes++
                     back()
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch { snackbar.showSnackbar(message) }
                 }
-                "edit" -> AddScreen(api, books, modifier, editId = id, onBack = back, open = open) { message ->
+                "edit" -> AddScreen(api, books, full, editId = id, onBack = back, open = open) { message ->
                     changes++
                     back()
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -377,7 +350,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
                     Tab.TAGS -> TagsScreen(api, books, changes, modifier, open, avatar, done)
                     // Keyed by the pick, so a page's remembered state can never carry one kind into another.
                     Tab.ADD -> key(addKind) {
-                        AddScreen(api, books, modifier, onBack = { tab = addedFrom }, startKind = addKind) { message ->
+                        AddScreen(api, books, full, onBack = { tab = addedFrom }, startKind = addKind) { message ->
                             changes++
                             tab = addedFrom
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -391,7 +364,6 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         // owner's rule, 2026-12-24). The Add tab starts afresh each time.
         if (page == null && tab == Tab.ADD) screen() else kept.SaveableStateProvider(stack.ifEmpty { tab.name }, screen)
     }
-    if (askingKind) KindSheet(onDismiss = { askingKind = false }, onPick = startAdd)
 }
 
 /** The pages of the stack [before] that [now] no longer holds, each as the stack that led to it ("people|person/1"). */

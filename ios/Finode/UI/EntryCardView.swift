@@ -87,7 +87,7 @@ struct EntryCardView: View {
             } else if several && row.choice != nil {
                 amount(row, part, name ?? title)
             } else {
-                Text(money(row.value)).font(.figure(16, weight: .semibold)).foregroundStyle(paint.ink).fixedSize()
+                Text(money(row.value)).font(.figure(.callout, weight: .semibold)).foregroundStyle(paint.ink).fixedSize()
             }
         }
     }
@@ -119,7 +119,7 @@ struct EntryCardView: View {
             HStack(spacing: 6) {
                 if row.rest && part != .envelopes { Text("the rest").font(.caption).foregroundStyle(paint.muted) }
                 Text(row.value.isEmpty ? "Amount" : money(row.value))
-                    .font(.figure(16, weight: .semibold))
+                    .font(.figure(.callout, weight: .semibold))
                     .foregroundStyle(row.value.isEmpty ? paint.faint : paint.ink)
                     .padding(.vertical, 3)
                     .overlay(alignment: .bottom) { if active { Capsule().fill(paint.ink).frame(height: 2.5) } }

@@ -96,6 +96,8 @@ dependencies {
     implementation(libs.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
 
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.serialization.json)

@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.CardCycle
 import app.finode.money.monthLabel
 import app.finode.money.monthName
@@ -59,20 +58,17 @@ import app.finode.money.shortDate
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-/** The tonal chip the month or the cycle sits in, with its ▾. */
+/** The tonal button the month or the cycle sits in, with its ▾. */
 @Composable
 private fun PeriodChip(text: String, description: String, onClick: () -> Unit) {
-    val t = LocalTokens.current
     FilledTonalButton(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = t.container, contentColor = t.text),
-        contentPadding = PaddingValues(start = 14.dp, end = 10.dp),
-        modifier = Modifier.height(40.dp).semantics { contentDescription = description },
+        contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
+        modifier = Modifier.semantics { contentDescription = description },
     ) {
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(text)
         Spacer(Modifier.width(4.dp))
-        FinIcon("caret", size = 18.dp, tint = t.muted)
+        FinIcon("caret", size = 18.dp, tint = LocalTokens.current.muted)
     }
 }
 
@@ -189,7 +185,7 @@ private fun MonthCell(
         ),
         modifier = modifier.height(56.dp).semantics { contentDescription = full },
     ) {
-        Text(name, fontSize = 16.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
+        Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
 
@@ -214,7 +210,7 @@ fun CycleChip(cycle: CardCycle, today: String, money: (String) -> String, onPick
                             Text(
                                 choice.statementBalance?.let { "Statement ${money(it)}" } ?: "This cycle · ${money(choice.spent)} spent so far",
                                 color = t.muted,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     },

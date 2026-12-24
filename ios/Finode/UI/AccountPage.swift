@@ -28,34 +28,28 @@ struct AccountScreen: View {
             let early = v.hasMore ? LoadsMore.early(v.entries) : nil
             let more = { shown = v.nextOffset + AccountPages.page }
             List {
-                if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
-                HeroCard { hero(v) }.pageBlock(leads: true)
-                // Under the card, so that the card starts right under the title on every page.
-                if let details = v.details { Text(details).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
+                if let problem { Text(problem).foregroundStyle(Tokens.danger) }
+                // What the account is for stands under the card, so that the card starts right under the title.
+                HeroCard(notes: [v.details].compactMap { $0 }) { hero(v) }
                 if !v.upcoming.isEmpty {
-                    HStack {
-                        SectionHeading(text: "Coming up")
-                        Spacer()
-                        if let total = v.upcomingTotal { Text(money(total)).font(.footnote).foregroundStyle(Tokens.muted) }
-                    }
-                    .pageBlock()
-                    ForEach(Array(v.upcoming.enumerated()), id: \.element.id) { i, u in
-                        NavigationLink(value: Page.entry(u.id)) {
-                            ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
-                                    line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
-                                    figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
-                                    tint: u.tint, bare: true)
+                    Section {
+                        ForEach(v.upcoming) { u in
+                            NavigationLink(value: Page.entry(u.id)) {
+                                ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
+                                        line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
+                                        figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
+                                        tint: u.tint, bare: true)
+                            }
                         }
-                        .dayCardRow(first: i == 0, last: i == v.upcoming.count - 1)
+                    } header: {
+                        TotalHeader(text: "Coming up", total: v.upcomingTotal.map(money))
                     }
                 }
-                SectionHeading(text: "Entries").pageBlock()
-                if v.entries.isEmpty { Text("No entries here.").foregroundStyle(Tokens.muted).pageBlock() }
+                if v.entries.isEmpty { Text("No entries here.").foregroundStyle(Tokens.muted) }
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
-                        ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, r in
+                        ForEach(day.rows) { r in
                             RegisterRowView(row: r, books: books, showBalance: true)
-                                .dayCardRow(first: i == 0, last: i == day.rows.count - 1)
                                 .onAppear { if r.id == early { more() } }
                         }
                     } header: {
@@ -196,7 +190,7 @@ struct AccountScreen: View {
         HStack {
             Text(label).font(.subheadline).foregroundStyle(Tokens.muted)
             Spacer()
-            Text(value).font(.figure(15)).foregroundStyle(color)
+            Text(value).font(.figure(.callout)).foregroundStyle(color)
         }
     }
 

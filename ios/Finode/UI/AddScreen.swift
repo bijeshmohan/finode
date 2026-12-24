@@ -311,10 +311,10 @@ private struct EntryEditor: View {
         return VStack(spacing: 4) {
             HStack(alignment: .top, spacing: 2) {
                 if books.currency == "INR" {
-                    Text("₹").font(.figure(small ? 24 : 30, weight: .semibold)).foregroundStyle(ink).padding(.top, small ? 6 : 8)
+                    Text("₹").font(.bigFigure(small ? 24 : 30, weight: .semibold)).foregroundStyle(ink).padding(.top, small ? 6 : 8)
                 }
                 Text(typedFigure)
-                    .font(.figure(small ? 56 : 76, weight: .bold))
+                    .font(.bigFigure(small ? 56 : 76, weight: .bold))
                     .tracking(-2)
                     .foregroundStyle(card.total.isEmpty ? faint : ink)
                     .lineLimit(1)
@@ -713,7 +713,7 @@ private struct EntryEditor: View {
             Spacer()
             TextField("Amount", text: text)
                 .keyboardType(.decimalPad)
-                .font(.figure(16))
+                .font(.figure(.callout))
                 .multilineTextAlignment(.trailing)
                 .frame(width: 110)
                 .onChange(of: text.wrappedValue) { _, typed in
@@ -734,7 +734,7 @@ private struct EntryEditor: View {
         HStack {
             Text(label).foregroundStyle(strong ? ink : muted)
             Spacer()
-            Text(formatMoney(amount, books.grouping)).font(.figure(15))
+            Text(formatMoney(amount, books.grouping)).font(.figure(.subheadline))
         }
     }
 

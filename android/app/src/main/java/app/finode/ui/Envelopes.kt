@@ -1,6 +1,5 @@
 package app.finode.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -37,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.EnvelopeLine
@@ -55,6 +52,7 @@ import app.finode.money.formatMoney
 import app.finode.money.signOf
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
 
 // Classic envelopes (docs/developer/envelopes.md, approved 2026-12-17): an envelope is a spending category seen as an
 // account outside the ledger. What is in it carries on from month to month; a short envelope stays below zero until
@@ -112,12 +110,12 @@ private fun EnvelopeHeading(text: String, total: String, first: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = if (first) 0.dp else 22.dp, bottom = 8.dp)
+            .padding(start = 16.dp, end = 16.dp, top = if (first) 0.dp else 22.dp, bottom = 8.dp)
             .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(text, color = muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(total, color = muted, fontFamily = FigureFont, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = muted, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(total, color = muted, fontFamily = FigureFont, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -133,33 +131,27 @@ private fun EnvelopeLineRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTokens.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(name, color = t.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // One length for every envelope, so the bars compare whatever the figure beside them.
-            if (bar != null) Box(Modifier.widthIn(max = 132.dp)) { BudgetBar(maxOf(bar, 2)) }
-        }
-        if (figure != null) {
-            Text(
-                figure,
-                color = if (short) t.negative else t.text,
-                fontFamily = FigureFont,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        trailing?.invoke()
-    }
+    ListCell(
+        onClick = onClick,
+        // One length for every envelope, so the bars compare whatever the figure beside them.
+        supporting = bar?.let { left -> { Box(Modifier.widthIn(max = 132.dp).padding(top = 2.dp)) { BudgetBar(maxOf(left, 2)) } } },
+        trailing = if (figure == null && trailing == null) null else ({
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (figure != null) {
+                    Text(
+                        figure,
+                        color = if (short) t.negative else t.text,
+                        fontFamily = FigureFont,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                trailing?.invoke()
+            }
+        }),
+    ) { Text(name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /** An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it. No
@@ -229,17 +221,18 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(v.unallocated, all + listOfNotNull(v.credit)), { moving = null }, done)
         }
-        PageList(modifier) {
-            item {
-                PageTitle("Envelopes", actions = {
-                    ActionButton("plus", "New envelope") { adding = true }
-                    ActionButton("bell", "Coming up") { open("todo") }
-                    avatar()
-                })
-            }
+        PageList(
+            modifier,
+            "Envelopes",
+            actions = {
+                ActionButton("plus", "New envelope") { adding = true }
+                ActionButton("bell", "Coming up") { open("todo") }
+                avatar()
+            },
+        ) {
             val needs = envelopeNeeds(v)
             itemsIndexed(needs) { i, need ->
-                Box(Modifier.listCardPiece(i, needs.size)) {
+                ListPiece(i, needs.size) {
                     when (need) {
                         is EnvelopeNeed.Unallocated -> {
                             val over = signOf(need.amount) == Sign.OUT
@@ -274,7 +267,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     Text(
                         "No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.",
                         color = t.muted,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     )
                 }
@@ -284,7 +277,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     Text(
                         "Put money in an envelope for each thing you spend on. Spending comes out of it.",
                         color = t.muted,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     )
                 }
@@ -292,7 +285,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             if (v.rows.isNotEmpty()) {
                 item { EnvelopeHeading("In envelopes", plainMoney(v.inEnvelopes, books), first = needs.isEmpty() && !v.showIntro) }
                 itemsIndexed(v.rows, key = { _, x -> x.envelopeId }) { i, row ->
-                    Box(Modifier.listCardPiece(i, v.rows.size)) {
+                    ListPiece(i, v.rows.size) {
                         EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") })
                     }
                 }
@@ -301,7 +294,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     Text(
                         "There are no envelopes yet. Add one with +.",
                         color = t.muted,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     )
                 }
@@ -309,7 +302,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             // finode's own: entries fill and empty it; its page moves money in and out.
             creditRow(v)?.let { credit ->
                 item {
-                    Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
+                    ListPiece(0, 1, Modifier.padding(top = 12.dp)) {
                         EnvelopeRowView(credit, books, onClick = { open("envelope/${credit.envelopeId}") })
                     }
                 }
@@ -365,28 +358,31 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             )
         }
         val numbered = v.lines.mapIndexed { i, line -> i to line }
-        PageList(modifier) {
-            item {
-                PageTitle(me.name, sub = if (v.closed) "Closed" else null, onBack = onBack, actions = {
-                    if (!v.system) Box {
-                        ActionButton("more", "More") { menu = true }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Edit envelope") }, onClick = { menu = false; editing = true })
-                            if (v.others.isNotEmpty()) {
-                                DropdownMenuItem(text = { Text("Merge into…") }, onClick = { menu = false; merging = true })
-                            }
-                            DropdownMenuItem(text = { Text("Delete envelope", color = t.danger) }, onClick = { menu = false; asking = true })
+        PageList(
+            modifier,
+            me.name,
+            sub = if (v.closed) "Closed" else null,
+            onBack = onBack,
+            actions = {
+                if (!v.system) Box {
+                    ActionButton("more", "More") { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Edit envelope") }, onClick = { menu = false; editing = true })
+                        if (v.others.isNotEmpty()) {
+                            DropdownMenuItem(text = { Text("Merge into…") }, onClick = { menu = false; merging = true })
                         }
+                        DropdownMenuItem(text = { Text("Delete envelope", color = t.danger) }, onClick = { menu = false; asking = true })
                     }
-                })
-            }
+                }
+            },
+        ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text(if (v.system) creditLine(me, books) else "In this envelope", color = t.muted, fontSize = 15.sp)
+                        Text(if (v.system) creditLine(me, books) else "In this envelope", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                         HeroFigure(balanceText(me.balance, books), if (me.short) t.negative else t.text)
-                        Text(facts(v, books), color = t.muted, fontSize = 13.sp)
+                        Text(facts(v, books), color = t.muted, style = MaterialTheme.typography.bodyMedium)
                         // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
                         if (!v.closed) {
                             val fill = if (v.system && me.short) "Cover" else "Fill"
@@ -397,12 +393,12 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                 ) {
                                     FinIcon("plus", size = 20.dp, tint = t.onInk)
                                     Spacer(Modifier.padding(start = 6.dp))
-                                    Text(fill, fontSize = 16.sp)
+                                    Text(fill, style = MaterialTheme.typography.bodyLarge)
                                 }
                                 OutlinedButton(
                                     onClick = { moving = Moving("Move from ${me.name}", me.envelopeId, v.others.firstOrNull()?.envelopeId) },
                                     modifier = Modifier.weight(1f).height(52.dp),
-                                ) { Text("Move", fontSize = 16.sp, color = t.text) }
+                                ) { Text("Move", style = MaterialTheme.typography.bodyLarge, color = t.text) }
                             }
                         }
                     }
@@ -413,7 +409,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                     Text(
                         "Nothing has gone in or out of this envelope yet.",
                         color = t.muted,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                     )
                 }
@@ -447,7 +443,6 @@ private fun LineRow(line: EnvelopeLine, books: Books, open: Open) {
         line = "${balanceText(line.balance, books)} left",
         figure = balanceText(line.amount, books),
         onClick = entry?.let { tid -> { open("entry/$tid") } },
-        inCard = true,
     )
 }
 
@@ -468,7 +463,7 @@ private fun EnvelopeMoveSheet(api: Api, books: Books, start: Moving, groups: Lis
         PickField("From", groups, from, books) { from = it; short = false }
         PickField("To", groups, to, books) { to = it }
         MoneyField(amount, { amount = it; short = false }, "Amount")
-        if (short) Text("That is more than ${name(from)} holds: it will be short. Move it anyway?", color = t.negative, fontSize = 14.sp)
+        if (short) Text("That is more than ${name(from)} holds: it will be short. Move it anyway?", color = t.negative, style = MaterialTheme.typography.bodyMedium)
         SaveButton(if (short) "Move anyway" else "Move money", saving) {
             val f = from
             val d = to
@@ -527,7 +522,7 @@ private fun EnvelopeMergeSheet(
                     MergeLine(m.into, balanceText(m.intoBalance, books))
                     HorizontalDivider(color = t.border)
                     MergeLine("${m.into} after merging", balanceText(m.balanceAfter, books))
-                    Text(m.says, color = t.muted, fontSize = 14.sp)
+                    Text(m.says, color = t.muted, style = MaterialTheme.typography.bodyMedium)
                     SaveButton("Merge into ${m.into}", saving) {
                         saving.run {
                             api.mergeEnvelope(envelope.envelopeId, target)
@@ -544,8 +539,8 @@ private fun EnvelopeMergeSheet(
 private fun MergeLine(name: String, figure: String) {
     val t = LocalTokens.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(name, color = t.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(figure, color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
+        Text(name, color = t.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(figure, color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -567,8 +562,8 @@ private fun FillEnvelopesSheet(
     val withLast = envelopes.filter { lastFill(it) != null }
     ActionSheet("Fill envelopes", onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Unallocated", color = t.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(balanceText(unallocated, books), color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
+            Text("Unallocated", color = t.muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(balanceText(unallocated, books), color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
         }
         if (withLast.isNotEmpty()) {
             TextButton(onClick = { withLast.forEach { e -> amounts[e.envelopeId] = lastFill(e) ?: "" } }) {
@@ -578,8 +573,8 @@ private fun FillEnvelopesSheet(
         envelopes.forEach { e ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(e.name, color = t.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(balanceText(e.balance, books), color = if (e.short) t.negative else t.muted, fontFamily = FigureFont, fontSize = 13.sp)
+                    Text(e.name, color = t.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(balanceText(e.balance, books), color = if (e.short) t.negative else t.muted, fontFamily = FigureFont, style = MaterialTheme.typography.bodyMedium)
                 }
                 MoneyField(amounts[e.envelopeId] ?: "", { amounts[e.envelopeId] = it }, "Fill ${e.name}")
                 lastFill(e)?.let { last ->

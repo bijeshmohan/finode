@@ -116,36 +116,35 @@ struct StuckBar: View {
 struct WaitingToSync: View {
     let api: Api
     let books: Books
-    /// It starts the page, right under the title.
-    var leads = false
     @EnvironmentObject private var outbox: Outbox
     @State private var chosen: Pending?
 
     var body: some View {
         if !outbox.items.isEmpty {
-            SectionHeading(text: "Waiting to sync", leads: leads).pageBlock(leads: leads)
-            ForEach(outbox.items) { item in
-                Button { chosen = item } label: {
-                    ListRow(
-                        icon: "smartphone",
-                        title: item.title,
-                        line: item.problem.map { "Not saved: \($0)" } ?? "\(dateChip(item.date, today: books.today)) · on this phone",
-                        figure: signedMoney(item.amount, books.grouping, books.currency, sign(ofKind: item.kind)),
-                        figureColor: item.kind == "income" ? Tokens.positive : Tokens.text)
+            Section {
+                ForEach(outbox.items) { item in
+                    Button { chosen = item } label: {
+                        ListRow(
+                            icon: "smartphone",
+                            title: item.title,
+                            line: item.problem.map { "Not saved: \($0)" } ?? "\(dateChip(item.date, today: books.today)) · on this phone",
+                            figure: signedMoney(item.amount, books.grouping, books.currency, sign(ofKind: item.kind)),
+                            figureColor: item.kind == "income" ? Tokens.positive : Tokens.text)
+                    }
                 }
-                .buttonStyle(.plain)
-                .pageRow()
-            }
-            .alert(chosen?.title ?? "", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }), presenting: chosen) { item in
-                Button("Try again") {
-                    outbox.retry(item.id)
-                    Task { await outbox.sync(api: api) }
-                }
-                Button("Delete", role: .destructive) { outbox.remove(item.id) }
-                Button("Cancel", role: .cancel) {}
-            } message: { item in
-                Text(item.problem.map { "finode didn't save this entry: \($0)" }
-                     ?? "This entry is saved on this phone and will be sent to finode when you're back online.")
+            } header: {
+                Text("Waiting to sync")
+                    .alert(chosen?.title ?? "", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }), presenting: chosen) { item in
+                        Button("Try again") {
+                            outbox.retry(item.id)
+                            Task { await outbox.sync(api: api) }
+                        }
+                        Button("Delete", role: .destructive) { outbox.remove(item.id) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { item in
+                        Text(item.problem.map { "finode didn't save this entry: \($0)" }
+                             ?? "This entry is saved on this phone and will be sent to finode when you're back online.")
+                    }
             }
         }
     }

@@ -6,7 +6,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.finode.api.Api
 import app.finode.api.ApiError
@@ -42,6 +40,9 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
 
 /** The four account types by their stored keys, as the person sees them. */
 val TYPE_LABELS = mapOf(
@@ -115,64 +116,65 @@ fun SettingsScreen(
     fun web(path: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path))))
 
     Loaded(reread, load = { api.profile() }, modifier = modifier) { p: ProfileRead ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            PageTitle("Settings", onBack = onBack)
-            Group {
-                val name = listOfNotNull(p.firstName, p.lastName).joinToString(" ")
-                SettingRow("user", "Name", name.ifEmpty { "Add" }, first = true, last = false) { sheet = SettingSheet.NAME }
-                SettingRow("link", "Signed in as", email ?: "", first = false, last = true)
-            }
-            GroupHeading("Preferences")
-            Group {
-                SettingRow("tag", "Currency", p.currency ?: "", first = true, last = false) { sheet = SettingSheet.CURRENCY }
-                SettingRow("gear", "Appearance", Look.appearance.label, first = false, last = false) { sheet = SettingSheet.LOOK }
-                SettingRow("accounts", "Order of account types", "", first = false, last = true) { sheet = SettingSheet.ORDER }
-            }
-            Group(Modifier.padding(top = 12.dp)) {
-                SettingRow("user", "People", "", first = true, last = true) { open("people") }
-            }
-            LockSetting()
-            BillReminderSetting()
-            GroupHeading("Your data")
-            Group {
-                SettingRow("copy", "Export as CSV", "", first = true, last = false) {
-                    share("/api/export", mapOf("format" to "csv"), "text/csv")
+        Page(modifier, "Settings", onBack = onBack) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Group {
+                    val name = listOfNotNull(p.firstName, p.lastName).joinToString(" ")
+                    SettingRow("user", "Name", name.ifEmpty { "Add" }, first = true, last = false) { sheet = SettingSheet.NAME }
+                    SettingRow("link", "Signed in as", email ?: "", first = false, last = true)
                 }
-                SettingRow("copy", "Export as a ledger file", "", first = false, last = false) {
-                    share("/api/export", mapOf("format" to "ledger"), "text/plain")
+                GroupHeading("Preferences")
+                Group {
+                    SettingRow("tag", "Currency", p.currency ?: "", first = true, last = false) { sheet = SettingSheet.CURRENCY }
+                    SettingRow("gear", "Appearance", Look.appearance.label, first = false, last = false) { sheet = SettingSheet.LOOK }
+                    SettingRow("accounts", "Order of account types", "", first = false, last = true) { sheet = SettingSheet.ORDER }
                 }
-                SettingRow("key", "Back up everything", "", first = false, last = false) {
-                    share("/api/backup", emptyMap(), "application/json")
+                Group(Modifier.padding(top = 12.dp)) {
+                    SettingRow("user", "People", "", first = true, last = true) { open("people") }
                 }
-                SettingRow("plus", "Import a file", "", first = false, last = false) {
-                    restoring = false
-                    picker.launch(arrayOf("*/*"))
+                LockSetting()
+                BillReminderSetting()
+                GroupHeading("Your data")
+                Group {
+                    SettingRow("copy", "Export as CSV", "", first = true, last = false) {
+                        share("/api/export", mapOf("format" to "csv"), "text/csv")
+                    }
+                    SettingRow("copy", "Export as a ledger file", "", first = false, last = false) {
+                        share("/api/export", mapOf("format" to "ledger"), "text/plain")
+                    }
+                    SettingRow("key", "Back up everything", "", first = false, last = false) {
+                        share("/api/backup", emptyMap(), "application/json")
+                    }
+                    SettingRow("plus", "Import a file", "", first = false, last = false) {
+                        restoring = false
+                        picker.launch(arrayOf("*/*"))
+                    }
+                    SettingRow("repeat", "Restore a backup", "", first = false, last = true) {
+                        restoring = true
+                        picker.launch(arrayOf("application/json", "*/*"))
+                    }
                 }
-                SettingRow("repeat", "Restore a backup", "", first = false, last = true) {
-                    restoring = true
-                    picker.launch(arrayOf("application/json", "*/*"))
+                Text(
+                    "Import and restore need empty books. Sharing a file sends it where you choose.",
+                    color = t.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                saving.problem?.let { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) }
+                GroupHeading("On the web")
+                Group {
+                    SettingRow("robot", "AI assistants", "", first = true, last = false) { web("/profile/assistants") }
+                    SettingRow("trash", "Erase or delete your account", "", first = false, last = true) { web("/profile/data") }
                 }
+                Text(
+                    "These open finode in your browser, where you are asked to sign in.",
+                    color = t.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
+                Spacer(Modifier.height(24.dp))
             }
-            Text(
-                "Import and restore need empty books. Sharing a file sends it where you choose.",
-                color = t.muted,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-            saving.problem?.let { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) }
-            GroupHeading("On the web")
-            Group {
-                SettingRow("robot", "AI assistants", "", first = true, last = false) { web("/profile/assistants") }
-                SettingRow("trash", "Erase or delete your account", "", first = false, last = true) { web("/profile/data") }
-            }
-            Text(
-                "These open finode in your browser, where you are asked to sign in.",
-                color = t.muted,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-            Box(Modifier.padding(16.dp)) { ConnectedButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
-            Spacer(Modifier.height(24.dp))
         }
 
         when (sheet) {
@@ -189,12 +191,12 @@ fun SettingsScreen(
 
 @Composable
 private fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
+    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { content() }
 }
 
 @Composable
 private fun GroupHeading(text: String) {
-    SectionHeading(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp))
+    SectionHeading(text, Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable
@@ -220,18 +222,16 @@ private fun CurrencySheet(api: Api, p: ProfileRead, onDismiss: () -> Unit, saved
     val t = LocalTokens.current
     val saving = rememberSaving()
     ActionSheet("Currency", onDismiss) {
-        Text("Changing it relabels every amount; nothing is converted.", color = t.muted, fontSize = 14.sp)
+        Text("Changing it relabels every amount; nothing is converted.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         saving.problem?.let { Text(it, color = t.danger) }
         SheetData("currencies", load = { api.currencies() }) { list ->
-            Column {
-                list.forEach { c ->
-                    ChoiceRow("${c.code} · ${c.name}", selected = c.code == p.currency) {
-                        if (c.code != p.currency) {
-                            saving.run {
-                                api.updateProfile(ProfileUpdate(currency = c.code))
-                                onDismiss()
-                                saved()
-                            }
+            PieceColumn(list) { c ->
+                ChoiceRow("${c.code} · ${c.name}", selected = c.code == p.currency) {
+                    if (c.code != p.currency) {
+                        saving.run {
+                            api.updateProfile(ProfileUpdate(currency = c.code))
+                            onDismiss()
+                            saved()
                         }
                     }
                 }
@@ -244,7 +244,7 @@ private fun CurrencySheet(api: Api, p: ProfileRead, onDismiss: () -> Unit, saved
 private fun AppearanceSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     ActionSheet("Appearance", onDismiss) {
-        Appearance.entries.forEach { a ->
+        PieceColumn(Appearance.entries) { a ->
             ChoiceRow(if (a == Appearance.AUTO) "Automatic (as the phone)" else a.label, selected = Look.appearance == a) {
                 Look.set(context, a)
                 onDismiss()
@@ -268,13 +268,13 @@ private fun TypeOrderSheet(api: Api, p: ProfileRead, onDismiss: () -> Unit, save
         }
     }
     ActionSheet("Order of account types", onDismiss) {
-        Text("Accounts and the pickers list the types in this order.", color = t.muted, fontSize = 14.sp)
+        Text("Accounts and the pickers list the types in this order.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         order.forEachIndexed { i, key ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconTile(key)
-                Text(TYPE_LABELS[key] ?: key, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                IconButton(enabled = i > 0 && !saving.busy, onClick = { move(i, i - 1) }) { Text("↑", fontSize = 20.sp) }
-                IconButton(enabled = i < order.size - 1 && !saving.busy, onClick = { move(i, i + 1) }) { Text("↓", fontSize = 20.sp) }
+                Text(TYPE_LABELS[key] ?: key, color = t.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                IconButton(enabled = i > 0 && !saving.busy, onClick = { move(i, i - 1) }) { Text("↑", style = MaterialTheme.typography.titleLarge) }
+                IconButton(enabled = i < order.size - 1 && !saving.busy, onClick = { move(i, i + 1) }) { Text("↓", style = MaterialTheme.typography.titleLarge) }
             }
         }
         saving.problem?.let { Text(it, color = t.danger) }
@@ -289,9 +289,9 @@ private fun IncomingSheet(api: Api, file: Incoming, onDismiss: () -> Unit, saved
     ActionSheet(if (file.restore) "Restore ${file.name}" else "Import ${file.name}", onDismiss) {
         if (file.errors.isNotEmpty()) {
             Text("This file can't be ${if (file.restore) "restored" else "imported"}:", color = t.text)
-            file.errors.forEach { Text("• $it", color = t.danger, fontSize = 14.sp) }
+            file.errors.forEach { Text("• $it", color = t.danger, style = MaterialTheme.typography.bodyMedium) }
         } else {
-            file.summary.forEach { Text(it, color = t.text, fontSize = 15.sp) }
+            file.summary.forEach { Text(it, color = t.text, style = MaterialTheme.typography.bodyLarge) }
             SaveButton(if (file.restore) "Restore" else "Import", saving) {
                 saving.run {
                     if (file.restore) {
@@ -309,13 +309,16 @@ private fun IncomingSheet(api: Api, file: Incoming, onDismiss: () -> Unit, saved
     }
 }
 
+/** One of a few choices, as Material's list draws them: a radio button in a [Piece]. */
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    val t = LocalTokens.current
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(label, color = t.text, fontSize = 16.sp)
-    }
+    SegmentedListItem(
+        selected = selected,
+        onClick = onClick,
+        shapes = pieceShapes(),
+        colors = pieceColors(),
+        leadingContent = { RadioButton(selected = selected, onClick = null) },
+    ) { Text(label) }
 }
 
 private fun importLines(s: app.finode.api.ImportSummary): List<String> = buildList {

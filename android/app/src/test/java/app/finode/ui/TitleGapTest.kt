@@ -50,7 +50,8 @@ import org.robolectric.shadows.ShadowChoreographer
 import java.io.File
 import java.time.Duration
 
-/** Every page starts the same distance under its title (2026-12-24): each page is drawn from the worked examples'
+/** Every page starts right under Material's large top app bar, whose title stands the same distance above its edge
+ * (2026-12-24): each page is drawn from the worked examples'
  * answers (backend/tests/worked), and the gap is measured on the picture. The pictures are kept in the build's reports. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
@@ -125,11 +126,12 @@ class TitleGapTest {
         page("Envelope", envelopeName) { EnvelopeScreen(api, books, envelope, 0, at, open, back, done) }
         page("Settings", "Settings") { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
 
-        assertEquals(emptyMap<String, Float>(), gaps.filterValues { kotlin.math.abs(it - TITLE_GAP.value) > 0.6f })
+        // Right under the bar; a switch is a little smaller than the room it is tapped in.
+        assertEquals("$gaps", emptyMap<String, Float>(), gaps.filterValues { it !in -0.6f..4.6f })
     }
 
-    /** Draws a page and answers how far under its title (or the quiet line under that) the first thing is drawn: a card's
-     * edge, a switch's, or the line of text that a heading sits on. */
+    /** Draws a page and answers how far under its top bar (120dp, or 152dp with a quiet line under the title: Material's
+     * own heights) the first thing is drawn: a card's edge, a switch's, or the line of text that a heading sits on. */
     private fun measure(name: String, title: String, content: @Composable () -> Unit): Float {
         // Frames come as the clock is moved on, as on a phone. Left alone each frame moves the clock itself, and the
         // loading page's endless pulse never lets the test go on.
@@ -169,12 +171,12 @@ class TitleGapTest {
 
         val density = activity.resources.displayMetrics.density
         val head = texts.filter { text(it) == title }.maxByOrNull { it.boundsInWindow.height } ?: error("$name never showed its title: ${texts.map(::text)}")
-        val sub = texts.firstOrNull { it.boundsInWindow.top - head.boundsInWindow.bottom in 0f..(3 * density) }
-        val end = (sub ?: head).boundsInWindow.bottom
+        val sub = texts.any { it.boundsInWindow.top - head.boundsInWindow.bottom in 0f..(3 * density) }
+        val end = (if (sub) 152 else 120) * density
         val paper = Color(0xFFF4F5F2).toArgb() // The light page, Theme.kt
         val first = (end.toInt() until picture.height).firstOrNull { y -> (0 until picture.width).any { x -> picture.getPixel(x, y) != paper } } ?: picture.height
         // A card is cut from the page's edge to edge; text starts at the top of its line, not of its ink.
-        val line = texts.map { it.boundsInWindow.top }.filter { it > end }.minOrNull() ?: Float.MAX_VALUE
+        val line = texts.map { it.boundsInWindow.top }.filter { it >= end }.minOrNull() ?: Float.MAX_VALUE
         val gap = (minOf(first.toFloat(), line) - end) / density
         controller.pause().stop().destroy()
         return gap

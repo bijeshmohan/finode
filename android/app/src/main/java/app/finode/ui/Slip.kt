@@ -50,6 +50,7 @@ import app.finode.money.formatMoney
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
 
 /** Everything about one entry on a single card: when and what it was, its figure, then a group per fact
  * (entry/Slip.kt). Category and Envelope open their split sheet when tapped. */
@@ -64,28 +65,28 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
     HeroCard {
         Column {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(dateChip(d.row.date, books.today), color = t.muted, fontSize = 13.sp)
-                Text(slipKind(d), color = t.muted, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                Text(dateChip(d.row.date, books.today), color = t.muted, style = MaterialTheme.typography.bodyMedium)
+                Text(slipKind(d), color = t.muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             }
             Text(
                 d.row.title,
                 color = t.text,
-                fontSize = 22.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 6.dp).semantics { heading() },
             )
             HeroFigure(
                 signedMoney(d.row.amount, books.grouping, books.currency, signOfKind(d.row.kind)),
                 if (d.row.kind == "income") t.positive else t.text,
-                size = 38,
+                style = MaterialTheme.typography.displaySmall,
             )
-            d.sharedWith?.let { Text("Your share is ${money(it.yourShare)}", color = t.muted, fontSize = 13.sp) }
+            d.sharedWith?.let { Text("Your share is ${money(it.yourShare)}", color = t.muted, style = MaterialTheme.typography.bodyMedium) }
             Column(Modifier.padding(top = 10.dp)) {
                 groups.forEach { group ->
                     Fact(group.label, height) {
                         group.items.forEach { SlipRow(it, books, height, open, split) }
                         val reason = d.categories?.takeIf { group.label == "Category" && !it.editable }?.reason
-                        if (reason != null) Text(reason, color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        if (reason != null) Text(reason, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
                     }
                 }
                 if (d.tags.isNotEmpty()) {
@@ -111,11 +112,11 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
 private fun Fact(label: String, height: Dp, rows: @Composable ColumnScope.() -> Unit) {
     val t = LocalTokens.current
     // As wide as the longest label at the person's own text size.
-    val column = with(LocalDensity.current) { 68.sp.toDp() }
+    val column = with(LocalDensity.current) { 76.sp.toDp() }
     HorizontalDivider(color = t.border)
     Row(Modifier.fillMaxWidth()) {
         Box(Modifier.width(column).heightIn(min = height), contentAlignment = Alignment.CenterStart) {
-            Text(label, color = t.muted, fontSize = 13.sp)
+            Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium)
         }
         Column(Modifier.weight(1f), content = rows)
     }
@@ -124,7 +125,7 @@ private fun Fact(label: String, height: Dp, rows: @Composable ColumnScope.() -> 
 @Composable
 private fun Words(text: String, height: Dp) {
     Box(Modifier.heightIn(min = height).padding(vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
-        Text(text, color = LocalTokens.current.text, fontSize = 15.sp)
+        Text(text, color = LocalTokens.current.text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -134,7 +135,7 @@ private fun Pill(text: String, weight: FontWeight) {
     Text(
         text,
         color = t.text,
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.bodyMedium,
         fontWeight = weight,
         maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(t.containerHigh).padding(horizontal = 12.dp, vertical = 5.dp),
@@ -165,7 +166,7 @@ private fun SlipRow(item: SlipItem, books: Books, height: Dp, open: Open, split:
                 }
                 item.sub?.let { withStyle(SpanStyle(color = t.muted, fontSize = 13.sp)) { append("  $it") } }
             },
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
         item.amount?.let {
@@ -173,7 +174,7 @@ private fun SlipRow(item: SlipItem, books: Books, height: Dp, open: Open, split:
                 signedMoney(it, books.grouping, books.currency, item.sign),
                 color = if (item.sign == Sign.IN) t.positive else t.text,
                 fontFamily = FigureFont,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
             )
         }

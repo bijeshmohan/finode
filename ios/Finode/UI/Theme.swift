@@ -44,8 +44,14 @@ enum Tokens {
 
 extension Font {
     /// Amounts: SF Pro with monospaced (tabular) digits, so they line up without a typewriter face (the owner's choice,
-    /// 2026-12-12, in place of SF Mono).
-    static func figure(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
+    /// 2026-12-12, in place of SF Mono). One of iOS's text styles, so an amount grows with the phone's text size as the
+    /// words beside it do (2026-12-24).
+    static func figure(_ style: Font.TextStyle, weight: Font.Weight = .medium) -> Font {
+        .system(style, weight: weight).monospacedDigit()
+    }
+
+    /// A page's one big amount, larger than any text style. Whoever draws it scales `size` with the phone's text.
+    static func bigFigure(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
         .system(size: size, weight: weight).monospacedDigit()
     }
 }
@@ -57,18 +63,25 @@ struct Books {
     var grouping: Grouping { Finode.grouping(for: currency) }
 }
 
-/// How far under its title every page starts, whatever comes first: its card, a heading or a switch (2026-12-24: it had
-/// differed from page to page). What comes first says so with `leads`.
+/// How far under its title every page starts (2026-12-24: it had differed from page to page). `pageList` sets it once
+/// for every list; a page never adds its own.
 let titleGap: CGFloat = 8
 
-/// A page's hero: its one card, with the large continuous corner the glass controls are concentric with.
+/// A page's hero: the list's first section, one row with the page's figure and what explains it. `notes` go under the
+/// card as the section's footer (an account's description, a person's phone).
 struct HeroCard<Content: View>: View {
+    var notes: [String] = []
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) { content }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        Section {
+            VStack(alignment: .leading, spacing: 10) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+        } footer: {
+            if !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 4) { ForEach(notes, id: \.self) { Text($0) } }
+            }
+        }
     }
 }
 
@@ -77,13 +90,14 @@ struct HeroFigure: View {
     let text: String
     var color: Color = Tokens.text
     var size: CGFloat = 46
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
         let lead = String(text.prefix { !$0.isNumber })
         let digits = String(text.dropFirst(lead.count))
-        Text("\(Text(lead).font(.figure(size * 0.61, weight: .medium)).foregroundStyle(Tokens.muted))\(Text(digits))")
-            .font(.figure(size, weight: .semibold))
+        Text("\(Text(lead).font(.bigFigure(size * scale * 0.61)).foregroundStyle(Tokens.muted))\(Text(digits))")
+            .font(.bigFigure(size * scale, weight: .semibold))
             .tracking(-1)
             .foregroundStyle(color)
             .lineLimit(1)
@@ -118,7 +132,7 @@ struct ListRow: View {
     var bare = false
 
     var body: some View {
-        HStack(spacing: 14) {
+        RowStack(spacing: 14) {
             if let icon {
                 if bare { IconGlyph(name: icon, tint: tint) } else { IconTile(name: icon, tint: tint) }
             }
@@ -129,13 +143,26 @@ struct ListRow: View {
             Spacer(minLength: 8)
             if let figure {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(figure).font(.figure(15)).foregroundStyle(figureColor).lineLimit(1)
+                    Text(figure).font(.figure(.callout)).foregroundStyle(figureColor).lineLimit(1)
                     if let subFigure { Text(subFigure).font(.caption).foregroundStyle(Tokens.muted) }
                 }
             }
         }
-        .padding(.vertical, 6)
         .contentShape(Rectangle())
+    }
+}
+
+/// A row's parts side by side, or one under the other at the accessibility text sizes, where a name and an amount have
+/// no room beside each other (as iOS's own Settings does).
+struct RowStack<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -157,43 +184,30 @@ struct EntryRowView: View {
     }
 }
 
-/// A budget bar: ink for what is spent, red when over.
+/// A budget bar: iOS's own progress bar, ink for what is spent, red when over.
 struct BudgetBar: View {
     let percent: Int
     var over = false
-    /// The bar grows from empty when it first shows and springs to a new amount (2026-12-12); not with Reduce Motion.
-    @State private var grown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Tokens.surface2)
-                Capsule().fill(over ? Tokens.negative : Tokens.text)
-                    .frame(width: grown || reduceMotion ? geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100 : 0)
-                    .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.15), value: percent)
-            }
-        }
-        .frame(height: 8) // thicker (2026-12-13), as the mock-up draws it
-        .onAppear {
-            guard !grown else { return }
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.15).delay(0.05)) { grown = true }
-        }
-        .accessibilityLabel("\(percent)% used")
+        ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
+            .tint(over ? Tokens.negative : Tokens.text)
+            .animation(.default, value: percent)
+            .accessibilityLabel("\(percent)% used")
     }
 }
 
-/// A plain list on the page's paper, rows parted by hairlines.
 extension View {
+    /// Every page's list: iOS's own inset grouped one (the owner's rule, 2026-12-24: the platform's parts, not our own),
+    /// so its cards, margins, separators and headings are the system's. Only the paper behind it is ours.
     func pageList() -> some View {
-        self.listStyle(.plain)
+        self.listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
+            .contentMargins(.top, titleGap, for: .scrollContent)
             // Room under the last card (2026-12-15): the tab bar shrinks while a page scrolls down and grows back when
             // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
             // clear of the full bar, with a little air above it.
             .contentMargins(.bottom, 32, for: .scrollContent)
-            // No › at the end of a row that opens something (the owner's choice, 2026-12-14).
-            .navigationLinkIndicatorVisibility(.hidden)
     }
 
     /// A page's big title: it moves up into the bar as the page scrolls, small and at the left on every page (the
@@ -207,81 +221,38 @@ extension View {
         }
     }
 
-    /// A row of a plain list: the paper behind it, the page's margins, a hairline under it.
-    func pageRow() -> some View {
-        self.listRowBackground(Tokens.bg)
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-            .listRowSeparatorTint(Tokens.border)
-    }
-
-    /// A row of rows grouped on one rounded card (Budgets): the card's top corners on the first, its bottom ones on the
-    /// last, a hairline between that starts after the icon. `leads`: the card starts the page (`titleGap`).
-    func cardRow(first: Bool, last: Bool, textInset: CGFloat = 48, leads: Bool = false) -> some View {
-        let r: CGFloat = 22
-        let gap = first && leads ? titleGap : 0
-        // The list's least height for a row counts the gap in: the row under it keeps its own 44 points.
-        return self
-            .frame(minHeight: gap > 0 ? 44 : nil)
-            .listRowBackground(
-                UnevenRoundedRectangle(topLeadingRadius: first ? r : 0, bottomLeadingRadius: last ? r : 0,
-                                       bottomTrailingRadius: last ? r : 0, topTrailingRadius: first ? r : 0,
-                                       style: .continuous)
-                    .fill(Tokens.surface)
-                    .padding(.horizontal, 16)
-                    .padding(.top, gap)
-            )
-            .listRowInsets(EdgeInsets(top: gap, leading: 32, bottom: 0, trailing: 32))
-            .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
-            .listRowSeparator(.hidden, edges: .top)
-            .listRowSeparatorTint(Tokens.border)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in textInset }
-            .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
-    }
-
-    /// A row of a list in a card (the owner's choice, 2026-12-13: every list whose rows open something sits in one),
-    /// by its place in the list; `tiled` when the rows lead with a 40pt tile, so the hairline starts at the text.
-    func listCardRow(_ index: Int, of count: Int, tiled: Bool = true, leads: Bool = false) -> some View {
-        cardRow(first: index == 0, last: index == count - 1, textInset: tiled ? 54 : 0, leads: leads)
-    }
-
-    /// A row of a day card (2026-12-13): the card's corners on its first and last rows, the hairline from the text,
-    /// after the bare icon.
-    func dayCardRow(first: Bool, last: Bool) -> some View {
-        cardRow(first: first, last: last, textInset: IconGlyph.width + 14)
-    }
-
-    /// A hero or heading in a plain list: no separator, no row background. `leads`: it starts the page (`titleGap`).
-    func pageBlock(leads: Bool = false) -> some View {
+    /// A row that is not a card's: a switch, a row of buttons or a quiet line, straight on the page's paper.
+    func onPaper() -> some View {
         self.listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: leads ? titleGap : 4, leading: 20, bottom: 4, trailing: 20))
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
     }
 }
 
-/// A day's heading over its card (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for another
-/// year's day), in sentence case, with what the day spent quiet at the right when it had more than one entry. Used as a
-/// Section's header, so it stays pinned at the top while its day scrolls by, on the page's paper.
+/// A day's heading, the header of its section (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for
+/// another year's day), with what the day spent at the right when it had more than one entry. It looks as iOS draws a
+/// section's header, and scrolls with its day.
 struct DayHeader: View {
     let date: String
     let books: Books
     var spent: String? = nil
-    /// The day starts the page, right under the title.
-    var leads = false
+    var body: some View {
+        TotalHeader(text: friendlyDate(date, today: books.today),
+                    total: spent.map { "\(withCurrency(formatMoney($0, books.grouping), books.currency)) spent" })
+    }
+}
+
+/// A section's header with a quiet total at the right.
+struct TotalHeader: View {
+    let text: String
+    let total: String?
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(friendlyDate(date, today: books.today)).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.text)
+            Text(text)
             Spacer(minLength: 12)
-            if let spent {
-                Text("\(withCurrency(formatMoney(spent, books.grouping), books.currency)) spent")
-                    .font(.footnote).foregroundStyle(Tokens.muted)
-            }
+            if let total { Text(total).font(.footnote).monospacedDigit().foregroundStyle(Tokens.muted) }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, leads ? titleGap : 16)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Tokens.bg)
-        .listRowInsets(EdgeInsets())
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -298,16 +269,6 @@ func byDay<Row>(_ rows: [Row], date: (Row) -> String) -> [(day: String, rows: [R
     return order.map { ($0, days[$0]!) }
 }
 
-/// A section's heading inside a page.
-struct SectionHeading: View {
-    let text: String
-    /// It starts the page, right under the title.
-    var leads = false
-    var body: some View {
-        Text(text).font(.title3.weight(.bold)).foregroundStyle(Tokens.text).padding(.top, leads ? 0 : 14)
-    }
-}
-
 /// The avatar that opens Settings, on glass in the toolbar.
 struct Avatar: View {
     let initial: String
@@ -316,29 +277,21 @@ struct Avatar: View {
     }
 }
 
-/// When a screen could not be read: calm and centred, a quiet mark, a heading, the server's words and Try again
-/// (2026-12-12). Nothing was lost, so no red.
+/// When a screen could not be read: iOS's own page for that, with the server's words and Try again. Nothing was lost,
+/// so no red.
 struct LoadError: View {
     let message: String
     let retry: () -> Void
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "icloud.slash")
-                .font(.title3)
-                .foregroundStyle(Tokens.muted)
-                .frame(width: 48, height: 48)
-                .background(Tokens.surface2, in: Circle())
-                .padding(.bottom, 6)
-                .accessibilityHidden(true)
-            Text("Couldn’t load this").font(.headline).foregroundStyle(Tokens.text)
-            Text(message).foregroundStyle(Tokens.muted).multilineTextAlignment(.center)
-                .padding(.bottom, 10)
+        ContentUnavailableView {
+            Label("Couldn’t load this", systemImage: "icloud.slash")
+        } description: {
+            Text(message)
+        } actions: {
             Button("Try again", action: retry)
                 .buttonStyle(.glass)
                 .controlSize(.large)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

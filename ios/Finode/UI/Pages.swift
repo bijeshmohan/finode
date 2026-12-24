@@ -74,7 +74,7 @@ struct LoadsMore: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .pageBlock()
+        .onPaper()
     }
 }
 
@@ -89,6 +89,7 @@ struct AccountsScreen: View {
     @State private var adding = false
     @State private var showClosed = false
     @State private var explaining = false
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
     var body: some View {
         Loaded(key: "\(changes)", load: { try await api.accounts() }) { (v: AccountsView) in
@@ -106,9 +107,9 @@ struct AccountsScreen: View {
                     HStack(alignment: .lastTextBaseline, spacing: 0) {
                         let symbol = withCurrency("", books.currency)
                         Text(sign(of: v.netWorth).rawValue + (symbol.hasPrefix(" ") ? "" : symbol))
-                            .font(.figure(28)).foregroundStyle(Tokens.muted)
+                            .font(.bigFigure(28 * scale)).foregroundStyle(Tokens.muted)
                         Text(formatMoney(v.netWorth, books.grouping).replacingOccurrences(of: minus, with: ""))
-                            .font(.figure(46, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
+                            .font(.bigFigure(46 * scale, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
                             .lineLimit(1).minimumScaleFactor(0.55)
                     }
                     if let inBudget = v.inBudget, let outside = v.outsideBudget {
@@ -122,52 +123,44 @@ struct AccountsScreen: View {
                         Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }
-                .pageBlock(leads: true)
-                .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
                 // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
                 NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
-                    .listCardRow(0, of: 1, tiled: false)
                 if !v.pinned.isEmpty {
-                    SectionHeading(text: "Pinned").pageBlock()
-                    ForEach(Array(v.pinned.enumerated()), id: \.element.id) { i, card in
-                        accountRow(card, symbol: true).cardRow(first: i == 0, last: i == v.pinned.count - 1, textInset: 38)
-                    }
+                    Section("Pinned") { ForEach(v.pinned) { accountRow($0, symbol: true) } }
+                        .headerProminence(.increased)
                 }
                 ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
                     // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
                     // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true)
-                            .font(.title3)
-                        SectionHeading(text: kind.name)
-                        Spacer()
-                        Text(signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, owed: kind.owed)))
-                            .font(.figure(13)).foregroundStyle(Tokens.muted)
-                    }
-                    .pageBlock()
                     let cards = kind.cards.filter { showClosed || !$0.closed }
                     // What people owe you (or you owe them) counts in the total: one last row that opens People, so the
                     // rows add up (the owner's choice, 2026-12-22).
                     let people = kind.people.flatMap { sign(of: $0) == .none ? nil : $0 }
-                    let rows = cards.count + (people == nil ? 0 : 1)
-                    ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
-                        accountRow(card).listCardRow(i, of: rows, tiled: false)
-                    }
-                    if let people {
-                        NavigationLink(value: Page.people) {
-                            ListRow(icon: nil, title: "People", line: nil,
-                                    figure: signedMoney(people, books.grouping, books.currency, owedSign(people, owed: kind.owed)))
+                    Section {
+                        ForEach(cards) { accountRow($0) }
+                        if let people {
+                            NavigationLink(value: Page.people) {
+                                ListRow(icon: nil, title: "People", line: nil,
+                                        figure: signedMoney(people, books.grouping, books.currency, owedSign(people, owed: kind.owed)))
+                            }
                         }
-                        .listCardRow(cards.count, of: rows, tiled: false)
+                    } header: {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true)
+                            TotalHeader(text: kind.name,
+                                        total: signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, owed: kind.owed)))
+                        }
                     }
+                    .headerProminence(.increased)
                 }
                 if v.hasClosed {
                     Button(showClosed ? "Hide closed accounts" : "Load more") { showClosed.toggle() }
                         .frame(maxWidth: .infinity)
-                        .pageBlock()
+                        .onPaper()
                 }
             }
             .pageList()
+            .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
         }
         .navigationTitle("Accounts")
         .bigTitle()
@@ -276,12 +269,11 @@ struct CategoriesScreen: View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             ScrollViewReader { scroll in
                 List {
-                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted) }
+                    ForEach(v.rows) { c in
                         NavigationLink(value: Page.category(c.id)) {
                             ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
                         }
-                        .listCardRow(i, of: v.rows.count)
                     }
                 }
                 .pageList()

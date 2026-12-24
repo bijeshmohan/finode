@@ -1,13 +1,11 @@
 package app.finode.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,9 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +23,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SuggestionChip
@@ -50,17 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.EntryForm
@@ -103,6 +95,14 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 internal const val SAVED_OFFLINE = "Saved on this phone. It will sync when you're back online."
 
@@ -171,20 +171,21 @@ fun AddScreen(
 @Composable
 private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, onBack: (() -> Unit)?, open: Open) {
     val t = LocalTokens.current
-    Column(modifier.fillMaxSize()) {
-        PageTitle("Edit entry", onBack = onBack)
-        Text(
-            when (why) {
-                "person" -> "This entry is done with a person. Change it from their page: undo it there and record it again."
-                "shared" -> "This bill is shared with people. Change it in finode on the web for now."
-                else -> "This entry has more lines than this screen shows. Change it in finode on the web."
-            },
-            color = t.text,
-            modifier = Modifier.padding(16.dp),
-        )
-        val person = form.personPage
-        if (why == "person" && person != null) {
-            Box(Modifier.padding(16.dp)) { ConnectedButtons(listOf(GroupButton("Open their page", primary = true) { open("person/$person") })) }
+    Page(modifier, "Edit entry", onBack = onBack) {
+        Column {
+            Text(
+                when (why) {
+                    "person" -> "This entry is done with a person. Change it from their page: undo it there and record it again."
+                    "shared" -> "This bill is shared with people. Change it in finode on the web for now."
+                    else -> "This entry has more lines than this screen shows. Change it in finode on the web."
+                },
+                color = t.text,
+                modifier = Modifier.padding(16.dp),
+            )
+            val person = form.personPage
+            if (why == "person" && person != null) {
+                Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Open their page", primary = true) { open("person/$person") })) }
+            }
         }
     }
 }
@@ -529,7 +530,7 @@ private fun EntryEditor(
                                         "Counts in the budget, like any of your accounts."
                                     },
                                     color = paint.muted,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                             // The accounts chosen, which may post on a day of their own (a card that posts later).
@@ -547,8 +548,8 @@ private fun EntryEditor(
                             related?.let { r ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("Related to", color = paint.muted, fontSize = 12.sp)
-                                        Text(r.title + " · " + dateChip(r.date, books.today), color = paint.ink, fontSize = 15.sp)
+                                        Text("Related to", color = paint.muted, style = MaterialTheme.typography.bodySmall)
+                                        Text(r.title + " · " + dateChip(r.date, books.today), color = paint.ink, style = MaterialTheme.typography.bodyLarge)
                                     }
                                     IconButton(onClick = { related = null }) { FinIcon("close", size = 20.dp, tint = paint.muted, label = "Not related") }
                                 }
@@ -678,7 +679,7 @@ private fun PayeeFields(
     }
     if (person != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Saved in ${person.name}'s activity. Nothing is owed.", color = t.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("Saved in ${person.name}'s activity. Nothing is owed.", color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = onPerson) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Take the person off") }
         }
     }
@@ -686,11 +687,13 @@ private fun PayeeFields(
 
 @Composable
 private fun TickRow(label: String, on: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = on, onCheckedChange = null)
-        Spacer(Modifier.width(12.dp))
-        Text(label, color = LocalTokens.current.text, fontSize = 15.sp)
-    }
+    SegmentedListItem(
+        checked = on,
+        onCheckedChange = { onClick() },
+        shapes = pieceShapes(),
+        colors = pieceColors(),
+        leadingContent = { Checkbox(checked = on, onCheckedChange = null) },
+    ) { Text(label) }
 }
 
 /** The day an account posts its line, when not the entry's own (a card that posts a day or two later). */
@@ -725,14 +728,14 @@ private fun IncomeShareFields(
     PeopleField(options, people, onPeople)
     people.forEach { id -> ShareValueField(names[id].orEmpty(), values[id].orEmpty(), "Amount") { values[id] = it } }
     if (people.isNotEmpty()) {
-        Text("Each person's part of the income", color = t.muted, fontSize = 13.sp)
+        Text("Each person's part of the income", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         TickRow("Someone else received some of it for you", othersReceived, onOthers)
         if (othersReceived) {
             people.forEach { id -> ShareValueField(names[id].orEmpty() + " received", received[id].orEmpty(), "Amount") { received[id] = it } }
         }
     }
     if (income == null) {
-        Text(note, color = t.muted, fontSize = 13.sp)
+        Text(note, color = t.muted, style = MaterialTheme.typography.bodyMedium)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -747,7 +750,7 @@ private fun IncomeShareFields(
 private fun ShareValueField(name: String, value: String, label: String, onChange: (String) -> Unit) {
     val t = LocalTokens.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(name, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(name, color = t.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         FilledField(
             value = value,
             onValueChange = { onChange(cleanAmount(it, 2)) },
@@ -763,8 +766,8 @@ private fun ShareValueField(name: String, value: String, label: String, onChange
 private fun PreviewLine(label: String, amount: String, strong: Boolean, books: Books) {
     val t = LocalTokens.current
     Row {
-        Text(label, color = if (strong) t.text else t.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(formatMoney(amount, books.grouping), fontFamily = FigureFont, fontSize = 14.sp, color = t.text)
+        Text(label, color = if (strong) t.text else t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(formatMoney(amount, books.grouping), fontFamily = FigureFont, style = MaterialTheme.typography.bodyMedium, color = t.text)
     }
 }
 
@@ -777,22 +780,11 @@ private fun PeopleField(options: List<PickOption>, chosen: List<String>, onChang
     val names = options.filter { it.id in chosen }.joinToString(", ") { it.label }
     ChoiceField("Shared with", names.ifEmpty { null }) { open = true }
     if (!open) return
-    ModalBottomSheet(onDismissRequest = { open = false }) {
-        LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            items(options, key = { it.id }) { option ->
+    ModalBottomSheet(onDismissRequest = { open = false }, containerColor = t.bg) {
+        LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            itemsIndexed(options, key = { _, x -> x.id }) { i, option ->
                 val on = option.id in chosen
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onChange(if (on) chosen - option.id else chosen + option.id) }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = on, onCheckedChange = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(option.label, color = t.text, modifier = Modifier.weight(1f))
-                }
-                HorizontalDivider(color = t.border)
+                Piece(i, options.size) { TickRow(option.label, on) { onChange(if (on) chosen - option.id else chosen + option.id) } }
             }
             item {
                 Button(onClick = { open = false }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(52.dp)) { Text("Done") }
@@ -801,21 +793,34 @@ private fun PeopleField(options: List<PickOption>, chosen: List<String>, onChang
     }
 }
 
-/** A labelled field that opens a sheet, drawn as a Material filled field. */
+/** A labelled field that opens a sheet: Material's filled field with its arrow, tapped as one button. */
 @Composable
 internal fun ChoiceField(label: String, value: String?, empty: String = "Choose", onClick: () -> Unit) {
     val t = LocalTokens.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            .background(t.container)
-            .drawBehind { drawLine(t.muted, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Text(label, color = t.muted, fontSize = 12.sp)
-        Text(value ?: empty, color = if (value == null) t.faint else t.text, fontSize = 16.sp)
+    Box {
+        TextField(
+            value = value ?: empty,
+            onValueChange = {},
+            readOnly = true,
+            enabled = false,
+            label = { Text(label) },
+            trailingIcon = { FinIcon("caret", size = 24.dp, tint = t.muted) },
+            singleLine = true,
+            colors = TextFieldDefaults.colors(
+                disabledContainerColor = t.container,
+                disabledTextColor = if (value == null) t.faint else t.text,
+                disabledLabelColor = t.muted,
+                disabledIndicatorColor = t.muted,
+            ),
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(TextFieldDefaults.shape)
+                .clickable(role = Role.DropdownList, onClick = onClick)
+                .semantics { contentDescription = "$label: ${value ?: empty}" },
+        )
     }
 }
 

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import app.finode.R
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,15 +31,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.AccountCard
 import app.finode.api.AccountsView
 import app.finode.api.Api
@@ -62,10 +56,16 @@ import app.finode.api.ApiError
 import app.finode.api.savedCopy
 import app.finode.api.CategoriesView
 import app.finode.money.Sign
-import app.finode.money.formatMoney
 import app.finode.money.signOf
 import app.finode.money.signedMoney
-import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 
 /** Reads a view (again whenever [keys] change) and shows it. The copy the phone kept of it shows at once, and the
  * server's answer replaces it when it comes (2026-12-13: pages open instantly); placeholder shapes only when the phone
@@ -88,7 +88,7 @@ fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifie
     }
     val v = value
     if (v == null) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
             val message = error
             if (message != null) LoadError(message) { attempt++ } else Placeholder()
         }
@@ -110,7 +110,7 @@ fun LazyListScope.loadsMore(listed: Int, failed: Boolean, retry: () -> Unit, mor
     item(key = "more-$listed") {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (failed) {
-                Text("Couldn’t load the rest.", color = LocalTokens.current.muted, fontSize = 14.sp)
+                Text("Couldn’t load the rest.", color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = retry) { Text("Try again") }
             } else {
                 LaunchedEffect(Unit) { more() }
@@ -120,12 +120,22 @@ fun LazyListScope.loadsMore(listed: Int, failed: Boolean, retry: () -> Unit, mor
     }
 }
 
-/** A page's scrolling list, with room at the bottom for the Add button. */
+/** A page ([Page]) that is one scrolling list, with room at the bottom for the Add button. */
 @Composable
-fun PageList(modifier: Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
-    LazyColumn(modifier.fillMaxSize(), state = state) {
-        content()
-        item { Spacer(Modifier.height(96.dp)) }
+fun PageList(
+    modifier: Modifier,
+    title: String,
+    sub: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
+    Page(modifier, title, sub, onBack, actions) {
+        LazyColumn(Modifier.fillMaxSize(), state = state) {
+            content()
+            item { Spacer(Modifier.height(96.dp)) }
+        }
     }
 }
 
@@ -147,27 +157,22 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
     if (adding) NewAccountSheet(api, { adding = false }, done)
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
-        PageList(modifier) {
-            item {
-                PageTitle("Accounts", actions = {
-                    ActionButton("plus", "New account") { adding = true }
-                    avatar()
-                })
-            }
+        PageList(
+            modifier,
+            "Accounts",
+            actions = {
+                ActionButton("plus", "New account") { adding = true }
+                avatar()
+            },
+        ) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Net worth", color = t.muted, fontSize = 15.sp)
+                            Text("Net worth", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                             if (v.netWorthLines.isNotEmpty()) CaretButton("How net worth is worked out") { explaining = true }
                         }
-                        val sign = signOf(v.netWorth)
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
-                            val symbol = withCurrency("", books.currency).takeUnless { it.startsWith(" ") } ?: ""
-                            Text(sign.text + symbol, color = t.muted, fontFamily = FigureFont, fontSize = 28.sp, fontWeight = FontWeight.Medium)
-                            Text(formatMoney(v.netWorth, books.grouping).removePrefix("−"), color = t.text, fontFamily = FigureFont, fontSize = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp, maxLines = 1)
-                        }
+                        HeroFigure(signedMoney(v.netWorth, books.grouping, books.currency, signOf(v.netWorth)))
                         val inBudget = v.inBudget
                         val outside = v.outsideBudget
                         if (inBudget != null && outside != null) {
@@ -181,21 +186,21 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                             val held = signedMoney(v.inAccounts, books.grouping, books.currency, signOf(v.inAccounts)) + " in your accounts"
                             val cards = if (signOf(v.owedOnCards) == Sign.NONE) "" else
                                 " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, owedSign(v.owedOnCards, true)) + " on cards"
-                            Text(held + cards, color = t.muted, fontSize = 13.sp)
+                            Text(held + cards, color = t.muted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             }
             // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
             item(key = "transactions") {
-                Box(Modifier.padding(top = 12.dp).listCardPiece(0, 1)) {
-                    ListRow(icon = null, title = "All transactions", line = null, onClick = { open("transactions") }, inCard = true)
+                ListPiece(0, 1, Modifier.padding(top = 12.dp)) {
+                    ListRow(icon = null, title = "All transactions", line = null, onClick = { open("transactions") })
                 }
             }
             if (v.pinned.isNotEmpty()) {
                 item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
                 itemsIndexed(v.pinned, key = { _, x -> "p-" + x.id }) { i, card ->
-                    Box(Modifier.listCardPiece(i, v.pinned.size)) { AccountRow(card, books, withIcon = true) { open("account/${card.id}") } }
+                    ListPiece(i, v.pinned.size) { AccountRow(card, books, withIcon = true) { open("account/${card.id}") } }
                 }
             }
             v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->
@@ -207,7 +212,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                             signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, kind.owed)),
                             color = t.muted,
                             fontFamily = FigureFont,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
@@ -217,18 +222,17 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                 val people = kind.people?.takeUnless { signOf(it) == Sign.NONE }
                 val rows = cards.size + if (people == null) 0 else 1
                 itemsIndexed(cards, key = { _, x -> x.id }) { i, card ->
-                    Box(Modifier.listCardPiece(i, rows)) { AccountRow(card, books) { open("account/${card.id}") } }
+                    ListPiece(i, rows) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
                 if (people != null) {
                     item(key = "people-${kind.type}") {
-                        Box(Modifier.listCardPiece(cards.size, rows)) {
+                        ListPiece(cards.size, rows) {
                             ListRow(
                                 icon = null,
                                 title = "People",
                                 line = null,
                                 figure = signedMoney(people, books.grouping, books.currency, owedSign(people, kind.owed)),
                                 onClick = { open("people") },
-                                inCard = true,
                             )
                         }
                     }
@@ -251,11 +255,11 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
 private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) {
     val t = LocalTokens.current
     ActionSheet("Net worth", onDismiss) {
-        Text("Every account at what was paid, Reserve, Loan and people included.", color = t.muted, fontSize = 14.sp)
+        Text("Every account at what was paid, Reserve, Loan and people included.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         v.netWorthLines.forEach { line ->
             Row(Modifier.fillMaxWidth()) {
-                Text((if (line.owed) "less " else "") + line.name, color = t.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text(signedMoney(line.amount, books.grouping, books.currency, if (line.owed) Sign.OUT else signOf(line.amount)), color = t.text, fontFamily = FigureFont, fontSize = 15.sp)
+                Text((if (line.owed) "less " else "") + line.name, color = t.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(signedMoney(line.amount, books.grouping, books.currency, if (line.owed) Sign.OUT else signOf(line.amount)), color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
             }
         }
         HorizontalDivider()
@@ -276,7 +280,6 @@ private fun AccountRow(card: AccountCard, books: Books, withIcon: Boolean = fals
         line = null, // name and balance only: a card's bill is on its own page (the owner's choice, 2026-12-15)
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
         onClick = onClick,
-        inCard = true,
     )
 }
 
@@ -311,7 +314,7 @@ fun TypeIcon(icon: String, inBudget: Boolean, size: Dp = 22.dp, tint: Color = bu
 private fun KeyLine(colour: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(colour))
-        Text(text, color = LocalTokens.current.muted, fontSize = 13.sp)
+        Text(text, color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -334,34 +337,28 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
         // The other kind's list starts at its top, with the switch still pinned; coming back to the page keeps its place.
         var shown by rememberSaveable { mutableStateOf(v.tab) }
         LaunchedEffect(v.tab) {
-            if (shown != v.tab && list.firstVisibleItemIndex >= 1) list.scrollToItem(1)
+            if (shown != v.tab) list.scrollToItem(0)
             shown = v.tab
         }
-        // The title scrolls away with the list as on the other pages (2026-12-23); the switch stays at the top (the
-        // owner's choice, 2026-12-24).
-        PageList(modifier, list) {
-            item {
-                PageTitle("Categories", pinned = true, actions = {
-                    ActionButton("plus", "New category") { adding = true }
-                    avatar()
-                })
-            }
+        // The switch stays under the bar as the list scrolls (the owner's choice, 2026-12-24).
+        PageList(
+            modifier,
+            "Categories",
+            actions = {
+                ActionButton("plus", "New category") { adding = true }
+                avatar()
+            },
+            state = list,
+        ) {
             stickyHeader(key = "kind") {
-                // The buttons keep 4dp of their touch target clear above themselves.
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, top = PINNED_TOP - 4.dp, bottom = 12.dp)) {
-                    kinds.forEachIndexed { i, (key, label) ->
-                        SegmentedButton(
-                            selected = tab == key,
-                            onClick = { tab = key },
-                            shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
-                        ) { Text(label) }
-                    }
+                Box(Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    KindToggle(kinds, tab) { tab = it }
                 }
             }
             if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
             itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
-                Box(Modifier.listCardPiece(i, v.rows.size)) {
-                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { open("category/${c.id}") }, tint = c.tint, inCard = true)
+                ListPiece(i, v.rows.size) {
+                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { open("category/${c.id}") }, tint = c.tint)
                 }
             }
         }
@@ -370,61 +367,45 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
 
 // ---------------------------------------------------------------- Settings
 
-/** A row of an expressive segmented list: the group's ends round, the rows between tight. */
+/** A row of Settings: its icon, what it is, and what it is set to. */
 @Composable
 fun SettingRow(icon: String, label: String, value: String, first: Boolean, last: Boolean, onClick: (() -> Unit)? = null) {
-    val t = LocalTokens.current
-    val big = 24.dp
-    val small = 6.dp
-    val shape = RoundedCornerShape(
-        topStart = if (first) big else small, topEnd = if (first) big else small,
-        bottomStart = if (last) big else small, bottomEnd = if (last) big else small,
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(t.surface)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        IconTile(icon)
-        Text(label, color = t.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Text(value, color = t.muted, fontSize = 15.sp)
+    val index = if (first) 0 else 1
+    Piece(index, if (last) index + 1 else index + 2) {
+        ListCell(
+            onClick = onClick,
+            leading = { IconTile(icon) },
+            trailing = if (value.isEmpty()) null else ({ Text(value, color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium) }),
+        ) { Text(label) }
+    }
+}
+
+/** A setting that is on or off: the whole row turns its switch. */
+@Composable
+private fun SwitchRow(icon: String, label: String, line: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    ListPiece(0, 1, modifier) {
+        ListCell(
+            onClick = { onChange(!on) },
+            modifier = Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(on)
+            },
+            leading = { IconTile(icon) },
+            supporting = { Text(line) },
+            trailing = { Switch(checked = on, onCheckedChange = null) },
+        ) { Text(label) }
     }
 }
 
 /** The app lock's switch: shown only where the phone has a fingerprint, face or screen lock to ask for. */
 @Composable
 internal fun LockSetting() {
-    val t = LocalTokens.current
     val context = LocalContext.current
     if (!AppLock.available(context)) return
     var on by remember { mutableStateOf(AppLock.enabled(context)) }
-    Row(
-        Modifier
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(t.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        IconTile("key")
-        Column(Modifier.weight(1f)) {
-            Text("Lock finode", color = t.text, fontSize = 16.sp)
-            Text("Ask for your fingerprint, face or screen lock when finode opens", color = t.muted, fontSize = 13.sp)
-        }
-        Switch(
-            checked = on,
-            onCheckedChange = {
-                on = it
-                AppLock.setEnabled(context, it)
-            },
-        )
+    SwitchRow("key", "Lock finode", "Ask for your fingerprint, face or screen lock when finode opens", on, Modifier.padding(vertical = 12.dp)) {
+        on = it
+        AppLock.setEnabled(context, it)
     }
 }
 
@@ -432,38 +413,18 @@ internal fun LockSetting() {
  * the phone for leave to notify (Android 13 and later). */
 @Composable
 internal fun BillReminderSetting() {
-    val t = LocalTokens.current
     val context = LocalContext.current
     var on by remember { mutableStateOf(BillReminders.enabled(context) && BillReminders.allowed(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         on = granted
         BillReminders.setEnabled(context, granted)
     }
-    Row(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(t.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        IconTile("bell")
-        Column(Modifier.weight(1f)) {
-            Text("Card bill reminders", color = t.text, fontSize = 16.sp)
-            Text("A morning reminder when a card bill is due within two days or overdue", color = t.muted, fontSize = 13.sp)
+    SwitchRow("bell", "Card bill reminders", "A morning reminder when a card bill is due within two days or overdue", on) { wanted ->
+        if (wanted && !BillReminders.allowed(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            on = wanted
+            BillReminders.setEnabled(context, wanted)
         }
-        Switch(
-            checked = on,
-            onCheckedChange = { wanted ->
-                if (wanted && !BillReminders.allowed(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    on = wanted
-                    BillReminders.setEnabled(context, wanted)
-                }
-            },
-        )
     }
 }

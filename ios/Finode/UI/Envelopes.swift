@@ -36,26 +36,6 @@ private func plainMoney(_ value: String, _ books: Books) -> String {
     withCurrency(formatMoney(value, books.grouping).replacingOccurrences(of: minus, with: ""), books.currency)
 }
 
-/// A quiet heading over the card of envelopes, with what they hold together at the right.
-private struct EnvelopeHeading: View {
-    let text: String
-    let total: String
-    /// It starts the page, right under the title.
-    var leads = false
-    var body: some View {
-        HStack {
-            Text(text)
-            Spacer(minLength: 8)
-            Text(total).monospacedDigit()
-        }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(Tokens.muted)
-        .padding(.top, leads ? 0 : 14)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it at the
 /// right, red only when short. The bar has one length, so the envelopes compare. No icon: those are a category's (the
 /// owner's rule, 2026-12-23).
@@ -64,7 +44,7 @@ struct EnvelopeRowView: View {
     let books: Books
 
     var body: some View {
-        HStack(spacing: 12) {
+        RowStack {
             VStack(alignment: .leading, spacing: 6) {
                 Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
                 if !row.short, let percent = row.percent {
@@ -74,8 +54,6 @@ struct EnvelopeRowView: View {
             Spacer(minLength: 8)
             EnvelopeFigure(text: balanceText(rowFigure(row), books), short: row.short)
         }
-        .frame(minHeight: 40)
-        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }
@@ -86,7 +64,7 @@ private struct EnvelopeFigure: View {
     var short = false
     var body: some View {
         Text(text)
-            .font(.figure(15, weight: .semibold))
+            .font(.figure(.callout, weight: .semibold))
             .foregroundStyle(short ? Tokens.negative : Tokens.text)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -94,21 +72,22 @@ private struct EnvelopeFigure: View {
     }
 }
 
-/// A line's one action, as a pill: ink for the lead (Fill, Take back), quiet for the rest. Its colours are set here, so
-/// they hold in dark mode.
-private struct PillLabel: View {
+/// The words on a line's one action, all as wide as the widest short one so the figures beside them line up.
+private struct LineActionLabel: View {
     let text: String
-    var lead = false
-    var body: some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(lead ? Tokens.bg : Tokens.text)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 14)
-            .frame(minWidth: 74, minHeight: 34)
-            .background(lead ? Tokens.text : Tokens.surface2, in: Capsule())
-            .contentShape(Capsule())
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize().frame(minWidth: 44) }
+}
+
+private extension View {
+    /// iOS's small capsule button, in ink for the lead (Fill, Take back) and quiet for the rest. The label's colour on
+    /// ink is set here, so it holds in dark mode.
+    @ViewBuilder func lineAction(lead: Bool = false) -> some View {
+        if lead {
+            foregroundStyle(Tokens.bg).buttonStyle(.borderedProminent).tint(Tokens.text).buttonBorderShape(.capsule).controlSize(.small)
+        } else {
+            foregroundStyle(Tokens.text).buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+        }
     }
 }
 
@@ -195,38 +174,36 @@ struct EnvelopesScreen: View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.envelopes() }) { (v: EnvelopesView) in
             List {
                 let needs = EnvelopeNeed.all(v)
-                ForEach(Array(needs.enumerated()), id: \.element.id) { index, need in
-                    line(need, v).listCardRow(index, of: needs.count, tiled: false, leads: true)
-                }
+                // Each line has its button, so none has a › as well.
+                if !needs.isEmpty { Section { ForEach(needs) { line($0, v) } }.navigationLinkIndicatorVisibility(.hidden) }
                 if !v.hasBudgetAccounts {
                     Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
                 if v.showIntro && v.hasBudgetAccounts {
                     Text("Put money in an envelope for each thing you spend on. Spending comes out of it.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
                 if !v.rows.isEmpty {
-                    let leads = needs.isEmpty && !v.showIntro
-                    EnvelopeHeading(text: "In envelopes", total: plainMoney(v.inEnvelopes, books), leads: leads).pageBlock(leads: leads)
-                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { index, row in
-                        NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
-                            .listCardRow(index, of: v.rows.count, tiled: false)
+                    Section {
+                        ForEach(v.rows) { row in
+                            NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
+                        }
+                    } header: {
+                        TotalHeader(text: "In envelopes", total: plainMoney(v.inEnvelopes, books))
                     }
                 } else if v.short.isEmpty && v.hasBudgetAccounts {
                     Text("There are no envelopes yet. Add one with +.")
-                        .font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                        .foregroundStyle(Tokens.muted)
                 }
                 // finode's own: entries fill and empty it; its page moves money in and out.
                 if let credit = v.creditLineRow {
-                    Color.clear.frame(height: 6).pageBlock().accessibilityHidden(true)
-                    NavigationLink(value: Page.envelope(credit.envelopeId)) { EnvelopeRowView(row: credit, books: books) }
-                        .listCardRow(0, of: 1, tiled: false)
+                    Section {
+                        NavigationLink(value: Page.envelope(credit.envelopeId)) { EnvelopeRowView(row: credit, books: books) }
+                    }
                 }
             }
             .pageList()
-            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
-            .environment(\.defaultMinListRowHeight, 1)
             .sheet(isPresented: $filling) {
                 FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                    done: { reread += 1; changed() })
@@ -254,45 +231,43 @@ struct EnvelopesScreen: View {
         switch need {
         case let .unallocated(amount):
             let over = sign(of: amount) == .outgoing
-            HStack(spacing: 12) {
+            RowStack {
                 Text("Unallocated").foregroundStyle(Tokens.text).lineLimit(1)
                 Spacer(minLength: 8)
                 EnvelopeFigure(text: balanceText(amount, books), short: over)
                 if over, let fullest = v.fullest {
                     Button {
                         moving = Moving(title: "Take back", from: fullest.envelopeId, to: unallocated, amount: startAmount(amount))
-                    } label: { PillLabel(text: "Take back", lead: true) }
-                        .buttonStyle(.plain)
+                    } label: { LineActionLabel("Take back") }
+                        .lineAction(lead: true)
                 } else if !over, v.hasBudgetAccounts, !(v.short + v.rows).isEmpty {
-                    Button { filling = true } label: { PillLabel(text: "Fill", lead: true) }
-                        .buttonStyle(.plain)
+                    Button { filling = true } label: { LineActionLabel("Fill") }
+                        .lineAction(lead: true)
                         .accessibilityLabel("Fill envelopes")
                 }
             }
-            .frame(minHeight: 40)
-            .padding(.vertical, 6)
         case let .short(row):
-            HStack(spacing: 12) {
+            RowStack {
                 NavigationLink(value: Page.envelope(row.envelopeId)) { EnvelopeRowView(row: row, books: books) }
                 Button {
                     // With nothing in Unallocated the money has to come out of an envelope: the fullest, to begin with.
                     let from = sign(of: v.unallocated) == .incoming ? unallocated : v.fullest?.envelopeId ?? unallocated
                     moving = Moving(title: "Cover \(row.name)", from: from, to: row.envelopeId,
                                     amount: startAmount(row.toCover ?? row.balance))
-                } label: { PillLabel(text: "Cover") }
-                    .buttonStyle(.plain)
+                } label: { LineActionLabel("Cover") }
+                    .lineAction()
                     .accessibilityLabel("Cover \(row.name)")
             }
         case let .sort(count, total):
             NavigationLink(value: Page.toSort) {
-                HStack(spacing: 12) {
+                RowStack {
                     Text(count == 1 ? "1 entry to sort" : "\(count) entries to sort").foregroundStyle(Tokens.text).lineLimit(1)
                     Spacer(minLength: 8)
                     if sign(of: total) != .none { EnvelopeFigure(text: plainMoney(total, books)) }
-                    PillLabel(text: "Sort").accessibilityHidden(true)
+                    Button { open(.toSort) } label: { LineActionLabel("Sort") }
+                        .lineAction()
+                        .accessibilityHidden(true)
                 }
-                .frame(minHeight: 40)
-                .padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
         }
@@ -353,17 +328,13 @@ struct EnvelopeScreen: View {
                         .padding(.top, 6)
                     }
                 }
-                .pageBlock(leads: true)
                 if v.lines.isEmpty {
-                    Text("Nothing has gone in or out of this envelope yet.").font(.footnote).foregroundStyle(Tokens.muted).pageBlock()
+                    Text("Nothing has gone in or out of this envelope yet.").foregroundStyle(Tokens.muted)
                 }
                 let numbered = v.lines.enumerated().map { NumberedLine(id: $0.offset, line: $0.element) }
                 ForEach(byDay(numbered, date: { $0.line.date }), id: \.day) { day in
                     Section {
-                        ForEach(day.rows) { item in
-                            line(item.line)
-                                .cardRow(first: item.id == day.rows.first?.id, last: item.id == day.rows.last?.id, textInset: 0)
-                        }
+                        ForEach(day.rows) { line($0.line) }
                     } header: {
                         DayHeader(date: day.day, books: books)
                     }
@@ -615,7 +586,7 @@ struct FillEnvelopesSheet: View {
                             HStack(spacing: 10) {
                                 Text(e.name).foregroundStyle(Tokens.text).lineLimit(1)
                                 Spacer(minLength: 8)
-                                Text(balanceText(e.balance, books)).font(.figure(13))
+                                Text(balanceText(e.balance, books)).font(.figure(.footnote))
                                     .foregroundStyle(e.short ? Tokens.negative : Tokens.muted)
                             }
                             AmountRow(title: "Fill \(e.name)", amount: Binding(

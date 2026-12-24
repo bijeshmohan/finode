@@ -1,7 +1,6 @@
 package app.finode.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,11 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,12 +26,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.finode.api.PickGroup
 import app.finode.api.PickOption
 import app.finode.entry.envelopeAfter
 import app.finode.money.formatMoney
 import app.finode.money.withCurrency
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.foundation.lazy.itemsIndexed
 
 /** What one row of the Add screen can be, in a sheet: accounts by type with their balances, categories with their icons,
  * or envelopes with what each [holds] ("₹6,000 left", "₹120 short"). The search box also makes a new one of the name
@@ -79,7 +79,7 @@ internal fun PickerSheet(
                 Text(
                     if (chosen == null) title else "${chosen.size} selected",
                     color = t.text,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
@@ -93,15 +93,15 @@ internal fun PickerSheet(
                 }
             }
             FilledField(typed, { typed = it }, label = { Text("Search or add new") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            LazyColumn(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) {
+            LazyColumn(Modifier.weight(1f, fill = false).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 shown.forEach { group ->
                     // One list needs no heading: the sheet's title says it.
                     if (groups.size > 1) {
                         item(key = "g-${group.title}") {
-                            Text(groupTitle(group.title), color = t.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                            Text(groupTitle(group.title), color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                         }
                     }
-                    items(group.options, key = { "${group.title}-${it.id}" }) { option ->
+                    itemsIndexed(group.options, key = { _, x -> "${group.title}-${x.id}" }) { i, option ->
                         val hold = if (onMany != null && chosen == null) {
                             {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -110,20 +110,39 @@ internal fun PickerSheet(
                         } else {
                             null
                         }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(onClick = { tap(option.id) }, onLongClick = hold)
-                                .heightIn(min = 52.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            if (chosen != null) Checkbox(checked = option.id in chosen, onCheckedChange = null)
-                            OptionMark(option, holds)
-                            Text(option.label, color = t.text, modifier = Modifier.weight(1f))
-                            option.balance?.let { Balance(it, holds, books) }
+                        Piece(i, group.options.size) {
+                            val name: @Composable () -> Unit = { Text(option.label) }
+                            val trailing: (@Composable () -> Unit)? = option.balance?.let { { Balance(it, holds, books) } }
+                            if (chosen == null) {
+                                SegmentedListItem(
+                                    onClick = { tap(option.id) },
+                                    shapes = pieceShapes(),
+                                    colors = pieceColors(),
+                                    onLongClick = hold,
+                                    onLongClickLabel = "Select several",
+                                    leadingContent = optionMark(option, holds),
+                                    trailingContent = trailing,
+                                    content = name,
+                                )
+                            } else {
+                                val on = option.id in chosen
+                                val mark = optionMark(option, holds)
+                                SegmentedListItem(
+                                    checked = on,
+                                    onCheckedChange = { tap(option.id) },
+                                    shapes = pieceShapes(),
+                                    colors = pieceColors(),
+                                    leadingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Checkbox(checked = on, onCheckedChange = null)
+                                            mark?.invoke()
+                                        }
+                                    },
+                                    trailingContent = trailing,
+                                    content = name,
+                                )
+                            }
                         }
-                        HorizontalDivider(color = t.border)
                     }
                 }
                 if (chosen == null) {
@@ -138,10 +157,14 @@ internal fun PickerSheet(
     }
 }
 
-@Composable
-private fun OptionMark(option: PickOption, holds: Boolean) {
+/** What leads an option: the envelopes' one mark, or a category's icon; an account has none. */
+private fun optionMark(option: PickOption, holds: Boolean): (@Composable () -> Unit)? {
     val icon = option.icon
-    if (holds) IconTile("mail", 30.dp, "slate") else if (option.balance == null && icon != null) IconTile(icon, 30.dp, option.tint)
+    return when {
+        holds -> ({ IconTile("mail", 32.dp, "slate") })
+        option.balance == null && icon != null -> ({ IconTile(icon, 32.dp, option.tint) })
+        else -> null
+    }
 }
 
 @Composable
@@ -152,6 +175,6 @@ private fun Balance(balance: String, holds: Boolean, books: Books) {
         if (holds) "${withCurrency(formatMoney(now.amount, books.grouping), books.currency)} ${if (now.short) "short" else "left"}" else formatMoney(balance, books.grouping),
         color = if (holds && now.short) t.negative else t.muted,
         fontFamily = FigureFont,
-        fontSize = 14.sp,
+        style = MaterialTheme.typography.bodyMedium,
     )
 }
