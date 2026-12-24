@@ -71,8 +71,7 @@ final class TitleGapTests: XCTestCase {
         try await measure("Category", CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
         try await measure("Envelope", EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
-        try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go)
-            .environmentObject(outbox).environmentObject(Changes()))
+        try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
 
         // TEMP: does a top margin leave a gap over a pinned header?
         for margin in [0.0, 8.0] {
@@ -93,7 +92,9 @@ final class TitleGapTests: XCTestCase {
 
     private let outbox = Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json"))
 
-    private func api() -> Api { Api(base: URL(string: base)!, outbox: outbox, changes: Changes(), onSignedOut: {}) }
+    private let made = Changes()
+
+    private func api() -> Api { Api(base: URL(string: base)!, outbox: outbox, changes: made, onSignedOut: {}) }
 
     private func save(_ path: String, _ answer: Any) throws {
         ViewCache().write(base + path, try JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed))
@@ -114,7 +115,7 @@ final class TitleGapTests: XCTestCase {
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
             page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
-        })
+        }.environmentObject(outbox).environmentObject(made))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
         if scrolled, let list = views(UICollectionView.self, in: window).first {
