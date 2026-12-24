@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package app.finode.ui
 
 import android.app.Application
@@ -8,8 +6,6 @@ import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
-import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -17,34 +13,20 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import app.finode.api.Api
-import app.finode.api.EntryFormView
-import app.finode.api.PickGroup
-import app.finode.api.PickOption
 import app.finode.api.ViewCache
 import app.finode.auth.TokenStore
 import app.finode.books.ListPages
-import app.finode.entry.BillSplit
-import app.finode.entry.Method
 import app.finode.money.Grouping
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -67,7 +49,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
-import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.time.Duration
 
@@ -120,7 +101,7 @@ class TitleGapTest {
 
         val gaps = linkedMapOf<String, Float>()
         fun page(name: String, title: String, content: @Composable () -> Unit) {
-            gaps[name] = measure(name, title, {}, content)
+            gaps[name] = measure(name, title, content)
         }
         page("Envelopes, something to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, {}, done) }
         save("/api/views/envelopes", pages.getValue("/api/views/envelopes").with(
@@ -147,57 +128,13 @@ class TitleGapTest {
         page("Envelope", envelopeName) { EnvelopeScreen(api, books, envelope, 0, at, open, back, done) }
         page("Settings", "Settings") { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
 
-        // TEMPORARY: more pictures, to look at.
-        val scroll = { _: List<SemanticsNode> -> touch(400f, 1300f, 400f, 300f) }
-        fun menu(content: @Composable () -> Unit): @Composable () -> Unit = {
-            content()
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) { AddMenu { } }
-        }
-        val press = { nodes: List<SemanticsNode> ->
-            val at0 = nodes.first { n -> n.config.getOrNull(SemanticsProperties.StateDescription) == "Closed" }.boundsInWindow.center
-            touch(at0.x, at0.y, at0.x, at0.y)
-        }
-        val accounts: @Composable () -> Unit = { AccountsScreen(api, books, 0, at, open, {}, done) }
-        val entry = entries.getValue("rows").jsonArray.first().jsonObject.getValue("id").jsonPrimitive.content
-        measure("x Accounts plus", "Accounts", press, menu(accounts))
-        measure("x Accounts scrolled", "Accounts", scroll, menu(accounts))
-        measure("x Transactions scrolled", "Transactions", scroll) { TransactionsScreen(api, books, 0, at, open, back) }
-        measure("x Categories scrolled", "Categories", scroll) { CategoriesScreen(api, 0, at, open, {}, done) }
-        runCatching { measure("x Entry", "", {}) { EntryScreen(api, books, entry, at, back, open, back) } }.onFailure { println("GAP|x Entry|$it") }
-        fun tap(label: String) = { nodes: List<SemanticsNode> ->
-            val node = nodes.first { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true || text(n) == label }
-            generateSequence(node) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }.invoke()
-            Unit
-        }
-        val picks = listOf("HDFC" to "192070.50", "Visa" to "-210", "Wallet" to "450").map { (n, b) -> PickOption(n, n, budget = true, balance = b) }
-        val spent = listOf("Food" to "utensils", "Groceries" to "cart", "Rent" to "home").map { (n, i) -> PickOption(n, n, icon = i) }
-        save("/api/views/entry-form", Json.encodeToJsonElement(EntryFormView.serializer(), EntryFormView(books.today, listOf(PickGroup("Cash", picks), PickGroup("Expense", spent)), total = "1240", payee = "DMart")))
-        fun more(name: String, title: String, act: (List<SemanticsNode>) -> Unit, content: @Composable () -> Unit) {
-            runCatching { measure(name, title, act, content) }.onFailure { println("GAP|$name|$it") }
-        }
-        more("y Filter", "Transactions", tap("Filter")) { TransactionsScreen(api, books, 0, at, open, back) }
-        more("y New account", "Accounts", tap("New account"), accounts)
-        more("y Order", "Settings", tap("Order of account types")) { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
-        more("y Look", "Settings", tap("Appearance")) { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
-        more("y Month", "Transactions", tap("September")) { TransactionsScreen(api, books, 0, at, open, back) }
-        more("y Pick", "Accounts", {}) { accounts(); PickerSheet("From", listOf(PickGroup("Cash", picks), PickGroup("Expense", spent)), books, false, "account", emptySet(), null, {}, {}, {}) {} }
-        more("y Pick several", "Accounts", {}) { accounts(); PickerSheet("From", listOf(PickGroup("Cash", picks)), books, false, "account", emptySet(), listOf("HDFC"), {}, {}, {}) {} }
-        more("y Split", "Accounts", {}) { accounts(); BillSplitSheet(api, books, listOf(PickOption("a", "Alice"), PickOption("b", "Bob"), PickOption("c", "Carol")), "1240", books.today, BillSplit(people = listOf("a", "b")), {}) {} }
-        more("y Add", "", {}) { AddScreen(api, books, at, onBack = back) { } }
-        RuntimeEnvironment.setQualifiers("+night")
-        more("y Split dark", "Accounts", {}) { accounts(); BillSplitSheet(api, books, listOf(PickOption("a", "Alice"), PickOption("b", "Bob")), "1240", books.today, BillSplit(method = Method.EXACT, people = listOf("a")), {}) {} }
-        more("y Person dark", "Alice", {}) { PersonScreen(api, books, id("/api/views/people/", "Alice"), 0, at, open, back, done) }
-        measure("x Accounts dark", "Accounts", press, menu(accounts))
-        measure("x Transactions dark", "Transactions", {}) { TransactionsScreen(api, books, 0, at, open, back) }
-        measure("x Envelopes dark", "Envelopes", {}) { EnvelopesScreen(api, books, 0, at, open, {}, done) }
-
         // Right under the bar; a switch is a little smaller than the room it is tapped in.
         assertEquals("$gaps", emptyMap<String, Float>(), gaps.filterValues { it !in -0.6f..4.6f })
     }
 
     /** Draws a page and answers how far under its top bar (120dp, or 152dp with a quiet line under the title: Material's
      * own heights) the first thing is drawn: a card's edge, a switch's, or the line of text that a heading sits on. */
-    private fun measure(name: String, title: String, act: (List<SemanticsNode>) -> Unit, content: @Composable () -> Unit): Float {
+    private fun measure(name: String, title: String, content: @Composable () -> Unit): Float {
         // Frames come as the clock is moved on, as on a phone. Left alone each frame moves the clock itself, and the
         // loading page's endless pulse never lets the test go on.
         ShadowChoreographer.setPaused(true)
@@ -213,7 +150,6 @@ class TitleGapTest {
         val activity = controller.get()
         activity.setContent { FinodeTheme { Box(Modifier.fillMaxSize().background(LocalTokens.current.bg)) { content() } } }
         val window = activity.window.decorView
-        screen = window
         var texts = emptyList<SemanticsNode>()
         // The page's copy is read on another thread and shown on this one, which here runs only when told to.
         for (turn in 1..200) {
@@ -228,23 +164,12 @@ class TitleGapTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
         }
 
-        act(roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) })
-        repeat(30) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
-
         val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
         window.draw(Canvas(picture))
-        ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.draw(Canvas(picture))
         // Read once drawn: drawing lays out what came last.
         texts = roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) }.filter { it.config.getOrNull(SemanticsProperties.Text) != null }
         val reports = File("build/reports/title-gap").apply { mkdirs() }
         File(reports, name.replace(Regex("[^A-Za-z0-9]+"), "-") + ".png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-
-        // TEMPORARY: the picture in the log.
-        val small = Bitmap.createScaledBitmap(picture, picture.width * 3 / 4, picture.height * 3 / 4, true)
-        val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
-        java.util.Base64.getEncoder().encodeToString(bytes).chunked(4000).forEachIndexed { n, part -> println("PIC|$name|$n|$part") }
-        texts.filter { text(it) in listOf("Income", "Transfer", "Expense", "One", "Two") }.forEach { println("GAP|$name|${text(it)} ${it.boundsInWindow}") }
-        if (title.isEmpty()) return 0f
 
         val density = activity.resources.displayMetrics.density
         val head = texts.filter { text(it) == title }.maxByOrNull { it.boundsInWindow.height } ?: error("$name never showed its title: ${texts.map(::text)}")
@@ -255,23 +180,8 @@ class TitleGapTest {
         // A card is cut from the page's edge to edge; text starts at the top of its line, not of its ink.
         val line = texts.map { it.boundsInWindow.top }.filter { it >= end }.minOrNull() ?: Float.MAX_VALUE
         val gap = (minOf(first.toFloat(), line) - end) / density
-        println("GAP|$name|$gap")
         controller.pause().stop().destroy()
         return gap
-    }
-
-    // TEMPORARY: a finger down at one place and up at another.
-    private var screen: View? = null
-
-    private fun touch(x: Float, y: Float, toX: Float, toY: Float) {
-        val start = SystemClock.uptimeMillis()
-        fun send(action: Int, px: Float, py: Float) {
-            MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, px, py, 0).let { screen!!.dispatchTouchEvent(it); it.recycle() }
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
-        }
-        send(MotionEvent.ACTION_DOWN, x, y)
-        if (x != toX || y != toY) for (i in 1..20) send(MotionEvent.ACTION_MOVE, x + (toX - x) * i / 20, y + (toY - y) * i / 20)
-        send(MotionEvent.ACTION_UP, toX, toY)
     }
 
     private fun text(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("")

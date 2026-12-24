@@ -8,14 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import app.finode.entry.Kind
@@ -65,9 +62,6 @@ class AddMenuTest {
     fun `a tap offers the three kinds and a pick opens one`() {
         compose.onNodeWithContentDescription("New transaction").performClick()
         for (kind in listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE)) compose.onNodeWithText(kind.label).assertIsDisplayed()
-        // TEMPORARY: the picture in the log.
-        val bytes = java.io.ByteArrayOutputStream().also { compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
-        java.util.Base64.getEncoder().encodeToString(bytes).chunked(4000).forEachIndexed { n, part -> println("PIC|z Menu|$n|$part") }
         assertEquals(emptyList<Kind>(), picked)
         compose.onNodeWithText(Kind.TRANSFER.label).performClick()
         compose.waitForIdle()
