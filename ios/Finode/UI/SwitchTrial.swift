@@ -18,17 +18,36 @@ struct SwitchTrial: View {
     private var rows: some View { List { ForEach(0..<40) { Text("\(tab) \($0 + 1)") } } }
     private var list: some View { rows.pageList() }
 
+    @State private var top: CGFloat = 0
+    private var flat: some View {
+        Picker("Kind", selection: $tab) { Text("Income").tag("income"); Text("Expense").tag("expense") }
+            .pickerStyle(.segmented).padding(.horizontal, 20).padding(.top, titleGap).padding(.bottom, 8)
+    }
+
+    /// The switch over the list, in each of the ways tried.
+    @ViewBuilder private var over: some View {
+        switch kind {
+        case "plain": kinds.offset(y: pulled)
+        case "geo", "geoNoBar": kinds.offset(y: top).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: .top)
+        case "geoFlat": flat.offset(y: top).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: .top)
+        case "geoPad", "soft": kinds.padding(.top, top).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: .top)
+        case "split": flat.padding(.top, top).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: .top)
+        default: EmptyView()
+        }
+    }
+
     @ViewBuilder private var page: some View {
         switch kind {
         case "real":
             CategoriesScreen(api: Api(base: URL(string: Self.base)!, outbox: Outbox(), changes: Changes(), onSignedOut: {}), changes: 0, changed: {})
-        case "neg":
+        case "none": list.navigationTitle("Categories").bigTitle()
+        default:
             rows.pageList(room: 47)
+                .onScrollGeometryChange(for: CGFloat.self) { max($0.contentInsets.top, -$0.contentOffset.y) } action: { top = $1 }
                 .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
-                .safeAreaPadding(.top, -47)
-                .safeAreaBar(edge: .top, spacing: 0) { kinds.offset(y: pulled) }
+                .modifier(TrialBar(kind: kind, pulled: pulled, kinds: kinds, flat: flat))
+                .overlay(alignment: .top) { over }
                 .navigationTitle("Categories").bigTitle()
-        default: list.navigationTitle("Categories").bigTitle()
         }
     }
 
@@ -53,6 +72,29 @@ struct SwitchTrial: View {
     }
 }
 
+private struct TrialBar<Kinds: View, Flat: View>: ViewModifier {
+    let kind: String
+    let pulled: CGFloat
+    let kinds: Kinds
+    let flat: Flat
+
+    func body(content: Content) -> some View {
+        switch kind {
+        case "plain", "geoNoBar": content
+        case "zeroPad": content.safeAreaBar(edge: .top, spacing: 0) { kinds.offset(y: pulled).frame(height: 47).padding(.bottom, -47) }
+        case "soft": content.safeAreaBar(edge: .top, spacing: 0) { none { kinds.opacity(0.02).allowsHitTesting(false).accessibilityHidden(true).offset(y: pulled) } }
+        case "split": content.safeAreaBar(edge: .top, spacing: 0) {
+            none { flat.hidden().overlay { Capsule().fill(.clear).glassEffect(.regular, in: Capsule()).padding(.horizontal, 20).padding(.top, titleGap).padding(.bottom, 8) }.offset(y: pulled) }
+        }
+        default: content.safeAreaBar(edge: .top, spacing: 0) { none { kinds.hidden() } }
+        }
+    }
+
+    private func none(@ViewBuilder _ bar: () -> some View) -> some View {
+        Color.clear.frame(height: 0).overlay(alignment: .top) { bar().fixedSize(horizontal: false, vertical: true) }
+    }
+}
+
 /// Writes a line for every frame in which something moved: time, offset, inset, bar's bottom, switch's top, finger down, titles.
 @MainActor
 private final class TrialNotes: NSObject {
@@ -70,9 +112,20 @@ private final class TrialNotes: NSObject {
 
     private func all<V: UIView>(_ type: V.Type, _ view: UIView) -> [V] { ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { all(type, $0) } }
 
+    private var ticks = 0
+    private func noteTouch(_ window: UIWindow) {
+        ticks += 1
+        guard ticks % 120 == 0, let control = all(UISegmentedControl.self, window).last else { return }
+        let frame = control.convert(control.bounds, to: window)
+        let hit = window.hitTest(CGPoint(x: frame.midX + 60, y: frame.midY), with: nil)
+        let chain = sequence(first: hit ?? window, next: \.superview).prefix(5).map { "\(type(of: $0))\($0.frame)" }.joined(separator: " < ")
+        file?.write(Data("HIT controls \(all(UISegmentedControl.self, window).count) at \(frame): \(chain)\n".utf8))
+    }
+
     @objc private func tick() {
         guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
               let list = all(UICollectionView.self, window).first(where: { $0.contentSize.height > window.bounds.height }) else { return }
+        noteTouch(window)
         func at(_ view: UIView?) -> CGRect {
             guard let view else { return .zero }
             let layer = view.layer.presentation() ?? view.layer

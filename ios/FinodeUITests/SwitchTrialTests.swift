@@ -3,7 +3,7 @@ import XCTest
 /// Temporary: real drags over the Categories page's top, drawn in each way; the app notes every frame.
 final class SwitchTrialTests: XCTestCase {
     @MainActor func testDrags() throws {
-        for kind in ["real", "neg"] {
+        for kind in ["real", "plain", "geo", "geoNoBar", "geoFlat", "geoPad", "zeroPad", "soft", "split"] {
             let app = XCUIApplication()
             app.launchArguments = ["-trial", kind]
             app.launch()
@@ -19,18 +19,16 @@ final class SwitchTrialTests: XCTestCase {
                     print("SHOT|\(kind)-\(name)|\(n)|\(String(text[from..<min(from + 900, text.count)]))")
                 }
             }
-            for dy in [-90, 90, -65, 65, -45, 45, 60] as [CGFloat] { drag(dy) }
-            drag(-150, 600); drag(150, 600)
-            drag(-35)
-            shoot("part")
-            drag(-200)
-            shoot("stuck")
-            XCTAssertTrue(app.staticTexts["income 5"].exists || app.staticTexts["income 8"].exists)
             app.buttons["Expense"].firstMatch.tap()
             sleep(2)
-            XCTAssertTrue(app.staticTexts["expense 1"].isHittable, "A tap on the switch did not change the list")
-            shoot("expense")
-            drag(120); shoot("after-pull")
+            print("STATE|\(kind)|TAP at rest \(app.staticTexts["expense 3"].exists)")
+            for dy in [-65, 65, -45, 60] as [CGFloat] { drag(dy) }
+            drag(-300)
+            app.buttons["Income"].firstMatch.tap()
+            sleep(2)
+            print("STATE|\(kind)|TAP stuck \(app.staticTexts["income 3"].exists || app.staticTexts["income 7"].exists)")
+            drag(-260)
+            shoot("stuck")
             app.terminate()
             let notes = (try? String(contentsOfFile: "/tmp/finode-trial-\(kind).txt", encoding: .utf8)) ?? "none"
             for line in notes.split(separator: "\n") { print("STATE|\(kind)|\(line)") }
