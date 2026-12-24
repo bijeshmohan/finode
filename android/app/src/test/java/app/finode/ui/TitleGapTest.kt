@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package app.finode.ui
 
 import android.app.Application
@@ -6,6 +8,8 @@ import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -13,7 +17,17 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +47,7 @@ import app.finode.books.ListPages
 import app.finode.entry.BillSplit
 import app.finode.entry.Method
 import app.finode.money.Grouping
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -135,21 +150,29 @@ class TitleGapTest {
         page("Settings", "Settings") { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
 
         // TEMPORARY: more pictures, to look at.
-        val scroll = { nodes: List<SemanticsNode> ->
-            repeat(6) { nodes.mapNotNull { it.config.getOrNull(SemanticsActions.ScrollBy)?.action }.forEach { it(0f, 300f) }; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)) }
-        }
+        val scroll = { _: List<SemanticsNode> -> touch(400f, 1300f, 400f, 300f) }
         fun menu(content: @Composable () -> Unit): @Composable () -> Unit = {
             content()
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) { AddMenu { } }
         }
         val press = { nodes: List<SemanticsNode> ->
-            val plus = nodes.first { n -> n.config.getOrNull(SemanticsProperties.StateDescription) == "Closed" }
-            plus.config.getOrNull(SemanticsActions.OnClick)!!.action!!.invoke()
-            Unit
+            val at0 = nodes.first { n -> n.config.getOrNull(SemanticsProperties.StateDescription) == "Closed" }.boundsInWindow.center
+            touch(at0.x, at0.y, at0.x, at0.y)
         }
         val accounts: @Composable () -> Unit = { AccountsScreen(api, books, 0, at, open, {}, done) }
         val entry = entries.getValue("rows").jsonArray.first().jsonObject.getValue("id").jsonPrimitive.content
         measure("x Accounts plus", "Accounts", press, menu(accounts))
+        measure("x Plain menu", "Accounts", {}) {
+            var on by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { delay(500); on = true }
+            accounts()
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                FloatingActionButtonMenu(on, { ToggleFloatingActionButton(on, { on = it }) { Text("+") } }) {
+                    FloatingActionButtonMenuItem({}, { Text("One") }, { Text("1") })
+                    FloatingActionButtonMenuItem({}, { Text("Two") }, { Text("2") })
+                }
+            }
+        }
         measure("x Accounts scrolled", "Accounts", scroll, menu(accounts))
         measure("x Transactions scrolled", "Transactions", scroll) { TransactionsScreen(api, books, 0, at, open, back) }
         measure("x Categories scrolled", "Categories", scroll) { CategoriesScreen(api, 0, at, open, {}, done) }
@@ -203,6 +226,7 @@ class TitleGapTest {
         val activity = controller.get()
         activity.setContent { FinodeTheme { Box(Modifier.fillMaxSize().background(LocalTokens.current.bg)) { content() } } }
         val window = activity.window.decorView
+        screen = window
         var texts = emptyList<SemanticsNode>()
         // The page's copy is read on another thread and shown on this one, which here runs only when told to.
         for (turn in 1..200) {
@@ -232,6 +256,7 @@ class TitleGapTest {
         val small = Bitmap.createScaledBitmap(picture, picture.width * 3 / 4, picture.height * 3 / 4, true)
         val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
         java.util.Base64.getEncoder().encodeToString(bytes).chunked(4000).forEachIndexed { n, part -> println("PIC|$name|$n|$part") }
+        texts.filter { text(it) in listOf("Income", "Transfer", "Expense", "One", "Two") }.forEach { println("GAP|$name|${text(it)} ${it.boundsInWindow}") }
         if (title.isEmpty()) return 0f
 
         val density = activity.resources.displayMetrics.density
@@ -246,6 +271,20 @@ class TitleGapTest {
         println("GAP|$name|$gap")
         controller.pause().stop().destroy()
         return gap
+    }
+
+    // TEMPORARY: a finger down at one place and up at another.
+    private var screen: View? = null
+
+    private fun touch(x: Float, y: Float, toX: Float, toY: Float) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, px: Float, py: Float) {
+            MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, px, py, 0).let { screen!!.dispatchTouchEvent(it); it.recycle() }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+        }
+        send(MotionEvent.ACTION_DOWN, x, y)
+        if (x != toX || y != toY) for (i in 1..20) send(MotionEvent.ACTION_MOVE, x + (toX - x) * i / 20, y + (toY - y) * i / 20)
+        send(MotionEvent.ACTION_UP, toX, toY)
     }
 
     private fun text(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("")

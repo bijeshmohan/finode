@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -392,7 +393,10 @@ fun ActionButtons(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
     val share = buttons.size <= 4
     // The group fails to measure its menu button when it is made to fill a width, so only its box does.
     Box(modifier.fillMaxWidth()) {
-        ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }, modifier = if (share) Modifier.fillMaxWidth() else Modifier) {
+        ButtonGroup(
+            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it, colors = IconButtonDefaults.filledTonalIconButtonColors()) },
+            modifier = if (share) Modifier.fillMaxWidth() else Modifier,
+        ) {
             buttons.forEach { b ->
                 customItem(
                     buttonGroupContent = {
@@ -437,7 +441,8 @@ fun KindToggle(options: List<Pair<String, String>>, selected: String, modifier: 
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                if (on) {
+                // Four words leave no room for the tick; the ink and the shape say it too.
+                if (on && options.size < 4) {
                     FinIcon("check", size = 18.dp, tint = LocalContentColor.current)
                     Spacer(Modifier.width(6.dp))
                 }
