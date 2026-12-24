@@ -66,18 +66,38 @@
 .payeeLabel input {
   font-weight: 500;
 }
-/* The name once there is one, right under the amount: a tap changes it. */
+/* + Payee, right under the amount; the name takes its place. */
+.addPayee {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 2.375rem;
+  padding: 0 var(--space-4) 0 var(--space-3-5);
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.addPayee :global(.icon) {
+  width: 1rem;
+  height: 1rem;
+}
+/* The name once there is one: a tap changes it. */
 .payeeName {
   align-self: center;
   max-width: 100%;
-  min-height: var(--tap);
+  min-height: 2.375rem;
   padding: 0 var(--space-3);
   overflow: hidden;
   border: 0;
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -86,6 +106,7 @@
 .chips {
   display: flex;
   flex-wrap: nowrap;
+  justify-content: safe center;
   gap: var(--space-2);
   overflow-x: auto;
 }

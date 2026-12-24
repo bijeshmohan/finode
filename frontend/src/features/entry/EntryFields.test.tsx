@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { pickKind } from "../../test/kinds";
+import { fromMenu, pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
 import { row } from "../transactions/fixtures";
 import { EntryScreen } from "./EntryScreen";
@@ -83,7 +83,7 @@ describe("the payee", () => {
     await userEvent.click(screen.getByRole("button", { name: "Payee: Swiggy Instamart" }));
     expect(screen.getByLabelText("Payee")).toHaveValue("Swiggy Instamart");
     await userEvent.type(screen.getByLabelText("Payee"), "{Enter}");
-    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Choose");
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Account");
   });
 
   it("after an @, a person is named on the entry and sent with it", async () => {
@@ -107,25 +107,23 @@ describe("the payee", () => {
 });
 
 describe("the date", () => {
-  it("is a chip that names the day", async () => {
+  it("names the day", async () => {
     await open();
     expect(screen.getByLabelText("Date").closest("label")).toHaveTextContent("Today");
   });
 });
 
 describe("a related entry", () => {
-  it("is chosen under More, sent with the entry, and can be taken off", async () => {
+  it("is found from the menu, sent with the entry, and can be taken off", async () => {
     const { fetch } = await open();
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
-    await userEvent.click(screen.getByRole("button", { name: "Related to an earlier entry" }));
+    await fromMenu("Related entry");
     await userEvent.type(await screen.findByLabelText("Search transactions"), "ama");
     await userEvent.click(await screen.findByRole("button", { name: /Amazon/ }));
-    expect(screen.getByText("Related to")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Related to .*Amazon/ }));
     await userEvent.click(screen.getByRole("button", { name: "Remove the link" }));
-    await userEvent.click(screen.getByRole("button", { name: "Related to an earlier entry" }));
+    expect(screen.queryByRole("button", { name: /^Related to/ })).not.toBeInTheDocument();
+    await fromMenu("Related entry");
     await userEvent.click(await screen.findByRole("button", { name: /Amazon/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "More" })).toHaveAttribute("aria-pressed", "true");
     await saveExpense();
     expect(await sent(fetch)).toMatchObject({ related_id: "r1" });
   });
@@ -134,8 +132,11 @@ describe("a related entry", () => {
 describe("the note and its tags", () => {
   it("tags picked in the row and made in its search are sent; a # in the note stays text", async () => {
     const { fetch } = await open();
-    await userEvent.click(screen.getByRole("button", { name: "Add a note" }));
-    await userEvent.type(screen.getByLabelText("Note"), "lunch #work");
+    await fromMenu("Note");
+    await userEvent.type(screen.getByLabelText("Note"), "lunch #work{Enter}");
+    expect(screen.getByRole("button", { name: "Note: lunch #work" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Tags" })).not.toBeInTheDocument();
+    await fromMenu("Tags");
     await userEvent.click(await screen.findByRole("button", { name: "goa-trip" }));
     expect(screen.getByRole("button", { name: "goa-trip" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Find or add a tag" }));
@@ -147,6 +148,9 @@ describe("the note and its tags", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create team-lunch" }));
     await userEvent.click(screen.getByRole("button", { name: "Close the search" }));
     expect(screen.getByRole("button", { name: "team-lunch" })).toHaveAttribute("aria-pressed", "true");
+    // Under the payee they are one quiet line, which closes the row again.
+    await userEvent.click(screen.getByRole("button", { name: "Tags: goa-trip, team-lunch" }));
+    expect(screen.queryByRole("group", { name: "Tags" })).not.toBeInTheDocument();
     await saveExpense();
     expect(await sent(fetch)).toMatchObject({ comment: "lunch #work", tags: ["goa-trip", "team-lunch"] });
   });

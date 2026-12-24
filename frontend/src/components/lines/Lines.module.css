@@ -1,60 +1,56 @@
-/* The Add screen's card: the amount, then a row for each account, category and envelope. */
+/* The Add screen's quiet page: the amount and what is said under it, then a row for each account, category and envelope. */
+.said {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2-5);
+  padding-block: var(--said-pad, var(--space-4));
+}
+/* Many rows: the amount gives them some of its room, so the page still fits without scrolling. */
+.said.close {
+  gap: var(--space-1);
+  padding-block: 0 var(--space-3);
+}
 .total {
+  --text-hero: 1em;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  gap: var(--space-1);
-  padding-block: var(--total-pad, 0); /* the Add screen gives its amount room (features/entry/EntryPage.module.css) */
+  gap: 0.06em;
+  max-width: 100%;
+  line-height: 1.1;
 }
-/* Many rows: the amount gives them some of its room, so the page still fits without scrolling. */
-.total.close {
-  padding-block: var(--total-close, 0);
+.total > div {
+  font-size: 1em;
 }
 .symbol {
-  padding-top: var(--space-3);
+  padding-top: 0.32em;
   color: var(--text);
-  font-size: var(--text-xl);
+  font-size: 0.38em;
   font-weight: 600;
+  line-height: 1;
 }
 .code {
   align-self: flex-end;
-  padding-bottom: var(--space-5);
+  padding-bottom: var(--space-3);
   color: var(--muted);
   font-size: var(--text-base);
   font-weight: 500;
 }
 .card {
-  --row-h: 2.9rem;
-  --tile: 1.75rem;
-  --tile-icon: 1rem;
-  padding: var(--space-0-5) var(--space-3-5);
-  border: 1px solid var(--tile-border);
-  border-radius: 1.4rem;
-  background: var(--surface);
+  --row-h: 3.25rem;
+  --tile: 1.9rem;
+  --tile-icon: 1.1rem;
 }
 .dense {
-  --row-h: 2.25rem;
+  --row-h: 2.4rem;
+  --tile: 1.65rem;
 }
-/* A part: its quiet name at the left, its rows beside it. */
-.group {
-  display: flex;
-}
+/* A part (its accounts, its categories): a hairline between two parts, none inside one. */
 .group + .group {
   border-top: 1px solid var(--border);
-}
-.label {
-  flex: none;
-  width: 4.5rem;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  line-height: var(--row-h);
-}
-.rows {
-  position: relative;
-  flex: 1;
-  min-width: 0;
 }
 .row {
   display: flex;
@@ -65,7 +61,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--space-2-5);
+  gap: var(--space-3);
   min-width: 0;
   min-height: var(--row-h);
   padding: 0;
@@ -83,18 +79,17 @@
   box-sizing: border-box;
   width: var(--tile);
   height: var(--tile);
-  border-radius: 50%;
-  background: var(--surface);
   color: var(--text);
 }
-/* The marks here are small ones (the icon's own size is an attribute). */
-.card .pick svg {
-  width: 1rem;
-  height: 1rem;
+.mark svg {
+  width: 1.35rem;
+  height: 1.35rem;
 }
-.dashed {
-  border: 1.2px dashed var(--muted);
-  background: none;
+.pick [data-icon-tile] svg {
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+}
+.row[data-open] .mark {
   color: var(--muted);
 }
 .text {
@@ -105,10 +100,14 @@
   column-gap: var(--space-1-5);
   min-width: 0;
 }
+/* From, To or Into, before the name of the account. */
+.way {
+  color: var(--muted);
+}
 .name {
   overflow: hidden;
   max-width: 100%;
-  font-size: var(--text-base);
+  font-size: var(--text-input);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -119,7 +118,7 @@
 }
 .sub,
 .short {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -130,26 +129,12 @@
   color: var(--negative);
   font-weight: 700;
 }
-.chevron {
-  display: grid;
-  flex: none;
-  color: var(--muted);
-  pointer-events: none;
-}
-.chevron :global(.icon) {
-  width: 1rem;
-  height: 1rem;
-}
 .rowAmount {
   display: flex;
   flex: none;
   align-items: baseline;
   gap: var(--space-1-5);
   color: var(--text);
-}
-.rowAmount small {
-  color: var(--muted);
-  font-size: var(--text-xs);
 }
 .figure {
   display: inline-flex;
@@ -187,26 +172,4 @@
   font-size: var(--text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-/* Swap rides on the line between From and To. */
-.swap {
-  position: absolute;
-  right: var(--space-8);
-  bottom: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--text);
-  transform: translateY(50%);
-  cursor: pointer;
-}
-.swap :global(.icon) {
-  width: 1rem;
-  height: 1rem;
 }

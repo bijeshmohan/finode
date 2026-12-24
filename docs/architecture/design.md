@@ -57,10 +57,10 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 
 The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) is the most used and the most designed:
 
-- A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. On a phone nothing is focused (that would raise the keypad over the screen); the grey `0.00` stays until the first digit.
-- A kind switcher, **Expense · Income · Transfer**, whose pill glides to the chosen button. The kind only narrows the account pickers.
-- **One card** laid out like an entry's own page: a row for the account, the category and the envelope, each with a quiet label. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
-- The **date is a chip** at the top, and nothing optional takes room before it is used: **+ Payee**, **Note**, **Split** and **More** are chips under the card, and the form ends with Save alone.
+- A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. On a phone nothing is focused (that would raise the keypad over the screen); the grey `0` stays until the first digit. **+ Payee** sits right under it, and becomes the field, then the name.
+- The kind, **Expense**, **Income** or **Transfer**, is plain text at the top: a tap changes it. The kind only narrows the account pickers.
+- **Three plain rows**: the account, the category and the envelope. A row says what goes there until something is chosen, then only its name. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
+- The **date** is plain text at the top, and nothing optional takes room before it is used: tags, a split, a note and the rest are in the **…** menu beside Save, and what was said there reads as quiet text under the payee.
 - **Payee suggestions** only while typing, one row on any width.
 
 ## Amounts

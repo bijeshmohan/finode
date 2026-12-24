@@ -184,17 +184,19 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
   );
 }
 
-/** The split on the Add screen: a card of its own under the entry's, that says who and how much they owe, and opens the
- * sheet to change it. */
+/** The split on the Add screen: a quiet line under the payee that says who and how much they owe, and opens the sheet to
+ * change it. */
 export function SplitRow({
   share,
   people,
   total,
+  className,
   onOpen,
 }: {
   share: ExpenseShareState;
   people: EntryFormView["people"];
   total: string;
+  className: string | undefined;
   onOpen: () => void;
 }) {
   const cash = useSignedMoney();
@@ -208,19 +210,10 @@ export function SplitRow({
       ? messageOf(preview.error)
       : "";
   return (
-    <button type="button" className={styles.row} aria-haspopup="dialog" onClick={onOpen}>
-      <span className={styles.rowLabel}>With</span>{" "}
-      <span className={styles.rowMark} aria-hidden="true">
-        <Icon name="user" />
-      </span>
-      <span className={styles.rowText}>
-        <span className={styles.rowName}>{namesOf(names)}</span>{" "}
-        <span className={styles.rowSays} aria-live="polite">
-          {says}
-        </span>
-      </span>
-      <span className={styles.rowMore} aria-hidden="true">
-        <Icon name="chevron-right" />
+    <button type="button" className={className} aria-haspopup="dialog" onClick={onOpen}>
+      <Icon name="user" />
+      <span>
+        <span className="sr-only">With</span> {namesOf(names)} <span aria-live="polite">{says}</span>
       </span>
     </button>
   );

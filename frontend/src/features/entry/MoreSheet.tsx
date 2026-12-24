@@ -1,10 +1,8 @@
-// What few entries need, behind the More chip: the day an account posts its line, when it is not the entry's own (a
-// card that posts a day or two later), and the earlier entry this one belongs with (a refund, a reversal).
-import { useState } from "react";
-
+// What few entries need, from the "…" menu: the day an account posts its line, when it is not the entry's own (a card
+// that posts a day or two later), and the earlier entry this one belongs with (a refund, a reversal), already chosen.
 import { Sheet } from "../../components/Sheet";
 import type { Row } from "../transactions/queries";
-import { RelatedSheet, useRowName } from "./RelatedPicker";
+import { useRowName } from "./RelatedPicker";
 import styles from "./MoreSheet.module.css";
 
 export interface PostingRow {
@@ -14,37 +12,17 @@ export interface PostingRow {
   date: string;
 }
 
-interface MoreSheetProps {
+interface PostingSheetProps {
   /** The entry's day: a line cannot post before it. */
   date: string;
   postings: PostingRow[];
   onPosting: (key: string, date: string | null) => void;
-  related: Row | null;
-  onRelated: (row: Row | null) => void;
-  /** The entry being edited: never related to itself. */
-  exclude?: string | undefined;
   onClose: () => void;
 }
 
-export function MoreSheet({ date, postings, onPosting, related, onRelated, exclude, onClose }: MoreSheetProps) {
-  const nameOf = useRowName();
-  const [finding, setFinding] = useState(false);
-  if (finding) {
-    return (
-      <RelatedSheet
-        exclude={exclude}
-        onClose={() => {
-          setFinding(false);
-        }}
-        onPick={(row) => {
-          onRelated(row);
-          setFinding(false);
-        }}
-      />
-    );
-  }
+export function PostingSheet({ date, postings, onPosting, onClose }: PostingSheetProps) {
   return (
-    <Sheet open onClose={onClose} title="More">
+    <Sheet open onClose={onClose} title="Posting day">
       <div className={styles.sheet}>
         {postings.map((row) => (
           <label key={row.key} className={styles.line}>
@@ -60,34 +38,39 @@ export function MoreSheet({ date, postings, onPosting, related, onRelated, exclu
             />
           </label>
         ))}
-        {related ? (
-          <div className={styles.line}>
-            <span>
-              <small>Related to</small>
-              <b>{nameOf(related)}</b>
-            </span>
-            <button
-              type="button"
-              className={styles.link}
-              aria-label="Remove the link"
-              onClick={() => {
-                onRelated(null);
-              }}
-            >
-              Remove
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className={`${styles.line} ${styles.wide}`}
-            onClick={() => {
-              setFinding(true);
-            }}
-          >
-            Related to an earlier entry
+      </div>
+      <button type="button" className={styles.done} onClick={onClose}>
+        Done
+      </button>
+    </Sheet>
+  );
+}
+
+interface RelatedEntrySheetProps {
+  related: Row;
+  onRemove: () => void;
+  onChange: () => void;
+  onClose: () => void;
+}
+
+/** The entry this one relates to: another one, or none. */
+export function RelatedEntrySheet({ related, onRemove, onChange, onClose }: RelatedEntrySheetProps) {
+  const nameOf = useRowName();
+  return (
+    <Sheet open onClose={onClose} title="Related entry">
+      <div className={styles.sheet}>
+        <div className={styles.line}>
+          <span>
+            <small>Related to</small>
+            <b>{nameOf(related)}</b>
+          </span>
+          <button type="button" className={styles.link} aria-label="Remove the link" onClick={onRemove}>
+            Remove
           </button>
-        )}
+        </div>
+        <button type="button" className={`${styles.line} ${styles.wide}`} onClick={onChange}>
+          Choose another
+        </button>
       </div>
       <button type="button" className={styles.done} onClick={onClose}>
         Done

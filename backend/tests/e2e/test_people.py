@@ -67,7 +67,7 @@ def test_settle_opens_the_add_screen_with_what_is_owed(signed_in_page: Page, api
     page.goto(f"/people/{who['id']}")
     page.get_by_role("link", name="Settle", exact=True).click()
     page.wait_for_url("**/transactions/new**")
-    expect(page.get_by_label("Amount", exact=True)).to_have_value("500.00")
+    expect(page.get_by_label("Amount", exact=True)).to_have_value("500")
     expect(side(page, "From")).to_contain_text("Alice")  # they pay you back
     expect(note(page)).to_have_text("Alice pays back in full.")
     page.get_by_label("Amount", exact=True).fill("200")

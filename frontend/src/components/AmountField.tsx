@@ -21,17 +21,19 @@ interface AmountFieldProps {
   /** Whether what is typed is refused as it stands (a group's budget below its categories): drawn red. Undefined: not
    * checked here. */
   invalid?: boolean;
+  /** Written the short way (the Add screen): 0 while empty, 1,740 and not 1,740.00. */
+  short?: boolean;
   /** The screen brings its own keypad (the Add screen on a phone): the phone's keyboard stays down. */
   keypad?: boolean;
 }
 
 const KEPT = /[\d.-]/;
 
-/** The big amount is as wide as what is typed (in characters, a comma counting about half), at least "0.00", so the
- * currency sign in front sits against the digits. */
-function widthOf(text: string): CSSProperties {
-  const commas = text.split(",").length - 1;
-  return { "--n": Math.max(text.length - 0.55 * commas, 4) } as CSSProperties;
+/** The big amount is as wide as what is typed (in characters, a comma or a point counting about half), at least what it shows while
+ * empty, so the currency sign in front sits against the digits. */
+function widthOf(text: string, empty: string): CSSProperties {
+  const marks = text.replace(/[^,.]/g, "").length;
+  return { "--n": Math.max(text.length - 0.55 * marks, empty.length) } as CSSProperties;
 }
 
 /** How many characters that make the amount come before `caret` in `text`. */
@@ -77,9 +79,11 @@ export function AmountField({
   big = false,
   autoFocus = false,
   invalid,
+  short = false,
   keypad = false,
 }: AmountFieldProps) {
   const input = useRef<HTMLInputElement>(null);
+  const zero = places && !short ? `0.${"0".repeat(places)}` : "0";
   const caret = useRef<number | null>(null);
 
   useLayoutEffect(() => {
@@ -99,14 +103,14 @@ export function AmountField({
         ref={input}
         id={id}
         className={styles.input}
-        style={big ? widthOf(value) : undefined}
+        style={big ? widthOf(value, zero) : undefined}
         type="text"
         inputMode={keypad ? "none" : "decimal"}
         autoComplete="off"
         // The Add screen's amount on a computer (the screen decides; never on a phone, where it would raise the keypad).
         // eslint-disable-next-line jsx-a11y-x/no-autofocus
         autoFocus={autoFocus}
-        placeholder={places ? `0.${"0".repeat(places)}` : "0"}
+        placeholder={zero}
         aria-invalid={invalid}
         value={value}
         onChange={(event) => {
@@ -127,7 +131,8 @@ export function AmountField({
           onChange(next);
         }}
         onBlur={() => {
-          const tidy = groupAmount(tidyAmount(value, places), grouping);
+          const whole = tidyAmount(value, places);
+          const tidy = groupAmount(short ? whole.replace(/\.0+$/, "") : whole, grouping);
           if (tidy !== value) onChange(tidy);
         }}
       />
