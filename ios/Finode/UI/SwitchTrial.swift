@@ -14,14 +14,28 @@ struct SwitchTrial: View {
             .padding(.horizontal, 20).padding(.top, titleGap).padding(.bottom, 8)
     }
 
-    private var list: some View { List { ForEach(0..<40) { Text("Row \($0)") } }.pageList() }
+    @State private var pulled: CGFloat = 0
+    private var rows: some View { List { ForEach(0..<40) { Text("Row \($0)") } } }
+    private var list: some View { rows.pageList() }
 
     @ViewBuilder private var page: some View {
         switch kind {
         case "real":
             CategoriesScreen(api: Api(base: URL(string: Self.base)!, outbox: Outbox(), changes: Changes(), onSignedOut: {}), changes: 0, changed: {})
-        case "bar": list.safeAreaBar(edge: .top, spacing: 0) { kinds }.navigationTitle("Categories").bigTitle()
-        case "glide": list.barUnderTitle { kinds }.navigationTitle("Categories").bigTitle()
+        case "overlay", "edge":
+            rows.pageList(under: 47)
+                .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+                .overlay(alignment: .top) {
+                    Group { if kind == "edge" { EdgeBar { kinds } } else { kinds } }.fixedSize(horizontal: false, vertical: true).offset(y: pulled)
+                }
+                .navigationTitle("Categories").bigTitle()
+        case "zero":
+            rows.pageList(under: 47)
+                .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+                .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: 0).overlay(alignment: .top) { kinds.fixedSize(horizontal: false, vertical: true).offset(y: pulled) } }
+                .navigationTitle("Categories").bigTitle()
+        case "outer":
+            VStack(spacing: 0) { list }.safeAreaBar(edge: .top, spacing: 0) { kinds }.navigationTitle("Categories").bigTitle()
         default: list.navigationTitle("Categories").bigTitle()
         }
     }
@@ -44,6 +58,46 @@ struct SwitchTrial: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .onAppear { TrialNotes.shared.start(kind) }
+    }
+}
+
+/// UIKit's own way to carry the top's soft edge down to a bar that sits over a list.
+private struct EdgeBar<Bar: View>: UIViewRepresentable {
+    @ViewBuilder let bar: () -> Bar
+
+    final class Holder: UIView {
+        let edge = UIScrollEdgeElementContainerInteraction()
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            var above = superview
+            while let view = above, edge.scrollView == nil {
+                edge.scrollView = Self.list(in: view)
+                above = view.superview
+            }
+        }
+        private static func list(in view: UIView) -> UIScrollView? {
+            if let list = view as? UICollectionView { return list }
+            for sub in view.subviews { if let list = list(in: sub) { return list } }
+            return nil
+        }
+    }
+
+    func makeUIView(context: Context) -> Holder {
+        let holder = Holder()
+        holder.edge.edge = .top
+        holder.addInteraction(holder.edge)
+        let inside = UIHostingConfiguration { bar() }.margins(.all, 0).makeContentView()
+        inside.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(inside)
+        NSLayoutConstraint.activate([
+            inside.topAnchor.constraint(equalTo: holder.topAnchor), inside.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+            inside.leadingAnchor.constraint(equalTo: holder.leadingAnchor), inside.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
+        ])
+        return holder
+    }
+
+    func updateUIView(_ holder: Holder, context: Context) {
+        (holder.subviews.first as? UIView & UIContentView)?.configuration = UIHostingConfiguration { bar() }.margins(.all, 0)
     }
 }
 

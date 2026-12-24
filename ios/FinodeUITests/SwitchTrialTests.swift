@@ -3,7 +3,7 @@ import XCTest
 /// Temporary: real drags over the Categories page's top, drawn in each way; the app notes every frame.
 final class SwitchTrialTests: XCTestCase {
     @MainActor func testDrags() throws {
-        for kind in ["real", "bar", "none", "glide"] {
+        for kind in ["overlay", "edge", "zero", "outer"] {
             let app = XCUIApplication()
             app.launchArguments = ["-trial", kind]
             app.launch()
@@ -22,9 +22,9 @@ final class SwitchTrialTests: XCTestCase {
             for dy in [-90, 90, -65, 65, -45, 45, 60] as [CGFloat] { drag(dy) }
             drag(-150, 600); drag(150, 600)
             drag(-35)
-            if kind != "bar" { shoot("part") }
+            shoot("part")
             drag(-200)
-            if kind != "bar" { shoot("stuck") }
+            shoot("stuck")
             app.terminate()
             let notes = (try? String(contentsOfFile: "/tmp/finode-trial-\(kind).txt", encoding: .utf8)) ?? "none"
             for line in notes.split(separator: "\n") { print("STATE|\(kind)|\(line)") }
