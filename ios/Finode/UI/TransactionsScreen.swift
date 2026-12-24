@@ -23,6 +23,7 @@ struct TransactionsScreen: View {
     @State private var filtering = false
     @State private var choosingMonth = false
     @State private var upcomingOpen = false
+    @EnvironmentObject private var outbox: Outbox
 
     private var thisMonth: String { String(books.today.prefix(7)) }
 
@@ -114,6 +115,9 @@ struct TransactionsScreen: View {
         let rows = view.rows
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
+        // What comes first, right under the title: what the list is narrowed to, what waits, what is dated ahead, a day.
+        let waits = tag == nil && view.applied.isEmpty && !outbox.items.isEmpty
+        let plain = view.applied.isEmpty && !waits
         List {
             ForEach(view.applied) { a in
                 HStack {
@@ -123,10 +127,10 @@ struct TransactionsScreen: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Clear \(a.label)")
                 }
-                .pageBlock()
+                .pageBlock(leads: a.id == view.applied.first?.id)
             }
             // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
-            if tag == nil && view.applied.isEmpty { WaitingToSync(api: api, books: books) }
+            if tag == nil && view.applied.isEmpty { WaitingToSync(api: api, books: books, leads: true) }
             if !view.upcoming.isEmpty {
                 HeroCard {
                     Button { upcomingOpen.toggle() } label: {
@@ -148,12 +152,12 @@ struct TransactionsScreen: View {
                         }
                     }
                 }
-                .pageBlock()
+                .pageBlock(leads: plain)
             }
             if rows.isEmpty {
                 Text(filter.count > 0 ? "Nothing matches in \(monthName(current))." : "Nothing recorded in \(monthName(current)).")
                     .foregroundStyle(Tokens.muted)
-                    .pageBlock()
+                    .pageBlock(leads: plain && view.upcoming.isEmpty)
             }
             let spent = Dictionary((view.days ?? []).map { ($0.date, $0.spent) }, uniquingKeysWith: { a, _ in a })
             ForEach(byDay(rows, date: \.date), id: \.day) { day in
@@ -164,7 +168,8 @@ struct TransactionsScreen: View {
                             .onAppear { if r.id == early { more() } }
                     }
                 } header: {
-                    DayHeader(date: day.day, books: books, spent: spent[day.day])
+                    DayHeader(date: day.day, books: books, spent: spent[day.day],
+                              leads: plain && view.upcoming.isEmpty && day.day == rows.first?.date)
                 }
             }
             if rows.count < view.total {

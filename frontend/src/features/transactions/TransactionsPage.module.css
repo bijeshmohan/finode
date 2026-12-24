@@ -10,12 +10,16 @@
 .filterbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-height: 2.5rem;
   margin: 0 0 var(--space-1);
   font-size: var(--text-md);
   color: var(--muted);
+}
+/* What was found, Filter and the month share one row, so the list starts near the title. */
+.summary {
+  flex: 1;
+  min-width: 0;
 }
 .summary b {
   color: var(--text);
@@ -23,6 +27,7 @@
 }
 .filterOpen {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1-5);
   min-height: 2.5rem;

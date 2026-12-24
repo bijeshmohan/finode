@@ -116,12 +116,14 @@ struct StuckBar: View {
 struct WaitingToSync: View {
     let api: Api
     let books: Books
+    /// It starts the page, right under the title.
+    var leads = false
     @EnvironmentObject private var outbox: Outbox
     @State private var chosen: Pending?
 
     var body: some View {
         if !outbox.items.isEmpty {
-            SectionHeading(text: "Waiting to sync").pageBlock()
+            SectionHeading(text: "Waiting to sync", leads: leads).pageBlock(leads: leads)
             ForEach(outbox.items) { item in
                 Button { chosen = item } label: {
                     ListRow(

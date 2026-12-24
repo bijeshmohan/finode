@@ -308,7 +308,7 @@ export function AssistantsPage() {
       </div>
       {view && (
         <>
-          <h2 className={styles.label}>Connected</h2>
+          <h2 className={`${styles.label} ${styles.first}`}>Connected</h2>
           <div className={styles.tile}>
             <Connected apps={view.apps} tokens={view.tokens} />
           </div>

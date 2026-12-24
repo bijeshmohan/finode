@@ -52,13 +52,15 @@ import java.time.LocalDate
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /** Pages open on the copy the phone kept of them, then read the server behind it (2026-12-13: the apps should feel
  * instant). While this is in the coroutine's context, a read answers from the copy kept on the phone without asking
- * the server, and throws when there is none. */
-object SavedFirst : AbstractCoroutineContextElement(SavedFirst), CoroutineContext.Key<SavedFirst>
+ * the server, and throws when there is none. It names itself as its key only once it exists: handed to a parent's
+ * constructor it would still be null, and every page would crash as it opened (2026-12-24). */
+object SavedFirst : CoroutineContext.Element, CoroutineContext.Key<SavedFirst> {
+    override val key: CoroutineContext.Key<*> get() = this
+}
 
 /** The copy of a read kept on the phone, or null when there is none: [load] is the same call a page makes. */
 suspend fun <T> savedCopy(load: suspend () -> T): T? =

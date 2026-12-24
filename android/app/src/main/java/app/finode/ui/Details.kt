@@ -199,14 +199,11 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 }
             }
             item {
-                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                    MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
-                }
-            }
-            item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
+                        // Its month leads the card, as on an account's page. A category is what money went on or came in
+                        // as: no month ahead (envelopes hold the budget).
+                        MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
                         val b = v.budget
                         if (b != null) {
                             Text("Left in ${monthName(v.month)}", color = t.muted, fontSize = 15.sp)
@@ -247,7 +244,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
         val t = LocalTokens.current
         PageList(modifier) {
             item { PageTitle("To-do", onBack = onBack) }
-            item { SectionHeading("Needs you", Modifier.padding(horizontal = 16.dp)) }
+            item { SectionHeading("Needs you", Modifier.padding(horizontal = 16.dp), first = true) }
             if (todo.cardBills.isEmpty()) {
                 item { Text("Nothing needs you.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }

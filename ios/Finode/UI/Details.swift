@@ -49,7 +49,8 @@ struct EntryScreen: View {
                     if let problem { Text(problem).foregroundStyle(Tokens.danger).padding(.horizontal, 4) }
                 }
                 .padding(.horizontal, 20)
-                .padding(.vertical, 4)
+                .padding(.top, titleGap)
+                .padding(.bottom, 4)
             }
             .background(Tokens.bg)
             .contentMargins(.bottom, 32, for: .scrollContent)
@@ -152,13 +153,12 @@ struct CategoryScreen: View {
                             }
                         }
                     }
-                    .pageBlock()
+                    .pageBlock(leads: true)
                 }
-                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
-                MonthButton(month: v.month, thisMonth: thisMonth, max: thisMonth) { month = $0 }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .pageBlock()
                 HeroCard {
+                    // Its month leads the card, as on an account's page. A category is what money went on or came in as:
+                    // no month ahead (envelopes hold the budget).
+                    MonthButton(month: v.month, thisMonth: thisMonth, max: thisMonth) { month = $0 }
                     if let b = v.budget {
                         Text("Left in \(monthName(v.month))").font(.subheadline).foregroundStyle(Tokens.muted)
                         let negative = b.available.hasPrefix("-")
@@ -175,7 +175,7 @@ struct CategoryScreen: View {
                         HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
                     }
                 }
-                .pageBlock()
+                .pageBlock(leads: v.closedOn == nil)
                 SectionHeading(text: "\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")").pageBlock()
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
@@ -251,7 +251,7 @@ struct TodoScreen: View {
         Loaded(key: "\(changes)", load: { (try await api.todo(), try await api.comingUp()) }) { (pair: (TodoView, ComingUpView)) in
             let (todo, coming) = pair
             List {
-                SectionHeading(text: "Needs you").pageBlock()
+                SectionHeading(text: "Needs you", leads: true).pageBlock(leads: true)
                 if todo.cardBills.isEmpty {
                     Text("Nothing needs you.").foregroundStyle(Tokens.muted).pageBlock()
                 }
@@ -282,6 +282,8 @@ struct TodoScreen: View {
                 }
             }
             .pageList()
+            // A heading's row as tall as its words: at a row's usual height it would sit lower under the title.
+            .environment(\.defaultMinListRowHeight, 1)
         }
         .navigationTitle("To-do")
         .bigTitle()

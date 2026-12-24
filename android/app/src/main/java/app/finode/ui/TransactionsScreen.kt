@@ -95,6 +95,10 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     // of its own stands in: one with nothing in it would lose the place.
     val place = rememberLazyListState()
     val start = remember { LazyListState() }
+    val upcoming = view?.upcoming.orEmpty()
+    val applied = view?.applied.orEmpty()
+    // Nothing stands between the title and the days.
+    val daysFirst = applied.isEmpty() && waiting.isEmpty() && upcoming.isEmpty() && !rows.isNullOrEmpty()
     LazyColumn(modifier.fillMaxSize(), state = if (rows == null) start else place) {
         item {
             val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
@@ -105,23 +109,23 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 tag ?: "Transactions",
                 sub = monthName(month) + year + if (rows != null) " · $count ${if (count == 1) "transaction" else "transactions"}$spent" else "",
                 onBack = onBack,
+                pinned = daysFirst,
             ) {
                 ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
                 MonthChip(month, thisMonth, max = thisMonth) { month = it }
             }
         }
-        view?.applied?.takeIf { it.isNotEmpty() }?.let { applied ->
+        if (applied.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     applied.forEach { a -> AppliedLine(a) { filter = without(filter, a.key) } }
                 }
             }
         }
-        waitingToSync(books, waiting) { chosen = it }
-        val upcoming = view?.upcoming.orEmpty()
+        waitingToSync(books, waiting, first = applied.isEmpty()) { chosen = it }
         if (upcoming.isNotEmpty()) {
             item {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
                     HeroCard {
                         Row(Modifier.fillMaxWidth().clickable { upcomingOpen = !upcomingOpen }, verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -165,7 +169,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 val daySpent = view?.days.orEmpty().associate { it.date to it.spent }
                 val early = if (list.size < total) earlyRow(list)?.id else null
                 val more = { shown = list.size + ListPages.PAGE }
-                byDay(list, books, date = { it.date }, key = { it.id }, spent = daySpent) { row ->
+                byDay(list, books, date = { it.date }, key = { it.id }, spent = daySpent, first = daysFirst) { row ->
                     if (row.id == early) LaunchedEffect(early) { more() }
                     EntryRowView(row, books) { open("entry/${row.id}") }
                 }

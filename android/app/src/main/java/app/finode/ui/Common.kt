@@ -80,6 +80,14 @@ import app.finode.money.friendlyDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 
+/** How far under its title every page starts, whatever comes first: its card, a heading or a switch (2026-12-24: it had
+ * differed from page to page). */
+val TITLE_GAP = 12.dp
+
+/** The part of [TITLE_GAP] that a pinned header (a day's heading, Categories' switch) brings itself, so that it keeps
+ * some air above it once it is pinned at the top. */
+val PINNED_TOP = 8.dp
+
 /** Who is signed in and how they write money and days: the server's today, the person's one currency. */
 data class Books(val today: String, val currency: String?, val grouping: Grouping)
 
@@ -222,13 +230,13 @@ fun lineText(line: List<LinePart>): String = line.joinToString("") { it.joint + 
 /**
  * A day's heading over its card (2026-12-13, day cards): Today, Yesterday, Mon, 28 Sep (the year only for another
  * year's day), in sentence case, with what the day spent quiet at the right when it had more than one entry. It sits on
- * the page's paper, so it covers the rows when it is pinned as a sticky header.
+ * the page's paper, so it covers the rows when it is pinned as a sticky header. [first]: it starts the page.
  */
 @Composable
-fun DayHeading(date: String, books: Books, spent: String? = null) {
+fun DayHeading(date: String, books: Books, spent: String? = null, first: Boolean = false) {
     val t = LocalTokens.current
     Row(
-        Modifier.fillMaxWidth().background(t.bg).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp).semantics { heading() },
+        Modifier.fillMaxWidth().background(t.bg).padding(start = 20.dp, end = 20.dp, top = if (first) PINNED_TOP else 18.dp, bottom = 8.dp).semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(friendlyDate(date, books.today), color = t.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -257,7 +265,8 @@ fun Modifier.dayCardPiece(first: Boolean, last: Boolean, surface: Color): Modifi
     return this.padding(start = 16.dp, end = 16.dp, bottom = if (last) 0.dp else 3.dp).clip(shape).background(surface)
 }
 
-/** Rows in a card per day under a sticky heading, in the order they came (newest first), as the web lists them. */
+/** Rows in a card per day under a sticky heading, in the order they came (newest first), as the web lists them.
+ * [first]: the days start the page. */
 @OptIn(ExperimentalFoundationApi::class)
 fun <T> LazyListScope.byDay(
     rows: List<T>,
@@ -265,10 +274,11 @@ fun <T> LazyListScope.byDay(
     date: (T) -> String,
     key: ((T) -> Any)? = null,
     spent: Map<String, String> = emptyMap(),
+    first: Boolean = false,
     row: @Composable (T) -> Unit,
 ) {
-    rows.groupBy(date).forEach { (day, dayRows) ->
-        stickyHeader(key = "day-$day") { DayHeading(day, books, spent[day]) }
+    rows.groupBy(date).entries.forEachIndexed { at, (day, dayRows) ->
+        stickyHeader(key = "day-$day") { DayHeading(day, books, spent[day], first = first && at == 0) }
         itemsIndexed(dayRows, key = key?.let { k -> { _, r -> k(r) } }) { i, r ->
             val surface = LocalTokens.current.surface
             Box(Modifier.dayCardPiece(first = i == 0, last = i == dayRows.lastIndex, surface = surface)) { row(r) }
@@ -276,15 +286,16 @@ fun <T> LazyListScope.byDay(
     }
 }
 
-/** A section's heading inside a page. */
+/** A section's heading inside a page; [first] when it starts the page, right under the title. */
 @Composable
 fun SectionHeading(
     text: String,
     modifier: Modifier = Modifier,
+    first: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(top = if (first) 0.dp else 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) {
             leading()
             Spacer(Modifier.width(10.dp))
@@ -296,10 +307,16 @@ fun SectionHeading(
 
 /**
  * The expressive large top app bar: a row of actions (and the back arrow on a pushed page), then the page's title in
- * the big emphasized face with an optional quiet line under it.
+ * the big emphasized face with an optional quiet line under it, then [TITLE_GAP]. [pinned]: a pinned header comes next.
  */
 @Composable
-fun PageTitle(title: String, sub: String? = null, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun PageTitle(
+    title: String,
+    sub: String? = null,
+    onBack: (() -> Unit)? = null,
+    pinned: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     val t = LocalTokens.current
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -313,8 +330,8 @@ fun PageTitle(title: String, sub: String? = null, onBack: (() -> Unit)? = null, 
         if (title.isNotEmpty()) {
             Text(title, style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(horizontal = 16.dp))
         }
-        if (sub != null) Text(sub, color = t.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        Spacer(Modifier.height(if (title.isEmpty()) 4.dp else 12.dp))
+        if (sub != null) Text(sub, color = t.muted, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp))
+        Spacer(Modifier.height(if (title.isEmpty()) 4.dp else if (pinned) TITLE_GAP - PINNED_TOP else TITLE_GAP))
     }
 }
 

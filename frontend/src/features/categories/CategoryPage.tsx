@@ -154,16 +154,6 @@ export function CategoryPage() {
       <InBarActions>
         <CategoryMenu view={view} open={menuOpen} onToggle={setMenuOpen} onError={setError} />
       </InBarActions>
-      <div className={look.pillRow}>
-        <MonthPill
-          month={view.month}
-          // What was spent or earned is never ahead.
-          max={today.slice(0, 7)}
-          onChange={(m) => {
-            setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
-          }}
-        />
-      </div>
       <header className={look.accountHero}>
         <div className={`${look.title} ${look.withTile}`}>
           <CategoryIconTile name={view.icon} tint={view.tint} />
@@ -184,9 +174,19 @@ export function CategoryPage() {
           </p>
         )}
         <div className={look.heroCard}>
-          <span className={look.muted}>
-            {earning ? "Earned" : "Spent"} in {monthName(view.month)}
-          </span>
+          <div className={look.heroTop}>
+            <span>
+              {earning ? "Earned" : "Spent"} in {monthName(view.month)}
+            </span>
+            <MonthPill
+              month={view.month}
+              // What was spent or earned is never ahead.
+              max={today.slice(0, 7)}
+              onChange={(m) => {
+                setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
+              }}
+            />
+          </div>
           <p className={look.heroBalance}>
             <Figure value={view.total} />
           </p>

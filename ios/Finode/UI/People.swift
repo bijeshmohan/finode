@@ -33,7 +33,7 @@ struct PeopleScreen: View {
                     Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
                     HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
                 }
-                .pageBlock()
+                .pageBlock(leads: true)
                 let shows = v.shows.filter { $0.key != "archived" || v.hasArchived }
                 if shows.count > 1 {
                     Picker("Show", selection: $show) {
@@ -95,9 +95,6 @@ struct PersonScreen: View {
             let owesOutside = !isZero(v.receivableOutside ?? "0") || !isZero(v.payableOutside ?? "0")
             let owes = owesInside || owesOutside
             List {
-                if let notes = v.notes, !notes.isEmpty { Text(notes).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
-                let details = [v.archived ? "archived" : nil, v.phone, v.email].compactMap { $0 }
-                if !details.isEmpty { Text(details.joined(separator: " · ")).font(.footnote).foregroundStyle(Tokens.muted).pageBlock() }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger).pageBlock() }
                 HeroCard {
                     Text(sign(of: v.net) == .none ? "All settled up" : owesLine(v.net, v.name)).font(.subheadline).foregroundStyle(Tokens.muted)
@@ -109,7 +106,11 @@ struct PersonScreen: View {
                             .font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }
-                .pageBlock()
+                .pageBlock(leads: true)
+                // Under the card, so that the card starts right under the title on every page.
+                if let notes = v.notes, !notes.isEmpty { Text(notes).font(.subheadline).foregroundStyle(Tokens.muted).pageBlock() }
+                let details = [v.archived ? "archived" : nil, v.phone, v.email].compactMap { $0 }
+                if !details.isEmpty { Text(details.joined(separator: " · ")).font(.footnote).foregroundStyle(Tokens.muted).pageBlock() }
                 if !v.archived {
                     // The short-hands: a bill shared with them, money lent or borrowed, and settling up.
                     HStack {

@@ -122,7 +122,7 @@ struct AccountsScreen: View {
                         Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
                     }
                 }
-                .pageBlock()
+                .pageBlock(leads: true)
                 .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
                 // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
                 NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
@@ -268,7 +268,8 @@ struct CategoriesScreen: View {
         .pickerStyle(.segmented)
         .glassEffect(.regular.interactive(), in: Capsule())
         .padding(.horizontal, 20)
-        .padding(.vertical, 8)
+        .padding(.top, titleGap)
+        .padding(.bottom, 8)
     }
 
     var body: some View {

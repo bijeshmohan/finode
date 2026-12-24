@@ -22,7 +22,7 @@ struct ToSortScreen: View {
         Loaded(key: "to-sort-\(changes)", load: { try await api.toSort() }) { (v: ToSortView) in
             List {
                 if v.entries.isEmpty {
-                    ContentUnavailableView("Everything is sorted", systemImage: "checkmark.circle").pageBlock()
+                    ContentUnavailableView("Everything is sorted", systemImage: "checkmark.circle").pageBlock(leads: true)
                 }
                 ForEach(Array(v.entries.enumerated()), id: \.element.id) { i, e in
                     NavigationLink(value: Page.entry(e.id)) {
@@ -36,13 +36,13 @@ struct ToSortScreen: View {
                             .padding(.bottom, 4)
                         }
                     }
-                    .listCardRow(i, of: v.entries.count, tiled: false)
+                    .listCardRow(i, of: v.entries.count, tiled: false, leads: true)
                 }
             }
             .pageList()
         }
         .navigationTitle("To sort")
-        .navigationBarTitleDisplayMode(.inline)
+        .bigTitle()
     }
 }
 

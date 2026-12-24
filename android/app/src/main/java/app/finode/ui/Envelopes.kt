@@ -107,12 +107,12 @@ private data class Moving(val title: String, val from: String, val to: String?, 
 
 /** A quiet heading over the card of envelopes, with what they hold together at the right. */
 @Composable
-private fun EnvelopeHeading(text: String, total: String) {
+private fun EnvelopeHeading(text: String, total: String, first: Boolean) {
     val muted = LocalTokens.current.muted
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp)
+            .padding(start = 20.dp, end = 20.dp, top = if (first) 0.dp else 22.dp, bottom = 8.dp)
             .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -290,7 +290,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                 }
             }
             if (v.rows.isNotEmpty()) {
-                item { EnvelopeHeading("In envelopes", plainMoney(v.inEnvelopes, books)) }
+                item { EnvelopeHeading("In envelopes", plainMoney(v.inEnvelopes, books), first = needs.isEmpty() && !v.showIntro) }
                 itemsIndexed(v.rows, key = { _, x -> x.envelopeId }) { i, row ->
                     Box(Modifier.listCardPiece(i, v.rows.size)) {
                         EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") })
