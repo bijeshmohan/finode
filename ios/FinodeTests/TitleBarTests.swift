@@ -109,10 +109,24 @@ final class TitleBarTests: XCTestCase {
             list.contentOffset.y = start
             try await Task.sleep(for: .milliseconds(600))
         }
+        // Pulled down past the top, as a finger does: the big title comes down with the page.
+        let pulled = await Stepper.run(list: list, window: window, offsets: stride(from: start, through: start - 90, by: -3).map { Optional($0) })
+        print("STATE|\(name)|pull|\(pulled)")
+        if ["real", "follow", "bar"].contains(name) { shoot("\(name)-pulled", window) }
+        list.contentOffset.y = start
+        try await Task.sleep(for: .milliseconds(600))
         // UIKit's own scroll, as after a flick, with nothing of ours setting the offset frame by frame.
         list.setContentOffset(CGPoint(x: 0, y: start + 130), animated: true)
         let free = await Stepper.run(list: list, window: window, offsets: [Double?](repeating: nil, count: 50))
         print("STATE|\(name)|free|\(free)")
+    }
+
+    private func shoot(_ name: String, _ window: UIWindow) {
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+        let text = Array((image.jpegData(compressionQuality: 0.5) ?? Data()).base64EncodedString())
+        for (n, from) in stride(from: 0, to: text.count, by: 900).enumerated() {
+            print("SHOT|\(name)|\(n)|\(String(text[from..<min(from + 900, text.count)]))")
+        }
     }
 
     // MARK: - Parts
@@ -182,6 +196,11 @@ private final class Stepper: NSObject {
         return nil
     }
 
+    private func bigTitle() -> CGRect {
+        func all(_ view: UIView) -> [UILabel] { ((view as? UILabel).map { [$0] } ?? []) + view.subviews.flatMap(all) }
+        return onScreen(all(window).filter { $0.text == "Categories" }.max { $0.bounds.height < $1.bounds.height })
+    }
+
     /// Where a view is on the glass this very frame, moving parts included.
     private func onScreen(_ view: UIView?) -> CGRect {
         guard let view else { return .zero }
@@ -192,7 +211,7 @@ private final class Stepper: NSObject {
     @objc private func tick(_ link: CADisplayLink) {
         let n = { (v: Double) in String(format: "%.1f", v) }
         let bar = onScreen(find(UINavigationBar.self, window)), control = onScreen(find(UISegmentedControl.self, window))
-        lines.append([asked.map(n) ?? "-", n(list.contentOffset.y), n(list.adjustedContentInset.top), n(bar.maxY), n(control.minY)].joined(separator: ","))
+        lines.append([asked.map(n) ?? "-", n(list.contentOffset.y), n(list.adjustedContentInset.top), n(bar.maxY), n(control.minY), n(bigTitle().maxY)].joined(separator: ","))
         guard !left.isEmpty else {
             link.invalidate()
             done?.resume(returning: lines.joined(separator: " "))
@@ -206,9 +225,10 @@ private final class Stepper: NSObject {
 
 /// Temporary. The ways a switch can be kept at the top, side by side.
 private struct TrialPage: View {
-    enum Kind: String, CaseIterable { case none, bar, barNoMargin, inset, outerBar, header, headerPlain }
+    enum Kind: String, CaseIterable { case none, bar, follow, barNoMargin, inset, outerBar, header, headerPlain }
     let kind: Kind
     @State private var tab = "income"
+    @State private var pulled: CGFloat = 0
 
     private var kinds: some View {
         Picker("Kind", selection: $tab) { Text("Income").tag("income"); Text("Expense").tag("expense") }
@@ -222,6 +242,10 @@ private struct TrialPage: View {
         switch kind {
         case .none: List { rows }.pageList()
         case .bar: List { rows }.pageList().safeAreaBar(edge: .top, spacing: 0) { kinds }
+        case .follow:
+            List { rows }.pageList()
+                .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulled = $1 }
+                .safeAreaBar(edge: .top, spacing: 0) { kinds.offset(y: pulled) }
         case .barNoMargin: List { rows }.listStyle(.insetGrouped).safeAreaBar(edge: .top, spacing: 0) { kinds }
         case .inset: List { rows }.pageList().safeAreaInset(edge: .top, spacing: 0) { kinds }
         case .outerBar: VStack(spacing: 0) { List { rows }.pageList() }.safeAreaBar(edge: .top, spacing: 0) { kinds }
