@@ -258,8 +258,8 @@ struct CategoriesScreen: View {
     let changed: () -> Void
     @State private var tab = "income"
     @State private var adding = false
-    static var trial = "header" // TEMP
 
+    /// The switch, on Liquid Glass: what scrolls behind it shows through.
     private var kinds: some View {
         Picker("Kind of category", selection: $tab) {
             Text("Income").tag("income")
@@ -275,22 +275,19 @@ struct CategoriesScreen: View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             ScrollViewReader { scroll in
                 List {
-                    Section {
-                        if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
-                        ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
-                            NavigationLink(value: Page.category(c.id)) {
-                                ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
-                            }
-                            .listCardRow(i, of: v.rows.count)
+                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted).pageBlock() }
+                    ForEach(Array(v.rows.enumerated()), id: \.element.id) { i, c in
+                        NavigationLink(value: Page.category(c.id)) {
+                            ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint)
                         }
-                    } header: {
-                        if Self.trial != "bar" {
-                            kinds.listRowInsets(EdgeInsets())
-                        }
+                        .listCardRow(i, of: v.rows.count)
                     }
                 }
                 .pageList()
-                .modifier(TrialBar(on: Self.trial == "bar", bar: kinds))
+                // A bar of the list's own safe area, not a view over it or a pinned header: the top's soft blur reaches down
+                // to it, so rows fade out behind the switch (the owner's ask, 2026-12-24; a pinned header let them run
+                // sharp into the title), and the big title still follows the page's scroll.
+                .safeAreaBar(edge: .top, spacing: 0) { kinds }
                 // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
                 // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
                 .onChange(of: v.tab) {
@@ -310,14 +307,6 @@ struct CategoriesScreen: View {
     }
 }
 
-
-private struct TrialBar<B: View>: ViewModifier { // TEMP
-    let on: Bool
-    let bar: B
-    func body(content: Content) -> some View {
-        if on { content.safeAreaBar(edge: .top, spacing: 0) { bar } } else { content }
-    }
-}
 
 /// The sum behind net worth: what is owned, less what is owed.
 private struct NetWorthSheet: View {

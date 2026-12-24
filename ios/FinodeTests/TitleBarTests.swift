@@ -49,52 +49,6 @@ final class TitleBarTests: XCTestCase {
         XCTAssertLessThan(list.contentOffset.y + list.adjustedContentInset.top, 60, "The expense list does not start at its top")
     }
 
-    func testPictures() async throws { // TEMP
-        let icons = ["tag", "cart", "home", "car", "gift"], tints = ["green", "orange", "blue", "pink", "purple"]
-        let rows = (1...40).map { #"{"id": "c\#($0)", "name": "Category \#($0)", "icon": "\#(icons[$0 % 5])", "tint": "\#(tints[$0 % 5])", "built_in": false}"# }
-        ViewCache().write("\(base)/api/views/categories?tab=income", Data(#"{"tab": "income", "rows": [\#(rows.joined(separator: ","))]}"#.utf8))
-        for trial in ["header", "bar"] {
-            CategoriesScreen.trial = trial
-            for dark in [false, true] {
-                let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-                self.window?.isHidden = true
-                let window = UIWindow(windowScene: scene)
-                window.overrideUserInterfaceStyle = dark ? .dark : .light
-                self.window = window
-                window.rootViewController = UIHostingController(rootView: NavigationStack {
-                    CategoriesScreen(api: api(), changes: 0, changed: {}).toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
-                })
-                window.makeKeyAndVisible()
-                try await Task.sleep(for: .milliseconds(2000))
-                for y in [0, 330, 352] {
-                    if y > 0, let list = views(UICollectionView.self, in: window).first {
-                        list.setContentOffset(CGPoint(x: 0, y: CGFloat(y)), animated: true)
-                        try await Task.sleep(for: .milliseconds(1500))
-                    }
-                    let small = CGSize(width: window.bounds.width, height: 330)
-                    let format = UIGraphicsImageRendererFormat(); format.scale = 2
-                    let jpeg = UIGraphicsImageRenderer(size: small, format: format).jpegData(withCompressionQuality: 0.8) { _ in
-                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                    }
-                    let shown = titles("Categories", in: window)
-                    print("STATE|\(trial)-\(dark)-\(y)|\(shown)")
-                    let text = Array(jpeg.base64EncodedString())
-                    for (n, i) in stride(from: 0, to: text.count, by: 900).enumerated() {
-                        print("SHOT|\(trial)-\(dark ? "dark" : "light")-\(y)|\(n)|\(String(text[i..<min(i + 900, text.count)]))")
-                    }
-                }
-            }
-        }
-        CategoriesScreen.trial = "header"
-    }
-
-    /// Both ways of pinning the switch let the title move (TEMP).
-    func testBarTrial() async throws {
-        CategoriesScreen.trial = "bar"
-        defer { CategoriesScreen.trial = "header" }
-        try await testCategoriesSwitchStaysAtTheTop()
-    }
-
     func testAccountsTitleMovesToTheLeftOfTheBar() async throws {
         let cards = (1...40).map { #"{"id": "a\#($0)", "name": "Account \#($0)", "balance": "10.00", "owed": false, "closed": false}"# }
         ViewCache().write("\(base)/api/views/accounts", Data("""
