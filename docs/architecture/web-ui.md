@@ -59,7 +59,7 @@ sequenceDiagram
 - **Tokens only.** Colours come from `tokens.css`; both dark blocks define the same tokens (a test compares them). Green and red are for money in and out only.
 - **Amounts are strings** end to end, never `Number`. Typing cleans them (`lib/amount.ts`), writing groups them (lakhs and crores for INR), and the server checks again.
 - **Today is the server's** (`useToday()`, in `FINODE_TIMEZONE`), never the device's clock.
-- **Offline.** A banner says so; nothing is saved until the connection is back (there is no offline queue).
+- **Offline.** A banner says so, and a page not read yet says it opens by itself once the connection is back; nothing is saved until the connection is back (there is no offline queue).
 - **Updates.** The service worker fetches a new version in the background and puts it in once the page is hidden, so an open screen never reloads under someone typing. It leaves every API path to the network.
 
 ## Tests for the app

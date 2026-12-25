@@ -22,8 +22,14 @@ struct AccountScreen: View {
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
+    /// The stretch the page shows, said as having nothing.
+    private func nothing(_ v: AccountView) -> String {
+        if let cycle = v.cycle { return cycle.current ? "Nothing in this cycle yet." : "Nothing in this cycle." }
+        return v.month.map { "Nothing in \(monthLabel($0.month, thisMonth: String(books.today.prefix(7))))." } ?? "No transactions yet."
+    }
+
     var body: some View {
-        Loaded(key: "\(id)-\(changes)-\(reread)-\(cycle ?? "")-\(month ?? "")-\(shown)",
+        Loaded(key: "\(id)-\(changes)-\(reread)-\(cycle ?? "")-\(month ?? "")-\(shown)", gone: "account",
                load: { try await read() }) { (v: AccountView) in
             let early = v.hasMore ? LoadsMore.early(v.entries) : nil
             let more = { shown = v.nextOffset + AccountPages.page }
@@ -45,7 +51,7 @@ struct AccountScreen: View {
                         TotalHeader(text: "Coming up", total: v.upcomingTotal.map(money))
                     }
                 }
-                if v.entries.isEmpty { Text("No entries here.").foregroundStyle(Tokens.muted) }
+                if v.entries.isEmpty { Text(nothing(v)).foregroundStyle(Tokens.muted) }
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
                         ForEach(day.rows) { r in

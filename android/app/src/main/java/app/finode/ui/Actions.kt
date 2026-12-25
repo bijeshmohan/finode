@@ -238,25 +238,25 @@ fun PickField(label: String, groups: List<PickGroup>, selected: String?, books: 
 
 /** A new account. */
 @Composable
-fun NewAccountSheet(api: Api, onDismiss: () -> Unit, done: Done) = AccountSheet(api, onDismiss, done)
+fun NewAccountSheet(api: Api, onDismiss: () -> Unit, done: Done, startType: String? = null) = AccountSheet(api, onDismiss, done, startType = startType)
 
 /**
  * The account form: a new account picks its type (kept for good: it decides the budget); editing keeps it. A name, a
  * note, what is in it or owed today (a change is recorded as an adjustment), and a card's bill days and rounding.
  */
 @Composable
-fun AccountSheet(api: Api, onDismiss: () -> Unit, done: Done, accountId: String? = null) {
+fun AccountSheet(api: Api, onDismiss: () -> Unit, done: Done, accountId: String? = null, startType: String? = null) {
     ActionSheet(if (accountId == null) "New account" else "Edit account", onDismiss) {
         SheetData("account-form-$accountId", load = { api.accountForm(accountId) }) { form: AccountFormView ->
-            AccountFields(api, form, accountId, onDismiss, done)
+            AccountFields(api, form, accountId, startType, onDismiss, done)
         }
     }
 }
 
 @Composable
-private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, onDismiss: () -> Unit, done: Done) {
+private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, startType: String?, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
-    var type by rememberSaveable { mutableStateOf(form.type) }
+    var type by rememberSaveable { mutableStateOf(form.type ?: startType) }
     var name by rememberSaveable { mutableStateOf(form.name) }
     var details by rememberSaveable { mutableStateOf(form.details ?: "") }
     val startBalance = form.balance?.let { b -> if ('.' in b) b.trimEnd('0').trimEnd('.') else b } ?: ""

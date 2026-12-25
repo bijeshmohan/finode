@@ -144,6 +144,8 @@ describe("an account's page", () => {
 
   it("an account that is not there says so", async () => {
     renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [404, { detail: "account not found" }] });
-    expect(await screen.findByRole("alert")).toHaveTextContent("account not found");
+    expect(await screen.findByRole("heading", { name: "This account is gone" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Accounts" })).toHaveAttribute("href", "/accounts");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });

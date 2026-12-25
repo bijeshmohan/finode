@@ -1,5 +1,6 @@
 package app.finode.ui
 
+import app.finode.money.monthLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
         if (currentCoroutineContext()[SavedFirst] == null) moreFailed = shown > 0
         throw e
     }
-    Loaded(id, changes, cycle, month, shown, attempt, load = { read() }, modifier = modifier) { v: AccountView ->
+    Loaded(id, changes, cycle, month, shown, attempt, load = { read() }, modifier = modifier, gone = "account" to onBack) { v: AccountView ->
         val t = LocalTokens.current
         fun money(value: String) = withCurrency(formatMoney(value, books.grouping), books.currency)
         val closed = v.badge == "closed"
@@ -204,7 +205,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                 }
             }
             item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
-            if (v.entries.isEmpty()) item { Text("No entries here.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+            if (v.entries.isEmpty()) item { Text(nothingIn(v, books), color = t.muted, modifier = Modifier.padding(16.dp)) }
             byDay(v.entries, books, date = { it.date }, key = { it.id }) { r ->
                 if (r.id == early) LaunchedEffect(early) { more() }
                 RegisterRowView(r, books, open, showBalance = true)
@@ -254,5 +255,16 @@ private fun Line(label: String, value: String, color: androidx.compose.ui.graphi
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(value, color = color, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** The stretch the page shows, said as having nothing. */
+private fun nothingIn(v: AccountView, books: Books): String {
+    val cycle = v.cycle
+    val month = v.month
+    return when {
+        cycle != null -> if (cycle.current) "Nothing in this cycle yet." else "Nothing in this cycle."
+        month != null -> "Nothing in ${monthLabel(month.month, books.today.substring(0, 7))}."
+        else -> "No transactions yet."
     }
 }

@@ -57,8 +57,17 @@ describe("the to-do bell", () => {
     });
     await userEvent.click(button);
     const sheet = await screen.findByRole("dialog", { name: "To do" });
-    expect(within(sheet).getByText("Nothing needs you.")).toBeInTheDocument();
+    expect(within(sheet).getByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
+    expect(within(sheet).getByText("A card’s bill shows here when it is due.")).toBeInTheDocument();
     expect(within(sheet).getByRole("link", { name: /Coming up/ })).toHaveAttribute("href", "/budget/coming-up");
+  });
+
+  it("says which bill comes next when nothing needs you", async () => {
+    const visa = { account_id: "a1", name: "Visa", bill: "710.00", due_date: "2027-01-04", days_to_due: 52 };
+    open({ ...NOTHING, next_bill: visa });
+    await userEvent.click(await bell());
+    const sheet = await screen.findByRole("dialog", { name: "To do" });
+    expect(await within(sheet).findByText(/^Next is the Visa bill, .*710 on 4 January 2027\.$/)).toBeInTheDocument();
   });
 
   it("lists a card's bill with its fix", async () => {

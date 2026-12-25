@@ -295,7 +295,14 @@ export function AccountForm() {
   const type = params.get("type");
   if (!accountId && type) query.type = type;
   const view = useAccountForm(query);
-  if (view.isError) return <LoadError error={view.error} onRetry={() => void view.refetch()} />;
+  if (view.isError)
+    return (
+      <LoadError
+        error={view.error}
+        onRetry={() => void view.refetch()}
+        gone={{ what: "account", to: "/accounts", list: "Accounts" }}
+      />
+    );
   if (!view.data) return <h1 className="sr-only">{accountId ? "Edit account" : "Add account"}</h1>;
   return <FormBody key={JSON.stringify(query)} view={view.data} accountId={accountId} />;
 }

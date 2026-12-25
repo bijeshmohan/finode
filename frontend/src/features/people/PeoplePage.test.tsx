@@ -75,14 +75,13 @@ describe("the People list", () => {
   it("with nobody at all offers to add someone", async () => {
     open(people({ everyone: false, rows: [], owed_total: "0", owe_total: "0", difference: "0" }));
     expect(await screen.findByText("Keep track of money you lend, borrow and share with people.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add a person" })).toHaveAttribute("href", "/people/new");
+    expect(screen.getByRole("link", { name: "Add person" })).toHaveAttribute("href", "/people/new");
     expect(screen.queryByRole("radiogroup", { name: "Show" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Add person" })).not.toBeInTheDocument();
   });
 
   it("a switch with nobody in it says so", async () => {
     open(people({ show: "owe", rows: [] }), "/people?show=owe");
-    expect(await screen.findByText("Nobody here.")).toBeInTheDocument();
+    expect(await screen.findByText("You owe no one.")).toBeInTheDocument();
   });
 
   it("the archived have no add row", async () => {

@@ -7,9 +7,10 @@ import { messageOf } from "../../api/messages";
 
 import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
+import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { Sheet } from "../../components/Sheet";
-import { shortDate } from "../../lib/dates";
+import { longDate, shortDate } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { type TodoView, useTodo } from "./queries";
 import styles from "./Todo.module.css";
@@ -27,10 +28,15 @@ function Items({ view, onLeave }: { view: TodoView; onLeave: () => void }) {
   const grouping = useGrouping();
   const code = useCurrency();
   const money = (value: string) => formatMoney(value, grouping);
+  const next = view.next_bill;
   return (
     <>
       {view.count === 0 ? (
-        <p className={styles.empty}>Nothing needs you.</p>
+        <EmptyState icon="check-circle" title="Nothing needs you" compact>
+          {next
+            ? `Next is the ${next.name} bill, ${withCurrency(money(next.bill), code)} on ${longDate(next.due_date, today)}.`
+            : "A card’s bill shows here when it is due."}
+        </EmptyState>
       ) : (
         <div className={styles.list}>
           {view.card_bills.map((b) => (

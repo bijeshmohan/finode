@@ -176,9 +176,8 @@ function Frame() {
         </nav>
       </aside>
 
-      <Offline />
-
       <main className={bare ? `${styles.main} ${styles.bare}` : styles.main}>
+        <Offline />
         <div key={pathname} className={styles.screen} data-motion={arrival.motion}>
           <Outlet />
         </div>

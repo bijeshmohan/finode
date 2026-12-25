@@ -9,6 +9,7 @@ import { useCurrency, useGrouping } from "../../app/currency";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/Skeleton";
 import { InBar } from "../../components/TopBar";
 import { formatMoney, withCurrency } from "../../lib/money";
@@ -61,6 +62,9 @@ function EnvelopeRows({ rows }: { rows: EnvelopeRow[] }) {
     </div>
   );
 }
+
+/** Names for a first envelope (the owner's choice, 2026-12-25): a tap fills in the name on the form, nothing more. */
+const IDEAS = ["Groceries", "Rent", "Eating out", "Travel"] as const;
 
 const isZero = (value: string) => !/[1-9]/.test(value);
 
@@ -198,14 +202,15 @@ function Page({ view }: { view: EnvelopesView }) {
         onMove={setMoving}
       />
       {!view.has_budget_accounts && (
-        <div className={look.empty}>
-          <p>No Cash or Credit account yet: envelopes hold the money in them.</p>
-          <Link className={look.button} to="/accounts">
-            Add an account
-          </Link>
-        </div>
+        <EmptyState
+          icon="mail"
+          title="Add your first account"
+          action={<EmptyAction to="/accounts/new">Add account</EmptyAction>}
+        >
+          Envelopes share out the money in your accounts. Start with your bank account or the cash you have.
+        </EmptyState>
       )}
-      {view.show_intro && view.has_budget_accounts && (
+      {view.show_intro && view.rows.length > 0 && (
         <p className={look.muted}>Put money in an envelope for each thing you spend on. Spending comes out of it.</p>
       )}
       {view.rows.length > 0 && (
@@ -230,13 +235,23 @@ function Page({ view }: { view: EnvelopesView }) {
       ) : (
         view.short.length === 0 &&
         view.has_budget_accounts && (
-          <div className={look.empty}>
-            <p>There are no envelopes yet.</p>
-            <Link className={look.button} to="/envelopes/new">
-              <Icon name="plus" />
-              Add an envelope
-            </Link>
-          </div>
+          <EmptyState
+            icon="mail"
+            title="Make your first envelope"
+            ideas={
+              <div className={styles.ideas}>
+                {IDEAS.map((name) => (
+                  <Link key={name} to={`/envelopes/new?name=${encodeURIComponent(name)}`}>
+                    <Icon name="plus" />
+                    {name}
+                  </Link>
+                ))}
+              </div>
+            }
+            action={<EmptyAction to="/envelopes/new">New envelope</EmptyAction>}
+          >
+            An envelope holds money for one thing. What you spend on it comes out of it.
+          </EmptyState>
         )
       )}
       <FillSheet

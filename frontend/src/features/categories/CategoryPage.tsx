@@ -17,7 +17,7 @@ import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu, MenuNote, menuStyles } from "../../components/Menu";
-import { MonthPill } from "../../components/MonthPill";
+import { MonthPill, monthLabel } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthName } from "../../lib/dates";
 import { safeNext } from "../../lib/safeNext";
@@ -131,7 +131,14 @@ export function CategoryPage() {
   useNewEntryHere(view?.new_transaction_url ?? null);
   useTabTitle(view?.name);
 
-  if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError)
+    return (
+      <LoadError
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        gone={{ what: "category", to: "/categories", list: "Categories" }}
+      />
+    );
   if (!view)
     return (
       <>
@@ -205,7 +212,7 @@ export function CategoryPage() {
         <RegisterList rows={view.entries} onOpen={openEntry} />
       ) : (
         <div className={look.empty}>
-          <p>Nothing in {monthName(view.month)}.</p>
+          <p>Nothing in {monthLabel(view.month, today.slice(0, 7))}.</p>
         </div>
       )}
       {openId && <TransactionSheet id={openId} onClose={closeEntry} onOpen={openEntry} />}

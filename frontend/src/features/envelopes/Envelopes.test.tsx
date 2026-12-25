@@ -48,6 +48,24 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string) 
 }
 
 describe("the Envelopes page", () => {
+  const NONE = { ...VIEW, unallocated: "0.00", short: [], rows: [], short_total: "0.00", show_intro: true };
+
+  it("asks for the first account, and opens the form itself", async () => {
+    renderApp("/envelopes", { ...SIGNED_IN, "/api/views/envelopes": [200, { ...NONE, has_budget_accounts: false }] });
+    expect(await screen.findByRole("heading", { name: "Add your first account" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute("href", "/accounts/new");
+    expect(screen.queryByText("Make your first envelope")).not.toBeInTheDocument();
+  });
+
+  it("then for the first envelope: an idea fills in only the name", async () => {
+    const { fetch } = renderApp("/envelopes", { ...SIGNED_IN, "/api/views/envelopes": [200, NONE] });
+    expect(await screen.findByRole("heading", { name: "Make your first envelope" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "New envelope" })).toHaveAttribute("href", "/envelopes/new");
+    await userEvent.click(screen.getByRole("link", { name: "Eating out" }));
+    expect(await screen.findByLabelText("Name")).toHaveValue("Eating out");
+    expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+  });
+
   it("holds what needs you in one card, then the envelopes by name and balance", async () => {
     const view = { ...VIEW, to_sort: 4, to_file_total: "2340.00" };
     renderApp("/envelopes", { ...SIGNED_IN, ...INR, "/api/views/envelopes": [200, view] });

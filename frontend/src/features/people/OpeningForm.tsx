@@ -169,7 +169,14 @@ function FormBody({
 export function OpeningForm() {
   const { contactId = "", transactionId } = useParams();
   const query = useOpeningForm(contactId, transactionId);
-  if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError)
+    return (
+      <LoadError
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        gone={{ what: "person", to: "/people", list: "People" }}
+      />
+    );
   if (!query.data) return <h1 className="sr-only">Opening balance</h1>;
   return (
     <FormBody key={transactionId ?? "new"} view={query.data} contactId={contactId} transactionId={transactionId} />

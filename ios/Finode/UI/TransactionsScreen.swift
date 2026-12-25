@@ -24,6 +24,7 @@ struct TransactionsScreen: View {
     @State private var choosingMonth = false
     @State private var upcomingOpen = false
     @EnvironmentObject private var outbox: Outbox
+    @Environment(\.record) private var record
 
     private var thisMonth: String { String(books.today.prefix(7)) }
 
@@ -113,6 +114,8 @@ struct TransactionsScreen: View {
     @ViewBuilder
     private func list(_ view: TransactionsView) -> some View {
         let rows = view.rows
+        // In the middle of the page when it is all there is, else under what is there.
+        let alone = rows.isEmpty && view.upcoming.isEmpty && view.applied.isEmpty && (tag != nil || outbox.items.isEmpty)
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
         List {
@@ -143,10 +146,7 @@ struct TransactionsScreen: View {
                     }
                 }
             }
-            if rows.isEmpty {
-                Text(filter.count > 0 ? "Nothing matches in \(monthName(current))." : "Nothing recorded in \(monthName(current)).")
-                    .foregroundStyle(Tokens.muted)
-            }
+            if rows.isEmpty && !alone { nothing(view).padding(.vertical, 40).onPaper() }
             let spent = Dictionary((view.days ?? []).map { ($0.date, $0.spent) }, uniquingKeysWith: { a, _ in a })
             ForEach(byDay(rows, date: \.date), id: \.day) { day in
                 Section {
@@ -163,8 +163,26 @@ struct TransactionsScreen: View {
             }
         }
         .pageList()
+        .whenEmpty(alone) { nothing(view) }
         // Another month or filter starts at its top, not as far down as the last one was read.
         .id(place)
+    }
+
+    /// A month with nothing in it leads to the nearest one that has something; a filter that finds nothing is named, with
+    /// the way to take it off; and with nothing recorded at all, the page says what it is for.
+    @ViewBuilder
+    private func nothing(_ view: TransactionsView) -> some View {
+        let empty = EmptyMonth(view, today: books.today, tag: tag)
+        EmptyPage(symbol: empty.symbol, title: empty.title, text: empty.text) {
+            switch empty.way {
+            case .record: Button("Record a transaction") { record.run() }.buttonStyle(.inkProminent)
+            case .clear(let many): Button(many ? "Clear filters" : "Clear filter") { (filter, shown) = (ListFilter(), 0) }.buttonStyle(.glass)
+            case .month(let there):
+                Button("Go to \(monthLabel(there, thisMonth: thisMonth))") { (month, shown) = (there == thisMonth ? "" : there, 0) }
+                    .buttonStyle(.glass)
+            case .none: EmptyView()
+            }
+        }
     }
 
     private func clear(_ key: String) {
@@ -174,6 +192,44 @@ struct TransactionsScreen: View {
         case "category": filter.category = nil
         case "merchant": filter.merchant = nil
         default: filter.tag = nil
+        }
+    }
+}
+
+/// What a month's list says when it has nothing, and the one way on from there.
+struct EmptyMonth {
+    enum Way: Equatable { case record, clear(many: Bool), month(String), none }
+
+    let symbol: String
+    let title: String
+    let text: String
+    let way: Way
+
+    /// `tag`: the list is a tag's own page, which stays on its tag.
+    init(_ view: TransactionsView, today: String, tag: String? = nil) {
+        let thisMonth = String(today.prefix(7))
+        let name = monthLabel(view.month, thisMonth: thisMonth)
+        if let only = view.applied.first {
+            let many = view.applied.count > 1
+            symbol = "magnifyingglass"
+            title = many ? "Nothing matches in \(name)" : "No \(only.name) in \(name)"
+            if !many && only.key == "tag" && only.name == tag {
+                (text, way) = ("Try another month.", .none)
+            } else {
+                (text, way) = ("Try another month, or take the \(many ? "filters" : "filter") off.", .clear(many: many))
+            }
+        } else if let nearest = view.nearest {
+            let (there, day) = (String(nearest.prefix(7)), longDate(nearest, today: today))
+            symbol = "calendar"
+            title = "Nothing in \(name)"
+            text = there > view.month ? "Your first transaction was on \(day)."
+                : view.month == thisMonth ? "Your last transaction was on \(day)." : "The last one before it was on \(day)."
+            way = .month(there)
+        } else {
+            symbol = "list.bullet"
+            title = "No transactions yet"
+            text = "What you spend, earn and move between accounts shows here."
+            way = .record
         }
     }
 }
@@ -200,7 +256,12 @@ private struct FilterSheet: View {
                         Text("Tag").tag("tag")
                     }
                     .pickerStyle(.segmented)
-                    ForEach(choices(options, tags), id: \.0) { choice in
+                    let found = choices(options, tags)
+                    if found.isEmpty {
+                        let wanted = search.trimmingCharacters(in: .whitespaces)
+                        Text(wanted.isEmpty ? noChoices[tab] ?? "" : "No match for “\(wanted)”.").foregroundStyle(Tokens.muted)
+                    }
+                    ForEach(found, id: \.0) { choice in
                         Button { pick(choice.0) } label: {
                             HStack {
                                 VStack(alignment: .leading) {
@@ -224,6 +285,14 @@ private struct FilterSheet: View {
         }
         .onAppear { draft = current }
     }
+
+    /// What each list says while there is nothing in it to choose.
+    private let noChoices = [
+        "account": "No accounts yet.",
+        "category": "No categories yet.",
+        "merchant": "No merchants yet. A payee you record shows here.",
+        "tag": "No tags yet. A tag you add to a transaction shows here.",
+    ]
 
     private var chosen: String? {
         switch tab {

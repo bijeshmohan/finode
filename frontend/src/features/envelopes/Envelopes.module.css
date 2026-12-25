@@ -148,3 +148,29 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* Names to start from, under the first envelope's sentence. */
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 20rem;
+  margin-top: var(--space-4);
+}
+.ideas a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface);
+  font-weight: 500;
+  text-decoration: none;
+}
+.ideas :global(.icon) {
+  width: 1rem;
+  height: 1rem;
+}

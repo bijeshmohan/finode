@@ -6,13 +6,14 @@ import { Link, useSearchParams } from "react-router";
 
 import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { LoadError } from "../../components/LoadError";
 import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
-import { MonthPill } from "../../components/MonthPill";
+import { MonthPill, monthLabel } from "../../components/MonthPill";
+import { longDate, monthName } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { type Chosen, FilterSheet, type FilterKey } from "./FilterSheet";
 import { type ListFilters, useTransactionsPages } from "./queries";
@@ -23,21 +24,6 @@ import { UpcomingCard } from "./UpcomingCard";
 import { useOpenEntry } from "./useOpenEntry";
 
 const KEYS = ["account", "category", "merchant", "tag", "q", "kind"] as const;
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 function filtersOf(params: URLSearchParams, thisMonth: string): ListFilters {
   const filters: ListFilters = { month: params.get("month") ?? thisMonth };
   for (const key of KEYS) {
@@ -45,6 +31,69 @@ function filtersOf(params: URLSearchParams, thisMonth: string): ListFilters {
     if (value) filters[key] = value;
   }
   return filters;
+}
+
+/** A month with nothing in it: which one, and where there is something (never "no transactions yet" when there are). */
+function EmptyMonth({
+  month,
+  nearest,
+  goTo,
+}: {
+  month: string;
+  nearest: string | null;
+  goTo: (month: string) => string;
+}) {
+  const today = useToday();
+  const thisMonth = today.slice(0, 7);
+  if (nearest === null)
+    return (
+      <EmptyState
+        icon="list"
+        title="No transactions yet"
+        action={<EmptyAction to="/transactions/new">Record a transaction</EmptyAction>}
+      >
+        What you spend, earn and move between accounts shows here.
+      </EmptyState>
+    );
+  const there = nearest.slice(0, 7);
+  const day = longDate(nearest, today);
+  return (
+    <EmptyState
+      icon="calendar"
+      title={`Nothing in ${monthLabel(month, thisMonth)}`}
+      action={
+        <EmptyAction to={goTo(there)} quiet>
+          Go to {monthLabel(there, thisMonth)}
+        </EmptyAction>
+      }
+    >
+      {there > month
+        ? `Your first transaction was on ${day}.`
+        : month === thisMonth
+          ? `Your last transaction was on ${day}.`
+          : `The last one before it was on ${day}.`}
+    </EmptyState>
+  );
+}
+
+/** Nothing matches: the filter by its name when there is one, and the way to take it off. */
+function NoMatch({ names, month, clear }: { names: string[]; month: string; clear: string }) {
+  const thisMonth = useToday().slice(0, 7);
+  const [only] = names;
+  const many = names.length > 1;
+  return (
+    <EmptyState
+      icon="search"
+      title={`${only !== undefined && !many ? `No ${only}` : "Nothing matches"} in ${monthLabel(month, thisMonth)}`}
+      action={
+        <EmptyAction to={clear} quiet>
+          {many ? "Clear filters" : "Clear filter"}
+        </EmptyAction>
+      }
+    >
+      Try another month, or take the {many ? "filters" : "filter"} off.
+    </EmptyState>
+  );
 }
 
 export function TransactionsPage() {
@@ -158,29 +207,20 @@ export function TransactionsPage() {
           ) : (
             pages.length > 1 && (
               <p className={styles.end}>
-                That is all of {MONTH_NAMES[Number(month.slice(5, 7)) - 1]} · {first?.total} transaction
+                That is all of {monthName(month)} · {first?.total} transaction
                 {first?.total === 1 ? "" : "s"}
               </p>
             )
           )}
         </>
       ) : (
-        first?.upcoming.length === 0 && (
-          <EmptyState
-            title={searching ? "Nothing matches." : "No transactions yet."}
-            action={
-              searching ? (
-                <Link className={styles.secondary} to="/transactions">
-                  Show everything
-                </Link>
-              ) : (
-                <Link className={styles.primary} to="/transactions/new">
-                  Record a transaction
-                </Link>
-              )
-            }
-          />
-        )
+        first?.upcoming.length === 0 &&
+        !first.error &&
+        (searching ? (
+          <NoMatch names={applied.map((a) => a.name)} month={month} clear={`/transactions?month=${month}`} />
+        ) : (
+          <EmptyMonth month={month} nearest={first.nearest ?? null} goTo={(m) => addressWith({ month: m })} />
+        ))
       )}
 
       {filtering && (

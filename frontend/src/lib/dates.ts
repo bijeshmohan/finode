@@ -74,6 +74,13 @@ export function monthName(month: string): string {
   return MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? "";
 }
 
+/** 25 November / 25 November 2025: a day in a sentence. */
+export function longDate(iso: string, today: string): string {
+  const d = parse(iso);
+  const text = `${String(d.day)} ${monthName(iso)}`;
+  return d.year === parse(today).year ? text : `${text} ${String(d.year)}`;
+}
+
 /** 5 Jan 2026: the day with its year always, as the import and restore previews write it. */
 export function fullDate(iso: string): string {
   const d = parse(iso);

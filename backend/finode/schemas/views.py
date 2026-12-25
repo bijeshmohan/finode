@@ -100,6 +100,9 @@ class TransactionsView(BaseModel):
     upcoming_total: Decimal | None
     error: str | None
     applied: list[AppliedFilter]
+    # Only for a month with nothing in it and no filter: the nearest day that has an entry, the latest before the month
+    # or else the first after it. Null then means that nothing is recorded at all.
+    nearest: Date | None = None
 
 
 class FilterChoice(BaseModel):
@@ -634,6 +637,8 @@ class TodoBill(BaseModel):
 class TodoView(BaseModel):
     count: int
     card_bills: list[TodoBill]
+    # The next bill to pay that is not close enough to need anyone yet.
+    next_bill: TodoBill | None = None
 
 
 class ComingRowRead(BaseModel):

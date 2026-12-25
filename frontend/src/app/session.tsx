@@ -7,6 +7,8 @@ import { Navigate, useLocation } from "react-router";
 import { ApiError, data } from "../api/client";
 import { useApi } from "../api/context";
 import type { components } from "../api/schema";
+import { OfflineState } from "../components/OfflineState";
+import { useOnline } from "./online";
 
 export type Session = components["schemas"]["SessionRead"];
 
@@ -15,9 +17,10 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const api = useApi();
   const location = useLocation();
+  const online = useOnline();
   const session = useQuery({ queryKey: ["session"], queryFn: () => data(api.GET("/api/auth/session")) });
 
-  if (session.isPending) return null;
+  if (session.isPending) return online ? null : <OfflineState />;
   if (session.error instanceof ApiError && session.error.status === 401) {
     const next = location.pathname + location.search + location.hash;
     return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;

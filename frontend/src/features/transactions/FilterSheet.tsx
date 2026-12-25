@@ -26,6 +26,14 @@ const ROWS: { key: FilterKey; label: string }[] = [
   { key: "tag", label: "Tag" },
 ];
 
+/** What a list with nothing to choose from says. */
+const NONE: Record<FilterKey, string> = {
+  account: "No accounts yet.",
+  category: "No categories yet.",
+  merchant: "No merchants yet. A payee you record shows here.",
+  tag: "No tags yet. A tag you add to a transaction shows here.",
+};
+
 function useChoices(open: boolean): Record<FilterKey, Choice[]> | null {
   const api = useApi();
   const options = useQuery({
@@ -67,6 +75,7 @@ export function FilterSheet({ open, onClose, start, onApply, onClear, filters }:
   if (picking) {
     const label = ROWS.find((r) => r.key === picking)?.label ?? "";
     const wanted = search.trim().toLowerCase();
+    const none = choices !== null && choices[picking].length === 0;
     const list = (choices?.[picking] ?? []).filter((c) => !wanted || c.name.toLowerCase().includes(wanted));
     return (
       <Sheet open={open} onClose={close} title={label} showTitle={false}>
@@ -82,46 +91,54 @@ export function FilterSheet({ open, onClose, start, onApply, onClear, filters }:
           </button>
           <h2 className={styles.filterTitle}>{label}</h2>
         </div>
-        <input
-          type="search"
-          className={styles.filterSearch}
-          placeholder={`Search ${label.toLowerCase()}`}
-          aria-label={`Search ${label.toLowerCase()}`}
-          autoComplete="off"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-          }}
-        />
-        <ul className={styles.filterOptions}>
-          <li>
-            <button
-              type="button"
-              onClick={() => {
-                setChosen((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== picking)));
-                setPicking(null);
-              }}
-            >
-              Any {label.toLowerCase()}
-            </button>
-          </li>
-          {list.map((c) => (
-            <li key={c.value}>
+        {!none && (
+          <input
+            type="search"
+            className={styles.filterSearch}
+            placeholder={`Search ${label.toLowerCase()}`}
+            aria-label={`Search ${label.toLowerCase()}`}
+            autoComplete="off"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+            }}
+          />
+        )}
+        {none && <p className={styles.noChoice}>{NONE[picking]}</p>}
+        {!none && list.length === 0 && wanted !== "" && (
+          <p className={styles.noChoice}>No match for “{search.trim()}”.</p>
+        )}
+        {(!none || chosen[picking]) && (
+          <ul className={styles.filterOptions}>
+            <li>
               <button
                 type="button"
                 onClick={() => {
-                  setChosen((now) => ({ ...now, [picking]: { value: c.value, name: c.name } }));
+                  setChosen((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== picking)));
                   setPicking(null);
                 }}
               >
-                <span>
-                  {c.name}
-                  {c.sub && <small className={styles.muted}>{c.sub}</small>}
-                </span>
+                Any {label.toLowerCase()}
               </button>
             </li>
-          ))}
-        </ul>
+            {list.map((c) => (
+              <li key={c.value}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChosen((now) => ({ ...now, [picking]: { value: c.value, name: c.name } }));
+                    setPicking(null);
+                  }}
+                >
+                  <span>
+                    {c.name}
+                    {c.sub && <small className={styles.muted}>{c.sub}</small>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </Sheet>
     );
   }

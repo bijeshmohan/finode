@@ -1,10 +1,10 @@
 // The Tags page, one of the main pages (2026-12-23): every tag with how many entries carry it, most used first; a tag opens its sheet.
 import { useState } from "react";
-import { Link } from "react-router";
 
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
-import look from "../../components/Page.module.css";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
+import { Skeleton } from "../../components/Skeleton";
 import { type Tag, useTags } from "./queries";
 import { TagSheet } from "./TagSheet";
 import styles from "./Tags.module.css";
@@ -19,6 +19,7 @@ export function TagsPage() {
       <InBar>
         <h1>Tags</h1>
       </InBar>
+      {!tags && <Skeleton hero={false} />}
       {tags &&
         (tags.length > 0 ? (
           <div className={styles.tile} data-list-card="">
@@ -37,12 +38,17 @@ export function TagsPage() {
             ))}
           </div>
         ) : (
-          <div className={look.empty}>
-            <p>No tags yet. Add one from the tag row when you record or edit an entry.</p>
-            <Link className={look.button} to="/transactions/new">
-              Record a transaction
-            </Link>
-          </div>
+          <EmptyState
+            icon="hash"
+            title="No tags yet"
+            action={
+              <EmptyAction to="/transactions/new" quiet>
+                Record a transaction
+              </EmptyAction>
+            }
+          >
+            Tags group transactions across categories, such as goa-trip or reimbursable. Add them as you record.
+          </EmptyState>
         ))}
       {open && tags && (
         <TagSheet

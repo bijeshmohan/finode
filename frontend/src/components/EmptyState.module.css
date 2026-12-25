@@ -1,10 +1,63 @@
-/* .empty-state. */
+/* EmptyState.tsx: centred in what is left of the page, a quiet mark, the title, a sentence, one button. */
 .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: min(34rem, 66dvh);
+  padding: var(--space-6) var(--space-4);
   text-align: center;
-  padding: var(--space-10) var(--space-4);
+}
+.compact {
+  min-height: 0;
+}
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: var(--space-4);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.mark :global(.icon) {
+  width: 1.75rem;
+  height: 1.75rem;
+  stroke-width: 1.75;
 }
 .title {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-lg);
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.text {
+  max-width: 20rem;
+  margin: var(--space-1-5) 0 0;
   color: var(--muted);
+  text-wrap: balance;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  margin-top: var(--space-5);
+  padding: 0 var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.filled {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.quiet {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
 }

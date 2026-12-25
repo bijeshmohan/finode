@@ -297,10 +297,16 @@ def test_pay_bill_opens_the_form_with_the_card_and_the_amount(signed_in_page: Pa
     expect(page.get_by_role("button", name=re.compile("^To(?! do)"))).to_contain_text("Amex")
 
 
-def test_an_empty_page_shows_the_types(signed_in_page: Page):
+def test_an_empty_page_offers_the_types(signed_in_page: Page):
+    """Before the first account each type says what it holds and opens the form on it (the owner's choice, 2026-12-25)."""
     page = signed_in_page
     page.goto("/accounts")
-    expect(page.locator("main h2")).to_have_text(["Cash", "Credit", "Reserve", "Loan"])
+    rows = page.locator("main li")
+    expect(rows).to_have_count(4)
+    expect(rows.nth(0)).to_contain_text("Bank accounts, cash and wallets")
+    expect(page.get_by_test_id("accounts-hero")).to_have_count(0)
+    rows.nth(1).get_by_role("link").click()
+    expect(page.get_by_role("radio", name="Credit")).to_have_attribute("aria-checked", "true")
 
 
 def test_one_add_line_after_the_lists_and_none_in_them(signed_in_page: Page, api: Api, books):

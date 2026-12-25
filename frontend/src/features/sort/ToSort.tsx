@@ -7,6 +7,7 @@ import { CategoryIconTile } from "../../components/CategoryIcon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import rows from "../../components/Rows.module.css";
+import { EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/Skeleton";
 import { InBar } from "../../components/TopBar";
 import { positive } from "../../lib/split";
@@ -32,9 +33,11 @@ export function ToSortPage() {
       </InBar>
       <header className={look.head}>
         <h1>To sort</h1>
-        <p className={look.sub}>
-          What each entry still needs: the part in no envelope, the part with no category. Open one to split it.
-        </p>
+        {(!view || view.entries.length > 0) && (
+          <p className={look.sub}>
+            What each entry still needs: the part in no envelope, the part with no category. Open one to split it.
+          </p>
+        )}
       </header>
       {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
       {!view && !query.isError && <Skeleton hero={false} />}
@@ -67,9 +70,9 @@ export function ToSortPage() {
             ))}
           </div>
         ) : (
-          <div className={look.empty}>
-            <p>Everything is sorted.</p>
-          </div>
+          <EmptyState icon="check-circle" title="Everything is sorted">
+            An entry shows here while part of it has no envelope or no category.
+          </EmptyState>
         ))}
       {openId && <TransactionSheet key={openId} id={openId} onClose={close} onOpen={open} />}
     </>

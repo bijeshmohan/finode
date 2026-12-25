@@ -61,6 +61,13 @@ func shortDate(_ iso: String, today: String) -> String {
     return d.year == t.year ? text : "\(text) \(d.year)"
 }
 
+/// 25 November / 25 November 2025: a day in a sentence.
+func longDate(_ iso: String, today: String) -> String {
+    guard let d = Day(iso), let t = Day(today) else { return iso }
+    let text = "\(d.day) \(monthName(iso))"
+    return d.year == t.year ? text : "\(text) \(d.year)"
+}
+
 /// The Add screen's date chip: Today, 13 Nov / Wed, 21 Oct / 21 Oct 2025.
 func dateChip(_ iso: String, today: String) -> String {
     guard let d = Day(iso), let t = Day(today) else { return iso }

@@ -299,14 +299,73 @@ struct LoadError: View {
     let message: String
     let retry: () -> Void
     var body: some View {
+        EmptyPage(symbol: "icloud.slash", title: "Couldn’t load this", text: message) {
+            Button("Try again", action: retry).buttonStyle(.glass)
+        }
+    }
+}
+
+/// A page about one thing (an account, a person) that is no longer there: trying again would not bring it back.
+struct GoneError: View {
+    /// What it was: "account", "envelope", "category", "person" or "transaction".
+    let what: String
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        EmptyPage(symbol: "questionmark.circle", title: "This \(what) is gone", text: "It was deleted, or the link to it is wrong.") {
+            Button("Go back") { dismiss() }.buttonStyle(.glass)
+        }
+    }
+}
+
+/// What a page or list shows when it has nothing to show (2026-12-25; ui-look.md, "Empty screens"): iOS's own view for
+/// it, with a symbol, a short title, one sentence and at most one button. The button is `.inkProminent` for a first step
+/// (it opens the form itself) and `.glass` when it only leads to where there is something; all done has none.
+struct EmptyPage<Actions: View>: View {
+    let symbol: String
+    let title: String
+    let text: String
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
         ContentUnavailableView {
-            Label("Couldn’t load this", systemImage: "icloud.slash")
+            Label(title, systemImage: symbol)
         } description: {
-            Text(message)
+            Text(text)
         } actions: {
-            Button("Try again", action: retry)
-                .buttonStyle(.glass)
-                .controlSize(.large)
+            actions.controlSize(.large)
+        }
+    }
+}
+
+extension EmptyPage where Actions == EmptyView {
+    init(symbol: String, title: String, text: String) {
+        self.init(symbol: symbol, title: title, text: text) { EmptyView() }
+    }
+}
+
+extension View {
+    /// What a list shows in the middle of the page when nothing else is on it. It scrolls at the accessibility text
+    /// sizes, where it can be taller than the page. `under`: room for a bar over the list's top.
+    func whenEmpty(_ empty: Bool, under bar: CGFloat = 0, @ViewBuilder _ page: () -> some View) -> some View {
+        modifier(WhenEmpty(empty: empty, bar: bar, page: page()))
+    }
+}
+
+private struct WhenEmpty<Page: View>: ViewModifier {
+    let empty: Bool
+    let bar: CGFloat
+    let page: Page
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if empty {
+                if size.isAccessibilitySize {
+                    ScrollView { page.padding(.vertical, 24) }.padding(.top, bar)
+                } else {
+                    page.padding(.top, bar)
+                }
+            }
         }
     }
 }

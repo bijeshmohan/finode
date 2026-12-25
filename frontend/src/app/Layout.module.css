@@ -230,19 +230,21 @@
   display: none;
 }
 
+/* Above the page's own content, never over its title; a page that says it is offline itself does without it. */
 .netBanner {
-  position: fixed;
-  z-index: 70;
-  top: calc(env(safe-area-inset-top) + 0.5rem);
-  left: 1rem;
-  right: 1rem;
+  margin: 0 0 var(--space-4);
   padding: var(--space-2-5) var(--space-3-5);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text);
   font-size: var(--text-md);
   line-height: 1.4;
-  box-shadow: var(--shadow-lg);
+}
+.main:has([data-offline]) .netBanner {
+  display: none;
+}
+.bare .netBanner {
+  margin: calc(env(safe-area-inset-top) + var(--space-2)) var(--space-4) 0;
 }
 
 .toastRegion {
@@ -360,11 +362,6 @@
   :global(body):has(dialog[data-side-panel][open]) .main {
     margin-left: calc(var(--sidebar-w) + var(--space-8));
     max-width: 38rem;
-  }
-  .netBanner {
-    left: calc(var(--sidebar-w) + var(--space-8));
-    right: 2rem;
-    max-width: 40rem;
   }
   .toastRegion {
     bottom: 2rem;

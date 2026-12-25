@@ -189,7 +189,14 @@ export function CategoryForm() {
   const root = params.get("root");
   if (!categoryId && root) query.root = root;
   const view = useCategoryForm(query);
-  if (view.isError) return <LoadError error={view.error} onRetry={() => void view.refetch()} />;
+  if (view.isError)
+    return (
+      <LoadError
+        error={view.error}
+        onRetry={() => void view.refetch()}
+        gone={{ what: "category", to: "/categories", list: "Categories" }}
+      />
+    );
   if (!view.data) return <h1 className="sr-only">{categoryId ? "Edit" : "Add"}</h1>;
   return <FormBody key={JSON.stringify(query)} view={view.data} categoryId={categoryId} from={params.get("back")} />;
 }

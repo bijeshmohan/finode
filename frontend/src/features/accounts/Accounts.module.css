@@ -234,3 +234,16 @@
   align-items: center;
   gap: var(--space-0-5);
 }
+/* Before the first account: what to do, over the four types. */
+.firstSays {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+}
+.add {
+  display: flex;
+  color: var(--muted);
+}
+.add :global(.icon) {
+  width: 1.25rem;
+  height: 1.25rem;
+}
