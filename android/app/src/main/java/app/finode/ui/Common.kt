@@ -2,6 +2,7 @@
 
 package app.finode.ui
 
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -61,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.SpanStyle
@@ -300,7 +302,8 @@ fun SectionHeading(
  * face with an optional quiet line under it. As [body] scrolls the bar shrinks to one row that stays, the title in it
  * (2026-12-24, the owner's rule: Google's own part, not one of ours). What comes first in [body] starts right under the
  * bar, which leaves every page the same distance under its title. A page whose card says what it is (an entry) has no
- * title, and the small bar.
+ * title, and the small bar. [tabs] sit right under the bar and stay with it, on the ground they are given: the bar's
+ * own, which changes as it shrinks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -310,6 +313,7 @@ fun Page(
     sub: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    tabs: (@Composable (Color) -> Unit)? = null,
     body: @Composable () -> Unit,
 ) {
     val large = title.isNotEmpty()
@@ -335,6 +339,10 @@ fun Page(
             )
         } else {
             TopAppBar(title = {}, navigationIcon = back, actions = bar, scrollBehavior = scroll)
+        }
+        if (tabs != null) {
+            val colors = TopAppBarDefaults.topAppBarColors()
+            tabs(lerp(colors.containerColor, colors.scrolledContainerColor, FastOutLinearInEasing.transform(scroll.state.collapsedFraction)))
         }
         body()
     }

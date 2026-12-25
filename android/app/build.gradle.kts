@@ -92,6 +92,7 @@ android {
         unitTests.all {
             // Say in the log what was expected and what came.
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            it.testLogging.showStandardStreams = true // TRIAL
             // The cases the web app and the server are held to: the Android app's formatting answers the same.
             it.systemProperty("finode.formatCases", rootProject.file("../backend/tests/format_cases.json").absolutePath)
             // Books, and the server's own answer for every page on them.

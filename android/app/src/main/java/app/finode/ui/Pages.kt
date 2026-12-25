@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import app.finode.remind.BillReminders
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Switch
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -21,8 +20,11 @@ import app.finode.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,7 +63,14 @@ import app.finode.money.signOf
 import app.finode.money.signedMoney
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab as MaterialTab
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -368,55 +377,63 @@ private fun KeyLine(colour: Color, text: String) {
 
 // ---------------------------------------------------------------- Categories
 
-/** Categories: what money comes in as. Spending goes in envelopes, added and edited from the Envelopes tab. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+/** Categories: what money comes in as and goes on, each kind's list under its own tab, right under the top bar, as
+ * Google lays out two lists of one level (the owner's choice, 2026-12-25); a swipe goes to the other. Envelopes are
+ * apart. Only the + by the title adds a category, with no line for it after the list. A category opens its own page, the
+ * only place it is changed or deleted (the owner's choices, 2026-12-24). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
-    // A sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20). Envelopes are apart. Only
-    // the + by the title adds a category, with no line for it after the list. A category opens its own
-    // page, the only place it is changed or deleted (the owner's choices, 2026-12-24).
-    var tab by rememberSaveable { mutableStateOf("income") }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    if (adding) NewCategorySheet(api, tab, { adding = false }, done)
     val kinds = listOf("income" to "Income", "expense" to "Expense")
-    Loaded(tab, changes, load = { api.categories(tab) }, modifier = modifier) { v: CategoriesView ->
-        val t = LocalTokens.current
-        val list = rememberLazyListState()
-        // The other kind's list starts at its top, with the switch still pinned; coming back to the page keeps its place.
-        var shown by rememberSaveable { mutableStateOf(v.tab) }
-        LaunchedEffect(v.tab) {
-            if (shown != v.tab) list.scrollToItem(0)
-            shown = v.tab
-        }
-        // The switch stays under the bar as the list scrolls (the owner's choice, 2026-12-24).
-        PageList(
-            modifier,
-            "Categories",
-            actions = {
-                ActionButton("plus", "New category") { adding = true }
-                avatar()
-            },
-            state = list,
-        ) {
-            stickyHeader(key = "kind") {
-                Box(Modifier.fillMaxWidth().background(t.bg).padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                    KindToggle(kinds, tab) { tab = it }
-                }
-            }
-            if (v.rows.isEmpty()) {
-                emptyPage {
-                    EmptyPage(
-                        "tag",
-                        "No ${v.tab} categories",
-                        if (v.tab == "income") "Say where money comes from, such as Salary." else "Say what money went on, such as Food.",
-                        EmptyAction("Add category") { adding = true },
+    val pager = rememberPagerState { kinds.size }
+    val scope = rememberCoroutineScope()
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (adding) NewCategorySheet(api, kinds[pager.currentPage].first, { adding = false }, done)
+    Page(
+        modifier,
+        "Categories",
+        actions = {
+            ActionButton("plus", "New category") { adding = true }
+            avatar()
+        },
+        tabs = { ground ->
+            PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = ground) {
+                kinds.forEachIndexed { i, (_, label) ->
+                    MaterialTab(
+                        selected = pager.currentPage == i,
+                        onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                        text = { Text(label) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
-                ListPiece(i, v.rows.size) {
-                    ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { open("category/${c.id}") }, tint = c.tint)
-                }
+        },
+    ) {
+        // Both lists are kept, so that a swipe never waits for one and each keeps its place.
+        HorizontalPager(pager, Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.statusBars), beyondViewportPageCount = 1) { page ->
+            val kind = kinds[page].first
+            Loaded(changes, load = { api.categories(kind) }) { v: CategoriesView -> CategoryList(kind, v, open) { adding = true } }
+        }
+    }
+}
+
+/** One kind's categories by name, with room at the bottom for the Add button. */
+@Composable
+private fun CategoryList(kind: String, v: CategoriesView, open: Open, add: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp)) {
+        if (v.rows.isEmpty()) {
+            emptyPage {
+                EmptyPage(
+                    "tag",
+                    "No $kind categories",
+                    if (kind == "income") "Say where money comes from, such as Salary." else "Say what money went on, such as Food.",
+                    EmptyAction("Add category", onClick = add),
+                )
+            }
+        }
+        itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
+            ListPiece(i, v.rows.size) {
+                ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { open("category/${c.id}") }, tint = c.tint)
             }
         }
     }
