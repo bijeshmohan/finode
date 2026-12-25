@@ -318,16 +318,18 @@ struct CategoriesScreen: View {
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             List {
-                // Plain: it is part of the page, and glass is for what floats over one.
+                // Plain: it is part of the page, and glass is for what floats over one. It stands at the top of its row,
+                // which iOS makes taller than the switch, so that the page starts where every other does.
                 Section {
                     Picker("Kind of category", selection: $tab) {
                         Text("Income").tag("income")
                         Text("Expense").tag("expense")
                     }
                     .pickerStyle(.segmented)
+                    .frame(minHeight: 52, alignment: .top)
                     .onPaper()
                 }
-                .listSectionSpacing(16)
+                .listSectionSpacing(0)
                 Section {
                     ForEach(v.rows) { c in
                         NavigationLink(value: Page.category(c.id)) {
