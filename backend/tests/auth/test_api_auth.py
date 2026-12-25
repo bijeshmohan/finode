@@ -44,6 +44,7 @@ def cookies_set(response) -> list[str]:
 def test_options_say_what_is_offered(client):
     assert client.get("/api/auth/options").json() == {
         "signup_enabled": False,
+        "signup_open": False,
         "reset_enabled": False,
         "test_notice": False,
         "can_delete_login": False,
@@ -112,7 +113,7 @@ def test_sign_up_rules(client):
     mismatch = client.post("/api/auth/sign-up", json={**SIGN_UP, "confirm_password": "other one"}, headers=APP)
     assert mismatch.status_code == 400 and mismatch.json()["detail"]["message"] == "Passwords do not match."
     done = client.post("/api/auth/sign-up", json=SIGN_UP, headers=APP)
-    assert done.status_code == 201 and done.json() == {"signed_in": True}
+    assert done.status_code == 201 and done.json() == {"signed_in": True, "check_email": False}
     assert any(c.startswith(f"{ACCESS_COOKIE}=access-1") for c in cookies_set(done))
 
 

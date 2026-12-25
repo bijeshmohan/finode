@@ -1374,6 +1374,10 @@
             "title": "Signup Enabled",
             "type": "boolean"
           },
+          "signup_open": {
+            "title": "Signup Open",
+            "type": "boolean"
+          },
           "support_email": {
             "anyOf": [
               {
@@ -1392,6 +1396,7 @@
         },
         "required": [
           "signup_enabled",
+          "signup_open",
           "reset_enabled",
           "test_notice",
           "can_delete_login",
@@ -8367,8 +8372,47 @@
         "title": "SignUp",
         "type": "object"
       },
+      "SignUpCode": {
+        "description": "Asks for another sign-up code.",
+        "properties": {
+          "email": {
+            "default": "",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "title": "SignUpCode",
+        "type": "object"
+      },
+      "SignUpConfirm": {
+        "description": "The code from the email. The account keeps the password sent here.",
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "default": "",
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "title": "SignUpConfirm",
+        "type": "object"
+      },
       "SignUpResult": {
         "properties": {
+          "check_email": {
+            "default": false,
+            "title": "Check Email",
+            "type": "boolean"
+          },
           "signed_in": {
             "title": "Signed In",
             "type": "boolean"
@@ -9110,6 +9154,11 @@
       "TokenSignUpResult": {
         "description": "A native app's sign-up: `session` is the new person's session (as `/auth/token` answers it), or null when the\naccount was made but signing in failed, and the app asks them to sign in.",
         "properties": {
+          "check_email": {
+            "default": false,
+            "title": "Check Email",
+            "type": "boolean"
+          },
           "session": {
             "anyOf": [
               {
@@ -11502,7 +11551,7 @@
     },
     "/api/auth/options": {
       "get": {
-        "description": "What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice; and what the public Privacy\nand Help pages say about who runs it.",
+        "description": "What the sign-in screens offer here: sign-up (by invite, or open to anyone), forgotten password, the test notice; and what the public Privacy\nand Help pages say about who runs it.",
         "operationId": "options_api_auth_options_get",
         "responses": {
           "200": {
@@ -11634,7 +11683,7 @@
     },
     "/api/auth/sign-up": {
       "post": {
-        "description": "Invite-only: 404 unless sign-up is set up on this server.",
+        "description": "404 unless sign-up is set up on this server. With an invite code the person is signed in at once; where sign-up is\nopen to anyone, `check_email` says a code was emailed.",
         "operationId": "sign_up_api_auth_sign_up_post",
         "requestBody": {
           "content": {
@@ -11669,6 +11718,81 @@
           }
         },
         "summary": "Sign Up",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sign-up/code": {
+      "post": {
+        "description": "Email a new sign-up code. The same answer whether or not an account is waiting for one.",
+        "operationId": "sign_up_code_api_auth_sign_up_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Up Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sign-up/confirm": {
+      "post": {
+        "description": "Finish an open sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`.",
+        "operationId": "sign_up_confirm_api_auth_sign_up_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Up Confirm",
         "tags": [
           "auth"
         ]
@@ -11760,7 +11884,7 @@
     },
     "/api/auth/token/sign-up": {
       "post": {
-        "description": "A native app signs up: the same invite-only flow, rules, messages and rate limit as `/auth/sign-up`, answering\nthe new session instead of setting cookies (404 unless sign-up is set up on this server).",
+        "description": "A native app signs up: the same flow, rules, messages and rate limit as `/auth/sign-up`, answering\nthe new session instead of setting cookies (404 unless sign-up is set up on this server).",
         "operationId": "token_sign_up_api_auth_token_sign_up_post",
         "requestBody": {
           "content": {
@@ -11795,6 +11919,88 @@
           }
         },
         "summary": "Token Sign Up",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/token/sign-up/code": {
+      "post": {
+        "description": "`/auth/sign-up/code` for a native app.",
+        "operationId": "token_sign_up_code_api_auth_token_sign_up_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Token Sign Up Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/token/sign-up/confirm": {
+      "post": {
+        "description": "A native app finishes an open sign-up with the emailed code: the new session, as `/auth/token` gives it.",
+        "operationId": "token_sign_up_confirm_api_auth_token_sign_up_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Token Sign Up Confirm",
         "tags": [
           "auth"
         ]

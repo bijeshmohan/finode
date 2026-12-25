@@ -32,6 +32,7 @@ def deployment_settings_off(monkeypatch: pytest.MonkeyPatch):
         ("support_email", None),
         ("password_reset", False),
         ("signup_code", None),
+        ("open_signup", False),
         ("supabase_service_role_key", None),
         ("max_users", 10),
         ("timezone", None),

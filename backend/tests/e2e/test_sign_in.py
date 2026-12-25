@@ -51,6 +51,28 @@ def test_creating_an_account(page: Page, monkeypatch):
     expect(page.get_by_role("heading", name="Envelopes")).to_be_visible()
 
 
+def test_creating_an_account_with_an_emailed_code(page: Page, monkeypatch):
+    from finode.auth import open_signup
+    from finode.auth.session import SessionTokens
+    from finode.config import settings
+
+    monkeypatch.setattr(settings, "open_signup", True)
+    monkeypatch.setattr(settings, "supabase_url", "https://proj.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(open_signup, "start", lambda email, password: None)
+    monkeypatch.setattr(
+        open_signup, "confirm", lambda email, code, password: SessionTokens("test-access", "test-refresh", 3600)
+    )
+    page.goto("/sign-up")
+    page.get_by_label("Email").fill("new@example.com")
+    page.get_by_label("Password", exact=True).fill("right horse")
+    page.get_by_label("Confirm password").fill("right horse")
+    page.get_by_role("button", name="Create account").click()
+    page.get_by_label("Code").fill("123456")
+    page.get_by_role("button", name="Confirm").click()
+    expect(page.get_by_role("heading", name="Envelopes")).to_be_visible()
+
+
 def test_resetting_a_password(page: Page, monkeypatch):
     from finode.auth import flows as auth_flows
     from finode.auth.session import SessionTokens

@@ -361,16 +361,28 @@ class Api(
         json.parseToJsonElement(claims).jsonObject.getValue("sub").jsonPrimitive.content
     }.getOrNull()
 
-    /** What the sign-in screen offers on this server (sign-up is invite-only and may be off). */
+    /** What the sign-in screen offers on this server (sign-up may be by invite, open or off). */
     suspend fun options(): AuthOptions =
         call(Request.Builder().url(url("/api/auth/options")).get().build(), plain, AuthOptions.serializer())
 
-    /** Signs up with an invite code. True when signed in straight away; false when the account was made but signing
-     * in failed, and the person signs in. */
-    suspend fun signUp(body: SignUpBody): Boolean {
+    /** Signs up. With an invite code the person is signed in straight away (or signs in next, when that failed); where
+     * sign-up is open a code is emailed, and [confirmSignUp] finishes with it. */
+    suspend fun signUp(body: SignUpBody): SignUpOutcome {
         val answer = post("/api/auth/token/sign-up", body.copy(email = body.email.trim()), SignUpBody.serializer(), TokenSignUpResult.serializer(), plain)
-        begin(answer.session ?: return false)
-        return true
+        if (answer.checkEmail) return SignUpOutcome.CodeEmailed
+        begin(answer.session ?: return SignUpOutcome.SignInNext)
+        return SignUpOutcome.SignedIn
+    }
+
+    /** Finishes an open sign-up with the emailed code. The account keeps the password sent here. */
+    suspend fun confirmSignUp(email: String, code: String, password: String) {
+        val body = SignUpConfirmBody(email.trim(), code, password)
+        begin(post("/api/auth/token/sign-up/confirm", body, SignUpConfirmBody.serializer(), TokenPair.serializer(), plain))
+    }
+
+    /** Emails a new sign-up code. */
+    suspend fun sendSignUpCode(email: String) {
+        post("/api/auth/token/sign-up/code", SignUpCodeBody(email.trim()), SignUpCodeBody.serializer(), JsonElement.serializer(), plain)
     }
 
     /** Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent). */

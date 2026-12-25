@@ -285,6 +285,11 @@ actor Api {
         let body = try Api.encoder.encode(SignInBody(email: email.trimmingCharacters(in: .whitespaces), password: password))
         let (data, status) = try await send(request(url("/api/auth/token"), method: "POST", body: body))
         guard status == 200 else { throw refusal(data, status) }
+        try await begin(data)
+    }
+
+    /// Someone signed in: keep the session the server answered.
+    private func begin(_ data: Data) async throws {
         guard let pair = try? Api.decoder.decode(TokenPair.self, from: data) else {
             throw ApiError(message: "Sign-in is currently unavailable. Please try again later.")
         }
@@ -292,7 +297,7 @@ actor Api {
         tokens.save(pair)
     }
 
-    /// What the sign-in screen offers on this server (sign-up is invite-only and may be off).
+    /// What the sign-in screen offers on this server (sign-up may be by invite, open or off).
     func options() async -> AuthOptions {
         guard let (data, status) = try? await send(request(url("/api/auth/options"))), status == 200,
               let options = try? Api.decoder.decode(AuthOptions.self, from: data)
@@ -300,18 +305,35 @@ actor Api {
         return options
     }
 
-    /// Signs up with an invite code. True when signed in straight away; false when the account was made but signing
-    /// in failed, and the person signs in.
-    func signUp(_ form: SignUpBody) async throws -> Bool {
+    /// Signs up. With an invite code the person is signed in straight away (or signs in next, when that failed); where
+    /// sign-up is open a code is emailed, and `confirmSignUp` finishes with it.
+    func signUp(_ form: SignUpBody) async throws -> SignUpOutcome {
         let (data, status) = try await send(request(url("/api/auth/token/sign-up"), method: "POST", body: try Api.encoder.encode(form)))
         guard status == 201 else { throw refusal(data, status) }
         guard let answer = try? Api.decoder.decode(TokenSignUpResult.self, from: data) else {
             throw ApiError(message: "Sign-up is currently unavailable. Please try again later.")
         }
-        guard let pair = answer.session else { return false }
+        if answer.checkEmail == true { return .codeEmailed }
+        guard let pair = answer.session else { return .signInNext }
         await books.signedIn(Api.person(of: pair.accessToken))
         tokens.save(pair)
-        return true
+        return .signedIn
+    }
+
+    /// Finishes an open sign-up with the emailed code. The account keeps the password sent here.
+    func confirmSignUp(email: String, code: String, password: String) async throws {
+        let body = try Api.encoder.encode(
+            SignUpConfirmBody(email: email.trimmingCharacters(in: .whitespaces), code: code, password: password))
+        let (data, status) = try await send(request(url("/api/auth/token/sign-up/confirm"), method: "POST", body: body))
+        guard status == 200 else { throw refusal(data, status) }
+        try await begin(data)
+    }
+
+    /// Emails a new sign-up code.
+    func sendSignUpCode(email: String) async throws {
+        let body = try Api.encoder.encode(SignUpCodeBody(email: email.trimmingCharacters(in: .whitespaces)))
+        let (data, status) = try await send(request(url("/api/auth/token/sign-up/code"), method: "POST", body: body))
+        guard status == 202 else { throw refusal(data, status) }
     }
 
     /// Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent).

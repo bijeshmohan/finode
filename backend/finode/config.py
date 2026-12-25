@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     max_users: int = Field(default=10, ge=0)
     supabase_service_role_key: str | None = None
     signup_code: str | None = None
+    # Sign-up for anyone, no invite code: Supabase emails a code that proves the address is theirs. Needs email sending
+    # and "Confirm email" on in Supabase, and {{ .Token }} in its "Confirm signup" template (see README).
+    open_signup: bool = False
 
     @field_validator("signup_code")
     @classmethod
@@ -102,8 +105,14 @@ class Settings(BaseSettings):
 
     @property
     def signup_enabled(self) -> bool:
-        """Sign-up is closed unless an invite code and the admin key are configured."""
-        return bool(self.signup_code and self.supabase_service_role_key and self.supabase_url)
+        """Sign-up is closed unless it is open to anyone, or an invite code and the admin key are configured."""
+        by_invite = bool(self.signup_code and self.supabase_service_role_key and self.supabase_url)
+        return self.signup_open or by_invite
+
+    @property
+    def signup_open(self) -> bool:
+        """Anyone may sign up, without an invite code, once they enter the code emailed to them."""
+        return bool(self.open_signup and self.supabase_url and self.supabase_anon_key)
 
     # .env is shared with docker compose, so keys meant for compose are ignored
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_prefix="FINODE_", extra="ignore")

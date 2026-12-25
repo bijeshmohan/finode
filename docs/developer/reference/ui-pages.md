@@ -115,4 +115,4 @@ Plain rows on the page: the tag's name (no `#`) and how many entries carry it. A
 
 ## Signing in (`features/auth`)
 
-Sign in, sign up (invite only), forgotten password and reset sit on a bare screen: no tab bar and **no card**, the form centred under a larger wordmark (2026-11-05). Signing in goes back where the person was going (only inside the app: `lib/safeNext.ts`), else the first page. The old addresses `/login` and `/signup` still open them.
+Sign in, sign up (with an invite code, or, where the server is open, with a code emailed to the person and typed on the next step, on every app; signing in before that asks for the code), forgotten password and reset sit on a bare screen: no tab bar and **no card**, the form centred under a larger wordmark (2026-11-05). Signing in goes back where the person was going (only inside the app: `lib/safeNext.ts`), else the first page. The old addresses `/login` and `/signup` still open them.
