@@ -252,14 +252,15 @@ struct CategoriesScreen: View {
     @State private var tab = "income"
     @State private var adding = false
 
-    /// The switch, on Liquid Glass: what scrolls behind it shows through.
+    /// The switch, on Liquid Glass: what scrolls behind it shows through. Not `interactive()`: the control answers a touch
+    /// with glass of its own, and the two together lost some taps (2026-12-24).
     private var kinds: some View {
         Picker("Kind of category", selection: $tab) {
             Text("Income").tag("income")
             Text("Expense").tag("expense")
         }
         .pickerStyle(.segmented)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 20)
         .padding(.top, titleGap)
         .padding(.bottom, 8)
@@ -276,11 +277,9 @@ struct CategoriesScreen: View {
                         }
                     }
                 }
-                .pageList()
-                // A bar of the list's own safe area, not a view over it or a pinned header: the top's soft blur reaches down
-                // to it, so rows fade out behind the switch (the owner's ask, 2026-12-24; a pinned header let them run
-                // sharp into the title), and the big title still follows the page's scroll.
-                .safeAreaBar(edge: .top, spacing: 0) { kinds }
+                // Glass that keeps with the big title and stays under the bar as the list scrolls, rows fading out behind it
+                // (the owner's asks, 2026-12-24).
+                .pageList(under: kinds)
                 // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
                 // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
                 .onChange(of: v.tab) {
