@@ -1,4 +1,4 @@
-/* The Add page's tag row: one line of chips right above the keypad, in the kind page's colours. */
+/* The Add page's tag row: one line of chips in the Tags row. */
 .row {
   display: flex;
   gap: var(--space-2);
@@ -24,7 +24,7 @@
   min-height: 2.25rem;
   border: 0;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
@@ -49,8 +49,8 @@
 }
 .tag[aria-pressed="true"],
 .create {
-  background: var(--kind-ink, var(--text));
-  color: var(--kind, var(--bg));
+  background: var(--text);
+  color: var(--bg);
 }
 .tag:disabled,
 .create:disabled {
@@ -74,7 +74,7 @@
   min-height: var(--tap);
   padding: 0 var(--space-1-5) 0 var(--space-3-5);
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
 }
 .field input {

@@ -134,7 +134,7 @@ describe("the note and its tags", () => {
     const { fetch } = await open();
     await fromMenu("Note");
     await userEvent.type(screen.getByLabelText("Note"), "lunch #work{Enter}");
-    expect(screen.getByRole("button", { name: "Note: lunch #work" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Note")).toHaveValue("lunch #work");
     expect(screen.queryByRole("group", { name: "Tags" })).not.toBeInTheDocument();
     await fromMenu("Tags");
     await userEvent.click(await screen.findByRole("button", { name: "goa-trip" }));
@@ -148,8 +148,9 @@ describe("the note and its tags", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create team-lunch" }));
     await userEvent.click(screen.getByRole("button", { name: "Close the search" }));
     expect(screen.getByRole("button", { name: "team-lunch" })).toHaveAttribute("aria-pressed", "true");
-    // Under the payee they are one quiet line, which closes the row again.
-    await userEvent.click(screen.getByRole("button", { name: "Tags: goa-trip, team-lunch" }));
+    // Touching anything else ends the choosing, and the row only names them.
+    await userEvent.click(screen.getByLabelText("Amount"));
+    expect(screen.getByRole("button", { name: "Tags: goa-trip, team-lunch" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Tags" })).not.toBeInTheDocument();
     await saveExpense();
     expect(await sent(fetch)).toMatchObject({ comment: "lunch #work", tags: ["goa-trip", "team-lunch"] });

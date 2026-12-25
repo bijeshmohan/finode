@@ -27,9 +27,14 @@ def type_payee(page: Page, name: str):
 
 
 def from_menu(page: Page, label: str):
-    """Pick a line of the "…" menu beside Save."""
+    """Say something more: its own button under the cards, else a line of the "…" menu."""
+    expect(page.get_by_role("button", name="More", exact=True)).to_be_visible()  # the form is there
+    own = page.get_by_role("group", name="Add to this entry").get_by_role("button", name=label, exact=True)
+    if own.count():
+        own.click()
+        return
     page.get_by_role("button", name="More", exact=True).click()
-    page.get_by_role("group", name="Add to this entry").get_by_role("button", name=label, exact=True).click()
+    page.get_by_role("group", name="More to add").get_by_role("button", name=label, exact=True).click()
 
 
 def offered(page: Page, title: str) -> list[str]:
@@ -47,7 +52,7 @@ def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     # The category and the envelope can be said while recording, and need not be (2026-12-24).
     assert offered(page, "From") == ["Cash", "Credit"]
     assert offered(page, "Category") == ["Expense categories"]
-    expect(side(page, "Envelope")).to_contain_text("optional")
+    expect(side(page, "Envelope")).to_contain_text("Optional")
     pick_kind(page, "Income")
     assert offered(page, "Into") == ["Cash", "Credit"]
     assert offered(page, "Category") == ["Income categories"]
@@ -73,7 +78,9 @@ def test_the_order_and_the_default(signed_in_page: Page, books):
     sheet.get_by_role("button", name="Transfer", exact=True).click()
     page.wait_for_url(re.compile(r"/transactions/new\?kind=transfer$"))
     expect(page.get_by_role("button", name="Kind: Transfer")).to_be_visible()
-    expect(page.locator("[data-entry-kind]")).to_have_attribute("data-entry-kind", "transfer")
+    expect(page.get_by_role("button", name="Kind: Transfer").locator("[data-kind]")).to_have_attribute(
+        "data-kind", "transfer"
+    )
     page.goto("/transactions/new")
     expect(page.get_by_role("button", name="Kind: Expense")).to_be_visible()
 
@@ -204,17 +211,16 @@ def test_the_chips_narrow_as_you_type(signed_in_page: Page, books, api: Api):
     expect(chips(page)).to_have_count(0)
 
 
-def test_the_amount_is_focused_on_a_computer_but_not_on_a_phone(signed_in_page: Page, books, browser, server):
-    page = signed_in_page
-    page.goto("/transactions/new")
-    expect(page.get_by_label("Amount", exact=True)).to_be_focused()  # the test page has a mouse
+def test_the_amount_is_focused_at_once_and_the_phones_own_pad_types_it(signed_in_page: Page, books, browser, server):
+    """No keypad of finode's own (2026-12-25): the field asks the phone for its number pad."""
     phone = browser.new_context(viewport={"width": 390, "height": 844}, base_url=server, has_touch=True, is_mobile=True)
     try:
-        phone.add_cookies(page.context.cookies())
+        phone.add_cookies(signed_in_page.context.cookies())
         mobile = phone.new_page()
-        mobile.goto("/transactions/new")
-        expect(mobile.get_by_label("Amount", exact=True)).to_be_visible()
-        expect(mobile.get_by_label("Amount", exact=True)).not_to_be_focused()
+        for page in (signed_in_page, mobile):
+            page.goto("/transactions/new")
+            expect(page.get_by_label("Amount", exact=True)).to_be_focused()
+            expect(page.get_by_label("Amount", exact=True)).to_have_attribute("inputmode", "decimal")
     finally:
         phone.close()
 
@@ -318,7 +324,7 @@ def test_choosing_tags_and_making_a_new_one(signed_in_page: Page, books, api: Ap
     from_menu(page, "Note")
     page.get_by_label("Note", exact=True).fill("lunch #work")
     page.keyboard.press("Enter")
-    expect(page.get_by_role("button", name="Note: lunch #work")).to_be_visible()
+    expect(page.get_by_label("Note", exact=True)).to_have_value("lunch #work")
     from_menu(page, "Tags")
     page.get_by_role("button", name="Find or add a tag").click()
     page.get_by_label("Find or create a tag").fill("2026 goa")
@@ -428,7 +434,7 @@ def test_the_amount_is_a_bare_figure_with_the_rupee_sign_against_it(signed_in_pa
     )
     assert look == ["0px", "none", "none"], look
     sign = app.locator("main").get_by_text("₹", exact=True).first
-    # On the kind's page the sign is the page's ink, raised and smaller than the digits (mock-up, 2026-12-13).
+    # The sign is muted, raised and smaller than the digits.
     size = "e => parseFloat(getComputedStyle(e).fontSize)"
     assert sign.evaluate(size) < field.evaluate(size), "smaller than the digits"
     # Reduced motion cuts every transition to 0.01ms, not to nothing: a new width is there a frame later (base.css). Both
@@ -449,10 +455,11 @@ def tile(page: Page, title: str):
     return side(page, title).locator("svg").first
 
 
-def test_an_empty_row_shows_a_plain_mark_and_a_chosen_one_its_icon(signed_in_page: Page, books):
+def test_an_empty_row_is_words_only_and_a_chosen_one_has_its_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    expect(tile(page, "From")).to_have_attribute("data-icon", "wallet")
+    expect(side(page, "From")).to_contain_text("Account")
+    expect(side(page, "From").locator("svg")).to_have_count(0)
     choose(page, "From", "Checking")
     expect(tile(page, "From")).to_have_attribute("data-icon", "banknote")
     choose(page, "Category", "Groceries")
@@ -485,7 +492,7 @@ def test_the_page_fits_a_phone_without_scrolling_with_several_rows(signed_in_pag
     page.get_by_label("Amount", exact=True).fill("1000")
     choose(page, "From", "Checking")
     choose_several(page, "Category", "Groceries", "Rent")
-    for box in (page.locator("[data-entry-kind]"), page.get_by_test_id("entry-card")):
+    for box in (page.locator("main"), page.get_by_test_id("entry-card")):
         assert box.evaluate("e => e.scrollWidth <= e.clientWidth"), "nothing scrolls sideways"
 
 

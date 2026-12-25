@@ -1,5 +1,5 @@
-// What the "+" asks first (2026-12-13, the owner's choice): Income, Transfer or Expense, each with the dot of the colour
-// its page takes. Expense sits lowest, nearest the thumb. The Add screen opens the same sheet from its kind button to
+// What the "+" asks first (2026-12-13, the owner's choice): Income, Transfer or Expense, each with the dot of its
+// colour. Expense sits lowest, nearest the thumb. The Add screen opens the same sheet from its kind button to
 // change kind; tapping the kind it already has offers every account there ("other").
 import { Icon, type IconName } from "./Icon";
 import styles from "./KindSheet.module.css";
@@ -15,10 +15,11 @@ const ROWS: { kind: EntryKind; icon: IconName; line: string }[] = [
   { kind: "expense", icon: "money-out", line: "Money going out" },
 ];
 
-export function KindDot({ kind }: { kind: EntryKind }) {
+/** The kind's mark, in its colour: on the + sheet, and small beside its name on the Add screen. */
+export function KindDot({ kind, small = false }: { kind: EntryKind; small?: boolean }) {
   const row = ROWS.find((r) => r.kind === kind) ?? ROWS[2];
   return (
-    <span className={styles.dot} data-kind={kind}>
+    <span className={small ? `${styles.dot} ${styles.small}` : styles.dot} data-kind={kind}>
       <Icon name={row?.icon ?? "money-out"} />
     </span>
   );

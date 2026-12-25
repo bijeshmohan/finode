@@ -1,5 +1,5 @@
-// The "…" beside Save: everything an entry may also say (the owner's choice, 2026-12-24, the quiet page), a line each, so
-// that the page itself shows only what every entry needs. It opens over the page, above its button, in the usual look.
+// The "…" at the end of what an entry may also say: what few entries need, a line each. It opens over the page, above its
+// button, in the usual look.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -60,7 +60,7 @@ export function EntryMenu({ items }: { items: MenuItem[] }) {
               if (event.key === "Escape") leave();
             }}
           >
-            <div ref={panel} role="group" aria-label="Add to this entry" className={styles.panel} style={at}>
+            <div ref={panel} role="group" aria-label="More to add" className={styles.panel} style={at}>
               {items.map((item) => (
                 <button
                   key={item.label}

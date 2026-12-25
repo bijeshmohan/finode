@@ -1,6 +1,6 @@
-// What the Add screen is about (the owner's choice, 2026-12-24, the quiet page): the amount with the payee under it, then
-// plain rows: the accounts, what it was for (Category) and which envelopes paid (Envelope), one each, chosen in our own
-// picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
+// What the Add screen is about (the owner's choice, 2026-12-25, the form): the amount with the payee under it, then one
+// card with a labelled part for the accounts, what it was for (Category) and which envelopes paid (Envelope), as on the
+// entry's own page. Each is chosen in our own picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
 // All the arithmetic is worked out from what was typed (layout.ts); the server decides what the choices record.
 import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
@@ -25,7 +25,7 @@ import { OPEN, restIndex, type RowState, withAmount, withChoice, withTicked } fr
 
 type Update<S> = (next: (now: S) => S) => void;
 
-/** The row the keypad types into; none: the amount. */
+/** The row whose amount is being typed; none: the entry's own. */
 export type Typing = { part: Part; key: string } | null;
 
 /** What "＋ New" makes on a side: a category where the side lists categories, else an account under its first root. */
@@ -58,7 +58,7 @@ export function swapped<S extends LinesState>(now: S): S {
 /** How big the amount is: as big as fits (a comma counts about half), and smaller where many rows need the room. */
 function sizeOf(total: string, dense: boolean): string {
   const width = total.replace(/[,.]/g, "").length + 0.4 * (total.match(/[,.]/g) ?? []).length;
-  return `${String(Math.min(dense ? 3.5 : 5.25, 26 / Math.max(width, 1)))}rem`;
+  return `${String(Math.min(dense ? 2.875 : 3.75, 26 / Math.max(width, 1)))}rem`;
 }
 
 interface LinesProps<S extends LinesState> {
@@ -75,8 +75,8 @@ interface LinesProps<S extends LinesState> {
   autoFocus?: boolean;
   /** The rows are not drawn (an income's Split says both sides itself). */
   hideSides?: boolean;
-  /** The screen brings its own keypad for the amounts. */
-  keypad?: boolean;
+  /** Drawn in the card after the accounts (who shares a bill). */
+  shared?: ReactNode;
   /** Drawn right under the amount (the payee, and what else was said). */
   afterTotal?: ReactNode;
   /** Drawn after the rows (what a person or a shared income asks). */
@@ -94,7 +94,7 @@ export function Lines<S extends LinesState>({
   onTyping,
   autoFocus = false,
   hideSides = false,
-  keypad = false,
+  shared,
   afterTotal,
   below,
 }: LinesProps<S>) {
@@ -138,30 +138,23 @@ export function Lines<S extends LinesState>({
     if (part === "envelopes" && laid.way === "in") return "Unallocated";
     const what = part === "envelopes" ? "envelope" : isFiling(part) ? "category" : "account";
     if (several && isFiling(part)) return `No ${what}`;
-    if (state.kind === "transfer" || state.kind === "other") {
-      if (part !== "envelopes") return `${titleOf(part)} account`;
-    }
-    return `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+    return isFiling(part) ? "Optional" : "Account";
   };
 
   const mark = (part: Part, row: PartRow) => {
-    if (part === "envelopes" || row.choice === null) {
+    if (part === "envelopes") {
+      if (row.choice === null && laid.way !== "in") return null;
       return (
         <span className={styles.mark}>
-          {part === "envelopes" ? (
-            <Icon name="mail" />
-          ) : isFiling(part) ? (
-            <Icon name="tag" />
-          ) : (
-            <CategoryIcon name="wallet" />
-          )}
+          <Icon name="mail" />
         </span>
       );
     }
+    if (row.choice === null) return null;
     const option = chosen(row.choice, groups);
     if (isFiling(part)) return <CategoryIconTile name={option?.icon ?? "tag"} tint={option?.tint} />;
     return (
-      <span className={styles.mark}>
+      <span className={option?.budget ? `${styles.mark} ${styles.budget}` : styles.mark}>
         <CategoryIcon name={option?.icon ?? "landmark"} />
       </span>
     );
@@ -179,80 +172,72 @@ export function Lines<S extends LinesState>({
     );
     return (
       <section key={part} className={styles.group} aria-labelledby={`${base}-${part}`}>
-        <h2 id={`${base}-${part}`} className="sr-only">
+        <h2 id={`${base}-${part}`} className={styles.label}>
           {title}
         </h2>
-        {rows.map((row, index) => {
-          const name = nameOf(part, row.choice);
-          const valueId = `${base}-${part}-${row.key}`;
-          const active = typing?.part === part && typing.key === row.key;
-          // One row is the whole amount and says nothing of it; what it says is what differs from it.
-          const says = rows.length > 1 || (row.choice !== null && differs(row.value, state.total));
-          const open = row.choice === null;
-          // Which way the money goes, where the account's name alone does not say it.
-          const way = !open && index === 0 && !isFiling(part) && title !== "" && state.kind !== "expense";
-          const text = name ?? openText(part, rows.length > 1);
-          const sub = part === "envelopes" ? holds(row) : null;
-          return (
-            <div
-              key={row.key}
-              className={styles.row}
-              data-open={open && !(part === "envelopes" && laid.way === "in") ? "" : undefined}
-            >
-              <button
-                type="button"
-                className={styles.pick}
-                aria-labelledby={text.startsWith(title) ? valueId : `${base}-${part} ${valueId}`}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  setPicking({ part, key: row.key });
-                }}
+        <div className={rows.length > 1 ? `${styles.rows} ${styles.several}` : styles.rows}>
+          {rows.map((row, index) => {
+            const name = nameOf(part, row.choice);
+            const valueId = `${base}-${part}-${row.key}`;
+            const active = typing?.part === part && typing.key === row.key;
+            // One row is the whole amount and says nothing of it; what it says is what differs from it.
+            const says = rows.length > 1 || (row.choice !== null && differs(row.value, state.total));
+            const open = row.choice === null;
+            const text = name ?? openText(part, rows.length > 1);
+            const sub = part === "envelopes" ? holds(row) : null;
+            return (
+              <div
+                key={row.key}
+                className={styles.row}
+                data-open={open && !(part === "envelopes" && laid.way === "in") ? "" : undefined}
               >
-                {mark(part, row)}
-                <span id={valueId} className={styles.text}>
-                  {way && (
-                    <span className={styles.way} aria-hidden="true">
-                      {title}
-                    </span>
-                  )}
-                  <span className={styles.name}>{text}</span>{" "}
-                  {open && isFiling(part) && rows.length === 1 && <span className="sr-only">optional</span>}
-                  {says && sub}
-                  {row.postedOn !== null && row.postedOn !== state.date && (
-                    <span className={styles.sub}>Posts {shortDate(row.postedOn, today)}</span>
-                  )}
-                </span>
-                {!says && sub}
-              </button>
-              {!says ? null : row.choice === null || rows.length === 1 ? (
-                <span className={styles.rowAmount}>
-                  <span className={styles.figure}>{money(row.value)}</span>
-                </span>
-              ) : (
-                <RowAmount
-                  label={name ?? title}
-                  value={row.value}
-                  symbol={symbol === "₹" ? symbol : ""}
-                  rest={index === rest}
-                  active={active}
-                  keypad={keypad}
-                  grouping={grouping}
-                  onActive={() => {
-                    onTyping({ part, key: row.key });
+                <button
+                  type="button"
+                  className={styles.pick}
+                  aria-labelledby={`${base}-${part} ${valueId}`}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setPicking({ part, key: row.key });
                   }}
-                  onChange={(amount) => {
-                    setRows(part, (now) => withAmount(now, row.key, amount));
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-        {positive(whole) && over.over && (
-          <p className={styles.over} aria-live="polite">
-            {`${formatMoney(over.left.replace("-", ""), grouping)}${code ? ` ${code}` : ""} over`}
-          </p>
-        )}
+                >
+                  {mark(part, row)}
+                  <span id={valueId} className={styles.text}>
+                    <span className={styles.name}>{text}</span> {says && sub}
+                    {row.postedOn !== null && row.postedOn !== state.date && (
+                      <span className={styles.sub}>Posts {shortDate(row.postedOn, today)}</span>
+                    )}
+                  </span>
+                  {!says && sub}
+                </button>
+                {!says ? null : row.choice === null || rows.length === 1 ? (
+                  <span className={styles.rowAmount}>
+                    <span className={styles.figure}>{money(row.value)}</span>
+                  </span>
+                ) : (
+                  <RowAmount
+                    label={name ?? title}
+                    value={row.value}
+                    symbol={symbol === "₹" ? symbol : ""}
+                    rest={index === rest}
+                    active={active}
+                    grouping={grouping}
+                    onActive={() => {
+                      onTyping({ part, key: row.key });
+                    }}
+                    onChange={(amount) => {
+                      setRows(part, (now) => withAmount(now, row.key, amount));
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+          {positive(whole) && over.over && (
+            <p className={styles.over} aria-live="polite">
+              {`${formatMoney(over.left.replace("-", ""), grouping)}${code ? ` ${code}` : ""} over`}
+            </p>
+          )}
+        </div>
       </section>
     );
   };
@@ -294,7 +279,7 @@ export function Lines<S extends LinesState>({
             big
             short
             groupAsTyped
-            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- only on a computer, where it raises no keypad (the screen decides)
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the first thing a new entry says (the screen decides)
             autoFocus={autoFocus}
             value={state.total}
             onChange={(total) => {
@@ -302,7 +287,6 @@ export function Lines<S extends LinesState>({
             }}
             places={places}
             grouping={grouping}
-            keypad={keypad}
           />
           {symbol !== "₹" && <span className={styles.code}>{symbol}</span>}
         </div>
@@ -312,7 +296,9 @@ export function Lines<S extends LinesState>({
 
       {!hideSides && (
         <div className={dense ? `${styles.card} ${styles.dense}` : styles.card} data-testid="entry-card">
-          {parts.map(group)}
+          {parts.slice(0, 1).map(group)}
+          {shared}
+          {parts.slice(1).map(group)}
         </div>
       )}
 
@@ -357,7 +343,7 @@ export function Lines<S extends LinesState>({
                 const { part } = picking;
                 const next = withTicked(state[part], ids);
                 setRows(part, () => next);
-                // Several: the keypad goes to the first that waits for its amount; the last takes the rest.
+                // Several: the first that waits for its amount is typed next; the last takes the rest.
                 const first = next.length > 1 ? next.find((r) => !r.touched) : undefined;
                 if (first) onTyping({ part, key: first.key });
               }}

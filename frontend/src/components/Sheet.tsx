@@ -130,8 +130,7 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
     };
   }, [open, panel, onClose]);
 
-  // Drawn at the end of the page, not inside whatever opened it: a sheet keeps the app's own look even when it opens
-  // from the Add screen, whose page re-points the colours at its kind (tokens.css, [data-entry-kind]). React still
+  // Drawn at the end of the page, not inside whatever opened it, so nothing there cuts or covers it. React still
   // passes its events up to the parts that opened it.
   return createPortal(
     // A tap on the dialog itself (not its content) is a tap on the dimmed area around the sheet; Escape is the keyboard

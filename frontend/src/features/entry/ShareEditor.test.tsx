@@ -65,7 +65,7 @@ async function openSplit() {
 }
 
 describe("Split: a bill you paid, shared with people", () => {
-  it("the page keeps what it was paid from, and one line says who shares it", async () => {
+  it("the page keeps what it was paid from, and a part of its own says who shares it", async () => {
     const { fetch } = await screenWith(view({ people: PEOPLE }), { ...SAVED, ...PREVIEW });
     await userEvent.type(screen.getByLabelText("Amount"), "900");
     await choose("From", "Bank");
@@ -74,9 +74,8 @@ describe("Split: a bill you paid, shared with people", () => {
     await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
     expect(await sheet.findByText("Ada owes you", {}, { timeout: 2000 })).toBeInTheDocument();
     await userEvent.click(sheet.getByRole("button", { name: "Done" }));
-    const row = screen.getByRole("button", { name: /^With Ada/ });
     await waitFor(() => {
-      expect(row).toHaveTextContent(/With Ada owes ₹?450/);
+      expect(screen.getByRole("button", { name: /^With Ada owes ₹?450/ })).toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Bank");
     // Its category covers your own share, and says so.

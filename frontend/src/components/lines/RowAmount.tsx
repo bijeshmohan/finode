@@ -1,5 +1,4 @@
-// The amount of a row where a part has several: typed straight into the row. The one being typed is underlined; with
-// the screen's own keypad (a phone) the keys go into it. The row that takes the rest follows the total, until it is typed
+// The amount of a row where a part has several: typed straight into the row. The one being typed is underlined. The row that takes the rest follows the total, until it is typed
 // over.
 import { useEffect, useRef, useState } from "react";
 
@@ -14,9 +13,8 @@ interface RowAmountProps {
   symbol: string;
   /** Takes what is left. */
   rest: boolean;
-  /** The keypad types here. */
+  /** It is the one being typed: it takes the focus. */
   active: boolean;
-  keypad: boolean;
   grouping: Grouping;
   onActive: () => void;
   onChange: (value: string) => void;
@@ -25,17 +23,7 @@ interface RowAmountProps {
 /** 540, not 540.00. */
 const short = (amount: string) => amount.replace(/\.0+$/, "");
 
-export function RowAmount({
-  label,
-  value,
-  symbol,
-  rest,
-  active,
-  keypad,
-  grouping,
-  onActive,
-  onChange,
-}: RowAmountProps) {
+export function RowAmount({ label, value, symbol, rest, active, grouping, onActive, onChange }: RowAmountProps) {
   const places = usePlaces();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -58,14 +46,14 @@ export function RowAmount({
           ref={input}
           aria-label={`Amount for ${label}`}
           type="text"
-          inputMode={keypad ? "none" : "decimal"}
+          inputMode="decimal"
           autoComplete="off"
           placeholder="Amount"
           size={Math.max(shown.length, shown === "" ? 6 : 1)}
           value={shown}
           onFocus={(event) => {
             onActive();
-            if (!keypad) event.target.select();
+            event.target.select();
           }}
           onChange={(event) => {
             const next = cleanAmount(event.target.value, places);

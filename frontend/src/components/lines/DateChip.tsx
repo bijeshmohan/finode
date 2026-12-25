@@ -9,7 +9,7 @@ interface ChipProps {
   onChange: (day: string) => void;
   /** What the chip is called to a screen reader. */
   label?: string;
-  /** Only "Today", or the day, in plain words, as the Add page's top bar has it (2026-12-24). */
+  /** Only "Today", or the day, on a quiet pill, as the Add page's Date row has it (2026-12-25). */
   short?: boolean;
 }
 

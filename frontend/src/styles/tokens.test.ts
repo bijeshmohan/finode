@@ -102,17 +102,13 @@ describe("tokens.css", () => {
     }
   });
 
-  it("keeps the Add screen's kind pages, Save buttons and dots readable (4.5 : 1) in both themes", () => {
+  it("keeps the kinds' dots readable (4.5 : 1) in both themes", () => {
     for (const [name, theme] of [
       ["light", light],
       ["dark", chosenDark],
     ] as const) {
       for (const kind of ["expense", "income", "transfer"]) {
-        for (const [back, ink] of [
-          [kind, `${kind}-ink`],
-          [`${kind}-button`, `${kind}-button-ink`],
-          [`${kind}-dot`, `${kind}-dot-ink`],
-        ] as const) {
+        for (const [back, ink] of [[`${kind}-dot`, `${kind}-dot-ink`]] as const) {
           expect(ratio(theme.get(back), theme.get(ink)), `${name}: ${back}`).toBeGreaterThanOrEqual(4.5);
         }
       }
