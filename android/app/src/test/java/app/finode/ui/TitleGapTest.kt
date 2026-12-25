@@ -98,8 +98,8 @@ class TitleGapTest {
         val envelope = pages.keys.first { it.startsWith("/api/views/envelope/") }.removePrefix("/api/views/envelope/")
 
         val gaps = linkedMapOf<String, Float>()
-        fun page(name: String, title: String, content: @Composable () -> Unit) {
-            gaps[name] = measure(name, title, content)
+        fun page(name: String, title: String, under: Int = 0, content: @Composable () -> Unit) {
+            gaps[name] = measure(name, title, under, content)
         }
         page("Envelopes, something to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, {}, done) }
         save("/api/views/envelopes", pages.getValue("/api/views/envelopes").with(
@@ -107,7 +107,8 @@ class TitleGapTest {
         ))
         page("Envelopes, nothing to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, {}, done) }
         page("Accounts", "Accounts") { AccountsScreen(api, books, 0, at, open, {}, done) }
-        page("Categories", "Categories") { CategoriesScreen(api, 0, at, open, {}, done) }
+        // Material's tabs (48dp) stand right under the bar, and the lists start 16dp below them.
+        page("Categories", "Categories", under = 64) { CategoriesScreen(api, 0, at, open, {}, done) }
         page("Tags", "Tags") { TagsScreen(api, books, 0, at, open, {}, done) }
         page("Transactions, upcoming", "Transactions") { TransactionsScreen(api, books, 0, at, open, back) }
         save(month, entries.with("upcoming" to JsonArray(emptyList())))
@@ -131,8 +132,8 @@ class TitleGapTest {
     }
 
     /** Draws a page and answers how far under its top bar (120dp, or 152dp with a quiet line under the title: Material's
-     * own heights) the first thing is drawn: a card's edge, a switch's, or the line of text that a heading sits on. */
-    private fun measure(name: String, title: String, content: @Composable () -> Unit): Float {
+     * own heights, and [under] more for what belongs to the bar) the first thing is drawn: a card's edge, a switch's, or the line of text that a heading sits on. */
+    private fun measure(name: String, title: String, under: Int, content: @Composable () -> Unit): Float {
         // Frames come as the clock is moved on, as on a phone. Left alone each frame moves the clock itself, and the
         // loading page's endless pulse never lets the test go on.
         ShadowChoreographer.setPaused(true)
@@ -172,7 +173,7 @@ class TitleGapTest {
         val density = activity.resources.displayMetrics.density
         val head = texts.filter { text(it) == title }.maxByOrNull { it.boundsInWindow.height } ?: error("$name never showed its title: ${texts.map(::text)}")
         val sub = texts.any { it.boundsInWindow.top - head.boundsInWindow.bottom in 0f..(3 * density) }
-        val end = (if (sub) 152 else 120) * density
+        val end = ((if (sub) 152 else 120) + under) * density
         val paper = Color(0xFFF4F5F2).toArgb() // The light page, Theme.kt
         val first = (end.toInt() until picture.height).firstOrNull { y -> (0 until picture.width).any { x -> picture.getPixel(x, y) != paper } } ?: picture.height
         // A card is cut from the page's edge to edge; text starts at the top of its line, not of its ink.

@@ -94,7 +94,7 @@ final class TitleGapTests: XCTestCase {
 
     private func rowHeights(_ page: some View) async throws -> [CGFloat] {
         let window = try await show(page)
-        return views(UICollectionViewCell.self, in: window).map(\.bounds.height)
+        return views(UICollectionViewCell.self, in: window).filter { views(UISegmentedControl.self, in: $0).isEmpty }.map(\.bounds.height)
     }
 
     private let outbox = Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json"))
