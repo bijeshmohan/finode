@@ -16,6 +16,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 | MCP server, tokens, OAuth, tools | `docs/developer/reference/assistants.md` |
 | Sync with the phones: the change feed, its triggers, how a phone applies it | `docs/developer/reference/sync.md` |
 | Contacts, shared expenses, settlements | `docs/developer/reference/people.md` |
+| What the App Store and Google Play ask of a change | `docs/developer/reference/stores.md` |
 | Features removed on purpose | `docs/developer/reference/removed.md` |
 | The agreed next model (account types as parents, Reserve and Loan outside the budget, contacts inside it, net worth, linked contacts) | `docs/developer/budget-boundary.md` |
 | Classic envelopes: how they behave, fills and moves, Unallocated (agreed 2026-12-17; the tables are in `reference/budget.md` since 2026-12-22) | `docs/developer/envelopes.md` |
@@ -55,6 +56,7 @@ Python commands run in `backend/` (`cd backend`), npm commands in `frontend/`; `
 - **Merging accounts**: a new table or column holding an account id must be handled in `AccountService.merge`.
 - New ways of creating accounts or transactions go through the services (limits via `limits.ensure_room`, an account only as one of the types via `AccountService.create`, references via `create_once`/`create`). Saving an entry from a form (`/api/entries`), a bill or income shared with people included, goes through `EntryService` (`services/entry.py`, `services/entry_share.py`), never a copy of its rules. Any new path that writes transactions keeps a test asserting `trial_balance().balanced`.
 - **A new table is closed as it is made**: its migration runs `ALTER TABLE … ENABLE ROW LEVEL SECURITY` on Postgres (`backend/tests/guards/test_closed_tables.py`), or anyone with Supabase's public key could read it. **What finode keeps about people is told in the privacy policy** (`frontend/src/features/legal/PrivacyPage.tsx`): a change to it changes the policy too.
+- **Both phone apps stay ready for the App Store and Google Play** (the owner's rule, 2026-12-25; no release is planned yet). A change that keeps or shares something new about a person, adds a library or a permission to a phone app, or touches sign-up, account deletion, payments or notifications follows `docs/developer/reference/stores.md`.
 - Secrets: the Supabase service key stays server-side: never render, log or send it to the browser.
 
 ## Ledger invariants (detail in `reference/ledger.md`)
