@@ -20,6 +20,7 @@ from ..models import Account
 from ..models.account import OPENING_BALANCES_ACCOUNT_NAME
 from ..models.transaction import Posting, PostingSide
 from ..repositories import AccountRepository, CategoryRepository, ProfileRepository, TransactionRepository
+from ..repositories.login_gone import LoginGoneError
 from ..schemas import AccountCreate, AccountRead, AccountUpdate, RegisterEntry
 from ..schemas.account import (
     AccountBase,
@@ -194,6 +195,8 @@ class AccountService:
                 self.ar.db.rollback()
             all_accounts = self.ar.list()
             roots = {a.name: a for a in all_accounts if a.parent_id is None}
+            if not roots:  # nobody won a race: the database takes no rows for this person any more
+                raise LoginGoneError
         # Each type's own parent account, under its root (a unique partial index on the key keeps it to one).
         have = {a.system_key for a in all_accounts if a.system_key is not None}
         wanted = [key for key in TYPE_KEYS if key not in have]
