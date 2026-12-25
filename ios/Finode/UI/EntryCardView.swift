@@ -76,7 +76,7 @@ struct FormRows: View {
         ForEach(parts) { part in
             group(part, last: part == parts.last)
             // The people stand after the accounts: an expense or an income has one part of those.
-            if part == parts.first, let shared { with(shared, last: parts.count == 1) }
+            if part == parts.first, let shared { with(shared) }
         }
     }
 
@@ -97,7 +97,7 @@ struct FormRows: View {
         }
     }
 
-    @ViewBuilder private func with(_ shared: WithPeople, last: Bool) -> some View {
+    @ViewBuilder private func with(_ shared: WithPeople) -> some View {
         let several = shared.people.count + (shared.note == nil ? 0 : 1) > 1
         if shared.none {
             Button(action: shared.open) {

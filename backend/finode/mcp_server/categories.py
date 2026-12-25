@@ -13,10 +13,6 @@ class CategoryIndex:
     def __init__(self, categories: list[CategoryRead]):
         self.categories = {c.id: c for c in categories}
 
-    def path(self, category_id: UUID | None) -> str | None:
-        category = self.categories.get(category_id) if category_id else None
-        return category.name if category else None
-
     def find(self, text: str, *, kind: str | None = None, open_only: bool = False) -> CategoryRead:
         """The one category `text` names: its id or its name ("Groceries", or "Expenses:Groceries").
         Raises ValueError naming the choices when it is not one."""

@@ -134,7 +134,7 @@ def client(session: Session) -> Generator[TestClient]:
         return session
 
     def auth_override():
-        return CurrentUser(id=TEST_USER_ID, email="test@example.com", claims={})
+        return CurrentUser(id=TEST_USER_ID, email="test@example.com")
 
     app.dependency_overrides[get_db_session] = get_session_override
     app.dependency_overrides[require_authenticated_user] = auth_override

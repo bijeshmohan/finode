@@ -70,7 +70,7 @@ def test_users_can_only_access_their_own_data(session: Session):
 
     def authenticate_as(user_id: str):
         def auth_override():
-            return CurrentUser(id=user_id, email=None, claims={})
+            return CurrentUser(id=user_id, email=None)
 
         app.dependency_overrides[require_authenticated_user] = auth_override
 

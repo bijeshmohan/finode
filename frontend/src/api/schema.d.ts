@@ -2998,7 +2998,8 @@ export interface components {
         /**
          * CategoryBudgetRead
          * @description An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
-         *     spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).
+         *     spent (`activity`) of what there was to spend (`of`). Kept only for
+         *     `CategoryView.budget`, which older apps read.
          */
         CategoryBudgetRead: {
             /** Activity */

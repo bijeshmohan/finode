@@ -191,9 +191,7 @@ def test_a_random_ledger_survives_a_backup_and_restore(session, client):
         }
 
     before = sorted(a["balance"] for a in client.get("/api/accounts/").json() if a["parent_id"] is None)
-    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-        id=OTHER, email="o@example.com", claims={}
-    )
+    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(id=OTHER, email="o@example.com")
     try:
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
         assert done.status_code == 200, done.text
@@ -202,7 +200,7 @@ def test_a_random_ledger_survives_a_backup_and_restore(session, client):
         assert before == after
     finally:
         app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-            id=TEST_USER_ID, email="test@example.com", claims={}
+            id=TEST_USER_ID, email="test@example.com"
         )
 
 
@@ -235,7 +233,7 @@ def budget_checks(session, s, label: str) -> None:
             "Unallocated must be what is in the accounts minus what is in the envelopes",
         )
         assert both.to_file_total >= 0, (label, month, "what waits to be filed is never below nothing")
-        assert s.budget.view(month).available == both.in_envelopes, (
+        assert s.budget.view_with_days(month)[0].available == both.in_envelopes, (
             label,
             month,
             "the month's figures are the envelopes'",

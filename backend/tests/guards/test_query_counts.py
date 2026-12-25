@@ -437,11 +437,11 @@ def _as(user_id: UUID | None) -> None:
     """Sign the test client in as someone else (None: back to the usual person)."""
     if user_id is None:
         app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-            id=TEST_USER_ID, email="test@example.com", claims={}
+            id=TEST_USER_ID, email="test@example.com"
         )
     else:
         app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-            id=user_id, email="other@example.com", claims={}
+            id=user_id, email="other@example.com"
         )
 
 
@@ -603,8 +603,10 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
 
     grow(client, root_accounts, accounts=2, transactions=2)
     computed = []
-    real = BudgetService._compute
-    monkeypatch.setattr(BudgetService, "_compute", lambda self, *a, **k: computed.append(1) or real(self, *a, **k))
+    real = BudgetService.view_with_days
+    monkeypatch.setattr(
+        BudgetService, "view_with_days", lambda self, *a, **k: computed.append(1) or real(self, *a, **k)
+    )
     category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "expense")
     for page, times in ((f"/api/views/categories/{category}", 0), ("/api/views/home", 1)):
         computed.clear()

@@ -49,11 +49,6 @@ class LinePart:
     icon: str | None = None
 
 
-def plain(parts: list[LinePart]) -> str:
-    """A second line as plain text ("Groceries · HDFC Card (+1)"), for where no icons are drawn."""
-    return "".join(p.joint + p.text for p in parts)
-
-
 @dataclass
 class UpcomingItem:
     """One entry dated ahead, as the "upcoming" card shows it."""
@@ -96,11 +91,6 @@ class TransactionRow:
     def title(self) -> str:
         """The payee; without one, where the money went."""
         return self.transaction.payee or self.unnamed
-
-    @property
-    def sub(self) -> str:
-        """The second line as plain text."""
-        return plain(self.line)
 
 
 class Leg(Protocol):

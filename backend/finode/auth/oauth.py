@@ -20,7 +20,6 @@ class OAuthError(Exception):
 
 @dataclass(frozen=True)
 class AuthorizationDetails:
-    authorization_id: str
     client_id: str
     client_name: str
     client_uri: str | None
@@ -69,7 +68,6 @@ def authorization_details(authorization_id: str, user_token: str) -> Authorizati
     data = _call("GET", f"/oauth/authorizations/{authorization_id}", user_token)
     client = data.get("client") or {}
     return AuthorizationDetails(
-        authorization_id=authorization_id,
         client_id=str(client.get("id") or data.get("client_id") or ""),
         client_name=str(client.get("name") or "An app"),
         client_uri=client.get("uri"),

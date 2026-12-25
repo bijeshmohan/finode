@@ -199,9 +199,7 @@ def rich(client, root_accounts):
 
 
 def as_user(user_id):
-    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-        id=user_id, email="x@example.com", claims={}
-    )
+    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(id=user_id, email="x@example.com")
 
 
 def canonical(doc: dict) -> dict:
@@ -844,7 +842,7 @@ def test_the_backup_carries_the_books_name_and_an_older_file_keeps_the_persons_o
         (UUID(int=22), {k: v for k, v in file.items() if k != "book"}, "My book"),
     ):
         app.dependency_overrides[require_authenticated_user] = lambda user=user: CurrentUser(
-            id=user, email="x@example.com", claims={}
+            id=user, email="x@example.com"
         )
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(data), "application/json")})
         assert done.status_code == 200, done.text

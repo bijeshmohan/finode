@@ -1823,7 +1823,7 @@
         "type": "object"
       },
       "CategoryBudgetRead": {
-        "description": "An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).",
+        "description": "An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`). Kept only for\n`CategoryView.budget`, which older apps read.",
         "properties": {
           "activity": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",

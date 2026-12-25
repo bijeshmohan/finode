@@ -269,14 +269,6 @@
 .out {
   color: var(--negative);
 }
-.warn {
-  margin: var(--space-2) 0 0;
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--warn-soft);
-  color: var(--warn);
-  font-size: var(--text-base);
-}
 .error {
   margin: 0;
   color: var(--negative);

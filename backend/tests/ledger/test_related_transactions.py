@@ -12,9 +12,7 @@ OTHER = UUID("00000000-0000-4000-8000-0000000000bb")
 
 
 def as_user(user_id):
-    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-        id=user_id, email="x@example.com", claims={}
-    )
+    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(id=user_id, email="x@example.com")
 
 
 def make(client, debit, credit, amount, payee, on="2026-10-10", **extra):

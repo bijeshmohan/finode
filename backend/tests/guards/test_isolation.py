@@ -176,7 +176,7 @@ def test_every_route_is_covered():
 
 def as_user(user_id: UUID):
     email = "test@example.com" if user_id == TEST_USER_ID else "x@example.com"  # as in tests/conftest.py
-    user = CurrentUser(id=user_id, email=email, claims={})
+    user = CurrentUser(id=user_id, email=email)
     app.dependency_overrides[require_authenticated_user] = lambda: user
     app.dependency_overrides[require_cookie_session] = lambda: CookieSession(
         user=user, access_token="test-access-token"

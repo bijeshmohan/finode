@@ -2,14 +2,6 @@ import XCTest
 @testable import Finode
 
 final class TypedTests: XCTestCase {
-    func testTagsArePartedByCommasTrimmedAndKeptOnce() {
-        XCTAssertEqual(tagsOf(" goa-trip, reimbursable ,, Goa-Trip"), ["goa-trip", "reimbursable"])
-    }
-
-    func testAnEmptyBoxHasNoTags() {
-        XCTAssertEqual(tagsOf("  , "), [])
-    }
-
     func testTheNumberPadTypesDigitsOnePointAndAtMostTwoPlaces() {
         XCTAssertEqual(typedInto("174", "1,740"), "1740")
         XCTAssertEqual(typedInto("17.45", "17.456"), "17.45")

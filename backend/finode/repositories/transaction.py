@@ -494,20 +494,6 @@ class TransactionRepository:
         ).all()
         return list(rows)
 
-    def tagged(self) -> builtins.list[Transaction]:
-        """The entries that carry at least one tag, newest first."""
-        statement = (
-            select(Transaction)
-            .where(
-                Transaction.user_id == self.uid,
-                col(Transaction.id).in_(
-                    select(TransactionTag.transaction_id).where(TransactionTag.user_id == self.uid)
-                ),
-            )
-            .order_by(col(Transaction.date).desc(), col(Transaction.created).desc())
-        )
-        return self.db.exec(statement).all()
-
     def rename_tag(self, old: str, new: str) -> None:
         """Give a tag a new name. When the new name is another tag of the person's, the two become one."""
         tag = self.db.exec(select(Tag).where(Tag.user_id == self.uid, Tag.name == old)).first()

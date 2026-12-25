@@ -43,7 +43,7 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 
 | Part | What it is |
 |---|---|
-| **Tile** (`Tile`) | A soft rounded white slip (a hairline border in dark only) with a hairline between rows. One tile per day in transaction lists, per group on Budgets, per section in Settings. |
+| **Tile** | A soft rounded white slip (a hairline border in dark only) with a hairline between rows. One tile per day in transaction lists, per group on Budgets, per section in Settings. |
 | **Row** (`Row`) | A name, one quiet second line, the figure at the right. Budgets rows add a bar under it; Categories show the share; Accounts rows have no initials. Rows open a screen or a sheet; destructive actions live there, not on rows. |
 | **Month pill** (`MonthPill`) | `October ⌄` as plain text (`March 2025 ⌄` outside this year); tapping it opens a sheet of years and months. Screens that never look ahead grey the months after this one. A card's cycles use `CyclePill`, the same look. |
 | **Bottom sheet** (`Sheet`) | A `<dialog>` that slides up (a transaction's details, a category's budget, the Filter, the pickers), above the soft keyboard while a field in it has focus. A press that starts inside never closes it. On a wide screen with a mouse a transaction's details are a panel beside the list. |

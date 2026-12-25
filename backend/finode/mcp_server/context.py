@@ -13,7 +13,7 @@ from ..repositories import (
     ProfileRepository,
     TransactionRepository,
 )
-from ..services import AccountService, BudgetService, ReportService, TransactionService
+from ..services import AccountService, ReportService, TransactionService
 from ..services.api_token import TokenOwner
 from ..services.category import CategoryService
 from ..services.envelope import EnvelopeService
@@ -38,7 +38,6 @@ class Services:
     accounts: AccountService
     transactions: TransactionService
     reports: ReportService
-    budget: BudgetService
     envelopes: EnvelopeService
     categories: CategoryService
 
@@ -59,7 +58,6 @@ def services() -> Iterator[Services]:
             accounts=accounts,
             transactions=TransactionService(tr, ar, pr, origin=f"mcp:{owner.name}"),
             reports=ReportService(accounts, tr),
-            budget=BudgetService(EnvelopeRepository(db, uid)),
             envelopes=EnvelopeService(accounts, tr, EnvelopeRepository(db, uid)),
             categories=CategoryService(accounts),
         )

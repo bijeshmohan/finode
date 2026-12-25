@@ -142,9 +142,6 @@ class Home:
     has_recorded: bool
     glance: Glance
     steps: list[Step]  # all of them; the page shows them only while some are left
-    rows: list[TransactionRow]
-    total: int  # the month's entries in all (the rows are the first few)
-    roots: dict[str, UUID]
     days_left: int = 0  # today included; none for a past month
     per_day: Decimal | None = None  # what is left, spread over the days left (whole units, rounded down)
     pace: Pace | None = None
@@ -185,9 +182,8 @@ def home_view(
     all_accounts = accounts.list()
     index = AccountIndex.build(all_accounts, categories.list(include_closed=True))
     # The chosen month's own entries, newest first (this month up to today), a few at first and "Show more" for the rest.
-    chunk, total = transactions.page(0, HOME_FIRST, date_from=when, date_to=min(month_end, local_today()))
+    chunk, _ = transactions.page(0, HOME_FIRST, date_from=when, date_to=min(month_end, local_today()))
     recent = list_rows(chunk, index, transactions)
-    roots = {a.name: a.id for a in all_accounts if a.parent_id is None}
     system_ids = {a.id for a in all_accounts if AccountService.is_opening_balances(a, all_accounts)}
     has_account = any(type_key(a) and not a.contact_account for a in all_accounts)
 
@@ -222,7 +218,7 @@ def home_view(
         percent=int(min(max(plan.activity / to_spend, Decimal(0)), Decimal(1)) * 100) if to_spend > 0 else 0,
         pace=month_progress() if is_current else None,
     )
-    home = Home(when, is_current, summary, has_recorded, glance, steps, recent, total, dict(roots))
+    home = Home(when, is_current, summary, has_recorded, glance, steps)
     today = local_today()
     home.pace = _pace(
         when, month_end, today if is_current else month_end, daily, to_spend if glance.has_budget else None

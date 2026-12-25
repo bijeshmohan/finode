@@ -22,6 +22,11 @@ def row_of(session, transaction_id):
     return to_row(svc.transactions.read(UUID(transaction_id)), index)
 
 
+def words(row):
+    """A row's second line as plain text."""
+    return "".join(p.joint + p.text for p in row.line)
+
+
 def test_a_row_names_itself_as_the_list_does(client, session, root_accounts):
     card = post_account(client, {"name": "Card", "parent_id": root_accounts["Liabilities"]}).json()
     bank = post_account(client, {"name": "Bank", "parent_id": root_accounts["Assets"], "balance": "500"}).json()
@@ -32,16 +37,16 @@ def test_a_row_names_itself_as_the_list_does(client, session, root_accounts):
     noted = entry(client, payee="Cafe", comment="lunch", postings=[leg(food, "debit", "5"), leg(bank, "credit", "5")])
 
     swiggy = row_of(session, paid)
-    assert (swiggy.title, swiggy.sub, swiggy.kind, swiggy.is_system) == ("Swiggy", "", "expense", False)
+    assert (swiggy.title, words(swiggy), swiggy.kind, swiggy.is_system) == ("Swiggy", "", "expense", False)
     unnamed = row_of(session, plain)
-    assert (unnamed.title, unnamed.sub) == ("Food", ""), "the icon shows the category, the entry the account"
-    assert row_of(session, noted).sub == "lunch"
+    assert (unnamed.title, words(unnamed)) == ("Food", ""), "the icon shows the category, the entry the account"
+    assert words(row_of(session, noted)) == "lunch"
 
     opening = next(
         t for t in client.get("/api/transactions/").json() if t["payee"] == "Opening balance" and t["comment"]
     )
     opened = row_of(session, opening["id"])
-    assert opened.is_system and opened.sub == "Bank", "the system account and the stock note say nothing"
+    assert opened.is_system and words(opened) == "Bank", "the system account and the stock note say nothing"
 
 
 def _entry(**given):

@@ -195,13 +195,12 @@ struct EntryRowView: View {
     }
 }
 
-/// A budget bar: iOS's own progress bar, ink for what is spent, red when over.
+/// A budget bar: iOS's own progress bar, in ink.
 struct BudgetBar: View {
     let percent: Int
-    var over = false
     var body: some View {
         ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
-            .tint(over ? Tokens.negative : Tokens.text)
+            .tint(Tokens.text)
             .animation(.default, value: percent)
             .accessibilityLabel("\(percent)% used")
     }

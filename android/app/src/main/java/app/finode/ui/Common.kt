@@ -369,11 +369,10 @@ fun AvatarButton(initial: String, onClick: () -> Unit) {
 }
 
 /**
- * A budget bar as Material 3 Expressive draws progress: a wavy line for what is spent, a flat track for what is left,
- * red when over.
+ * A budget bar as Material 3 Expressive draws progress: a wavy line over a flat track.
  */
 @Composable
-fun BudgetBar(percent: Int, over: Boolean = false) {
+fun BudgetBar(percent: Int) {
     val t = LocalTokens.current
     // The bar grows from empty when it first shows and springs to a new amount (2026-12-12).
     var shown by remember { mutableStateOf(false) }
@@ -386,7 +385,7 @@ fun BudgetBar(percent: Int, over: Boolean = false) {
     Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
         LinearWavyProgressIndicator(
             progress = { progress },
-            color = if (over) t.negative else t.text,
+            color = t.text,
             trackColor = t.containerHigh,
             modifier = Modifier.fillMaxWidth(),
         )

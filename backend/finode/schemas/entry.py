@@ -42,9 +42,6 @@ class ExpenseShare(BaseModel):
     self_value: Decimal | None = None
     people: list[PersonShare] = Field(default_factory=list)
 
-    def person(self, contact_id: UUID) -> PersonShare | None:
-        return next((p for p in self.people if p.contact_id == contact_id), None)
-
 
 class IncomePart(BaseModel):
     """A person an income is shared with: the part that is theirs, and what they received of it for you."""
@@ -62,9 +59,6 @@ class IncomeShare(BaseModel):
     # The account it was paid into.
     account_id: UUID | None = None
     people: list[IncomePart] = Field(default_factory=list)
-
-    def person(self, contact_id: UUID) -> IncomePart | None:
-        return next((p for p in self.people if p.contact_id == contact_id), None)
 
 
 Share = Annotated[ExpenseShare | IncomeShare, Field(discriminator="kind")]

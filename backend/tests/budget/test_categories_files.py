@@ -26,9 +26,7 @@ OTHER = UUID("00000000-0000-4000-8000-0000000000cc")
 
 
 def as_user(user_id):
-    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-        id=user_id, email="x@example.com", claims={}
-    )
+    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(id=user_id, email="x@example.com")
 
 
 @pytest.fixture

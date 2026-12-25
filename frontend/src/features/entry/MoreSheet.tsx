@@ -5,7 +5,7 @@ import type { Row } from "../transactions/queries";
 import { useRowName } from "./RelatedPicker";
 import styles from "./MoreSheet.module.css";
 
-export interface PostingRow {
+interface PostingRow {
   key: string;
   name: string;
   /** The day it posts: the entry's own unless changed. */

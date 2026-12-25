@@ -188,7 +188,6 @@ def person_page(
 
 @dataclass
 class EntrySheet:
-    person: ContactRead
     item: ActivityRead
     title: str
     # The lines under the title, in order.
@@ -234,7 +233,6 @@ def entry_sheet(
     if person is None or item is None:
         raise LookupError("entry not found")
     return EntrySheet(
-        person=person,
         item=item,
         title=entry_title(item),
         notes=entry_notes(item, person.name),

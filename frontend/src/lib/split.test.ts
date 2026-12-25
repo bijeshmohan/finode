@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { allocation, differs, left, less, personNote, positive, sameAmount } from "./split";
+import { allocation, differs, personNote, positive, sameAmount } from "./split";
 
 describe("what is left to allocate on a side", () => {
   it("is the total less the rows that have an amount", () => {
-    expect(left("1,000.00", ["600"], 2)).toBe("400.00");
-    expect(left("12,34,567.89", ["34,567.89", ""], 2)).toBe("1200000.00");
+    expect(allocation("1,000.00", ["600"], 2).left).toBe("400.00");
+    expect(allocation("12,34,567.89", ["34,567.89", ""], 2).left).toBe("1200000.00");
   });
 
   it("can be over", () => {
@@ -14,12 +14,12 @@ describe("what is left to allocate on a side", () => {
   });
 
   it("keeps the currency's places: yen have none", () => {
-    expect(left("1000", ["333"], 0)).toBe("667");
+    expect(allocation("1000", ["333"], 0).left).toBe("667");
   });
 
   it("counts an empty or unreadable amount as nothing", () => {
-    expect(left("100", ["", "abc", "−"], 2)).toBe("100.00");
-    expect(left("", ["30"], 2)).toBe("-30.00");
+    expect(allocation("100", ["", "abc", "−"], 2).left).toBe("100.00");
+    expect(allocation("", ["30"], 2).left).toBe("-30.00");
   });
 
   it("a row differs from the total only when the amounts differ", () => {
@@ -37,14 +37,6 @@ describe("comparing typed amounts", () => {
     expect(positive("0.00")).toBe(false);
     expect(positive("−5")).toBe(false);
     expect(positive("0.5")).toBe(true);
-  });
-});
-
-describe("less", () => {
-  it("compares typed amounts", () => {
-    expect(less("200", "500.00")).toBe(true);
-    expect(less("500", "500.00")).toBe(false);
-    expect(less("", "1")).toBe(true);
   });
 });
 

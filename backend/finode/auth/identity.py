@@ -29,7 +29,6 @@ _jwks_url: str | None = None
 class CurrentUser:
     id: UUID
     email: str | None
-    claims: dict[str, Any]
 
 
 def _supabase_url() -> str:
@@ -185,7 +184,7 @@ def _user(token: str) -> CurrentUser:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="invalid authentication token subject",
         ) from None
-    return CurrentUser(id=user_id, email=claims.get("email"), claims=claims)
+    return CurrentUser(id=user_id, email=claims.get("email"))
 
 
 def require_authenticated_user(

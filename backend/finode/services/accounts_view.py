@@ -136,7 +136,6 @@ def sub_line(node: Node, root: Node) -> str:
 @dataclass
 class AccountPage:
     node: Node
-    root: Node
     sub: str
     entries: list[RegisterRow]
     has_more: bool
@@ -248,7 +247,6 @@ def account_page(
     shown_cards = [c for c in node.children if not c.account.closed_on] if node.is_group else []
     return AccountPage(
         node=node,
-        root=root,
         sub=sub_line(node, root),
         entries=[account_register_row(e, root.account.name) for e in page.entries],
         has_more=page.has_more,

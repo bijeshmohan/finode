@@ -4,7 +4,7 @@ import builtins
 from datetime import date
 from uuid import UUID
 
-from sqlmodel import Session, col, func, select
+from sqlmodel import Session, col, select
 
 from ..models.account import Account
 from ..schemas.account import AccountBase, AccountUpdate
@@ -40,9 +40,6 @@ class AccountRepository:
     def book_id(self) -> UUID:
         """The book new accounts go in."""
         return BookRepository(self.db, self.uid).current_id()
-
-    def count(self) -> int:
-        return self.db.exec(select(func.count()).select_from(Account).where(Account.user_id == self.uid)).one()
 
     def read(self, account_id: UUID) -> Account | None:
         statement = select(Account).where(

@@ -97,21 +97,10 @@ class BudgetService:
     def __init__(self, er: EnvelopeRepository):
         self.er = er
 
-    def view(self, month: date | None = None) -> BudgetRead:
-        return self._compute(month)[0]
-
     def view_with_days(self, month: date | None = None) -> tuple[BudgetRead, dict[UUID, dict[date, Decimal]]]:
         """The month's budget and what each envelope spent on each day of the month and of the month before (Home's
         pace chart and its comparison with last month), from the same read of the books. What left the budget in no
         envelope is under `UNFILED`."""
-        read, daily = self._compute(month)
-        return read, daily
-
-    def started(self) -> bool:
-        """Whether money was ever put in an envelope."""
-        return bool(self.er.fills())
-
-    def _compute(self, month: date | None) -> tuple[BudgetRead, dict[UUID, dict[date, Decimal]]]:
         month = month_start(month)
         through = month_end(month)
         today = local_today()
@@ -174,3 +163,7 @@ class BudgetService:
             lines=lines,
         )
         return read, daily
+
+    def started(self) -> bool:
+        """Whether money was ever put in an envelope."""
+        return bool(self.er.fills())
