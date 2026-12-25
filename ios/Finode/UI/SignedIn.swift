@@ -259,7 +259,7 @@ private struct Stack<Root: View>: View {
                     case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .toSort: ToSortScreen(api: api, books: books, changes: changes)
-                    case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name)
+                    case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name, changed: changed)
                     case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)

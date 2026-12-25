@@ -750,10 +750,10 @@ class Api(
     suspend fun tagSuggestions(payee: String): List<String> =
         get("/api/tags/suggestions", ListSerializer(String.serializer()), mapOf("payee" to payee))
 
-    /** Renames a tag; naming another of your tags merges the two. */
-    suspend fun renameTag(name: String, to: String) {
+    /** Renames a tag; naming another of your tags merges the two. Answers the tag as finode spells it. */
+    suspend fun renameTag(name: String, to: String): TagRead {
         val payload = json.encodeToString(TagRename.serializer(), TagRename(to)).toRequestBody(jsonType)
-        call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, JsonElement.serializer())
+        return call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, TagRead.serializer())
     }
 
     suspend fun deleteTag(name: String) = send(Request.Builder().url(url("/api/tags/$name")).delete().build())

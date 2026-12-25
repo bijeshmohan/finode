@@ -67,7 +67,6 @@ private fun entries(uses: Int) = "$uses ${if (uses == 1) "entry" else "entries"}
 private fun TagSheet(api: Api, books: Books, tag: TagRead, onDismiss: () -> Unit, open: Open, done: Done) {
     val t = LocalTokens.current
     val saving = rememberSaving()
-    var name by remember { mutableStateOf(tag.tag) }
     var asking by remember { mutableStateOf(false) }
     ActionSheet(tag.tag, onDismiss) {
         Text("${entries(tag.uses)} · last used ${shortDate(tag.lastUsed, books.today)}", color = t.muted, style = MaterialTheme.typography.bodyMedium)
@@ -79,11 +78,7 @@ private fun TagSheet(api: Api, books: Books, tag: TagRead, onDismiss: () -> Unit
                 },
             ),
         )
-        FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Naming another of your tags merges the two.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
-        SaveButton("Rename", saving) {
-            val to = name.trim()
-            if (to.isEmpty() || to == tag.tag) return@SaveButton
+        RenameTagFields(tag.tag, saving) { to ->
             saving.run {
                 api.renameTag(tag.tag, to)
                 onDismiss()
@@ -93,21 +88,37 @@ private fun TagSheet(api: Api, books: Books, tag: TagRead, onDismiss: () -> Unit
         TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete tag", color = t.danger) }
     }
     if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text("Delete ${tag.tag}?") },
-            text = { Text("It comes off every entry that carries it. The entries stay as they are.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = false
-                    saving.run {
-                        api.deleteTag(tag.tag)
-                        onDismiss()
-                        done("Tag deleted")
-                    }
-                }) { Text("Delete", color = t.danger) }
-            },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
-        )
+        DeleteTagDialog(tag.tag, { asking = false }) {
+            asking = false
+            saving.run {
+                api.deleteTag(tag.tag)
+                onDismiss()
+                done("Tag deleted")
+            }
+        }
     }
+}
+
+/** A tag's new name and Rename; [onRename] only with a name that is another one. */
+@Composable
+internal fun RenameTagFields(tag: String, saving: Saving, onRename: (String) -> Unit) {
+    var name by remember { mutableStateOf(tag) }
+    FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Text("Naming another of your tags merges the two.", color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium)
+    SaveButton("Rename", saving) {
+        val to = name.trim()
+        if (to.isNotEmpty() && to != tag) onRename(to)
+    }
+}
+
+/** Asks before a tag is deleted. */
+@Composable
+internal fun DeleteTagDialog(tag: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete $tag?") },
+        text = { Text("It comes off every entry that carries it. The entries stay as they are.") },
+        confirmButton = { TextButton(onClick = onDelete) { Text("Delete", color = LocalTokens.current.danger) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

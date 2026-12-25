@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,10 +46,11 @@ import androidx.compose.material3.SegmentedListItem
 /**
  * One month's entries, newest first, under a heading per day; the rest loads as it scrolls. As on the web: the
  * Filter sheet (account, category, merchant, tag) with what is set shown under the title, the count of what matched
- * and what it came to, and what is dated ahead in one card at the top of the current month.
+ * and what it came to, and what is dated ahead in one card at the top of the current month. With a [tag] it is that tag's
+ * own page: the month, then a menu that filters, renames (or merges) and deletes it (the owner's ask, 2026-12-25).
  */
 @Composable
-fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, tag: String? = null) {
+fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, tag: String? = null, done: Done = {}) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var filter by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(ListFilter(tag = tag)) }
@@ -61,6 +64,12 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var filtering by remember { mutableStateOf(false) }
+    // The tag's name: another once it is renamed here.
+    var called by rememberSaveable { mutableStateOf(tag) }
+    var menu by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
     var upcomingOpen by rememberSaveable { mutableStateOf(false) }
     val t = LocalTokens.current
     // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
@@ -104,15 +113,26 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val spent = found?.total?.let { " · " + withCurrency(formatMoney(it, books.grouping), books.currency) + " " + found.word } ?: ""
     PageList(
         modifier,
-        tag ?: "Transactions",
+        called ?: "Transactions",
         sub = monthName(month) + year + if (rows != null) " · $count ${if (count == 1) "transaction" else "transactions"}$spent" else "",
         onBack = onBack,
         actions = {
-            ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
+            if (called == null) ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
             MonthChip(month, thisMonth, max = thisMonth) { month = it }
+            // A tag's bar is an account's, a category's and an envelope's: the month, then what can be done.
+            if (called != null) Box {
+                ActionButton("more", "More") { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Filter") }, onClick = { menu = false; filtering = true })
+                    DropdownMenuItem(text = { Text("Rename or merge") }, onClick = { menu = false; saving.problem = null; renaming = true })
+                    DropdownMenuItem(text = { Text("Delete tag", color = t.danger) }, onClick = { menu = false; deleting = true })
+                }
+            }
         },
         state = if (rows == null) start else place,
     ) {
+        // A rename says what went wrong in its sheet.
+        if (!renaming) saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
         if (applied.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -158,7 +178,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 if (message != null) emptyPage { LoadError(message) { attempt++ } } else item { Placeholder(hero = false, rows = 8) }
             }
             list.isEmpty() -> emptyPage(alone = applied.isEmpty() && waiting.isEmpty() && upcoming.isEmpty()) {
-                val empty = emptyMonth(view!!, books.today, tag)
+                val empty = emptyMonth(view!!, books.today, called)
                 EmptyPage(
                     empty.icon,
                     empty.title,
@@ -184,6 +204,30 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         }
     }
     if (filtering) FilterSheet(api, filter, { filtering = false }) { filter = it; filtering = false }
+    val name = called ?: return
+    if (renaming) {
+        ActionSheet("Rename tag", { renaming = false }) {
+            RenameTagFields(name, saving) { to ->
+                saving.run {
+                    val now = api.renameTag(name, to).tag
+                    if (filter.tag == name) filter = filter.copy(tag = now)
+                    called = now
+                    renaming = false
+                    done("Tag renamed")
+                }
+            }
+        }
+    }
+    if (deleting) {
+        DeleteTagDialog(name, { deleting = false }) {
+            deleting = false
+            saving.run {
+                api.deleteTag(name)
+                onBack()
+                done("Tag deleted")
+            }
+        }
+    }
 }
 
 /** The one way on from a month's list that has nothing. */

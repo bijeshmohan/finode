@@ -115,6 +115,8 @@ See [people.md](people.md): the list (All · Owe you · You owe, and Archived on
 
 One card of one-line rows: the tag's name (no `#`) and how many entries carry it, quiet at the right, so a tag's row is no taller than a category's on any app (the owner's ask, 2026-12-25; it had a second line on the phones). When it was last used is on its sheet (web, Android). A tag's sheet has its uses and last day, **View entries** (Transactions filtered by it), Rename, Merge into… and Delete.
 
+**A tag's own page** (the phones; the web opens Transactions filtered by it) is its entries for one month, its top bar as on an account's, a category's and an envelope's page (the owner's ask, 2026-12-25): the month, then **…** with **Filter**, **Rename or merge** and **Delete tag** (asked first). A renamed tag's page stays open under its new name; a deleted one goes back.
+
 ## Settings (`/settings`, `features/settings`)
 
 **One screen for the person and the app** (2026-10-23): the profile row (the name, the email), **Preferences** (currency, appearance: auto, light or dark, kept in this browser, and **Order of account types**: the four with move-up and move-down buttons, each move saved at once, `TypeOrderRow`), **Your data**, **AI assistants**, About (feedback, Help and the Privacy policy, the test notice) and **Sign out** as a red row. A row's value sits beside its chevron. Per-person settings are typed columns on `profiles` (a column, a migration, a `ProfileUpdate` field), never a key-value store or Supabase `user_metadata`; the look is per browser (`lib/theme.ts`).

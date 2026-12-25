@@ -310,7 +310,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             when (route) {
                 "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
                 "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty() && waiting.isEmpty()) api.signOut() else leaving = true })
-                "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id)
+                "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id, done = done)
                 "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open) { saved("Deleted") } }
                 // The pick from the + menu.
                 "new" -> AddScreen(api, books, full, onBack = back, startKind = Kind.valueOf(id), onSaved = saved)

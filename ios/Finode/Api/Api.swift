@@ -676,9 +676,9 @@ actor Api {
         try await call(url("/api/tags/suggestions", ["payee": payee]))
     }
 
-    /// Renames a tag; naming another of your tags merges the two.
-    func renameTag(_ name: String, to: String) async throws {
-        let _: Empty = try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
+    /// Renames a tag; naming another of your tags merges the two. Answers the tag as finode spells it.
+    func renameTag(_ name: String, to: String) async throws -> TagRead {
+        try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
     }
 
     func deleteTag(_ name: String) async throws {
