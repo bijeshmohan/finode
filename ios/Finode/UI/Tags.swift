@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Tags, one of the main tabs (2026-12-23): each with how many entries carry it. A row's menu views the entries, renames (or merges) and deletes it.
+/// Tags, one of the main tabs (2026-12-23): each with how many entries carry it, on one line, so its row is as tall as a
+/// category's (the owner's ask, 2026-12-25). A row's menu views the entries, renames (or merges) and deletes it.
 struct TagsScreen: View {
     let api: Api
-    let books: Books
     let changes: Int
     let changed: () -> Void
     @State private var reread = 0
@@ -19,9 +19,9 @@ struct TagsScreen: View {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(tags) { tag in
                     NavigationLink(value: Page.tag(tag.tag)) {
-                        ListRow(icon: nil, title: tag.tag,
-                                line: "\(tag.uses) \(tag.uses == 1 ? "entry" : "entries") · last \(shortDate(tag.lastUsed, today: books.today))")
+                        ListRow(icon: nil, title: tag.tag)
                     }
+                    .badge(Text(tag.uses, format: .number).accessibilityLabel("\(tag.uses) \(tag.uses == 1 ? "entry" : "entries")"))
                     .contextMenu {
                         Button("Rename or merge", systemImage: "pencil") { newName = tag.tag; renaming = tag }
                         Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = tag }
