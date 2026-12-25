@@ -3,7 +3,7 @@
 // Nothing here is kept: it is worked out again after every key.
 import type { components } from "../../api/schema";
 import { tidyAmount } from "../../lib/amount";
-import { crossing, positive, size } from "../../lib/split";
+import { crossing, positive, sameAmount, scaled, size } from "../../lib/split";
 import { chosen, isCategorySide, type Kind, KINDS, labelOf, type Side, withPerson } from "./kinds";
 import type { PickGroup } from "./queries";
 import { amountOf, drawn, type RowState } from "./rows";
@@ -22,6 +22,10 @@ export interface LinesState {
   credit: RowState[];
   debit: RowState[];
   envelopes: RowState[];
+  /** What a part's amounts were typed for, where that was one's own share of a bill; else they were for the whole
+   * entry. A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was
+   * typed, so that taking the people off brings it back. */
+  typedFor?: Partial<Record<Part, string>>;
   /** Money with a person kept outside the budget (the Add screen's switch). */
   outside?: boolean;
 }
@@ -46,6 +50,10 @@ export interface Layout {
   envelopes: PartRow[];
   /** What each part adds up to ("" while it is not known). */
   whole: Record<Part, string>;
+  /** The parts whose amounts are what was typed scaled to another total: changing one keeps them all as they are drawn. */
+  scaled: Part[];
+  /** What an amount typed now is for: your share of a bill, "" while it is not known, null for the whole entry. */
+  typesFor: Record<Part, string | null>;
   way: Way;
   /** Whether the entry is with a person: its envelopes are filed from its own page. */
   person: boolean;
@@ -56,10 +64,34 @@ function valued(rows: RowState[], whole: string, places: number): PartRow[] {
   return all.map((r, index) => ({ ...r, value: amountOf(all, index, whole, places) }));
 }
 
+/** A part's rows for what they should now add up to (`whole`), when they were typed for something else (`from`). */
+function rescaled(rows: RowState[], from: string, whole: string, places: number): RowState[] {
+  const amounts = scaled(
+    rows.map((r) => (r.touched ? r.amount : "")),
+    from,
+    whole,
+    places,
+  );
+  return rows.map((r, index) => (r.touched ? { ...r, amount: amounts[index] ?? "" } : r));
+}
+
 export function layOut(state: LinesState, groups: PickGroup[], places: number, bill: BillShare | null = null): Layout {
   const wholeOf = (side: Side) => (bill && isCategorySide(state.kind, side) ? bill.mine : state.total);
-  const credit = valued(state.credit, wholeOf("credit"), places);
-  const debit = valued(state.debit, wholeOf("debit"), places);
+  const moved: Part[] = [];
+  /** `entire`: what the part adds up to when nobody shares the entry. */
+  const rowsOf = (part: Part, whole: string, entire: string): PartRow[] => {
+    const from = state.typedFor?.[part] ?? entire;
+    const asTyped = sameAmount(from, whole) || !positive(from) || !positive(whole);
+    if (asTyped || !state[part].some((r) => r.touched)) return valued(state[part], whole, places);
+    moved.push(part);
+    return valued(rescaled(state[part], from, whole, places), whole, places);
+  };
+  const sideOf = (side: Side) =>
+    isCategorySide(state.kind, side)
+      ? rowsOf(side, wholeOf(side), state.total)
+      : valued(state[side], state.total, places);
+  const credit = sideOf("credit");
+  const debit = sideOf("debit");
   const inBudget = (rows: PartRow[]) => rows.filter((r) => chosen(r.choice, groups)?.budget);
   const [gave, given] = [inBudget(credit), inBudget(debit)];
   const person = withPerson(
@@ -69,31 +101,67 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
 
   let way: Way = null;
   let covers = "";
+  let entire = "";
   const account = state.kind === "expense" ? state.credit : state.debit;
   if (person) way = null;
   else if ((state.kind === "expense" || state.kind === "income") && account.length === 0) {
     // No account yet: most entries are paid from the budget, so the row is there from the start.
     way = state.kind === "expense" ? "out" : "in";
     covers = bill ? bill.mine : state.total;
+    entire = state.total;
   } else if (positive(state.total) && bill?.mine !== "") {
-    const crossed = crossing(
-      gave.map((r) => r.value),
-      given.map((r) => r.value),
-      bill?.owed ?? "",
-      places,
-    );
+    const crossedBy = (owed: string) =>
+      crossing(
+        gave.map((r) => r.value),
+        given.map((r) => r.value),
+        owed,
+        places,
+      );
+    const crossed = crossedBy(bill?.owed ?? "");
+    entire = size(crossedBy(""));
     way = positive(crossed) ? "out" : positive(size(crossed)) ? "in" : null;
     covers = way ? size(crossed) : "";
   } else if (gave.length > 0 !== given.length > 0) way = gave.length > 0 ? "out" : "in";
   if (state.kind === "transfer" && (state.credit.length === 0 || state.debit.length === 0)) way = null;
 
+  const envelopes = rowsOf("envelopes", covers, entire);
+  const typesFor = (whole: string) => (bill ? whole : null);
   return {
     credit,
     debit,
-    envelopes: valued(state.envelopes, covers, places),
+    envelopes,
+    scaled: moved,
+    typesFor: {
+      credit: isCategorySide(state.kind, "credit") ? typesFor(wholeOf("credit")) : null,
+      debit: isCategorySide(state.kind, "debit") ? typesFor(wholeOf("debit")) : null,
+      envelopes: typesFor(covers),
+    },
     whole: { credit: wholeOf("credit"), debit: wholeOf("debit"), envelopes: covers },
     way,
     person,
+  };
+}
+
+/** A part's rows with the amounts that are drawn. */
+export function asDrawn(now: LinesState, part: Part, laid: Layout): RowState[] {
+  if (!laid.scaled.includes(part)) return now[part];
+  return now[part].map((r) => ({ ...r, amount: laid[part].find((d) => d.key === r.key)?.amount ?? r.amount }));
+}
+
+/** The state with a part's rows changed. They are changed as they are drawn, and from then on typed for that. */
+export function withRows<S extends LinesState>(
+  now: S,
+  part: Part,
+  laid: Layout,
+  next: (rows: RowState[]) => RowState[],
+): S {
+  const types = laid.typesFor[part];
+  const { [part]: before, ...others } = now.typedFor ?? {};
+  const typed = types === "" ? before : (types ?? undefined);
+  return {
+    ...now,
+    [part]: next(asDrawn(now, part, laid)),
+    typedFor: typed === undefined ? others : { ...others, [part]: typed },
   };
 }
 

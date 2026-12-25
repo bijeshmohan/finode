@@ -14,7 +14,15 @@ import { AmountField } from "../AmountField";
 import { CategoryIcon, CategoryIconTile } from "../CategoryIcon";
 import { Icon } from "../Icon";
 import { chosen, isCategorySide, KINDS, type Kind, keepsChoice, offered, screenOrder, type Side } from "./kinds";
-import type { EnvelopeOption, Layout, LinesState, Part, PartRow } from "./layout";
+import {
+  asDrawn,
+  type EnvelopeOption,
+  type Layout,
+  type LinesState,
+  type Part,
+  type PartRow,
+  withRows,
+} from "./layout";
 import styles from "./Lines.module.css";
 import { Picker } from "./Picker";
 import pick from "./Picker.module.css";
@@ -110,7 +118,7 @@ export function Lines<S extends LinesState>({
   const base = useId();
 
   const setRows = (part: Part, next: (rows: RowState[]) => RowState[]) => {
-    update((now) => ({ ...now, [part]: next(now[part]) }));
+    update((now) => withRows(now, part, laid, next));
   };
   const choose = (part: Part, key: string, id: string | null) => {
     if (id !== null) setRows(part, (rows) => withChoice(rows, key, id));
@@ -232,6 +240,9 @@ export function Lines<S extends LinesState>({
               </div>
             );
           })}
+          {part === laid.scaled[0] && laid.typesFor[part] && (
+            <p className={styles.scaled} aria-live="polite">{`Scaled to your ${money(whole)} share`}</p>
+          )}
           {positive(whole) && over.over && (
             <p className={styles.over} aria-live="polite">
               {`${formatMoney(over.left.replace("-", ""), grouping)}${code ? ` ${code}` : ""} over`}
@@ -341,7 +352,7 @@ export function Lines<S extends LinesState>({
               }}
               onMany={(ids) => {
                 const { part } = picking;
-                const next = withTicked(state[part], ids);
+                const next = withTicked(asDrawn(state, part, laid), ids);
                 setRows(part, () => next);
                 // Several: the first that waits for its amount is typed next; the last takes the rest.
                 const first = next.length > 1 ? next.find((r) => !r.touched) : undefined;

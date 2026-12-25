@@ -5,7 +5,7 @@ import re
 from playwright.sync_api import Locator, Page, expect
 
 from .conftest import Api, pick_kind
-from .test_entry import choose, choose_several, from_menu, type_payee
+from .test_entry import choose, choose_several, type_payee
 from .test_entry_lines import amount_of
 
 
@@ -22,10 +22,7 @@ def split(page: Page, *names: str):
 
 
 def open_split(page: Page) -> Locator:
-    if split_row(page).count():
-        split_row(page).click()
-    else:
-        from_menu(page, "Split with people")
+    split_row(page).first.click()
     sheet = page.get_by_role("dialog", name=re.compile("^Split"))
     expect(sheet).to_be_visible()
     return sheet
@@ -164,7 +161,7 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     pick_kind(page, "Income")
     page.get_by_label("Amount", exact=True).fill("10000")
     type_payee(page, "Rent, Flat 4B")
-    from_menu(page, "Split with people")
+    split_row(page).click()
     field(page, "Category", "Salary")
     field(page, "Into", "Checking")
     add_people(page, "Alice")

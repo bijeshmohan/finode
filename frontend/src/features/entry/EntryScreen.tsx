@@ -83,8 +83,10 @@ function startState(form: EntryFormView, grouping: Grouping, places: number): En
   // An entry's envelopes may cover only some of what they could: they start against all of it.
   const paid = form.mode === "split" && form.kind === "expense" ? billOf(form) : null;
   const { whole } = layOut(start, form.groups, places, paid);
+  // A shared bill's rows are of your own share already.
+  const typedFor = paid ? { debit: paid.mine, envelopes: whole.envelopes } : {};
   const held = form.envelope_rows.map((r) => ({ choice: r.envelope_id, amount: r.amount, posted_on: null }));
-  return { ...start, envelopes: startRows(held, grouping, whole.envelopes) };
+  return { ...start, envelopes: startRows(held, grouping, whole.envelopes), typedFor };
 }
 
 /** An edited bill's own share, as its entry has it (its categories add up to it); the preview says it again. */
@@ -177,7 +179,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
     };
   };
 
-  const split = state.mode === "split" && shareable(state.kind);
+  const nobody = state.kind === "expense" && state.expenseShare.people.length === 0;
+  const split = state.mode === "split" && shareable(state.kind) && !nobody;
   // A bill keeps the page's own rows, for what it was paid from; who shares it is one row that opens a sheet.
   const bill = split && state.kind === "expense";
   const amount = positive(state.total) ? tidyAmount(state.total, places).replace(/,/g, "") : "";
@@ -212,7 +215,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       }
       // Until the server has worked out your share, one category stands for all of it; a split needs its figures.
       const waiting = share?.mine === "";
-      if (waiting && (state.debit.length > 1 || state.envelopes.length > 0)) {
+      if (waiting && (state.debit.length > 1 || state.debit.some((r) => r.touched) || state.envelopes.length > 0)) {
         setProblem(preview.isError ? messageOf(preview.error) : "Working out your share: try again in a moment.");
         return;
       }
@@ -365,13 +368,15 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           autoFocus={!editing && state.total === ""}
           hideSides={split && !bill}
           shared={
-            bill && (
+            shareable(state.kind) && (
               <SplitPart
-                share={state.expenseShare}
+                share={bill ? state.expenseShare : null}
+                opens={state.kind === "expense"}
                 people={form.people}
                 total={amount}
                 onOpen={() => {
-                  setSplitting(true);
+                  if (state.kind === "expense") setSplitting(true);
+                  else chooseMode("split");
                 }}
               />
             )
@@ -538,17 +543,15 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
 
         {/* What the entry may also say, until it does. */}
         <div className={bold.add} role="group" aria-label="Add to this entry">
-          {shareable(state.kind) && !bill && (
+          {split && state.kind === "income" && (
             <button
               type="button"
-              aria-label={split ? undefined : "Split with people"}
               onClick={() => {
-                if (state.kind === "expense") setSplitting(true);
-                else chooseMode(split ? "simple" : "split");
+                chooseMode("simple");
               }}
             >
               <Icon name="user" />
-              {split ? "Don't split" : "Split"}
+              {"Don't split"}
             </button>
           )}
           {!tagging && state.tags.length === 0 && (

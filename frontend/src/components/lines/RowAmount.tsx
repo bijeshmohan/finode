@@ -63,7 +63,7 @@ export function RowAmount({ label, value, symbol, rest, active, grouping, onActi
           onBlur={() => {
             setEmptied(false);
             const tidy = groupAmount(short(tidyAmount(value, places)), grouping);
-            if (!rest && value !== "" && tidy !== value) onChange(tidy);
+            if (!rest && value !== "" && tidy !== groupAmount(value, grouping)) onChange(tidy);
           }}
         />
       </span>
