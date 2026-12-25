@@ -112,25 +112,18 @@ class CategoriesTabsTest {
         tab("Expense").performClick()
         compose.waitForIdle()
         val top = tab("Expense").fetchSemanticsNode().boundsInWindow.top
-        val rest = picture("rest").getPixel(2, 2)
+        val rest = picture().getPixel(2, 2)
         compose.onRoot().performTouchInput { swipeUp() }
         compose.waitForIdle()
         val row = tab("Expense").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
         assertEquals("the bar shrinks and takes the tabs up with it", true, row.top < top)
-        val scrolled = picture("scrolled")
+        val scrolled = picture()
         assertNotEquals("the bar's ground changes once the page scrolls", rest, scrolled.getPixel(2, 2))
         assertEquals("the tabs stand on the same ground", scrolled.getPixel(2, 2), scrolled.getPixel(2, row.center.y.toInt()))
     }
 
-    private fun picture(name: String): Bitmap = compose.runOnIdle {
+    private fun picture(): Bitmap = compose.runOnIdle {
         val all = view.rootView
-        Bitmap.createBitmap(all.width, all.height, Bitmap.Config.ARGB_8888).also { picture ->
-            all.draw(Canvas(picture))
-            // TRIAL
-            val out = java.io.ByteArrayOutputStream()
-            Bitmap.createScaledBitmap(picture, all.width / 2, all.height / 2, true).compress(Bitmap.CompressFormat.JPEG, 70, out)
-            val text = java.util.Base64.getEncoder().encodeToString(out.toByteArray())
-            text.chunked(3000).forEachIndexed { i, part -> println("SHOT $name $i $part") }
-        }
+        Bitmap.createBitmap(all.width, all.height, Bitmap.Config.ARGB_8888).also { all.draw(Canvas(it)) }
     }
 }
