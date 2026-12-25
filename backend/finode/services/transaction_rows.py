@@ -424,6 +424,8 @@ class MonthList:
     upcoming: list[UpcomingItem]
     error: str | None
     applied: list[Applied]
+    # For a month with nothing in it: the nearest day that has an entry, before it if there is one.
+    nearest: Date | None = None
 
     @property
     def upcoming_total(self) -> Decimal | None:
@@ -504,6 +506,7 @@ def month_list(
         upcoming_items(ahead, index),
         None,
         applied,
+        transactions.nearest_day(when, last, today) if total == 0 and not (filters.narrowing or q or kind) else None,
     )
 
 

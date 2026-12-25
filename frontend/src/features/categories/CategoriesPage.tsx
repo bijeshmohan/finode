@@ -11,6 +11,7 @@ import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/Skeleton";
 import look from "../../components/Page.module.css";
 import styles from "../../components/Rows.module.css";
@@ -60,12 +61,15 @@ function KindList({ kind }: { kind: Kind }) {
             </Link>
           </>
         ) : (
-          <div className={look.empty}>
-            <p>No {kind} categories yet.</p>
-            <Link className={look.button} to={add}>
-              Add {kind === "income" ? "an income" : "an expense"} category
-            </Link>
-          </div>
+          <EmptyState
+            icon="tag"
+            title={`No ${kind} categories`}
+            action={<EmptyAction to={add}>Add category</EmptyAction>}
+          >
+            {kind === "income"
+              ? "Say where money comes from, such as Salary."
+              : "Say what money went on, such as Food."}
+          </EmptyState>
         ))}
     </section>
   );

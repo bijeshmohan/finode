@@ -47,7 +47,7 @@ def test_the_bell_has_no_count_when_nothing_needs_you(signed_in_page: Page, book
     expect(bell(page)).to_be_visible()
     expect(bell(page)).to_have_text("")
     bell(page).click()
-    expect(todo_sheet(page)).to_contain_text("Nothing needs you.")
+    expect(todo_sheet(page)).to_contain_text("Nothing needs you")
 
 
 def test_a_bill_due_soon_is_in_the_bell_and_pay_bill_opens_the_form(signed_in_page: Page, api: Api, books):
@@ -143,7 +143,7 @@ def test_coming_up_opens_from_the_bell_and_lists_what_is_ahead(signed_in_page: P
 def test_nothing_is_said_when_nothing_is_coming_up(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/budget/coming-up")
-    expect(page.locator("main")).to_contain_text("Nothing is coming up before")
+    expect(page.locator("main")).to_contain_text("Nothing is coming up")
 
 
 # ---- Tags -------------------------------------------------------------------------------------------------------

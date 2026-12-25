@@ -47,9 +47,8 @@ describe("the Tags page", () => {
 
   it("with no tags says how to add one", async () => {
     open([]);
-    expect(
-      await screen.findByText("No tags yet. Add one from the tag row when you record or edit an entry."),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No tags yet" })).toBeInTheDocument();
+    expect(screen.getByText(/^Tags group transactions across categories/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a transaction" })).toHaveAttribute("href", "/transactions/new");
   });
 

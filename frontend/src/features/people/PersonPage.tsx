@@ -148,7 +148,14 @@ export function PersonPage() {
   const [opened, setOpened] = useState<{ id: string; title: string } | null>(null);
   const view = query.data;
   useTabTitle(view?.name);
-  if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError)
+    return (
+      <LoadError
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        gone={{ what: "person", to: "/people", list: "People" }}
+      />
+    );
   if (!view)
     return (
       <>

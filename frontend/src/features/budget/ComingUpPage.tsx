@@ -10,6 +10,8 @@ import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
+import { EmptyState } from "../../components/EmptyState";
+import { Skeleton } from "../../components/Skeleton";
 import { Row } from "../../components/Row";
 import { RowLine } from "../../components/RowLine";
 import { SignedAmount } from "../../components/SignedAmount";
@@ -36,6 +38,7 @@ export function ComingUpPage() {
       <div className={look.pageHead}>
         <h1>Coming up</h1>
       </div>
+      {!view && <Skeleton />}
       {view &&
         (view.days.length > 0 ? (
           <>
@@ -84,9 +87,9 @@ export function ComingUpPage() {
             </div>
           </>
         ) : (
-          <div className={look.empty}>
-            <p>Nothing is coming up before {friendlyDate(view.through, today)}.</p>
-          </div>
+          <EmptyState icon="check-circle" title="Nothing is coming up">
+            A transaction dated later this month shows here.
+          </EmptyState>
         ))}
     </>
   );

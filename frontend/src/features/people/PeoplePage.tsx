@@ -10,6 +10,7 @@ import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/Skeleton";
 import look from "../../components/Page.module.css";
 import rows from "../../components/Rows.module.css";
@@ -20,6 +21,14 @@ import { type PeopleView, type Show, usePeople } from "./queries";
 
 const SHOWS: readonly Show[] = ["all", "owed", "owe", "archived"];
 const isShow = (value: string | null): value is Show => value !== null && (SHOWS as readonly string[]).includes(value);
+
+/** What a filter that leaves no one says. */
+const NO_ONE: Record<Show, string> = {
+  all: "No one here.",
+  owed: "No one owes you.",
+  owe: "You owe no one.",
+  archived: "No one is archived.",
+};
 
 /** What a person's net reads at the right: owed to you in green, what you owe in red, nothing as a dash. */
 function Owed({ net }: { net: string }) {
@@ -109,19 +118,18 @@ export function PeoplePage() {
                 </Link>
               ))}
             </div>
-          ) : view.everyone ? (
+          ) : view.everyone || view.show === "archived" ? (
             <div className={look.empty}>
-              <p>Nobody here.</p>
+              <p>{NO_ONE[view.show]}</p>
             </div>
           ) : (
-            view.show !== "archived" && (
-              <div className={look.empty}>
-                <p>Keep track of money you lend, borrow and share with people.</p>
-                <Link className={look.button} to="/people/new">
-                  Add a person
-                </Link>
-              </div>
-            )
+            <EmptyState
+              icon="user"
+              title="No people yet"
+              action={<EmptyAction to="/people/new">Add person</EmptyAction>}
+            >
+              Keep track of money you lend, borrow and share with people.
+            </EmptyState>
           )}
           {view.everyone && view.show !== "archived" && (
             <Link className={look.addRow} to="/people/new">

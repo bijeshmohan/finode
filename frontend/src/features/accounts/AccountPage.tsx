@@ -32,6 +32,8 @@ import { CardCycle } from "./CardCycle";
 import { type AccountView, useAccount, useAccountAction } from "./queries";
 import { useTabTitle } from "../../app/title";
 import { useGoBack } from "../../app/trail";
+import { useToday } from "../../app/session";
+import { monthLabel } from "../../components/MonthPill";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -165,6 +167,7 @@ function AccountMenu({
 export function AccountPage() {
   const { accountId = "" } = useParams();
   const grouping = useGrouping();
+  const today = useToday();
   const code = useCurrency();
   const [params, setParams] = useSearchParams();
   const pages = useAccount(accountId, { cycle: params.get("cycle") ?? "", month: params.get("month") ?? "" });
@@ -174,7 +177,14 @@ export function AccountPage() {
   useNewEntryHere(pages.data?.pages[0]?.new_transaction_url ?? null);
   useTabTitle(pages.data?.pages[0]?.name);
 
-  if (pages.isError) return <LoadError error={pages.error} onRetry={() => void pages.refetch()} />;
+  if (pages.isError)
+    return (
+      <LoadError
+        error={pages.error}
+        onRetry={() => void pages.refetch()}
+        gone={{ what: "account", to: "/accounts", list: "Accounts" }}
+      />
+    );
   const loaded = pages.data?.pages ?? [];
   const view = loaded[0];
   if (!view)
@@ -304,8 +314,8 @@ export function AccountPage() {
               ? view.cycle.current
                 ? "Nothing in this cycle yet."
                 : "Nothing in this cycle."
-              : view.month && !view.month.current
-                ? "Nothing in this month."
+              : view.month
+                ? `Nothing in ${monthLabel(view.month.month, today.slice(0, 7))}.`
                 : "No transactions yet."}
           </p>
           {view.new_transaction_url && !(view.cycle && !view.cycle.current) && !(view.month && !view.month.current) && (

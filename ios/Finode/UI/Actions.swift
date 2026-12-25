@@ -133,8 +133,10 @@ private func money(_ value: String, _ books: Books) -> String {
 /// A new account.
 struct NewAccountSheet: View {
     let api: Api
+    /// The type it starts on; empty: none yet.
+    var type = ""
     let done: () -> Void
-    var body: some View { AccountSheet(api: api, done: done) }
+    var body: some View { AccountSheet(api: api, startType: type, done: done) }
 }
 
 /// The account form: a new account picks its type (kept for good: it decides the budget); editing keeps it. A name, a
@@ -142,12 +144,13 @@ struct NewAccountSheet: View {
 struct AccountSheet: View {
     let api: Api
     var accountId: String? = nil
+    var startType = ""
     let done: () -> Void
 
     var body: some View {
         ActionSheet {
             Loaded(key: "account-form-\(accountId ?? "")", fresh: true, load: { try await api.accountForm(accountId: accountId) }) { (form: AccountFormView) in
-                AccountFields(api: api, form: form, accountId: accountId, done: done)
+                AccountFields(api: api, form: form, accountId: accountId, startType: startType, done: done)
             }
         }
     }
@@ -167,7 +170,7 @@ private struct AccountFields: View {
     @State private var rounding: String
     private let startBalance: String
 
-    init(api: Api, form: AccountFormView, accountId: String?, done: @escaping () -> Void) {
+    init(api: Api, form: AccountFormView, accountId: String?, startType: String, done: @escaping () -> Void) {
         self.api = api
         self.form = form
         self.accountId = accountId
@@ -178,7 +181,7 @@ private struct AccountFields: View {
             if b.hasSuffix(".") { b.removeLast() }
         }
         startBalance = b
-        _type = State(initialValue: form.type ?? "")
+        _type = State(initialValue: form.type ?? startType)
         _name = State(initialValue: form.name)
         _details = State(initialValue: form.details ?? "")
         _balance = State(initialValue: b)

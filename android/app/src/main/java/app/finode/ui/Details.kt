@@ -1,5 +1,7 @@
 package app.finode.ui
 
+import app.finode.money.monthLabel
+import app.finode.money.longDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +81,7 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
     var splitting by remember { mutableStateOf<SplitWhat?>(null) }
     var reread by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    Loaded(id, reread, load = { api.entrySeen(id) }, modifier = modifier) { (seen, d): Pair<String?, TransactionDetails> ->
+    Loaded(id, reread, load = { api.entrySeen(id) }, modifier = modifier, gone = "transaction" to onBack) { (seen, d): Pair<String?, TransactionDetails> ->
         val t = LocalTokens.current
         val row = d.row
         splitting?.let { what -> SplitSheet(api, books, what, d, seen, { splitting = null }) { reread++ } }
@@ -147,7 +149,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     var editing by rememberSaveable { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     val saving = rememberSaving()
-    Loaded(id, changes, month, load = { api.category(id, month) }, modifier = modifier) { v: CategoryView ->
+    Loaded(id, changes, month, load = { api.category(id, month) }, modifier = modifier, gone = "category" to onBack) { v: CategoryView ->
         val t = LocalTokens.current
         if (editing) CategoryFormSheet(api, v.kind, { editing = false }, done, categoryId = v.id)
         if (asking) {
@@ -233,12 +235,22 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 }
             }
             item { SectionHeading("${v.entries.size} ${if (v.entries.size == 1) "entry" else "entries"}", Modifier.padding(horizontal = 16.dp)) }
+            if (v.entries.isEmpty()) {
+                item { Text("Nothing in ${monthLabel(v.month, thisMonth)}.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            }
             byDay(v.entries, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = false) }
         }
     }
 }
 
 // ---------------------------------------------------------------- To-do and Coming up
+
+/** What comes next when no bill is due. */
+private fun nextBill(todo: TodoView, books: Books): String {
+    val next = todo.nextBill ?: return "A card’s bill shows here when it is due."
+    val amount = withCurrency(formatMoney(next.bill, books.grouping), books.currency)
+    return "Next is the ${next.name} bill, $amount on ${longDate(next.dueDate, books.today)}."
+}
 
 /** The to-do bell: card bills due and rules that failed, then what is coming up to the end of the month. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -251,9 +263,14 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             "To-do",
             onBack = onBack,
         ) {
+            // Nothing at all: the page says so once, in its middle, and what comes next.
+            if (todo.cardBills.isEmpty() && coming.days.isEmpty()) {
+                emptyPage { EmptyPage("check-circle", "Nothing needs you", nextBill(todo, books)) }
+                return@PageList
+            }
             item { SectionHeading("Needs you", Modifier.padding(horizontal = 16.dp), first = true) }
             if (todo.cardBills.isEmpty()) {
-                item { Text("Nothing needs you.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                item { Text("Nothing needs you. " + nextBill(todo, books), color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }
             itemsIndexed(todo.cardBills, key = { _, x -> "bill-${x.accountId}" }) { i, b ->
                 ListPiece(i, todo.cardBills.size) {

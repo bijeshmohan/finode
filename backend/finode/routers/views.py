@@ -40,6 +40,7 @@ from ..schemas.category import CategoryKindName
 from ..schemas.entry import EntryForm, ExpenseShare
 from ..schemas.envelope import EnvelopeRead
 from ..schemas.report import NetWorthLine
+from ..schemas.todo import TodoCard
 from ..schemas.views import (
     AccountCard,
     AccountFormView,
@@ -248,6 +249,7 @@ def transactions_view(
         upcoming_total=found.upcoming_total,
         error=found.error,
         applied=[AppliedFilter(key=a.key, label=a.label, name=a.name) for a in found.applied],
+        nearest=found.nearest,
     )
 
 
@@ -794,23 +796,24 @@ def to_categorise_view(accounts: Accounts, categories: Categories, categorise: C
 # ---- the to-do bell, Coming up --------------------------------------------------------------------------
 
 
+def _todo_bill(b: TodoCard) -> TodoBill:
+    return TodoBill(
+        account_id=b.account_id,
+        name=b.path.rsplit(":", 1)[-1],
+        bill=b.bill,
+        due_date=b.due_date,
+        days_to_due=b.days_to_due,
+    )
+
+
 @router.get("/todo", response_model=TodoView)
 def todo_view(todo: Todo):
-    """The to-do bell's sheet: what needs a decision now (as `/todo/`, a card bill named by the card), and the spending
-    categories a payment with no category can be given (`path` as "Food › Dining")."""
+    """The to-do bell's sheet: what needs a decision now (a card bill named by the card), and the next bill after that."""
     found = todo.read()
     return TodoView(
         count=found.count,
-        card_bills=[
-            TodoBill(
-                account_id=b.account_id,
-                name=b.path.rsplit(":", 1)[-1],
-                bill=b.bill,
-                due_date=b.due_date,
-                days_to_due=b.days_to_due,
-            )
-            for b in found.card_bills
-        ],
+        card_bills=[_todo_bill(b) for b in found.card_bills],
+        next_bill=_todo_bill(found.next_bill) if found.next_bill else None,
     )
 
 

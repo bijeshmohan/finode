@@ -134,6 +134,9 @@ fun App(api: Api) {
     Tabs(api, ready, who) { attempt++ }
 }
 
+/** The Add page, from an empty page's button: on Expense, as holding the + does. */
+val RECORD = "new/${Kind.EXPENSE.name}"
+
 private data class Who(val email: String?, val initial: String)
 
 // The navigation of the Android design (Material 3 Expressive): a short navigation bar with the four places, and the

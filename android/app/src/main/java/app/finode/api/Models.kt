@@ -120,6 +120,8 @@ data class TransactionsView(
     val applied: List<AppliedFilter> = emptyList(),
     /** What each day spent, for the days with more than one entry (a page holds whole days). */
     val days: List<DayTotal> = emptyList(),
+    /** For a month with nothing in it: the nearest day that has an entry, before it if there is one (2026-12-25). */
+    val nearest: String? = null,
 )
 
 /** What a day of a list spent: the figure at the right of its heading. */
@@ -623,7 +625,12 @@ data class ContactDeleted(val outcome: String)
 data class TodoBill(@SerialName("account_id") val accountId: String, val name: String, val bill: String, @SerialName("due_date") val dueDate: String, @SerialName("days_to_due") val daysToDue: Int)
 
 @Serializable
-data class TodoView(@SerialName("card_bills") val cardBills: List<TodoBill> = emptyList(), val count: Int = 0)
+data class TodoView(
+    @SerialName("card_bills") val cardBills: List<TodoBill> = emptyList(),
+    val count: Int = 0,
+    /** The bill that comes after the ones due now, for when nothing needs the person (2026-12-25). */
+    @SerialName("next_bill") val nextBill: TodoBill? = null,
+)
 
 @Serializable
 data class ComingRow(

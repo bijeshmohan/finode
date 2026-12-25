@@ -190,7 +190,14 @@ export function ForgiveForm() {
   const { contactId = "" } = useParams();
   const [search] = useSearchParams();
   const query = useForgiveForm(contactId, search.get("outside") === "1");
-  if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError)
+    return (
+      <LoadError
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        gone={{ what: "person", to: "/people", list: "People" }}
+      />
+    );
   if (!query.data) return <h1 className="sr-only">Forgive</h1>;
   return <FormBody view={query.data} contactId={contactId} />;
 }

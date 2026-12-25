@@ -1,5 +1,7 @@
 package app.finode.ui
 
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,8 +214,11 @@ fun creditRow(v: EnvelopesView): EnvelopeRowRead? = v.credit?.takeIf { !it.short
 fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var filling by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Moving?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    if (adding) EnvelopeFormSheet(api, { adding = false }, done)
+    // The name a new envelope's form starts with; empty: none yet; null: no form.
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingAccount by rememberSaveable { mutableStateOf(false) }
+    adding?.let { name -> EnvelopeFormSheet(api, { adding = null }, done, startName = name) }
+    if (addingAccount) NewAccountSheet(api, { addingAccount = false }, done)
     Loaded(changes, load = { api.envelopes() }, modifier = modifier) { v: EnvelopesView ->
         val t = LocalTokens.current
         val all = v.short + v.rows
@@ -225,7 +230,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             modifier,
             "Envelopes",
             actions = {
-                ActionButton("plus", "New envelope") { adding = true }
+                ActionButton("plus", "New envelope") { adding = "" }
                 ActionButton("bell", "Coming up") { open("todo") }
                 avatar()
             },
@@ -262,17 +267,21 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     }
                 }
             }
+            // The first step: an account to share out the money of, then an envelope.
+            val alone = needs.isEmpty() && v.rows.isEmpty() && creditRow(v) == null
             if (!v.hasBudgetAccounts) {
-                item {
-                    Text(
-                        "No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.",
-                        color = t.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                emptyPage(alone) {
+                    EmptyPage(
+                        "mail",
+                        "Add your first account",
+                        "Envelopes share out the money in your accounts. Start with your bank account or the cash you have.",
+                        EmptyAction("Add account") { addingAccount = true },
                     )
                 }
+            } else if (v.rows.isEmpty() && v.short.isEmpty()) {
+                emptyPage(alone) { FirstEnvelope { adding = it } }
             }
-            if (v.showIntro && v.hasBudgetAccounts) {
+            if (v.showIntro && v.rows.isNotEmpty()) {
                 item {
                     Text(
                         "Put money in an envelope for each thing you spend on. Spending comes out of it.",
@@ -288,15 +297,6 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                     ListPiece(i, v.rows.size) {
                         EnvelopeRowView(row, books, onClick = { open("envelope/${row.envelopeId}") })
                     }
-                }
-            } else if (v.short.isEmpty() && v.hasBudgetAccounts) {
-                item {
-                    Text(
-                        "There are no envelopes yet. Add one with +.",
-                        color = t.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    )
                 }
             }
             // finode's own: entries fill and empty it; its page moves money in and out.
@@ -326,7 +326,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     var merging by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving()
     if (editing) EnvelopeFormSheet(api, { editing = false }, done, envelopeId = id)
-    Loaded(id, changes, load = { api.envelope(id) }, modifier = modifier) { v: EnvelopeView ->
+    Loaded(id, changes, load = { api.envelope(id) }, modifier = modifier, gone = "envelope" to onBack) { v: EnvelopeView ->
         val t = LocalTokens.current
         val me = v.envelope
         moving?.let { m ->
@@ -596,4 +596,23 @@ private fun FillEnvelopesSheet(
             }
         }
     }
+}
+
+/** Before the first envelope: what one is, and a few names to start from. Only names: an idea fills in nothing else (the
+ * owner's choice, 2026-12-25). [add] opens the form with the name. */
+@Composable
+private fun FirstEnvelope(add: (String) -> Unit) {
+    EmptyPage(
+        "mail",
+        "Make your first envelope",
+        "An envelope holds money for one thing. What you spend on it comes out of it.",
+        EmptyAction("New envelope") { add("") },
+        ideas = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                for (name in listOf("Groceries", "Rent", "Eating out", "Travel")) {
+                    SuggestionChip(onClick = { add(name) }, label = { Text(name) }, icon = { FinIcon("plus", size = 18.dp) })
+                }
+            }
+        },
+    )
 }

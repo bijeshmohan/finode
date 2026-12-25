@@ -72,16 +72,50 @@ describe("the Transactions page", () => {
     expect(screen.getByText("That is all of November · 2 transactions")).toBeInTheDocument();
   });
 
-  it("an empty month offers to record a transaction", async () => {
+  it("with nothing recorded at all offers to record a transaction", async () => {
     renderApp("/transactions", { ...SIGNED_IN, "/api/views/transactions": [200, page({ rows: [], total: 0 })] });
-    expect(await screen.findByText("No transactions yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a transaction" })).toHaveAttribute("href", "/transactions/new");
   });
 
-  it("a search that finds nothing offers to show everything", async () => {
+  it.each([
+    ["2026-11", "2026-10-25", "Nothing in November", "Your last transaction was on 25 October.", "October", "2026-10"],
+    [
+      "2026-08",
+      "2025-12-02",
+      "Nothing in August",
+      "The last one before it was on 2 December 2025.",
+      "December 2025",
+      "2025-12",
+    ],
+    ["2026-01", "2026-03-09", "Nothing in January", "Your first transaction was on 9 March.", "March", "2026-03"],
+  ])(
+    "a month with nothing in it (%s) leads to where there is something",
+    async (month, nearest, title, says, name, to) => {
+      renderApp(`/transactions?month=${month}`, {
+        ...SIGNED_IN,
+        "/api/views/transactions": [200, page({ month, rows: [], total: 0, nearest })],
+      });
+      expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+      expect(screen.getByText(says)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: `Go to ${name}` })).toHaveAttribute("href", `/transactions?month=${to}`);
+    },
+  );
+
+  it("a filter that finds nothing is named, and can be taken off", async () => {
+    const applied = [{ key: "merchant" as const, label: "Merchant", name: "DMart" }];
+    renderApp("/transactions?merchant=DMart", {
+      ...SIGNED_IN,
+      "/api/views/transactions": [200, page({ rows: [], total: 0, applied })],
+    });
+    expect(await screen.findByRole("heading", { name: "No DMart in November" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Clear filter" })).toHaveAttribute("href", "/transactions?month=2026-11");
+  });
+
+  it("a search that finds nothing says so", async () => {
     renderApp("/transactions?q=zzz", { ...SIGNED_IN, "/api/views/transactions": [200, page({ rows: [], total: 0 })] });
-    expect(await screen.findByText("Nothing matches.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Show everything" })).toHaveAttribute("href", "/transactions");
+    expect(await screen.findByRole("heading", { name: "Nothing matches in November" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Clear filter" })).toHaveAttribute("href", "/transactions?month=2026-11");
   });
 
   it("what is dated ahead waits in its own card", async () => {

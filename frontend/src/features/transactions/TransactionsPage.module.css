@@ -280,6 +280,10 @@
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
 }
+.noChoice {
+  margin: var(--space-4) 0;
+  color: var(--muted);
+}
 .filterOptions {
   list-style: none;
   margin: 0;

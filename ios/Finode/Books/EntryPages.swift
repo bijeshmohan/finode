@@ -119,19 +119,18 @@ struct EntryPages {
                          icon: rows.icon(lines), tint: rows.tint(lines), line: line, transactionId: entry.id)
     }
 
-    /// Card bills due soon or overdue, the most overdue first.
+    /// Card bills due soon or overdue, the most overdue first, and the one that comes after them.
     func todo() -> TodoView {
         let bills = ledger.accounts.values
             .filter { ledger.root($0.id) == "Liabilities" && $0.closedOn == nil }
             .compactMap { account in Cards.bill(account, ledger.lines(on: account.id), today: today).map { (account: account, bill: $0) } }
-            .filter { amountValue($0.bill.bill) > 0 && $0.bill.daysToDue <= Cards.dueSoonDays }
+            .filter { amountValue($0.bill.bill) > 0 }
             .sorted {
                 $0.bill.daysToDue != $1.bill.daysToDue ? $0.bill.daysToDue < $1.bill.daysToDue
                     : inOrder(ledger.path($0.account), ledger.path($1.account))
             }
-        return TodoView(cardBills: bills.map {
-            TodoBill(accountId: $0.account.id, name: $0.account.name, bill: $0.bill.bill, dueDate: $0.bill.dueDate, daysToDue: $0.bill.daysToDue)
-        })
+            .map { TodoBill(accountId: $0.account.id, name: $0.account.name, bill: $0.bill.bill, dueDate: $0.bill.dueDate, daysToDue: $0.bill.daysToDue) }
+        return TodoView(cardBills: bills.filter { $0.daysToDue <= Cards.dueSoonDays }, nextBill: bills.first { $0.daysToDue > Cards.dueSoonDays })
     }
 
     /// The person's tags, the most used first.

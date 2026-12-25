@@ -23,15 +23,19 @@ import androidx.compose.material3.MaterialTheme
 fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var chosen by remember { mutableStateOf<TagRead?>(null) }
     Loaded(changes, load = { api.tags() }, modifier = modifier) { tags: List<TagRead> ->
-        val t = LocalTokens.current
         PageList(
             modifier,
             "Tags",
             actions = { avatar() },
         ) {
             if (tags.isEmpty()) {
-                item {
-                    Text("No tags yet. Add them on an entry, from the tag row.", color = t.muted, modifier = Modifier.padding(16.dp))
+                emptyPage {
+                    EmptyPage(
+                        "hash",
+                        "No tags yet",
+                        "Tags group transactions across categories, such as goa-trip or reimbursable. Add them as you record.",
+                        EmptyAction("Record a transaction", quiet = true) { open(RECORD) },
+                    )
                 }
             }
             itemsIndexed(tags, key = { _, x -> x.tag }) { i, tag ->

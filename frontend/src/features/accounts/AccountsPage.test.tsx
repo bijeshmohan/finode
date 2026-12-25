@@ -16,6 +16,20 @@ function sectionOf(heading: HTMLElement): HTMLElement {
 const INR = { "/api/profile/": [200, { default_currency: "INR" }] as [number, unknown] };
 
 describe("the Accounts page", () => {
+  it("before the first account says what each type is for, with no zeros", async () => {
+    const view = accounts();
+    const kinds = view.kinds.map((k) => ({ ...k, cards: [], total: "0", people: "0" }));
+    renderApp("/accounts", {
+      ...SIGNED_IN,
+      "/api/views/accounts": [200, { ...view, kinds, pinned: [], net_worth: "0" }],
+    });
+    const cash = await screen.findByRole("link", { name: /Cash/ });
+    expect(cash).toHaveTextContent("CashBank accounts, cash and wallets");
+    expect(cash).toHaveAttribute("href", "/accounts/new?type=assets.cash");
+    expect(screen.queryByText("Net worth")).not.toBeInTheDocument();
+    expect(screen.queryByText(/0/)).not.toBeInTheDocument();
+  });
+
   it("says no count of accounts and no budget key", async () => {
     renderApp("/accounts", { ...SIGNED_IN, ...INR, "/api/views/accounts": [200, accounts()] });
     expect(await screen.findByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();

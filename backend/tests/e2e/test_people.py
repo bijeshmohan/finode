@@ -231,7 +231,7 @@ def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: 
 def test_add_a_person_from_the_empty_list(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/people")
-    page.get_by_role("link", name="Add a person").click()
+    page.get_by_role("link", name="Add person").click()
     page.get_by_label("Name").fill("Alice")
     page.get_by_role("button", name="Add person").click()
     page.wait_for_url(re.compile(r"/people/[0-9a-f-]{36}$"))

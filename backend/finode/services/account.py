@@ -938,9 +938,12 @@ class AccountService:
         return {a.id: self._bill_of(a, facts[a.id], day) for a in with_days}
 
     def bills_due(self, today: date | None = None) -> builtins.list[tuple[str, CardBill]]:
-        """The open liability accounts with something left to pay that is due within `cards.DUE_SOON_DAYS` days or
-        already overdue, as (name, bill), the most overdue first. One query however many cards, none while no account
-        has its days set."""
+        """The bills of `bills_to_pay` that are due within `cards.DUE_SOON_DAYS` days or already overdue."""
+        return [(path, bill) for path, bill in self.bills_to_pay(today) if bill.days_to_due <= cards.DUE_SOON_DAYS]
+
+    def bills_to_pay(self, today: date | None = None) -> builtins.list[tuple[str, CardBill]]:
+        """The open liability accounts with something left to pay, as (name, bill), the most overdue first. One query
+        however many cards, none while no account has its days set."""
         day = today or local_today()
         accounts = self._ensure_roots()
         by_id = {a.id: a for a in accounts}
@@ -948,7 +951,7 @@ class AccountService:
         found = [
             (self._path(by_id[account_id], by_id), bill)
             for account_id, bill in self._bills(liabilities, day).items()
-            if bill.bill > 0 and bill.days_to_due <= cards.DUE_SOON_DAYS
+            if bill.bill > 0
         ]
         return sorted(found, key=lambda pair: (pair[1].days_to_due, pair[0]))
 

@@ -9081,6 +9081,16 @@
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "next_bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodoBill"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9923,6 +9933,18 @@
           "month": {
             "title": "Month",
             "type": "string"
+          },
+          "nearest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest"
           },
           "rows": {
             "items": {
@@ -17508,7 +17530,7 @@
     },
     "/api/views/todo": {
       "get": {
-        "description": "The to-do bell's sheet: what needs a decision now (as `/todo/`, a card bill named by the card), and the spending\ncategories a payment with no category can be given (`path` as \"Food \u203a Dining\").",
+        "description": "The to-do bell's sheet: what needs a decision now (a card bill named by the card), and the next bill after that.",
         "operationId": "todo_view_api_views_todo_get",
         "responses": {
           "200": {

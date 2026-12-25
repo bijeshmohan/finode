@@ -1,23 +1,13 @@
-// A banner while the device has no connection (finode works online only: nothing is saved for later).
-import { useSyncExternalStore } from "react";
-
+// A line at the top of a page already loaded, while the device has no connection (finode on the web works online only:
+// nothing is saved for later). A page with nothing to show says so itself (components/OfflineState), without this line.
+import { useOnline } from "./online";
 import styles from "./Layout.module.css";
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-}
-
 export function Offline() {
-  const online = useSyncExternalStore(subscribe, () => navigator.onLine);
-  if (online) return null;
+  if (useOnline()) return null;
   return (
     <div className={styles.netBanner} role="status">
-      You&apos;re offline. finode needs a connection to show and save your books.
+      You’re offline. finode needs a connection to show and save your books.
     </div>
   );
 }

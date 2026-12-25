@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.draw.alpha
 import app.finode.money.withCurrency
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -452,23 +454,58 @@ fun KindToggle(options: List<Pair<String, String>>, selected: String, modifier: 
     }
 }
 
-/** When a screen could not be read: calm and centred, a quiet mark, a heading, the server's words and Try again (2026-12-12). */
+/** When a screen could not be read: calm and centred, with the server's words and Try again (2026-12-12). */
 @Composable
-fun LoadError(message: String, onRetry: () -> Unit) {
+fun LoadError(message: String, onRetry: () -> Unit) =
+    EmptyPage("cloud-off", "Couldn’t load this", message, EmptyAction("Try again", quiet = true, onRetry))
+
+/** A page about one thing (an account, a person: [what]) that is no longer there: trying again would not bring it back. */
+@Composable
+fun GoneError(what: String, onBack: () -> Unit) =
+    EmptyPage("search", "This $what is gone", "It was deleted, or the link to it is wrong.", EmptyAction("Go back", quiet = true, onBack))
+
+/** An empty page's one button: filled for a first step (it opens the form itself), tonal ([quiet]) when it only leads to
+ * where there is something. */
+class EmptyAction(val label: String, val quiet: Boolean = false, val onClick: () -> Unit)
+
+/**
+ * What a page or list shows when it has nothing to show (2026-12-25; ui-look.md, "Empty screens"): one symbol on a tonal
+ * circle, a short title, one sentence and at most one button; all done has none. [ideas] stand between the two.
+ */
+@Composable
+fun EmptyPage(icon: String, title: String, text: String, action: EmptyAction? = null, ideas: (@Composable () -> Unit)? = null) {
     val t = LocalTokens.current
-    Column(
-        Modifier.fillMaxWidth().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(t.surface2), contentAlignment = Alignment.Center) {
-            Text("!", color = t.muted, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.widthIn(max = 360.dp).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(88.dp).clip(CircleShape).background(t.container), contentAlignment = Alignment.Center) {
+            FinIcon(icon, size = 36.dp)
         }
-        Spacer(Modifier.height(4.dp))
-        Text("Couldn’t load this", color = t.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(message, color = t.muted, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        FilledTonalButton(onClick = onRetry) { Text("Try again") }
+        Text(
+            title,
+            color = t.text,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+        )
+        Text(text, color = t.muted, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        if (ideas != null) Box(Modifier.padding(top = 16.dp)) { ideas() }
+        if (action != null) {
+            val place = Modifier.padding(top = 20.dp)
+            if (action.quiet) {
+                FilledTonalButton(action.onClick, place) { Text(action.label) }
+            } else {
+                Button(action.onClick, place) { Text(action.label) }
+            }
+        }
+    }
+}
+
+/** An [EmptyPage] in a list: in the middle of the page when it is all there is ([alone]), else under what is there. */
+fun LazyListScope.emptyPage(alone: Boolean = true, page: @Composable () -> Unit) {
+    item(key = "empty") {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Spacer(Modifier.fillParentMaxHeight(if (alone) 0.8f else 0.6f))
+            page()
+        }
     }
 }
 

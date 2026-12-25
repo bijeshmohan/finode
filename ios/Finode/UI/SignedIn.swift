@@ -9,7 +9,11 @@ struct Who {
 /// Reads the profile again (after a change of name, currency or order in Settings).
 struct ReloadProfile { let run: () -> Void }
 
+/// Opens the + sheet (which kind to record), from an empty page's button.
+struct Record { let run: () -> Void }
+
 extension EnvironmentValues {
+    @Entry var record = Record {}
     @Entry var reloadProfile = ReloadProfile {}
 }
 
@@ -155,6 +159,7 @@ private struct Tabs: View {
             // Under the keyboard too, as it comes and goes.
             .presentationBackground(Tokens.bg)
         }
+        .environment(\.record, Record { askingKind = true })
         .tabBarMinimizeBehavior(.onScrollDown)
         // A long press on the icon: the place it names (QuickActions).
         .task(id: quick.pending) {

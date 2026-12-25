@@ -82,6 +82,8 @@ struct TransactionsView: Decodable {
     /// What each day spent, for the days with more than one entry (a page holds whole days). Optional so a copy saved
     /// on the phone before it came still reads.
     var days: [DayTotal]? = nil
+    /// For a month with nothing in it: the nearest day that has an entry, before it if there is one (2026-12-25).
+    var nearest: String? = nil
 }
 
 /// What a day of a list spent: the figure at the right of its heading.
@@ -589,6 +591,8 @@ struct TodoBill: Decodable, Identifiable {
 
 struct TodoView: Decodable {
     let cardBills: [TodoBill]
+    /// The bill that comes after the ones due now, for when nothing needs the person (2026-12-25).
+    var nextBill: TodoBill? = nil
 }
 
 struct ComingRow: Decodable {

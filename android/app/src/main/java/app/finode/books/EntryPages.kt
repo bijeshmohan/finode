@@ -146,15 +146,16 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
         )
     }
 
-    /** Card bills due soon or overdue, the most overdue first. */
+    /** Card bills due soon or overdue, the most overdue first, and the one that comes after them. */
     fun todo(): TodoView {
         val bills = ledger.accounts.values
             .filter { ledger.root(it.id) == "Liabilities" && it.closedOn == null }
             .mapNotNull { account -> Cards.bill(account, ledger.linesOn(account.id), today)?.let { account to it } }
-            .filter { (_, bill) -> BigDecimal(bill.bill).signum() > 0 && bill.daysToDue <= Cards.DUE_SOON_DAYS }
+            .filter { (_, bill) -> BigDecimal(bill.bill).signum() > 0 }
             .sortedWith(compareBy({ it.second.daysToDue }, { ledger.path(it.first) }))
             .map { (account, bill) -> TodoBill(account.id, account.name, bill.bill, bill.dueDate, bill.daysToDue) }
-        return TodoView(bills, bills.size)
+        val due = bills.filter { it.daysToDue <= Cards.DUE_SOON_DAYS }
+        return TodoView(due, due.size, nextBill = bills.firstOrNull { it.daysToDue > Cards.DUE_SOON_DAYS })
     }
 
     /** The person's tags, the most used first. */

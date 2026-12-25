@@ -18,12 +18,20 @@ import { InBar } from "../../components/TopBar";
 import { safeNext } from "../../lib/safeNext";
 import { type EnvelopeInfo, type EnvelopeUpdate, useEnvelopeChange, useEnvelopeInfo } from "./queries";
 
-function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: string | null }) {
+function FormBody({
+  envelope,
+  from,
+  idea = "",
+}: {
+  envelope: EnvelopeInfo | null;
+  from: string | null;
+  idea?: string;
+}) {
   const toast = useToast();
   const goBack = useGoBack();
   const change = useEnvelopeChange();
   const remove = useEnvelopeChange();
-  const [name, setName] = useState(envelope?.name ?? "");
+  const [name, setName] = useState(envelope?.name ?? idea);
   const [note, setNote] = useState(envelope?.details ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const back = from ? safeNext(from) : "/envelopes";
@@ -152,13 +160,20 @@ function FormBody({ envelope, from }: { envelope: EnvelopeInfo | null; from: str
   );
 }
 
-/** /envelopes/new (?back=) and /envelopes/:envelopeId/edit (?back=). */
+/** /envelopes/new (?back=, ?name= to start from an idea) and /envelopes/:envelopeId/edit (?back=). */
 export function EnvelopeForm() {
   const { envelopeId } = useParams();
   const [params] = useSearchParams();
   const info = useEnvelopeInfo(envelopeId);
-  if (!envelopeId) return <FormBody envelope={null} from={params.get("back")} />;
-  if (info.isError) return <LoadError error={info.error} onRetry={() => void info.refetch()} />;
+  if (!envelopeId) return <FormBody envelope={null} from={params.get("back")} idea={params.get("name") ?? ""} />;
+  if (info.isError)
+    return (
+      <LoadError
+        error={info.error}
+        onRetry={() => void info.refetch()}
+        gone={{ what: "envelope", to: "/envelopes", list: "Envelopes" }}
+      />
+    );
   if (!info.data) return <h1 className="sr-only">Edit</h1>;
   return <FormBody key={info.data.id} envelope={info.data} from={params.get("back")} />;
 }
