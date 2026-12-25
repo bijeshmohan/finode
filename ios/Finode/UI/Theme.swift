@@ -210,20 +210,15 @@ struct BudgetBar: View {
 extension View {
     /// Every page's list: iOS's own inset grouped one (the owner's rule, 2026-12-24: the platform's parts, not our own),
     /// so its cards, margins, separators and headings are the system's. Only the paper behind it is ours.
-    func pageList(room: CGFloat = 0) -> some View {
+    func pageList() -> some View {
         self.listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
-            .contentMargins(.top, titleGap + room, for: .scrollContent)
+            .contentMargins(.top, titleGap, for: .scrollContent)
             // Room under the last card (2026-12-15): the tab bar shrinks while a page scrolls down and grows back when
             // it scrolls up, and at the end of a list the full bar sat over the last card. This keeps the last card
             // clear of the full bar, with a little air above it.
             .contentMargins(.bottom, 32, for: .scrollContent)
-    }
-
-    /// `pageList` with a bar that stays under the page's title as the list scrolls behind it (Categories' switch).
-    func pageList(under bar: some View) -> some View {
-        modifier(ListUnderBar(bar: bar))
     }
 
     /// A page's big title: it moves up into the bar as the page scrolls, small and at the left on every page (the
@@ -456,42 +451,4 @@ struct InkProminentButtonStyle: PrimitiveButtonStyle {
 
 extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
     static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
-}
-
-/// `pageList(under:)`. The bar takes no height of its own from the page: with one, iOS worked out the title's height and
-/// the bar's in turns while the big title shrank, each undoing the other, and the title blinked (2026-12-24). The list
-/// leaves the room instead, and the bar is drawn over it, placed by the list's own scroll. What brings the soft edge the
-/// rows fade into down to the bar is a copy of it, too faint to see, in a `safeAreaBar` without height (iOS draws no edge
-/// for a hidden one, and a bar shown there gets no taps); only while rows are behind it, or the edge blurs the big title.
-private struct ListUnderBar<Bar: View>: ViewModifier {
-    let bar: Bar
-    /// The bar's height, as a segmented control with its gaps has until it is measured.
-    @State private var height: CGFloat = 47
-    /// Where the bar starts: under the top bar and its title, and further down while the page is pulled past its top.
-    @State private var top: CGFloat?
-    /// Whether rows are behind the bar.
-    @State private var scrolled = false
-
-    func body(content: Content) -> some View {
-        content
-            .pageList(room: height)
-            .onScrollGeometryChange(for: CGFloat.self) { max($0.contentInsets.top, -$0.contentOffset.y) } action: { top = $1 }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: { scrolled = $1 }
-            .safeAreaBar(edge: .top, spacing: 0) {
-                Color.clear.frame(height: 0).overlay(alignment: .top) {
-                    if scrolled {
-                        bar.fixedSize(horizontal: false, vertical: true)
-                            .opacity(0.02).allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-            }
-            .overlay(alignment: .top) {
-                bar.fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                    .offset(y: top ?? 0)
-                    .opacity(top == nil ? 0 : 1)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea(edges: .top)
-            }
-    }
 }
