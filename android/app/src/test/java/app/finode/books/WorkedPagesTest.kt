@@ -128,7 +128,7 @@ class WorkedPagesTest {
 
     private companion object {
         /** What the phone still asks the server for: Home (the widgets). */
-        val FROM_THE_SERVER = setOf("views/home", "views/to-file", "views/to-categorise")
+        val FROM_THE_SERVER = setOf("views/home")
     }
 
     @Test

@@ -209,9 +209,8 @@ def test_spending_in_no_envelope_lowers_unallocated_and_waits(client, books, roo
     data = envelopes(client)
     assert "Uncategorised" not in {e["name"] for e in data["envelopes"]}
     assert data["unallocated"] == "860.00" and (data["to_file"], data["to_file_total"]) == (1, "40.00")
-    waiting = client.get("/api/views/to-file").json()
-    assert waiting["count"] == 1 and waiting["entries"][0]["left"] == "40.00"
-    assert [e["name"] for e in waiting["envelopes"]] == ["Food", "Rent"]
+    waiting = client.get("/api/views/to-sort").json()
+    assert waiting["count"] == 1 and waiting["entries"][0]["envelope_left"] == "40.00"
 
 
 def test_backup_round_trip_keeps_the_moves(client, books):

@@ -1,5 +1,5 @@
 """JSON API for envelopes (`/api/envelopes`): the envelopes themselves, fills and moves, and how an entry is split
-across envelopes. The screens read `/api/views/envelopes`, `/api/views/envelope/{envelope_id}` and `/api/views/to-file`."""
+across envelopes. The screens read `/api/views/envelopes` and `/api/views/envelope/{envelope_id}`."""
 
 from collections.abc import Callable
 from typing import Any

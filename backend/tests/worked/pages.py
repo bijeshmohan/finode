@@ -20,7 +20,7 @@ def pages(client, today: str) -> Iterator[tuple[str, Any]]:
 
     everything = client.get("/api/transactions/").json()
     months = sorted({t["date"][:7] for t in everything if t["date"] <= today} | {today[:7]})
-    for simple in ("accounts", "envelopes", "to-sort", "to-file", "to-categorise", "coming-up", "todo", "home"):
+    for simple in ("accounts", "envelopes", "to-sort", "coming-up", "todo", "home"):
         yield read(f"views/{simple}")
     yield read("views/transaction-filters")
     yield read("tags/")

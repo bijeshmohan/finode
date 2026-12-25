@@ -50,7 +50,6 @@ from ..schemas.views import (
     ActivityRowRead,
     AppliedFilter,
     CategoriesView,
-    CategoryChipRead,
     CategoryFormView,
     CategoryRowRead,
     CategoryView,
@@ -94,17 +93,13 @@ from ..schemas.views import (
     SoonRead,
     SoonRowRead,
     StepRead,
-    ToCategoriseView,
     TodoBill,
     TodoView,
-    ToFileEntryRead,
-    ToFileView,
     ToSortEntryRead,
     ToSortView,
     TransactionDetails,
     TransactionsView,
     UpcomingRead,
-    WaitingEntryRead,
     WaitingSummaryRead,
     WatchRead,
     WorthRead,
@@ -765,23 +760,6 @@ def _waiting_summary(found: WaitingSummary) -> WaitingSummaryRead:
     return WaitingSummaryRead(count=found.count, spent=found.spent, earned=found.earned)
 
 
-@router.get("/to-categorise", response_model=ToCategoriseView)
-def to_categorise_view(accounts: Accounts, categories: Categories, categorise: Categorise):
-    """The Categorise sheet: the entries saved without a category, newest first (up to 50), each with the categories
-    its payee went to before, and every open category, most used first."""
-    found = categorise.waiting(_index(accounts, categories))
-    return ToCategoriseView(
-        summary=_waiting_summary(found.summary),
-        entries=[
-            WaitingEntryRead(row=row_read(w.row), kind=w.kind, amount=w.amount, suggested=w.suggested)
-            for w in found.entries
-        ],
-        categories=[
-            CategoryChipRead(id=c.id, name=c.name, kind=c.kind, icon=c.icon, tint=c.tint) for c in found.categories
-        ],
-    )
-
-
 # ---- the to-do bell, Coming up --------------------------------------------------------------------------
 
 
@@ -1080,23 +1058,6 @@ def to_sort_view(
         envelope_total=sum(unfiled.values(), ZERO),
         uncategorised=len(uncategorised),
         entries=[_to_sort_entry(r, unfiled, uncategorised) for r in rows],
-    )
-
-
-@router.get("/to-file", response_model=ToFileView)
-def to_file_view(accounts: Accounts, categories: Categories, transactions: Transactions, envelopes: Envelopes):
-    """The entries whose money left the budget and is not all in envelopes yet, newest first (up to 50), each with what
-    waits, and every open envelope with what is in it."""
-    waiting = envelopes.waiting()
-    loaded = transactions.read_many(list(waiting))
-    newest = sorted(loaded.values(), key=lambda t: (t.date, t.created), reverse=True)[:50]
-    rows = list_rows(newest, _index(accounts, categories), transactions)
-    data = envelopes.view()
-    return ToFileView(
-        count=len(waiting),
-        total=sum(waiting.values(), ZERO),
-        entries=[ToFileEntryRead(row=row_read(r), left=waiting[r.transaction.id]) for r in rows],
-        envelopes=[_envelope_row(e) for e in data.envelopes if not e.closed],
     )
 
 

@@ -12,7 +12,6 @@ from ..limits import LimitReached
 from ..schemas.category import CategorySplitRead, CategorySplitWrite
 from ..schemas.transaction import (
     BatchResult,
-    CategoriseRequest,
     PayeeDefaultRead,
     PayeeRead,
     PayeeSuggestions,
@@ -22,7 +21,6 @@ from ..schemas.transaction import (
     TransactionRead,
     TransactionUpdate,
 )
-from ..schemas.views import WaitingSummaryRead
 from ..services.payee_suggestions import suggest
 from ..services.transaction import InvalidPostingError
 
@@ -171,20 +169,6 @@ def delete_transaction(transaction_id: UUID, transactions: Transactions, respons
     if not transaction:
         raise HTTPException(status_code=404, detail="transaction not found")
     return {"message": "transaction deleted successfully"}
-
-
-@router.post("/{transaction_id}/categorise", response_model=WaitingSummaryRead)
-def categorise_transaction(transaction_id: UUID, data: CategoriseRequest, categorise: Categorise):
-    """File an entry that was saved without a category: its lines waiting on Uncategorised (of the category's kind)
-    take the category. Answers what still waits. 404: no such entry or category of yours; 400: nothing of that kind
-    waits on it, the category is closed or built in, or the entry is a person's bill or loan."""
-    try:
-        categorise.file(transaction_id, data.category_id)
-    except ValueError as e:
-        message = str(e)
-        raise HTTPException(status_code=404 if "not found" in message else 400, detail=message) from None
-    left = categorise.summary()
-    return WaitingSummaryRead(count=left.count, spent=left.spent, earned=left.earned)
 
 
 @router.get("/{transaction_id}/categories", response_model=CategorySplitRead)

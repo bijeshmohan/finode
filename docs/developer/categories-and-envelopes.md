@@ -137,7 +137,7 @@ back.
    lines counted from the first fill on, mixed entries by `budget.mixed_shares`, so no balance moved);
    `services/envelope_split.py` (the checks), `envelopes` on `POST`/`PATCH /api/transactions/` and the assistants'
    entry tools, `/api/envelopes/` (add, edit, close, reopen, delete), `/api/envelopes/entries/{transaction_id}` (read
-   or set a split later), `/api/views/to-file`, MCP `create_envelope` and `set_envelope_split`; backup version 9
+   or set a split later), `/api/views/to-file` (replaced by `/api/views/to-sort` in step 5, removed 2026-12-25), MCP `create_envelope` and `set_envelope_split`; backup version 9
    (`envelopes`, each entry's split; an older file's split is worked out from its category lines). Home's Where it
    went ends with "In no envelope". The web's envelope pages use the new routes (Add envelope, Edit envelope).
    **Not yet:** `/api/entries` and the Add page take no split, so an entry made in the apps waits to be filed; the

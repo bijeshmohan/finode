@@ -285,11 +285,8 @@ def get_entry_service(
     return EntryService(transactions, accounts, categories, contacts, transfers, expenses, incomes)
 
 
-def get_categorise_service(
-    transactions: TransactionService = Depends(get_transaction_service),
-    categories: CategoryService = Depends(get_category_service),
-) -> CategoriseService:
-    return CategoriseService(transactions, categories)
+def get_categorise_service(categories: CategoryService = Depends(get_category_service)) -> CategoriseService:
+    return CategoriseService(categories)
 
 
 def get_sync_service(

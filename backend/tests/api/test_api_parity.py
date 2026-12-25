@@ -209,11 +209,11 @@ def test_split_an_entry_across_envelopes_now_or_later(client, books):
     paid = entry(client, books, "40", envelopes=[{"envelope_id": food, "amount": "25"}])
     split = client.get(f"/api/envelopes/entries/{paid['id']}").json()
     assert (split["direction"], split["flow"], split["split"], split["left"]) == ("out", "40.00", "25.00", "15.00")
-    waiting = client.get("/api/views/to-file").json()
-    assert waiting["count"] == 1 and waiting["entries"][0]["left"] == "15.00"
+    waiting = client.get("/api/views/to-sort").json()
+    assert waiting["envelope_total"] == "15.00" and waiting["entries"][0]["envelope_left"] == "15.00"
     done = client.put(f"/api/envelopes/entries/{paid['id']}", json={"parts": [{"envelope_id": food, "amount": "40"}]})
     assert done.status_code == 200 and done.json()["left"] == "0.00", done.text
-    assert client.get("/api/views/to-file").json()["count"] == 0
+    assert client.get("/api/views/to-sort").json()["envelope_total"] == "0.00"
 
 
 def test_net_worth(client, books):
@@ -294,15 +294,14 @@ def test_an_entry_saved_without_a_category_is_filed_through_the_api(client, book
     }
     saved = client.post("/api/entries", json=body)
     assert saved.status_code == 201, saved.text
-    waiting = client.get("/api/views/to-categorise").json()
-    assert waiting["summary"]["count"] == 1
+    waiting = client.get("/api/views/to-sort").json()
+    assert waiting["uncategorised"] == 1
     transaction_id = waiting["entries"][0]["row"]["id"]
-    filed = client.post(f"/api/transactions/{transaction_id}/categorise", json={"category_id": books["food"]["id"]})
-    assert filed.status_code == 200 and filed.json()["count"] == 0, filed.text
-    assert (
-        client.post(f"/api/transactions/{MISSING}/categorise", json={"category_id": books["food"]["id"]}).status_code
-        == 404
-    )
+    parts = {"parts": [{"category_id": books["food"]["id"], "amount": "12"}]}
+    filed = client.put(f"/api/transactions/{transaction_id}/categories", json=parts)
+    assert filed.status_code == 200 and filed.json()["left"] == "0.00", filed.text
+    assert client.get("/api/views/to-sort").json()["uncategorised"] == 0
+    assert client.put(f"/api/transactions/{MISSING}/categories", json=parts).status_code == 404
 
 
 def test_the_tag_row_s_suggestions(client, books):
