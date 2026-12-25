@@ -51,6 +51,7 @@ import app.finode.money.MINUS
 import app.finode.money.Sign
 import app.finode.money.cleanAmount
 import app.finode.money.formatMoney
+import app.finode.money.monthLabel
 import app.finode.money.signOf
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
@@ -313,8 +314,11 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
 
 // ---------------------------------------------------------------- One envelope
 
-/** One envelope's page: what is in it, this month's fills, spending and moves out, Fill and Move, then its register by
- * day, each line with what was left in the envelope after it (like an account's page). A spend opens its entry. */
+/** One envelope's page, one month at a time (the owner's choice, 2026-12-25), chosen in the top bar and said under the
+ * title as on a tag's list: what was in it at the month's end (today for this month), what the month started with, its
+ * fills, spending and moves out, Fill and Move (this month only: they move money now), then that month's register by
+ * day, each line with what was left in the envelope after it. The money carries over: a month only chooses what is looked
+ * at. A spend opens its entry. */
 @Composable
 fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var moving by remember { mutableStateOf<Moving?>(null) }
@@ -326,9 +330,15 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     var merging by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving()
     if (editing) EnvelopeFormSheet(api, { editing = false }, done, envelopeId = id)
-    Loaded(id, changes, load = { api.envelope(id) }, modifier = modifier, gone = "envelope" to onBack) { v: EnvelopeView ->
+    // The month chosen; null: this one.
+    var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    Loaded(id, changes, month, load = { api.envelope(id, month) }, modifier = modifier, gone = "envelope" to onBack) { v: EnvelopeView ->
         val t = LocalTokens.current
         val me = v.envelope
+        val shown = v.month
+        val thisMonth = books.today.substring(0, 7)
+        // A short Credit Dues is not below zero: it holds less than is owed.
+        val below = signOf(shown.closing) == Sign.OUT || (shown.current && me.short)
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others + listOfNotNull(v.credit)), { moving = null }, done)
         }
@@ -361,9 +371,10 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         PageList(
             modifier,
             me.name,
-            sub = if (v.closed) "Closed" else null,
+            sub = periodLine(monthLabel(shown.month, thisMonth), v.lines.size, "entry", "entries", if (v.closed) "closed" else null),
             onBack = onBack,
             actions = {
+                MonthChip(shown.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                 if (!v.system) Box {
                     ActionButton("more", "More") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -380,11 +391,18 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
-                        Text(if (v.system) creditLine(me, books) else "In this envelope", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                        HeroFigure(balanceText(me.balance, books), if (me.short) t.negative else t.text)
-                        Text(facts(v, books), color = t.muted, style = MaterialTheme.typography.bodyMedium)
+                        Text(if (v.system && shown.current) creditLine(me, books) else "In this envelope", color = t.muted, style = MaterialTheme.typography.bodyLarge)
+                        HeroFigure(balanceText(shown.closing, books), if (below) t.negative else t.text)
+                        Text(
+                            (if (shown.current) "Today" else "At the month's end") + " · started at " + balanceText(shown.opening, books),
+                            color = t.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Fact(if (v.system) "Kept" else "Filled", shown.filled, books)
+                        Fact(if (v.system) "Repaid" else "Spent", shown.spent, books)
+                        if (signOf(shown.movedOut) != Sign.NONE) Fact("Moved out", shown.movedOut, books)
                         // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
-                        if (!v.closed) {
+                        if (!v.closed && shown.current) {
                             val fill = if (v.system && me.short) "Cover" else "Fill"
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
@@ -407,7 +425,9 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             if (v.lines.isEmpty()) {
                 item {
                     Text(
-                        "Nothing has gone in or out of this envelope yet.",
+                        // Nothing in or out up to this month: an envelope just made.
+                        if (shown.current && signOf(shown.opening) == Sign.NONE) "Nothing has gone in or out of this envelope yet."
+                        else "Nothing in ${monthLabel(shown.month, thisMonth)}.",
                         color = t.muted,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -421,16 +441,14 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     }
 }
 
-private fun facts(v: EnvelopeView, books: Books): String {
-    if (v.system) {
-        return "Kept ${plainMoney(v.filledThisMonth, books)} this month · repaid ${plainMoney(v.spentThisMonth, books)}"
+/** What went in or out of it in the month. */
+@Composable
+private fun Fact(label: String, value: String, books: Books) {
+    val t = LocalTokens.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(plainMoney(value, books), color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
     }
-    val parts = mutableListOf(
-        "Filled ${plainMoney(v.filledThisMonth, books)} this month",
-        "spent ${plainMoney(v.spentThisMonth, books)}",
-    )
-    if (signOf(v.movedOutThisMonth) != Sign.NONE) parts += "moved out ${plainMoney(v.movedOutThisMonth, books)}"
-    return parts.joinToString(" · ")
 }
 
 /** A register line: what happened and what was left after it; spending stays plain ink, as in every list. */

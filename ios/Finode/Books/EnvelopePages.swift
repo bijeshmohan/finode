@@ -181,14 +181,18 @@ struct EnvelopePages {
         return all.enumerated().sorted { ($0.element.date, $0.offset) < ($1.element.date, $1.offset) }.map(\.element)
     }
 
-    /// An envelope's page (Credit Dues too), or nil when there is no such envelope to show.
-    func envelope(_ envelopeId: String) -> EnvelopeView? {
+    /// An envelope's page (Credit Dues too) in the month `month` (this one by default), or nil when there is no such
+    /// envelope to show.
+    func envelope(_ envelopeId: String, month: String? = nil) -> EnvelopeView? {
         guard let envelope = ledger.envelopes[envelopeId] else { return nil }
         let finodes = envelopeId == system["credit"]
         guard envelope.systemKey == nil || finodes else { return nil }
         let register = register(envelopeId)
-        let month = today.firstOfMonth.iso
-        func thisMonth(_ kinds: String...) -> Decimal { register.filter { $0.date >= month && kinds.contains($0.kind) }.map(\.amount).total() }
+        let picked = CalendarDay.month(month, today: today)
+        let (first, last) = (picked.iso, picked.lastOfMonth.iso)
+        let within = register.filter { $0.date >= first && $0.date <= last }
+        func came(_ kinds: String...) -> Decimal { within.filter { kinds.contains($0.kind) }.map(\.amount).total() }
+        let opening = register.filter { $0.date < first }.map(\.amount).total()
         var running = Decimal(0)
         let lines = register.map { event -> EnvelopeLine in
             running += event.amount
@@ -196,10 +200,11 @@ struct EnvelopePages {
         }
         return EnvelopeView(
             envelope: finodes ? creditRow(envelopeId) : read(envelope).row,
-            filledThisMonth: amountText(thisMonth("fill", "move_in", "reserved")),
-            spentThisMonth: amountText(-thisMonth("spend", "refund", "repaid")),
-            movedOutThisMonth: amountText(-thisMonth("move_out", "take_back")),
-            closed: envelope.closedOn != nil, system: finodes, lines: lines.reversed(),
+            month: EnvelopeMonth(
+                month: picked.monthText, current: picked == today.firstOfMonth, opening: amountText(opening),
+                closing: amountText(opening + within.map(\.amount).total()), filled: amountText(came("fill", "move_in", "reserved")),
+                spent: amountText(-came("spend", "refund", "repaid")), movedOut: amountText(-came("move_out", "take_back"))),
+            closed: envelope.closedOn != nil, system: finodes, lines: lines.filter { $0.date >= first && $0.date <= last }.reversed(),
             others: reads().filter { !$0.closed && $0.row.envelopeId != envelopeId }.map(\.row), credit: finodes ? nil : credit())
     }
 

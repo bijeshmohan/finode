@@ -1,6 +1,7 @@
 package app.finode.books
 
 import app.finode.api.EnvelopeLine
+import app.finode.api.EnvelopeMonth
 import app.finode.api.EnvelopePart
 import app.finode.api.EnvelopeRowRead
 import app.finode.api.EnvelopeSplit
@@ -10,6 +11,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** The Envelopes page, an envelope's own page and an entry's envelope split (services/envelope.py and
  * repositories/envelope.py). */
@@ -209,25 +211,35 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
         return (moved.map { event(it, envelopeId) } + spent).sortedBy { it.date }
     }
 
-    /** An envelope's page (Credit Dues too), or null when there is no such envelope to show. */
-    fun envelope(envelopeId: String): EnvelopeView? {
+    /** An envelope's page (Credit Dues too) in the month [month] (this one by default), or null when there is no such
+     * envelope to show. */
+    fun envelope(envelopeId: String, month: String? = null): EnvelopeView? {
         val envelope = ledger.envelopes[envelopeId] ?: return null
         val finodes = envelopeId == system[CREDIT]
         if (envelope.systemKey != null && !finodes) return null
         val register = register(envelopeId)
-        val month = today.withDayOfMonth(1).toString()
-        fun thisMonth(vararg kinds: String) =
-            register.filter { it.date >= month && it.line.kind in kinds }.fold(ZERO) { sum, e -> sum + e.amount }
+        val picked = pickedMonth(month, today)
+        val span = picked.atDay(1).toString()..picked.atEndOfMonth().toString()
+        val within = register.filter { it.date in span }
+        fun came(vararg kinds: String) = within.filter { it.line.kind in kinds }.fold(ZERO) { sum, e -> sum + e.amount }
+        val opening = register.filter { it.date < span.start }.fold(ZERO) { sum, e -> sum + e.amount }
+        val closing = within.fold(opening) { sum, e -> sum + e.amount }
         var running = ZERO
         val lines = register.map {
             running += it.amount
             it.line.copy(balance = running.toPlainString())
-        }
+        }.filter { it.date in span }
         return EnvelopeView(
             envelope = if (finodes) creditRow(envelopeId) else read(envelope).row,
-            filledThisMonth = thisMonth("fill", "move_in", "reserved").toPlainString(),
-            spentThisMonth = thisMonth("spend", "refund", "repaid").negate().toPlainString(),
-            movedOutThisMonth = thisMonth("move_out", "take_back").negate().toPlainString(),
+            month = EnvelopeMonth(
+                month = picked.toString(),
+                current = picked == YearMonth.from(today),
+                opening = opening.toPlainString(),
+                closing = closing.toPlainString(),
+                filled = came("fill", "move_in", "reserved").toPlainString(),
+                spent = came("spend", "refund", "repaid").negate().toPlainString(),
+                movedOut = came("move_out", "take_back").negate().toPlainString(),
+            ),
             closed = envelope.closedOn != null,
             system = finodes,
             lines = lines.asReversed(),

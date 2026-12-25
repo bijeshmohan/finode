@@ -109,8 +109,8 @@ describe("a card's page, one billing cycle at a time", () => {
     expect(hero()).toHaveTextContent("1,250");
     expect(hero()).toHaveTextContent("Statement on 1 Dec · 1,750 owed in all");
     // This cycle ends today on the picker: its statement day is still to come (the owner's choice, 2026-11-29).
-    expect(within(hero()).getByText("2 Nov – Today")).toBeInTheDocument();
-    expect(within(hero()).queryByText(/– 1 Dec/)).not.toBeInTheDocument();
+    expect(screen.getByText("2 Nov – Today")).toBeInTheDocument();
+    expect(screen.queryByText(/– 1 Dec/)).not.toBeInTheDocument();
     expect(within(hero()).getByText("Last bill")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toHaveAttribute(
       "href",
@@ -128,14 +128,14 @@ describe("a card's page, one billing cycle at a time", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: /2 Oct – 1 Nov.*Statement.*700/ }));
     expect(await screen.findByText("Statement")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?cycle=2026-11-01");
-    expect(within(hero()).getByText("2 Oct – 1 Nov")).toBeInTheDocument();
+    expect(screen.getByText("2 Oct – 1 Nov")).toBeInTheDocument();
     expect(hero()).toHaveTextContent("700");
     expect(hero()).toHaveTextContent("Statement of 1 Nov · 900 spent, 400 paid");
     expect(hero()).toHaveTextContent(/Left to pay\s*500/);
     expect(within(hero()).getByText("Due 20 Nov")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Croma/ })).toBeInTheDocument();
-    await userEvent.click(within(hero()).getByRole("button", { name: /choose a cycle/ }));
+    await userEvent.click(screen.getByRole("button", { name: /choose a cycle/ }));
     await userEvent.click(screen.getByRole("button", { name: /2 Nov – Today/ }));
     // This cycle: the address drops the cycle.
     expect(await screen.findByText("Spent")).toBeInTheDocument();

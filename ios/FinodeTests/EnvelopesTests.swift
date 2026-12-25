@@ -48,7 +48,8 @@ final class EnvelopesTests: XCTestCase {
     func testAnEnvelopesRegisterSaysWhatEachLineDid() throws {
         let json = #"""
         {"envelope": {"envelope_id": "b2", "name": "Food", "balance": "2758.40", "short": false},
-         "filled_this_month": "5000.00", "spent_this_month": "1741.60", "moved_out_this_month": "500.00",
+         "month": {"month": "2026-12", "current": true, "opening": "0.00", "closing": "2758.40", "filled": "5000.00",
+                   "spent": "1741.60", "moved_out": "500.00"},
          "closed": false, "others": [],
          "lines": [
            {"date": "2026-12-17", "kind": "spend", "amount": "-412.00", "balance": "2758.40", "transaction_id": "t1",
@@ -60,6 +61,7 @@ final class EnvelopesTests: XCTestCase {
         let v = try Api.decoder.decode(EnvelopeView.self, from: Data(json.utf8))
         XCTAssertEqual(v.lines.map(\.title), ["Swiggy", "Moved to Gifts", "Filled from Unallocated"])
         XCTAssertEqual(v.lines.first?.transactionId, "t1")
+        XCTAssertEqual([v.month.filled, v.month.spent, v.month.movedOut], ["5000.00", "1741.60", "500.00"])
     }
 
     func testCreditDuesReads() throws {
@@ -83,8 +85,8 @@ final class EnvelopesTests: XCTestCase {
         XCTAssertEqual(rowFigure(short), "-100.00")
         XCTAssertEqual(rowFigure(dues), "1200.00")
         let one = #"""
-        {"envelope": \#(row), "filled_this_month": "2000.00", "spent_this_month": "800.00",
-         "moved_out_this_month": "0.00", "closed": false, "system": true, "others": [],
+        {"envelope": \#(row), "month": {"month": "2026-12", "current": true, "opening": "0.00", "closing": "1200.00",
+         "filled": "2000.00", "spent": "800.00", "moved_out": "0.00"}, "closed": false, "system": true, "others": [],
          "lines": [{"date": "2026-12-17", "kind": "repaid", "amount": "-800.00", "balance": "1200.00"},
                    {"date": "2026-12-12", "kind": "reserved", "amount": "2000.00", "balance": "2000.00"}]}
         """#

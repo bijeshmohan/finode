@@ -34,6 +34,9 @@ GAPS = """() => {
   if (inPage) {
     const block = title.closest('[class*=title_]') ?? title.parentElement;
     end = box(block).bottom;
+    // The line that counts the page's entries and chooses their month belongs to the title (2026-12-25).
+    const period = document.querySelector('main [data-testid="summary"]');
+    if (period) end = box(period.parentElement).bottom;
   }
   const all = [...document.querySelectorAll('main *')].filter(e => seen(e) && box(e).height > 0 && box(e).top > end - 1);
   const top = list => list.length ? Math.min(...list.map(e => box(e).top)) - end : null;
@@ -74,7 +77,7 @@ def pages(api: Api, filled) -> dict[str, str]:
 
 
 # What stands between the title and the first card on purpose: a switch, a list's own controls, a section's heading.
-NOT_A_CARD_FIRST = {"categories", "transactions", "assistants"}
+NOT_A_CARD_FIRST = {"categories", "transactions", "assistants", "category"}
 
 
 @pytest.mark.parametrize("width", [390, 1280])

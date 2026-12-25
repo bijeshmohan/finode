@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { entry } from "../accounts/fixtures";
 import { calledPaths, renderApp, SIGNED_IN } from "../../test/render";
 import { categories, category, categoryForm, ids } from "./fixtures";
 
@@ -64,14 +65,16 @@ describe("the Categories page", () => {
     expect(screen.getByRole("button", { name: "Delete category" })).toBeInTheDocument();
   });
 
-  it("a category's page leads with its icon in the row's tile (option A)", async () => {
+  it("a category's page is a tag's list: its name, the month and what it came to, no card", async () => {
     renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
       ...INR,
-      [`/api/views/categories/${ids.food}`]: [200, category()],
+      [`/api/views/categories/${ids.food}`]: [200, category({ entries: [entry("t1")] })],
     });
     const heading = await screen.findByRole("heading", { level: 1, name: /Food/ });
-    expect(heading.closest("header")?.querySelector("[data-icon-tile] svg[data-icon]")).not.toBeNull();
+    expect(heading.closest("header")?.querySelector("[data-icon-tile]")).toBeNull();
+    expect(screen.getByTestId("summary")).toHaveTextContent("1 transaction · 350 spent");
+    expect(screen.getByRole("button", { name: "November 2026: choose a month" })).toBeInTheDocument();
   });
 
   it("asks for the list the switch shows: Income first, Expense when the address says so", async () => {
@@ -96,9 +99,18 @@ describe("a category's page", () => {
     renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
       ...INR,
-      [path]: [200, category({ name: "Salary", kind: "income", total: "5000.00", budget: null })],
+      [path]: [
+        200,
+        category({
+          name: "Salary",
+          kind: "income",
+          total: "5000.00",
+          budget: null,
+          entries: [entry("t1", { title: "Pay" })],
+        }),
+      ],
     });
-    expect(await screen.findByText("Earned in November")).toBeInTheDocument();
+    expect(await screen.findByTestId("summary")).toHaveTextContent("1 transaction · 5,000 earned");
     expect(
       within(screen.getByRole("banner", { name: "Top bar" })).getByRole("link", { name: "Categories" }),
     ).toHaveAttribute("href", "/categories");

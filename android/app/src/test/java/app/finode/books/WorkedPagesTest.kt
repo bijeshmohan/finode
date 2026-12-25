@@ -89,7 +89,7 @@ class WorkedPagesTest {
                 check(path, answer, lists.transactions(asked["month"], filter, asked["q"].orEmpty(), asked["kind"], offset, limit))
             }
             where == "views/envelopes" -> check(path, answer, pages.sorting.envelopes())
-            where.startsWith("views/envelope/") -> check(path, answer, pages.envelopes.envelope(last)!!)
+            where.startsWith("views/envelope/") -> check(path, answer, pages.envelopes.envelope(last, asked["month"])!!)
             where.startsWith("envelopes/entries/") -> check(path, answer, pages.envelopes.split(last))
             where == "views/to-sort" -> check(path, answer, pages.sorting.toSort())
             where == "views/categories" -> check(path, answer, pages.sorting.categories(asked.getValue("tab")))

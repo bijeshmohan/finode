@@ -1,0 +1,21 @@
+/* As the Transactions page's own line (its count, Filter and the month). */
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+/* Straight before the list, with no card between: the list starts as far under it as a card would. */
+.line:last-child {
+  margin-bottom: var(--space-2);
+}
+.summary {
+  flex: 1;
+  min-width: 0;
+}
+.summary b {
+  color: var(--text);
+  font-weight: 600;
+}

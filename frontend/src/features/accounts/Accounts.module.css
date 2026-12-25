@@ -116,15 +116,6 @@
 }
 /* The one + beside the page's title: away from the rows, a full tap target. */
 /* "Pinned" on an account's type line, with a small pin: the pin itself is in the "…" menu. */
-.pinned {
-  white-space: nowrap;
-}
-.pinned :global(.icon) {
-  width: 0.8rem;
-  height: 0.8rem;
-  margin-right: var(--space-1);
-  vertical-align: -0.05em;
-}
 /* A card's bill */
 /* Inside the hero card, under the balance, past a hairline. */
 .bill {

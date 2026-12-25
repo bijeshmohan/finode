@@ -72,6 +72,10 @@ private fun PeriodChip(text: String, description: String, onClick: () -> Unit) {
     }
 }
 
+/** "December · 7 transactions · ₹7,250 spent": the quiet line under the title of a page that shows a month or a cycle. */
+fun periodLine(period: String, count: Int, one: String, many: String, vararg more: String?): String =
+    (listOf("$period · $count ${if (count == 1) one else many}") + more.filterNotNull()).joinToString(" · ")
+
 /** The month in a tonal chip; tapping it opens the month sheet. `max` is the last month that can be chosen
  * ("YYYY-MM"), null for none. `onPick` gets the month chosen, never the one already shown. */
 @Composable
@@ -189,15 +193,17 @@ private fun MonthCell(
     }
 }
 
+/** "2 Nov – 1 Dec", and "16 Nov – Today" for the cycle still open. */
+fun cycleLabel(start: String, end: String, current: Boolean, today: String): String =
+    "${shortDate(start, today)} – " + if (current) "Today" else shortDate(end, today)
+
 /** A card's billing cycle in a tonal chip; tapping it opens a dropdown of every cycle with what it billed. `onPick`
  * gets the statement date of the cycle chosen, null for this one. */
 @Composable
 fun CycleChip(cycle: CardCycle, today: String, money: (String) -> String, onPick: (String?) -> Unit) {
     val t = LocalTokens.current
     var open by remember { mutableStateOf(false) }
-    fun label(start: String, end: String, current: Boolean) =
-        "${shortDate(start, today)} – " + if (current) "Today" else shortDate(end, today)
-    val shown = label(cycle.start, cycle.end, cycle.current)
+    val shown = cycleLabel(cycle.start, cycle.end, cycle.current, today)
     Box {
         PeriodChip(shown, "$shown, choose a cycle") { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -206,7 +212,7 @@ fun CycleChip(cycle: CardCycle, today: String, money: (String) -> String, onPick
                 DropdownMenuItem(
                     text = {
                         Column {
-                            Text(label(choice.start, choice.end, choice.current), color = t.text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                            Text(cycleLabel(choice.start, choice.end, choice.current, today), color = t.text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                             Text(
                                 choice.statementBalance?.let { "Statement ${money(it)}" } ?: "This cycle · ${money(choice.spent)} spent so far",
                                 color = t.muted,

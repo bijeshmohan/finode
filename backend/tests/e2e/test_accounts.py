@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from finode.clock import local_today
 from finode.models.account import Account
@@ -32,6 +32,16 @@ def nested(api: Api, books):
     api.post("/accounts/", name="HDFC", type="assets.cash", balance="100")
     api.post("/accounts/", name="SBI", type="assets.cash", balance="50")
     api.post("/accounts/", name="Rainy", type="assets.cash")
+
+
+def picker_sits_on_the_line_under_the_name(page: Page, picker: Locator, hero: Locator) -> None:
+    """The month or the cycle is on the line that counts the entries, under the name and above the card (2026-12-25)."""
+    count, pill, card = page.get_by_test_id("summary").bounding_box(), picker.bounding_box(), hero.bounding_box()
+    name = page.locator("main h1").bounding_box()
+    assert count and pill and card and name
+    assert abs((count["y"] + count["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: count and pill"
+    assert name["y"] + name["height"] <= pill["y"] + 8 and pill["y"] + pill["height"] <= card["y"], "name, line, card"
+    assert abs(card["x"] + card["width"] - (pill["x"] + pill["width"])) < 24, "the pill at the right"
 
 
 def test_every_kind_is_a_list_under_its_heading(signed_in_page: Page, api: Api, books):
@@ -194,7 +204,7 @@ def test_going_back_from_an_account_lands_on_the_accounts_page(signed_in_page: P
     page.goto("/accounts")
     page.get_by_role("link", name=re.compile("Visa Gold")).click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
-    expect(page.locator("main header p").first).to_have_text("Credit")
+    expect(page.get_by_role("heading", level=1, name="Visa Gold")).to_be_visible()
     page.get_by_role("banner", name="Top bar").get_by_role("link", name="Accounts").click()
     page.wait_for_url(re.compile(r"/accounts$"))
 
@@ -240,13 +250,13 @@ def test_pin_in_the_menu_lists_the_account_in_a_pinned_row_at_the_top(signed_in_
     bar = page.get_by_role("banner", name="Top bar")
     bar.get_by_label("More actions").click()
     bar.get_by_role("button", name="Pin to top").click()
-    expect(page.locator("main").get_by_text("· Pinned")).to_be_visible()
+    expect(page.get_by_text("Pinned", exact=True)).to_be_visible()  # the toast
     page.goto("/accounts")
     expect(page.locator("main h2").first).to_have_text("Pinned")
     kind(page, "Pinned").get_by_role("link", name=re.compile("HDFC")).click()
     bar.get_by_label("More actions").click()
     bar.get_by_role("button", name="Unpin").click()
-    expect(page.locator("main").get_by_text("· Pinned")).to_have_count(0)
+    expect(page.get_by_text("Unpinned", exact=True)).to_be_visible()
     page.goto("/accounts")
     expect(page.locator("main h2").first).not_to_have_text("Pinned")
 
@@ -414,13 +424,8 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     expect(hero).to_contain_text("40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
-    label = hero.get_by_text("Spent", exact=True).bounding_box()
-    picker = hero.get_by_role("button", name=re.compile("choose a cycle"))
-    pill = picker.bounding_box()
-    card_box = hero.bounding_box()
-    assert label and pill and card_box
-    assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
-    assert card_box["x"] + card_box["width"] - (pill["x"] + pill["width"]) < 24, "the pill at the card's right"
+    picker = page.get_by_role("button", name=re.compile("choose a cycle"))
+    picker_sits_on_the_line_under_the_name(page, picker, hero)
     expect(hero.get_by_role("button", name=re.compile("previous|next", re.I))).to_have_count(0)
 
     picker.click()
@@ -458,11 +463,8 @@ def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page:
     expect(hero).to_contain_text("Money out40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
-    label = hero.get_by_text("Balance", exact=True).bounding_box()
-    picker = hero.get_by_role("button", name=re.compile("choose a month"))
-    pill = picker.bounding_box()
-    assert label and pill
-    assert abs((label["y"] + label["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: label and pill"
+    picker = page.get_by_role("button", name=re.compile("choose a month"))
+    picker_sits_on_the_line_under_the_name(page, picker, hero)
 
     picker.click()
     sheet = page.get_by_role("dialog", name="Choose a month")

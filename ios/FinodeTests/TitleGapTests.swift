@@ -70,7 +70,7 @@ final class TitleGapTests: XCTestCase {
         for name in ["HDFC", "Visa", "Old Savings"] {
             try await measure("Account \(name)", AccountScreen(api: api, books: books, id: try id("/api/views/accounts/", name), changes: 0, changed: go))
         }
-        try await measure("Category", CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
+        try await measure("Category", words: true, CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
         try await measure("Envelope", EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))

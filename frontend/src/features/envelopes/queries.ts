@@ -24,12 +24,17 @@ export function useEnvelopes() {
   });
 }
 
-export function useEnvelope(envelopeId: string) {
+/** An envelope's page in a month (`YYYY-MM`; empty for this one). */
+export function useEnvelope(envelopeId: string, month = "") {
   const api = useApi();
   return useQuery({
-    queryKey: [...VIEWS, "envelope", envelopeId],
+    queryKey: [...VIEWS, "envelope", envelopeId, month],
     queryFn: () =>
-      data(api.GET("/api/views/envelope/{envelope_id}", { params: { path: { envelope_id: envelopeId } } })),
+      data(
+        api.GET("/api/views/envelope/{envelope_id}", {
+          params: { path: { envelope_id: envelopeId }, query: month ? { month } : {} },
+        }),
+      ),
   });
 }
 

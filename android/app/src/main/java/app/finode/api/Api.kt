@@ -452,8 +452,9 @@ class Api(
     /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
     suspend fun envelopes(): EnvelopesView = local { it.sorting.envelopes() } ?: get("/api/views/envelopes", EnvelopesView.serializer())
 
-    suspend fun envelope(envelopeId: String): EnvelopeView =
-        local { it.envelopes.envelope(envelopeId) } ?: get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
+    suspend fun envelope(envelopeId: String, month: String? = null): EnvelopeView =
+        local { it.envelopes.envelope(envelopeId, month) }
+            ?: get("/api/views/envelope/$envelopeId", EnvelopeView.serializer(), mapOf("month" to month))
 
     /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
      * unless [EnvelopeMoveBody.allowShort]. */

@@ -151,8 +151,8 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
     }
 
     /** An account's page, or null when there is no such account. A card with its bill days shows the billing cycle the
-     * day `cycle` falls in (the open one by default); a Cash account the month `month` (this one by default). At least
-     * [atLeast] of its entries, once more of them were asked for. */
+     * day `cycle` falls in (the open one by default); any other account the month `month` (this one by default). At
+     * least [atLeast] of its entries, once more of them were asked for. */
     fun account(accountId: String, offset: Int = 0, cycle: String? = null, month: String? = null, atLeast: Int = 0): AccountView? {
         val account = ledger.accounts[accountId] ?: return null
         val root = ledger.root(accountId)!!
@@ -173,7 +173,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
             bill = Cards.bill(account, lines, today)
             shown = Cards.cycle(account, lines, today, cycle?.let(::dayOrNull))
         }
-        val byMonth = ordinary && account.type == "assets.cash"
+        val byMonth = ordinary && shown == null
         val picked = monthOf(month)
         val span = when {
             shown != null -> shown.start to shown.end
@@ -199,7 +199,8 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
             sub = sub(account, root, shelf),
             bill = bill,
             cycle = shown,
-            month = if (byMonth) monthView(picked, before) else null,
+            month = if (byMonth) monthView(picked, before, owed = root == "Liabilities") else null,
+            total = history.size,
             billSoon = bill != null && BigDecimal(bill.bill).signum() > 0 && bill.daysToDue in 0..Cards.DUE_SOON_DAYS,
             canSetDays = onCard && account.statementDay == null && !contact,
             canPin = ordinary && open && !contact && root in setOf("Assets", "Liabilities"),
@@ -215,7 +216,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
         )
     }
 
-    private fun monthView(month: YearMonth, before: List<Change>): AccountMonth {
+    private fun monthView(month: YearMonth, before: List<Change>, owed: Boolean): AccountMonth {
         val first = month.atDay(1).toString()
         val last = month.atEndOfMonth().toString()
         val start = before.lastOrNull { it.entry.date < first }?.balance ?: ZERO
@@ -226,6 +227,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
         return AccountMonth(
             month = month.toString(),
             current = current,
+            owed = owed,
             opening = start.toPlainString(),
             closing = (start + into - out).toPlainString(),
             moneyIn = into.toPlainString(),

@@ -1,16 +1,14 @@
-// A category's own page: its month (the month pill beside the way back), for a spending category its budget that month
-// (set and moved here: a Budgets row leads here, option A of https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx), and its
-// entries. It goes back to `back`, otherwise to its kind's list on Categories, whose rows lead here. The menu edits,
+// A category's own page, like a tag's list (the owner's choice, 2026-12-25): its name, a line with its month and what it
+// came to, and that month's entries; no card. It goes back to `back`, otherwise to its kind's list on Categories, whose rows lead here. The menu edits,
 // deletes or restores it: nowhere else does (the owner's choice, 2026-12-24).
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
+import { useGrouping } from "../../app/currency";
 import { useNewEntryHere } from "../../app/newEntry";
 import { useToday } from "../../app/session";
 import { useToast } from "../../app/toast";
-import { CategoryIconTile } from "../../components/CategoryIcon";
-import { Figure } from "../../components/Figure";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
@@ -18,8 +16,9 @@ import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { MonthPill, monthLabel } from "../../components/MonthPill";
+import { PeriodLine } from "../../components/PeriodLine";
 import look from "../../components/Page.module.css";
-import { monthName } from "../../lib/dates";
+import { formatMoney } from "../../lib/money";
 import { safeNext } from "../../lib/safeNext";
 import { RegisterList } from "../transactions/RegisterList";
 import { TransactionSheet } from "../transactions/TransactionSheet";
@@ -120,6 +119,7 @@ function CategoryMenu({
 export function CategoryPage() {
   const { categoryId = "" } = useParams();
   const today = useToday();
+  const grouping = useGrouping();
   const [params, setParams] = useSearchParams();
   const asked = params.get("month");
   const back = params.get("back");
@@ -162,8 +162,7 @@ export function CategoryPage() {
         <CategoryMenu view={view} open={menuOpen} onToggle={setMenuOpen} onError={setError} />
       </InBarActions>
       <header className={look.accountHero}>
-        <div className={`${look.title} ${look.withTile}`}>
-          <CategoryIconTile name={view.icon} tint={view.tint} />
+        <div className={look.title}>
           <div className={look.names}>
             <div className={look.nameRow}>
               <h1>
@@ -172,32 +171,27 @@ export function CategoryPage() {
                 {view.closed_on && <span className={look.badge}>closed</span>}
               </h1>
             </div>
-            <p className={look.sub}>{earning ? "Income category" : "Expense category"}</p>
           </div>
         </div>
+        <PeriodLine
+          count={view.entries.length}
+          noun="transaction"
+          more={`${formatMoney(view.total, grouping)} ${earning ? "earned" : "spent"}`}
+        >
+          <MonthPill
+            month={view.month}
+            // What was spent or earned is never ahead.
+            max={today.slice(0, 7)}
+            onChange={(m) => {
+              setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
+            }}
+          />
+        </PeriodLine>
         {view.closed_on && (
           <p className={look.muted}>
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.
           </p>
         )}
-        <div className={look.heroCard}>
-          <div className={look.heroTop}>
-            <span>
-              {earning ? "Earned" : "Spent"} in {monthName(view.month)}
-            </span>
-            <MonthPill
-              month={view.month}
-              // What was spent or earned is never ahead.
-              max={today.slice(0, 7)}
-              onChange={(m) => {
-                setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
-              }}
-            />
-          </div>
-          <p className={look.heroBalance}>
-            <Figure value={view.total} />
-          </p>
-        </div>
         {error && (
           <p className={look.error} role="alert">
             {error}
@@ -205,9 +199,6 @@ export function CategoryPage() {
         )}
       </header>
 
-      <div className={look.sectionHead}>
-        <h2>Transactions</h2>
-      </div>
       {view.entries.length > 0 ? (
         <RegisterList rows={view.entries} onOpen={openEntry} />
       ) : (

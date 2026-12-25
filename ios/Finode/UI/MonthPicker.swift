@@ -2,33 +2,41 @@ import SwiftUI
 import UIKit
 
 // Choosing a month or a card's billing cycle (the owner's choice, 2026-12-12, replacing the ‹ › arrows): the period
-// alone in a glass button, "December ⌄", which opens a glass sheet with the system month-and-year wheel; a card's
-// cycles open a pull-down menu listing each one with what it billed.
+// alone in the top bar, "December ⌄", which opens a glass sheet with the system month-and-year wheel; a card's
+// cycles open a pull-down menu listing each one with what it billed. The bar gives each its own glass.
 
 /// "December", with the year when it is not this year's: "March 2025".
 func monthLabel(_ month: String, thisMonth: String) -> String {
     monthName(month) + (month.prefix(4) != thisMonth.prefix(4) ? " \(month.prefix(4))" : "")
 }
 
-/// The month in a glass button; tapping it opens the month wheel. `max` is the last month that can be chosen
-/// ("YYYY-MM"), nil for none. `onPick` gets the month chosen, never the one already shown.
+/// "December · 7 transactions · ₹7,250 spent": the quiet line under the title of a page that shows a month or a cycle.
+func periodLine(_ period: String, _ count: Int, _ one: String, _ many: String, _ more: String...) -> String {
+    (["\(period) · \(count) \(count == 1 ? one : many)"] + more.filter { !$0.isEmpty }).joined(separator: " · ")
+}
+
+/// The month in the top bar, in the bar's own glass; tapping it asks for the month wheel (`monthSheet`).
 struct MonthButton: View {
     let month: String
     let thisMonth: String
-    var max: String? = nil
-    let onPick: (String) -> Void
-    @State private var choosing = false
+    @Binding var choosing: Bool
 
     var body: some View {
         Button { choosing = true } label: {
             MonthButtonLabel(text: monthLabel(month, thisMonth: thisMonth))
         }
-        .buttonStyle(.glass)
         .accessibilityLabel("\(monthName(month)) \(month.prefix(4)), choose a month")
-        .sheet(isPresented: $choosing) {
-            MonthSheet(month: month, thisMonth: thisMonth, max: max) { picked in
-                choosing = false
-                if picked != month { onPick(picked) }
+    }
+}
+
+extension View {
+    /// The month wheel of a page whose bar has a `MonthButton`: no month still to come. `onPick` gets the month chosen,
+    /// nil for this one, never the one already shown.
+    func monthSheet(_ choosing: Binding<Bool>, month: String, thisMonth: String, onPick: @escaping (String?) -> Void) -> some View {
+        sheet(isPresented: choosing) {
+            MonthSheet(month: month, thisMonth: thisMonth, max: thisMonth) { picked in
+                choosing.wrappedValue = false
+                if picked != month { onPick(picked == thisMonth ? nil : picked) }
             }
         }
     }
@@ -135,7 +143,7 @@ struct MonthWheel: UIViewRepresentable {
     }
 }
 
-/// A card's billing cycle in a glass button; tapping it opens a menu of every cycle with what it billed.
+/// A card's billing cycle in the top bar; tapping it opens a menu of every cycle with what it billed.
 struct CycleButton: View {
     let cycle: CardCycle
     let today: String
@@ -150,23 +158,21 @@ struct CycleButton: View {
                     if choice.end != cycle.end { onPick(choice.current ? nil : choice.end) }
                 } label: {
                     if choice.end == cycle.end {
-                        Label(cycleLabel(choice.start, choice.end, current: choice.current), systemImage: "checkmark")
+                        Label(cycleLabel(choice.start, choice.end, current: choice.current, today: today), systemImage: "checkmark")
                     } else {
-                        Text(cycleLabel(choice.start, choice.end, current: choice.current))
+                        Text(cycleLabel(choice.start, choice.end, current: choice.current, today: today))
                     }
                     Text(choice.statementBalance.map { "Statement \(money($0))" } ?? "This cycle · \(money(choice.spent)) spent so far")
                 }
             }
         } label: {
-            MonthButtonLabel(text: cycleLabel(cycle.start, cycle.end, current: cycle.current))
+            MonthButtonLabel(text: cycleLabel(cycle.start, cycle.end, current: cycle.current, today: today))
         }
-        .menuStyle(.button)
-        .buttonStyle(.glass)
-        .accessibilityLabel("\(cycleLabel(cycle.start, cycle.end, current: cycle.current)), choose a cycle")
+        .accessibilityLabel("\(cycleLabel(cycle.start, cycle.end, current: cycle.current, today: today)), choose a cycle")
     }
+}
 
-    /// "2 Nov – 1 Dec", and "16 Nov – Today" for the cycle still open.
-    private func cycleLabel(_ start: String, _ end: String, current: Bool) -> String {
-        "\(shortDate(start, today: today)) – " + (current ? "Today" : shortDate(end, today: today))
-    }
+/// "2 Nov – 1 Dec", and "16 Nov – Today" for the cycle still open.
+func cycleLabel(_ start: String, _ end: String, current: Bool, today: String) -> String {
+    "\(shortDate(start, today: today)) – " + (current ? "Today" : shortDate(end, today: today))
 }

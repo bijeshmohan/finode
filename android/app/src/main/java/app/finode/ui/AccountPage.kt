@@ -43,8 +43,9 @@ import androidx.compose.material3.MaterialTheme
 
 /**
  * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
- * and Pay bill), a Cash account one month at a time (balance, money in and out); then what is dated ahead and the
- * entries with the running balance. Pin, Edit, Close or Reopen and Delete are in the bar.
+ * and Pay bill), any other account one month at a time (balance, money in and out), chosen in the top bar and said under
+ * the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the entries with the
+ * running balance. Pin, Edit, Close or Reopen and Delete are in the bar.
  */
 @Composable
 fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
@@ -72,13 +73,23 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
         val closed = v.badge == "closed"
         val early = if (v.hasMore) earlyRow(v.entries)?.id else null
         val more = { shown = v.nextOffset + AccountPages.PAGE }
-        val sub = listOfNotNull(v.sub.ifEmpty { null }, if (closed) "closed" else null, if (v.pinned) "Pinned" else null)
+        val thisMonth = books.today.substring(0, 7)
+        val said = if (closed) "closed" else null
+        // The month or the cycle shown and how much is in it; what kind of account it is where there is neither.
+        val period = v.cycle?.let { cycleLabel(it.start, it.end, it.current, books.today) } ?: v.month?.let { monthLabel(it.month, thisMonth) }
+        val sub = if (period != null) {
+            periodLine(period, v.total, "transaction", "transactions", said)
+        } else {
+            listOfNotNull(v.sub.ifEmpty { null }, said).joinToString(" · ")
+        }
         PageList(
             modifier,
             v.name,
-            sub = sub.joinToString(" · ").ifEmpty { null },
+            sub = sub.ifEmpty { null },
             onBack = onBack,
             actions = {
+                v.cycle?.let { c -> CycleChip(c, books.today, ::money) { cycle = it } }
+                v.month?.let { m -> MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } } }
                 // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and iOS.
                 if (v.canEdit || v.canPin) {
                     Box {
@@ -123,7 +134,6 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                         val m = v.month
                         when {
                             c != null -> {
-                                CycleChip(c, books.today, ::money) { cycle = it }
                                 if (c.current) {
                                     Text("Spent", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                                     HeroFigure(money(c.spent))
@@ -157,18 +167,24 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                                 }
                             }
                             m != null -> {
-                                val thisMonth = books.today.substring(0, 7)
-                                MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                                 Text("Balance", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                                HeroFigure(signedMoney(m.closing, books.grouping, books.currency, signOf(m.closing)))
+                                HeroFigure(signedMoney(m.closing, books.grouping, books.currency, owedSign(m.closing, m.owed)))
                                 Text(
                                     (if (m.current) "Today" else "At the month's end") + " · started at " +
-                                        signedMoney(m.opening, books.grouping, books.currency, signOf(m.opening)),
+                                        signedMoney(m.opening, books.grouping, books.currency, owedSign(m.opening, m.owed)),
                                     color = t.muted,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
-                                if (signOf(m.moneyIn) != Sign.NONE) Line("Money in", "+" + money(m.moneyIn), t.positive)
-                                Line("Money out", money(m.moneyOut))
+                                if (m.owed) {
+                                    Line("Added", money(m.moneyIn))
+                                    Line("Repaid", money(m.moneyOut))
+                                } else {
+                                    // Green and "+" only for money that came in.
+                                    val came = signOf(m.moneyIn) != Sign.NONE
+                                    Line("Money in", (if (came) "+" else "") + money(m.moneyIn), if (came) t.positive else t.text)
+                                    Line("Money out", money(m.moneyOut))
+                                }
+                                if (m.current) v.bill?.let { bill -> if (signOf(bill.bill) != Sign.NONE) LastBill(bill, books, v.billSoon) { open("add/pay=${v.id}&amount=${bill.bill}") } }
                             }
                             else -> {
                                 Text("Balance today", color = t.muted, style = MaterialTheme.typography.bodyLarge)
@@ -204,7 +220,6 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                     }
                 }
             }
-            item { SectionHeading("Entries", Modifier.padding(horizontal = 16.dp)) }
             if (v.entries.isEmpty()) item { Text(nothingIn(v, books), color = t.muted, modifier = Modifier.padding(16.dp)) }
             byDay(v.entries, books, date = { it.date }, key = { it.id }) { r ->
                 if (r.id == early) LaunchedEffect(early) { more() }

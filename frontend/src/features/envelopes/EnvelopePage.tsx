@@ -1,8 +1,10 @@
-// One envelope's page: what is in it, this month's fills, spending and moves out, Fill and Move, and its register by
-// day, each line with what was left in the envelope after it (like an account's page). Credit Dues has Fill and Move
+// One envelope's page, one month at a time (the owner's choice, 2026-12-25): its name, the month on the line under it,
+// what was in it at the month's end (today for this month), what the month started with, its fills, spending and moves
+// out, Fill and Move (this month only: they move money now), and that month's register by day, each line with what was
+// left in the envelope after it. The money carries over: a month only chooses what is looked at. Credit Dues has Fill and Move
 // too (2026-12-23), but no menu: it is never renamed, merged or deleted.
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { useCurrency, useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";
@@ -11,12 +13,15 @@ import form from "../../components/Forms.module.css";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
+import { MonthPill, monthLabel } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
+import { PeriodLine } from "../../components/PeriodLine";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu } from "../../components/Menu";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { friendlyDate } from "../../lib/dates";
-import { formatMoney, withCurrency } from "../../lib/money";
+import { formatMoney, signedMoney, withCurrency } from "../../lib/money";
+import { sameAmount } from "../../lib/split";
 import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
 import { TransactionSheet } from "../transactions/TransactionSheet";
@@ -48,7 +53,7 @@ function title(line: EnvelopeLine): string {
   }
 }
 
-function Body({ view }: { view: EnvelopeView }) {
+function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string | null) => void }) {
   const grouping = useGrouping();
   const code = useCurrency();
   const today = useToday();
@@ -71,28 +76,57 @@ function Body({ view }: { view: EnvelopeView }) {
     if (last?.day === line.date) last.lines.push(line);
     else days.push({ day: line.date, lines: [line] });
   }
-  const facts = view.system
-    ? [`Kept ${money(view.filled_this_month)} this month`, `repaid ${money(view.spent_this_month)}`]
-    : [
-        `Filled ${money(view.filled_this_month)} this month`,
-        `spent ${money(view.spent_this_month)}`,
-        ...(view.moved_out_this_month !== "0.00" ? [`moved out ${money(view.moved_out_this_month)}`] : []),
-      ];
+  const { month } = view;
+  const thisMonth = today.slice(0, 7);
+  const facts: [string, string][] = [
+    [view.system ? "Kept" : "Filled", month.filled],
+    [view.system ? "Repaid" : "Spent", month.spent],
+    ...(sameAmount(month.moved_out, "0") ? [] : [["Moved out", month.moved_out] as [string, string]]),
+  ];
+  // Nothing in or out up to this month: an envelope just made.
+  const unused = days.length === 0 && month.current && sameAmount(month.opening, "0");
   return (
     <>
-      <div className={look.hero}>
-        <h1 className={look.title}>{me.name}</h1>
-        <span className={look.heroNote}>{view.system ? creditLine(me, money) : "In this envelope"}</span>
-        <span className={look.figure} data-testid="envelope-figure">
-          <Figure value={me.balance} />
-        </span>
-        <span className={look.heroNote}>{facts.join(" · ")}</span>
-        {view.system && me.short && (
+      <div className={look.nameRow}>
+        <h1>{me.name}</h1>
+      </div>
+      <PeriodLine count={view.lines.length} noun="entry" plural="entries">
+        <MonthPill
+          month={month.month}
+          max={thisMonth}
+          onChange={(chosen) => {
+            onMonth(chosen === thisMonth ? null : chosen);
+          }}
+        />
+      </PeriodLine>
+      <section className={`${look.heroCard} ${styles.month}`} aria-label="Balance">
+        <div className={look.heroTop}>
+          <span>{view.system && month.current ? creditLine(me, money) : "In this envelope"}</span>
+        </div>
+        <p
+          className={`${look.heroBalance} ${month.closing.startsWith("-") ? styles.below : ""}`.trim()}
+          data-testid="envelope-figure"
+        >
+          <Figure value={month.closing} />
+        </p>
+        <p className={styles.started}>
+          {month.current ? "Today" : "At the month's end"} · started at{" "}
+          {signedMoney(month.opening, grouping, code, month.opening.startsWith("-") ? "−" : "")}
+        </p>
+        <dl className={styles.facts}>
+          {facts.map(([label, amount]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{money(amount)}</dd>
+            </div>
+          ))}
+        </dl>
+        {view.system && me.short && month.current && (
           <span className={look.heroNote}>
             <Money value={`-${me.to_cover}`} /> to cover
           </span>
         )}
-        {!view.closed && (
+        {!view.closed && month.current && (
           <div className={styles.actions}>
             <button
               type="button"
@@ -114,8 +148,14 @@ function Body({ view }: { view: EnvelopeView }) {
             </button>
           </div>
         )}
-      </div>
-      {days.length === 0 && <p className={look.muted}>Nothing has gone in or out of this envelope yet.</p>}
+      </section>
+      {days.length === 0 && (
+        <p className={look.muted}>
+          {unused
+            ? "Nothing has gone in or out of this envelope yet."
+            : `Nothing in ${monthLabel(month.month, thisMonth)}.`}
+        </p>
+      )}
       {days.map(({ day, lines }) => (
         <section key={day}>
           <h2 className={styles.section}>{friendlyDate(day, today)}</h2>
@@ -209,7 +249,8 @@ function EnvelopeMenu({ view }: { view: EnvelopeView }) {
 
 export function EnvelopePage() {
   const { envelopeId = "" } = useParams();
-  const query = useEnvelope(envelopeId);
+  const [params, setParams] = useSearchParams();
+  const query = useEnvelope(envelopeId, params.get("month") ?? "");
   return (
     <>
       <InBar>
@@ -231,7 +272,15 @@ export function EnvelopePage() {
         />
       )}
       {!query.data && !query.isError && <Skeleton />}
-      {query.data && <Body key={envelopeId} view={query.data} />}
+      {query.data && (
+        <Body
+          key={envelopeId}
+          view={query.data}
+          onMonth={(month) => {
+            setParams(month ? { month } : {});
+          }}
+        />
+      )}
     </>
   );
 }
