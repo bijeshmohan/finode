@@ -8,6 +8,7 @@ import app.finode.api.PickOption
 import app.finode.money.cleanAmount
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 // The Add screen's card (2026-12-24, the owner's choice): the accounts, the category and the envelope of an entry, a row
@@ -36,6 +37,10 @@ data class EntryCard(
     val from: List<CardRow> = emptyList(),
     val to: List<CardRow> = emptyList(),
     val envelopes: List<CardRow> = emptyList(),
+    /** What a part's amounts were typed for, where that was one's own share of a bill; else they were for the whole entry.
+     * A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was typed, so
+     * that taking the people off brings it back. */
+    val typedFor: Map<Part, String> = emptyMap(),
 ) {
     operator fun get(part: Part): List<CardRow> = when (part) {
         Part.FROM -> from
@@ -59,7 +64,15 @@ data class EntryCard(
             val options = offered(side(next, part), groups).flatMapTo(mutableSetOf()) { g -> g.options.map { it.id } }
             return this[part].filter { it.choice in options }
         }
-        return copy(kind = next, from = kept(Part.FROM), to = kept(Part.TO), envelopes = emptyList())
+        return copy(kind = next, from = kept(Part.FROM), to = kept(Part.TO), envelopes = emptyList(), typedFor = emptyMap())
+    }
+
+    /** A part about to be changed: its amounts become the ones drawn, and are from then on typed for that. */
+    fun asDrawn(part: Part, laid: CardLayout): EntryCard {
+        val shown = if (part in laid.scaled) laid.rows.getValue(part).associate { it.id to it.value } else emptyMap()
+        val rows = this[part].map { if (it.amount.isEmpty()) it else it.copy(amount = shown[it.id] ?: it.amount) }
+        val types = laid.typesFor[part]
+        return with(part, rows).copy(typedFor = if (types == null) typedFor - part else if (types.isEmpty()) typedFor else typedFor + (part to types))
     }
 
     /** A transfer turned round. */
@@ -111,6 +124,10 @@ data class CardLayout(
     val person: Boolean,
     /** Whether nothing of a shared bill is yours (the others owe all of it): there is nothing to sort. */
     val theirs: Boolean = false,
+    /** The parts whose amounts are what was typed, scaled to another total. */
+    val scaled: Set<Part> = emptySet(),
+    /** What an amount typed now is for, where that is one's own share of a bill ("" while it is not known). */
+    val typesFor: Map<Part, String> = emptyMap(),
 ) {
     /** How much the rows of a part take beyond what there is, or null. */
     fun over(part: Part): String? {
@@ -153,13 +170,35 @@ private fun laid(rows: List<CardRow>, whole: String): List<LaidRow> {
     return if (last < 0 && (rows.isEmpty() || rest.signum() > 0)) out + LaidRow(OPEN_ROW, null, left, true, null) else out
 }
 
+/** [rows] typed for [from], in the same proportions for [to]. Amounts that were all of it are all of it again: the last
+ * takes what rounding leaves. */
+private fun scaled(rows: List<CardRow>, from: BigDecimal, to: BigDecimal): List<CardRow> {
+    val parts = rows.map { if (it.amount.isEmpty()) null else (figure(it.amount) * to).divide(from, 2, RoundingMode.HALF_UP) }.toMutableList()
+    val last = parts.indexOfLast { it != null }
+    if (rows.fold(BigDecimal.ZERO) { all, row -> all + figure(row.amount) }.compareTo(from) == 0) {
+        parts[last] = parts.filterIndexed { i, _ -> i != last }.fold(to) { left, part -> left - (part ?: BigDecimal.ZERO) }
+    }
+    return rows.zip(parts) { row, part -> if (part == null) row else row.copy(amount = typedAmount(part.setScale(2, RoundingMode.HALF_UP).toPlainString())) }
+}
+
 /** The card worked out: the rows with their amounts, and how much of the entry its envelopes can cover, which is only
  * what left Cash and Credit (or came back to them), and only the person's own share of a shared bill ([bill]). */
 fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): CardLayout {
     val category = categoryPart(card.kind)
     fun whole(part: Part) = if (part == category) bill?.mine ?: card.total else card.total
-    val from = laid(card.from, whole(Part.FROM))
-    val to = laid(card.to, whole(Part.TO))
+    val moved = mutableSetOf<Part>()
+    // [entire]: what the part adds up to when nobody shares the entry.
+    fun rows(part: Part, whole: String, entire: String): List<LaidRow> {
+        val base = figure(card.typedFor[part] ?: entire)
+        val now = figure(whole)
+        val same = base.compareTo(now) == 0 || base.signum() <= 0 || now.signum() <= 0
+        if (same || card[part].all { it.amount.isEmpty() }) return laid(card[part], whole)
+        moved += part
+        return laid(scaled(card[part], base, now), whole)
+    }
+    fun side(part: Part) = if (part == category) rows(part, whole(part), card.total) else laid(card[part], card.total)
+    val from = side(Part.FROM)
+    val to = side(Part.TO)
     val person = (card.from + card.to).any { groupOf(it.choice, groups) == "People" }
     fun budget(rows: List<LaidRow>) = rows.filter { groupOf(it.choice, groups) in BUDGET_GROUPS }
     fun sum(rows: List<LaidRow>) = rows.fold(BigDecimal.ZERO) { all, row -> all + figure(row.value) }
@@ -168,6 +207,7 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
 
     var way: Way? = null
     var covers = ""
+    var entire = ""
     val transfer = card.kind == Kind.TRANSFER
     val account = if (card.kind == Kind.EXPENSE) card.from else card.to
     if (person || (transfer && (card.from.isEmpty() || card.to.isEmpty()))) {
@@ -176,19 +216,25 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
         // No account yet: most entries are paid from the budget, so the row is there from the start.
         way = if (card.kind == Kind.EXPENSE) Way.OUT else Way.INTO
         covers = bill?.mine ?: card.total
+        entire = card.total
     } else if (figure(card.total).signum() > 0 && bill?.mine != "") {
-        val crossed = sum(gave) - sum(given) - figure(bill?.owed)
+        val all = sum(gave) - sum(given)
+        val crossed = all - figure(bill?.owed)
+        entire = plain(all.abs())
         way = if (crossed.signum() > 0) Way.OUT else if (crossed.signum() < 0) Way.INTO else null
         covers = if (way == null) "" else plain(crossed.abs())
     } else if (gave.isEmpty() != given.isEmpty()) {
         way = if (gave.isEmpty()) Way.INTO else Way.OUT
     }
+    val paid = rows(Part.ENVELOPES, covers, entire)
     return CardLayout(
-        rows = mapOf(Part.FROM to from, Part.TO to to, Part.ENVELOPES to laid(card.envelopes, covers)),
+        rows = mapOf(Part.FROM to from, Part.TO to to, Part.ENVELOPES to paid),
         whole = mapOf(Part.FROM to whole(Part.FROM), Part.TO to whole(Part.TO), Part.ENVELOPES to covers),
         way = way,
         person = person,
         theirs = bill != null && bill.mine.isNotEmpty() && figure(bill.mine).signum() == 0,
+        scaled = moved,
+        typesFor = if (bill == null || category == null) emptyMap() else mapOf(category to bill.mine, Part.ENVELOPES to covers),
     )
 }
 

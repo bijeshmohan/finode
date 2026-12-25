@@ -114,6 +114,24 @@ class CardTest {
     }
 
     @Test
+    fun aBillSharedAfterItsRowsWereFilledInScalesThem() {
+        val card = EntryCard(
+            total = "3000", from = listOf(row("bank")), to = listOf(row("food", "2000"), row("emi", "1000")),
+            envelopes = listOf(row("fun", "2000"), row("home")),
+        )
+        val bill = BillShare("1000.00", "2000.00")
+        assertEquals(listOf("bank credit 3000", "food debit 666.67", "emi debit 333.33", "fun 666.67", "home 333.33"), sent(card, bill))
+        assertEquals(setOf(Part.TO, Part.ENVELOPES), layOut(card, CARD_GROUPS, bill).scaled)
+        // Taking the people off brings back what was typed.
+        assertEquals(listOf("food 2000", "emi 1000"), values(card, Part.TO))
+        // One changed there is of the share, and grows back with the rest.
+        val changed = card.asDrawn(Part.TO, layOut(card, CARD_GROUPS, bill)).changed(Part.TO, "food") { it.copy(amount = "700") }.changed(Part.TO, "emi") { it.copy(amount = "") }
+        assertEquals(listOf("food 700", "emi 300"), values(changed, Part.TO, bill))
+        assertEquals(emptySet<Part>(), layOut(changed, CARD_GROUPS, bill).scaled - Part.ENVELOPES)
+        assertEquals(listOf("food 2100", "emi 900"), values(changed, Part.TO))
+    }
+
+    @Test
     fun anotherKindKeepsWhatItOffers() {
         val card = EntryCard(total = "30", from = listOf(row("bank")), to = listOf(row("food")), envelopes = listOf(row("fun"))).turned(Kind.TRANSFER, CARD_GROUPS)
         assertEquals(EntryCard(Kind.TRANSFER, "30", listOf(row("bank"))), card)

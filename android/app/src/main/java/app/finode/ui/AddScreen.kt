@@ -321,7 +321,7 @@ private fun EntryEditor(
             problem = "A person goes alone on their side."
             return
         }
-        card = card.ticked(ids, part)
+        card = card.asDrawn(part, laid).ticked(ids, part)
         val rows = card[part]
         typing = rows.firstOrNull { it.amount.isEmpty() }?.takeIf { rows.size > 1 }?.let { TypingRow(part, it.id) }
     }
@@ -332,7 +332,7 @@ private fun EntryEditor(
         val part = new.picking.part
         val options = if (part == Part.ENVELOPES) envelopes else offered(side(kind, part), groups).flatMap { it.options }
         val option = options.firstOrNull { it.id !in new.known } ?: return@LaunchedEffect
-        card = card.chosen(option.id, part, new.picking.row)
+        card = card.asDrawn(part, laid).chosen(option.id, part, new.picking.row)
         made = null
     }
 
@@ -387,7 +387,7 @@ private fun EntryEditor(
         // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
         // envelope need its figures.
         val waiting = share != null && share.mine.isEmpty()
-        if (waiting && (card.to.size > 1 || card.envelopes.isNotEmpty())) {
+        if (waiting && (card.to.size > 1 || card.to.any { it.amount.isNotEmpty() } || card.envelopes.isNotEmpty())) {
             problem = previewNote ?: "Working out your share: try again in a moment"
             return null
         }
@@ -455,7 +455,6 @@ private fun EntryEditor(
         quiet = naming,
         // What the entry does not say yet. Once said it is a row, and gone from here.
         tools = buildList {
-            if (canShare && !isShared) add(MenuLine("Split with people", "user") { shareWith() })
             if (!tagging && labels.isEmpty()) {
                 add(
                     MenuLine("Tags", "hash") {
@@ -532,14 +531,14 @@ private fun EntryEditor(
             person?.takeIf { canName && !naming }?.let { QuietLine("In ${it.name}'s activity, nothing owed", "close", action = "Take ${it.name} off") { person = null } }
         },
     ) {
-        val shared = if (!isShared) null else {
+        val shared = if (!canShare) null else if (!isShared) SharedWith(emptyList(), null, none = true) { shareWith() } else {
             val shares = worked?.expense?.shares.orEmpty().associate { it.contactId to it.shareAmount }
             val chosen = peopleGroup?.options.orEmpty().filter { it.id in (if (sharesBill) bill.people else people) }
-            SharedWith(chosen.map { it.label to shares[it.id] }, sharedNote(chosen.isEmpty(), worked, previewNote, draftShare, money)) { shareWith() }
+            SharedWith(chosen.map { it.label to shares[it.id] }, sharedNote(chosen.isEmpty(), worked, previewNote, draftShare, money), mine = worked?.expense?.userShare) { shareWith() }
         }
         EntryCardView(
             card, laid, groups, envelopes, books, shared, typing,
-            onAmount = { part, id, typed -> card = card.changed(part, id) { it.copy(amount = typed) } },
+            onAmount = { part, id, typed -> card = card.asDrawn(part, laid).changed(part, id) { it.copy(amount = typed) } },
             onPick = { part, at -> pick(part, at.id.takeIf { at.choice != null }) },
         )
         FactsCard(
@@ -644,7 +643,7 @@ private fun EntryEditor(
             },
             onMany = if (sharedIncome) null else ({ ids -> choose(ids, at.part) }),
         ) { id ->
-            card = card.chosen(id, at.part, at.row)
+            card = card.asDrawn(at.part, laid).chosen(id, at.part, at.row)
             picking = null
         }
     }

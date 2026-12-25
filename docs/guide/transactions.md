@@ -12,7 +12,7 @@ Tap **+** (phone) or **New transaction** (wide screen).
    - Expense: **From**, the account or card you paid with, then a **Category** and an **Envelope**.
    - Income: **Into**, the account it came into, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
    - Transfer: **From** and **To** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
-4. **+ Payee**, under the amount, and the **Date**, in the card under the rows, if you want them. Splitting with people, tags and a note wait under that card (in a small bar at the bottom of the phone apps); swapping the two accounts of a transfer is behind **…** there. What you add becomes a row; tap it to change it.
+4. **+ Payee**, under the amount, and the **Date**, in the card under the rows, if you want them. Tags and a note wait under that card (in a small bar at the bottom of the phone apps); swapping the two accounts of a transfer is behind **…** there. What you add becomes a row; tap it to change it.
 5. **Save** (✓ at the top right on an iPhone). To enter a similar one next, open the saved entry and tap **Repeat**.
 
 Category and envelope are optional: what you leave out waits under **To sort** on Envelopes. Choosing a category never chooses an envelope for you.

@@ -306,9 +306,6 @@ private struct EntryEditor: View {
 
     /// What the entry does not say yet. Once said it is a row, and gone from here; what few entries need is behind "…".
     @ViewBuilder private var tools: some View {
-        if canShare, !isShared {
-            Button("Split with people", systemImage: "person.2") { shareWith() }
-        }
         if !tagging, tags.isEmpty {
             Button("Tags", systemImage: "number") {
                 rest()
@@ -507,7 +504,8 @@ private struct EntryEditor: View {
 
     /// Who shares the entry, and what is still asked for or what an income leaves you.
     private var shared: WithPeople? {
-        guard isShared else { return nil }
+        guard canShare else { return nil }
+        guard isShared else { return WithPeople(none: true) { shareWith() } }
         let chosen = (peopleGroup?.options ?? []).filter { (sharesBill ? bill.people : people).contains($0.id) }
         let shares = worked?.expense?.shares ?? []
         var note: String?
@@ -518,13 +516,19 @@ private struct EntryEditor: View {
         } else if worked?.expense == nil {
             if let previewNote { note = previewNote } else if case .missing(let what) = draftShare { note = what }
         }
-        return WithPeople(people: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note) { shareWith() }
+        return WithPeople(people: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note,
+                          mine: worked?.expense?.userShare) { shareWith() }
     }
 
     /// A row's own amount.
     private func rowAmount(_ part: Part, _ id: UUID) -> Binding<String> {
-        Binding(get: { card[part].first { $0.id == id }?.amount ?? "" },
-                set: { typed in if let at = card[part].firstIndex(where: { $0.id == id }) { card[part][at].amount = typed } })
+        // As it is drawn: scaled, where the bill was shared after it was typed.
+        Binding(get: { laid.rows[part]?.first { $0.id == id && !$0.rest }?.value ?? "" },
+                set: { typed in
+                    guard typed != (laid.rows[part]?.first { $0.id == id && !$0.rest }?.value ?? "") else { return }
+                    card.takeDrawn(part, laid)
+                    if let at = card[part].firstIndex(where: { $0.id == id }) { card[part][at].amount = typed }
+                })
     }
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
@@ -568,6 +572,7 @@ private struct EntryEditor: View {
             // A part that has several opens with them ticked: that is how one is added or taken off.
             ticked: rows.count > 1 && at.row != nil ? rows.map(\.choice) : nil
         ) { id in
+            card.takeDrawn(at.part, laid)
             card.choose(id, at.part, row: at.row)
             picking = nil
         }
@@ -580,6 +585,7 @@ private struct EntryEditor: View {
             problem = "A person goes alone on their side."
             return
         }
+        card.takeDrawn(part, laid)
         card.tick(ids, part)
         guard card[part].count > 1, let next = card[part].first(where: { !$0.typed }) else { return }
         Task {
@@ -607,6 +613,7 @@ private struct EntryEditor: View {
         guard let made else { return }
         let options = made.picking.part == .envelopes ? envelopes : offered(side(kind, made.picking.part), groups).flatMap(\.options)
         guard let new = options.first(where: { !made.known.contains($0.id) }) else { return }
+        card.takeDrawn(made.picking.part, laid)
         card.choose(new.id, made.picking.part, row: made.picking.row)
         self.made = nil
     }
@@ -843,7 +850,7 @@ private struct EntryEditor: View {
         // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
         // envelope need its figures.
         let waiting = share?.mine.isEmpty == true
-        if waiting, card.to.count > 1 || !card.envelopes.isEmpty {
+        if waiting, card.to.count > 1 || card.to.contains(where: \.typed) || !card.envelopes.isEmpty {
             problem = previewNote ?? "Working out your share: try again in a moment"
             return nil
         }

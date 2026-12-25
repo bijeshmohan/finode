@@ -44,11 +44,14 @@ struct FormLine<Content: View>: View {
     }
 }
 
-/// The people an entry is shared with, as the form's With part: each with their share once the server has worked it out,
-/// or `note`, what is still asked for.
+/// The people an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
+/// own share only (the owner's choice, 2026-12-25): "Just me" (`none`) until some are chosen, then each with their share
+/// once the server has worked it out and one's own (`mine`), or `note`, what is still asked for.
 struct WithPeople {
-    let people: [(name: String, share: String?)]
-    let note: String?
+    var people: [(name: String, share: String?)] = []
+    var note: String?
+    var mine: String?
+    var none = false
     let open: () -> Void
 }
 
@@ -81,10 +84,12 @@ struct FormRows: View {
         let rows = laid.rows[part] ?? []
         let title = side(card.kind, part).title
         let over = laid.over(part)
+        let scaled = laid.typesFor[part] != nil && part == partsShown(card.kind, laid).first { laid.scaled.contains($0) }
         ForEach(rows) { row in
             line(row, part, title: title, several: rows.count > 1, first: row.id == rows.first?.id)
-                .formRow(ends: row.id == rows.last?.id && over == nil)
+                .formRow(ends: row.id == rows.last?.id && over == nil && !scaled)
         }
+        if scaled { said("Scaled to your \(money(laid.whole[part] ?? "")) share", Tokens.muted, ends: over == nil) }
         if let over {
             Text("\(money(over)) over").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.danger)
                 .frame(maxWidth: .infinity, minHeight: 30, alignment: .trailing)
@@ -94,6 +99,21 @@ struct FormRows: View {
 
     @ViewBuilder private func with(_ shared: WithPeople, last: Bool) -> some View {
         let several = shared.people.count + (shared.note == nil ? 0 : 1) > 1
+        if shared.none {
+            Button(action: shared.open) {
+                FormLine(label: "With") {
+                    Text("Just me").foregroundStyle(Tokens.faint)
+                    Spacer(minLength: 4)
+                    chevron
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("With: just me")
+            .formRow(ends: true)
+        }
         ForEach(Array(shared.people.enumerated()), id: \.offset) { i, person in
             Button(action: shared.open) {
                 FormLine(label: i == 0 ? "With" : nil, several: several) {
@@ -108,7 +128,7 @@ struct FormRows: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel("With \(person.name)" + (person.share.map { ", \(money($0))" } ?? ""))
-            .formRow(ends: i == shared.people.count - 1 && shared.note == nil)
+            .formRow(ends: i == shared.people.count - 1 && shared.note == nil && shared.mine == nil)
         }
         if let note = shared.note {
             Button(action: shared.open) {
@@ -120,8 +140,15 @@ struct FormRows: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .formRow(ends: true)
+            .formRow(ends: shared.mine == nil)
         }
+        if let mine = shared.mine { said("Your share \(money(mine))", Tokens.text, ends: true) }
+    }
+
+    /// What a part says of its rows, under them.
+    private func said(_ words: String, _ color: Color, ends: Bool) -> some View {
+        FormLine(label: nil, several: true) { Text(words).font(.footnote).foregroundStyle(color).padding(.bottom, 6) }
+            .formRow(ends: ends)
     }
 
     private var chevron: some View {

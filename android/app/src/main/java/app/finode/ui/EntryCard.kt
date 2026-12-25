@@ -74,9 +74,10 @@ internal data class TypingRow(val part: Part, val id: String)
 /** From this many rows the amount above them is smaller, so that more of the form shows. */
 internal const val DENSE_CARD = 6
 
-/** The people an entry is shared with, as the form's With part: each with their share once the server has worked it out,
- * or [note], what is still asked for. */
-internal data class SharedWith(val people: List<Pair<String, String?>>, val note: String?, val onOpen: () -> Unit)
+/** The people an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
+ * own share only (the owner's choice, 2026-12-25): nobody ([none]) until some are chosen, then each with their share once
+ * the server has worked it out and one's own ([mine]), or [note], what is still asked for. */
+internal data class SharedWith(val people: List<Pair<String, String?>>, val note: String?, val mine: String? = null, val none: Boolean = false, val onOpen: () -> Unit)
 
 /** One labelled part of the form: a piece of Material's segmented list, its [label] quiet at the left as on the entry's
  * own page. */
@@ -145,6 +146,9 @@ internal fun EntryCardView(
                         rows.forEachIndexed { i, row ->
                             EntryLine(card, laid, part, row, first = i == 0, several = rows.size > 1, groups, envelopes, books, money, typing, onAmount) { onPick(part, row) }
                         }
+                        if (part == partsShown(card.kind, laid).firstOrNull { it in laid.scaled } && part in laid.typesFor) {
+                            PartNote("Scaled to your ${money(laid.whole.getValue(part))} share", t.muted)
+                        }
                         laid.over(part)?.let {
                             Text("${money(it)} over", color = t.danger, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
                         }
@@ -156,9 +160,21 @@ internal fun EntryCardView(
     }
 }
 
+/** What a part says of its rows, under them. */
+@Composable
+private fun PartNote(text: String, color: Color) {
+    Text(text, color = color, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 96.dp, end = 16.dp, bottom = 10.dp))
+}
+
 @Composable
 private fun WithLines(shared: SharedWith, money: (String) -> String) {
     val t = LocalTokens.current
+    if (shared.none) {
+        FormLine("With", several = false, words = "With: just me", shared.onOpen) {
+            Text("Just me", color = t.faint, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).clearAndSetSemantics {})
+        }
+        return
+    }
     val several = shared.people.size + (if (shared.note == null) 0 else 1) > 1
     Column(Modifier.padding(vertical = if (several) 4.dp else 0.dp)) {
         shared.people.forEachIndexed { i, (name, share) ->
@@ -172,6 +188,7 @@ private fun WithLines(shared: SharedWith, money: (String) -> String) {
                 Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             }
         }
+        shared.mine?.let { PartNote("Your share ${money(it)}", t.text) }
     }
 }
 

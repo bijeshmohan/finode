@@ -31,6 +31,10 @@ struct EntryCard: Equatable {
     var from: [CardRow] = []
     var to: [CardRow] = []
     var envelopes: [CardRow] = []
+    /// What a part's amounts were typed for, where that was one's own share of a bill; else they were for the whole entry.
+    /// A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was typed, so
+    /// that taking the people off brings it back.
+    var typedFor: [Part: String] = [:]
 
     subscript(part: Part) -> [CardRow] {
         get {
@@ -58,6 +62,19 @@ struct EntryCard: Equatable {
             self[part].removeAll { !options.contains($0.choice) }
         }
         envelopes = []
+        typedFor = [:]
+    }
+
+    /// A part about to be changed: its amounts become the ones drawn, and are from then on typed for that.
+    mutating func takeDrawn(_ part: Part, _ laid: CardLayout) {
+        if laid.scaled.contains(part) {
+            for i in self[part].indices where self[part][i].typed {
+                let id = self[part][i].id
+                if let shown = laid.rows[part]?.first(where: { $0.id == id }) { self[part][i].amount = shown.value }
+            }
+        }
+        guard let types = laid.typesFor[part] else { return typedFor[part] = nil }
+        if !types.isEmpty { typedFor[part] = types }
     }
 
     /// A transfer turned round.
@@ -122,6 +139,10 @@ struct CardLayout {
     let person: Bool
     /// Whether nothing of a shared bill is yours (the others owe all of it): there is nothing to sort.
     var theirs = false
+    /// The parts whose amounts are what was typed, scaled to another total.
+    var scaled: Set<Part> = []
+    /// What an amount typed now is for, where that is one's own share of a bill ("" while it is not known).
+    var typesFor: [Part: String] = [:]
 
     func over(_ part: Part) -> String? {
         let more = (rows[part] ?? []).map { figure($0.value) }.total() - figure(whole[part])
@@ -165,18 +186,51 @@ private func laid(_ rows: [CardRow], _ whole: String) -> [LaidRow] {
     return out
 }
 
+/// `rows` typed for `from`, in the same proportions for `to`. Amounts that were all of it are all of it again: the last
+/// takes what rounding leaves.
+private func scaled(_ rows: [CardRow], _ from: Decimal, _ to: Decimal) -> [CardRow] {
+    func rounded(_ value: Decimal) -> Decimal {
+        var before = value, after = Decimal()
+        NSDecimalRound(&after, &before, 2, .plain)
+        return after
+    }
+    var parts = rows.map { $0.typed ? rounded(figure($0.amount) * to / from) : nil }
+    if let last = parts.lastIndex(where: { $0 != nil }), rows.map({ figure($0.amount) }).total() == from {
+        parts[last] = nil
+        parts[last] = rounded(to - parts.compactMap { $0 }.total())
+    }
+    return zip(rows, parts).map { row, part in
+        guard let part else { return row }
+        var now = row
+        // "333.30", as it would have been typed.
+        let digits = text(part).split(separator: ".")
+        now.amount = String(digits[0]) + (digits.count > 1 ? "." + String(digits[1]).padding(toLength: 2, withPad: "0", startingAt: 0) : "")
+        return now
+    }
+}
+
 /// The card worked out: the rows with their amounts, and how much of the entry its envelopes can cover, which is only
 /// what left Cash and Credit (or came back to them), and only the person's own share of a shared bill (`bill`).
 func layOut(_ card: EntryCard, _ groups: [PickGroup], bill: BillShare? = nil) -> CardLayout {
     let category = categoryPart(card.kind)
     func whole(_ part: Part) -> String { part == category ? bill?.mine ?? card.total : card.total }
-    let from = laid(card.from, whole(.from)), to = laid(card.to, whole(.to))
+    var moved: Set<Part> = []
+    // `entire`: what the part adds up to when nobody shares the entry.
+    func rows(_ part: Part, _ whole: String, _ entire: String) -> [LaidRow] {
+        let base = figure(card.typedFor[part] ?? entire), now = figure(whole)
+        guard base != now, base > 0, now > 0, card[part].contains(where: \.typed) else { return laid(card[part], whole) }
+        moved.insert(part)
+        return laid(scaled(card[part], base, now), whole)
+    }
+    func side(_ part: Part) -> [LaidRow] { part == category ? rows(part, whole(part), card.total) : laid(card[part], card.total) }
+    let from = side(.from), to = side(.to)
     let person = (card.from + card.to).contains { groupOf($0.choice, groups) == "People" }
     func budget(_ rows: [LaidRow]) -> [LaidRow] { rows.filter { budgetGroups.contains(groupOf($0.choice, groups) ?? "") } }
     let gave = budget(from), given = budget(to)
 
     var way: Way?
     var covers = ""
+    var entire = ""
     let account = card.kind == .expense ? card.from : card.to
     if person || card.kind == .transfer && (card.from.isEmpty || card.to.isEmpty) {
         way = nil
@@ -184,16 +238,23 @@ func layOut(_ card: EntryCard, _ groups: [PickGroup], bill: BillShare? = nil) ->
         // No account yet: most entries are paid from the budget, so the row is there from the start.
         way = card.kind == .expense ? .out : .into
         covers = bill?.mine ?? card.total
+        entire = card.total
     } else if figure(card.total) > 0 && bill?.mine != "" {
-        let crossed = gave.map { figure($0.value) }.total() - given.map { figure($0.value) }.total() - figure(bill?.owed)
+        let all = gave.map { figure($0.value) }.total() - given.map { figure($0.value) }.total()
+        let crossed = all - figure(bill?.owed)
+        entire = text(abs(all))
         way = crossed > 0 ? .out : crossed < 0 ? .into : nil
         covers = crossed == 0 ? "" : text(abs(crossed))
     } else if gave.isEmpty != given.isEmpty {
         way = gave.isEmpty ? .into : .out
     }
-    return CardLayout(rows: [.from: from, .to: to, .envelopes: laid(card.envelopes, covers)],
+    let paid = rows(.envelopes, covers, entire)
+    var typesFor: [Part: String] = [:]
+    if let bill, let category { typesFor = [category: bill.mine, .envelopes: covers] }
+    return CardLayout(rows: [.from: from, .to: to, .envelopes: paid],
                       whole: [.from: whole(.from), .to: whole(.to), .envelopes: covers], way: way, person: person,
-                      theirs: bill.map { !$0.mine.isEmpty && figure($0.mine) == 0 } ?? false)
+                      theirs: bill.map { !$0.mine.isEmpty && figure($0.mine) == 0 } ?? false,
+                      scaled: moved, typesFor: typesFor)
 }
 
 /// The parts the card shows, in order: the account first, then what it was for, then the envelopes.
