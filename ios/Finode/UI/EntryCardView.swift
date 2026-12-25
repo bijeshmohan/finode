@@ -46,7 +46,7 @@ struct FormLine<Content: View>: View {
 
 /// The people an entry is shared with, as the form's With part: each with their share once the server has worked it out,
 /// or `note`, what is still asked for.
-struct SharedWith {
+struct WithPeople {
     let people: [(name: String, share: String?)]
     let note: String?
     let open: () -> Void
@@ -55,13 +55,13 @@ struct SharedWith {
 /// What the record page is about (2026-12-25, the owner's choice, the plain form, project files record-page-slip/): the
 /// accounts, who shares it, the category and the envelope, labelled rows of the system's list; several of one part have an
 /// amount each, typed on the phone's number pad, and the last takes the rest. What the rows come to is Entry/Card.swift's.
-struct EntryRows: View {
+struct FormRows: View {
     let card: EntryCard
     let laid: CardLayout
     let groups: [PickGroup]
     let envelopes: [PickOption]
     let books: Books
-    let shared: SharedWith?
+    let shared: WithPeople?
     let writing: FocusState<String?>.Binding
     let amount: (Part, UUID) -> Binding<String>
     let pick: (Part, LaidRow) -> Void
@@ -92,7 +92,7 @@ struct EntryRows: View {
         }
     }
 
-    @ViewBuilder private func with(_ shared: SharedWith, last: Bool) -> some View {
+    @ViewBuilder private func with(_ shared: WithPeople, last: Bool) -> some View {
         let several = shared.people.count + (shared.note == nil ? 0 : 1) > 1
         ForEach(Array(shared.people.enumerated()), id: \.offset) { i, person in
             Button(action: shared.open) {

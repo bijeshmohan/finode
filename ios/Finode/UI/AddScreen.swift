@@ -240,7 +240,7 @@ private struct EntryEditor: View {
                         .id("top")
                 }
                 Section {
-                    EntryRows(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, shared: shared, writing: $writing,
+                    FormRows(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, shared: shared, writing: $writing,
                               amount: rowAmount) { part, row in pick(part, row.choice == nil ? nil : row.id) }
                 }
                 Section { facts }
@@ -506,7 +506,7 @@ private struct EntryEditor: View {
     private var dateLabel: String { day == books.today ? "Today" : shortDate(day, today: books.today) }
 
     /// Who shares the entry, and what is still asked for or what an income leaves you.
-    private var shared: SharedWith? {
+    private var shared: WithPeople? {
         guard isShared else { return nil }
         let chosen = (peopleGroup?.options ?? []).filter { (sharesBill ? bill.people : people).contains($0.id) }
         let shares = worked?.expense?.shares ?? []
@@ -518,7 +518,7 @@ private struct EntryEditor: View {
         } else if worked?.expense == nil {
             if let previewNote { note = previewNote } else if case .missing(let what) = draftShare { note = what }
         }
-        return SharedWith(people: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note) { shareWith() }
+        return WithPeople(people: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note) { shareWith() }
     }
 
     /// A row's own amount.
