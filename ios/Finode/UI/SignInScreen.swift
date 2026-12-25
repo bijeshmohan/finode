@@ -77,6 +77,10 @@ struct SignInScreen: View {
                     Link("Forgotten your password?", destination: api.web("/forgot"))
                 }
             }
+            Section {
+                Link("Privacy policy", destination: api.web("/privacy"))
+                Link("Help", destination: api.web("/help"))
+            }
         }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)

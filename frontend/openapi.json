@@ -1351,6 +1351,21 @@
       "AuthOptions": {
         "description": "What the sign-in screens offer on this server.",
         "properties": {
+          "can_delete_login": {
+            "title": "Can Delete Login",
+            "type": "boolean"
+          },
+          "operator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Name"
+          },
           "reset_enabled": {
             "title": "Reset Enabled",
             "type": "boolean"
@@ -1358,6 +1373,17 @@
           "signup_enabled": {
             "title": "Signup Enabled",
             "type": "boolean"
+          },
+          "support_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
           },
           "test_notice": {
             "title": "Test Notice",
@@ -1367,7 +1393,10 @@
         "required": [
           "signup_enabled",
           "reset_enabled",
-          "test_notice"
+          "test_notice",
+          "can_delete_login",
+          "operator_name",
+          "support_email"
         ],
         "title": "AuthOptions",
         "type": "object"
@@ -11473,7 +11502,7 @@
     },
     "/api/auth/options": {
       "get": {
-        "description": "What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice.",
+        "description": "What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice; and what the public Privacy\nand Help pages say about who runs it.",
         "operationId": "options_api_auth_options_get",
         "responses": {
           "200": {

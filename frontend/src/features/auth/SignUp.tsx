@@ -121,6 +121,9 @@ function SignUpForm({ testNotice }: { testNotice: boolean }) {
         <SubmitButton pending={signUp.isPending}>Create account</SubmitButton>
       </Stack>
       <SwitchLine>
+        How finode handles your data: <Link to="/privacy">Privacy policy</Link>
+      </SwitchLine>
+      <SwitchLine>
         Already have an account? <Link to="/sign-in">Sign in</Link>
       </SwitchLine>
     </AuthScreen>

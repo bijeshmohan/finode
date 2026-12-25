@@ -6,6 +6,10 @@ plugins {
 
 val apiUrl = providers.gradleProperty("finodeApiUrl").get()
 
+// The key that signs what goes to Google Play, from ~/.gradle/gradle.properties or the command line, never from the
+// repository (README.md, "A build for Google Play"). Without it a release is built unsigned.
+val keyFile = providers.gradleProperty("finodeKeyFile").orNull
+
 /** The web app's icon sets, copied into the assets so the app draws the same marks from their one source. */
 abstract class CopyIcons : DefaultTask() {
     @get:InputFiles
@@ -47,13 +51,26 @@ android {
         applicationId = "app.finode"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Google Play wants a higher one on every upload: -PfinodeVersionCode=2.
+        versionCode = providers.gradleProperty("finodeVersionCode").getOrElse("1").toInt()
+        versionName = "1.0.0"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
+    }
+
+    signingConfigs {
+        if (keyFile != null) {
+            create("play") {
+                storeFile = file(keyFile)
+                storePassword = providers.gradleProperty("finodeKeyFilePassword").get()
+                keyAlias = providers.gradleProperty("finodeKeyAlias").get()
+                keyPassword = providers.gradleProperty("finodeKeyPassword").get()
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("play")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -82,6 +99,17 @@ android {
         }
     }
 }
+
+// A build for the store that talks to the emulator's localhost: stopped here rather than found by a reviewer.
+val checkReleaseAddress = tasks.register("checkReleaseAddress") {
+    val address = apiUrl
+    doLast {
+        if (!address.startsWith("https://")) {
+            throw GradleException("A release needs the server's https address: -PfinodeApiUrl=https://… (see android/README.md)")
+        }
+    }
+}
+tasks.configureEach { if (name == "preReleaseBuild") dependsOn(checkReleaseAddress) }
 
 dependencies {
     implementation(platform(libs.compose.bom))

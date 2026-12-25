@@ -2,8 +2,8 @@ import LocalAuthentication
 import SwiftUI
 
 /// The app lock: when the person turns it on in Settings, finode asks for Face ID, Touch ID or the passcode when it
-/// opens and when it comes back after a minute away. It only hides the screens on this phone; the books stay on the
-/// server.
+/// opens and when it comes back after a minute away, and shows nothing of the books in the app switcher. It only hides
+/// the screens on this phone; it does not scramble what is kept on it.
 @MainActor
 final class AppLock: ObservableObject {
     static let key = "appLock"
@@ -17,6 +17,8 @@ final class AppLock: ObservableObject {
     // a question has ended without unlocking (cancelled, or the face not matched).
     @Published private(set) var unlocking = false
     @Published private(set) var asked = false
+    /// Whether finode is the app in front; anything else (the app switcher, a call, the Face ID sheet) covers the books.
+    @Published private(set) var front = false
 
     init() {
         locked = UserDefaults.standard.bool(forKey: AppLock.key)
@@ -38,6 +40,11 @@ final class AppLock: ObservableObject {
         default: return "your passcode"
         }
     }
+
+    /// Whether the books must not be seen: locked, or the lock is on and finode is not in front.
+    var hidden: Bool { locked || (enabled && !front) }
+
+    func isInFront(_ now: Bool) { if front != now { front = now } }
 
     func leaving(at now: Date = Date()) { leftAt = now }
 
@@ -68,14 +75,25 @@ final class AppLock: ObservableObject {
     }
 }
 
+/// The plain page with the wordmark: what stands in for the books while they may not be seen.
+struct LockCover: View {
+    var body: some View {
+        ZStack {
+            Tokens.bg.ignoresSafeArea()
+            Text("finode").font(.largeTitle.weight(.semibold)).foregroundStyle(Tokens.text)
+                .accessibilityLabel("finode is locked")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// finode locked: nothing of the books shows until Face ID, Touch ID or the passcode is given. While the phone asks,
 /// only the wordmark shows on the plain page, as when finode opens; the locked note and the Unlock button come only if
 /// the question ends without unlocking.
 struct LockScreen: View {
     @ObservedObject var lock: AppLock
-    @Environment(\.scenePhase) private var phase
 
-    private var choosing: Bool { lock.asked && !lock.unlocking }
+    private var choosing: Bool { lock.locked && lock.asked && !lock.unlocking }
 
     var body: some View {
         ZStack {
@@ -96,16 +114,58 @@ struct LockScreen: View {
                 .padding(24)
                 .transition(.opacity)
             } else {
-                Text("finode").font(.largeTitle.weight(.semibold)).foregroundStyle(Tokens.text)
-                    .accessibilityLabel("finode is locked")
+                LockCover()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeOut(duration: 0.2), value: choosing)
-        // Asked only once finode is on screen: a question started while it is still opening is cancelled by the phone.
-        .task(id: phase == .active) {
-            guard phase == .active else { return }
+        .tint(Tokens.text)
+        // Asked only once finode is in front: a question started while it is still opening is cancelled by the phone.
+        .task(id: lock.front) {
+            guard lock.front else { return }
             await lock.unlockOnce()
         }
+    }
+}
+
+/// Holds the lock screen in a window of its own above the app's: a sheet or a full-screen page (Add) opens over
+/// anything drawn inside the app's window, so a lock screen drawn there left them in sight and in use (2026-12-25).
+@MainActor
+final class LockWindow {
+    private var window: UIWindow?
+    private weak var under: UIWindow?
+
+    /// Shows or takes away the lock screen. `locked` also takes the keyboard and touches from the app; a passing cover
+    /// (the app switcher) leaves them, so typing goes on where it was.
+    func update(_ lock: AppLock, hidden: Bool, look: Appearance) {
+        guard hidden else { return remove() }
+        let window = window ?? make(lock)
+        guard let window else { return }
+        self.window = window
+        window.overrideUserInterfaceStyle = look.style
+        window.isHidden = false
+        if lock.locked, !window.isKeyWindow {
+            under = window.windowScene?.keyWindow
+            under?.endEditing(true)
+            window.makeKey()
+        }
+    }
+
+    private func make(_ lock: AppLock) -> UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return nil }
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        window.rootViewController = UIHostingController(rootView: LockScreen(lock: lock))
+        window.accessibilityViewIsModal = true
+        return window
+    }
+
+    private func remove() {
+        guard let window else { return }
+        let wasKey = window.isKeyWindow
+        window.isHidden = true
+        self.window = nil
+        if wasKey { under?.makeKey() }
     }
 }

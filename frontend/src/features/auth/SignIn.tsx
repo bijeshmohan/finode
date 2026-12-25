@@ -65,6 +65,9 @@ export function SignIn() {
           Have an invite code? <Link to="/sign-up">Create an account</Link>
         </SwitchLine>
       )}
+      <SwitchLine>
+        <Link to="/privacy">Privacy policy</Link> · <Link to="/help">Help</Link>
+      </SwitchLine>
     </AuthScreen>
   );
 }

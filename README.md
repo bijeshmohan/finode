@@ -137,6 +137,12 @@ The API's image (`backend/Dockerfile`, built from `backend/`) installs dependenc
 an unprivileged user and has a health check on `/api/auth/options`. `backend/.dockerignore` keeps `.env`,
 local databases and tests out of it.
 
+### Privacy, help and deleting an account
+
+`/privacy`, `/help` and `/delete-account` are open to anyone. Set `FINODE_OPERATOR_NAME` (you or your company) and
+`FINODE_SUPPORT_EMAIL` (a public address) so they say who runs this finode and where to write. Read the policy before
+you publish it: it is yours to stand by.
+
 ### Forgot password
 
 Off until you set `FINODE_PASSWORD_RESET=true`, because Supabase must be able to send email first:

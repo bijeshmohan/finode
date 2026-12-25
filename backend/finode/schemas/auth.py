@@ -11,6 +11,11 @@ class AuthOptions(BaseModel):
     signup_enabled: bool
     reset_enabled: bool
     test_notice: bool
+    # Whether a person can remove their sign-in themselves (the Help pages say how to leave).
+    can_delete_login: bool
+    # Who runs this finode and where to write, for the public Privacy and Help pages; null when not set.
+    operator_name: str | None
+    support_email: str | None
 
 
 class SessionRead(BaseModel):

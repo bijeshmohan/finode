@@ -33,6 +33,10 @@ jobs:
         env:
           # A repository variable pointing at the server, so the APK works on a phone; else the emulator's localhost.
           ORG_GRADLE_PROJECT_finodeApiUrl: ${{ vars.FINODE_API_URL || 'http://10.0.2.2:8000' }}
+      # What Google Play would get, but for the signature: shrunk by R8, and checked by lint as a release.
+      - run: ./gradlew --no-daemon bundleRelease assembleRelease lintRelease
+        env:
+          ORG_GRADLE_PROJECT_finodeApiUrl: https://finode.example
       - uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -40,4 +44,5 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/reports/
+            android/app/build/outputs/mapping/release/
           if-no-files-found: ignore

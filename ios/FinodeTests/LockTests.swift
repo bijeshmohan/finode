@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Finode
 
@@ -30,5 +31,44 @@ final class LockTests: XCTestCase {
         lock.returning(at: left.addingTimeInterval(30))
         lock.returning(at: left.addingTimeInterval(120))
         XCTAssertFalse(lock.locked)
+    }
+
+    // The app switcher takes its picture once finode is no longer in front.
+    func testTheBooksAreHiddenWheneverFinodeIsNotInFront() {
+        let lock = unlocked()
+        lock.isInFront(true)
+        XCTAssertFalse(lock.hidden)
+        lock.isInFront(false)
+        XCTAssertTrue(lock.hidden)
+        XCTAssertFalse(lock.locked, "a glance at the app switcher does not lock finode")
+    }
+
+    func testWithoutTheLockNothingIsHidden() {
+        let lock = AppLock()
+        lock.isInFront(false)
+        XCTAssertFalse(lock.hidden)
+    }
+
+    // A sheet is drawn above everything in its own window, so the lock screen must stand in one above that.
+    func testTheLockScreenStandsAboveAnOpenSheet() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let app = UIWindow(windowScene: scene)
+        app.rootViewController = UIViewController()
+        app.makeKeyAndVisible()
+        defer { app.isHidden = true }
+        app.rootViewController?.present(UIViewController(), animated: false)
+
+        UserDefaults.standard.set(true, forKey: AppLock.key)
+        let lock = AppLock()
+        let cover = LockWindow()
+        cover.update(lock, hidden: lock.hidden, look: .auto)
+        let above = try XCTUnwrap(scene.windows.first { $0.rootViewController is UIHostingController<LockScreen> })
+        XCTAssertFalse(above.isHidden)
+        XCTAssertGreaterThan(above.windowLevel, app.windowLevel)
+        XCTAssertTrue(above.isKeyWindow, "typing must not reach the page under the lock")
+
+        cover.update(lock, hidden: false, look: .auto)
+        XCTAssertTrue(above.isHidden)
+        XCTAssertTrue(app.isKeyWindow)
     }
 }

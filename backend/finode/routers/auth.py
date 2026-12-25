@@ -46,9 +46,15 @@ def _refused(e: FlowError) -> HTTPException:
 
 @router.get("/options", response_model=AuthOptions)
 def options():
-    """What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice."""
+    """What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice; and what the public Privacy
+    and Help pages say about who runs it."""
     return AuthOptions(
-        signup_enabled=settings.signup_enabled, reset_enabled=settings.reset_enabled, test_notice=settings.test_notice
+        signup_enabled=settings.signup_enabled,
+        reset_enabled=settings.reset_enabled,
+        test_notice=settings.test_notice,
+        can_delete_login=settings.can_delete_logins,
+        operator_name=settings.operator_name or None,
+        support_email=settings.support_email or None,
     )
 
 

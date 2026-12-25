@@ -23,6 +23,12 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// The app's version and build, as the store and a person asking for help name them.
+var appVersion: String {
+    let info = Bundle.main.infoDictionary
+    return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
+}
+
 /// A file ready for the share sheet.
 private struct Outgoing: Identifiable {
     let url: URL
@@ -139,6 +145,11 @@ struct SettingsScreen: View {
                     Text("On the web")
                 } footer: {
                     Text("These open finode in your browser, where you are asked to sign in.")
+                }
+                Section("About") {
+                    Button("Help", systemImage: "questionmark.circle") { openURL(api.web("/help")) }
+                    Button("Privacy policy", systemImage: "hand.raised") { openURL(api.web("/privacy")) }
+                    LabeledContent("Version", value: appVersion)
                 }
                 Section {
                     Button("Sign out", role: .destructive) {

@@ -18,6 +18,9 @@
 	</array>
 	<key>FinodeAPIURL</key>
 	<string>$(FINODE_API_URL)</string>
+	<!-- Only the encryption iOS itself has (https, the Keychain, hashes), which needs no export papers. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>finode uses Face ID to unlock your books when you turn on Lock finode in Settings.</string>
 	<!-- What a long press on finode's icon offers (2026-12-12); UI/QuickActions.swift takes them. -->

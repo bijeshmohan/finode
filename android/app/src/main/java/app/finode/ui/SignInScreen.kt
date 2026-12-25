@@ -190,13 +190,15 @@ fun SignInScreen(api: Api) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (signingUp) "I have an account: sign in" else "New here? Create an account") }
         }
+        val context = LocalContext.current
+        fun web(path: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path))))
         // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
         if (options.resetEnabled && !signingUp) {
-            val context = LocalContext.current
-            TextButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web("/forgot")))) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Forgotten your password?") }
+            TextButton(onClick = { web("/forgot") }, modifier = Modifier.fillMaxWidth()) { Text("Forgotten your password?") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = { web("/privacy") }) { Text("Privacy policy") }
+            TextButton(onClick = { web("/help") }) { Text("Help") }
         }
     }
 }

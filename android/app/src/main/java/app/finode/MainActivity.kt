@@ -16,10 +16,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) {
-            AppLock.opened(this)
-            Shortcuts.from(intent)
-        }
+        AppLock.opened(this, again = savedInstanceState != null)
+        AppLock.hideFromRecents(this)
+        if (savedInstanceState == null) Shortcuts.from(intent)
         Look.load(this)
         val api = (application as FinodeApplication).api
         setContent {

@@ -14,7 +14,8 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./finode.db"
-    database_echo: bool = True
+    # Every query with its values in the log (amounts, names): only while developing.
+    database_echo: bool = False
     # Most database connections the whole server may hold, all its processes together. Supabase's session pooler hands
     # out 15 and refuses the next one; three are left for migrations and the nightly backup.
     database_connections: int = Field(default=12, ge=1)
@@ -51,6 +52,10 @@ class Settings(BaseSettings):
     test_notice: bool = False
     # Where "Send feedback" (Profile) writes to; the link is hidden when empty.
     feedback_email: str | None = None
+    # Who runs this finode and how to reach them, shown to anyone on the public Privacy and Help pages (the app stores
+    # ask for both).
+    operator_name: str | None = None
+    support_email: str | None = None
     # Most people (profiles, you included) who may have an account; sign-up closes when it is reached. 0 = no limit.
     max_users: int = Field(default=10, ge=0)
     supabase_service_role_key: str | None = None

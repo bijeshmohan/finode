@@ -37,6 +37,18 @@ the ones in this file stay.
 The iPhone needs Developer Mode on (Settings, Privacy & Security). With a free Apple ID the app opens for 7 days, then
 has to be run from Xcode again; do not delete it first, or entries still waiting to sync are lost.
 
+### A build for the App Store
+
+1. In `Local.xcconfig` set `FINODE_API_URL` to the production server and `DEVELOPMENT_TEAM` to your paid team. A Release
+   build stops when the address is not https.
+2. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload (`MARKETING_VERSION` is what people see), and run
+   `xcodegen`.
+3. In Xcode choose Any iOS Device, then Product, Archive, Distribute App.
+
+`PrivacyInfo.xcprivacy` (the app's and the widgets') says which of Apple's listed APIs are used and why, and what finode
+keeps about a person: a change to either changes the file, the privacy policy and App Privacy in App Store Connect. CI
+makes the Release build without a signature and checks both files and the versions.
+
 ## Checks
 
 `xcodebuild test -project Finode.xcodeproj -scheme Finode -destination 'platform=iOS Simulator,name=iPhone 17'` (any
@@ -52,6 +64,7 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 | `Finode/Auth/TokenStore.swift` | The session in the Keychain, this device only |
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `Finode/Books/` | The person's books on the phone and the pages worked out from them (see Offline) |
+| `Finode/UI/Lock.swift` | The app lock. Its screen has a window of its own, above sheets and full-screen pages, and covers the books in the app switcher while the lock is on |
 | `Finode/Entry/Kinds.swift` | What each kind of entry offers on each side |
 | `Finode/Entry/Card.swift` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
 | `Finode/UI/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |

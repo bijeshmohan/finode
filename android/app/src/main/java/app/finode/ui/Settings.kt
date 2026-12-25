@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import app.finode.BuildConfig
 import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.ProfileRead
@@ -172,6 +173,12 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 )
+                GroupHeading("About")
+                Group {
+                    SettingRow("info", "Help", "", first = true, last = false) { web("/help") }
+                    SettingRow("user", "Privacy policy", "", first = false, last = false) { web("/privacy") }
+                    SettingRow("check", "Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", first = false, last = true)
+                }
                 Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
                 Spacer(Modifier.height(24.dp))
             }

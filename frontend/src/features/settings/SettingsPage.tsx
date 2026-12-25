@@ -194,15 +194,11 @@ export function SettingsPage() {
         <SettingLink id="assistants" title="AI assistants" to="/profile/assistants" />
       </div>
 
-      {session.feedback_url || notice ? (
-        <h2 className={styles.label}>About</h2>
-      ) : (
-        <h2 className={styles.label} aria-hidden="true">
-          &nbsp;
-        </h2>
-      )}
+      <h2 className={styles.label}>About</h2>
       <div className={styles.tile}>
         {session.feedback_url && <SettingLink id="feedback" title="Send feedback" to={session.feedback_url} />}
+        <SettingLink id="help" title="Help" to="/help" />
+        <SettingLink id="privacy" title="Privacy policy" to="/privacy" />
         {notice && (
           <SettingRow id="about" title="About this test" value="Please read">
             <TestNotice />

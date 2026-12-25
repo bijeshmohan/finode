@@ -347,7 +347,8 @@ export interface paths {
         };
         /**
          * Options
-         * @description What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice.
+         * @description What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice; and what the public Privacy
+         *     and Help pages say about who runs it.
          */
         get: operations["options_api_auth_options_get"];
         put?: never;
@@ -2721,10 +2722,16 @@ export interface components {
          * @description What the sign-in screens offer on this server.
          */
         AuthOptions: {
+            /** Can Delete Login */
+            can_delete_login: boolean;
+            /** Operator Name */
+            operator_name: string | null;
             /** Reset Enabled */
             reset_enabled: boolean;
             /** Signup Enabled */
             signup_enabled: boolean;
+            /** Support Email */
+            support_email: string | null;
             /** Test Notice */
             test_notice: boolean;
         };

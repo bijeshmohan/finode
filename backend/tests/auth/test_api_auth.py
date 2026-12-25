@@ -46,7 +46,17 @@ def test_options_say_what_is_offered(client):
         "signup_enabled": False,
         "reset_enabled": False,
         "test_notice": False,
+        "can_delete_login": False,
+        "operator_name": None,
+        "support_email": None,
     }
+
+
+def test_options_say_who_runs_finode(client, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "operator_name", "Finode Test")
+    monkeypatch.setattr(settings, "support_email", "help@example.com")
+    seen = client.get("/api/auth/options").json()
+    assert (seen["operator_name"], seen["support_email"]) == ("Finode Test", "help@example.com")
 
 
 def test_session_gives_today_from_the_server(client, monkeypatch: pytest.MonkeyPatch):
