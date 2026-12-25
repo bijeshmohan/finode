@@ -1,8 +1,8 @@
-// The Add / Edit screen, a quiet page (the owner's choice, 2026-12-24): what kind of entry, the amount with + Payee right
-// under it, a row for each account, category and envelope (components/lines/Lines), and the keypad. The rest waits in the
-// "…" beside Save, and once said reads as quiet text under the payee. The server decides what the choices record
-// (services/entry.py); this screen only sends them.
-import { useState } from "react";
+// The Add / Edit screen, a form (the owner's choice, 2026-12-25): what kind of entry, the amount with + Payee right under
+// it, a card with a labelled part for the accounts, the categories and the envelopes (components/lines/Lines), and a card
+// with the date and whatever else was said. What is not said yet waits in a quiet line under them. The server decides
+// what the choices record (services/entry.py); this screen only sends them.
+import { useEffect, useRef, useState } from "react";
 
 import { messageOf } from "../../api/messages";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
@@ -11,17 +11,18 @@ import { useToast } from "../../app/toast";
 import { useGoBack } from "../../app/trail";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
-import { type EntryKind, KIND_NAMES, KindSheet } from "../../components/KindSheet";
+import { type EntryKind, KIND_NAMES, KindDot, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
 import { canSwap, isAccount, type Kind, labelOf, withPerson } from "../../components/lines/kinds";
 import { type BillShare, layOut, linesBody, type LinesState } from "../../components/lines/layout";
 import { Lines, swapped, type Typing, withKindChosen } from "../../components/lines/Lines";
-import { datesFrom, type RowState, startRows, withAmount } from "../../components/lines/rows";
-import { cleanAmount, type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
+import { datesFrom, type RowState, startRows } from "../../components/lines/rows";
+import { type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import { safeNext } from "../../lib/safeNext";
 import { allocation, personNote, positive, sumOf } from "../../lib/split";
 import { useDeleteTransaction } from "../transactions/queries";
 import styles from "../../components/lines/Form.module.css";
+import lineStyles from "../../components/lines/Lines.module.css";
 import { PayeeField } from "../../components/lines/PayeeField";
 import type { PickGroup } from "../../components/lines/queries";
 import { EntryMenu, type MenuItem } from "./EntryMenu";
@@ -39,9 +40,8 @@ import { IncomeShareEditor } from "./ShareEditor";
 import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
 import { RelatedSheet, useRowName } from "./RelatedPicker";
-import { askOf, SplitRow, SplitSheet } from "./SplitSheet";
+import { askOf, SplitPart, SplitSheet } from "./SplitSheet";
 import bold from "./EntryPage.module.css";
-import { type Key, Keypad, wantsKeypad } from "./Keypad";
 import { TagRow } from "./TagRow";
 import { type EntryBody, type EntryFormView, useFreshPreview, useSaveEntry } from "./queries";
 
@@ -83,8 +83,10 @@ function startState(form: EntryFormView, grouping: Grouping, places: number): En
   // An entry's envelopes may cover only some of what they could: they start against all of it.
   const paid = form.mode === "split" && form.kind === "expense" ? billOf(form) : null;
   const { whole } = layOut(start, form.groups, places, paid);
+  // A shared bill's rows are of your own share already.
+  const typedFor = paid ? { debit: paid.mine, envelopes: whole.envelopes } : {};
   const held = form.envelope_rows.map((r) => ({ choice: r.envelope_id, amount: r.amount, posted_on: null }));
-  return { ...start, envelopes: startRows(held, grouping, whole.envelopes) };
+  return { ...start, envelopes: startRows(held, grouping, whole.envelopes), typedFor };
 }
 
 /** An edited bill's own share, as its entry has it (its categories add up to it); the preview says it again. */
@@ -95,11 +97,6 @@ function billOf(form: EntryFormView): BillShare {
 
 const shareable = (kind: Kind) => kind === "expense" || kind === "income";
 
-/** On a computer the amount takes the focus at once; on a phone that would raise the keypad over the screen. */
-function onComputer(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-}
-
 interface ScreenProps {
   form: EntryFormView;
   /** The entry being edited. */
@@ -108,11 +105,6 @@ interface ScreenProps {
   back?: string | null;
   /** The kind chosen on the + sheet, when it differs from where the form starts. */
   startKind?: EntryKind | null;
-}
-
-/** The page's colour: the kind's, or the plain page for "other" (an expense turned round, every account offered). */
-function colourOf(kind: Kind): EntryKind | "other" {
-  return kind === "other" ? "other" : kind;
 }
 
 function firstChoice(rows: RowState[]): string | null {
@@ -135,11 +127,24 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   });
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [keypad] = useState(wantsKeypad);
   const [noteOpen, setNoteOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const [payeeOpen, setPayeeOpen] = useState(false);
   const [tagging, setTagging] = useState(false);
+  const tagsRow = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!tagging) return;
+    // A touch, or a Tab, elsewhere ends the choosing: the row then only names the tags.
+    const elsewhere = (event: Event) => {
+      if (event.target instanceof Node && !tagsRow.current?.contains(event.target)) setTagging(false);
+    };
+    document.addEventListener("pointerdown", elsewhere);
+    document.addEventListener("focusin", elsewhere);
+    return () => {
+      document.removeEventListener("pointerdown", elsewhere);
+      document.removeEventListener("focusin", elsewhere);
+    };
+  }, [tagging]);
   // What the "…" menu opens in a sheet: the posting days, the related entry, or the search for one.
   const [sheet, setSheet] = useState<"posting" | "related" | "find" | null>(null);
   const [typing, setTyping] = useState<Typing>(null);
@@ -174,7 +179,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
     };
   };
 
-  const split = state.mode === "split" && shareable(state.kind);
+  const nobody = state.kind === "expense" && state.expenseShare.people.length === 0;
+  const split = state.mode === "split" && shareable(state.kind) && !nobody;
   // A bill keeps the page's own rows, for what it was paid from; who shares it is one row that opens a sheet.
   const bill = split && state.kind === "expense";
   const amount = positive(state.total) ? tidyAmount(state.total, places).replace(/,/g, "") : "";
@@ -184,22 +190,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const worked = fresh && !preview.isError ? preview.data?.expense : undefined;
   const share: BillShare | null = bill ? { mine: worked?.user_share ?? "", owed: worked?.others_owe ?? "" } : null;
   const laid = layOut(state, groups, places, share);
-
-  /** A key goes into the row being typed, else into the amount. The row that takes the rest is typed over. */
-  const press = (key: Key) => {
-    const typed = (was: string) => {
-      // A row written out whole (900.00) is typed on from its last digit that counts.
-      const raw = was.replace(/,/g, "").replace(new RegExp(`\\.0{${String(Math.max(places, 1))}}$`), "");
-      return groupAmount(cleanAmount(key === "back" ? raw.slice(0, -1) : raw + key, places), grouping);
-    };
-    update((now) => {
-      const row = typing && now[typing.part].find((r) => r.key === typing.key);
-      if (typing && row && now[typing.part].length > 1) {
-        return { ...now, [typing.part]: withAmount(now[typing.part], row.key, typed(row.amount)) };
-      }
-      return { ...now, total: typed(now.total) };
-    });
-  };
 
   const chooseMode = (mode: "simple" | "split") => {
     update((now) => {
@@ -225,7 +215,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       }
       // Until the server has worked out your share, one category stands for all of it; a split needs its figures.
       const waiting = share?.mine === "";
-      if (waiting && (state.debit.length > 1 || state.envelopes.length > 0)) {
+      if (waiting && (state.debit.length > 1 || state.debit.some((r) => r.touched) || state.envelopes.length > 0)) {
         setProblem(preview.isError ? messageOf(preview.error) : "Working out your share: try again in a moment.");
         return;
       }
@@ -288,8 +278,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       .filter((r) => isAccount(r.choice, groups))
       .map((r) => ({ key: r.key, name: labelOf(r.choice, groups) ?? "The account", date: r.postedOn ?? state.date })),
   );
-  const colour = colourOf(state.kind);
-  const kindName = colour === "other" ? "Other" : KIND_NAMES[colour];
+  const kindName = state.kind === "other" ? "Other" : KIND_NAMES[state.kind];
   const date = (
     <DateChip
       short
@@ -306,32 +295,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   );
 
   const menu: MenuItem[] = [
-    {
-      icon: "tag",
-      label: "Tags",
-      onPick: () => {
-        setTagging(!tagging);
-      },
-    },
-    ...(shareable(state.kind)
-      ? [
-          {
-            icon: "user" as const,
-            label: split && !bill ? "Don't split" : "Split with people",
-            onPick: () => {
-              if (state.kind === "expense") setSplitting(true);
-              else chooseMode(split ? "simple" : "split");
-            },
-          },
-        ]
-      : []),
-    {
-      icon: "list",
-      label: "Note",
-      onPick: () => {
-        setNoteOpen(true);
-      },
-    },
     ...(canSwap(state.kind)
       ? [
           {
@@ -365,7 +328,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   ];
 
   return (
-    <div className={keypad ? `${bold.page} ${bold.touch}` : bold.page} data-entry-kind={colour}>
+    <div className={bold.page}>
       <div className={bold.top}>
         <BackLink className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
           <Icon name="close" />
@@ -379,10 +342,10 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             setAsking(true);
           }}
         >
+          {state.kind !== "other" && <KindDot kind={state.kind} small />}
           {kindName}
           <Icon name="caret" />
         </button>
-        <div className={bold.date}>{date}</div>
       </div>
       <h1 className="sr-only">{editing ? "Edit transaction" : "New transaction"}</h1>
       <form
@@ -402,112 +365,44 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           typing={typing}
           onTyping={setTyping}
           accountTypes={form.account_types}
-          autoFocus={!editing && onComputer()}
+          autoFocus={!editing && state.total === ""}
           hideSides={split && !bill}
-          keypad={keypad}
+          shared={
+            shareable(state.kind) && (
+              <SplitPart
+                share={bill ? state.expenseShare : null}
+                opens={state.kind === "expense"}
+                people={form.people}
+                total={amount}
+                onOpen={() => {
+                  if (state.kind === "expense") setSplitting(true);
+                  else chooseMode("split");
+                }}
+              />
+            )
+          }
           afterTotal={
-            <>
-              <div className={bold.payee}>
-                <PayeeField
-                  value={state.payee}
-                  onChange={(payee) => {
-                    change({ payee });
-                  }}
-                  person={state.payeePerson}
-                  onPerson={(payeePerson) => {
-                    change({ payeePerson });
-                  }}
-                  editing={editing}
-                  canName={shareable(state.kind) && !split}
-                  open={payeeOpen}
-                  onOpen={() => {
-                    setPayeeOpen(true);
-                  }}
-                  onClose={() => {
-                    setPayeeOpen(false);
-                  }}
-                />
-              </div>
-              {(bill || state.tags.length > 0 || state.related !== null || (state.comment !== "" && !noteOpen)) && (
-                <div className={bold.said}>
-                  {bill && (
-                    <SplitRow
-                      className={bold.quiet}
-                      share={state.expenseShare}
-                      people={form.people}
-                      total={amount}
-                      onOpen={() => {
-                        setSplitting(true);
-                      }}
-                    />
-                  )}
-                  {state.tags.length > 0 && (
-                    <button
-                      type="button"
-                      className={bold.quiet}
-                      aria-label={`Tags: ${state.tags.join(", ")}`}
-                      aria-expanded={tagging}
-                      onClick={() => {
-                        setTagging(!tagging);
-                      }}
-                    >
-                      <Icon name="tag" />
-                      <span>{state.tags.join(", ")}</span>
-                    </button>
-                  )}
-                  {state.comment !== "" && !noteOpen && (
-                    <button
-                      type="button"
-                      className={bold.quiet}
-                      aria-label={`Note: ${state.comment}`}
-                      onClick={() => {
-                        setNoteOpen(true);
-                      }}
-                    >
-                      <Icon name="list" />
-                      <span>{state.comment}</span>
-                    </button>
-                  )}
-                  {state.related && (
-                    <button
-                      type="button"
-                      className={bold.quiet}
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setSheet("related");
-                      }}
-                    >
-                      <Icon name="link" />
-                      <span>{`Related to ${rowName(state.related)}`}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-              {noteOpen && (
-                <input
-                  className={bold.note}
-                  type="text"
-                  maxLength={200}
-                  placeholder="Note"
-                  aria-label="Note"
-                  enterKeyHint="done"
-                  value={state.comment}
-                  // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field opens because the person asked to type in it
-                  autoFocus
-                  onChange={(event) => {
-                    change({ comment: event.target.value });
-                  }}
-                  onBlur={() => {
-                    setNoteOpen(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" && event.key !== "Escape") return;
-                    event.preventDefault(); // Enter ends the note, it does not save the entry
-                    setNoteOpen(false);
-                  }}
-                />
-              )}
-            </>
+            <div className={bold.payee}>
+              <PayeeField
+                value={state.payee}
+                onChange={(payee) => {
+                  change({ payee });
+                }}
+                person={state.payeePerson}
+                onPerson={(payeePerson) => {
+                  change({ payeePerson });
+                }}
+                editing={editing}
+                canName={shareable(state.kind) && !split}
+                open={payeeOpen}
+                onOpen={() => {
+                  setPayeeOpen(true);
+                }}
+                onClose={() => {
+                  setPayeeOpen(false);
+                }}
+              />
+            </div>
           }
           below={
             <>
@@ -565,6 +460,125 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           }
         />
 
+        <div className={lineStyles.card}>
+          <div className={lineStyles.group}>
+            <span className={lineStyles.label}>Date</span>
+            <div className={`${lineStyles.rows} ${bold.date}`}>{date}</div>
+          </div>
+          {(tagging || state.tags.length > 0) && (
+            <section ref={tagsRow} className={lineStyles.group} aria-label="The tags">
+              <span className={lineStyles.label}>Tags</span>
+              <div className={`${lineStyles.rows} ${bold.fact}`}>
+                {tagging ? (
+                  <TagRow
+                    tags={state.tags}
+                    payee={state.payee}
+                    onTags={(tags) => {
+                      change({ tags });
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className={bold.said}
+                    aria-label={`Tags: ${state.tags.join(", ")}`}
+                    onClick={() => {
+                      setTagging(true);
+                    }}
+                  >
+                    {state.tags.join(", ")}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+          {(noteOpen || state.comment !== "") && (
+            <section className={lineStyles.group} aria-label="The note">
+              <span className={lineStyles.label}>Note</span>
+              <div className={`${lineStyles.rows} ${bold.fact}`}>
+                <input
+                  className={bold.note}
+                  type="text"
+                  maxLength={200}
+                  aria-label="Note"
+                  enterKeyHint="done"
+                  value={state.comment}
+                  // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the row opens because the person asked to type in it
+                  autoFocus={noteOpen}
+                  onChange={(event) => {
+                    setNoteOpen(true); // emptied while typing, the row stays until it is left
+                    change({ comment: event.target.value });
+                  }}
+                  onBlur={() => {
+                    setNoteOpen(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== "Escape") return;
+                    event.preventDefault(); // Enter ends the note, it does not save the entry
+                    event.currentTarget.blur();
+                  }}
+                />
+              </div>
+            </section>
+          )}
+          {state.related && (
+            <section className={lineStyles.group} aria-label="Related">
+              <span className={lineStyles.label}>Related</span>
+              <div className={`${lineStyles.rows} ${bold.fact}`}>
+                <button
+                  type="button"
+                  className={bold.said}
+                  aria-haspopup="dialog"
+                  aria-label={`Related to ${rowName(state.related)}`}
+                  onClick={() => {
+                    setSheet("related");
+                  }}
+                >
+                  {rowName(state.related)}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* What the entry may also say, until it does. */}
+        <div className={bold.add} role="group" aria-label="Add to this entry">
+          {split && state.kind === "income" && (
+            <button
+              type="button"
+              onClick={() => {
+                chooseMode("simple");
+              }}
+            >
+              <Icon name="user" />
+              {"Don't split"}
+            </button>
+          )}
+          {!tagging && state.tags.length === 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setTagging(true);
+              }}
+            >
+              <Icon name="hash" />
+              Tags
+            </button>
+          )}
+          {!noteOpen && state.comment === "" && (
+            <button
+              type="button"
+              onClick={() => {
+                setNoteOpen(true);
+              }}
+            >
+              <Icon name="list" />
+              Note
+            </button>
+          )}
+          <EntryMenu items={menu} />
+        </div>
+
         {/* Always in the page, hidden while empty: a live region that appears with its text is not read out. */}
         <p className={styles.personNote} data-testid="person-note" aria-live="polite" hidden={!note}>
           {note}
@@ -574,24 +588,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
             {problem ?? messageOf(save.error)}
           </p>
         )}
-        {tagging && (
-          <TagRow
-            tags={state.tags}
-            payee={state.payee}
-            onTags={(tags) => {
-              change({ tags });
-            }}
-          />
-        )}
-        {keypad && <Keypad onKey={press} places={places} />}
         <div className={`${styles.actions} ${bold.actions}`}>
-          <EntryMenu items={menu} />
-          <button
-            type="submit"
-            className={`${styles.primary} ${bold.save}`}
-            disabled={save.isPending}
-            aria-busy={save.isPending}
-          >
+          <button type="submit" className={styles.primary} disabled={save.isPending} aria-busy={save.isPending}>
             {editing ? "Save changes" : "Save"}
           </button>
         </div>

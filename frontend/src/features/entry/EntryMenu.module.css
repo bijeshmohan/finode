@@ -3,18 +3,17 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: var(--tap);
+  height: var(--tap);
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  background: none;
+  color: var(--muted);
   cursor: pointer;
 }
 .button :global(.icon) {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.3rem;
+  height: 1.3rem;
 }
 .behind {
   position: fixed;

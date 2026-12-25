@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { groups, ids } from "./fixtures";
-import { type BillShare, layOut, linesBody, type LinesState } from "./layout";
-import { type RowState, rowFor } from "./rows";
+import { type BillShare, layOut, linesBody, type LinesState, withRows } from "./layout";
+import { type RowState, rowFor, withAmount } from "./rows";
 
 const row = (choice: string, amount = ""): RowState => ({ ...rowFor(choice), amount, touched: amount !== "" });
 const FOOD = "v-food";
@@ -81,6 +81,51 @@ describe("what the envelopes can cover", () => {
   it("an entry with a person says nothing of envelopes", () => {
     const state = entry({ kind: "transfer", credit: [row(ids.bank)], debit: [row(ids.ada)] });
     expect(body(state).envelopes).toBeNull();
+  });
+});
+
+describe("a bill shared after its rows were filled in", () => {
+  const typed = entry({
+    total: "3,000",
+    credit: [row(ids.bank)],
+    debit: [row(ids.food, "2,000"), row(ids.emi, "1,000")],
+    envelopes: [row(FOOD, "2,000"), row(HOME)],
+  });
+  const bill = { mine: "1000.00", owed: "2000.00" };
+  const values = (state: LinesState, share: BillShare | null) => {
+    const laid = lay(state, share);
+    return [laid.debit.map((r) => r.value), laid.envelopes.map((r) => r.value)];
+  };
+
+  it("shows them scaled to your share, adding up to it, and as typed once nobody shares it", () => {
+    expect(values(typed, bill)).toEqual([
+      ["666.67", "333.33"],
+      ["666.67", "333.33"],
+    ]);
+    expect(lay(typed, bill).scaled).toEqual(["debit", "envelopes"]);
+    expect(body(typed, bill).problem).toBeUndefined();
+    expect(values(typed, null)[0]).toEqual(["2,000", "1,000"]);
+    expect(lay(typed, null).scaled).toEqual([]);
+  });
+
+  it("an amount changed there is of the share, and grows back with the rest when it is all yours again", () => {
+    const key = typed.envelopes[0]?.key ?? "";
+    const now = withRows(typed, "envelopes", lay(typed, bill), (rows) => withAmount(rows, key, "700"));
+    expect(now.typedFor).toEqual({ envelopes: "1000.00" });
+    expect(values(now, bill)).toEqual([
+      ["666.67", "333.33"],
+      ["700", "300.00"],
+    ]);
+    expect(values(now, null)[1]).toEqual(["2100", "900.00"]);
+  });
+
+  it("only what left the budget is scaled for envelopes: a bill paid partly from a deposit", () => {
+    const state = { ...typed, credit: [row(ids.bank, "2,500"), row(ids.fund)], envelopes: [row(FOOD, "2,500")] };
+    expect(values(state, bill)[1]).toEqual(["500"]);
+  });
+
+  it("waits for the server's figures", () => {
+    expect(lay(typed, { mine: "", owed: "" }).scaled).toEqual([]);
   });
 });
 

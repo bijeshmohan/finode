@@ -5,7 +5,7 @@ import re
 from playwright.sync_api import Locator, Page, expect
 
 from .conftest import Api, pick_kind
-from .test_entry import choose, choose_several, from_menu, type_payee
+from .test_entry import choose, choose_several, type_payee
 from .test_entry_lines import amount_of
 
 
@@ -22,10 +22,7 @@ def split(page: Page, *names: str):
 
 
 def open_split(page: Page) -> Locator:
-    if split_row(page).count():
-        split_row(page).click()
-    else:
-        from_menu(page, "Split with people")
+    split_row(page).first.click()
     sheet = page.get_by_role("dialog", name=re.compile("^Split"))
     expect(sheet).to_be_visible()
     return sheet
@@ -73,8 +70,8 @@ def test_a_bill_paid_from_two_accounts_and_shared(signed_in_page: Page, books, a
     choose_several(page, "From", "Checking", "Visa")
     amount_of(page, "Checking").fill("2000")
     split(page, "Alice", "Bob")
-    expect(split_row(page)).to_contain_text("Alice and Bob")
-    expect(split_row(page)).to_contain_text(re.compile(r"owe .*2,000"))
+    expect(split_row(page)).to_have_accessible_name(re.compile("^With Alice and Bob"))
+    expect(split_row(page)).to_have_accessible_name(re.compile(r"owe .*2,000"))
     expect(page.get_by_role("button", name=re.compile("^From"))).to_have_count(2)
     saved(page)
     assert float(api.get(f"/contacts/{alice['id']}")["receivable"]) == 1000
@@ -121,7 +118,7 @@ def test_an_old_expense_is_shared_then_sorted_and_made_ordinary_again(signed_in_
     )
     page.goto(f"/transactions/{entry['id']}/edit")
     split(page, "Alice", "Bob")
-    expect(split_row(page)).to_contain_text("2,000")
+    expect(split_row(page)).to_have_accessible_name(re.compile("2,000"))
     expect(page.get_by_role("region", name="Category")).to_contain_text("1,000")  # your own share of it
     saved(page)
     assert float(api.get(f"/contacts/{alice['id']}")["receivable"]) == 1000
@@ -134,7 +131,7 @@ def test_an_old_expense_is_shared_then_sorted_and_made_ordinary_again(signed_in_
     expect(sheet.get_by_role("region", name="Category")).to_contain_text(re.compile("Groceries.*1,000"))
 
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(split_row(page)).to_contain_text("Alice and Bob")
+    expect(split_row(page)).to_have_accessible_name(re.compile("^With Alice and Bob"))
     split(page, "Alice", "Bob")  # unticked
     expect(page.get_by_role("button", name=re.compile("^Category"))).to_contain_text("Groceries")
     saved(page)
@@ -164,7 +161,7 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     pick_kind(page, "Income")
     page.get_by_label("Amount", exact=True).fill("10000")
     type_payee(page, "Rent, Flat 4B")
-    from_menu(page, "Split with people")
+    split_row(page).click()
     field(page, "Category", "Salary")
     field(page, "Into", "Checking")
     add_people(page, "Alice")
@@ -181,10 +178,13 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     expect(page.get_by_label("Alice's part")).to_have_value("4,000.00")
 
 
-def test_the_menu_button_is_drawn_in_the_kinds_colour(signed_in_page: Page, books, api: Api):
+def test_the_page_keeps_the_apps_own_colours_whatever_the_kind(signed_in_page: Page, books, api: Api):
+    """The kind's colour is only on its mark (the owner's choice, 2026-12-25)."""
     page = signed_in_page
-    person(api)
-    page.goto("/transactions/new")
-    ink = page.locator("[data-entry-kind]").evaluate("(el) => getComputedStyle(el).color")
-    more = page.get_by_role("button", name="More", exact=True).evaluate("(el) => getComputedStyle(el).color")
-    assert ink == "rgb(255, 255, 255)" and more == ink, (ink, more)
+    seen = set()
+    for kind in ("expense", "income", "transfer"):
+        page.goto(f"/transactions/new?kind={kind}")
+        mark = page.get_by_role("button", name=re.compile("^Kind: ")).locator("[data-kind]")
+        expect(mark).to_have_attribute("data-kind", kind)
+        seen.add(page.locator("main form").evaluate("(el) => getComputedStyle(el).color"))
+    assert seen == {page.evaluate("getComputedStyle(document.body).color")}, seen

@@ -1,4 +1,4 @@
-// The Add page's tag row (the owner's choice, 2026-12-14): one row right above the keypad. A search button, then the
+// The Add page's tag row (the owner's choice, 2026-12-14): one row of chips, in the entry's Tags row. A search button, then the
 // tags on the entry and the ones suggested for it (the payee's usual tags first, then the most recent, from
 // /api/tags/suggestions); a tap puts a tag on or takes it off. Search turns the row into a field: matches among the
 // person's tags show above it, Create last for a new name, and a name that breaks a rule says why (lib/tags.ts).

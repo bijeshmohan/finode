@@ -1,4 +1,4 @@
-/* The + sheet's three kinds: big rows, each led by the dot of its page's colour. */
+/* The + sheet's three kinds: big rows, each led by the dot of its colour. */
 .rows {
   display: flex;
   flex-direction: column;
@@ -59,6 +59,14 @@
 .dot[data-kind="transfer"] {
   background: var(--transfer-dot);
   color: var(--transfer-dot-ink);
+}
+.small {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.small :global(.icon) {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 .tip {
   margin: var(--space-3) 0 0;

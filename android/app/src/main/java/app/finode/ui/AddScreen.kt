@@ -47,16 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.finode.api.Api
@@ -87,7 +85,6 @@ import app.finode.entry.editStart
 import app.finode.entry.groupOf
 import app.finode.entry.incomeShare
 import app.finode.entry.layOut
-import app.finode.entry.namesOf
 import app.finode.entry.offered
 import app.finode.entry.optionOf
 import app.finode.entry.side
@@ -188,8 +185,8 @@ private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, 
     }
 }
 
-/** What the page's "…" menu asks more about, a small sheet each. */
-private enum class Panel(val title: String) { NOTE("Note"), POSTING("Posting day"), RELATED("Related entry"), INCOME("Split with people") }
+/** What the form asks more about, a small sheet each. */
+private enum class Panel(val title: String) { POSTING("Posting day"), RELATED("Related entry"), INCOME("Split with people") }
 
 /** A row being chosen: one there is, or the one still open ([row] null). */
 private data class Picking(val part: Part, val row: String?)
@@ -230,7 +227,11 @@ private fun EntryEditor(
         // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
         mutableStateOf(started(form).let { if (startKind != null && editId == null) it.turned(startKind, form.groups) else it })
     }
+    // The row that takes the number pad next.
     var typing by remember { mutableStateOf<TypingRow?>(null) }
+    val focus = LocalFocusManager.current
+    // A new entry starts at its amount, with the number pad up.
+    val starts = remember { editId == null && card.total.isEmpty() }
     var date by rememberSaveable { mutableStateOf(form.date) }
     var payee by rememberSaveable { mutableStateOf(form.payee) }
     var note by rememberSaveable { mutableStateOf(form.comment) }
@@ -253,8 +254,10 @@ private fun EntryEditor(
     var splittingBill by remember { mutableStateOf(false) }
     // The payee is being typed, in its place under the amount.
     var naming by rememberSaveable { mutableStateOf(false) }
-    // The tag row shows above the keypad.
+    // The Tags row shows what can be chosen.
     var tagging by rememberSaveable { mutableStateOf(false) }
+    // The note is being typed, in its own row.
+    var noting by remember { mutableStateOf(false) }
     // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
     var sharesIncome by rememberSaveable { mutableStateOf(false) }
     var people by remember { mutableStateOf(emptyList<String>()) }
@@ -311,14 +314,14 @@ private fun EntryEditor(
         panel = Panel.INCOME
     }
 
-    // The ones ticked become the part's rows; the keypad moves to the first that waits for its amount.
+    // The ones ticked become the part's rows; the number pad goes to the first that waits for its amount.
     fun choose(ids: List<String>, part: Part) {
         picking = null
         if (ids.size > 1 && part != Part.ENVELOPES && ids.any { groupOf(it, groups) == "People" }) {
             problem = "A person goes alone on their side."
             return
         }
-        card = card.ticked(ids, part)
+        card = card.asDrawn(part, laid).ticked(ids, part)
         val rows = card[part]
         typing = rows.firstOrNull { it.amount.isEmpty() }?.takeIf { rows.size > 1 }?.let { TypingRow(part, it.id) }
     }
@@ -329,7 +332,7 @@ private fun EntryEditor(
         val part = new.picking.part
         val options = if (part == Part.ENVELOPES) envelopes else offered(side(kind, part), groups).flatMap { it.options }
         val option = options.firstOrNull { it.id !in new.known } ?: return@LaunchedEffect
-        card = card.chosen(option.id, part, new.picking.row)
+        card = card.asDrawn(part, laid).chosen(option.id, part, new.picking.row)
         made = null
     }
 
@@ -384,7 +387,7 @@ private fun EntryEditor(
         // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
         // envelope need its figures.
         val waiting = share != null && share.mine.isEmpty()
-        if (waiting && (card.to.size > 1 || card.envelopes.isNotEmpty())) {
+        if (waiting && (card.to.size > 1 || card.to.any { it.amount.isNotEmpty() } || card.envelopes.isNotEmpty())) {
             problem = previewNote ?: "Working out your share: try again in a moment"
             return null
         }
@@ -421,154 +424,191 @@ private fun EntryEditor(
         }
     }
 
-    // An entry's page takes its kind's colour (2026-12-13).
-    KindPage(kind) { paint ->
-        val row = typing?.takeIf { at -> card[at.part].size > 1 }?.let { at -> card[at.part].firstOrNull { it.id == at.id } }
-        val dense = laid.count >= DENSE_CARD
-        val canOutside = laid.person && !isShared
-        // The accounts chosen, which may post on a day of their own (a card that posts later).
-        val postings = if (sharedIncome) emptyList() else {
-            listOf(Part.FROM, Part.TO).filter { it != categoryPart(kind) }
-                .flatMap { part -> card[part].filter { groupOf(it.choice, groups) != "People" }.map { part to it } }
-        }
-        BoldEntryPage(
-            paint = paint,
-            kind = kind,
-            amount = card.total,
-            typing = row == null && !naming,
-            naming = naming,
-            dateLabel = if (date == books.today) "Today" else dateChip(date, books.today),
-            books = books,
-            modifier = modifier,
-            dense = dense,
-            payee = {
-                val someone = if (canName) suggestions.people else emptyList()
-                fun take(name: String, who: PersonRef?): () -> Unit = {
-                    pickedName = name
-                    payee = name
-                    if (who != null) person = who
+    val canOutside = laid.person && !isShared
+    // The accounts chosen, which may post on a day of their own (a card that posts later).
+    val postings = if (sharedIncome) emptyList() else {
+        listOf(Part.FROM, Part.TO).filter { it != categoryPart(kind) }
+            .flatMap { part -> card[part].filter { groupOf(it.choice, groups) != "People" }.map { part to it } }
+    }
+    // The number pad and the keyboard are only for what is being typed: anything else puts them away.
+    fun rest() {
+        focus.clearFocus()
+        tagging = false
+        naming = false
+    }
+    fun pick(part: Part, row: String?) {
+        rest()
+        picking = Picking(part, row)
+    }
+    fun shareWith() {
+        rest()
+        if (kind == Kind.EXPENSE) splittingBill = true else if (sharesIncome) panel = Panel.INCOME else shareIncome(true)
+    }
+    val labels = tagsOf(tags)
+    // The first account still to choose: where the number pad's Next goes.
+    val open = listOf(Part.FROM, Part.TO).firstOrNull { it != categoryPart(kind) && card[it].isEmpty() }
+    FormPage(
+        kind = kind,
+        modifier = modifier,
+        saving = saving,
+        problem = problem,
+        quiet = naming,
+        // What the entry does not say yet. Once said it is a row, and gone from here.
+        tools = buildList {
+            if (!tagging && labels.isEmpty()) {
+                add(
+                    MenuLine("Tags", "hash") {
+                        rest()
+                        tagging = true
+                    },
+                )
+            }
+            if (!noting && note.isBlank()) {
+                add(
+                    MenuLine("Note", "list") {
+                        rest()
+                        noting = true
+                    },
+                )
+            }
+        },
+        menu = buildList {
+            if (kind == Kind.TRANSFER) {
+                add(
+                    MenuLine("Swap From and To", "swap") {
+                        typing = null
+                        card = card.swapped()
+                    },
+                )
+            }
+            if (postings.isNotEmpty()) {
+                add(
+                    MenuLine("Posting day", "calendar") {
+                        rest()
+                        panel = Panel.POSTING
+                    },
+                )
+            }
+            // A large loan kept apart from the budget.
+            if (canOutside) add(MenuLine("Outside the budget", "budget", on = outside) { outside = !outside })
+        },
+        onClose = { onBack?.invoke() },
+        onKind = { turn(it) },
+        onSave = { save() },
+        amount = { room ->
+            Figure(
+                card.total,
+                { card = card.copy(total = it) },
+                dense = laid.count >= DENSE_CARD,
+                room = room,
+                books = books,
+                wanted = starts,
+                onFocus = {
                     naming = false
-                }
-                PayeeLine(
-                    payee, naming, dense, paint,
-                    suggested = suggestions.names.map { it to take(it, null) } + someone.map { "@" + it.name to take(it.name, it) },
-                    onOpen = { naming = true },
-                    onType = { payee = it },
-                    onDone = { naming = false },
-                )
-                if (!naming) {
-                    if (isShared) {
-                        val names = peopleGroup?.options.orEmpty().filter { it.id in (if (sharesBill) bill.people else people) }.map { it.label }
-                        QuietLine(sharedWords(names, worked, previewNote, draftShare, money), "user", paint) {
-                            if (sharesBill) splittingBill = true else panel = Panel.INCOME
-                        }
-                    }
-                    val labels = tagsOf(tags)
-                    if (labels.isNotEmpty() || note.isNotBlank()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (labels.isNotEmpty()) QuietLine(labels.joinToString(", "), "tag", paint, Modifier.weight(1f, fill = false)) { tagging = !tagging }
-                            if (note.isNotBlank()) QuietLine(note.trim(), "list", paint, Modifier.weight(1f, fill = false)) { panel = Panel.NOTE }
-                        }
-                    }
-                    related?.let { QuietLine("Related to ${it.title}", "link", paint) { panel = Panel.RELATED } }
-                    person?.takeIf { canName }?.let { QuietLine("In ${it.name}'s activity, nothing owed", "close", paint, action = "Take ${it.name} off") { person = null } }
-                    if (canOutside && outside) QuietLine("Outside the budget", "close", paint, action = "Count it in the budget") { outside = false }
-                }
-            },
-            rows = {
-                EntryCardView(
-                    card, laid, groups, envelopes, books, paint, typing,
-                    onType = { typing = it },
-                    onPick = { part, at -> picking = Picking(part, at.id.takeIf { at.choice != null }) },
-                )
-            },
-            tagRow = if (tagging) ({ TagRow(api, tagsOf(tags), { tags = it.joinToString(", ") }, payee, paint) }) else null,
-            keypadAmount = row?.amount ?: card.total,
-            problem = problem,
-            saving = saving,
-            saveLabel = if (editId != null) "Save changes" else "Save",
-            // Everything an entry may also say, a line each. What was said reads as quiet text under the payee.
-            menu = buildList {
-                add(MenuLine("Tags", "tag") { tagging = !tagging })
-                if (canShare) {
-                    add(
-                        MenuLine("Split with people", "user") {
-                            if (kind == Kind.EXPENSE) splittingBill = true else if (sharesIncome) panel = Panel.INCOME else shareIncome(true)
-                        },
-                    )
-                }
-                add(MenuLine("Note", "list") { panel = Panel.NOTE })
-                if (kind == Kind.TRANSFER) {
-                    add(
-                        MenuLine("Swap From and To", "swap") {
-                            typing = null
-                            card = card.swapped()
-                        },
-                    )
-                }
-                if (postings.isNotEmpty()) add(MenuLine("Posting day", "calendar") { panel = Panel.POSTING })
-                if (related != null) add(MenuLine("Related entry", "link") { panel = Panel.RELATED })
-                // A large loan kept apart from the budget.
-                if (canOutside) add(MenuLine("Outside the budget", "budget", on = outside) { outside = !outside })
-            },
-            onClose = { onBack?.invoke() },
-            onKind = { turn(it) },
-            onDate = { choosing = Choosing(null) },
-            onKeypad = { typed ->
-                val at = typing
-                card = if (row != null && at != null) card.changed(at.part, at.id) { it.copy(amount = typed) } else card.copy(total = typed)
-            },
-            onAmountTap = {
-                typing = null
+                    tagging = false
+                },
+                onNext = open?.let { part -> { pick(part, null) } },
+            )
+        },
+        payee = {
+            val someone = if (canName) suggestions.people else emptyList()
+            fun take(name: String, who: PersonRef?): () -> Unit = {
+                pickedName = name
+                payee = name
+                if (who != null) person = who
                 naming = false
-            },
-            onSave = { save() },
+            }
+            PayeeLine(
+                payee, naming, laid.count >= DENSE_CARD,
+                suggested = suggestions.names.map { it to take(it, null) } + someone.map { "@" + it.name to take(it.name, it) },
+                onOpen = {
+                    tagging = false
+                    naming = true
+                },
+                onType = { payee = it },
+                onDone = { naming = false },
+            )
+            person?.takeIf { canName && !naming }?.let { QuietLine("In ${it.name}'s activity, nothing owed", "close", action = "Take ${it.name} off") { person = null } }
+        },
+    ) {
+        val shared = if (!canShare) null else if (!isShared) SharedWith(emptyList(), null, none = true) { shareWith() } else {
+            val shares = worked?.expense?.shares.orEmpty().associate { it.contactId to it.shareAmount }
+            val chosen = peopleGroup?.options.orEmpty().filter { it.id in (if (sharesBill) bill.people else people) }
+            SharedWith(chosen.map { it.label to shares[it.id] }, sharedNote(chosen.isEmpty(), worked, previewNote, draftShare, money), mine = worked?.expense?.userShare) { shareWith() }
+        }
+        EntryCardView(
+            card, laid, groups, envelopes, books, shared, typing,
+            onAmount = { part, id, typed -> card = card.asDrawn(part, laid).changed(part, id) { it.copy(amount = typed) } },
+            onPick = { part, at -> pick(part, at.id.takeIf { at.choice != null }) },
         )
-        panel?.let { which ->
-            ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = paint.page) {
-                Column(
-                    Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(which.title, color = paint.ink, style = MaterialTheme.typography.titleLarge)
-                    when (which) {
-                        Panel.NOTE -> FocusedField(note, { note = it }, "Note", singleLine = false) { panel = null }
-                        Panel.POSTING -> postings.forEach { (part, at) ->
-                            PostingDay(
-                                optionOf(at.choice, groups)?.label ?: "The account", at.postsOn, books,
-                                onChoose = { choosing = Choosing(TypingRow(part, at.id)) },
-                                onClear = { card = card.changed(part, at.id) { it.copy(postsOn = null) } },
+        FactsCard(
+            date = if (date == books.today) "Today" else dateChip(date, books.today),
+            onDate = {
+                rest()
+                choosing = Choosing(null)
+            },
+            tags = labels,
+            onTags = {
+                rest()
+                tagging = true
+            },
+            tagRow = if (tagging) ({ TagRow(api, labels, { tags = it.joinToString(", ") }, payee) { rest() } }) else null,
+            note = note,
+            noting = noting,
+            onNote = { note = it },
+            onNoting = { noting = it },
+            related = related?.title,
+            onRelated = {
+                rest()
+                panel = Panel.RELATED
+            },
+            onInside = if (canOutside && outside) ({ outside = false }) else null,
+        )
+    }
+    panel?.let { which ->
+        val t = LocalTokens.current
+        ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = t.bg) {
+            Column(
+                Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(which.title, color = t.text, style = MaterialTheme.typography.titleLarge)
+                when (which) {
+                    Panel.POSTING -> postings.forEach { (part, at) ->
+                        PostingDay(
+                            optionOf(at.choice, groups)?.label ?: "The account", at.postsOn, books,
+                            onChoose = { choosing = Choosing(TypingRow(part, at.id)) },
+                            onClear = { card = card.changed(part, at.id) { it.copy(postsOn = null) } },
+                        )
+                    }
+                    Panel.RELATED -> related?.let { r ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Related to", color = t.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(r.title + " · " + dateChip(r.date, books.today), color = t.text, style = MaterialTheme.typography.bodyLarge)
+                            }
+                            IconButton(
+                                onClick = {
+                                    related = null
+                                    panel = null
+                                },
+                            ) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Not related") }
+                        }
+                    }
+                    Panel.INCOME -> if (kind == Kind.INCOME && peopleGroup != null) {
+                        TickRow("Shared with people", sharesIncome) { shareIncome(!sharesIncome) }
+                        if (sharesIncome) {
+                            IncomeShareFields(
+                                peopleGroup.options, people, values, received, othersReceived, worked?.income, books,
+                                note = previewNote ?: (draftShare as? ShareDraft.Missing)?.what?.takeIf { people.isNotEmpty() }
+                                    ?: "Share an income you received with the people you choose.",
+                                onPeople = { people = it },
+                                onOthers = { othersReceived = !othersReceived },
                             )
                         }
-                        Panel.RELATED -> related?.let { r ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Related to", color = paint.muted, style = MaterialTheme.typography.bodySmall)
-                                    Text(r.title + " · " + dateChip(r.date, books.today), color = paint.ink, style = MaterialTheme.typography.bodyLarge)
-                                }
-                                IconButton(
-                                    onClick = {
-                                        related = null
-                                        panel = null
-                                    },
-                                ) { FinIcon("close", size = 20.dp, tint = paint.muted, label = "Not related") }
-                            }
-                        }
-                        Panel.INCOME -> if (kind == Kind.INCOME && peopleGroup != null) {
-                            TickRow("Shared with people", sharesIncome) { shareIncome(!sharesIncome) }
-                            if (sharesIncome) {
-                                IncomeShareFields(
-                                    peopleGroup.options, people, values, received, othersReceived, worked?.income, books,
-                                    note = previewNote ?: (draftShare as? ShareDraft.Missing)?.what?.takeIf { people.isNotEmpty() }
-                                        ?: "Share an income you received with the people you choose.",
-                                    onPeople = { people = it },
-                                    onOthers = { othersReceived = !othersReceived },
-                                )
-                            }
-                        }
                     }
-                    Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
                 }
+                Button(onClick = { panel = null }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Done") }
             }
         }
     }
@@ -603,7 +643,7 @@ private fun EntryEditor(
             },
             onMany = if (sharedIncome) null else ({ ids -> choose(ids, at.part) }),
         ) { id ->
-            card = card.chosen(id, at.part, at.row)
+            card = card.asDrawn(at.part, laid).chosen(id, at.part, at.row)
             picking = null
         }
     }
@@ -651,33 +691,16 @@ private fun EntryEditor(
 
 private const val DAY_MS = 86_400_000L
 
-/** A field that has the keyboard as soon as its sheet opens. */
-@Composable
-private fun FocusedField(value: String, onChange: (String) -> Unit, label: String, singleLine: Boolean, onDone: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    FilledField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = singleLine,
-        keyboardOptions = if (singleLine) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-    )
-}
-
-/** Who shares it, and what they owe: "Asha and Ravi owe ₹2,000", or what the server or the split still asks for. */
-private fun sharedWords(names: List<String>, worked: SharePreview?, note: String?, draft: ShareDraft, money: (String) -> String): String {
-    val expense = worked?.expense
+/** What a shared entry still asks for, or what an income shared with people leaves you; none once the shares say it all. */
+private fun sharedNote(nobody: Boolean, worked: SharePreview?, note: String?, draft: ShareDraft, money: (String) -> String): String? {
     val income = worked?.income
     return when {
-        names.isEmpty() -> "Choose who shares it"
-        expense != null -> "${namesOf(names)} ${if (names.size == 1) "owes" else "owe"} ${money(expense.othersOwe)}"
-        income != null -> "${namesOf(names)}, yours ${money(income.yourIncome)}"
+        nobody -> "Choose who shares it"
+        income != null -> "Yours ${money(income.yourIncome)}"
+        worked?.expense != null -> null
         note != null -> note
-        draft is ShareDraft.Missing -> "${namesOf(names)}: ${draft.what}"
-        else -> namesOf(names)
+        draft is ShareDraft.Missing -> draft.what
+        else -> null
     }
 }
 

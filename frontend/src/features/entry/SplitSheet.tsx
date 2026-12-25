@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { messageOf } from "../../api/messages";
 import { useSignedMoney } from "../../app/currency";
-import { Icon } from "../../components/Icon";
+import lines from "../../components/lines/Lines.module.css";
 import { Sheet } from "../../components/Sheet";
 import { positive } from "../../lib/split";
 import { type EntryFormView, type SharePreviewAsk, useSharePreview } from "./queries";
@@ -184,37 +184,81 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
   );
 }
 
-/** The split on the Add screen: a quiet line under the payee that says who and how much they owe, and opens the sheet to
- * change it. */
-export function SplitRow({
+/** Who shares the entry, in the Add screen's card, right after its account and before what it was for, since that is
+ * said of one's own share only (the owner's choice, 2026-12-25). "Just me" until people are chosen; then each with what
+ * they owe, and one's own share. A tap opens the sheet to change it. */
+export function SplitPart({
   share,
+  opens,
   people,
   total,
-  className,
   onOpen,
 }: {
-  share: ExpenseShareState;
+  /** null: nobody shares it. */
+  share: ExpenseShareState | null;
+  /** Whether a tap opens a sheet (an income asks on the page). */
+  opens: boolean;
   people: EntryFormView["people"];
   total: string;
-  className: string | undefined;
   onOpen: () => void;
 }) {
   const cash = useSignedMoney();
-  const ask = askOf(total, share);
+  const ask = share && askOf(total, share);
   const preview = useSharePreview(ask);
-  const names = people.filter((p) => share.people.some((q) => q.contactId === p.id)).map((p) => p.name);
+  const theirs = people.filter((p) => share?.people.some((q) => q.contactId === p.id));
   const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
   const says = bill
-    ? `${names.length === 1 ? "owes" : "owe"} ${cash(bill.others_owe, "")}`
+    ? `${theirs.length === 1 ? "owes" : "owe"} ${cash(bill.others_owe, "")}`
     : ask !== null && preview.isError
       ? messageOf(preview.error)
       : "";
   return (
-    <button type="button" className={className} aria-haspopup="dialog" onClick={onOpen}>
-      <Icon name="user" />
-      <span>
-        <span className="sr-only">With</span> {namesOf(names)} <span aria-live="polite">{says}</span>
-      </span>
-    </button>
+    <section className={lines.group} aria-labelledby="split-with">
+      <h2 id="split-with" className={lines.label}>
+        With
+      </h2>
+      <div className={theirs.length > 1 ? `${lines.rows} ${lines.several}` : lines.rows}>
+        {theirs.length === 0 && (
+          <div className={lines.row} data-open="">
+            <button
+              type="button"
+              className={lines.pick}
+              aria-haspopup={opens ? "dialog" : undefined}
+              aria-label="With: just me"
+              onClick={onOpen}
+            >
+              <span className={lines.name}>Just me</span>
+            </button>
+          </div>
+        )}
+        {theirs.map((p, index) => {
+          const part = bill?.shares.find((s) => s.contact_id === p.id)?.share_amount;
+          return (
+            <div key={p.id} className={lines.row}>
+              <button
+                type="button"
+                className={lines.pick}
+                aria-haspopup="dialog"
+                aria-label={index === 0 ? `With ${namesOf(theirs.map((q) => q.name))} ${says}`.trim() : p.name}
+                onClick={onOpen}
+              >
+                <span className={lines.name}>{p.name}</span>
+              </button>
+              {part && (
+                <span className={lines.rowAmount}>
+                  <span className={lines.figure}>{cash(part, "")}</span>
+                </span>
+              )}
+            </div>
+          );
+        })}
+        {bill && <p className={lines.scaled}>{`Your share ${cash(bill.user_share, "")}`}</p>}
+        {ask !== null && preview.isError && (
+          <p className={lines.over} aria-live="polite">
+            {says}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }

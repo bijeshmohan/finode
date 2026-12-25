@@ -121,6 +121,21 @@ export function envelopeAfter(balance: string, amount: string, back: boolean): {
   return { amount: after.abs().toString(), short: after.lt(0) };
 }
 
+/** Amounts typed for `from`, in the same proportions for `to` (a bill's whole, then one's own share of it). Amounts that
+ * were all of `from` are all of `to`: the last takes what rounding leaves. An empty one stays empty. */
+export function scaled(amounts: string[], from: string, to: string, places: number): string[] {
+  const [base, goal] = [read(from), read(to)];
+  if (!base?.gt(0) || !goal?.gt(0) || base.eq(goal)) return amounts;
+  const parts = amounts.map((text) => read(text)?.times(goal).div(base).round(places) ?? null);
+  const last = parts.findLastIndex((part) => part !== null);
+  if (sum(amounts).eq(base)) {
+    parts[last] = goal.minus(
+      parts.reduce<Big>((all, part, i) => (part && i !== last ? all.plus(part) : all), new Big(0)),
+    );
+  }
+  return parts.map((part) => part?.toFixed(places).replace(/\.0+$/, "") ?? "");
+}
+
 /** What several amounts come to together. */
 export function sumOf(amounts: string[]): string {
   return sum(amounts).toString();

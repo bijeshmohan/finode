@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What one row can be, in a sheet: accounts by type with their balances, categories with their icons, or envelopes with
+/// What one row can be, a page of the record form's own sheet (2026-12-25, no sheet over a sheet): accounts by type with their balances, categories with their icons, or envelopes with
 /// what each holds. The search box also makes a new one of the name typed. Where a part may hold several, Select (top
 /// right, where Photos and Mail put it) ticks more than one (2026-12-15).
-struct PickerSheet: View {
+struct PickerPage: View {
     var title = "Choose"
     let groups: [PickGroup]
     let books: Books
@@ -35,40 +35,37 @@ struct PickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if groups.allSatisfy(\.options.isEmpty) && makes == nil {
-                    Text("Nothing to choose yet: add one in finode first.").foregroundStyle(Tokens.muted)
-                }
-                ForEach(shown, id: \.title) { group in
-                    // One list needs no heading: the sheet's title says it.
-                    if groups.count > 1 {
-                        Section(group.title == "Expenses" ? "Expense categories" : group.title == "Income" ? "Income categories" : group.title) { rows(group) }
-                    } else {
-                        Section { rows(group) }
-                    }
-                }
-                if makes != nil && ticked == nil {
-                    let name = typed.trimmingCharacters(in: .whitespaces)
-                    Button(name.isEmpty ? "New \(noun)" : "New \(noun) “\(name)”", systemImage: "plus") { onNew(name) }
+        List {
+            if groups.allSatisfy(\.options.isEmpty) && makes == nil {
+                Text("Nothing to choose yet: add one in finode first.").foregroundStyle(Tokens.muted)
+            }
+            ForEach(shown, id: \.title) { group in
+                // One list needs no heading: the sheet's title says it.
+                if groups.count > 1 {
+                    Section(group.title == "Expenses" ? "Expense categories" : group.title == "Income" ? "Income categories" : group.title) { rows(group) }
+                } else {
+                    Section { rows(group) }
                 }
             }
-            .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: makes == nil ? "Search" : "Search or add new")
-            .navigationTitle(ticked.map { "\($0.count) selected" } ?? title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if onMany != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        if let ticked {
-                            Button("Done") { done(ticked) }.buttonStyle(.inkProminent)
-                        } else {
-                            Button("Select") { withAnimation(.snappy) { ticked = [] } }
-                        }
+            if makes != nil && ticked == nil {
+                let name = typed.trimmingCharacters(in: .whitespaces)
+                Button(name.isEmpty ? "New \(noun)" : "New \(noun) “\(name)”", systemImage: "plus") { onNew(name) }
+            }
+        }
+        .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: makes == nil ? "Search" : "Search or add new")
+        .navigationTitle(ticked.map { "\($0.count) selected" } ?? title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if onMany != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if let ticked {
+                        Button("Done") { done(ticked) }.buttonStyle(.inkProminent)
+                    } else {
+                        Button("Select") { withAnimation(.snappy) { ticked = [] } }
                     }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func rows(_ group: PickGroup) -> some View {
@@ -89,6 +86,8 @@ struct PickerSheet: View {
                             .accessibilityHidden(true)
                     } else if option.balance == nil, let icon = option.icon {
                         IconTile(name: icon, size: 30, tint: option.tint)
+                    } else if let icon = option.icon {
+                        TypeSymbol(icon: icon, inBudget: budgetGroups.contains(group.title)).frame(width: 26)
                     }
                     Text(option.label).foregroundStyle(Tokens.text)
                     Spacer()
@@ -117,5 +116,17 @@ struct PickerSheet: View {
 
     private func done(_ chosen: [String]) {
         onMany?(groups.flatMap { $0.options.map(\.id) }.filter { chosen.contains($0) })
+    }
+}
+
+/// The same choices in a sheet of their own, for a form's single field.
+struct PickerSheet: View {
+    let groups: [PickGroup]
+    let books: Books
+    let onPick: (String) -> Void
+
+    var body: some View {
+        NavigationStack { PickerPage(groups: groups, books: books, onPick: onPick) }
+            .presentationDetents([.medium, .large])
     }
 }

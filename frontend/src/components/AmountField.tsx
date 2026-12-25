@@ -23,8 +23,6 @@ interface AmountFieldProps {
   invalid?: boolean;
   /** Written the short way (the Add screen): 0 while empty, 1,740 and not 1,740.00. */
   short?: boolean;
-  /** The screen brings its own keypad (the Add screen on a phone): the phone's keyboard stays down. */
-  keypad?: boolean;
 }
 
 const KEPT = /[\d.-]/;
@@ -80,7 +78,6 @@ export function AmountField({
   autoFocus = false,
   invalid,
   short = false,
-  keypad = false,
 }: AmountFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const zero = places && !short ? `0.${"0".repeat(places)}` : "0";
@@ -105,9 +102,9 @@ export function AmountField({
         className={styles.input}
         style={big ? widthOf(value, zero) : undefined}
         type="text"
-        inputMode={keypad ? "none" : "decimal"}
+        inputMode="decimal"
         autoComplete="off"
-        // The Add screen's amount on a computer (the screen decides; never on a phone, where it would raise the keypad).
+        // The Add screen's amount, on a new entry: the first thing to say.
         // eslint-disable-next-line jsx-a11y-x/no-autofocus
         autoFocus={autoFocus}
         placeholder={zero}

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -30,10 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
@@ -73,8 +71,8 @@ internal fun BillSplitSheet(
 ) {
     val t = LocalTokens.current
     var split by remember { mutableStateOf(start) }
-    // Whose box the keypad types into: a person's id, or null for you.
-    var typing by remember { mutableStateOf<String?>(null) }
+    // Whose box takes the number pad next: a person's id, "" for you.
+    var wanted by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<ExpensePreview?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val valued = split.method != Method.EQUAL
@@ -124,25 +122,26 @@ internal fun BillSplitSheet(
                 }
                 if (on && valued) {
                     val typed = split.valueOf(id)
+                    val label = if (id == null) "Your share" else "$name's share"
                     Box(
                         Modifier
                             .width(104.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(t.bg)
-                            .border(if (typing == id) 2.dp else 1.dp, if (typing == id) t.text else t.border, RoundedCornerShape(10.dp))
-                            .clickable(onClickLabel = "Type this share") { typing = id }
-                            .semantics { contentDescription = (if (id == null) "Your share" else "$name's share") + " $typed" }
+                            .border(1.dp, t.outline, RoundedCornerShape(10.dp))
+                            .clickable(onClickLabel = "Type this share") { wanted = id.orEmpty() }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.CenterEnd,
                     ) {
-                        Text(
-                            if (split.method == Method.EXACT && typed.isNotEmpty()) formatMoney(typed, books.grouping) else typed,
-                            color = t.text,
-                            fontFamily = FigureFont,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            modifier = Modifier.fillMaxWidth(),
+                        AmountField(
+                            typed,
+                            { split = split.withValue(id, it) },
+                            books,
+                            placeholder = "0",
+                            label = label,
+                            style = MaterialTheme.typography.bodyLarge.copy(color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold),
+                            wanted = wanted == id.orEmpty(),
+                            onFocus = { wanted = null },
                         )
                     }
                 }
@@ -156,7 +155,7 @@ internal fun BillSplitSheet(
                 checked = on,
                 onCheckedChange = {
                     split = split.toggled(id)
-                    typing = id.takeIf { it in split.people }
+                    wanted = id.takeIf { it in split.people }
                 },
                 shapes = pieceShapes(),
                 colors = pieceColors(chosen = blue?.first ?: t.containerHigh),
@@ -172,7 +171,7 @@ internal fun BillSplitSheet(
         containerColor = t.bg,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (total.isEmpty()) "Split" else "Split ${money(total)}",
@@ -185,7 +184,7 @@ internal fun BillSplitSheet(
             }
             KindToggle(Method.entries.map { it.key to it.label }, split.method.key) { key ->
                 split = split.using(Method.entries.first { it.key == key })
-                typing = null
+                wanted = null
             }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -203,10 +202,6 @@ internal fun BillSplitSheet(
                 } else {
                     note?.let { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium) }
                 }
-            }
-            if (valued) {
-                val paper = KindPaint(page = t.bg, ink = t.text, button = t.text, buttonInk = t.bg, dot = t.text, dotInk = t.bg)
-                TonalKeypad(split.valueOf(typing), paper) { split = split.withValue(typing, it) }
             }
         }
     }

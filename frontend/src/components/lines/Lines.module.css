@@ -1,17 +1,15 @@
-/* The Add screen's quiet page: the amount and what is said under it, then a row for each account, category and envelope. */
+/* The Add screen's form: the amount and the payee, then a card with a labelled part for the accounts, the categories and the
+   envelopes (the labels and their order are the entry's own page's, features/transactions/Slip). */
 .said {
   display: flex;
-  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-2-5);
-  padding-block: var(--said-pad, var(--space-4));
+  gap: var(--space-2);
+  padding-block: var(--space-2) var(--space-2);
 }
-/* Many rows: the amount gives them some of its room, so the page still fits without scrolling. */
 .said.close {
-  gap: var(--space-1);
-  padding-block: 0 var(--space-3);
+  gap: 0;
+  padding-block: 0;
 }
 .total {
   --text-hero: 1em;
@@ -27,8 +25,8 @@
 }
 .symbol {
   padding-top: 0.32em;
-  color: var(--text);
-  font-size: 0.38em;
+  color: var(--muted);
+  font-size: 0.45em;
   font-weight: 600;
   line-height: 1;
 }
@@ -40,17 +38,42 @@
   font-weight: 500;
 }
 .card {
+  --label: 5rem;
   --row-h: 3.25rem;
-  --tile: 1.9rem;
-  --tile-icon: 1.1rem;
+  --tile: 1.65rem;
+  --tile-icon: 1.05rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 .dense {
-  --row-h: 2.4rem;
-  --tile: 1.65rem;
+  --row-h: 2.75rem;
 }
-/* A part (its accounts, its categories): a hairline between two parts, none inside one. */
+/* A part: its label at the left, what it holds beside it; a hairline between two parts, none inside one. */
+.group {
+  display: flex;
+}
 .group + .group {
   border-top: 1px solid var(--border);
+}
+.label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--label);
+  height: var(--row-h);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  font-weight: 450;
+}
+.rows {
+  flex: 1;
+  min-width: 0;
+}
+.group:has(.several) {
+  --row-h: 2.6rem;
 }
 .row {
   display: flex;
@@ -58,10 +81,11 @@
   gap: var(--space-2);
 }
 .pick {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
   min-height: var(--row-h);
   padding: 0;
@@ -72,25 +96,31 @@
   text-align: left;
   cursor: pointer;
 }
+/* The label is part of what is tapped. */
+.pick::after {
+  position: absolute;
+  inset: 0 0 0 calc(-1 * var(--label));
+  content: "";
+}
 .mark {
   display: grid;
   flex: none;
   place-items: center;
-  box-sizing: border-box;
-  width: var(--tile);
+  width: 1.4rem;
   height: var(--tile);
-  color: var(--text);
+  color: var(--muted);
 }
 .mark svg {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.3rem;
+  height: 1.3rem;
+}
+/* An account's type, as everywhere: blue in the budget, grey outside it. */
+.budget {
+  color: var(--tint-blue-ink);
 }
 .pick [data-icon-tile] svg {
   width: var(--tile-icon);
   height: var(--tile-icon);
-}
-.row[data-open] .mark {
-  color: var(--muted);
 }
 .text {
   display: flex;
@@ -100,21 +130,17 @@
   column-gap: var(--space-1-5);
   min-width: 0;
 }
-/* From, To or Into, before the name of the account. */
-.way {
-  color: var(--muted);
-}
 .name {
   overflow: hidden;
   max-width: 100%;
   font-size: var(--text-input);
-  font-weight: 600;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .row[data-open] .name {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 450;
 }
 .sub,
 .short {
@@ -127,14 +153,19 @@
 }
 .short {
   color: var(--negative);
-  font-weight: 700;
+  font-weight: 600;
 }
 .rowAmount {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: none;
   align-items: baseline;
   gap: var(--space-1-5);
   color: var(--text);
+}
+.row[data-open] .rowAmount {
+  color: var(--muted);
 }
 .figure {
   display: inline-flex;
@@ -142,7 +173,7 @@
   border-bottom: 2px solid transparent;
   font-family: var(--font-figure);
   font-size: var(--text-input);
-  font-weight: 600;
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
 .typing .figure,
@@ -166,9 +197,16 @@
   outline: none;
   box-shadow: none;
 }
+.scaled {
+  margin: 0;
+  padding-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
 .over {
   margin: 0;
   padding-bottom: var(--space-2);
+  color: var(--negative);
   font-size: var(--text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

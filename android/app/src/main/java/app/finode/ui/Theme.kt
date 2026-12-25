@@ -14,7 +14,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -173,58 +172,17 @@ fun FinodeTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** The Add page's bold colour for each kind (2026-12-13, the owner's choice, after Cash App): Expense red, Income
- * green, Transfer yellow, as the web's tokens.css draws them. Light pages are the full colour; dark ones a deep shade
- * with the bright colour on Save. [dot] and [dotInk] are the round mark in the kind sheet. */
+/** The round mark of each kind (2026-12-25, the owner's choice): Expense red, Income green, Transfer yellow, as the web's
+ * tokens.css draws them. It is the only place a kind's colour shows: the record page keeps the app's own colours. */
 @Immutable
-data class KindPaint(val page: Color, val ink: Color, val button: Color, val buttonInk: Color, val dot: Color, val dotInk: Color) {
-    /** What the page's parts sit on, and the quieter inks. */
-    val field: Color get() = ink.copy(alpha = 0.14f)
-    val muted: Color get() = ink.copy(alpha = 0.8f)
-    val faint: Color get() = ink.copy(alpha = 0.62f)
-}
+data class KindDotColors(val dot: Color, val ink: Color)
 
-fun kindPaint(kind: app.finode.entry.Kind, dark: Boolean): KindPaint = when (kind) {
-    app.finode.entry.Kind.EXPENSE ->
-        if (dark) KindPaint(hex(0x4A1410), hex(0xFFE4E0), hex(0xFF7A6B), hex(0x3A0703), hex(0xFF7A6B), hex(0x3A0703))
-        else KindPaint(hex(0xD6342A), hex(0xFFFFFF), hex(0xFFFFFF), hex(0xB3261E), hex(0xD6342A), hex(0xFFFFFF))
-    app.finode.entry.Kind.INCOME ->
-        if (dark) KindPaint(hex(0x0B3A23), hex(0xDAF8E7), hex(0x47D98F), hex(0x03230F), hex(0x47D98F), hex(0x03230F))
-        else KindPaint(hex(0x0C8446), hex(0xFFFFFF), hex(0xFFFFFF), hex(0x0A6B39), hex(0x0C8446), hex(0xFFFFFF))
-    app.finode.entry.Kind.TRANSFER ->
-        if (dark) KindPaint(hex(0x3A3003), hex(0xFFF1BF), hex(0xFFC928), hex(0x241C00), hex(0xFFC928), hex(0x241C00))
-        else KindPaint(hex(0xFFC928), hex(0x241C00), hex(0x241C00), hex(0xFFC928), hex(0xFFC928), hex(0x241C00))
+fun kindDot(kind: app.finode.entry.Kind, dark: Boolean): KindDotColors = when (kind) {
+    app.finode.entry.Kind.EXPENSE -> if (dark) KindDotColors(hex(0xFF7A6B), hex(0x3A0703)) else KindDotColors(hex(0xD6342A), hex(0xFFFFFF))
+    app.finode.entry.Kind.INCOME -> if (dark) KindDotColors(hex(0x47D98F), hex(0x03230F)) else KindDotColors(hex(0x0C8446), hex(0xFFFFFF))
+    app.finode.entry.Kind.TRANSFER -> KindDotColors(hex(0xFFC928), hex(0x241C00))
 }
 
 /** Whether the app is drawn dark now (the person's choice in Settings, or the phone's). */
 @Composable
 fun isDarkLook(): Boolean = LocalTokens.current.bg.luminance() < 0.5f
-
-/** Draws [content] in [kind]'s colour: the app's tokens and Material's colours re-pointed to the kind's ink over its
- * page, so every part on the page follows without rules of its own. */
-@Composable
-fun KindPage(kind: app.finode.entry.Kind, content: @Composable (KindPaint) -> Unit) {
-    val base = LocalTokens.current
-    val p = kindPaint(kind, isDarkLook())
-    fun mix(alpha: Float) = p.ink.copy(alpha = alpha).compositeOver(p.page)
-    val painted = base.copy(
-        bg = p.page, surface = mix(0.12f), surface2 = mix(0.18f), containerLow = mix(0.08f), container = mix(0.14f),
-        containerHigh = mix(0.22f), outline = mix(0.4f), text = p.ink, onInk = p.page, muted = mix(0.8f),
-        faint = mix(0.62f), border = mix(0.2f), positive = p.ink, negative = p.ink, danger = p.ink,
-    )
-    val scheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(
-        primary = p.ink, onPrimary = p.page, primaryContainer = painted.containerHigh, onPrimaryContainer = p.ink,
-        secondary = p.ink, onSecondary = p.page, secondaryContainer = painted.containerHigh, onSecondaryContainer = p.ink,
-        background = p.page, onBackground = p.ink, surface = p.page, onSurface = p.ink,
-        surfaceVariant = painted.container, onSurfaceVariant = painted.muted, outline = painted.outline,
-        outlineVariant = painted.border, surfaceContainerLowest = painted.surface, surfaceContainerLow = painted.containerLow,
-        surfaceContainer = painted.container, surfaceContainerHigh = painted.containerHigh,
-        surfaceContainerHighest = painted.containerHigh, error = p.ink, onError = p.page,
-    )
-    CompositionLocalProvider(LocalTokens provides painted) {
-        androidx.compose.material3.MaterialTheme(
-            colorScheme = scheme,
-            typography = androidx.compose.material3.MaterialTheme.typography,
-        ) { content(p) }
-    }
-}

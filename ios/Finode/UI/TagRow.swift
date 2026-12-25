@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// The Add page's tag row (the owner's choice, 2026-12-14), right above the keypad: a search button, then the tags on
-/// the entry and the ones suggested for it (the payee's usual tags first, then the most recent); a tap puts a tag on or
-/// takes it off. Search turns the row into a field: the matching tags show above it, Create last for a new name, and
-/// a name that breaks a rule says why (TagRules). Glass capsules on the kind's colour; a chosen tag turns solid.
+/// Choosing an entry's tags, in its Tags row (2026-12-25): a search button, then the tags on the entry and the ones
+/// suggested for it (the payee's usual tags first, then the most recent); a tap puts a tag on or takes it off, and the
+/// check ends it. Search turns the row into a field: the matching tags show above it, Create last for a new name, and a
+/// name that breaks a rule says why (TagRules). A chosen tag turns solid.
 struct TagRow: View {
     let api: Api
     @Binding var tags: [String]
     let payee: String
-    let paint: KindPaint
+    let done: () -> Void
     @State private var suggested: [String] = []
     @State private var all: [String] = []
     @State private var searching = false
@@ -19,7 +19,16 @@ struct TagRow: View {
 
     var body: some View {
         Group {
-            if searching { search } else { row }
+            if searching {
+                search
+            } else {
+                HStack(spacing: 8) {
+                    row
+                    Button(action: done) { Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Done with tags")
+                }
+            }
         }
         .task(id: payee.lowercased()) {
             // Typing the payee asks again only once it rests a moment.
@@ -42,14 +51,13 @@ struct TagRow: View {
                     Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36)
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.tint(paint.field), in: .circle)
+                .background(Tokens.surface2, in: Circle())
                 .accessibilityLabel("Find or add a tag")
                 ForEach(tags + suggested.filter { !tags.contains($0) }, id: \.self) { chip($0) }
             }
             .padding(.horizontal, 2)
         }
-        .scrollClipDisabled()
-        .foregroundStyle(paint.ink)
+        .foregroundStyle(Tokens.text)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tags")
     }
@@ -71,8 +79,8 @@ struct TagRow: View {
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14)
                                 .frame(height: 36)
-                                .foregroundStyle(paint.page)
-                                .background(paint.ink, in: Capsule())
+                                .foregroundStyle(Tokens.surface)
+                                .background(Tokens.text, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(problem != nil || full)
@@ -81,7 +89,6 @@ struct TagRow: View {
                 }
                 .padding(.horizontal, 2)
             }
-            .scrollClipDisabled()
             if let problem {
                 Label(problem, systemImage: "info.circle").font(.footnote.weight(.semibold))
             } else if full {
@@ -89,7 +96,7 @@ struct TagRow: View {
             }
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold))
-                TextField("Find or create a tag", text: $typed, prompt: Text("Find or create a tag").foregroundStyle(paint.faint))
+                TextField("Find or create a tag", text: $typed, prompt: Text("Find or create a tag").foregroundStyle(Tokens.faint))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
@@ -99,7 +106,7 @@ struct TagRow: View {
                     }
                 Button(action: close) {
                     Image(systemName: "xmark").font(.caption.weight(.bold)).frame(width: 28, height: 28)
-                        .background(paint.field, in: Circle())
+                        .background(Tokens.surface, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close the search")
@@ -107,9 +114,9 @@ struct TagRow: View {
             .padding(.leading, 14)
             .padding(.trailing, 8)
             .frame(height: 44)
-            .glassEffect(.regular.tint(paint.field), in: .capsule)
+            .background(Tokens.surface2, in: Capsule())
         }
-        .foregroundStyle(paint.ink)
+        .foregroundStyle(Tokens.text)
     }
 
     private func chip(_ name: String) -> some View {
@@ -123,11 +130,10 @@ struct TagRow: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
-            .foregroundStyle(on ? paint.page : paint.ink)
-            .background(on ? paint.ink : .clear, in: Capsule())
+            .foregroundStyle(on ? Tokens.surface : Tokens.text)
+            .background(on ? Tokens.text : Tokens.surface2, in: Capsule())
         }
         .buttonStyle(.plain)
-        .glassEffect(on ? .identity : .regular.tint(paint.field), in: .capsule)
         .disabled(!on && full)
         .opacity(!on && full ? 0.45 : 1)
         .accessibilityAddTraits(on ? .isSelected : [])

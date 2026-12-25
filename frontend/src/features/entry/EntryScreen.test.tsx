@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { fromMenu, pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
@@ -71,7 +71,7 @@ describe("the Add screen", () => {
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.queryByRole("button", { name: "Swap From and To" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("button", { name: "Note" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Swap From and To" })).not.toBeInTheDocument();
     await pickKind("Transfer");
     await choose("From", "Bank");
     await fromMenu("Swap From and To");
@@ -192,7 +192,7 @@ describe("the Add screen", () => {
       { "/api/entries/t1": [200, { transaction_id: "t1", recorded: "transaction" }] },
       "t1",
     );
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("optional");
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     const { rows } = (await bodySent(fetch)) as { rows: { choice: string | null }[] };
     expect(rows.map((r) => r.choice)).toEqual([ids.bank, null]);
@@ -320,7 +320,7 @@ describe("several in one part", () => {
 describe("the envelope (2026-12-24)", () => {
   it("is optional, says what it would hold, and is sent with the entry", async () => {
     const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
-    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("optional");
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Optional");
     await userEvent.type(screen.getByLabelText("Amount"), "300");
     await choose("From", "Bank");
     await userEvent.click(screen.getByRole("button", { name: /^Envelope/ }));
@@ -357,7 +357,7 @@ describe("the envelope (2026-12-24)", () => {
     await choose("To", "Visa");
     expect(screen.queryByRole("button", { name: /^Envelope/ })).not.toBeInTheDocument();
     await choose("To", "Index fund");
-    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("optional");
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Optional");
   });
 
   it("an edit starts with the entry's envelopes and what they do not cover", async () => {
@@ -402,12 +402,12 @@ describe("the envelope (2026-12-24)", () => {
   });
 });
 
-describe("the bold Add page (2026-12-13)", () => {
+describe("the form (2026-12-25)", () => {
   it("saves an expense with no category, to be filed later", async () => {
     const { fetch } = await screenWith();
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("From", "Bank");
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("optional");
+    expect(screen.getByRole("button", { name: /^Category/ })).toHaveTextContent("Optional");
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/entries");
@@ -421,56 +421,32 @@ describe("the bold Add page (2026-12-13)", () => {
     });
   });
 
-  it("opens in the kind chosen on the + sheet, in that kind's colour", async () => {
+  it("opens in the kind chosen on the + sheet, in the app's own colours with the kind's mark", async () => {
     renderInApp(<EntryScreen form={view()} startKind="income" />, { ...SIGNED_IN, ...SAVED });
     expect(await screen.findByRole("button", { name: "Kind: Income" })).toBeInTheDocument();
-    expect(document.querySelector("[data-entry-kind]")).toHaveAttribute("data-entry-kind", "income");
+    expect(document.querySelector("[data-kind]")).toHaveAttribute("data-kind", "income");
   });
 
-  it("the keypad types into the amount, or into the row being typed", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(pointer: coarse)",
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    const press = async (...keys: string[]) => {
-      for (const key of keys) await userEvent.click(screen.getByRole("button", { name: key }));
-    };
-    try {
-      await screenWith(view(), { ...SAVED, ...INR });
-      await press("9", "0", "0");
-      await chooseSeveral("Category", "Food", "EMI");
-      await press("2", "5", "0");
-      expect(screen.getByLabelText("Amount")).toHaveValue("900");
-      expect(screen.getByLabelText("Amount for Food")).toHaveValue("250");
-      expect(screen.getByLabelText("Amount for EMI")).toHaveValue("650");
-      await userEvent.click(screen.getByLabelText("Amount"));
-      await press("0");
-      expect(screen.getByLabelText("Amount for EMI")).toHaveValue("8,750");
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it("types the amount on the phone's own number pad, which the rows' amounts ask for too", async () => {
+    await screenWith(view(), { ...SAVED, ...INR });
+    expect(screen.getByLabelText("Amount")).toHaveFocus();
+    expect(screen.getByLabelText("Amount")).toHaveAttribute("inputmode", "decimal");
+    await userEvent.type(screen.getByLabelText("Amount"), "900");
+    await chooseSeveral("Category", "Food", "EMI");
+    expect(screen.getByLabelText("Amount for Food")).toHaveAttribute("inputmode", "decimal");
+    expect(screen.queryByRole("group", { name: "Amount keypad" })).not.toBeInTheDocument();
   });
 
-  it("brings its own keypad on a touch screen", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(pointer: coarse)",
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    try {
-      await screenWith();
-      for (const key of ["1", "2", "0", "0", "Decimal point", "5"]) {
-        await userEvent.click(screen.getByRole("button", { name: key }));
-      }
-      expect(screen.getByLabelText("Amount")).toHaveValue("1,200.5");
-      await userEvent.click(screen.getByRole("button", { name: "Delete a digit" }));
-      expect(screen.getByLabelText("Amount")).toHaveValue("1,200.");
-      expect(screen.getByLabelText("Amount")).toHaveAttribute("inputmode", "none");
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it("shows a tag, a note or a related entry as a row only once it is said", async () => {
+    await screenWith();
+    expect(screen.queryByRole("region", { name: "The note" })).not.toBeInTheDocument();
+    await fromMenu("Note");
+    expect(screen.queryByRole("button", { name: "Note" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Note"), "lunch{Enter}");
+    expect(screen.getByRole("region", { name: "The note" })).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Note"));
+    await userEvent.tab();
+    expect(screen.queryByRole("region", { name: "The note" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Note" })).toBeInTheDocument();
   });
 });

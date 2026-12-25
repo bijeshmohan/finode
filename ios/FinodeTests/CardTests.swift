@@ -90,6 +90,23 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(values(card, .to, BillShare()), ["food "])
     }
 
+    func testABillSharedAfterItsRowsWereFilledInScalesThem() {
+        let card = EntryCard(total: "3000", from: [row("bank")], to: [row("food", "2000"), row("emi", "1000")], envelopes: [row("fun", "2000"), row("home")])
+        let bill = BillShare(mine: "1000.00", owed: "2000.00")
+        XCTAssertEqual(sent(card, bill), ["bank credit 3000", "food debit 666.67", "emi debit 333.33", "fun 666.67", "home 333.33"])
+        XCTAssertEqual(layOut(card, cardGroups, bill: bill).scaled, [.to, .envelopes])
+        // Taking the people off brings back what was typed.
+        XCTAssertEqual(values(card, .to), ["food 2000", "emi 1000"])
+        // One changed there is of the share, and grows back with the rest.
+        var changed = card
+        changed.takeDrawn(.to, layOut(card, cardGroups, bill: bill))
+        changed.to[0].amount = "700"
+        changed.to[1].amount = ""
+        XCTAssertEqual(values(changed, .to, bill), ["food 700", "emi 300"])
+        XCTAssertEqual(layOut(changed, cardGroups, bill: bill).scaled, [.envelopes])
+        XCTAssertEqual(values(changed, .to), ["food 2100", "emi 900"])
+    }
+
     func testAnotherKindKeepsWhatItOffers() {
         var card = EntryCard(total: "30", from: [row("bank")], to: [row("food")], envelopes: [row("fun")])
         card.turn(.transfer, cardGroups)

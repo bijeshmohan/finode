@@ -31,11 +31,12 @@
   cursor: pointer;
   font-size: var(--text-input);
 }
-/* The day in plain words, with nothing around it. */
+/* The day on a quiet pill, in a row that already says it is the date. */
 .bare {
-  padding: 0 var(--space-1);
+  min-height: 2rem;
+  margin-left: calc(-1 * var(--space-1));
   border: 0;
-  background: none;
-  font-size: var(--text-lg);
-  font-weight: 600;
+  background: var(--surface-2);
+  font-size: var(--text-base);
+  font-weight: 550;
 }
