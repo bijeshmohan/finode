@@ -5,36 +5,49 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.finode.api.PickGroup
 import app.finode.api.PickOption
@@ -55,15 +68,54 @@ import app.finode.money.formatMoney
 import app.finode.money.shortDate
 import app.finode.money.withCurrency
 
-/** The row the keypad types into; none: the amount. */
+/** The row that takes the number pad next, once several were ticked. */
 internal data class TypingRow(val part: Part, val id: String)
 
-/** From this many rows the page draws them closer, so it still fits with its keypad. */
+/** From this many rows the amount above them is smaller, so that more of the form shows. */
 internal const val DENSE_CARD = 6
 
-/** What the Add screen is about (2026-12-24, the owner's choice, the quiet page, project files record-page-payee/): the
- * accounts, the category and the envelope, a row each, in Material's segmented list; several of one part have an amount
- * each, typed on the page's keypad, and the last takes the rest. What the rows come to is entry/Card.kt's. */
+/** The people an entry is shared with, as the form's With part: each with their share once the server has worked it out,
+ * or [note], what is still asked for. */
+internal data class SharedWith(val people: List<Pair<String, String?>>, val note: String?, val onOpen: () -> Unit)
+
+/** One labelled part of the form: a piece of Material's segmented list, its [label] quiet at the left as on the entry's
+ * own page. */
+@Composable
+internal fun FormPart(index: Int, count: Int, content: @Composable () -> Unit) {
+    val t = LocalTokens.current
+    Surface(shape = ListItemDefaults.segmentedShapes(index, count).shape, color = t.surface, contentColor = t.text, modifier = Modifier.fillMaxWidth(), content = content)
+}
+
+/** A row of a part: [label] on the first one, what it says, and what stands at its end. */
+@Composable
+internal fun FormLine(
+    label: String?,
+    /** Several in one part stand closer together. */
+    several: Boolean,
+    /** What a screen reader says for it, with the label. */
+    words: String?,
+    onClick: (() -> Unit)?,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val t = LocalTokens.current
+    Row(
+        Modifier
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+            .semantics { if (words != null) contentDescription = words }
+            .fillMaxWidth()
+            .heightIn(min = if (several) 44.dp else 52.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label.orEmpty(), color = t.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.width(72.dp).then(if (words != null) Modifier.clearAndSetSemantics {} else Modifier))
+        content()
+    }
+}
+
+/** What the record page is about (2026-12-25, the owner's choice, the plain form, project files record-page-slip/): the
+ * accounts, who shares it, the category and the envelope, a labelled part each; several of one part have a row and an amount
+ * each, typed on the phone's number pad, and the last takes the rest. What the rows come to is entry/Card.kt's. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EntryCardView(
@@ -72,31 +124,52 @@ internal fun EntryCardView(
     groups: List<PickGroup>,
     envelopes: List<PickOption>,
     books: Books,
-    paint: KindPaint,
+    shared: SharedWith?,
     typing: TypingRow?,
-    onType: (TypingRow) -> Unit,
+    onAmount: (Part, String, String) -> Unit,
     onPick: (Part, LaidRow) -> Unit,
 ) {
+    val t = LocalTokens.current
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
     val parts = partsShown(card.kind, laid)
-    val count = parts.sumOf { laid.rows.getValue(it).size }
-    var index = 0
-    // Many rows are a little lower than Material's 48, so that they fit above the keypad.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (laid.count >= DENSE_CARD) 44.dp else 48.dp) {
+    // The people stand after the accounts: an expense or an income has one part of those.
+    val count = parts.size + if (shared == null) 0 else 1
+    // Several rows stand a little closer than Material's 48.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 44.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            parts.forEach { part ->
-                val rows = laid.rows.getValue(part)
-                rows.forEachIndexed { i, row ->
-                    Surface(
-                        onClick = { onPick(part, row) },
-                        shape = ListItemDefaults.segmentedShapes(index++, count).shape,
-                        color = paint.field,
-                        contentColor = paint.ink,
-                    ) { EntryLine(card, laid, part, row, first = i == 0, several = rows.size > 1, groups, envelopes, books, paint, money, typing, onType) }
+            parts.forEachIndexed { at, part ->
+                val index = if (shared != null && at > 0) at + 1 else at
+                FormPart(index, count) {
+                    val rows = laid.rows.getValue(part)
+                    Column(Modifier.padding(vertical = if (rows.size > 1) 4.dp else 0.dp)) {
+                        rows.forEachIndexed { i, row ->
+                            EntryLine(card, laid, part, row, first = i == 0, several = rows.size > 1, groups, envelopes, books, money, typing, onAmount) { onPick(part, row) }
+                        }
+                        laid.over(part)?.let {
+                            Text("${money(it)} over", color = t.danger, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+                        }
+                    }
                 }
-                laid.over(part)?.let {
-                    Text("${money(it)} over", color = paint.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
+                if (at == 0 && shared != null) FormPart(1, count) { WithLines(shared, money) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WithLines(shared: SharedWith, money: (String) -> String) {
+    val t = LocalTokens.current
+    val several = shared.people.size + (if (shared.note == null) 0 else 1) > 1
+    Column(Modifier.padding(vertical = if (several) 4.dp else 0.dp)) {
+        shared.people.forEachIndexed { i, (name, share) ->
+            FormLine("With".takeIf { i == 0 }, several, "With $name" + (share?.let { ", ${money(it)}" } ?: ""), shared.onOpen) {
+                Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clearAndSetSemantics {})
+                share?.let { Text(money(it), fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clearAndSetSemantics {}) }
+            }
+        }
+        shared.note?.let {
+            FormLine("With".takeIf { shared.people.isEmpty() }, several, null, shared.onOpen) {
+                Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             }
         }
     }
@@ -113,11 +186,12 @@ private fun EntryLine(
     groups: List<PickGroup>,
     envelopes: List<PickOption>,
     books: Books,
-    paint: KindPaint,
     money: (String) -> String,
     typing: TypingRow?,
-    onType: (TypingRow) -> Unit,
+    onAmount: (Part, String, String) -> Unit,
+    onPick: () -> Unit,
 ) {
+    val t = LocalTokens.current
     val title = side(card.kind, part).title
     val category = part == categoryPart(card.kind)
     val option = if (part == Part.ENVELOPES) envelopes.firstOrNull { it.id == row.choice } else optionOf(row.choice, groups)
@@ -126,77 +200,50 @@ private fun EntryLine(
     val settled = row.choice != null || (part == Part.ENVELOPES && laid.way == Way.INTO)
     // One row is the whole amount and says nothing of it, except where it covers only a part of the entry.
     val partly = row.choice != null && row.value.isNotEmpty() && formatMoney(row.value, Grouping.WESTERN) != formatMoney(card.total, Grouping.WESTERN)
-    val figure = several || partly
-    // Which way the money goes, where the account's name alone does not say it.
-    val way = title.takeIf { first && row.choice != null && part != Part.ENVELOPES && !category && card.kind != Kind.EXPENSE }
     val after = if (part == Part.ENVELOPES && option != null) envelopeAfter(option.balance, row.value, back = laid.way == Way.INTO) else null
     val holds = after?.let { "${money(it.amount)} ${if (it.short) "short" else "left"}" }
-    val holdsStyle = if (after?.short == true) SpanStyle(paint.ink, fontWeight = FontWeight.Bold) else SpanStyle(paint.muted)
-    val small = MaterialTheme.typography.bodyMedium
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = if (laid.count >= DENSE_CARD) 44.dp else 52.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { RowMark(category, part, option, groupOf(row.choice, groups), if (settled) paint.ink else paint.muted) }
-        Text(
-            buildAnnotatedString {
-                way?.let { withStyle(SpanStyle(paint.muted)) { append("$it ") } }
-                withStyle(SpanStyle(if (settled) paint.ink else paint.muted, fontWeight = if (settled) FontWeight.SemiBold else FontWeight.Medium)) { append(name) }
-                if (figure && holds != null) withStyle(holdsStyle.copy(fontSize = small.fontSize)) { append("  $holds") }
-                row.postsOn?.let { withStyle(SpanStyle(paint.muted, small.fontSize)) { append("  Posts ${shortDate(it, books.today)}") } }
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { if (way == null && name != title) contentDescription = "$title: $name" },
-        )
+    val posts = row.postsOn?.let { "Posts ${shortDate(it, books.today)}" }
+    val figure = MaterialTheme.typography.bodyLarge.copy(fontFamily = FigureFont, fontWeight = FontWeight.SemiBold)
+    FormLine(title.takeIf { first }, several, listOfNotNull("$title: $name", holds, posts).joinToString(", "), onPick) {
+        // Nothing stands before what is still open: its words say what goes there.
+        if (settled) RowMark(category, part, option, groupOf(row.choice, groups), t.muted)
+        Row(Modifier.weight(1f).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                name,
+                color = if (settled) t.text else t.faint,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (settled) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            (holds ?: posts)?.let {
+                Text(it, color = if (after?.short == true) t.negative else t.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            }
+        }
         when {
-            !figure -> holds?.let { Text(buildAnnotatedString { withStyle(holdsStyle) { append(it) } }, style = small, maxLines = 1) }
-            several && row.choice != null -> RowAmount(row, name, typing == TypingRow(part, row.id), paint, money) { onType(TypingRow(part, row.id)) }
-            else -> Text(money(row.value), color = paint.ink, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+            several && row.choice != null -> AmountField(
+                if (row.rest) "" else row.value,
+                { onAmount(part, row.id, it) },
+                books,
+                placeholder = if (row.value.isEmpty()) "Amount" else money(row.value),
+                label = "Amount for $name",
+                style = figure.copy(color = t.text, textAlign = TextAlign.End),
+                modifier = Modifier.heightIn(min = 40.dp).wrapContentHeight(),
+                wanted = typing == TypingRow(part, row.id),
+                prefix = withCurrency("", books.currency),
+                settled = row.value.isNotEmpty(),
+            )
+            (several || partly) && row.value.isNotEmpty() -> Text(money(row.value), color = if (settled) t.text else t.faint, style = figure, maxLines = 1)
         }
     }
 }
 
 /** What a row still open says: what goes there, or that nobody has taken what is left. */
 private fun openWords(kind: Kind, laid: CardLayout, part: Part, several: Boolean): String = when {
-    part == Part.ENVELOPES -> if (laid.way == Way.INTO) "Unallocated" else if (several) "No envelope" else "Envelope"
-    part == categoryPart(kind) -> if (several) "No category" else "Category"
-    kind == Kind.TRANSFER -> "${side(kind, part).title} account"
+    part == Part.ENVELOPES -> if (laid.way == Way.INTO) "Unallocated" else if (several) "No envelope" else "Optional"
+    part == categoryPart(kind) -> if (several) "No category" else "Optional"
     else -> "Account"
-}
-
-/** A row's own amount: a tap gives it the keypad, and it is underlined while it has it. */
-@Composable
-private fun RowAmount(row: LaidRow, name: String, active: Boolean, paint: KindPaint, money: (String) -> String, onType: () -> Unit) {
-    val words = if (row.value.isEmpty()) "Amount" else money(row.value)
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClickLabel = "Type the amount for $name", onClick = onType)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "Amount for $name: ${if (row.value.isEmpty()) "none" else words}"
-                selected = active
-            }
-            .heightIn(min = 40.dp),
-        contentAlignment = Alignment.CenterEnd,
-    ) {
-        Text(
-            words,
-            color = if (row.value.isEmpty()) paint.faint else paint.ink,
-            fontFamily = FigureFont,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier
-                .drawBehind {
-                    val line = 2.5.dp.toPx()
-                    if (active) drawRect(paint.ink, Offset(0f, size.height - line), Size(size.width, line))
-                }
-                .padding(vertical = 4.dp),
-        )
-    }
 }
 
 /** What stands before a name: a category's own tile, an account type's sign, the one mark every envelope has; a plain sign
@@ -209,6 +256,96 @@ private fun RowMark(category: Boolean, part: Part, option: PickOption?, group: S
         category -> if (icon != null) IconTile(icon, 28.dp, option.tint) else FinIcon("tag", size = 22.dp, tint = ink)
         option == null -> FinIcon("wallet", size = 22.dp, tint = ink)
         group == "People" -> FinIcon("user", size = 22.dp, tint = ink)
-        else -> TypeIcon(icon ?: "accounts", option.budget == true, size = 22.dp, tint = ink)
+        else -> TypeIcon(icon ?: "accounts", option.budget == true)
     }
+}
+
+/** The form's second card: the day, then the tags, the note, the related entry and where a loan is kept, once said. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun FactsCard(
+    date: String,
+    onDate: () -> Unit,
+    tags: List<String>,
+    onTags: () -> Unit,
+    /** The tags to choose from, in place of the ones chosen, while they are. */
+    tagRow: (@Composable () -> Unit)?,
+    note: String,
+    noting: Boolean,
+    onNote: (String) -> Unit,
+    onNoting: (Boolean) -> Unit,
+    related: String?,
+    onRelated: () -> Unit,
+    /** Set when a loan is kept outside the budget: takes it back in. */
+    onInside: (() -> Unit)?,
+) {
+    val t = LocalTokens.current
+    val rows = buildList<@Composable () -> Unit> {
+        add {
+            FormLine("Date", several = false, words = null, onClick = null) {
+                SuggestionChip(
+                    onClick = onDate,
+                    label = { Text(date, style = MaterialTheme.typography.titleSmall) },
+                    shape = CircleShape,
+                    colors = SuggestionChipDefaults.suggestionChipColors(containerColor = t.containerHigh, labelColor = t.text),
+                    border = null,
+                    modifier = Modifier.semantics { contentDescription = "Date: $date" },
+                )
+            }
+        }
+        if (tagRow != null) {
+            add { FormLine("Tags", several = false, words = null, onClick = null) { Box(Modifier.weight(1f).padding(vertical = 8.dp)) { tagRow() } } }
+        } else if (tags.isNotEmpty()) {
+            add { FormLine("Tags", several = false, words = "Tags: ${tags.joinToString(", ")}", onClick = onTags) { Said(tags.joinToString(", ")) } }
+        }
+        if (noting || note.isNotEmpty()) {
+            add { FormLine("Note", several = false, words = null, onClick = null) { Box(Modifier.weight(1f).padding(vertical = 12.dp)) { NoteField(note, noting, onNote, onNoting) } } }
+        }
+        related?.let { add { FormLine("Related", several = false, words = "Related to $it", onClick = onRelated) { Said(it) } } }
+        onInside?.let { inside ->
+            add {
+                FormLine("Budget", several = false, words = null, onClick = null) {
+                    Text("Outside", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = inside) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Count it in the budget") }
+                }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        rows.forEachIndexed { i, row -> FormPart(i, rows.size, row) }
+    }
+}
+
+/** What a row of the form says, on one line. */
+@Composable
+private fun RowScope.Said(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clearAndSetSemantics {})
+}
+
+/** The note, typed in its own row. [noting]: just asked for, so it takes the keyboard; left empty, its row goes. */
+@Composable
+private fun NoteField(note: String, noting: Boolean, onNote: (String) -> Unit, onNoting: (Boolean) -> Unit) {
+    val t = LocalTokens.current
+    val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
+    var active by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (noting) focus.requestFocus() }
+    BasicTextField(
+        value = note,
+        onValueChange = onNote,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = t.text, fontWeight = FontWeight.SemiBold),
+        cursorBrush = SolidColor(t.text),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { manager.clearFocus() }),
+        maxLines = 4,
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .onFocusChanged {
+                // The row stays while it is being typed in, emptied or not.
+                if (it.isFocused != active) onNoting(it.isFocused)
+                active = it.isFocused
+            }
+            .semantics { contentDescription = "Note" },
+    )
 }

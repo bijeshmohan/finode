@@ -558,7 +558,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                 setTagging(true);
               }}
             >
-              <Icon name="tag" />
+              <Icon name="hash" />
               Tags
             </button>
           )}
