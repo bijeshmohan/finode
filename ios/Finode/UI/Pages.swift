@@ -241,7 +241,7 @@ private struct KeyLine: View {
 // MARK: - Categories
 
 /// Categories: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that kind's
-/// categories. The switch stays under the bar while a long list scrolls, and only the
+/// categories. The switch is in the top bar, so it stays while a long list scrolls, and only the
 /// bar's + adds a category, with no line for it after the list. A category opens its own page, the only place it is
 /// changed or deleted (the owner's choices, 2026-12-24). Envelopes are apart from categories and live on the
 /// Envelopes tab.
@@ -252,18 +252,15 @@ struct CategoriesScreen: View {
     @State private var tab = "income"
     @State private var adding = false
 
-    /// The switch, on Liquid Glass: what scrolls behind it shows through. Not `interactive()`: the control answers a touch
-    /// with glass of its own, and the two together lost some taps (2026-12-24).
+    /// The switch, in the top bar: the system draws its glass there and keeps it in reach as the list scrolls. No glass of
+    /// our own around it, since the control brings its own (2026-12-25).
     private var kinds: some View {
         Picker("Kind of category", selection: $tab) {
             Text("Income").tag("income")
             Text("Expense").tag("expense")
         }
         .pickerStyle(.segmented)
-        .glassEffect(.regular, in: Capsule())
-        .padding(.horizontal, 20)
-        .padding(.top, titleGap)
-        .padding(.bottom, 8)
+        .fixedSize()
     }
 
     var body: some View {
@@ -277,11 +274,9 @@ struct CategoriesScreen: View {
                         }
                     }
                 }
-                // Glass that keeps with the big title and stays under the bar as the list scrolls, rows fading out behind it
-                // (the owner's asks, 2026-12-24).
-                .pageList(under: kinds)
+                .pageList()
                 // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
-                // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
+                // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the bar).
                 .onChange(of: v.tab) {
                     if let first = v.rows.first { scroll.scrollTo(first.id, anchor: .bottom) }
                 }
@@ -290,6 +285,7 @@ struct CategoriesScreen: View {
         .navigationTitle("Categories")
         .bigTitle()
         .toolbar {
+            ToolbarItem(placement: .principal) { kinds }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")
             }
