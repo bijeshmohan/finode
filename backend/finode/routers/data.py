@@ -147,7 +147,13 @@ def delete_account(
         )
     erase.erase_everything()
     try:
-        delete_user(cookie.user.id)
+        try:
+            delete_user(cookie.user.id)
+        except AuthUnavailableError:
+            # A phone of theirs may have started empty books in between, and Supabase keeps a sign-in that rows belong
+            # to. Once it is gone the database takes no more rows for them.
+            erase.erase_everything()
+            delete_user(cookie.user.id)
     except AuthUnavailableError:
         # The books are gone; the sign-in is not. Say so, and let them (or the admin) finish it.
         raise HTTPException(

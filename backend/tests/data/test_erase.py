@@ -4,6 +4,8 @@ import json
 from uuid import UUID
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from finode.auth.session import ACCESS_COOKIE, AuthUnavailableError
@@ -146,6 +148,39 @@ def test_deleting_the_account_erases_everything_and_signs_out(client, session, b
     assert any(c.startswith(f"{ACCESS_COOKIE}=") and "Max-Age=0" in c for c in cookies), "the sign-in cookie is cleared"
     for model in (Account, Profile, ApiToken, OAuthGrant):
         assert rows(session, model) == [], model
+
+
+def test_a_phone_that_starts_books_meanwhile_does_not_keep_the_login(client, session, both, monkeypatch):
+    monkeypatch.setattr(settings, "supabase_service_role_key", "sb_secret_x")
+    monkeypatch.setattr(settings, "supabase_url", "https://proj.supabase.co")
+    asked = []
+
+    def supabase(user_id):
+        asked.append(user_id)
+        if len(asked) == 1:
+            assert client.get("/api/sync").status_code == 200, "the phone reads, and starts empty books"
+        if rows(session, Account):
+            raise AuthUnavailableError("rows still belong to this user")
+
+    monkeypatch.setattr(data_router, "delete_user", supabase)
+    assert client.post("/api/delete-account", json={"confirm": "test@example.com"}).status_code == 204
+    assert len(asked) == 2 and rows(session, Account) == [] and rows(session, Profile) == []
+
+
+def test_a_deleted_person_is_signed_out_instead_of_starting_again(client, session):
+    """SQLite has no Supabase users to check against, so the refusal Postgres gives is made here."""
+
+    def refuse(db, *_):
+        if any(isinstance(row, Book | Profile) for row in db.new):
+            raise IntegrityError("insert", {}, Exception("violates foreign key constraint to auth.users"))
+
+    event.listen(session, "before_flush", refuse)
+    try:
+        for path in ("/api/sync", "/api/accounts/", "/api/profile/"):
+            assert client.get(path).status_code == 401, path
+    finally:
+        event.remove(session, "before_flush", refuse)
+    assert rows(session, Account) == [] and rows(session, Profile) == []
 
 
 def test_if_the_login_cannot_be_removed_the_person_is_told(client, session, both, monkeypatch):
