@@ -73,13 +73,12 @@ describe("an account's page", () => {
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain(`/api/accounts/${ids.hdfc}`);
     });
-    expect(await screen.findByText("Pinned")).toBeInTheDocument();
+    expect(await screen.findByText("Pinned")).toBeInTheDocument(); // the toast
   });
 
-  it("a pinned account says so on its type line and offers Unpin", async () => {
+  it("a pinned account offers Unpin", async () => {
     renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account({ pinned: true })] });
-    expect(await screen.findByText(/· Pinned/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Unpin" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Unpin" })).toBeInTheDocument();
   });
 
   it("closing asks first, then goes back to the Accounts page", async () => {

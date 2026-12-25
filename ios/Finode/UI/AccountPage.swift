@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
-/// and Pay bill), a Cash account one month at a time (balance, money in and out); then what is dated ahead and the
+/// and Pay bill), any other account one month at a time (balance, money in and out), chosen in the top bar and said
+/// under the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the
 /// entries with the running balance. Pin, Edit, Close or Reopen and Delete are in the toolbar's one "…" menu.
 struct AccountScreen: View {
     let api: Api
@@ -18,6 +19,7 @@ struct AccountScreen: View {
     @State private var reread = 0
     @State private var editing = false
     @State private var asking = false
+    @State private var choosingMonth = false
     @State private var paying: String?
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
@@ -25,7 +27,18 @@ struct AccountScreen: View {
     /// The stretch the page shows, said as having nothing.
     private func nothing(_ v: AccountView) -> String {
         if let cycle = v.cycle { return cycle.current ? "Nothing in this cycle yet." : "Nothing in this cycle." }
-        return v.month.map { "Nothing in \(monthLabel($0.month, thisMonth: String(books.today.prefix(7))))." } ?? "No transactions yet."
+        return v.month.map { "Nothing in \(monthLabel($0.month, thisMonth: thisMonth))." } ?? "No transactions yet."
+    }
+
+    private var thisMonth: String { String(books.today.prefix(7)) }
+
+    /// The month or the cycle shown and how much is in it; what kind of account it is where there is neither.
+    private func subtitle(_ v: AccountView) -> String {
+        let period = v.cycle.map { cycleLabel($0.start, $0.end, current: $0.current, today: books.today) }
+            ?? v.month.map { monthLabel($0.month, thisMonth: thisMonth) }
+        let closed = v.badge == "closed" ? "closed" : ""
+        guard let period else { return [v.sub, closed].filter { !$0.isEmpty }.joined(separator: " · ") }
+        return periodLine(period, v.total, "transaction", "transactions", closed)
     }
 
     var body: some View {
@@ -67,9 +80,21 @@ struct AccountScreen: View {
                 }
             }
             .pageList()
+            // Another month or cycle starts at its top, not as far down as the last one was read.
+            .id(v.cycle?.end ?? v.month?.month ?? "")
             .navigationTitle(v.name)
-            .navigationSubtitle([v.sub, v.badge == "closed" ? "closed" : "", v.pinned ? "Pinned" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+            .navigationSubtitle(subtitle(v))
             .toolbar {
+                if v.cycle != nil || v.month != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if let c = v.cycle {
+                            CycleButton(cycle: c, today: books.today, money: money) { (cycle, shown) = ($0, 0) }
+                        } else if let m = v.month {
+                            MonthButton(month: m.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                        }
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and Android.
                 if v.canEdit || v.canPin {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -93,6 +118,7 @@ struct AccountScreen: View {
                     }
                 }
             }
+            .monthSheet($choosingMonth, month: v.month?.month ?? thisMonth, thisMonth: thisMonth) { (month, shown) = ($0, 0) }
             .alert("Delete \(v.name)?", isPresented: $asking) {
                 Button("Delete", role: .destructive) {
                     Task {
@@ -135,7 +161,6 @@ struct AccountScreen: View {
 
     @ViewBuilder private func hero(_ v: AccountView) -> some View {
         if let c = v.cycle {
-            CycleButton(cycle: c, today: books.today, money: money) { (cycle, shown) = ($0, 0) }
             if c.current {
                 Text("Spent").font(.subheadline).foregroundStyle(Tokens.muted)
                 HeroFigure(text: money(c.spent))
@@ -161,14 +186,20 @@ struct AccountScreen: View {
                 }
             }
         } else if let m = v.month {
-            let thisMonth = String(books.today.prefix(7))
-            MonthButton(month: m.month, thisMonth: thisMonth, max: thisMonth) { (month, shown) = ($0 == thisMonth ? nil : $0, 0) }
             Text("Balance").font(.subheadline).foregroundStyle(Tokens.muted)
-            HeroFigure(text: signedMoney(m.closing, books.grouping, books.currency, sign(of: m.closing)))
-            Text((m.current ? "Today" : "At the month's end") + " · started at " + signedMoney(m.opening, books.grouping, books.currency, sign(of: m.opening)))
+            HeroFigure(text: standing(m.closing, owed: m.owed))
+            Text((m.current ? "Today" : "At the month's end") + " · started at " + standing(m.opening, owed: m.owed))
                 .font(.footnote).foregroundStyle(Tokens.muted)
-            if sign(of: m.moneyIn) != .none { line("Money in", "+" + money(m.moneyIn), color: Tokens.positive) }
-            line("Money out", money(m.moneyOut))
+            if m.owed {
+                line("Added", money(m.moneyIn))
+                line("Repaid", money(m.moneyOut))
+            } else {
+                // Green and "+" only for money that came in.
+                let came = sign(of: m.moneyIn) != .none
+                line("Money in", (came ? "+" : "") + money(m.moneyIn), color: came ? Tokens.positive : Tokens.text)
+                line("Money out", money(m.moneyOut))
+            }
+            if let bill = v.bill, m.current, sign(of: bill.bill) != .none { lastBill(bill, soon: v.billSoon) }
         } else {
             Text("Balance today").font(.subheadline).foregroundStyle(Tokens.muted)
             HeroFigure(text: signedMoney(v.balance, books.grouping, books.currency, sign(of: v.balance)))
@@ -198,6 +229,11 @@ struct AccountScreen: View {
             Spacer()
             Text(value).font(.figure(.callout)).foregroundStyle(color)
         }
+    }
+
+    /// A balance signed as it stands for the person: what is held "+", what is owed "−".
+    private func standing(_ balance: String, owed: Bool) -> String {
+        signedMoney(balance, books.grouping, books.currency, owedSign(balance, owed: owed))
     }
 
     private func money(_ value: String) -> String { withCurrency(formatMoney(value, books.grouping), books.currency) }

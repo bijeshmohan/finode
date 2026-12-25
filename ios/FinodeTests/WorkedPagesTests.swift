@@ -78,7 +78,7 @@ final class WorkedPagesTests: XCTestCase {
         let parts = address.split(separator: "/").map(String.init).dropFirst()
         let last = parts.last!
         switch (parts.dropLast().joined(separator: "/"), last) {
-        case ("views/envelope", _): try check(path, answer, pages.envelopes.envelope(last))
+        case ("views/envelope", _): try check(path, answer, pages.envelopes.envelope(last, month: asked["month"]))
         case ("envelopes/entries", _): try check(path, answer, pages.envelopes.split(last))
         case ("views/categories", _): try check(path, answer, pages.sorting.category(last, month: asked["month"]))
         case ("views/people", _): try check(path, answer, pages.people.person(last))

@@ -47,6 +47,18 @@ async function sent(fetch: ReturnType<typeof renderApp>["fetch"], path: string) 
   return (await call[0].clone().json()) as Record<string, unknown>;
 }
 
+/** An envelope's month, this one unless told otherwise. */
+const month = (over: object = {}) => ({
+  month: "2026-11",
+  current: true,
+  opening: "0.00",
+  closing: "0.00",
+  filled: "0.00",
+  spent: "0.00",
+  moved_out: "0.00",
+  ...over,
+});
+
 describe("the Envelopes page", () => {
   const NONE = { ...VIEW, unallocated: "0.00", short: [], rows: [], short_total: "0.00", show_intro: true };
 
@@ -210,9 +222,7 @@ describe("Credit Dues", () => {
         200,
         {
           envelope: credit,
-          filled_this_month: "2000.00",
-          spent_this_month: "800.00",
-          moved_out_this_month: "0.00",
+          month: month({ closing: "1200.00", filled: "2000.00", spent: "800.00" }),
           closed: false,
           system: true,
           others: [],
@@ -230,8 +240,10 @@ describe("Credit Dues", () => {
         },
       ],
     });
-    expect(await screen.findByText("Kept ₹2,000 this month · repaid ₹800")).toBeInTheDocument();
-    expect(screen.getByText("Repaid")).toBeInTheDocument();
+    const card = await screen.findByRole("region", { name: "Balance" });
+    expect(card).toHaveTextContent("Kept₹2,000Repaid₹800");
+    expect(card).not.toHaveTextContent("Moved out");
+    expect(screen.getByTestId("summary")).toHaveTextContent("2 entries");
     expect(screen.getByText("Swiggy")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fill" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Move" })).toBeInTheDocument();
@@ -255,9 +267,7 @@ describe("merging an envelope into another", () => {
     };
     const page = (envelope: object, others: object[]) => ({
       envelope,
-      filled_this_month: "0.00",
-      spent_this_month: "0.00",
-      moved_out_this_month: "0.00",
+      month: month(),
       closed: false,
       others,
       lines: [],
@@ -300,9 +310,7 @@ describe("one envelope's page", () => {
         200,
         {
           envelope: row({}),
-          filled_this_month: "5000.00",
-          spent_this_month: "1741.60",
-          moved_out_this_month: "500.00",
+          month: month({ closing: "2758.40", filled: "5000.00", spent: "1741.60", moved_out: "500.00" }),
           closed: false,
           others: [],
           lines: [
@@ -320,9 +328,47 @@ describe("one envelope's page", () => {
       ],
     });
     expect(await screen.findByText(figureText("₹2,758.40"))).toBeInTheDocument();
-    expect(screen.getByText("Filled ₹5,000 this month · spent ₹1,741.60 · moved out ₹500")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent(
+      "Today · started at ₹0Filled₹5,000Spent₹1,741.60Moved out₹500",
+    );
     expect(screen.getByText("Swiggy")).toBeInTheDocument();
     expect(screen.getByText("₹2,758.40 left")).toBeInTheDocument();
     expect(screen.getByText("Filled from Unallocated")).toBeInTheDocument();
+  });
+
+  it("goes back to a past month: where it ended and only its lines, with nothing to fill or move", async () => {
+    const fill = { date: "2026-10-03", kind: "fill", amount: "500.00", balance: "-20.00", move_id: "m1" };
+    const { router } = renderApp(`/envelopes/${FOOD}`, {
+      ...SIGNED_IN,
+      ...INR,
+      [`/api/views/envelope/${FOOD}`]: (url: URL) => [
+        200,
+        url.searchParams.get("month") === "2026-10"
+          ? {
+              envelope: row({}),
+              month: month({
+                month: "2026-10",
+                current: false,
+                opening: "-520.00",
+                closing: "-20.00",
+                filled: "500.00",
+              }),
+              closed: false,
+              others: [],
+              lines: [fill],
+            }
+          : { envelope: row({}), month: month({ opening: "-20.00" }), closed: false, others: [], lines: [] },
+      ],
+    });
+    expect(await screen.findByText("Nothing in November.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fill" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
+    await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
+    expect(await screen.findByText("Filled from Unallocated")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?month=2026-10");
+    expect(screen.getByTestId("envelope-figure")).toHaveTextContent("₹−20");
+    expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent("At the month's end · started at −₹520");
+    expect(screen.queryByRole("button", { name: "Fill" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
   });
 });

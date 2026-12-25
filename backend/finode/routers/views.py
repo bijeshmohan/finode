@@ -61,6 +61,7 @@ from ..schemas.views import (
     ComingUpView,
     DayTotal,
     EntryFormView,
+    EnvelopeMonth,
     EnvelopeOption,
     EnvelopeRowRead,
     EnvelopesView,
@@ -126,6 +127,7 @@ from ..services.accounts_view import (
     account_page,
     accounts_page,
     edit_account_form,
+    month_span,
     new_account_form,
 )
 from ..services.budget import BudgetError
@@ -600,8 +602,8 @@ def account_view(
     """An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
-    statement date) falls in, the current one for anything else. A Cash account shows one month
-    (`month`, `YYYY-MM`; this month for anything else or later)."""
+    statement date) falls in, the current one for anything else. Any other account shows one
+    month (`month`, `YYYY-MM`; this month for anything else or later)."""
     try:
         when = date.fromisoformat(cycle) if cycle else None
     except ValueError:
@@ -626,6 +628,7 @@ def account_view(
         bill=page.bill,
         cycle=page.cycle,
         month=page.month,
+        total=page.total,
         bill_soon=page.bill is not None and page.bill.bill > 0 and 0 <= page.bill.days_to_due <= cards.DUE_SOON_DAYS,
         can_set_days=page.can_set_days,
         is_group=node.is_group,
@@ -1112,27 +1115,40 @@ def to_file_view(accounts: Accounts, categories: Categories, transactions: Trans
 
 
 @router.get("/envelope/{envelope_id}", response_model=EnvelopeView)
-def envelope_view(envelope_id: UUID, envelopes: Envelopes):
-    """One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and
-    the other envelopes for the Move sheet."""
+def envelope_view(envelope_id: UUID, envelopes: Envelopes, month: str = ""):
+    """One envelope's page: what is in it today, one month (`month`, `YYYY-MM`; this month for anything else or later):
+    what it started with, its fills, spending and moves out, its lines newest first; and the other envelopes for the
+    Move sheet."""
     try:
         detail = envelopes.detail(envelope_id)
     except EnvelopeError as e:
         raise HTTPException(status_code=404 if "not found" in str(e) else 400, detail=str(e)) from None
-    month = local_today().replace(day=1)
-    this_month = [line for line in detail.lines if line.date >= month]
+    today = local_today()
+    first, last = month_span(parse_month(month, today), today)
+    lines = [line for line in detail.lines if first <= line.date <= last]
+
+    def came(*kinds: str) -> Decimal:
+        return sum((line.amount for line in lines if line.kind in kinds), ZERO)
+
+    opening = next((line.balance for line in detail.lines if line.date < first), ZERO)
     data = envelopes.view()
     others = [_envelope_row(e) for e in data.envelopes if e.envelope_id != envelope_id and not e.closed]
     # Money moves in and out of Credit Dues too (2026-12-23): offered by the Move sheet, apart from `others` (merging).
     credit = _envelope_row(data.credit) if data.credit and not detail.system else None
     return EnvelopeView(
         envelope=_envelope_row(detail.envelope),
-        filled_this_month=sum((ln.amount for ln in this_month if ln.kind in ("fill", "move_in", "reserved")), ZERO),
-        spent_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("spend", "refund", "repaid")), ZERO),
-        moved_out_this_month=-sum((ln.amount for ln in this_month if ln.kind in ("move_out", "take_back")), ZERO),
+        month=EnvelopeMonth(
+            month=first.strftime("%Y-%m"),
+            current=last >= today,
+            opening=opening,
+            closing=lines[0].balance if lines else opening,
+            filled=came("fill", "move_in", "reserved"),
+            spent=-came("spend", "refund", "repaid"),
+            moved_out=-came("move_out", "take_back"),
+        ),
         closed=detail.envelope.closed,
         system=detail.system,
-        lines=detail.lines,
+        lines=lines,
         others=others,
         credit=credit,
     )

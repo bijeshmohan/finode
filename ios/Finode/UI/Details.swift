@@ -119,7 +119,8 @@ struct EntryScreen: View {
 
 // MARK: - Category
 
-/// A category this month: what is left of its budget as the hero (or what it took in), then its entries.
+/// A category's page, like a tag's list (the owner's choice, 2026-12-25): the month in the top bar, how much is in it and
+/// what it came to under the title, then its entries by day; no card.
 struct CategoryScreen: View {
     let api: Api
     let books: Books
@@ -130,6 +131,7 @@ struct CategoryScreen: View {
     @State private var reread = 0
     @State private var editing = false
     @State private var asking = false
+    @State private var choosingMonth = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -154,26 +156,6 @@ struct CategoryScreen: View {
                         }
                     }
                 }
-                HeroCard(notes: ["\(v.entries.count) \(v.entries.count == 1 ? "entry" : "entries")"]) {
-                    // Its month leads the card, as on an account's page. A category is what money went on or came in as:
-                    // no month ahead (envelopes hold the budget).
-                    MonthButton(month: v.month, thisMonth: thisMonth, max: thisMonth) { month = $0 }
-                    if let b = v.budget {
-                        Text("Left in \(monthName(v.month))").font(.subheadline).foregroundStyle(Tokens.muted)
-                        let negative = b.available.hasPrefix("-")
-                        HeroFigure(text: signedMoney(b.available, books.grouping, books.currency, negative ? .outgoing : .none),
-                                   color: negative ? Tokens.negative : Tokens.text)
-                        if b.of != nil { BudgetBar(percent: b.percent, over: b.over) }
-                        Text(formatMoney(b.activity, books.grouping) + (b.of.map { " spent of " + formatMoney($0, books.grouping) } ?? " spent"))
-                            .font(.footnote).foregroundStyle(Tokens.muted)
-                    } else {
-                        HStack(spacing: 10) {
-                            IconTile(name: v.icon, size: 32, tint: v.tint)
-                            Text((v.kind == "income" ? "Earned in " : "Spent in ") + monthName(v.month)).font(.subheadline).foregroundStyle(Tokens.muted)
-                        }
-                        HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
-                    }
-                }
                 if v.entries.isEmpty { Text("Nothing in \(monthLabel(v.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted) }
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
@@ -184,12 +166,23 @@ struct CategoryScreen: View {
                 }
             }
             .pageList()
+            // Another month starts at its top, not as far down as the last one was read.
+            .id(v.month)
             .navigationTitle(v.name)
-            .navigationSubtitle((v.kind == "income" ? "Income category" : "Expense category") + (v.closedOn != nil ? " · closed" : ""))
+            .navigationSubtitle(periodLine(
+                monthLabel(v.month, thisMonth: thisMonth), v.entries.count, "transaction", "transactions",
+                "\(withCurrency(formatMoney(v.total, books.grouping), books.currency)) \(v.kind == "income" ? "earned" : "spent")",
+                v.closedOn != nil ? "closed" : ""))
+            .monthSheet($choosingMonth, month: v.month, thisMonth: thisMonth) { month = $0 }
             // A category is changed and deleted here and nowhere else (the owner's choice, 2026-12-24). The built-in
             // Uncategorised has no menu.
             .toolbar {
+                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
+                ToolbarItem(placement: .topBarTrailing) {
+                    MonthButton(month: v.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                }
                 if !v.builtIn {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Edit category", systemImage: "pencil") { editing = true }

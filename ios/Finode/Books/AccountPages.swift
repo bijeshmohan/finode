@@ -119,8 +119,8 @@ struct AccountPages {
     }
 
     /// An account's page, or nil when there is no such account. A card with its bill days shows the billing cycle the
-    /// day `cycle` falls in (the open one by default); a Cash account the month `month` (this one by default). At least
-    /// `shown` of its entries, once more of them were asked for.
+    /// day `cycle` falls in (the open one by default); any other account the month `month` (this one by
+    /// default). At least `shown` of its entries, once more of them were asked for.
     func account(_ accountId: String, offset: Int = 0, shown atLeast: Int = 0, cycle: String? = nil, month: String? = nil) -> AccountView? {
         guard let account = ledger.accounts[accountId] else { return nil }
         let root = ledger.root(accountId)
@@ -137,7 +137,7 @@ struct AccountPages {
         let lines = onCard ? ledger.lines(on: accountId) : []
         let bill = onCard ? Cards.bill(account, lines, today: today) : nil
         let shown = onCard ? Cards.cycle(account, lines, today: today, picked: cycle.flatMap { CalendarDay($0) }) : nil
-        let byMonth = ordinary && account.type == "assets.cash"
+        let byMonth = ordinary && shown == nil
         let picked = CalendarDay.month(month, today: today)
         let span: (first: String, last: String)? = shown.map { ($0.start, $0.end) }
             ?? (byMonth ? (picked.iso, picked.lastOfMonth.iso) : nil)
@@ -155,7 +155,8 @@ struct AccountPages {
         return AccountView(
             id: account.id, name: account.name, details: account.details,
             badge: opening ? "system" : open ? nil : "closed", balance: amountText(balance(accountId)),
-            sub: sub(account, root, shelf), bill: bill, cycle: shown, month: byMonth ? monthView(picked, before) : nil,
+            sub: sub(account, root, shelf), bill: bill, cycle: shown, month: byMonth ? monthView(picked, before, owed: root == "Liabilities") : nil,
+            total: history.count,
             billSoon: bill.map { amountValue($0.bill) > 0 && (0...Cards.dueSoonDays).contains($0.daysToDue) } ?? false,
             canSetDays: onCard && account.statementDay == nil && !contact,
             canPin: ordinary && open && !contact && ["Assets", "Liabilities"].contains(root), pinned: account.pinned,
@@ -165,13 +166,13 @@ struct AccountPages {
             nextOffset: offset + page.count)
     }
 
-    private func monthView(_ month: CalendarDay, _ before: [Change]) -> AccountMonth {
+    private func monthView(_ month: CalendarDay, _ before: [Change], owed: Bool) -> AccountMonth {
         let start = before.last { $0.entry.date < month.iso }?.balance ?? 0
         let within = before.filter { $0.entry.date >= month.iso && $0.entry.date <= month.lastOfMonth.iso }.map(\.amount)
         let into = within.filter { $0 > 0 }.reduce(Decimal(0), +)
         let out = -within.filter { $0 < 0 }.reduce(Decimal(0), +)
         let current = month == today.firstOfMonth
-        return AccountMonth(month: month.monthText, current: current, opening: amountText(start),
+        return AccountMonth(month: month.monthText, current: current, owed: owed, opening: amountText(start),
                             closing: amountText(start + into - out), moneyIn: amountText(into), moneyOut: amountText(out),
                             next: current ? nil : month.months(1).monthText)
     }

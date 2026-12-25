@@ -477,8 +477,10 @@ class AccountView(BaseModel):
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown (`?cycle=`), whose entries are the ones listed.
     cycle: CardCycle | None
-    # A Cash account: the month shown (`?month=`), whose entries are the ones listed.
+    # Every other account of one's own or a person's: the month shown (`?month=`), whose entries are the ones listed.
     month: AccountMonth | None
+    # How many entries up to today there are in all (in the cycle or the month shown).
+    total: int
     # Something left to pay, due within cards.DUE_SOON_DAYS (not yet overdue): the due line turns amber.
     bill_soon: bool
     can_set_days: bool
@@ -874,14 +876,28 @@ class ToFileView(BaseModel):
     envelopes: list[EnvelopeRowRead]
 
 
+class EnvelopeMonth(BaseModel):
+    """One month of an envelope. What is in it carries on from month to month: a month starts with what the last one
+    left. For Credit Dues, filled is what was kept for new debts and moved in, spent what was repaid."""
+
+    # `YYYY-MM`.
+    month: str
+    # This month: it ends today.
+    current: bool
+    opening: Decimal
+    # opening + filled - spent - moved_out.
+    closing: Decimal
+    filled: Decimal
+    spent: Decimal
+    moved_out: Decimal
+
+
 class EnvelopeView(BaseModel):
-    """One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For
-    Credit Dues (`system`), filled is what was kept for new debts and moved in, spent what was repaid."""
+    """One envelope's page: its row as it stands today, the month shown (`?month=`) and that month's part of the
+    register (newest first)."""
 
     envelope: EnvelopeRowRead
-    filled_this_month: Decimal
-    spent_this_month: Decimal
-    moved_out_this_month: Decimal
+    month: EnvelopeMonth
     closed: bool
     # finode's own (Credit Dues): money moves in and out of it, but it is never renamed, closed, merged or deleted.
     system: bool = False

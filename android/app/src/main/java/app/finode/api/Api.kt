@@ -452,8 +452,9 @@ class Api(
     /** The Envelopes page and one envelope's page (classic envelopes, 2026-12-17). */
     suspend fun envelopes(): EnvelopesView = local { it.sorting.envelopes() } ?: get("/api/views/envelopes", EnvelopesView.serializer())
 
-    suspend fun envelope(envelopeId: String): EnvelopeView =
-        local { it.envelopes.envelope(envelopeId) } ?: get("/api/views/envelope/$envelopeId", EnvelopeView.serializer())
+    suspend fun envelope(envelopeId: String, month: String? = null): EnvelopeView =
+        local { it.envelopes.envelope(envelopeId, month) }
+            ?: get("/api/views/envelope/$envelopeId", EnvelopeView.serializer(), mapOf("month" to month))
 
     /** Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
      * unless [EnvelopeMoveBody.allowShort]. */
@@ -749,10 +750,10 @@ class Api(
     suspend fun tagSuggestions(payee: String): List<String> =
         get("/api/tags/suggestions", ListSerializer(String.serializer()), mapOf("payee" to payee))
 
-    /** Renames a tag; naming another of your tags merges the two. */
-    suspend fun renameTag(name: String, to: String) {
+    /** Renames a tag; naming another of your tags merges the two. Answers the tag as finode spells it. */
+    suspend fun renameTag(name: String, to: String): TagRead {
         val payload = json.encodeToString(TagRename.serializer(), TagRename(to)).toRequestBody(jsonType)
-        call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, JsonElement.serializer())
+        return call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, TagRead.serializer())
     }
 
     suspend fun deleteTag(name: String) = send(Request.Builder().url(url("/api/tags/$name")).delete().build())

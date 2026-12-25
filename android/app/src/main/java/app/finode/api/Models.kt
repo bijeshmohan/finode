@@ -399,11 +399,13 @@ data class CycleChoice(
     @SerialName("statement_balance") val statementBalance: String? = null,
 )
 
-/** One month of a Cash account: where it started and ended, money in and out. */
+/** One month of an account that shows no billing cycle: where it started and ended, money in and out. What is owed
+ * ([owed]: a loan, a card without its bill days) counts what was added to it as in, and what was repaid as out. */
 @Serializable
 data class AccountMonth(
     val month: String,
     val current: Boolean,
+    val owed: Boolean = false,
     val opening: String,
     val closing: String,
     @SerialName("money_in") val moneyIn: String,
@@ -439,6 +441,8 @@ data class AccountView(
     val bill: CardBill? = null,
     val cycle: CardCycle? = null,
     val month: AccountMonth? = null,
+    /** How many entries up to today the page has in all (its cycle's or its month's). */
+    val total: Int = 0,
     @SerialName("bill_soon") val billSoon: Boolean = false,
     @SerialName("can_set_days") val canSetDays: Boolean = false,
     @SerialName("can_pin") val canPin: Boolean = false,
@@ -1036,14 +1040,25 @@ data class EnvelopeLine(
         }
 }
 
-/** One envelope's page: its row, this month's fills, spending and moves out, the register (newest first) and every
+/** One month of an envelope (2026-12-25). What is in it carries on: a month starts with what the last one left. For
+ * Credit Dues, filled is what was kept for new debts and spent what was repaid. */
+@Serializable
+data class EnvelopeMonth(
+    val month: String,
+    val current: Boolean,
+    val opening: String,
+    val closing: String,
+    val filled: String,
+    val spent: String,
+    @SerialName("moved_out") val movedOut: String,
+)
+
+/** One envelope's page: its row as it stands today, the month shown and that month's lines (newest first), and every
  * other open envelope, for the Move sheet. */
 @Serializable
 data class EnvelopeView(
     val envelope: EnvelopeRowRead,
-    @SerialName("filled_this_month") val filledThisMonth: String = "0",
-    @SerialName("spent_this_month") val spentThisMonth: String = "0",
-    @SerialName("moved_out_this_month") val movedOutThisMonth: String = "0",
+    val month: EnvelopeMonth,
     val closed: Boolean = false,
     /** finode's own (Credit Dues): money moves in and out of it, but it is never renamed, merged or deleted. */
     val system: Boolean = false,

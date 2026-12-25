@@ -7,9 +7,8 @@ struct TagsScreen: View {
     let changes: Int
     let changed: () -> Void
     @State private var reread = 0
-    @State private var renaming: TagRead?
-    @State private var newName = ""
-    @State private var deleting: TagRead?
+    @State private var renaming: String?
+    @State private var deleting: String?
     @State private var problem: String?
     @Environment(\.record) private var record
 
@@ -23,12 +22,12 @@ struct TagsScreen: View {
                     }
                     .badge(Text(tag.uses, format: .number).accessibilityLabel("\(tag.uses) \(tag.uses == 1 ? "entry" : "entries")"))
                     .contextMenu {
-                        Button("Rename or merge", systemImage: "pencil") { newName = tag.tag; renaming = tag }
-                        Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = tag }
+                        Button("Rename or merge", systemImage: "pencil") { renaming = tag.tag }
+                        Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = tag.tag }
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { deleting = tag }
-                        Button("Rename") { newName = tag.tag; renaming = tag }
+                        Button("Delete", role: .destructive) { deleting = tag.tag }
+                        Button("Rename") { renaming = tag.tag }
                     }
                 }
             }
@@ -42,33 +41,63 @@ struct TagsScreen: View {
         }
         .navigationTitle("Tags")
         .bigTitle()
-        .alert("Rename tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { tag in
-            TextField("Name", text: $newName).textInputAutocapitalization(.never)
-            Button("Rename") {
-                let to = newName.trimmingCharacters(in: .whitespaces)
-                if !to.isEmpty && to != tag.tag { act { try await api.renameTag(tag.tag, to: to) } }
+        .tagActions(api, renaming: $renaming, deleting: $deleting) { _ in
+            problem = nil
+            reread += 1
+            changed()
+        } failed: { problem = $0 }
+    }
+}
+
+extension View {
+    /// Renaming (or merging) and deleting a tag, asked for by naming it in `renaming` or `deleting`; from the Tags list and
+    /// the tag's own page. `done` gets the name it has now, nil once it is deleted.
+    func tagActions(_ api: Api, renaming: Binding<String?>, deleting: Binding<String?>,
+                    done: @escaping (String?) -> Void, failed: @escaping (String) -> Void) -> some View {
+        modifier(TagActions(api: api, renaming: renaming, deleting: deleting, done: done, failed: failed))
+    }
+}
+
+private struct TagActions: ViewModifier {
+    let api: Api
+    @Binding var renaming: String?
+    @Binding var deleting: String?
+    let done: (String?) -> Void
+    let failed: (String) -> Void
+    @State private var newName = ""
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: renaming) { _, tag in if let tag { newName = tag } }
+            .alert("Rename tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { tag in
+                TextField("Name", text: $newName).textInputAutocapitalization(.never)
+                Button("Rename") {
+                    let to = newName.trimmingCharacters(in: .whitespaces)
+                    if !to.isEmpty && to != tag { act { try await api.renameTag(tag, to: to).tag } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Naming another of your tags merges the two.")
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Naming another of your tags merges the two.")
-        }
-        .alert("Delete this tag?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { tag in
-            Button("Delete", role: .destructive) { act { try await api.deleteTag(tag.tag) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { tag in
-            Text("\(tag.tag) comes off every entry that carries it. The entries stay as they are.")
-        }
+            .alert("Delete this tag?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { tag in
+                Button("Delete", role: .destructive) {
+                    act {
+                        try await api.deleteTag(tag)
+                        return nil
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { tag in
+                Text("\(tag) comes off every entry that carries it. The entries stay as they are.")
+            }
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    private func act(_ work: @escaping () async throws -> String?) {
         Task {
             do {
-                try await work()
-                problem = nil
-                reread += 1
-                changed()
+                done(try await work())
             } catch {
-                problem = error.localizedDescription
+                failed(error.localizedDescription)
             }
         }
     }

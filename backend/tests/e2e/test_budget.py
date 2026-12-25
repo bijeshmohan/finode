@@ -18,7 +18,7 @@ def test_a_categorys_page_fits_a_phone_and_reads_no_envelope(signed_in_page: Pag
     for width in (320, 390, 1100):
         page.set_viewport_size({"width": width, "height": 800})
         page.goto(f"/categories/{books['food']['id']}")
-        expect(page.get_by_role("heading", name="Transactions")).to_be_visible()
+        expect(page.get_by_test_id("summary")).to_have_text("1 transaction · 290 spent")
         expect(page.get_by_text(re.compile("^Left in "))).to_have_count(0)
         expect(page.get_by_role("link", name="Fill or move money")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width

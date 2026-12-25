@@ -2,13 +2,21 @@ import SwiftUI
 
 /// One month's entries, newest first, under a heading per day; the rest loads as it scrolls. As on the web: the
 /// Filter sheet (account, category, merchant, tag) with what is set shown at the top, the count of what matched and
-/// what it came to, and what is dated ahead in one card at the top of the current month.
+/// what it came to, and what is dated ahead in one card at the top of the current month. With a `tag` it is that tag's own
+/// page: the month, then a menu that filters, renames (or merges) and deletes it (the owner's ask, 2026-12-25).
 struct TransactionsScreen: View {
     let api: Api
     let books: Books
     let changes: Int
     /// Only the entries carrying this tag (from the Tags page).
     var tag: String? = nil
+    var changed: () -> Void = {}
+    /// The tag's name once it is renamed here.
+    @State private var renamed: String?
+    @State private var renaming: String?
+    @State private var deleting: String?
+    @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
     @State private var month = ""
     @State private var filter = ListFilter()
     @State private var started = false
@@ -28,6 +36,8 @@ struct TransactionsScreen: View {
 
     private var thisMonth: String { String(books.today.prefix(7)) }
 
+    private var called: String? { renamed ?? tag }
+
     var body: some View {
         Group {
             switch load {
@@ -38,23 +48,39 @@ struct TransactionsScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.bg)
-        .navigationTitle(tag.map { "\($0)" } ?? "Transactions")
+        .navigationTitle(called ?? "Transactions")
         .navigationSubtitle(subtitle)
         .bigTitle()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { filtering = true } label: {
-                    Label(filter.count > 0 ? "Filter · \(filter.count)" : "Filter",
-                          systemImage: filter.count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            if called == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { filtering = true } label: {
+                        Label(filter.count > 0 ? "Filter · \(filter.count)" : "Filter",
+                              systemImage: filter.count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    }
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             // The month alone, in its own glass button: it opens the month wheel.
             ToolbarItem(placement: .topBarTrailing) {
                 Button { choosingMonth = true } label: {
                     MonthButtonLabel(text: monthLabel(current, thisMonth: thisMonth))
                 }
                 .accessibilityLabel("\(monthName(current)) \(current.prefix(4)), choose a month")
+            }
+            // A tag's bar is an account's, a category's and an envelope's: the month, then what can be done.
+            if let called {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Filter", systemImage: "line.3.horizontal.decrease") { filtering = true }
+                        Button("Rename or merge", systemImage: "pencil") { renaming = called }
+                        Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = called }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("More")
+                }
             }
         }
         .sheet(isPresented: $choosingMonth) {
@@ -65,6 +91,21 @@ struct TransactionsScreen: View {
         }
         .sheet(isPresented: $filtering) {
             FilterSheet(api: api, current: filter) { (filter, shown) = ($0, 0) }
+        }
+        .tagActions(api, renaming: $renaming, deleting: $deleting) { now in
+            if let now {
+                if filter.tag == called { filter.tag = now }
+                renamed = now
+                changed()
+            } else {
+                changed()
+                dismiss()
+            }
+        } failed: { problem = $0 }
+        .alert("Couldn't change this tag", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
         }
         .onAppear {
             if !started { filter.tag = tag; started = true }
@@ -172,7 +213,7 @@ struct TransactionsScreen: View {
     /// the way to take it off; and with nothing recorded at all, the page says what it is for.
     @ViewBuilder
     private func nothing(_ view: TransactionsView) -> some View {
-        let empty = EmptyMonth(view, today: books.today, tag: tag)
+        let empty = EmptyMonth(view, today: books.today, tag: called)
         EmptyPage(symbol: empty.symbol, title: empty.title, text: empty.text) {
             switch empty.way {
             case .record: Button("Record a transaction") { record.run() }.buttonStyle(.inkProminent)

@@ -90,6 +90,7 @@ export function account(over: Partial<AccountView> = {}): AccountView {
     bill: null,
     cycle: null,
     month: null,
+    total: 0,
     bill_soon: false,
     can_set_days: false,
     is_group: false,

@@ -374,10 +374,12 @@ struct CycleChoice: Decodable {
     let statementBalance: String?
 }
 
-/// One month of a Cash account: where it started and ended, money in and out.
+/// One month of an account that shows no billing cycle: where it started and ended, money in and out. What is owed
+/// (`owed`: a loan, a card without its bill days) counts what was added to it as in, and what was repaid as out.
 struct AccountMonth: Decodable {
     let month: String
     let current: Bool
+    let owed: Bool
     let opening: String
     let closing: String
     let moneyIn: String
@@ -408,6 +410,8 @@ struct AccountView: Decodable {
     let bill: CardBill?
     let cycle: CardCycle?
     let month: AccountMonth?
+    /// How many entries up to today the page has in all (its cycle's or its month's).
+    let total: Int
     let billSoon: Bool
     let canSetDays: Bool
     let canPin: Bool
@@ -1004,13 +1008,23 @@ struct EnvelopeLine: Decodable, Equatable {
     }
 }
 
-/// One envelope's page: its row, this month's fills, spending and moves out, the register (newest first) and every
+/// One month of an envelope (2026-12-25). What is in it carries on: a month starts with what the last one left. For
+/// Credit Dues, filled is what was kept for new debts and spent what was repaid.
+struct EnvelopeMonth: Decodable {
+    let month: String
+    let current: Bool
+    let opening: String
+    let closing: String
+    let filled: String
+    let spent: String
+    let movedOut: String
+}
+
+/// One envelope's page: its row as it stands today, the month shown and that month's lines (newest first), and every
 /// other open envelope, for the Move sheet.
 struct EnvelopeView: Decodable {
     let envelope: EnvelopeRowRead
-    let filledThisMonth: String
-    let spentThisMonth: String
-    let movedOutThisMonth: String
+    let month: EnvelopeMonth
     let closed: Bool
     /// finode's own (Credit Dues): money moves in and out of it, but it is never renamed, merged or deleted.
     var system: Bool? = nil

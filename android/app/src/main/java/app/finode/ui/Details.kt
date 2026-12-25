@@ -2,10 +2,8 @@ package app.finode.ui
 
 import app.finode.money.monthLabel
 import app.finode.money.longDate
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.finode.api.Api
@@ -36,7 +33,6 @@ import app.finode.api.TodoView
 import app.finode.api.TransactionDetails
 import app.finode.money.Sign
 import app.finode.money.formatMoney
-import app.finode.money.monthName
 import app.finode.money.shortDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
@@ -140,7 +136,8 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
 
 // ---------------------------------------------------------------- Category
 
-/** A category this month: what is left of its budget as the hero (or what it took in, for earning), then its entries. */
+/** A category's page, like a tag's list (the owner's choice, 2026-12-25): the month in the top bar, how much is in it and
+ * what it came to under the title, then its entries by day; no card. */
 @Composable
 fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
@@ -171,13 +168,19 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             )
         }
         val thisMonth = books.today.substring(0, 7)
-        val sub = (if (v.kind == "income") "Income category" else "Expense category") + if (v.closedOn != null) " · closed" else ""
+        val sub = periodLine(
+            monthLabel(v.month, thisMonth), v.entries.size, "transaction", "transactions",
+            "${withCurrency(formatMoney(v.total, books.grouping), books.currency)} ${if (v.kind == "income") "earned" else "spent"}",
+            if (v.closedOn != null) "closed" else null,
+        )
         PageList(
             modifier,
             v.name,
             sub = sub,
             onBack = onBack,
             actions = {
+                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
+                MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
                 // The built-in Uncategorised has no menu.
                 if (!v.builtIn) Box {
                     ActionButton("more", "More") { menu = true }
@@ -204,41 +207,10 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                     }
                 }
             }
-            item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        // Its month leads the card, as on an account's page. A category is what money went on or came in
-                        // as: no month ahead (envelopes hold the budget).
-                        MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
-                        val b = v.budget
-                        if (b != null) {
-                            Text("Left in ${monthName(v.month)}", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                            val negative = b.available.startsWith("-")
-                            HeroFigure(
-                                signedMoney(b.available, books.grouping, books.currency, if (negative) Sign.OUT else Sign.NONE),
-                                if (negative) t.negative else t.text,
-                            )
-                            if (b.of != null) BudgetBar(b.percent, over = b.over)
-                            Text(
-                                formatMoney(b.activity, books.grouping) + (b.of?.let { " spent of " + formatMoney(it, books.grouping) } ?: " spent"),
-                                color = t.muted,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (v.icon.isNotEmpty()) IconTile(v.icon, size = 32.dp, tint = v.tint)
-                                Text((if (v.kind == "income") "Earned in " else "Spent in ") + monthName(v.month), color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                            }
-                            HeroFigure(withCurrency(formatMoney(v.total, books.grouping), books.currency))
-                        }
-                    }
-                }
-            }
-            item { SectionHeading("${v.entries.size} ${if (v.entries.size == 1) "entry" else "entries"}", Modifier.padding(horizontal = 16.dp)) }
             if (v.entries.isEmpty()) {
                 item { Text("Nothing in ${monthLabel(v.month, thisMonth)}.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }
-            byDay(v.entries, books, date = { it.date }, key = { it.id }) { r -> RegisterRowView(r, books, open, showBalance = false) }
+            byDay(v.entries, books, date = { it.date }, key = { it.id }, first = v.closedOn == null) { r -> RegisterRowView(r, books, open, showBalance = false) }
         }
     }
 }

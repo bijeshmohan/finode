@@ -400,9 +400,9 @@ actor Api {
         if let page = try await local({ $0.sorting.envelopes() }) { return page }
         return try await call(url("/api/views/envelopes"))
     }
-    func envelope(_ envelopeId: String) async throws -> EnvelopeView {
-        if let page = try await local({ $0.envelopes.envelope(envelopeId) }) { return page }
-        return try await call(url("/api/views/envelope/\(envelopeId)"))
+    func envelope(_ envelopeId: String, month: String? = nil) async throws -> EnvelopeView {
+        if let page = try await local({ $0.envelopes.envelope(envelopeId, month: month) }) { return page }
+        return try await call(url("/api/views/envelope/\(envelopeId)", ["month": month]))
     }
     /// Moves money into, between or out of envelopes; refused, in the server's words, when it would leave one short
     /// unless `allowShort`.
@@ -470,7 +470,7 @@ actor Api {
         if let page = try await local({ $0.sorting.categories(tab) }) { return page }
         return try await call(url("/api/views/categories", ["tab": tab]))
     }
-    /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` a Cash account's month. At
+    /// An account's page: `cycle` (a statement date) picks a card's billing cycle, `month` any other account's month. At
     /// least `shown` of its entries, read together: a part kept from an earlier read goes stale when the books change.
     func account(_ id: String, shown: Int = 0, cycle: String? = nil, month: String? = nil) async throws -> AccountView {
         if let page = try await local({ $0.accounts.account(id, shown: shown, cycle: cycle, month: month) }) { return page }
@@ -676,9 +676,9 @@ actor Api {
         try await call(url("/api/tags/suggestions", ["payee": payee]))
     }
 
-    /// Renames a tag; naming another of your tags merges the two.
-    func renameTag(_ name: String, to: String) async throws {
-        let _: Empty = try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
+    /// Renames a tag; naming another of your tags merges the two. Answers the tag as finode spells it.
+    func renameTag(_ name: String, to: String) async throws -> TagRead {
+        try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
     }
 
     func deleteTag(_ name: String) async throws {

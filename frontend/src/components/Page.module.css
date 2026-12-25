@@ -135,6 +135,10 @@
 .accountHero {
   padding: 0 0 var(--space-2);
 }
+/* Its entries follow the card with no heading between. */
+.accountHero.toDays {
+  padding-bottom: var(--space-4);
+}
 .title {
   position: relative;
   display: flex;

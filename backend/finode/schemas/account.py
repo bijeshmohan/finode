@@ -207,13 +207,17 @@ class CardCycle(BaseModel):
 
 
 class AccountMonth(BaseModel):
-    """One month of a Cash account: where it started and ended, and the money that came in and
-    went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored."""
+    """One month of an account that shows no billing cycle: where it started and ended, and the money that came in and
+    went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored. For what is owed (a
+    loan, a card without its bill days) the balances are what was owed, `money_in` what was added to it and `money_out`
+    what was repaid."""
 
     # `YYYY-MM`.
     month: str
     # This month: it ends today.
     current: bool
+    # Money owed (Credit, Loan), not held.
+    owed: bool
     # The balance before the month's first day, and at its end (today for this month).
     opening: Decimal
     closing: Decimal

@@ -317,8 +317,11 @@ private func startAmount(_ value: String) -> String {
 
 // MARK: - One envelope
 
-/// One envelope's page: what is in it, this month's fills, spending and moves out, Fill and Move, then its register
-/// by day, each line with what was left in the envelope after it (like an account's page). A spend opens its entry.
+/// One envelope's page, one month at a time (the owner's choice, 2026-12-25), chosen in the top bar and said under the
+/// title as on a tag's list: what was in it at the month's end (today for this month), what the month started with, its
+/// fills, spending and moves out, Fill and Move (this month only: they move money now), then that month's register by
+/// day, each line with what was left in the envelope after it. The money carries over: a month only chooses what is
+/// looked at. A spend opens its entry.
 struct EnvelopeScreen: View {
     let api: Api
     let books: Books
@@ -332,21 +335,31 @@ struct EnvelopeScreen: View {
     @State private var merging = false
     @State private var merged = false
     @State private var problem: String?
-    @State private var system = true
+    /// The month chosen; nil: this one.
+    @State private var month: String?
+    @State private var choosingMonth = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)-\(reread)", gone: "envelope", load: { try await api.envelope(id) }) { (v: EnvelopeView) in
+        Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", gone: "envelope", load: { try await api.envelope(id, month: month) }) { (v: EnvelopeView) in
             let me = v.envelope
+            let m = v.month
+            let thisMonth = String(books.today.prefix(7))
+            // A short Credit Dues is not below zero: it holds less than is owed.
+            let below = sign(of: m.closing) == .outgoing || (m.current && me.short)
             let own = v.system ?? false
             List {
                 HeroCard {
-                    Text(me.name).font(.title3.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(2)
-                    Text(own ? creditLine(me, money: { plainMoney($0, books) }) : "In this envelope").font(.subheadline).foregroundStyle(Tokens.muted).padding(.top, 4)
-                    HeroFigure(text: balanceText(me.balance, books), color: me.short ? Tokens.negative : Tokens.text)
-                    Text(facts(v)).font(.footnote).foregroundStyle(Tokens.muted)
+                    Text(own && m.current ? creditLine(me, money: { plainMoney($0, books) }) : "In this envelope")
+                        .font(.subheadline).foregroundStyle(Tokens.muted)
+                    HeroFigure(text: balanceText(m.closing, books), color: below ? Tokens.negative : Tokens.text)
+                    Text((m.current ? "Today" : "At the month's end") + " · started at " + balanceText(m.opening, books))
+                        .font(.footnote).foregroundStyle(Tokens.muted)
+                    fact(own ? "Kept" : "Filled", m.filled)
+                    fact(own ? "Repaid" : "Spent", m.spent)
+                    if sign(of: m.movedOut) != .none { fact("Moved out", m.movedOut) }
                     // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
-                    if !v.closed {
+                    if !v.closed && m.current {
                         let fill = own && me.short ? "Cover" : "Fill"
                         HStack(spacing: 10) {
                             Button {
@@ -364,7 +377,9 @@ struct EnvelopeScreen: View {
                     }
                 }
                 if v.lines.isEmpty {
-                    Text("Nothing has gone in or out of this envelope yet.").foregroundStyle(Tokens.muted)
+                    // Nothing in or out up to this month: an envelope just made.
+                    Text(m.current && sign(of: m.opening) == .none ? "Nothing has gone in or out of this envelope yet."
+                        : "Nothing in \(monthLabel(m.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted)
                 }
                 let numbered = v.lines.enumerated().map { NumberedLine(id: $0.offset, line: $0.element) }
                 ForEach(byDay(numbered, date: { $0.line.date }), id: \.day) { day in
@@ -376,7 +391,31 @@ struct EnvelopeScreen: View {
                 }
             }
             .pageList()
-            .onChange(of: own, initial: true) { _, now in system = now }
+            // Another month starts at its top, not as far down as the last one was read.
+            .id(m.month)
+            .navigationTitle(me.name)
+            .navigationSubtitle(periodLine(monthLabel(m.month, thisMonth: thisMonth), v.lines.count, "entry", "entries", v.closed ? "closed" : ""))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    MonthButton(month: m.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                }
+                // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from
+                // categories (2026-12-19). finode's own has no menu.
+                if !own {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Edit envelope", systemImage: "pencil") { editing = true }
+                            Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
+                            Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("More")
+                    }
+                }
+            }
+            .monthSheet($choosingMonth, month: m.month, thisMonth: thisMonth) { month = $0 }
             .sheet(item: $moving) { m in
                 EnvelopeMoveSheet(api: api, books: books, title: m.title,
                                   groups: pots(unallocatedBalance: nil, [me] + v.others + (v.credit.map { [$0] } ?? [])),
@@ -391,25 +430,7 @@ struct EnvelopeScreen: View {
                 EnvelopeMergeSheet(api: api, books: books, envelope: me, others: v.others, done: { merged = true })
             }
         }
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from
-            // categories (2026-12-19).
-            // finode's own has no menu.
-            if !system {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Edit envelope", systemImage: "pencil") { editing = true }
-                        Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
-                        Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .accessibilityLabel("More")
-                }
-            }
-        }
+        .bigTitle()
         .sheet(isPresented: $editing) {
             EnvelopeFormSheet(api: api, envelopeId: id, done: { reread += 1; changed() })
         }
@@ -436,13 +457,13 @@ struct EnvelopeScreen: View {
         }
     }
 
-    private func facts(_ v: EnvelopeView) -> String {
-        if v.system ?? false {
-            return "Kept \(plainMoney(v.filledThisMonth, books)) this month · repaid \(plainMoney(v.spentThisMonth, books))"
+    /// What went in or out of it in the month.
+    private func fact(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).font(.subheadline).foregroundStyle(Tokens.muted)
+            Spacer()
+            Text(plainMoney(value, books)).font(.figure(.callout)).foregroundStyle(Tokens.text)
         }
-        var parts = ["Filled \(plainMoney(v.filledThisMonth, books)) this month", "spent \(plainMoney(v.spentThisMonth, books))"]
-        if sign(of: v.movedOutThisMonth) != .none { parts.append("moved out \(plainMoney(v.movedOutThisMonth, books))") }
-        return parts.joined(separator: " · ")
     }
 
     /// A register line: what happened and what was left after it; spending stays plain ink, as in every list.

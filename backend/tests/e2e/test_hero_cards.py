@@ -73,7 +73,6 @@ def hero_pages(filled: dict) -> list[str]:
     coming_up = ["/budget/coming-up"] if today < month_end(today) else []
     return [
         *coming_up,
-        f"/categories/{filled['food']['id']}",
         "/accounts",
         f"/accounts/{filled['checking']['id']}",
         "/people",
@@ -98,6 +97,14 @@ def test_a_page_with_no_hero_has_no_card(signed_in_page: Page, filled, path: str
     expect(page.locator("h1").first).to_be_attached()
     page.wait_for_load_state("networkidle")
     assert page.evaluate(CARDS) == [], path
+
+
+def test_a_categorys_page_has_no_card(signed_in_page: Page, filled):
+    """Its name, the month and what it came to on the line under it, then its entries, as a tag's list (2026-12-25)."""
+    page = signed_in_page
+    page.goto(f"/categories/{filled['food']['id']}")
+    expect(page.get_by_test_id("summary")).to_have_text("1 transaction · 40 spent")
+    assert page.evaluate(CARDS) == []
 
 
 def test_the_accounts_hero_is_net_worth_with_the_budget_and_savings_and_loans_under_it(
