@@ -152,6 +152,8 @@ private struct Tabs: View {
                 changes += 1
                 adding = nil
             }
+            // Under the keyboard too, as it comes and goes.
+            .presentationBackground(Tokens.bg)
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         // A long press on the icon: the place it names (QuickActions).

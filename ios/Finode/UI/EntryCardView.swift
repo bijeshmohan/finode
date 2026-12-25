@@ -87,13 +87,13 @@ struct FormRows: View {
         let scaled = laid.typesFor[part] != nil && part == partsShown(card.kind, laid).first { laid.scaled.contains($0) }
         ForEach(rows) { row in
             line(row, part, title: title, several: rows.count > 1, first: row.id == rows.first?.id)
-                .formRow(ends: row.id == rows.last?.id && over == nil && !scaled)
+                .formRow(starts: row.id == rows.first?.id, ends: row.id == rows.last?.id && over == nil && !scaled)
         }
         if scaled { said("Scaled to your \(money(laid.whole[part] ?? "")) share", Tokens.muted, ends: over == nil) }
         if let over {
             Text("\(money(over)) over").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.danger)
                 .frame(maxWidth: .infinity, minHeight: 30, alignment: .trailing)
-                .formRow(ends: true)
+                .formRow(starts: false, ends: true)
         }
     }
 
@@ -128,7 +128,7 @@ struct FormRows: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel("With \(person.name)" + (person.share.map { ", \(money($0))" } ?? ""))
-            .formRow(ends: i == shared.people.count - 1 && shared.note == nil && shared.mine == nil)
+            .formRow(starts: i == 0, ends: i == shared.people.count - 1 && shared.note == nil && shared.mine == nil)
         }
         if let note = shared.note {
             Button(action: shared.open) {
@@ -140,7 +140,7 @@ struct FormRows: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .formRow(ends: shared.mine == nil)
+            .formRow(starts: shared.people.isEmpty, ends: shared.mine == nil)
         }
         if let mine = shared.mine { said("Your share \(money(mine))", Tokens.text, ends: true) }
     }
@@ -148,7 +148,7 @@ struct FormRows: View {
     /// What a part says of its rows, under them.
     private func said(_ words: String, _ color: Color, ends: Bool) -> some View {
         FormLine(label: nil, several: true) { Text(words).font(.footnote).foregroundStyle(color).padding(.bottom, 6) }
-            .formRow(ends: ends)
+            .formRow(starts: false, ends: ends)
     }
 
     private var chevron: some View {
@@ -244,12 +244,13 @@ struct FormRows: View {
 }
 
 extension View {
-    /// A row of the form's list: the rows of one part stand together, with the system's line only where the part `ends`.
-    func formRow(ends: Bool) -> some View {
+    /// A row of the form's list: the rows of one part stand together, with the system's line only where a part `starts`
+    /// and the one before it `ends` (either side can hide it).
+    func formRow(starts: Bool = true, ends: Bool) -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             .listRowBackground(Tokens.surface)
             .listRowSeparator(ends ? .automatic : .hidden, edges: .bottom)
-            .listRowSeparator(.hidden, edges: .top)
+            .listRowSeparator(starts ? .automatic : .hidden, edges: .top)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }

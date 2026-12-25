@@ -266,9 +266,15 @@ private struct EntryEditor: View {
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .principal) { kindMenu }
         ToolbarItem(placement: .confirmationAction) {
-            Button(action: save) { Image(systemName: "checkmark") }
-                .buttonStyle(.inkProminent)
-                .disabled(saving || card.total.isEmpty)
+            // Filled once there is an amount: a filled one that is off has a white ✓ on pale glass, which can't be seen.
+            let ready = !card.total.isEmpty
+            Group {
+                if ready {
+                    Button(action: save) { Image(systemName: "checkmark") }.buttonStyle(.inkProminent).disabled(saving)
+                } else {
+                    Button(action: save) { Image(systemName: "checkmark").foregroundStyle(Tokens.faint) }.buttonStyle(.automatic).disabled(true)
+                }
+            }
                 .accessibilityLabel(saving ? "Saving" : "Save")
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
@@ -399,8 +405,7 @@ private struct EntryEditor: View {
         if naming {
             payeeField
         } else if payee.isEmpty {
-            Button("Payee", systemImage: "plus") { naming = true }
-                .labelStyle(.titleAndIcon)
+            Button { naming = true } label: { HStack(spacing: 6) { Image(systemName: "plus"); Text("Payee") } }
                 .font(.callout.weight(.semibold))
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
