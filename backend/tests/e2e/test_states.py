@@ -20,13 +20,67 @@ def old_entry(api: Api, books: dict) -> dict:
 
 def test_going_offline_shows_a_banner_and_coming_back_hides_it(signed_in_page: Page, books):
     page = signed_in_page
-    page.goto("/")
+    page.goto("/accounts")
+    expect(page.get_by_test_id("accounts-hero")).to_be_visible()
     banner = page.get_by_role("status").filter(has_text="offline")
     expect(banner).to_have_count(0)
     page.context.set_offline(True)
-    expect(banner).to_contain_text("You're offline")
+    expect(banner).to_contain_text("You’re offline")
     page.context.set_offline(False)
     expect(banner).to_have_count(0)
+
+
+def test_a_page_not_opened_before_says_it_is_offline_and_opens_by_itself(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto("/envelopes")
+    expect(page.get_by_text("In envelopes")).to_be_visible()
+    page.context.set_offline(True)
+    for name, there in (("Tags", "No tags yet"), ("Accounts", "Net worth")):
+        page.get_by_role("navigation", name="Tab bar").get_by_role("link", name=name).click()
+        expect(page.get_by_role("heading", name="You’re offline")).to_be_visible()
+        expect(page.get_by_role("status").filter(has_text="offline")).to_be_hidden()
+        expect(page.get_by_role("heading", name=name)).to_be_visible()
+        page.context.set_offline(False)
+        expect(page.get_by_text(there)).to_be_visible()
+        page.context.set_offline(True)
+    page.context.set_offline(False)
+
+
+def test_a_new_person_is_led_from_no_account_to_a_first_envelope(signed_in_page: Page, api: Api):
+    page = signed_in_page
+    page.goto("/")
+    page.get_by_role("link", name="Add account").click()
+    page.wait_for_url("**/accounts/new")
+    page.goto("/accounts")
+    page.get_by_role("link", name="Cash").click()
+    page.get_by_label("Name").fill("HDFC")
+    expect(page.get_by_role("radio", name="Cash")).to_be_checked()
+    page.get_by_role("button", name="Add account").click()
+    expect(page.get_by_role("heading", name="HDFC")).to_be_visible()
+    page.goto("/envelopes")
+    page.get_by_role("link", name="Groceries").click()
+    expect(page.get_by_label("Name")).to_have_value("Groceries")
+    assert [e["name"] for e in api.get("/views/envelopes")["rows"]] == [], "an idea makes nothing by itself"
+    page.get_by_role("button", name="Add envelope").click()
+    expect(page.get_by_role("link", name="Groceries")).to_be_visible()
+
+
+def test_an_empty_month_leads_to_the_one_with_entries(signed_in_page: Page, books, api: Api):
+    page = signed_in_page
+    sides = [leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")]
+    api.post("/transactions/", date="2020-03-21", payee="Long ago", postings=sides)
+    page.goto("/transactions?month=2020-05")
+    expect(page.get_by_role("heading", name="Nothing in May 2020")).to_be_visible()
+    page.get_by_role("link", name="Go to March 2020").click()
+    expect(page.get_by_text("Long ago")).to_be_visible()
+
+
+def test_an_account_that_is_gone_leads_to_the_list(signed_in_page: Page, books):
+    page = signed_in_page
+    page.goto("/accounts/00000000-0000-4000-8000-0000000000aa")
+    expect(page.get_by_role("heading", name="This account is gone")).to_be_visible()
+    page.get_by_role("link", name="Go to Accounts").click()
+    expect(page.get_by_test_id("accounts-hero")).to_be_visible()
 
 
 def test_a_save_that_cannot_reach_the_server_keeps_the_entry_and_says_so(signed_in_page: Page, books, api: Api):

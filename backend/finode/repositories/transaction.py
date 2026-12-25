@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import and_, not_, or_, update
+from sqlalchemy import and_, case, not_, or_, update
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, col, func, select
 
@@ -367,6 +367,18 @@ class TransactionRepository:
             statement = statement.limit(limit)
         transactions = self.db.exec(statement).all()
         return transactions
+
+    def nearest_day(self, first: date, last: date, today: date) -> date | None:
+        """The day of the entry nearest to a stretch of days that has none: the latest before `first`, or else the
+        earliest after `last`, up to today. None when there is nothing at all."""
+        day = col(Transaction.date)
+        before, after = self.db.exec(
+            select(
+                func.max(case((day < first, day))),
+                func.min(case((and_(day > last, day <= today), day))),
+            ).where(Transaction.user_id == self.uid)
+        ).one()
+        return before or after
 
     # ---- tags ------------------------------------------------------------------------------------------------------
 

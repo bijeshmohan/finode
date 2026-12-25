@@ -114,6 +114,6 @@ describe("Coming up", () => {
 
   it("says when nothing is coming up", async () => {
     open(coming({ count: 0, total: null, days: [] }));
-    expect(await screen.findByText("Nothing is coming up before Mon, 30 Nov.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nothing is coming up" })).toBeInTheDocument();
   });
 });

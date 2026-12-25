@@ -223,7 +223,13 @@ export function EnvelopePage() {
           <EnvelopeMenu key={envelopeId} view={query.data} />
         </InBarActions>
       )}
-      {query.isError && <LoadError error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isError && (
+        <LoadError
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          gone={{ what: "envelope", to: "/envelopes", list: "Envelopes" }}
+        />
+      )}
       {!query.data && !query.isError && <Skeleton />}
       {query.data && <Body key={envelopeId} view={query.data} />}
     </>

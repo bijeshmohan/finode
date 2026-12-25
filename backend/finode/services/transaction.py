@@ -665,6 +665,9 @@ class TransactionService:
         )
         return self._to_reads(transactions)
 
+    def nearest_day(self, first: date, last: date, today: date) -> date | None:
+        return self.tr.nearest_day(first, last, today)
+
     def page(
         self,
         offset: int,

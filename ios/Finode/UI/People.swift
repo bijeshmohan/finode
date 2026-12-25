@@ -15,6 +15,9 @@ private func unsigned(_ value: String, _ books: Books) -> String {
     withCurrency(formatMoney(value, books.grouping).replacingOccurrences(of: minus, with: ""), books.currency)
 }
 
+/// What a filter that leaves no one says.
+private let noOne = ["owed": "No one owes you.", "owe": "You owe no one.", "archived": "No one is archived."]
+
 private func isZero(_ value: String) -> Bool { !value.contains(where: { ("1"..."9").contains($0) }) }
 
 /// People: what everyone owes and is owed, a filter, then each person; a new person from the toolbar.
@@ -28,22 +31,23 @@ struct PeopleScreen: View {
 
     var body: some View {
         Loaded(key: "\(changes)-\(show)", load: { try await api.people(show: show) }) { (v: PeopleView) in
+            // Before the first person there is no ₹0 card and no switch, only what the page is for.
+            let none = v.rows.isEmpty && !v.everyone && v.show != "archived"
             List {
-                HeroCard {
-                    Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
-                    HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
-                }
-                let shows = v.shows.filter { $0.key != "archived" || v.hasArchived }
-                if shows.count > 1 {
-                    Picker("Show", selection: $show) {
-                        ForEach(shows, id: \.key) { Text($0.name).tag($0.key) }
+                if !none {
+                    HeroCard {
+                        Text(v.label).font(.subheadline).foregroundStyle(Tokens.muted)
+                        HeroFigure(text: withCurrency(formatMoney(v.difference, books.grouping), books.currency))
                     }
-                    .pickerStyle(.segmented)
-                    .onPaper()
-                }
-                if v.rows.isEmpty {
-                    Text(!v.everyone && v.show == "all" ? "No one yet. Add the people you share bills with, lend to or borrow from." : "No one here.")
-                        .foregroundStyle(Tokens.muted)
+                    let shows = v.shows.filter { $0.key != "archived" || v.hasArchived }
+                    if shows.count > 1 {
+                        Picker("Show", selection: $show) {
+                            ForEach(shows, id: \.key) { Text($0.name).tag($0.key) }
+                        }
+                        .pickerStyle(.segmented)
+                        .onPaper()
+                    }
+                    if v.rows.isEmpty { Text(noOne[v.show] ?? "No one here.").foregroundStyle(Tokens.muted) }
                 }
                 Section {
                     ForEach(v.rows) { p in
@@ -57,6 +61,11 @@ struct PeopleScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(none) {
+                EmptyPage(symbol: "person.2", title: "No people yet", text: "Keep track of money you lend, borrow and share with people.") {
+                    Button("Add person") { adding = true }.buttonStyle(.inkProminent)
+                }
+            }
         }
         .navigationTitle("People")
         .bigTitle()
@@ -90,7 +99,7 @@ struct PersonScreen: View {
     @State private var problem: String?
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.person(id) }) { (v: PersonView) in
+        Loaded(key: "\(id)-\(changes)", gone: "person", load: { try await api.person(id) }) { (v: PersonView) in
             let owesInside = !isZero(v.receivable) || !isZero(v.payable)
             let owesOutside = !isZero(v.receivableOutside ?? "0") || !isZero(v.payableOutside ?? "0")
             let owes = owesInside || owesOutside

@@ -45,7 +45,15 @@ class ListPages(private val ledger: Ledger, private val today: LocalDate) {
                 val spent = on.filter { it.kind == "expense" }
                 if (on.size > 1 && spent.isNotEmpty()) DayTotal(date, spent.total { it.amount }) else null
             },
+            nearest = if (found.isEmpty() && !narrowing(filter) && text.isBlank() && kind.isNullOrEmpty()) nearest(first, last) else null,
         )
+    }
+
+    /** The day of the entry nearest to a stretch of days that has none: the latest before it, or else the earliest after
+     * it, up to today. */
+    private fun nearest(first: String, last: String): String? {
+        val days = ledger.entries.map { it.date }
+        return days.filter { it < first }.maxOrNull() ?: days.filter { it > last && it <= today.toString() }.minOrNull()
     }
 
     private fun <T> List<T>.total(amount: (T) -> String): String =

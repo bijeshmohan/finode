@@ -1,10 +1,15 @@
 // While a screen's data is on its way: grey shapes where its hero and rows will be (2026-12-12), instead of a blank
 // page. They appear only after a moment, so a quick load never flashes them, and shimmer gently (still with reduced
-// motion). Screen readers read "Loading" (not as a status: the toast region is the page's one live status).
+// motion). Without a connection the data is not on its way: it says that instead.
+// Screen readers read "Loading" (not as a status: the toast region is the page's one live status).
+import { useOnline } from "../app/online";
+import { OfflineState } from "./OfflineState";
 import look from "./Page.module.css";
 import styles from "./Skeleton.module.css";
 
 export function Skeleton({ hero = true, rows = 6 }: { hero?: boolean; rows?: number }) {
+  const online = useOnline();
+  if (!online) return <OfflineState />;
   return (
     <div className={styles.skeleton} aria-busy="true" data-testid="skeleton">
       <span className="sr-only">Loading</span>

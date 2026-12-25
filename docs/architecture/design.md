@@ -48,7 +48,7 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 | **Month pill** (`MonthPill`) | `October ⌄` as plain text (`March 2025 ⌄` outside this year); tapping it opens a sheet of years and months. Screens that never look ahead grey the months after this one. A card's cycles use `CyclePill`, the same look. |
 | **Bottom sheet** (`Sheet`) | A `<dialog>` that slides up (a transaction's details, a category's budget, the Filter, the pickers), above the soft keyboard while a field in it has focus. A press that starts inside never closes it. On a wide screen with a mouse a transaction's details are a panel beside the list. |
 | **Toast** | A short message after saving or deleting. |
-| **Empty state** (`EmptyState`) | A sentence and one pill button, without a box. |
+| **Empty state** (`EmptyState`) | A symbol, a title, a sentence and at most one button, without a box. |
 | **Form** | Boxed fields in one card and **one full-width primary button, no Cancel** (the back link is the cancel; sheets keep theirs). |
 | **Progress bar** | 3 px (`--bar-h`), full width of its row. Bars of the current month carry a small triangle under them showing how far through the month today is (`pace`): a fill ahead of it is spending faster than the month passes. Over the plan is red. |
 | **The "i"** (`CalcInfo`) | A faint round `i` beside Left in envelopes and Unallocated opens, in place, the sum behind the figure with the person's own numbers. |
@@ -84,7 +84,7 @@ The browser tests run with reduced motion so measured positions never catch a sc
 
 ## Offline and failure
 
-`frontend/src/app/Offline.tsx` shows "You're offline…" while the device has no connection. A save that cannot reach the server or that the server fails says so in plain words, and the form keeps what was typed; the server's own words show only when it gave them as JSON. There is no offline queue.
+`frontend/src/app/Offline.tsx` shows "You’re offline…" while the device has no connection, and a page not read yet says it opens by itself once it is back. A save that cannot reach the server or that the server fails says so in plain words, and the form keeps what was typed; the server's own words show only when it gave them as JSON. There is no offline queue.
 
 ## Adding to the design
 

@@ -30,6 +30,8 @@ def pages(client, today: str) -> Iterator[tuple[str, Any]]:
         yield from _list(read, month=month)
         for kind in ("expense", "income", "transfer"):
             yield read("views/transactions", month=month, kind=kind)
+    # A month before anything was recorded: it says where there is something.
+    yield read("views/transactions", month=_month_before(months[0]))
     accounts = _in_order(client.get("/api/accounts/").json())
     for a in accounts:
         yield from _account(read, a["id"], months)
@@ -80,6 +82,11 @@ def _forms(read, everything: list[dict], accounts: list[dict]) -> Iterator[tuple
         yield read("views/entry-form", mode="split", **{"with": c["id"]})
     for typed in ("a", "S", "@", "@a", "zz"):
         yield read("transactions/payee-suggestions", payee=typed)
+
+
+def _month_before(month: str) -> str:
+    year, number = map(int, month.split("-"))
+    return f"{year - 1}-12" if number == 1 else f"{year}-{number - 1:02d}"
 
 
 def _in_order(rows: list[dict]) -> list[dict]:

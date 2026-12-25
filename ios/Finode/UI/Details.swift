@@ -40,7 +40,7 @@ struct EntryScreen: View {
     private struct Starting: Identifiable { let id: String }
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)", load: { try await api.entrySeen(id) }) { (read: (seen: String?, details: TransactionDetails)) in
+        Loaded(key: "\(id)-\(changes)", gone: "transaction", load: { try await api.entrySeen(id) }) { (read: (seen: String?, details: TransactionDetails)) in
             let d = read.details
             // A scroll view, not a list: the card's rows each lead somewhere of their own.
             ScrollView {
@@ -134,7 +134,7 @@ struct CategoryScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", load: { try await api.category(id, month: month) }) { (v: CategoryView) in
+        Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", gone: "category", load: { try await api.category(id, month: month) }) { (v: CategoryView) in
             let thisMonth = String(books.today.prefix(7))
             List {
                 if let closedOn = v.closedOn {
@@ -174,6 +174,7 @@ struct CategoryScreen: View {
                         HeroFigure(text: withCurrency(formatMoney(v.total, books.grouping), books.currency))
                     }
                 }
+                if v.entries.isEmpty { Text("Nothing in \(monthLabel(v.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted) }
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
                         ForEach(day.rows) { RegisterRowView(row: $0, books: books) }
@@ -244,24 +245,28 @@ struct TodoScreen: View {
     var body: some View {
         Loaded(key: "\(changes)", load: { (try await api.todo(), try await api.comingUp()) }) { (pair: (TodoView, ComingUpView)) in
             let (todo, coming) = pair
+            // Nothing at all: the page says so once, in its middle, and what comes next.
+            let nothing = todo.cardBills.isEmpty && coming.days.isEmpty
             List {
-                Section("Needs you") {
-                    if todo.cardBills.isEmpty { Text("Nothing needs you.").foregroundStyle(Tokens.muted) }
-                    ForEach(todo.cardBills) { b in
-                        NavigationLink(value: Page.account(b.accountId)) {
-                            ListRow(icon: "liabilities.cards", title: "Pay the \(b.name) bill",
-                                    line: b.daysToDue < 0 ? "Overdue" : "Due " + shortDate(b.dueDate, today: books.today),
-                                    figure: withCurrency(formatMoney(b.bill, books.grouping), books.currency),
-                                    figureColor: b.daysToDue < 0 ? Tokens.negative : Tokens.text)
+                if !nothing {
+                    Section("Needs you") {
+                        if todo.cardBills.isEmpty { Text("Nothing needs you. " + nextBill(todo)).foregroundStyle(Tokens.muted) }
+                        ForEach(todo.cardBills) { b in
+                            NavigationLink(value: Page.account(b.accountId)) {
+                                ListRow(icon: "liabilities.cards", title: "Pay the \(b.name) bill",
+                                        line: b.daysToDue < 0 ? "Overdue" : "Due " + shortDate(b.dueDate, today: books.today),
+                                        figure: withCurrency(formatMoney(b.bill, books.grouping), books.currency),
+                                        figureColor: b.daysToDue < 0 ? Tokens.negative : Tokens.text)
+                            }
                         }
                     }
+                    .headerProminence(.increased)
+                    // Its days follow, each a section with its own heading.
+                    Section("Coming up this month") {
+                        if coming.days.isEmpty { Text("Nothing else this month.").foregroundStyle(Tokens.muted) }
+                    }
+                    .headerProminence(.increased)
                 }
-                .headerProminence(.increased)
-                // Its days follow, each a section with its own heading.
-                Section("Coming up this month") {
-                    if coming.days.isEmpty { Text("Nothing else this month.").foregroundStyle(Tokens.muted) }
-                }
-                .headerProminence(.increased)
                 ForEach(coming.days) { day in
                     Section {
                         ForEach(Array(day.rows.enumerated()), id: \.offset) { _, r in
@@ -277,8 +282,15 @@ struct TodoScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(nothing) { EmptyPage(symbol: "checkmark.circle", title: "Nothing needs you", text: nextBill(todo)) }
         }
         .navigationTitle("To-do")
         .bigTitle()
+    }
+
+    private func nextBill(_ todo: TodoView) -> String {
+        guard let next = todo.nextBill else { return "A card’s bill shows here when it is due." }
+        let amount = withCurrency(formatMoney(next.bill, books.grouping), books.currency)
+        return "Next is the \(next.name) bill, \(amount) on \(longDate(next.dueDate, today: books.today))."
     }
 }

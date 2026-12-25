@@ -27,6 +27,13 @@ fun shortDate(iso: String, today: String): String {
     return if (d.year == LocalDate.parse(today).year) text else "$text ${d.year}"
 }
 
+/** 25 November / 25 November 2025: a day in a sentence. */
+fun longDate(iso: String, today: String): String {
+    val d = LocalDate.parse(iso)
+    val text = "${d.dayOfMonth} ${monthName(iso)}"
+    return if (d.year == LocalDate.parse(today).year) text else "$text ${d.year}"
+}
+
 /** The Add screen's date chip: Today, 13 Nov / Wed, 21 Oct / 21 Oct 2025. */
 fun dateChip(iso: String, today: String): String {
     val d = LocalDate.parse(iso)

@@ -36,7 +36,14 @@ export function EntryRoute() {
   const startKind =
     !transactionId && (asked === "expense" || asked === "income" || asked === "transfer") ? asked : null;
 
-  if (form.isError) return <LoadError error={form.error} onRetry={() => void form.refetch()} />;
+  if (form.isError)
+    return (
+      <LoadError
+        error={form.error}
+        onRetry={() => void form.refetch()}
+        gone={{ what: "transaction", to: "/transactions", list: "Transactions" }}
+      />
+    );
   if (!form.data) return <h1 className="sr-only">{transactionId ? "Edit transaction" : "New transaction"}</h1>;
   if (form.data.person_page) return <Navigate to={`/people/${form.data.person_page}`} replace />;
   return (

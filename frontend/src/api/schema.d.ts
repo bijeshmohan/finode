@@ -2264,8 +2264,7 @@ export interface paths {
         };
         /**
          * Todo View
-         * @description The to-do bell's sheet: what needs a decision now (as `/todo/`, a card bill named by the card), and the spending
-         *     categories a payment with no category can be given (`path` as "Food › Dining").
+         * @description The to-do bell's sheet: what needs a decision now (a card bill named by the card), and the next bill after that.
          */
         get: operations["todo_view_api_views_todo_get"];
         put?: never;
@@ -5899,6 +5898,7 @@ export interface components {
             card_bills: components["schemas"]["TodoBill"][];
             /** Count */
             count: number;
+            next_bill?: components["schemas"]["TodoBill"] | null;
         };
         /**
          * TokenPair
@@ -6137,6 +6137,8 @@ export interface components {
             is_current: boolean;
             /** Month */
             month: string;
+            /** Nearest */
+            nearest?: string | null;
             /** Rows */
             rows: components["schemas"]["RowRead"][];
             summary: components["schemas"]["FilterSummary"] | null;

@@ -21,9 +21,6 @@ struct ToSortScreen: View {
     var body: some View {
         Loaded(key: "to-sort-\(changes)", load: { try await api.toSort() }) { (v: ToSortView) in
             List {
-                if v.entries.isEmpty {
-                    ContentUnavailableView("Everything is sorted", systemImage: "checkmark.circle").onPaper()
-                }
                 ForEach(v.entries) { e in
                     NavigationLink(value: Page.entry(e.id)) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -38,6 +35,10 @@ struct ToSortScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(v.entries.isEmpty) {
+                EmptyPage(symbol: "checkmark.circle", title: "Everything is sorted",
+                          text: "An entry shows here while part of it has no envelope or no category.")
+            }
         }
         .navigationTitle("To sort")
         .bigTitle()

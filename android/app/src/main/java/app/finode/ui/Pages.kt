@@ -71,11 +71,19 @@ import androidx.compose.ui.state.ToggleableState
 /** Reads a view (again whenever [keys] change) and shows it. The copy the phone kept of it shows at once, and the
  * server's answer replaces it when it comes (2026-12-13: pages open instantly); placeholder shapes only when the phone
  * has no copy yet, the error with Try again only when there is nothing to show. [fresh] waits for the server: for a
- * form whose fields start from what it reads. */
+ * form whose fields start from what it reads. [gone] is what the page is about ("account") when that can have been
+ * deleted meanwhile, with the way back from it. */
 @Composable
-fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifier = Modifier, fresh: Boolean = false, content: @Composable (T) -> Unit) {
+fun <T : Any> Loaded(
+    vararg keys: Any?,
+    load: suspend () -> T,
+    modifier: Modifier = Modifier,
+    fresh: Boolean = false,
+    gone: Pair<String, () -> Unit>? = null,
+    content: @Composable (T) -> Unit,
+) {
     var value by remember { mutableStateOf<T?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<ApiError?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(*keys, attempt) {
         error = null
@@ -84,14 +92,18 @@ fun <T : Any> Loaded(vararg keys: Any?, load: suspend () -> T, modifier: Modifie
             value = load()
         } catch (e: ApiError) {
             // What is showing stays (the phone's copy, offline); the error only where there is nothing.
-            if (value == null) error = e.message
+            if (value == null) error = e
         }
     }
     val v = value
     if (v == null) {
-        Box(modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
-            val message = error
-            if (message != null) LoadError(message) { attempt++ } else Placeholder()
+        val failed = error
+        Box(modifier.fillMaxSize().statusBarsPadding(), contentAlignment = if (failed == null) Alignment.TopCenter else Alignment.Center) {
+            when {
+                failed == null -> Placeholder()
+                gone != null && failed.status in listOf(404, 422) -> GoneError(gone.first, gone.second)
+                else -> LoadError(failed.message.orEmpty()) { attempt++ }
+            }
         }
     } else {
         content(v)
@@ -149,23 +161,58 @@ fun owedSign(balance: String, owed: Boolean): Sign {
 
 // ---------------------------------------------------------------- Accounts
 
-/** Accounts: net worth as the hero, then the accounts under their types in the person's order. */
+/** What each type holds, said before the first account. */
+private val TYPE_SAYS = mapOf(
+    "assets.cash" to "Bank accounts, cash and wallets",
+    "liabilities.cards" to "Credit cards",
+    "assets.investment" to "Funds, shares, deposits, EPF",
+    "liabilities.loan" to "Home, car and other loans",
+)
+
+/** No account at all, closed ones and people's included. */
+private fun isNew(v: AccountsView) = v.pinned.isEmpty() && v.kinds.all { it.cards.isEmpty() && signOf(it.people ?: "0") == Sign.NONE }
+
+/** Accounts: net worth as the hero, then the accounts under their types in the person's order. Before the first account
+ * the four types stand there instead, each saying what it holds and opening the form on it (the owner's choice,
+ * 2026-12-25). */
 @Composable
 fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
-    var adding by rememberSaveable { mutableStateOf(false) }
+    // The type a new account's form starts on; empty: none yet; null: no form.
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var showClosed by rememberSaveable { mutableStateOf(false) }
     var explaining by remember { mutableStateOf(false) }
-    if (adding) NewAccountSheet(api, { adding = false }, done)
+    adding?.let { type -> NewAccountSheet(api, { adding = null }, done, startType = type.ifEmpty { null }) }
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
         PageList(
             modifier,
             "Accounts",
             actions = {
-                ActionButton("plus", "New account") { adding = true }
+                ActionButton("plus", "New account") { adding = "" }
                 avatar()
             },
         ) {
+            if (isNew(v)) {
+                item {
+                    Text(
+                        "Add the places your money is. Pick one to start; you can add the rest later.",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    )
+                }
+                itemsIndexed(v.kinds, key = { _, kind -> "new-${kind.type}" }) { i, kind ->
+                    ListPiece(i, v.kinds.size) {
+                        ListCell(
+                            onClick = { adding = kind.type },
+                            leading = { TypeIcon(kind.icon, kind.inBudget ?: true) },
+                            supporting = { Text(TYPE_SAYS[kind.type].orEmpty()) },
+                            trailing = { FinIcon("plus", tint = t.muted) },
+                        ) { Text(kind.name) }
+                    }
+                }
+                return@PageList
+            }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
@@ -356,7 +403,16 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
                     KindToggle(kinds, tab) { tab = it }
                 }
             }
-            if (v.rows.isEmpty()) item { Text("No $tab categories yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+            if (v.rows.isEmpty()) {
+                emptyPage {
+                    EmptyPage(
+                        "tag",
+                        "No ${v.tab} categories",
+                        if (v.tab == "income") "Say where money comes from, such as Salary." else "Say what money went on, such as Food.",
+                        EmptyAction("Add category") { adding = true },
+                    )
+                }
+            }
             itemsIndexed(v.rows, key = { _, x -> x.id }) { i, c ->
                 ListPiece(i, v.rows.size) {
                     ListRow(icon = c.icon.ifEmpty { null }, title = c.name, line = null, onClick = { open("category/${c.id}") }, tint = c.tint)

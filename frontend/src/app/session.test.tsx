@@ -37,8 +37,11 @@ describe("the session", () => {
     // The device's clock says otherwise in tests; the session's 2026-11-13 is what names the day "Today".
     renderApp("/budget/coming-up", {
       ...SIGNED_IN,
-      "/api/views/coming-up": [200, { through: "2026-11-13", count: 0, total: null, days: [] }],
+      "/api/views/coming-up": [
+        200,
+        { through: "2026-11-13", count: 1, total: null, days: [{ date: "2026-11-13", total: null, rows: [] }] },
+      ],
     });
-    expect(await screen.findByText("Nothing is coming up before Today.")).toBeInTheDocument();
+    expect(await screen.findByText("Until Today")).toBeInTheDocument();
   });
 });

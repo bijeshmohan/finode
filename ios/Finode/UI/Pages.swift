@@ -7,17 +7,26 @@ import SwiftUI
 struct Loaded<T, Content: View>: View {
     let key: String
     var fresh = false
+    /// What the page is about ("account"), when it can have been deleted meanwhile.
+    var gone: String? = nil
     let load: () async throws -> T
     @ViewBuilder let content: (T) -> Content
     @State private var state: Load<T> = .loading
     @State private var attempt = 0
+    /// The server says there is no such thing.
+    @State private var missing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             switch state {
             case .loading: Placeholder().transition(.opacity)
-            case .failed(let message): LoadError(message: message) { attempt += 1 }.transition(.opacity)
+            case .failed(let message):
+                if let gone, missing {
+                    GoneError(what: gone).transition(.opacity)
+                } else {
+                    LoadError(message: message) { attempt += 1 }.transition(.opacity)
+                }
             case .loaded(let value): content(value).transition(.arrive)
             }
         }
@@ -36,6 +45,7 @@ struct Loaded<T, Content: View>: View {
                 if Task.isCancelled { return }
                 // What is showing stays (the phone's copy, offline); the error only where there is nothing.
                 if case .loaded = state { return }
+                missing = [404, 422].contains((error as? ApiError)?.status)
                 state = .failed(error.localizedDescription)
             }
         }
@@ -80,97 +90,129 @@ struct LoadsMore: View {
 
 // MARK: - Accounts
 
-/// Accounts: net worth as the hero, then the accounts under their types in the person's order.
+/// Accounts: net worth as the hero, then the accounts under their types in the person's order. Before the first account
+/// the four types stand there instead, each saying what it holds and opening the form on it (the owner's choice,
+/// 2026-12-25).
 struct AccountsScreen: View {
     let api: Api
     let books: Books
     let changes: Int
     let changed: () -> Void
-    @State private var adding = false
+    @State private var adding: NewAccountOf?
     @State private var showClosed = false
     @State private var explaining = false
     @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
     var body: some View {
         Loaded(key: "\(changes)", load: { try await api.accounts() }) { (v: AccountsView) in
-            List {
-                HeroCard {
-                    HStack {
-                        Text("Net worth").font(.subheadline).foregroundStyle(Tokens.muted)
-                        if !v.netWorthLines.isEmpty {
-                            Button { explaining = true } label: { Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Tokens.muted) }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("How net worth is worked out")
-                        }
-                    }
-                    // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
-                    HStack(alignment: .lastTextBaseline, spacing: 0) {
-                        let symbol = withCurrency("", books.currency)
-                        Text(sign(of: v.netWorth).rawValue + (symbol.hasPrefix(" ") ? "" : symbol))
-                            .font(.bigFigure(28 * scale)).foregroundStyle(Tokens.muted)
-                        Text(formatMoney(v.netWorth, books.grouping).replacingOccurrences(of: minus, with: ""))
-                            .font(.bigFigure(46 * scale, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
-                            .lineLimit(1).minimumScaleFactor(0.55)
-                    }
-                    if let inBudget = v.inBudget, let outside = v.outsideBudget {
-                        // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for Reserve
-                        // and Loan; the type symbols below take the same colours.
-                        VStack(alignment: .leading, spacing: 2) {
-                            KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(inBudget, books.grouping, books.currency, sign(of: inBudget)))
-                            KeyLine(color: BudgetColour.of(false), text: "Savings and loans " + signedMoney(outside, books.grouping, books.currency, sign(of: outside)))
-                        }
-                    } else {
-                        Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
-                    }
-                }
-                // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
-                NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
-                if !v.pinned.isEmpty {
-                    Section("Pinned") { ForEach(v.pinned) { accountRow($0, symbol: true) } }
-                        .headerProminence(.increased)
-                }
-                ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
-                    // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
-                    // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
-                    let cards = kind.cards.filter { showClosed || !$0.closed }
-                    // What people owe you (or you owe them) counts in the total: one last row that opens People, so the
-                    // rows add up (the owner's choice, 2026-12-22).
-                    let people = kind.people.flatMap { sign(of: $0) == .none ? nil : $0 }
-                    Section {
-                        ForEach(cards) { accountRow($0) }
-                        if let people {
-                            NavigationLink(value: Page.people) {
-                                ListRow(icon: nil, title: "People", line: nil,
-                                        figure: signedMoney(people, books.grouping, books.currency, owedSign(people, owed: kind.owed)))
-                            }
-                        }
-                    } header: {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true)
-                            TotalHeader(text: kind.name,
-                                        total: signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, owed: kind.owed)))
-                        }
-                    }
-                    .headerProminence(.increased)
-                }
-                if v.hasClosed {
-                    Button(showClosed ? "Hide closed accounts" : "Load more") { showClosed.toggle() }
-                        .frame(maxWidth: .infinity)
-                        .onPaper()
-                }
-            }
-            .pageList()
-            .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
+            if v.isNew { first(v) } else { list(v) }
         }
         .navigationTitle("Accounts")
         .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New account")
+                Button { adding = NewAccountOf(type: "") } label: { Image(systemName: "plus") }.accessibilityLabel("New account")
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
-        .sheet(isPresented: $adding) { NewAccountSheet(api: api, done: changed) }
+        .sheet(item: $adding) { NewAccountSheet(api: api, type: $0.type, done: changed) }
+    }
+
+    private func first(_ v: AccountsView) -> some View {
+        List {
+            Section {
+                ForEach(v.kinds) { kind in
+                    Button { adding = NewAccountOf(type: kind.type) } label: {
+                        HStack(spacing: 14) {
+                            TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true).frame(width: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(kind.name).foregroundStyle(Tokens.text)
+                                Text(typeSays[kind.type] ?? "").font(.footnote).foregroundStyle(Tokens.muted)
+                            }
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                }
+            } header: {
+                Text("Add the places your money is. Pick one to start; you can add the rest later.")
+                    .font(.subheadline).foregroundStyle(Tokens.muted).textCase(nil).padding(.bottom, 6)
+            }
+        }
+        .pageList()
+    }
+
+    private func list(_ v: AccountsView) -> some View {
+        List {
+            HeroCard {
+                HStack {
+                    Text("Net worth").font(.subheadline).foregroundStyle(Tokens.muted)
+                    if !v.netWorthLines.isEmpty {
+                        Button { explaining = true } label: { Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Tokens.muted) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("How net worth is worked out")
+                    }
+                }
+                // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
+                HStack(alignment: .lastTextBaseline, spacing: 0) {
+                    let symbol = withCurrency("", books.currency)
+                    Text(sign(of: v.netWorth).rawValue + (symbol.hasPrefix(" ") ? "" : symbol))
+                        .font(.bigFigure(28 * scale)).foregroundStyle(Tokens.muted)
+                    Text(formatMoney(v.netWorth, books.grouping).replacingOccurrences(of: minus, with: ""))
+                        .font(.bigFigure(46 * scale, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                }
+                if let inBudget = v.inBudget, let outside = v.outsideBudget {
+                    // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for Reserve
+                    // and Loan; the type symbols below take the same colours.
+                    VStack(alignment: .leading, spacing: 2) {
+                        KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(inBudget, books.grouping, books.currency, sign(of: inBudget)))
+                        KeyLine(color: BudgetColour.of(false), text: "Savings and loans " + signedMoney(outside, books.grouping, books.currency, sign(of: outside)))
+                    }
+                } else {
+                    Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
+                }
+            }
+            // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
+            NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
+            if !v.pinned.isEmpty {
+                Section("Pinned") { ForEach(v.pinned) { accountRow($0, symbol: true) } }
+                    .headerProminence(.increased)
+            }
+            ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
+                // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
+                // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
+                let cards = kind.cards.filter { showClosed || !$0.closed }
+                // What people owe you (or you owe them) counts in the total: one last row that opens People, so the
+                // rows add up (the owner's choice, 2026-12-22).
+                let people = kind.people.flatMap { sign(of: $0) == .none ? nil : $0 }
+                Section {
+                    ForEach(cards) { accountRow($0) }
+                    if let people {
+                        NavigationLink(value: Page.people) {
+                            ListRow(icon: nil, title: "People", line: nil,
+                                    figure: signedMoney(people, books.grouping, books.currency, owedSign(people, owed: kind.owed)))
+                        }
+                    }
+                } header: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true)
+                        TotalHeader(text: kind.name,
+                                    total: signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, owed: kind.owed)))
+                    }
+                }
+                .headerProminence(.increased)
+            }
+            if v.hasClosed {
+                Button(showClosed ? "Hide closed accounts" : "Load more") { showClosed.toggle() }
+                    .frame(maxWidth: .infinity)
+                    .onPaper()
+            }
+        }
+        .pageList()
+        .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
     }
 
     /// An account's row: its name, its quiet line and its balance; on Pinned, where types mix, led by its type's symbol.
@@ -193,6 +235,25 @@ struct AccountsScreen: View {
         }
         return s
     }
+}
+
+/// The type a new account's form starts on; empty: none yet.
+private struct NewAccountOf: Identifiable {
+    let type: String
+    var id: String { type }
+}
+
+/// What each type holds, said before the first account.
+private let typeSays = [
+    "assets.cash": "Bank accounts, cash and wallets",
+    "liabilities.cards": "Credit cards",
+    "assets.investment": "Funds, shares, deposits, EPF",
+    "liabilities.loan": "Home, car and other loans",
+]
+
+extension AccountsView {
+    /// No account at all, closed ones and people's included.
+    var isNew: Bool { pinned.isEmpty && kinds.allSatisfy { $0.cards.isEmpty && sign(of: $0.people ?? "0") == .none } }
 }
 
 /// The budget's colour and the rest's (the owner's choice, 2026-12-14): the blue tile ink for Cash and Credit, the slate
@@ -270,7 +331,6 @@ struct CategoriesScreen: View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             ScrollViewReader { scroll in
                 List {
-                    if v.rows.isEmpty { Text("No \(tab) categories yet.").foregroundStyle(Tokens.muted) }
                     ForEach(v.rows) { c in
                         NavigationLink(value: Page.category(c.id)) {
                             ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint, compact: true)
@@ -280,6 +340,12 @@ struct CategoriesScreen: View {
                 // Glass that keeps with the big title and stays under the bar as the list scrolls, rows fading out behind it
                 // (the owner's asks, 2026-12-24).
                 .pageList(under: kinds)
+                .whenEmpty(v.rows.isEmpty, under: 60) {
+                    EmptyPage(symbol: "tag", title: "No \(v.tab) categories",
+                              text: v.tab == "income" ? "Say where money comes from, such as Salary." : "Say what money went on, such as Food.") {
+                        Button("Add category") { adding = true }.buttonStyle(.inkProminent)
+                    }
+                }
                 // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
                 // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the switch).
                 .onChange(of: v.tab) {

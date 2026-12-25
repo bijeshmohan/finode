@@ -23,7 +23,49 @@ import { sameAmount } from "../../lib/split";
 import { AccountRows, budgetTint, owedSign } from "./AccountRows";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
-import { useAccounts } from "./queries";
+import { type AccountsView, useAccounts } from "./queries";
+
+/** What each type is for, said only before the first account: a type can never be changed later. */
+const TYPE_SAYS: Record<string, string> = {
+  "assets.cash": "Bank accounts, cash and wallets",
+  "liabilities.cards": "Credit cards",
+  "assets.investment": "Funds, shares, deposits, EPF",
+  "liabilities.loan": "Home, car and other loans",
+};
+
+/** No account at all, closed ones and people's included. */
+function isNew(page: AccountsView): boolean {
+  return page.pinned.length === 0 && page.kinds.every((k) => k.cards.length === 0 && sameAmount(k.people, "0"));
+}
+
+/** Before the first account: the four types, each opening the form on it, instead of a page of zeros (the owner's
+ * choice, 2026-12-25). */
+function FirstAccount({ page }: { page: AccountsView }) {
+  return (
+    <>
+      <p className={styles.firstSays}>Add the places your money is. Pick one to start; you can add the rest later.</p>
+      <ul className={styles.list} data-list-card="">
+        {page.kinds.map((k) => (
+          <li key={k.type}>
+            <Row
+              to={`/accounts/new?type=${k.type}`}
+              icon={k.icon}
+              tint={budgetTint(k.in_budget)}
+              bare
+              title={k.name}
+              detail={TYPE_SAYS[k.type]}
+              figure={
+                <span className={styles.add}>
+                  <Icon name="plus" />
+                </span>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export function AccountsPage() {
   const money = useSignedMoney();
@@ -41,7 +83,8 @@ export function AccountsPage() {
         <h1>Accounts</h1>
       </InBar>
       {!page && <Skeleton />}
-      {page && (
+      {page && isNew(page) && <FirstAccount page={page} />}
+      {page && !isNew(page) && (
         <>
           <section className={look.hero} data-testid="accounts-hero">
             <div className={look.heroTop}>

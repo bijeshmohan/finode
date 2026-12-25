@@ -38,6 +38,29 @@ def view(client, **params):
     return response.json()
 
 
+def test_a_month_with_nothing_in_it_says_where_there_is_something(client, books):
+    from datetime import date
+
+    before = {"nearest": view(client, month="2020-05")["nearest"]}
+    assert before == {"nearest": None} or before["nearest"] > "2020-05-31", "only what the books began with"
+    spend(client, books, on=date(2020, 3, 9))
+    spend(client, books, on=date(2020, 3, 21))
+    spend(client, books, on=date(2020, 7, 2))
+    assert view(client, month="2020-05")["nearest"] == "2020-03-21", "the latest before it"
+    assert view(client, month="2020-01")["nearest"] == "2020-03-09", "else the first after it"
+    assert view(client, month="2020-03")["nearest"] is None, "nothing to say for a month that has entries"
+    assert view(client, month="2020-05", merchant="Shop")["nearest"] is None, "nor for a filter"
+    assert view(client, month="2020-05", kind="income")["nearest"] is None
+    with signed_in_as(B_USER):
+        assert view(client, month="2020-05")["nearest"] is None
+
+
+def test_a_month_whose_only_entries_are_dated_ahead_is_not_told_of_them(client, books):
+    spend(client, books, on=TODAY + timedelta(days=40))
+    nearest = view(client, month="2020-05")["nearest"]
+    assert nearest is None or nearest <= TODAY.isoformat()
+
+
 def payees_of(answer):
     return [r["title"] for r in answer["rows"]]
 

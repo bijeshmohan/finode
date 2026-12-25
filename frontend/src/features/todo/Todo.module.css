@@ -61,11 +61,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.empty {
-  margin: 0;
-  padding: var(--space-6) 0;
-  color: var(--muted);
-}
 .list {
   display: flex;
   flex-direction: column;

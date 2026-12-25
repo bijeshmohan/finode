@@ -54,14 +54,13 @@ private fun isZero(value: String): Boolean = signOf(value) == Sign.NONE
 @Composable
 fun ToSortScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit) {
     Loaded(changes, load = { api.toSort() }, modifier = modifier) { v: ToSortView ->
-        val t = LocalTokens.current
         PageList(
             modifier,
             "To sort",
             onBack = onBack,
         ) {
             if (v.entries.isEmpty()) {
-                item { Text("Everything is sorted.", color = t.muted, modifier = Modifier.padding(20.dp)) }
+                emptyPage { EmptyPage("check-circle", "Everything is sorted", "An entry shows here while part of it has no envelope or no category.") }
             }
             itemsIndexed(v.entries, key = { _, e -> e.row.id }) { i, e ->
                 ListPiece(i, v.entries.size) {

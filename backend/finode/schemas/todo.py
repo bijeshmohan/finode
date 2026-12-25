@@ -24,4 +24,6 @@ class TodoRead(BaseModel):
 
     # Bills due within a few days or overdue (one each).
     card_bills: list[TodoCard] = []
+    # The next bill after those: what comes next when nothing needs a decision.
+    next_bill: TodoCard | None = None
     count: int = 0

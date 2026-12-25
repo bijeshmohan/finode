@@ -25,7 +25,15 @@ struct ListPages {
             month: picked.monthText, isCurrent: current, rows: shown, total: found.count,
             summary: narrowing(filter) ? summary(found) : nil, upcoming: ahead,
             upcomingTotal: ahead.isEmpty || ahead.contains { $0.kind == "income" } ? nil : total(ahead.map(\.amount)),
-            applied: applied(filter), days: days(shown))
+            applied: applied(filter), days: days(shown),
+            nearest: found.isEmpty && !narrowing(filter) && text.isEmpty && kind == nil ? nearest(picked.iso, last) : nil)
+    }
+
+    /// The day of the entry nearest to a stretch of days that has none: the latest before it, or else the earliest after
+    /// it, up to today.
+    private func nearest(_ first: String, _ last: String) -> String? {
+        let days = ledger.entries.map(\.date)
+        return days.filter { $0 < first }.max() ?? days.filter { $0 > last && $0 <= today.iso }.min()
     }
 
     private func total(_ amounts: [String]) -> String { amountText(amounts.reduce(Decimal(0)) { $0 + amountValue($1) }) }

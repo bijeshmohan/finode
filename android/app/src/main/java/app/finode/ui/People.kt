@@ -54,6 +54,9 @@ private fun owesLine(net: String, name: String? = null): String = when (signOf(n
     Sign.NONE -> "Settled up"
 }
 
+/** What a filter that leaves no one says. */
+private val NO_ONE = mapOf("owed" to "No one owes you.", "owe" to "You owe no one.", "archived" to "No one is archived.")
+
 private fun isZero(value: String) = value.none { it in '1'..'9' }
 
 /** People: what everyone owes and is owed, a filter, then each person; a new person from the title bar. */
@@ -72,6 +75,18 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
                 ActionButton("plus", "Add a person") { adding = true }
             },
         ) {
+            // Before the first person there is no ₹0 card and no switch, only what the page is for.
+            if (v.rows.isEmpty() && !v.everyone && v.show != "archived") {
+                emptyPage {
+                    EmptyPage(
+                        "user",
+                        "No people yet",
+                        "Keep track of money you lend, borrow and share with people.",
+                        EmptyAction("Add person") { adding = true },
+                    )
+                }
+                return@PageList
+            }
             item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
@@ -94,7 +109,7 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
             if (v.rows.isEmpty()) {
                 item {
                     Text(
-                        if (!v.everyone && v.show == "all") "No one yet. Add the people you share bills with, lend to or borrow from." else "No one here.",
+                        NO_ONE[v.show] ?: "No one here.",
                         color = t.muted,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -126,7 +141,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
     var menu by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf<String?>(null) }
     val saving = rememberSaving()
-    Loaded(id, changes, load = { api.person(id) }, modifier = modifier) { v: PersonView ->
+    Loaded(id, changes, load = { api.person(id) }, modifier = modifier, gone = "person" to onBack) { v: PersonView ->
         val t = LocalTokens.current
         val owesInside = !isZero(v.receivable) || !isZero(v.payable)
         val owesOutside = !isZero(v.receivableOutside) || !isZero(v.payableOutside)

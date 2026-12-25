@@ -154,6 +154,12 @@ private struct Moving: Identifiable {
     var id: String { title }
 }
 
+/// The name a new envelope's form starts with; empty: none yet.
+private struct NewEnvelope: Identifiable {
+    let name: String
+    var id: String { name }
+}
+
 // MARK: - Envelopes page
 
 /// Envelopes ("Just the envelopes", the owner's choice, 2026-12-23): no hero. One card at the top holds only what needs
@@ -168,19 +174,21 @@ struct EnvelopesScreen: View {
     @State private var reread = 0
     @State private var filling = false
     @State private var moving: Moving?
-    @State private var adding = false
+    @State private var adding: NewEnvelope?
+    /// Add account, before there is any account to budget with.
+    @State private var addingAccount = false
 
     var body: some View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.envelopes() }) { (v: EnvelopesView) in
+            let needs = EnvelopeNeed.all(v)
+            let empty = !v.hasBudgetAccounts || v.rows.isEmpty && v.short.isEmpty
+            // In the middle of the page when it is all there is, else under what is there.
+            let alone = needs.isEmpty && v.rows.isEmpty && v.creditLineRow == nil
             List {
-                let needs = EnvelopeNeed.all(v)
                 // Each line has its button, so none has a › as well.
                 if !needs.isEmpty { Section { ForEach(needs) { line($0, v) } }.navigationLinkIndicatorVisibility(.hidden) }
-                if !v.hasBudgetAccounts {
-                    Text("No Cash or Credit account yet: envelopes hold the money in them. Add one on Accounts.")
-                        .foregroundStyle(Tokens.muted)
-                }
-                if v.showIntro && v.hasBudgetAccounts {
+                if empty && !alone { nothing(v).padding(.vertical, 40).onPaper() }
+                if v.showIntro && !v.rows.isEmpty {
                     Text("Put money in an envelope for each thing you spend on. Spending comes out of it.")
                         .foregroundStyle(Tokens.muted)
                 }
@@ -192,9 +200,6 @@ struct EnvelopesScreen: View {
                     } header: {
                         TotalHeader(text: "In envelopes", total: plainMoney(v.inEnvelopes, books))
                     }
-                } else if v.short.isEmpty && v.hasBudgetAccounts {
-                    Text("There are no envelopes yet. Add one with +.")
-                        .foregroundStyle(Tokens.muted)
                 }
                 // finode's own: entries fill and empty it; its page moves money in and out.
                 if let credit = v.creditLineRow {
@@ -204,6 +209,7 @@ struct EnvelopesScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(empty && alone) { nothing(v) }
             .sheet(isPresented: $filling) {
                 FillEnvelopesSheet(api: api, books: books, unallocated: v.unallocated, envelopes: v.short + v.rows,
                                    done: { reread += 1; changed() })
@@ -217,14 +223,43 @@ struct EnvelopesScreen: View {
         .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New envelope")
+                Button { adding = NewEnvelope(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("New envelope")
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 Button { open(.todo) } label: { Image(systemName: "bell") }.accessibilityLabel("Coming up")
             }
         }
-        .sheet(isPresented: $adding) { EnvelopeFormSheet(api: api, done: { reread += 1; changed() }) }
+        .sheet(item: $adding) { new in EnvelopeFormSheet(api: api, startName: new.name, done: { reread += 1; changed() }) }
+        .sheet(isPresented: $addingAccount) { NewAccountSheet(api: api, done: { reread += 1; changed() }) }
+    }
+
+    /// The first step: an account to share out the money of, then an envelope, with a few names to start from (only
+    /// names: an idea fills in nothing else; the owner's choice, 2026-12-25).
+    @ViewBuilder private func nothing(_ v: EnvelopesView) -> some View {
+        if v.hasBudgetAccounts {
+            EmptyPage(symbol: "envelope", title: "Make your first envelope",
+                      text: "An envelope holds money for one thing. What you spend on it comes out of it.") {
+                VStack(spacing: 20) {
+                    let column = GridItem(.adaptive(minimum: 124), spacing: 10)
+                    LazyVGrid(columns: [column], spacing: 10) {
+                        ForEach(["Groceries", "Rent", "Eating out", "Travel"], id: \.self) { name in
+                            Button { adding = NewEnvelope(name: name) } label: {
+                                Label(name, systemImage: "plus").font(.subheadline.weight(.medium)).lineLimit(1).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular)
+                        }
+                    }
+                    .frame(maxWidth: 290)
+                    Button("New envelope") { adding = NewEnvelope(name: "") }.buttonStyle(.inkProminent)
+                }
+            }
+        } else {
+            EmptyPage(symbol: "envelope", title: "Add your first account",
+                      text: "Envelopes share out the money in your accounts. Start with your bank account or the cash you have.") {
+                Button("Add account") { addingAccount = true }.buttonStyle(.inkProminent)
+            }
+        }
     }
 
     @ViewBuilder private func line(_ need: EnvelopeNeed, _ v: EnvelopesView) -> some View {
@@ -301,7 +336,7 @@ struct EnvelopeScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(key: "\(id)-\(changes)-\(reread)", load: { try await api.envelope(id) }) { (v: EnvelopeView) in
+        Loaded(key: "\(id)-\(changes)-\(reread)", gone: "envelope", load: { try await api.envelope(id) }) { (v: EnvelopeView) in
             let me = v.envelope
             let own = v.system ?? false
             List {

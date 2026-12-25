@@ -31,6 +31,8 @@ import app.finode.api.ListFilter
 import app.finode.api.TransactionsView
 import app.finode.books.ListPages
 import app.finode.money.formatMoney
+import app.finode.money.longDate
+import app.finode.money.monthLabel
 import app.finode.money.monthName
 import app.finode.money.shortDate
 import app.finode.money.signOfKind
@@ -151,15 +153,22 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         }
         val list = rows
         when {
-            list == null -> item {
+            list == null -> {
                 val message = error
-                if (message != null) LoadError(message) { attempt++ } else Placeholder(hero = false, rows = 8)
+                if (message != null) emptyPage { LoadError(message) { attempt++ } } else item { Placeholder(hero = false, rows = 8) }
             }
-            list.isEmpty() -> item {
-                Text(
-                    if (filter.count > 0) "Nothing matches in ${monthName(month)}." else "Nothing recorded in ${monthName(month)}.",
-                    color = t.muted,
-                    modifier = Modifier.padding(24.dp),
+            list.isEmpty() -> emptyPage(alone = applied.isEmpty() && waiting.isEmpty() && upcoming.isEmpty()) {
+                val empty = emptyMonth(view!!, books.today, tag)
+                EmptyPage(
+                    empty.icon,
+                    empty.title,
+                    empty.text,
+                    when (val way = empty.way) {
+                        EmptyWay.Record -> EmptyAction("Record a transaction") { open(RECORD) }
+                        is EmptyWay.Clear -> EmptyAction(if (way.many) "Clear filters" else "Clear filter", quiet = true) { filter = ListFilter() }
+                        is EmptyWay.Month -> EmptyAction("Go to ${monthLabel(way.month, thisMonth)}", quiet = true) { month = way.month }
+                        null -> null
+                    },
                 )
             }
             else -> {
@@ -176,6 +185,48 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     }
     if (filtering) FilterSheet(api, filter, { filtering = false }) { filter = it; filtering = false }
 }
+
+/** The one way on from a month's list that has nothing. */
+sealed interface EmptyWay {
+    data object Record : EmptyWay
+    data class Clear(val many: Boolean) : EmptyWay
+    data class Month(val month: String) : EmptyWay
+}
+
+class EmptyMonth(val icon: String, val title: String, val text: String, val way: EmptyWay?)
+
+/** What a month's list says when it has nothing: a filter that finds nothing is named, a month without entries leads to
+ * the nearest that has some, and with nothing recorded at all the page says what it is for. [tag]: the list is a tag's
+ * own page, which stays on its tag. */
+fun emptyMonth(view: TransactionsView, today: String, tag: String? = null): EmptyMonth {
+    val thisMonth = today.substring(0, 7)
+    val name = monthLabel(view.month, thisMonth)
+    val only = view.applied.firstOrNull()
+    if (only != null) {
+        val many = view.applied.size > 1
+        val title = if (many) "Nothing matches in $name" else "No ${only.name} in $name"
+        if (!many && only.key == "tag" && only.name == tag) return EmptyMonth("search", title, "Try another month.", null)
+        return EmptyMonth("search", title, "Try another month, or take the ${if (many) "filters" else "filter"} off.", EmptyWay.Clear(many))
+    }
+    val nearest = view.nearest
+        ?: return EmptyMonth("list", "No transactions yet", "What you spend, earn and move between accounts shows here.", EmptyWay.Record)
+    val there = nearest.substring(0, 7)
+    val day = longDate(nearest, today)
+    val text = when {
+        there > view.month -> "Your first transaction was on $day."
+        view.month == thisMonth -> "Your last transaction was on $day."
+        else -> "The last one before it was on $day."
+    }
+    return EmptyMonth("calendar", "Nothing in $name", text, EmptyWay.Month(there))
+}
+
+/** What each of the Filter sheet's lists says while there is nothing in it to choose. */
+private val NO_CHOICES = mapOf(
+    "account" to "No accounts yet.",
+    "category" to "No categories yet.",
+    "merchant" to "No merchants yet. A payee you record shows here.",
+    "tag" to "No tags yet. A tag you add to a transaction shows here.",
+)
 
 /** What the list is narrowed to, kept while a page is open over it. */
 private val FilterSaver = listSaver<ListFilter, String?>(
@@ -245,7 +296,7 @@ private fun FilterSheet(api: Api, current: ListFilter, onDismiss: () -> Unit, ap
                         trailingContent = if (chosen == id) ({ FinIcon("check", label = "Chosen") }) else null,
                     ) { Text(name) }
                 }
-                if (choices.isEmpty()) Text("Nothing here.", color = t.muted)
+                if (choices.isEmpty()) Text(if (q.isEmpty()) NO_CHOICES.getValue(tab) else "No match for “${search.trim()}”.", color = t.muted)
             }
         }
         ActionButtons(

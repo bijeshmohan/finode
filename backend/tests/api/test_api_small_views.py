@@ -22,7 +22,19 @@ def test_the_todo_view_counts_and_lists_what_needs_you(client, root_accounts, ex
         (visa["id"], "Visa", "1250.00", 2)
     ]
     assert seen["count"] == client.get("/api/views/todo").json()["count"] == 1
-    assert set(seen) == {"count", "card_bills"}, "no payments waiting for a category any more"
+    assert set(seen) == {"count", "card_bills", "next_bill"}, "no payments waiting for a category any more"
+    assert seen["next_bill"] is None, "it already needs you"
+
+
+def test_the_todo_view_names_the_next_bill(client, root_accounts, expense_account):
+    visa = card_with_bill(client, root_accounts, expense_account, due_in=9)
+    seen = view(client, "/api/views/todo")
+    assert seen["count"] == 0 and seen["card_bills"] == []
+    assert (seen["next_bill"]["account_id"], seen["next_bill"]["bill"], seen["next_bill"]["days_to_due"]) == (
+        visa["id"],
+        "1250.00",
+        9,
+    )
 
 
 # ---- Coming up --------------------------------------------------------------------------------------------------

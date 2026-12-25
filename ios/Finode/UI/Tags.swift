@@ -11,13 +11,11 @@ struct TagsScreen: View {
     @State private var newName = ""
     @State private var deleting: TagRead?
     @State private var problem: String?
+    @Environment(\.record) private var record
 
     var body: some View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.tags() }) { (tags: [TagRead]) in
             List {
-                if tags.isEmpty {
-                    Text("No tags yet. Add them on an entry, from the tag row.").foregroundStyle(Tokens.muted)
-                }
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(tags) { tag in
                     NavigationLink(value: Page.tag(tag.tag)) {
@@ -35,6 +33,12 @@ struct TagsScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(tags.isEmpty) {
+                EmptyPage(symbol: "number", title: "No tags yet",
+                          text: "Tags group transactions across categories, such as goa-trip or reimbursable. Add them as you record.") {
+                    Button("Record a transaction") { record.run() }.buttonStyle(.glass)
+                }
+            }
         }
         .navigationTitle("Tags")
         .bigTitle()

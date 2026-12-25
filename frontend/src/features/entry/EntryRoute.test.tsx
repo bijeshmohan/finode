@@ -99,7 +99,9 @@ describe("the Add and Edit addresses", () => {
       ...SIGNED_IN,
       "/api/views/entry-form": [404, { detail: "transaction not found" }],
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent("transaction not found");
+    expect(await screen.findByRole("heading", { name: "This transaction is gone" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Transactions" })).toHaveAttribute("href", "/transactions");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("deleting from the Edit screen goes back, not to an entry that cannot be found", async () => {
