@@ -340,14 +340,15 @@ extension EmptyPage where Actions == EmptyView {
 
 extension View {
     /// What a list shows in the middle of the page when nothing else is on it. It scrolls at the accessibility text
-    /// sizes, where it can be taller than the page.
-    func whenEmpty(_ empty: Bool, @ViewBuilder _ page: () -> some View) -> some View {
-        modifier(WhenEmpty(empty: empty, page: page()))
+    /// sizes, where it can be taller than the page. `under`: room for a bar over the list's top.
+    func whenEmpty(_ empty: Bool, under bar: CGFloat = 0, @ViewBuilder _ page: () -> some View) -> some View {
+        modifier(WhenEmpty(empty: empty, bar: bar, page: page()))
     }
 }
 
 private struct WhenEmpty<Page: View>: ViewModifier {
     let empty: Bool
+    let bar: CGFloat
     let page: Page
     @Environment(\.dynamicTypeSize) private var size
 
@@ -355,9 +356,9 @@ private struct WhenEmpty<Page: View>: ViewModifier {
         content.overlay {
             if empty {
                 if size.isAccessibilitySize {
-                    ScrollView { page.padding(.vertical, 24) }
+                    ScrollView { page.padding(.vertical, 24) }.padding(.top, bar)
                 } else {
-                    page
+                    page.padding(.top, bar)
                 }
             }
         }

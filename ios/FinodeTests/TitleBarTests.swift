@@ -4,8 +4,7 @@ import XCTest
 @testable import Finode
 
 /// The big title moves to the top bar as its page scrolls, and sits at the left there, on every tab's page alike (the
-/// owner's choice, 2026-12-23) but Categories, whose bar holds its switch. Each page is drawn in a real
-/// window from the phone's saved copy and scrolled.
+/// owner's choice, 2026-12-23). Each page is drawn in a real window from the phone's saved copy and scrolled.
 @MainActor
 final class TitleBarTests: XCTestCase {
     private let base = "http://127.0.0.1:9"
@@ -19,9 +18,9 @@ final class TitleBarTests: XCTestCase {
         super.tearDown()
     }
 
-    /// The Income/Expense switch is in the top bar, in reach as the list scrolls (the small title gives up its place to
-    /// it), and the other kind's list starts at its top (the owner's choices, 2026-12-24 and 2026-12-25).
-    func testCategoriesSwitchIsInTheBar() async throws {
+    /// The switch is at the top of the list and scrolls away with it; the small title then says which kind the list is,
+    /// and the big one does not, since the switch is under it (the owner's choice, 2026-12-25).
+    func testCategoriesSmallTitleSaysTheKind() async throws {
         for tab in ["income", "expense"] {
             let rows = (1...40).map { #"{"id": "\#(tab)\#($0)", "name": "\#(tab) \#($0)", "icon": "tag", "built_in": false}"# }
             ViewCache().write("\(base)/api/views/categories?tab=\(tab)",
@@ -29,31 +28,21 @@ final class TitleBarTests: XCTestCase {
         }
         let list = try await show("Categories", CategoriesScreen(api: api(), changes: 0, changed: {}))
         let window = try XCTUnwrap(window)
+        let bar = try XCTUnwrap(views(UINavigationBar.self, in: window).first)
         XCTAssertGreaterThan(try XCTUnwrap(titles("Categories", in: window).first).height, 30, "The page has no big title")
-        try assertSwitchInBar(window)
+        XCTAssertEqual(titles("Income", in: window, under: bar), [], "The kind is said twice at the top of the page")
 
-        try await scrollDown(list)
-        XCTAssertGreaterThan(list.contentOffset.y, 300, "The list did not scroll")
-        let control = try assertSwitchInBar(window)
-
+        let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first)
         control.selectedSegmentIndex = 1
         control.sendActions(for: .valueChanged)
         try await Task.sleep(for: .milliseconds(1500))
-        try assertSwitchInBar(window)
-        let other = try XCTUnwrap(views(UICollectionView.self, in: window).first { $0.contentSize.height > window.bounds.height })
-        XCTAssertLessThan(other.contentOffset.y + other.adjustedContentInset.top, 60, "The expense list does not start at its top")
-    }
-
-    @discardableResult
-    private func assertSwitchInBar(_ window: UIWindow, file: StaticString = #filePath, line: UInt = #line) throws -> UISegmentedControl {
-        let bar = try XCTUnwrap(views(UINavigationBar.self, in: window).first, file: file, line: line)
-        let control = try XCTUnwrap(views(UISegmentedControl.self, in: bar).first, "The switch is not in the bar", file: file, line: line)
-        let frame = control.convert(control.bounds, to: window)
-        XCTAssertLessThan(frame.maxY, window.safeAreaInsets.top + 60, "The switch is not in the bar's own row: \(frame)", file: file, line: line)
-        XCTAssertGreaterThan(frame.width, 120, "The switch is squeezed: \(frame)", file: file, line: line)
-        let touched = try XCTUnwrap(window.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil), file: file, line: line)
-        XCTAssertTrue(touched.isDescendant(of: control) || control.isDescendant(of: touched), "A tap misses the switch: \(touched)", file: file, line: line)
-        return control
+        try await scrollDown(list)
+        XCTAssertEqual(titles("Categories", in: window).count, 1)
+        let title = try XCTUnwrap(titles("Categories", in: window).first)
+        let kind = try XCTUnwrap(titles("Expense", in: window, under: bar).first, "The small title does not say the kind")
+        XCTAssertGreaterThan(kind.midY, title.midY, "The kind is not under the title")
+        XCTAssertEqual(kind.minX, title.minX, accuracy: 2, "The kind is not in line with the title")
+        XCTAssertLessThan(title.height, 30, "The title is still the big one")
     }
 
     func testAccountsTitleMovesToTheLeftOfTheBar() async throws {
@@ -127,8 +116,8 @@ final class TitleBarTests: XCTestCase {
     }
 
     /// Where the title is drawn, big or small, leaving out what is faded or hidden.
-    private func titles(_ title: String, in window: UIWindow) -> [CGRect] {
-        views(UILabel.self, in: window).filter { label in
+    private func titles(_ title: String, in window: UIWindow, under root: UIView? = nil) -> [CGRect] {
+        views(UILabel.self, in: root ?? window).filter { label in
             label.text == title && sequence(first: label as UIView, next: \.superview).allSatisfy { !$0.isHidden && $0.alpha > 0.01 }
         }.map { $0.convert($0.bounds, to: window) }.filter { window.bounds.intersects($0) }
     }

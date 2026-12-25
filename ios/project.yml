@@ -94,11 +94,22 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeTests
         GENERATE_INFOPLIST_FILE: true
+  FinodeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [FinodeUITests]
+    dependencies:
+      - target: Finode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeUITests
+        GENERATE_INFOPLIST_FILE: true
 schemes:
   Finode:
     build:
       targets:
         Finode: all
         FinodeTests: [test]
+        FinodeUITests: [test]
     test:
-      targets: [FinodeTests]
+      targets: [FinodeTests, FinodeUITests]

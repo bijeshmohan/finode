@@ -302,8 +302,8 @@ private struct KeyLine: View {
 // MARK: - Categories
 
 /// Categories: a sliding switch at the top picks Income or Expense (the owner's choice, 2026-12-20), then that kind's
-/// categories. The switch is in the top bar, so it stays while a long list scrolls, and only the
-/// bar's + adds a category, with no line for it after the list. A category opens its own page, the only place it is
+/// categories. The switch scrolls away with the list, and the small title then says which kind it is (2026-12-25). Only
+/// the bar's + adds a category, with no line for it after the list. A category opens its own page, the only place it is
 /// changed or deleted (the owner's choices, 2026-12-24). Envelopes are apart from categories and live on the
 /// Envelopes tab.
 struct CategoriesScreen: View {
@@ -313,45 +313,43 @@ struct CategoriesScreen: View {
     @State private var tab = "income"
     @State private var adding = false
 
-    /// The switch, in the top bar: the system draws its glass there and keeps it in reach as the list scrolls. No glass of
-    /// our own around it, since the control brings its own (2026-12-25).
-    private var kinds: some View {
-        Picker("Kind of category", selection: $tab) {
-            Text("Income").tag("income")
-            Text("Expense").tag("expense")
-        }
-        .pickerStyle(.segmented)
-        .fixedSize()
-    }
+    private var kind: String { tab == "income" ? "Income" : "Expense" }
 
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
-            ScrollViewReader { scroll in
-                List {
+            List {
+                // Plain: it is part of the page, and glass is for what floats over one.
+                Section {
+                    Picker("Kind of category", selection: $tab) {
+                        Text("Income").tag("income")
+                        Text("Expense").tag("expense")
+                    }
+                    .pickerStyle(.segmented)
+                    .onPaper()
+                }
+                .listSectionSpacing(16)
+                Section {
                     ForEach(v.rows) { c in
                         NavigationLink(value: Page.category(c.id)) {
                             ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint, compact: true)
                         }
                     }
                 }
-                .pageList()
-                .whenEmpty(v.rows.isEmpty) {
-                    EmptyPage(symbol: "tag", title: "No \(v.tab) categories",
-                              text: v.tab == "income" ? "Say where money comes from, such as Salary." : "Say what money went on, such as Food.") {
-                        Button("Add category") { adding = true }.buttonStyle(.inkProminent)
-                    }
-                }
-                // The other kind's list starts at its top. Its first row asked for at the bottom of the screen: the list
-                // cannot go that far, so it stops at its very top (asked for at the top, the row hides under the bar).
-                .onChange(of: v.tab) {
-                    if let first = v.rows.first { scroll.scrollTo(first.id, anchor: .bottom) }
+            }
+            .pageList()
+            .whenEmpty(v.rows.isEmpty, under: 60) {
+                EmptyPage(symbol: "tag", title: "No \(v.tab) categories",
+                          text: v.tab == "income" ? "Say where money comes from, such as Salary." : "Say what money went on, such as Food.") {
+                    Button("Add category") { adding = true }.buttonStyle(.inkProminent)
                 }
             }
         }
         .navigationTitle("Categories")
+        .navigationSubtitle(kind)
         .bigTitle()
         .toolbar {
-            ToolbarItem(placement: .principal) { kinds }
+            // The kind is said under the small title only: under the big one the switch says it.
+            ToolbarItem(placement: .largeSubtitle) { Color.clear.frame(height: 0).accessibilityHidden(true) }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")
             }
