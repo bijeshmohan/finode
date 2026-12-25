@@ -51,6 +51,8 @@ def pages(client, today: str) -> Iterator[tuple[str, Any]]:
     for e in _in_order(client.get("/api/sync").json()["rows"]["envelopes"]):
         if e["system_key"] in (None, "credit"):
             yield read(f"views/envelope/{e['id']}")
+            for month in months[-3:]:
+                yield read(f"views/envelope/{e['id']}", month=month)
     yield from _people(read)
     for t in _in_order(everything)[:40]:
         yield read(f"views/transactions/{t['id']}")
@@ -108,14 +110,25 @@ def _account(read, account_id: str, months: list[str]) -> Iterator[tuple[str, An
     base = f"views/accounts/{account_id}"
     where, answer = read(base)
     yield where, answer
+    yield from _more(read, base, answer)
     if answer["cycle"]:
         for cycle in answer["cycle"]["cycles"]:
-            yield read(base, cycle=cycle["end"])
+            yield from _pages(read, base, cycle=cycle["end"])
     elif answer["month"]:
         for month in months:
-            yield read(base, month=month)
+            yield from _pages(read, base, month=month)
+
+
+def _pages(read, base: str, **asked: Any) -> Iterator[tuple[str, Any]]:
+    where, answer = read(base, **asked)
+    yield where, answer
+    yield from _more(read, base, answer, **asked)
+
+
+def _more(read, base: str, answer: Any, **asked: Any) -> Iterator[tuple[str, Any]]:
+    """The rest of a page's entries, a chunk after another as the screen asks for them."""
     while answer["has_more"]:
-        where, answer = read(base, offset=answer["next_offset"])
+        where, answer = read(base, **asked, offset=answer["next_offset"])
         yield where, answer
 
 

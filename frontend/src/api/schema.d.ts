@@ -1859,8 +1859,8 @@ export interface paths {
          * @description An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated
          *     ahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the
          *     chunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a
-         *     statement date) falls in, the current one for anything else. A Cash account shows one month
-         *     (`month`, `YYYY-MM`; this month for anything else or later).
+         *     statement date) falls in, the current one for anything else. Any other account shows one
+         *     month (`month`, `YYYY-MM`; this month for anything else or later).
          */
         get: operations["account_view_api_views_accounts__account_id__get"];
         put?: never;
@@ -2009,8 +2009,9 @@ export interface paths {
         };
         /**
          * Envelope View
-         * @description One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and
-         *     the other envelopes for the Move sheet.
+         * @description One envelope's page: what is in it today, one month (`month`, `YYYY-MM`; this month for anything else or later):
+         *     what it started with, its fills, spending and moves out, its lines newest first; and the other envelopes for the
+         *     Move sheet.
          */
         get: operations["envelope_view_api_views_envelope__envelope_id__get"];
         put?: never;
@@ -2426,8 +2427,10 @@ export interface components {
         };
         /**
          * AccountMonth
-         * @description One month of a Cash account: where it started and ended, and the money that came in and
-         *     went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.
+         * @description One month of an account that shows no billing cycle: where it started and ended, and the money that came in and
+         *     went out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored. For what is owed (a
+         *     loan, a card without its bill days) the balances are what was owed, `money_in` what was added to it and `money_out`
+         *     what was repaid.
          */
         AccountMonth: {
             /** Closing */
@@ -2444,6 +2447,8 @@ export interface components {
             next: string | null;
             /** Opening */
             opening: string;
+            /** Owed */
+            owed: boolean;
         };
         /** AccountRead */
         AccountRead: {
@@ -2603,6 +2608,8 @@ export interface components {
             postable: boolean;
             /** Sub */
             sub: string;
+            /** Total */
+            total: number;
             /** Upcoming */
             upcoming: components["schemas"]["UpcomingRead"][];
             /** Upcoming Total */
@@ -3828,6 +3835,27 @@ export interface components {
             source: string;
         };
         /**
+         * EnvelopeMonth
+         * @description One month of an envelope. What is in it carries on from month to month: a month starts with what the last one
+         *     left. For Credit Dues, filled is what was kept for new debts and moved in, spent what was repaid.
+         */
+        EnvelopeMonth: {
+            /** Closing */
+            closing: string;
+            /** Current */
+            current: boolean;
+            /** Filled */
+            filled: string;
+            /** Month */
+            month: string;
+            /** Moved Out */
+            moved_out: string;
+            /** Opening */
+            opening: string;
+            /** Spent */
+            spent: string;
+        };
+        /**
          * EnvelopeMoveCreate
          * @description Put money in an envelope (from empty: Unallocated), move it between two, or take it back (to empty).
          */
@@ -4000,24 +4028,19 @@ export interface components {
         };
         /**
          * EnvelopeView
-         * @description One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For
-         *     Credit Dues (`system`), filled is what was kept for new debts and moved in, spent what was repaid.
+         * @description One envelope's page: its row as it stands today, the month shown (`?month=`) and that month's part of the
+         *     register (newest first).
          */
         EnvelopeView: {
             /** Closed */
             closed: boolean;
             credit?: components["schemas"]["EnvelopeRowRead"] | null;
             envelope: components["schemas"]["EnvelopeRowRead"];
-            /** Filled This Month */
-            filled_this_month: string;
             /** Lines */
             lines: components["schemas"]["EnvelopeLine"][];
-            /** Moved Out This Month */
-            moved_out_this_month: string;
+            month: components["schemas"]["EnvelopeMonth"];
             /** Others */
             others: components["schemas"]["EnvelopeRowRead"][];
-            /** Spent This Month */
-            spent_this_month: string;
             /**
              * System
              * @default false
@@ -10040,7 +10063,9 @@ export interface operations {
     };
     envelope_view_api_views_envelope__envelope_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                month?: string;
+            };
             header?: never;
             path: {
                 envelope_id: string;

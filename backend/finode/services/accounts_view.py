@@ -13,7 +13,7 @@ from uuid import UUID
 from ..schemas.account import AccountMonth, CardBill, CardCycle, RegisterEntry
 from .account import AccountService, RegisterPage
 from .account_tree import Node, build_tree, without_contacts
-from .account_types import BUDGET_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, type_key
+from .account_types import BUDGET_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS
 from .net_worth import NetWorth, net_worth
 from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
@@ -148,8 +148,10 @@ class AccountPage:
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown, whose entries are the ones listed.
     cycle: CardCycle | None
-    # A Cash account: the month shown, whose entries are the ones listed.
+    # Every other account of one's own or a person's: the month shown, whose entries are the ones listed.
     month: AccountMonth | None
+    # How many entries up to today the page has in all (its cycle's or its month's).
+    total: int
     can_set_days: bool
     # The pin button in the header: an open account that holds entries; a group, a root or a closed account has none.
     can_pin: bool
@@ -167,11 +169,7 @@ class AccountPage:
         return f"/transactions/new?account={account.id}&back=/accounts/{account.id}"
 
 
-# The accounts whose page shows a month at a time: money one holds (a card shows its billing cycles instead).
-MONTH_TYPES = ("assets.cash",)
-
-
-def _month_span(month: date | None, today: date) -> tuple[date, date]:
+def month_span(month: date | None, today: date) -> tuple[date, date]:
     """The month `month` falls in (never one still to come; this month by default): its first and last day."""
     this_month = today.replace(day=1)
     first = min((month or this_month).replace(day=1), this_month)
@@ -187,8 +185,9 @@ def account_page(
     month: date | None = None,
 ) -> AccountPage:
     """An account's (or a group's) own page: its newest entries from `offset`, what is dated ahead, its bill. A card with
-    its bill days shows one billing cycle (the one `cycle` falls in; the current one by default) and only its entries; a
-    Cash account one month (the one `month` falls in; this one by default). LookupError for an account that is not the person's."""
+    its bill days shows one billing cycle (the one `cycle` falls in; the current one by default) and only its entries;
+    any other account one month (the one `month` falls in; this one by default). LookupError for an account that is not
+    the person's."""
     roots, node = load(accounts, account_id)
     root = root_of(roots, node)
     bill = None
@@ -203,9 +202,9 @@ def account_page(
             node.account.statement_day is None and not node.account.closed_on and not node.account.contact_account
         )
     span = (shown_cycle.start, shown_cycle.end) if shown_cycle else None
-    by_month = node.kind == "user" and not node.is_group and type_key(node.account) in MONTH_TYPES
+    by_month = node.kind == "user" and not node.is_group and shown_cycle is None
     if by_month:
-        span = _month_span(month, today)
+        span = month_span(month, today)
     page = accounts.register_page(account_id, today, offset, span=span, by_posting=not by_month) or RegisterPage(
         [], [], 0, 0, False
     )
@@ -217,6 +216,7 @@ def account_page(
         shown_month = AccountMonth(
             month=first.strftime("%Y-%m"),
             current=current,
+            owed=root.account.name == "Liabilities",
             opening=page.opening,
             closing=page.opening + page.money_in - page.money_out,
             money_in=page.money_in,
@@ -259,6 +259,7 @@ def account_page(
         bill=bill,
         cycle=shown_cycle,
         month=shown_month,
+        total=page.total,
         can_set_days=can_set_days,
         can_pin=node.kind == "user"
         and not node.is_group

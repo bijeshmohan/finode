@@ -128,8 +128,40 @@ def test_the_register_shows_the_balance_after_each_line(client, books):
     detail = client.get(f"/api/views/envelope/{books['food']['id']}").json()
     assert detail["envelope"]["balance"] == "150.00"
     lines = [(l["kind"], l["amount"], l["balance"]) for l in detail["lines"]]
-    assert lines == [("move_out", "-30.00", "150.00"), ("spend", "-120.00", "180.00"), ("fill", "300.00", "300.00")]
-    assert detail["lines"][0]["other_name"] == "Rent" and detail["lines"][1]["transaction_id"]
+    assert lines == [("move_out", "-30.00", "150.00")], "only this month's"
+    assert detail["lines"][0]["other_name"] == "Rent"
+    assert (detail["month"]["opening"], detail["month"]["moved_out"], detail["month"]["closing"]) == (
+        "180.00",
+        "30.00",
+        "150.00",
+    ), "what last month left carries on"
+
+
+def test_an_envelopes_past_month_is_its_own_lines_and_where_it_ended(client, books):
+    fill(client, books["food"], "300", on=LAST_MONTH)
+    move(client, books["bank"], books["food"], "120", on=LAST_MONTH.isoformat())
+    fill(client, books["food"], "50")
+    page = f"/api/views/envelope/{books['food']['id']}"
+    last = client.get(page, params={"month": f"{LAST_MONTH:%Y-%m}"}).json()
+    assert [(l["kind"], l["amount"], l["balance"]) for l in last["lines"]] == [
+        ("spend", "-120.00", "180.00"),
+        ("fill", "300.00", "300.00"),
+    ]
+    assert last["month"] == {
+        "month": f"{LAST_MONTH:%Y-%m}",
+        "current": False,
+        "opening": "0.00",
+        "closing": "180.00",
+        "filled": "300.00",
+        "spent": "120.00",
+        "moved_out": "0.00",
+    }
+    assert last["envelope"]["balance"] == "230.00", "the row is today's"
+    for junk in ("soon", "2999-01"):
+        got = client.get(page, params={"month": junk}).json()["month"]
+        assert got["month"] == f"{TODAY:%Y-%m}" and got["current"], f"{junk}: this month"
+    before = client.get(page, params={"month": "2001-01"}).json()
+    assert before["lines"] == [] and before["month"]["opening"] == before["month"]["closing"] == "0.00"
 
 
 def test_filling_several_at_once(client, books):
@@ -208,10 +240,14 @@ def test_the_envelopes_page_and_an_envelopes_page(client, books):
     food = view["rows"][0]
     assert (food["name"], food["balance"], food["percent"], food["last_kind"]) == ("Food", "180.00", 60, "spend")
     page = client.get(f"/api/views/envelope/{books['food']['id']}").json()
-    assert (page["filled_this_month"], page["spent_this_month"], page["moved_out_this_month"]) == (
-        "300.00",
-        "120.00",
-        "0.00",
-    )
+    assert page["month"] == {
+        "month": f"{TODAY:%Y-%m}",
+        "current": True,
+        "opening": "0.00",
+        "closing": "180.00",
+        "filled": "300.00",
+        "spent": "120.00",
+        "moved_out": "0.00",
+    }
     assert [o["name"] for o in page["others"]] == ["Rent"] and len(page["lines"]) == 2
     assert client.get(f"/api/views/envelope/{books['salary']['id']}").status_code == 404

@@ -262,7 +262,7 @@
         "type": "object"
       },
       "AccountMonth": {
-        "description": "One month of a Cash account: where it started and ended, and the money that came in and\nwent out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored.",
+        "description": "One month of an account that shows no billing cycle: where it started and ended, and the money that came in and\nwent out, by the entries' own dates (entries dated ahead are not counted). Nothing is stored. For what is owed (a\nloan, a card without its bill days) the balances are what was owed, `money_in` what was added to it and `money_out`\nwhat was repaid.",
         "properties": {
           "closing": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -302,11 +302,16 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Opening",
             "type": "string"
+          },
+          "owed": {
+            "title": "Owed",
+            "type": "boolean"
           }
         },
         "required": [
           "month",
           "current",
+          "owed",
           "opening",
           "closing",
           "money_in",
@@ -826,6 +831,10 @@
             "title": "Sub",
             "type": "string"
           },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
           "upcoming": {
             "items": {
               "$ref": "#/components/schemas/UpcomingRead"
@@ -860,6 +869,7 @@
           "bill",
           "cycle",
           "month",
+          "total",
           "bill_soon",
           "can_set_days",
           "is_group",
@@ -4060,6 +4070,55 @@
         "title": "EnvelopeMergeResult",
         "type": "object"
       },
+      "EnvelopeMonth": {
+        "description": "One month of an envelope. What is in it carries on from month to month: a month starts with what the last one\nleft. For Credit Dues, filled is what was kept for new debts and moved in, spent what was repaid.",
+        "properties": {
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "filled": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Filled",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "moved_out": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Moved Out",
+            "type": "string"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "current",
+          "opening",
+          "closing",
+          "filled",
+          "spent",
+          "moved_out"
+        ],
+        "title": "EnvelopeMonth",
+        "type": "object"
+      },
       "EnvelopeMoveCreate": {
         "description": "Put money in an envelope (from empty: Unallocated), move it between two, or take it back (to empty).",
         "properties": {
@@ -4506,7 +4565,7 @@
         "type": "object"
       },
       "EnvelopeView": {
-        "description": "One envelope's page: its row, this month's fills, spending and moves out, and the register (newest first). For\nCredit Dues (`system`), filled is what was kept for new debts and moved in, spent what was repaid.",
+        "description": "One envelope's page: its row as it stands today, the month shown (`?month=`) and that month's part of the\nregister (newest first).",
         "properties": {
           "closed": {
             "title": "Closed",
@@ -4525,11 +4584,6 @@
           "envelope": {
             "$ref": "#/components/schemas/EnvelopeRowRead"
           },
-          "filled_this_month": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Filled This Month",
-            "type": "string"
-          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/EnvelopeLine"
@@ -4537,10 +4591,8 @@
             "title": "Lines",
             "type": "array"
           },
-          "moved_out_this_month": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Moved Out This Month",
-            "type": "string"
+          "month": {
+            "$ref": "#/components/schemas/EnvelopeMonth"
           },
           "others": {
             "items": {
@@ -4548,11 +4600,6 @@
             },
             "title": "Others",
             "type": "array"
-          },
-          "spent_this_month": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Spent This Month",
-            "type": "string"
           },
           "system": {
             "default": false,
@@ -4562,9 +4609,7 @@
         },
         "required": [
           "envelope",
-          "filled_this_month",
-          "spent_this_month",
-          "moved_out_this_month",
+          "month",
           "closed",
           "lines",
           "others"
@@ -16417,7 +16462,7 @@
     },
     "/api/views/accounts/{account_id}": {
       "get": {
-        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else. A Cash account shows one month\n(`month`, `YYYY-MM`; this month for anything else or later).",
+        "description": "An account's (or a group's) own page: its balance, a card's bill, a group's open accounts as cards, what is dated\nahead, and its entries newest first with the running balance, a chunk at a time (`offset`: the `next_offset` of the\nchunk before). A card with its bill days shows one billing cycle: the one the day `cycle` (`YYYY-MM-DD`, usually a\nstatement date) falls in, the current one for anything else. Any other account shows one\nmonth (`month`, `YYYY-MM`; this month for anything else or later).",
         "operationId": "account_view_api_views_accounts__account_id__get",
         "parameters": [
           {
@@ -16972,7 +17017,7 @@
     },
     "/api/views/envelope/{envelope_id}": {
       "get": {
-        "description": "One envelope's page: what is in it, this month's fills, spending and moves out, the register newest first, and\nthe other envelopes for the Move sheet.",
+        "description": "One envelope's page: what is in it today, one month (`month`, `YYYY-MM`; this month for anything else or later):\nwhat it started with, its fills, spending and moves out, its lines newest first; and the other envelopes for the\nMove sheet.",
         "operationId": "envelope_view_api_views_envelope__envelope_id__get",
         "parameters": [
           {
@@ -16982,6 +17027,16 @@
             "schema": {
               "format": "uuid",
               "title": "Envelope Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Month",
               "type": "string"
             }
           }

@@ -153,7 +153,7 @@ def test_credit_dues_has_a_page_to_look_at(client, books):
     page = client.get(f"/api/views/envelope/{credit(client)['envelope_id']}").json()
     assert page["system"] and page["envelope"]["name"] == "Credit Dues"
     assert {o["name"] for o in page["others"]} == {"Food", "Home"}, "for the Move sheet"
-    assert (page["filled_this_month"], page["spent_this_month"]) == ("200.00", "150.00")
+    assert (page["month"]["filled"], page["month"]["spent"]) == ("200.00", "150.00")
     assert sorted((ln["kind"], ln["amount"], ln["payee"], ln["note"]) for ln in page["lines"]) == [
         ("repaid", "-150.00", None, "November bill"),
         ("reserved", "200.00", "Market", None),
