@@ -15,7 +15,7 @@ export function DeleteAccountPage() {
               <ol>
                 <li>
                   Open <Link to="/profile/data#delete-account">Delete my account</Link> and sign in if asked. In the
-                  apps, it is under Settings, Erase or delete your account.
+                  apps, it is under Settings, Delete your account.
                 </li>
                 <li>Type your email address to confirm.</li>
                 <li>Choose Delete my account.</li>

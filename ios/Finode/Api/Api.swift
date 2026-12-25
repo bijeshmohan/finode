@@ -119,7 +119,9 @@ actor Api {
         let task = Task<TokenPair?, Error> {
             let body = try? Api.encoder.encode(RefreshBody(refreshToken: refresh))
             let answer = try await self.send(self.request(self.url("/api/auth/token/refresh"), method: "POST", body: body))
-            guard answer.1 == 200 else { return nil }
+            if answer.1 == 401 { return nil }
+            // A server in trouble is not a refused sign-in either.
+            guard answer.1 == 200 else { throw self.refusal(answer.0, answer.1) }
             return try? Api.decoder.decode(TokenPair.self, from: answer.0)
         }
         renewing = task
@@ -345,6 +347,14 @@ actor Api {
         let outbox = outbox
         Task { @MainActor in outbox.clear() }
         signedOut()
+    }
+
+    /// After a page where the account can be deleted: signs out, leaving nothing on the phone, if the sign-in is gone.
+    func leaveIfDeleted() async {
+        guard let current = tokens.load() else { return }
+        do {
+            if try await renew(after: current.accessToken) == nil { await signOut() }
+        } catch {} // no answer: still signed in, as far as anyone knows
     }
 
     func session() async throws -> SessionRead { try await call(url("/api/auth/session")) }
@@ -619,7 +629,12 @@ actor Api {
     // MARK: Settings
 
     /// A page of finode on the web (the same address as the API), for what the app leaves to the web.
-    nonisolated func web(_ path: String) -> URL { base.appendingPathComponent(path) }
+    nonisolated func web(_ path: String, row: String? = nil) -> URL {
+        let page = base.appendingPathComponent(path)
+        guard let row, var parts = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return page }
+        parts.fragment = row
+        return parts.url ?? page
+    }
 
     func updateProfile(_ change: ProfileUpdate) async throws -> ProfileRead {
         try await call(url("/api/profile/"), method: "PATCH", body: try Api.encoder.encode(change))

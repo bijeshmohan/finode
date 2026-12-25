@@ -26,12 +26,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.finode.BuildConfig
 import app.finode.api.Api
 import app.finode.api.ApiError
@@ -114,7 +117,17 @@ fun SettingsScreen(
         }
     }
 
-    fun web(path: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path))))
+    fun web(path: String, row: String? = null) =
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path, row))))
+
+    // Back from the page where the account can be deleted: if it was, nothing of it stays on the phone.
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (deleting) {
+            deleting = false
+            scope.launch { api.leaveIfDeleted() }
+        }
+    }
 
     Loaded(reread, load = { api.profile() }, modifier = modifier) { p: ProfileRead ->
         Page(modifier, "Settings", onBack = onBack) {
@@ -165,10 +178,14 @@ fun SettingsScreen(
                 GroupHeading("On the web")
                 Group {
                     SettingRow("robot", "AI assistants", "", first = true, last = false) { web("/profile/assistants") }
-                    SettingRow("trash", "Erase or delete your account", "", first = false, last = true) { web("/profile/data") }
+                    SettingRow("trash", "Delete your account", "", first = false, last = true) {
+                        deleting = true
+                        web("/profile/data", "delete-account")
+                    }
                 }
                 Text(
-                    "These open finode in your browser, where you are asked to sign in.",
+                    "These open finode in your browser, where you are asked to sign in. You can also erase your books there and keep " +
+                        "your account.",
                     color = t.muted,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

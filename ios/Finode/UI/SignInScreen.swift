@@ -20,19 +20,21 @@ struct SignInScreen: View {
     @State private var busy = false
     @State private var error: String?
     @State private var note: String?
+    @State private var web: WebPage?
 
     var body: some View {
         // iOS's own form, as Settings has: the fields are one group, the words around them its headings and notes.
         Form {
             if confirming { codeSections } else { formSections }
             Section {
-                Link("Privacy policy", destination: api.web("/privacy"))
-                Link("Help", destination: api.web("/help"))
+                Button("Privacy policy") { web = WebPage(url: api.web("/privacy")) }
+                Button("Help") { web = WebPage(url: api.web("/help")) }
             }
         }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Tokens.bg.ignoresSafeArea())
+        .sheet(item: $web) { WebSheet(page: $0).ignoresSafeArea() }
         .task { options = await api.options() }
     }
 
@@ -107,7 +109,7 @@ struct SignInScreen: View {
             }
             // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
             if options.resetEnabled && !signingUp {
-                Link("Forgotten your password?", destination: api.web("/forgot"))
+                Button("Forgotten your password?") { web = WebPage(url: api.web("/forgot")) }
             }
         }
     }

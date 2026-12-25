@@ -47,7 +47,7 @@ private struct Incoming: Identifiable {
 
 /// Settings, as on the web: the person (name), preferences (currency, look, order of account types),
 /// people, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
-/// delete my account), which opens in the browser.
+/// delete my account), which opens over the app.
 struct SettingsScreen: View {
     let api: Api
     let books: Books
@@ -57,7 +57,7 @@ struct SettingsScreen: View {
     @AppStorage(BillReminders.key) private var remindersOn = false
     @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.reloadProfile) private var reloadProfile
-    @Environment(\.openURL) private var openURL
+    @State private var web: WebPage?
     @State private var reread = 0
     @State private var outgoing: Outgoing?
     @State private var incoming: Incoming?
@@ -139,16 +139,18 @@ struct SettingsScreen: View {
                 }
                 .disabled(busy)
                 Section {
-                    Button("AI assistants", systemImage: "sparkles") { openURL(api.web("/profile/assistants")) }
-                    Button("Erase or delete your account", systemImage: "trash", role: .destructive) { openURL(api.web("/profile/data")) }
+                    Button("AI assistants", systemImage: "sparkles") { web = WebPage(url: api.web("/profile/assistants")) }
+                    Button("Delete your account", systemImage: "trash", role: .destructive) {
+                        web = WebPage(url: api.web("/profile/data", row: "delete-account"))
+                    }
                 } header: {
                     Text("On the web")
                 } footer: {
-                    Text("These open finode in your browser, where you are asked to sign in.")
+                    Text("These open finode on the web, where you are asked to sign in. You can also erase your books there and keep your account.")
                 }
                 Section("About") {
-                    Button("Help", systemImage: "questionmark.circle") { openURL(api.web("/help")) }
-                    Button("Privacy policy", systemImage: "hand.raised") { openURL(api.web("/privacy")) }
+                    Button("Help", systemImage: "questionmark.circle") { web = WebPage(url: api.web("/help")) }
+                    Button("Privacy policy", systemImage: "hand.raised") { web = WebPage(url: api.web("/privacy")) }
                     LabeledContent("Version", value: appVersion)
                 }
                 Section {
@@ -169,6 +171,7 @@ struct SettingsScreen: View {
         }
         .navigationTitle("Settings")
         .bigTitle()
+        .sheet(item: $web, onDismiss: { Task { await api.leaveIfDeleted() } }) { WebSheet(page: $0).ignoresSafeArea() }
         .sheet(item: $outgoing) { file in ShareSheet(items: [file.url]) }
         .sheet(item: $incoming) { file in
             IncomingSheet(api: api, file: file) { message in

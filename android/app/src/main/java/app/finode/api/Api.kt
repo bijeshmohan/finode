@@ -133,16 +133,35 @@ class Api(
 
         private fun retry(request: Request, access: String) =
             request.newBuilder().header("Authorization", "Bearer $access").build()
+    }
 
-        private fun refresh(refreshToken: String): TokenPair? {
-            val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refreshToken)).toRequestBody(jsonType)
-            val request = Request.Builder().url(url("/api/auth/token/refresh")).post(body).build()
-            // No network (IOException) is not a refused sign-in: it reaches the call as being offline, and the person
-            // stays signed in.
-            return plain.newCall(request).execute().use { r ->
-                if (!r.isSuccessful) null else json.decodeFromString(TokenPair.serializer(), r.body.string())
+    /** The renewed pair, or null when the server refuses the sign-in. No network (IOException) is not a refusal, nor is
+     * a server in trouble: both reach the call as being offline, and the person stays signed in. */
+    private fun refresh(refreshToken: String): TokenPair? {
+        val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refreshToken)).toRequestBody(jsonType)
+        val request = Request.Builder().url(url("/api/auth/token/refresh")).post(body).build()
+        return plain.newCall(request).execute().use { r ->
+            when {
+                r.isSuccessful -> json.decodeFromString(TokenPair.serializer(), r.body.string())
+                r.code == 401 -> null
+                else -> throw IOException("finode is having trouble (${r.code})")
             }
         }
+    }
+
+    /** After a page where the account can be deleted: signs out, leaving nothing on the phone, if the sign-in is gone. */
+    suspend fun leaveIfDeleted() = withContext(Dispatchers.IO) {
+        val gone = synchronized(this@Api) {
+            val current = tokens.load() ?: return@withContext
+            try {
+                val renewed = refresh(current.refreshToken)
+                if (renewed != null) tokens.save(renewed)
+                renewed == null
+            } catch (_: IOException) {
+                false
+            }
+        }
+        if (gone) signOut()
     }
 
     private fun signOutLocally(): Request? {
@@ -683,7 +702,7 @@ class Api(
     // ---- settings
 
     /** A page of finode on the web (the same address as the API), for what the app leaves to the web. */
-    fun web(path: String): String = base.newBuilder().encodedPath(path).build().toString()
+    fun web(path: String, row: String? = null): String = base.newBuilder().encodedPath(path).fragment(row).build().toString()
 
     suspend fun updateProfile(change: ProfileUpdate): ProfileRead {
         val payload = json.encodeToString(ProfileUpdate.serializer(), change).toRequestBody(jsonType)
