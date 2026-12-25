@@ -11,5 +11,5 @@ fun tagsOf(text: String): List<String> {
 private const val LONGEST_AMOUNT = 13
 
 /** The amount after a change on the number pad: digits and one point, at most two places. One too long to be real stays
- * as it was. */
-fun typedInto(before: String, typed: String): String = cleanAmount(typed, 2).takeIf { it.length <= LONGEST_AMOUNT } ?: before
+ * as it was. A pad whose point is a comma types one at the end, where no comma of the grouping ever stands. */
+fun typedInto(before: String, typed: String): String = cleanAmount(if (typed.endsWith(",")) typed.dropLast(1) + "." else typed, 2).takeIf { it.length <= LONGEST_AMOUNT } ?: before

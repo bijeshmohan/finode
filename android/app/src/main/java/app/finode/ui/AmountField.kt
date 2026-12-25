@@ -29,7 +29,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import app.finode.entry.typedInto
 import app.finode.money.Grouping
 import app.finode.money.formatMoney
@@ -79,7 +78,7 @@ internal fun AmountField(
             }
             .semantics { contentDescription = label },
         decorationBox = { field ->
-            Box(contentAlignment = if (style.textAlign == TextAlign.End) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(contentAlignment = Alignment.CenterEnd) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = if (settled && !active) t.text else t.faint, maxLines = 1, softWrap = false)
                 field()
             }

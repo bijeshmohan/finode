@@ -1,157 +1,228 @@
 import SwiftUI
 
-/// The row the keypad types into; none: the amount.
-struct TypingRow: Equatable {
-    let part: Part
-    let id: UUID
+/// An amount typed on the phone's own number pad (2026-12-25, the owner's choice, in place of finode's keypad): digits and
+/// one point, grouped as they are typed.
+struct AmountField: View {
+    @Binding var amount: String
+    let books: Books
+    let label: String
+    /// What stands there while nothing is typed: "0", or what the row comes to.
+    let placeholder: String
+    /// Whether the placeholder is a figure that holds, and not a hint.
+    var settled = false
+    /// Before the digits, drawn but never kept.
+    var prefix = ""
+
+    var body: some View {
+        TextField(label, text: Binding(get: { amount.isEmpty ? "" : prefix + typedFigure(amount, books.grouping) },
+                                       set: { amount = typedInto(amount, $0) }),
+                  prompt: Text(placeholder).foregroundStyle(settled ? Tokens.text : Tokens.faint))
+            .keyboardType(.decimalPad)
+            .foregroundStyle(Tokens.text)
+            .accessibilityLabel(label)
+    }
 }
 
-/// What the Add screen is about (2026-12-24, the owner's choice, the quiet page, project files record-page-payee/): the
-/// accounts, the category and the envelope, a plain row each, straight on the page; several of one part have an amount
-/// each, typed on the page's keypad, and the last takes the rest. What the rows come to is Entry/Card.swift's.
-struct EntryCardView: View {
+/// A row of the record form: its label quiet at the left, as on the entry's own page, then what it says.
+struct FormLine<Content: View>: View {
+    /// Said on a part's first row.
+    let label: String?
+    /// Several in one part stand closer together.
+    var several = false
+    @ViewBuilder let content: Content
+    /// The labels' column grows with the phone's text.
+    @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 76
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label ?? "").font(.subheadline).foregroundStyle(Tokens.muted).lineLimit(1)
+                .frame(width: column, alignment: .leading)
+                .accessibilityHidden(true)
+            content
+        }
+        .frame(minHeight: several ? 42 : 50)
+    }
+}
+
+/// The people an entry is shared with, as the form's With part: each with their share once the server has worked it out,
+/// or `note`, what is still asked for.
+struct SharedWith {
+    let people: [(name: String, share: String?)]
+    let note: String?
+    let open: () -> Void
+}
+
+/// What the record page is about (2026-12-25, the owner's choice, the plain form, project files record-page-slip/): the
+/// accounts, who shares it, the category and the envelope, labelled rows of the system's list; several of one part have an
+/// amount each, typed on the phone's number pad, and the last takes the rest. What the rows come to is Entry/Card.swift's.
+struct EntryRows: View {
     let card: EntryCard
     let laid: CardLayout
     let groups: [PickGroup]
     let envelopes: [PickOption]
     let books: Books
-    let paint: KindPaint
-    @Binding var typing: TypingRow?
+    let shared: SharedWith?
+    let writing: FocusState<String?>.Binding
+    let amount: (Part, UUID) -> Binding<String>
     let pick: (Part, LaidRow) -> Void
-
-    /// Many rows draw closer, so the page still fits with its keypad.
-    private var dense: Bool { laid.count > 5 }
-    private var height: CGFloat { dense ? 39 : 52 }
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
     var body: some View {
         let parts = partsShown(card.kind, laid)
-        VStack(spacing: 0) {
-            ForEach(parts) { part in
-                if part != parts.first { Rectangle().fill(paint.ink.opacity(0.2)).frame(height: 1) }
-                group(part)
-            }
+        ForEach(parts) { part in
+            group(part, last: part == parts.last)
+            // The people stand after the accounts: an expense or an income has one part of those.
+            if part == parts.first, let shared { with(shared, last: parts.count == 1) }
         }
     }
 
-    private func group(_ part: Part) -> some View {
+    @ViewBuilder private func group(_ part: Part, last: Bool) -> some View {
         let rows = laid.rows[part] ?? []
         let title = side(card.kind, part).title
-        return VStack(alignment: .leading, spacing: 0) {
-            ForEach(rows) { row in line(row, part, title: title, several: rows.count > 1, first: row.id == rows.first?.id) }
-            if let over = laid.over(part) {
-                Text("\(money(over)) over").font(.footnote.weight(.semibold)).foregroundStyle(paint.ink).padding(.bottom, 6)
-            }
+        let over = laid.over(part)
+        ForEach(rows) { row in
+            line(row, part, title: title, several: rows.count > 1, first: row.id == rows.first?.id)
+                .formRow(ends: row.id == rows.last?.id && over == nil)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(title)
+        if let over {
+            Text("\(money(over)) over").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.danger)
+                .frame(maxWidth: .infinity, minHeight: 30, alignment: .trailing)
+                .formRow(ends: true)
+        }
     }
 
-    private func line(_ row: LaidRow, _ part: Part, title: String, several: Bool, first: Bool) -> some View {
-        let name = part == .envelopes ? envelopes.first { $0.id == row.choice }?.label : optionOf(row.choice, groups)?.label
-        // One row is the whole amount and says nothing of it, except where it covers only a part of the entry.
-        let figure = several || (row.choice != nil && !row.value.isEmpty && formatMoney(row.value, .western) != formatMoney(card.total, .western))
-        // Which way the money goes, where the account's name alone does not say it.
-        let way = first && row.choice != nil && part != .envelopes && part != categoryPart(card.kind) && card.kind != .expense ? title : nil
-        let quiet = holds(row, part)
-        return HStack(spacing: 8) {
-            Button { pick(part, row) } label: {
-                HStack(spacing: 13) {
-                    mark(row, part)
-                    says(name ?? open(part, several: several), row, part, way: way, quiet: figure ? quiet : nil).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if !figure, let quiet { quiet.lineLimit(1).fixedSize() }
+    @ViewBuilder private func with(_ shared: SharedWith, last: Bool) -> some View {
+        let several = shared.people.count + (shared.note == nil ? 0 : 1) > 1
+        ForEach(Array(shared.people.enumerated()), id: \.offset) { i, person in
+            Button(action: shared.open) {
+                FormLine(label: i == 0 ? "With" : nil, several: several) {
+                    Text(person.name).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let share = person.share { Text(money(share)).font(.figure(.body, weight: .semibold)).foregroundStyle(Tokens.text) }
+                    if !several { chevron }
                 }
-                .frame(minHeight: height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(title): \(name ?? open(part, several: several))")
-            if !figure {
-                if row.choice != nil || settled(row, part) {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(paint.faint).accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("With \(person.name)" + (person.share.map { ", \(money($0))" } ?? ""))
+            .formRow(ends: i == shared.people.count - 1 && shared.note == nil)
+        }
+        if let note = shared.note {
+            Button(action: shared.open) {
+                FormLine(label: shared.people.isEmpty ? "With" : nil, several: several) {
+                    Text(note).font(.subheadline).foregroundStyle(Tokens.muted)
+                    Spacer(minLength: 4)
+                    if !several { chevron }
                 }
-            } else if several && row.choice != nil {
-                amount(row, part, name ?? title)
-            } else {
-                Text(money(row.value)).font(.figure(.body, weight: .bold)).foregroundStyle(paint.ink).fixedSize()
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .formRow(ends: true)
         }
     }
 
-    /// The name, with the way the money goes before it, and its few quiet words after it: what an envelope would hold where
-    /// the row also has an amount, the day an account posts.
-    private func says(_ name: String, _ row: LaidRow, _ part: Part, way: String?, quiet: Text?) -> Text {
-        let chosen = row.choice != nil || settled(row, part)
-        var text = Text(name).font(.body.weight(chosen ? .semibold : .medium)).foregroundStyle(chosen ? paint.ink : paint.muted)
-        if let way { text = Text("\(Text(way).font(.body).foregroundStyle(paint.muted)) \(text)") }
-        if let quiet { text = Text("\(text)  \(quiet)") }
-        guard let day = row.postsOn else { return text }
-        return Text("\(text)  \(Text("Posts \(shortDate(day, today: books.today))").font(.footnote).foregroundStyle(paint.muted))")
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.faint).accessibilityHidden(true)
+    }
+
+    private func line(_ row: LaidRow, _ part: Part, title: String, several: Bool, first: Bool) -> some View {
+        let name = (part == .envelopes ? envelopes.first { $0.id == row.choice }?.label : optionOf(row.choice, groups)?.label)
+            ?? open(part, several: several)
+        // Money coming in that no envelope was chosen for is in Unallocated: nothing is left to say.
+        let settled = row.choice != nil || (part == .envelopes && laid.way == .into)
+        // One row is the whole amount and says nothing of it, except where it covers only a part of the entry.
+        let partly = row.choice != nil && !row.value.isEmpty && formatMoney(row.value, .western) != formatMoney(card.total, .western)
+        let holds = self.holds(row, part)
+        return HStack(spacing: 8) {
+            Button { pick(part, row) } label: {
+                FormLine(label: first ? title : nil, several: several) {
+                    if settled { mark(row, part) }
+                    Text(name)
+                        .font(settled ? .body.weight(.semibold) : .body)
+                        .foregroundStyle(settled ? Tokens.text : Tokens.faint)
+                        .lineLimit(1)
+                    if let holds {
+                        Text(holds.text).font(.footnote).foregroundStyle(holds.short ? Tokens.negative : Tokens.muted).fixedSize()
+                    } else if let day = row.postsOn {
+                        Text("Posts \(shortDate(day, today: books.today))").font(.footnote).foregroundStyle(Tokens.muted).fixedSize()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("\(title): \(name)" + (holds.map { ", \($0.text)" } ?? ""))
+            if several && row.choice != nil {
+                let symbol = withCurrency("", books.currency)
+                AmountField(amount: amount(part, row.id), books: books, label: "Amount for \(name)",
+                            placeholder: row.value.isEmpty ? "Amount" : money(row.value),
+                            settled: !row.value.isEmpty && writing.wrappedValue != row.id.uuidString,
+                            prefix: symbol.hasPrefix(" ") ? "" : symbol)
+                    .font(.figure(.body, weight: .semibold))
+                    .multilineTextAlignment(.trailing)
+                    .focused(writing, equals: row.id.uuidString)
+                    .fixedSize()
+                    .frame(minHeight: 42)
+            } else if (several || partly) && !row.value.isEmpty {
+                Text(money(row.value)).font(.figure(.body, weight: .semibold)).foregroundStyle(settled ? Tokens.text : Tokens.faint).fixedSize()
+            } else if !several {
+                chevron
+            }
+        }
     }
 
     /// What an envelope would hold after the entry.
-    private func holds(_ row: LaidRow, _ part: Part) -> Text? {
+    private func holds(_ row: LaidRow, _ part: Part) -> (text: String, short: Bool)? {
         guard part == .envelopes, let envelope = envelopes.first(where: { $0.id == row.choice }) else { return nil }
         let after = envelopeAfter(envelope.balance, row.value, back: laid.way == .into)
-        return Text("\(money(after.amount)) \(after.short ? "short" : "left")")
-            .font(.footnote.weight(after.short ? .bold : .regular)).foregroundStyle(after.short ? paint.ink : paint.muted)
+        return ("\(money(after.amount)) \(after.short ? "short" : "left")", after.short)
     }
 
-    /// Money coming in that no envelope was chosen for is in Unallocated: nothing is left to say.
-    private func settled(_ row: LaidRow, _ part: Part) -> Bool { part == .envelopes && laid.way == .into }
-
-    /// What a row still open says: what goes there, or that nobody has taken what is left.
+    /// What a row still open says: that something goes there, or that nobody has taken what is left.
     private func open(_ part: Part, several: Bool) -> String {
-        if part == .envelopes { return laid.way == .into ? "Unallocated" : several ? "No envelope" : "Envelope" }
-        if part == categoryPart(card.kind) { return several ? "No category" : "Category" }
-        return card.kind == .transfer ? "\(side(card.kind, part).title) account" : "Account"
+        if part == .envelopes { return laid.way == .into ? "Unallocated" : several ? "No envelope" : "Optional" }
+        if part == categoryPart(card.kind) { return several ? "No category" : "Optional" }
+        return "Account"
     }
 
-    private func amount(_ row: LaidRow, _ part: Part, _ name: String) -> some View {
-        let active = typing == TypingRow(part: part, id: row.id)
-        return Button { typing = TypingRow(part: part, id: row.id) } label: {
-            HStack(spacing: 6) {
-                Text(row.value.isEmpty ? "Amount" : money(row.value))
-                    .font(.figure(.body, weight: .bold))
-                    .foregroundStyle(row.value.isEmpty ? paint.faint : paint.ink)
-                    .padding(.vertical, 3)
-                    .overlay(alignment: .bottom) { if active { Capsule().fill(paint.ink).frame(height: 2.5) } }
-            }
-            .fixedSize()
-            .frame(minHeight: height)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Amount for \(name)")
-        .accessibilityValue(row.value.isEmpty ? "None" : money(row.value))
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
-
-    /// A category's own tile, else a plain sign: an account's type, the one envelope every envelope has.
+    /// A category's own tile, else a plain sign: an account's type in the budget's blue or the rest's grey, the one
+    /// envelope every envelope has.
     @ViewBuilder private func mark(_ row: LaidRow, _ part: Part) -> some View {
-        let size: CGFloat = dense ? 26 : 30
-        let option = optionOf(row.choice, groups)
-        if part == categoryPart(card.kind), let icon = option?.icon {
-            IconTile(name: icon, size: size, tint: option?.tint)
+        let group = groupOf(row.choice, groups)
+        if part == categoryPart(card.kind), let option = optionOf(row.choice, groups), let icon = option.icon {
+            IconTile(name: icon, size: 28, tint: option.tint)
         } else {
-            let category = part == categoryPart(card.kind)
-            Image(systemName: part == .envelopes ? "envelope" : row.choice == nil ? (category ? "tag" : "wallet.bifold") : symbol(row.choice))
-                .font(.system(size: size * 0.6, weight: .medium))
-                .foregroundStyle(row.choice != nil || settled(row, part) ? paint.ink : paint.muted)
-                .frame(width: size, height: size)
+            Image(systemName: part == .envelopes ? "envelope" : symbol(group))
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(part == .envelopes || group == "People" ? Tokens.muted : BudgetColour.of(budgetGroups.contains(group ?? "")))
+                .frame(width: 26, height: 28)
                 .accessibilityHidden(true)
         }
     }
 
-    private func symbol(_ id: String?) -> String {
-        switch groupOf(id, groups) {
+    private func symbol(_ group: String?) -> String {
+        switch group {
         case "Credit": "creditcard"
         case "Reserve": "chart.line.uptrend.xyaxis"
         case "Loan": "building.columns"
         case "People": "person"
         default: "banknote"
         }
+    }
+}
+
+extension View {
+    /// A row of the form's list: the rows of one part stand together, with the system's line only where the part `ends`.
+    func formRow(ends: Bool) -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(Tokens.surface)
+            .listRowSeparator(ends ? .automatic : .hidden, edges: .bottom)
+            .listRowSeparator(.hidden, edges: .top)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }

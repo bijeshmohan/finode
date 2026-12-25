@@ -2,6 +2,7 @@ package app.finode.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.Api
@@ -71,7 +71,7 @@ internal fun BillSplitSheet(
 ) {
     val t = LocalTokens.current
     var split by remember { mutableStateOf(start) }
-    // Whose box takes the number pad next: the person just ticked.
+    // Whose box takes the number pad next: a person's id, "" for you.
     var wanted by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<ExpensePreview?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -123,21 +123,27 @@ internal fun BillSplitSheet(
                 if (on && valued) {
                     val typed = split.valueOf(id)
                     val label = if (id == null) "Your share" else "$name's share"
-                    AmountField(
-                        typed,
-                        { split = split.withValue(id, it) },
-                        books,
-                        placeholder = "0",
-                        label = label,
-                        style = MaterialTheme.typography.bodyLarge.copy(color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
-                        wanted = wanted == id && id != null,
-                        modifier = Modifier
+                    Box(
+                        Modifier
                             .width(104.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(t.bg)
                             .border(1.dp, t.outline, RoundedCornerShape(10.dp))
+                            .clickable(onClickLabel = "Type this share") { wanted = id.orEmpty() }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        AmountField(
+                            typed,
+                            { split = split.withValue(id, it) },
+                            books,
+                            placeholder = "0",
+                            label = label,
+                            style = MaterialTheme.typography.bodyLarge.copy(color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold),
+                            wanted = wanted == id.orEmpty(),
+                            onFocus = { wanted = null },
+                        )
+                    }
                 }
             }
         }

@@ -228,10 +228,10 @@ private fun EntryLine(
                 books,
                 placeholder = if (row.value.isEmpty()) "Amount" else money(row.value),
                 label = "Amount for $name",
-                style = figure.copy(color = t.text, textAlign = TextAlign.End),
+                style = figure.copy(color = t.text),
                 modifier = Modifier.heightIn(min = 40.dp).wrapContentHeight(),
                 wanted = typing == TypingRow(part, row.id),
-                prefix = withCurrency("", books.currency),
+                prefix = withCurrency("", books.currency).takeUnless { it.startsWith(" ") }.orEmpty(),
                 settled = row.value.isNotEmpty(),
             )
             (several || partly) && row.value.isNotEmpty() -> Text(money(row.value), color = if (settled) t.text else t.faint, style = figure, maxLines = 1)

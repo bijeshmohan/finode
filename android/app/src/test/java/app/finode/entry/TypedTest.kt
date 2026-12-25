@@ -21,6 +21,7 @@ class TypedTest {
         assertEquals("17.4", typedInto("17.4", "17.4."))
         assertEquals("5", typedInto("0", "05"))
         assertEquals("", typedInto("1", ""))
+        assertEquals("17.", typedInto("17", "17,"))
     }
 
     @Test

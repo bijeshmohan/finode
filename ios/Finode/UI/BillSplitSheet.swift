@@ -11,12 +11,11 @@ struct BillSplitSheet: View {
     let date: String
     let onDone: (BillSplit) -> Void
     @State private var split: BillSplit
-    /// Whose box the keypad types into: a person's id, or "" for you.
-    @State private var typing = ""
+    /// Whose box has the number pad: a person's id, or "" for you.
+    @FocusState private var typing: String?
     @State private var preview: ExpensePreview?
     @State private var note: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     init(api: Api, books: Books, people: [PickOption], total: String, date: String, split: BillSplit,
          onDone: @escaping (BillSplit) -> Void) {
@@ -41,7 +40,6 @@ struct BillSplitSheet: View {
                 .padding(.horizontal, 16)
                 list
                 summary.padding(.horizontal, 20)
-                if valued { Keypad(amount: typed, paint: paper).padding(.horizontal, 16).layoutPriority(1) }
             }
             .padding(.bottom, 12)
             .background(Tokens.bg.ignoresSafeArea())
@@ -50,6 +48,11 @@ struct BillSplitSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                }
+                // The number pad has no key of its own to put it away.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { typing = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
@@ -104,23 +107,15 @@ struct BillSplitSheet: View {
                 .foregroundStyle(valued ? Tokens.muted : Tokens.text)
         }
         if valued {
-            let text = id.isEmpty ? split.mine : split.values[id] ?? ""
-            Button { typing = id } label: {
-                Text(text.isEmpty ? " " : split.method == .exact ? formatMoney(text, books.grouping) : text)
-                    .font(.figure(.callout, weight: .semibold))
-                    .foregroundStyle(Tokens.text)
-                    .frame(width: 92, height: 36, alignment: .trailing)
-                    .padding(.horizontal, 10)
-                    .background(Tokens.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay {
-                        if typing == id {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Tokens.text, lineWidth: 2)
-                        }
-                    }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(id.isEmpty ? "Your share" : "\(name)'s share")
-            .accessibilityValue(text)
+            let text = Binding(get: { id.isEmpty ? split.mine : split.values[id] ?? "" },
+                               set: { if id.isEmpty { split.mine = $0 } else { split.values[id] = $0 } })
+            AmountField(amount: text, books: books, label: id.isEmpty ? "Your share" : "\(name)'s share", placeholder: "0")
+                .font(.figure(.callout, weight: .semibold))
+                .multilineTextAlignment(.trailing)
+                .focused($typing, equals: id)
+                .frame(width: 92, height: 36)
+                .padding(.horizontal, 10)
+                .background(Tokens.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 
@@ -151,25 +146,14 @@ struct BillSplitSheet: View {
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
-    /// The keypad on the sheet's own paper.
-    private var paper: KindPaint {
-        KindPaint(page: Tokens.bg, ink: Tokens.text, button: Tokens.text, buttonInk: Tokens.bg, dot: Tokens.text,
-                  dotInk: Tokens.bg, scheme: scheme)
-    }
-
-    private var typed: Binding<String> {
-        Binding(get: { typing.isEmpty ? split.mine : split.values[typing] ?? "" },
-                set: { if typing.isEmpty { split.mine = $0 } else { split.values[typing] = $0 } })
-    }
-
     private func choose(_ method: SplitMethod) {
         split.use(method)
-        typing = ""
+        typing = nil
     }
 
     private func tick(_ id: String) {
         split.toggle(id)
-        typing = split.people.contains(id) ? id : ""
+        typing = valued && split.people.contains(id) ? id : nil
     }
 
     /// The shares as the server works them out, once there is enough to ask about.

@@ -84,7 +84,7 @@ private struct Tabs: View {
     @ObservedObject private var quick = QuickActions.shared
     /// Set by the Transactions quick action: Accounts' stack opens Transactions.
     @State private var accountsOpens: Page?
-    /// The + asks which kind first (2026-12-13); the pick opens the Add page over everything, in that kind's colour.
+    /// The + asks which kind first (2026-12-13); the pick opens the record form in a sheet over the tabs.
     @State private var askingKind = false
     @State private var picked: Kind?
     @State private var adding: Kind?
@@ -147,7 +147,7 @@ private struct Tabs: View {
                 askingKind = false
             }
         }
-        .fullScreenCover(item: $adding) { kind in
+        .sheet(item: $adding) { kind in
             AddScreen(api: api, books: books, startKind: kind) {
                 changes += 1
                 adding = nil
