@@ -37,7 +37,7 @@ Every list page opens the same way:
 4. **The list**, in tiles.
 5. **A dashed "+ Add …" row** at the end where something can be added.
 
-Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags, with the "+" docked in the middle) and a sidebar from 60rem (new-transaction button, the same links, Transactions, Settings at the bottom). The "+" stays on every screen, the Add and Edit screens included (2026-11-16).
+Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags, with the "+" docked in the middle) and a sidebar from 60rem (new-transaction button, the same links, Transactions, Settings at the bottom). The "+" stays on every screen but Add and Edit, which fill the screen.
 
 ## The parts
 
@@ -57,10 +57,10 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 
 The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) is the most used and the most designed:
 
-- A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. On a phone nothing is focused (that would raise the keypad over the screen); the grey `0` stays until the first digit. **+ Payee** sits right under it, and becomes the field, then the name.
-- The kind, **Expense**, **Income** or **Transfer**, is plain text at the top: a tap changes it. The kind only narrows the account pickers.
-- **Three plain rows**: the account, the category and the envelope. A row says what goes there until something is chosen, then only its name. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
-- The **date** is plain text at the top, and nothing optional takes room before it is used: tags, a split, a note and the rest are in the **…** menu beside Save, and what was said there reads as quiet text under the payee.
+- A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. A new entry starts there, on the device's own number pad, which shows only while an amount is typed. **+ Payee** sits right under it, and becomes the field, then the name.
+- The kind, **Expense**, **Income** or **Transfer**, is at the top with its small round mark, the only colour of its own on the page: a tap changes it. The kind only narrows the account pickers.
+- **Labelled rows** in one card: the accounts, the people of a shared bill, the category and the envelope. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
+- The **date** has a second card, and nothing optional takes room before it is used: a split, tags, a note and the rest wait in one quiet line (a floating toolbar on the phones), and become a row once said.
 - **Payee suggestions** only while typing, one row on any width.
 
 ## Amounts

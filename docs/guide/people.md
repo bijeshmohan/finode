@@ -35,9 +35,9 @@ A gift to or from a person is an ordinary expense or income. Tap **+ Payee**, ty
 
 ## Share an expense or an income
 
-**Split with people**, in the **…** menu beside Save on an expense or an income, shares the amount with people.
+**Split** (the people sign in the phone apps), on an expense or an income, shares the amount with people.
 
-  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **…** and **Split with people** and tick the people who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each person takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, a line under the payee says who owes what; tap it to change it. The category and the envelope you choose cover only your share.
+  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **Split** and tick the people who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each person takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, the **With** rows say who owes what; tap one to change it. The category and the envelope you choose cover only your share.
   - **Income:** money that came in, part of it not yours (rent you collect for a co-owner). Choose the category it is earned under and the account it was paid into, tap **Add people** to choose them, and type each person's part in the box next to their name. Only the rest is your income; the parts you hold for people are money you owe them. If someone else received some of it for you, open **Someone else received some of it for you**: they now owe you that amount. A person is on one side only.
 
 A transfer has no Split: people are simply listed with your accounts on it (see above).

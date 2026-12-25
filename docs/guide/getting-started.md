@@ -42,10 +42,10 @@ The bar at the top says which page you are on, or, on a page you opened from ano
 2. Type the **amount**.
 3. Tap **Account** and choose the account you paid with.
 4. If you like, choose a **Category** (such as Groceries) and an **Envelope**. You can make a new one right there. What you leave out can be sorted later.
-5. Tap **+ Payee** to say who you paid, **…** to add a note or tags, or the date at the top if it was not today.
+5. Tap **+ Payee** to say who you paid, **Tags** or **Note** to add more, or the date if it was not today.
 6. **Save**.
 
-<img src="img/new-transaction.png" alt="Adding an expense: the amount with + Payee under it, a row each for the account, the category and the envelope, the keypad, and Save" width="300">
+<img src="img/new-transaction.png" alt="Adding an expense: the amount with + Payee under it, a labelled row each for the account, the category, the envelope and the date, and Save" width="300">
 
 As you type a payee you have used before, tap its name to fill it in.
 
