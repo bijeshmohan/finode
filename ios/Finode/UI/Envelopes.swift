@@ -155,7 +155,7 @@ private struct Moving: Identifiable {
 }
 
 /// The name a new envelope's form starts with; empty: none yet.
-private struct NewEnvelope: Identifiable {
+private struct NewEnvelopeOf: Identifiable {
     let name: String
     var id: String { name }
 }
@@ -174,7 +174,7 @@ struct EnvelopesScreen: View {
     @State private var reread = 0
     @State private var filling = false
     @State private var moving: Moving?
-    @State private var adding: NewEnvelope?
+    @State private var adding: NewEnvelopeOf?
     /// Add account, before there is any account to budget with.
     @State private var addingAccount = false
 
@@ -223,7 +223,7 @@ struct EnvelopesScreen: View {
         .bigTitle()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = NewEnvelope(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("New envelope")
+                Button { adding = NewEnvelopeOf(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("New envelope")
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
@@ -244,14 +244,14 @@ struct EnvelopesScreen: View {
                     let column = GridItem(.adaptive(minimum: 124), spacing: 10)
                     LazyVGrid(columns: [column], spacing: 10) {
                         ForEach(["Groceries", "Rent", "Eating out", "Travel"], id: \.self) { name in
-                            Button { adding = NewEnvelope(name: name) } label: {
+                            Button { adding = NewEnvelopeOf(name: name) } label: {
                                 Label(name, systemImage: "plus").font(.subheadline.weight(.medium)).lineLimit(1).frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular)
                         }
                     }
                     .frame(maxWidth: 290)
-                    Button("New envelope") { adding = NewEnvelope(name: "") }.buttonStyle(.inkProminent)
+                    Button("New envelope") { adding = NewEnvelopeOf(name: "") }.buttonStyle(.inkProminent)
                 }
             }
         } else {
