@@ -4,7 +4,7 @@ finode is a personal money tracker that works like a bank's books (double entry)
 
 ## 1. Sign up and sign in
 
-Sign-up is by invitation: you need the invite code you were given. Open the site, choose *Sign up*, enter your email, a password and the code. When a test is being run, you also tick a box to confirm you have read the notice (a person runs this, your data is technically reachable by them but not looked at, data may be reset, and nothing here is financial advice).
+Open the site or a phone app, choose *Create an account*, and enter your email and a password. finode then emails you a code: type it in and you are signed in. Where sign-up is by invitation, you enter the invite code you were given instead, and no code is emailed. When a test is being run, you also tick a box to confirm you have read the notice (a person runs this, your data is technically reachable by them but not looked at, data may be reset, and nothing here is financial advice).
 
 If your installation has password reset turned on, the sign-in page has a *Forgot password* link.
 

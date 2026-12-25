@@ -18,15 +18,19 @@ Every `POST` here needs the finode app's header and origin, except the native ap
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/auth/options` | What the sign-in screens offer on this server: `signup_enabled`, `reset_enabled`, `test_notice`. No sign-in needed. |
+| `GET` | `/auth/options` | What the sign-in screens offer on this server: `signup_enabled`, `signup_open` (anyone, no invite code), `reset_enabled`, `test_notice`, `can_delete_login`; and who runs it (`operator_name`, `support_email`, null when not set) for the public Privacy and Help pages. No sign-in needed. |
 | `GET` | `/auth/session` | Who is signed in (`email`), `today` as finode counts it (`FINODE_TIMEZONE`), the feedback link and whether Delete my account can remove the login. |
-| `POST` | `/auth/sign-in` | `email`, `password`: sets the session cookies (204); 401 for a wrong password, 429 after too many tries. |
-| `POST` | `/auth/sign-up` | Invite-only (404 when off): `email`, `password`, `confirm_password`, `invite_code`, `accept` (the test notice); 201 `{signed_in}`, with the cookies when signed in. |
+| `POST` | `/auth/sign-in` | `email`, `password`: sets the session cookies (204); 401 for a wrong password, 403 `code: email-not-confirmed` when the sign-up code was never entered, 429 after too many tries. |
+| `POST` | `/auth/sign-up` | 404 when off: `email`, `password`, `confirm_password`, `invite_code` (unless sign-up is open), `accept` (the test notice); 201 `{signed_in, check_email}`, with the cookies when signed in. `check_email`: a code was emailed; the same answer when the address already has an account. |
+| `POST` | `/auth/sign-up/confirm` | Open sign-up only (else 404): `email`, `code` (from the email), `password` (the account keeps this one): signs in (204); a wrong or expired code answers `code: code-invalid`. |
+| `POST` | `/auth/sign-up/code` | Open sign-up only: `email`: emails a new code; 202 whether or not an account waits for one. |
 | `POST` | `/auth/forgot` | `email`: emails a reset link (404 when reset is off); 202 whether or not the address has an account. |
 | `POST` | `/auth/reset` | `token_hash` (from the emailed link), `password`, `confirm_password`: sets the password and signs in (204); a spent or expired link answers `code: link-invalid`. |
 | `POST` | `/auth/sign-out` | Clears the session cookies (204). |
 | `POST` | `/auth/token` | A native app's sign-in: `email`, `password`; answers `{access_token, refresh_token, expires_in, token_type}` and sets no cookie. Same messages and rate limit as `/auth/sign-in`. |
-| `POST` | `/auth/token/sign-up` | A native app's sign-up: the fields, rules, messages and rate limit of `/auth/sign-up` (404 when off), answering `{signed_in, session}` with `session` as `/auth/token` gives it (null when the account was made but signing in failed) and setting no cookie. |
+| `POST` | `/auth/token/sign-up` | A native app's sign-up: the fields, rules, messages and rate limit of `/auth/sign-up` (404 when off), answering `{signed_in, session, check_email}` with `session` as `/auth/token` gives it (null when the account was made but signing in failed) and setting no cookie. |
+| `POST` | `/auth/token/sign-up/confirm` | `/auth/sign-up/confirm` for a native app, answering the session as `/auth/token` does. |
+| `POST` | `/auth/token/sign-up/code` | `/auth/sign-up/code` for a native app. |
 | `POST` | `/auth/token/refresh` | `refresh_token`: a new session in the same shape; 401 `code: session-ended` when the token is spent or revoked (sign in again). |
 
 ## Assistants

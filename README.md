@@ -47,7 +47,7 @@ and AI assistants. Light and dark follow the system, or the choice made in
 Settings. What each screen does is in
 [docs/developer/reference/ui-pages.md](docs/developer/reference/ui-pages.md).
 
-### Invite-only sign-up
+### Sign-up: by invite, or open to anyone
 
 Registration is closed by default: `POST /api/auth/sign-up` answers 404 and
 the sign-in screen shows no link. To let invited people create accounts:
@@ -68,6 +68,16 @@ the sign-in screen shows no link. To let invited people create accounts:
    you invite. They enter it on the app's Sign up screen along with an email and password
    (min. 8 characters); accounts are created pre-confirmed (no email
    verification) and the user is signed in immediately.
+
+To let **anyone** sign up (what the app stores expect of a published app), with an address they prove is theirs:
+
+1. In Supabase, set up email sending (Authentication → Emails → SMTP Settings; the built-in sender is for testing only),
+   and in Authentication → Sign In / Providers turn **on** both "Allow new users to sign up" and "Confirm email".
+   finode asks Supabase before each sign-up and refuses (503, with a line in the log) while either is off.
+2. In Authentication → Emails, make the "Confirm signup" template show the code instead of a link, e.g.
+   `<p>Your finode code is <strong>{{ .Token }}</strong></p>`.
+3. Set `FINODE_OPEN_SIGNUP=true` and `FINODE_MAX_USERS` (below), and restart. No invite code is asked for any more. The
+   person types their email and password, then the code from the email, and is signed in. Turn `FINODE_TEST_NOTICE` off.
 
 `FINODE_MAX_USERS` (default 10, you included; 0 = no limit) closes sign-up once that many people have an account.
 
@@ -136,6 +146,12 @@ going back is then `docker tag finode:pre-trial finode:latest && docker compose 
 The API's image (`backend/Dockerfile`, built from `backend/`) installs dependencies from `uv.lock`, runs as
 an unprivileged user and has a health check on `/api/auth/options`. `backend/.dockerignore` keeps `.env`,
 local databases and tests out of it.
+
+### Privacy, help and deleting an account
+
+`/privacy`, `/help` and `/delete-account` are open to anyone. Set `FINODE_OPERATOR_NAME` (you or your company) and
+`FINODE_SUPPORT_EMAIL` (a public address) so they say who runs this finode and where to write. Read the policy before
+you publish it: it is yours to stand by.
 
 ### Forgot password
 
@@ -225,6 +241,7 @@ Environment variables (or a `.env` file at the repository root, the one compose 
 - `FINODE_SUPABASE_URL` — Supabase project URL, used to fetch JWKS for protected API routes
 - `FINODE_SUPABASE_AUDIENCE` — expected JWT audience, default `authenticated`
 - `FINODE_SUPABASE_ANON_KEY` — Supabase anon (public) key, used to sign people in
+- `FINODE_OPEN_SIGNUP` — sign-up for anyone, finished with an emailed code (see above; default `false`)
 - `FINODE_SIGNUP_CODE`, `FINODE_SUPABASE_SERVICE_ROLE_KEY` — enable invite-only sign-up (see above); both are optional
 - `FINODE_COOKIE_SECURE` — set `true` when serving over HTTPS so session cookies are `Secure`, default `false` (compose sets it to `true`)
 

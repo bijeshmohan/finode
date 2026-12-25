@@ -28,8 +28,11 @@ def deployment_settings_off(monkeypatch: pytest.MonkeyPatch):
     for name, value in (
         ("test_notice", False),
         ("feedback_email", None),
+        ("operator_name", None),
+        ("support_email", None),
         ("password_reset", False),
         ("signup_code", None),
+        ("open_signup", False),
         ("supabase_service_role_key", None),
         ("max_users", 10),
         ("timezone", None),

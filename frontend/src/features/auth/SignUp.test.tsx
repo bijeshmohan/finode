@@ -92,6 +92,57 @@ describe("signing up", () => {
     expect(router.state.location.pathname).toBe("/sign-in");
   });
 
+  describe("open to anyone", () => {
+    const OPEN: Answers = {
+      ...SIGNED_IN,
+      "/api/auth/options": [200, { signup_enabled: true, signup_open: true, reset_enabled: false, test_notice: false }],
+      "/api/auth/sign-up": [201, { signed_in: false, check_email: true }],
+    };
+    async function toTheCode() {
+      await userEvent.type(await screen.findByLabelText("Email"), "new@example.com");
+      await userEvent.type(screen.getByLabelText("Password"), "correct horse");
+      await userEvent.type(screen.getByLabelText("Confirm password"), "correct horse");
+      expect(screen.queryByLabelText("Invite code")).not.toBeInTheDocument();
+      await create();
+      await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    }
+    const confirm = () => userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    it("the emailed code signs in", async () => {
+      renderApp("/sign-up", { ...OPEN, "/api/auth/sign-up/confirm": [204, null] });
+      await toTheCode();
+      expect(screen.getByText("Enter the code we emailed to new@example.com.")).toBeInTheDocument();
+      await confirm();
+      expect(await screen.findByRole("heading", { name: "Envelopes" })).toBeInTheDocument();
+    });
+
+    it("a wrong code is said, and a new one can be asked for", async () => {
+      const said = "That code is wrong or has expired.";
+      renderApp("/sign-up", {
+        ...OPEN,
+        "/api/auth/sign-up/confirm": [400, { detail: { message: said, code: "code-invalid" } }],
+        "/api/auth/sign-up/code": [202, null],
+      });
+      await toTheCode();
+      await confirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent(said);
+      await userEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+      expect(await screen.findByText("A new code is on its way.")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("signing in before the code asks for it", async () => {
+      renderApp("/sign-in", {
+        ...OPEN,
+        "/api/auth/sign-in": [403, { detail: { message: "Enter the code.", code: "email-not-confirmed" } }],
+      });
+      await userEvent.type(await screen.findByLabelText("Email"), "new@example.com");
+      await userEvent.type(screen.getByLabelText("Password"), "correct horse");
+      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      expect(await screen.findByLabelText("Code")).toBeInTheDocument();
+    });
+  });
+
   it("the old address still works", async () => {
     const { router } = renderApp("/signup", ON);
     await screen.findByText("Create an account. You need an invite code.");

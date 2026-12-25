@@ -30,6 +30,9 @@ import { Forgot } from "../features/auth/Forgot";
 import { Reset } from "../features/auth/Reset";
 import { SignIn } from "../features/auth/SignIn";
 import { SignUp } from "../features/auth/SignUp";
+import { DeleteAccountPage } from "../features/legal/DeleteAccountPage";
+import { HelpPage } from "../features/legal/HelpPage";
+import { PrivacyPage } from "../features/legal/PrivacyPage";
 import { Layout } from "./Layout";
 import { SessionProvider } from "./session";
 import { TabTitle } from "./title";
@@ -78,6 +81,10 @@ export const routes: RouteObject[] = [
       { path: "/signup", element: <MovedTo path="/sign-up" /> },
       { path: "/forgot", element: <Forgot />, handle: { title: "Forgotten password" } },
       { path: "/reset", element: <Reset />, handle: { title: "Reset password" } },
+      // Public: the app stores and the phone apps link here.
+      { path: "/privacy", element: <PrivacyPage />, handle: { title: "Privacy policy" } },
+      { path: "/help", element: <HelpPage />, handle: { title: "Help" } },
+      { path: "/delete-account", element: <DeleteAccountPage />, handle: { title: "Delete your account" } },
       {
         element: <SignedIn />,
         children: [

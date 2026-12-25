@@ -30,6 +30,7 @@ struct FinodeApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
     @StateObject private var lock = AppLock()
+    @State private var lockWindow = LockWindow()
     @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.scenePhase) private var phase
 
@@ -40,7 +41,9 @@ struct FinodeApp: App {
                     SignedIn(api: model.api)
                         .environmentObject(model.outbox)
                         .environmentObject(model.changes)
-                        .overlay { if lock.locked { LockScreen(lock: lock) } }
+                        // The lock screen has a window of its own (LockWindow); this one hides the books in the moment
+                        // before that window stands, as finode opens.
+                        .overlay { if lock.locked { LockCover() } }
                 } else {
                     SignInScreen(api: model.api) { model.signedIn = true }
                 }
@@ -51,7 +54,11 @@ struct FinodeApp: App {
             // the phone (2026-12-14). The window's own setting returns to the phone's whenever it is set back.
             .onAppear { appearance.apply() }
             .onChange(of: appearance) { _, now in now.apply() }
-            .onChange(of: phase) { _, now in
+            .onAppear { cover() }
+            .onChange(of: lock.hidden) { cover() }
+            .onChange(of: lock.locked) { cover() }
+            .onChange(of: model.signedIn) { cover() }
+            .onChange(of: phase, initial: true) { _, now in
                 switch now {
                 case .background:
                     lock.leaving()
@@ -61,8 +68,15 @@ struct FinodeApp: App {
                     lock.returning()
                 default: break
                 }
+                // After `returning`, so a finode that locks on coming back never shows the books in between.
+                lock.isInFront(now == .active)
             }
         }
         .backgroundTask(.appRefresh(BackgroundSend.id)) { [api = model.api] in await BackgroundSend.run(api) }
+    }
+
+    /// Nobody signed in: there are no books to hide.
+    private func cover() {
+        lockWindow.update(lock, hidden: model.signedIn && lock.hidden, look: appearance)
     }
 }

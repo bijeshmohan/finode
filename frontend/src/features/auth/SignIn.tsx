@@ -1,6 +1,7 @@
 // Sign in: email and password, then where the person was going (only inside the app), or the first page.
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -8,8 +9,9 @@ import { z } from "zod";
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { AuthScreen } from "./AuthScreen";
+import { ConfirmEmail } from "./ConfirmEmail";
 import { FormError, Notice, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
-import { messageOf } from "../../api/messages";
+import { codeOf, messageOf } from "../../api/messages";
 import { useAuthOptions } from "../../app/options";
 import { safeNext } from "../../lib/safeNext";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
@@ -24,6 +26,7 @@ export function SignIn() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const options = useAuthOptions();
+  const [waiting, setWaiting] = useState<Form | null>(null);
   const { register, handleSubmit } = useForm<Form>({ resolver: zodResolver(form) });
 
   const signIn = useMutation({
@@ -32,9 +35,25 @@ export function SignIn() {
       forgetPreviousSession(queryClient);
       await navigate(safeNext(params.get("next")), { replace: true });
     },
+    onError: (error, body) => {
+      // Signed up, but the emailed code was never entered.
+      if (codeOf(error) === "email-not-confirmed") setWaiting(body);
+    },
   });
   const submit = useSubmitOnce(signIn);
 
+  if (waiting) {
+    return (
+      <ConfirmEmail
+        {...waiting}
+        next={safeNext(params.get("next"))}
+        onBack={() => {
+          signIn.reset();
+          setWaiting(null);
+        }}
+      />
+    );
+  }
   return (
     <AuthScreen intro="Sign in to your ledger.">
       {params.get("created") && <Notice>Account created. Please sign in.</Notice>}
@@ -62,9 +81,12 @@ export function SignIn() {
       )}
       {options.data?.signup_enabled && (
         <SwitchLine>
-          Have an invite code? <Link to="/sign-up">Create an account</Link>
+          {options.data.signup_open ? "New here?" : "Have an invite code?"} <Link to="/sign-up">Create an account</Link>
         </SwitchLine>
       )}
+      <SwitchLine>
+        <Link to="/privacy">Privacy policy</Link> · <Link to="/help">Help</Link>
+      </SwitchLine>
     </AuthScreen>
   );
 }

@@ -14,7 +14,8 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./finode.db"
-    database_echo: bool = True
+    # Every query with its values in the log (amounts, names): only while developing.
+    database_echo: bool = False
     # Most database connections the whole server may hold, all its processes together. Supabase's session pooler hands
     # out 15 and refuses the next one; three are left for migrations and the nightly backup.
     database_connections: int = Field(default=12, ge=1)
@@ -51,10 +52,17 @@ class Settings(BaseSettings):
     test_notice: bool = False
     # Where "Send feedback" (Profile) writes to; the link is hidden when empty.
     feedback_email: str | None = None
+    # Who runs this finode and how to reach them, shown to anyone on the public Privacy and Help pages (the app stores
+    # ask for both).
+    operator_name: str | None = None
+    support_email: str | None = None
     # Most people (profiles, you included) who may have an account; sign-up closes when it is reached. 0 = no limit.
     max_users: int = Field(default=10, ge=0)
     supabase_service_role_key: str | None = None
     signup_code: str | None = None
+    # Sign-up for anyone, no invite code: Supabase emails a code that proves the address is theirs. Needs email sending
+    # and "Confirm email" on in Supabase, and {{ .Token }} in its "Confirm signup" template (see README).
+    open_signup: bool = False
 
     @field_validator("signup_code")
     @classmethod
@@ -97,8 +105,14 @@ class Settings(BaseSettings):
 
     @property
     def signup_enabled(self) -> bool:
-        """Sign-up is closed unless an invite code and the admin key are configured."""
-        return bool(self.signup_code and self.supabase_service_role_key and self.supabase_url)
+        """Sign-up is closed unless it is open to anyone, or an invite code and the admin key are configured."""
+        by_invite = bool(self.signup_code and self.supabase_service_role_key and self.supabase_url)
+        return self.signup_open or by_invite
+
+    @property
+    def signup_open(self) -> bool:
+        """Anyone may sign up, without an invite code, once they enter the code emailed to them."""
+        return bool(self.open_signup and self.supabase_url and self.supabase_anon_key)
 
     # .env is shared with docker compose, so keys meant for compose are ignored
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_prefix="FINODE_", extra="ignore")

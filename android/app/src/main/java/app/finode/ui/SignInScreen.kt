@@ -3,6 +3,7 @@ package app.finode.ui
 import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,11 +43,13 @@ import app.finode.api.Api
 import app.finode.api.ApiError
 import app.finode.api.AuthOptions
 import app.finode.api.SignUpBody
+import app.finode.api.SignUpOutcome
 import kotlinx.coroutines.launch
 
 private const val MIN_PASSWORD = 8
 
-/** Sign in, or (where this server allows it) sign up with an invite code. The server checks everything again. */
+/** Sign in, or (where this server allows it) sign up: with an invite code, or with a code emailed to the person. The
+ * server checks everything again. */
 @Composable
 fun SignInScreen(api: Api) {
     val t = LocalTokens.current
@@ -57,6 +60,8 @@ fun SignInScreen(api: Api) {
     var confirm by remember { mutableStateOf("") }
     var invite by rememberSaveable { mutableStateOf("") }
     var accept by rememberSaveable { mutableStateOf(false) }
+    // A code was emailed, and is asked for before anything else. Not saved, since the password it goes with is not.
+    var confirming by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -91,16 +96,20 @@ fun SignInScreen(api: Api) {
         scope.launch {
             try {
                 if (signingUp) {
-                    val signedIn = api.signUp(SignUpBody(email, password, confirm, invite.trim(), accept))
-                    if (!signedIn) {
-                        signingUp = false
-                        note = "Your account is ready. Sign in to continue."
+                    when (api.signUp(SignUpBody(email, password, confirm, invite.trim(), accept))) {
+                        SignUpOutcome.SignedIn -> Unit
+                        SignUpOutcome.CodeEmailed -> confirming = true
+                        SignUpOutcome.SignInNext -> {
+                            signingUp = false
+                            note = "Your account is ready. Sign in to continue."
+                        }
                     }
                 } else {
                     api.signIn(email, password)
                 }
             } catch (e: ApiError) {
-                error = e.message
+                // Signed up, but the emailed code was never entered.
+                if (e.code == "email-not-confirmed") confirming = true else error = e.message
             } finally {
                 busy = false
             }
@@ -111,8 +120,19 @@ fun SignInScreen(api: Api) {
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
+        if (confirming) {
+            ConfirmEmail(api, email.trim(), password) { confirming = false }
+            return@Column
+        }
         Text("finode", style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(top = 32.dp))
-        Text(if (signingUp) "Create your account. finode is invite-only for now." else "Sign in to your books", color = t.muted)
+        Text(
+            when {
+                !signingUp -> "Sign in to your books"
+                options.signupOpen -> "Create your account"
+                else -> "Create your account. You need an invite code."
+            },
+            color = t.muted,
+        )
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
@@ -137,17 +157,22 @@ fun SignInScreen(api: Api) {
                 label = { Text("Confirm password") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = if (options.signupOpen) ImeAction.Done else ImeAction.Next,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = invite,
-                onValueChange = { invite = it },
-                label = { Text("Invite code") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (!options.signupOpen) {
+                OutlinedTextField(
+                    value = invite,
+                    onValueChange = { invite = it },
+                    label = { Text("Invite code") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (options.testNotice) {
                 Text(
                     "This is a test. This is a test version run by a person, not a company. Your data is stored on a " +
@@ -190,13 +215,74 @@ fun SignInScreen(api: Api) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (signingUp) "I have an account: sign in" else "New here? Create an account") }
         }
+        val context = LocalContext.current
+        fun web(path: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path))))
         // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
         if (options.resetEnabled && !signingUp) {
-            val context = LocalContext.current
-            TextButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web("/forgot")))) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Forgotten your password?") }
+            TextButton(onClick = { web("/forgot") }, modifier = Modifier.fillMaxWidth()) { Text("Forgotten your password?") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = { web("/privacy") }) { Text("Privacy policy") }
+            TextButton(onClick = { web("/help") }) { Text("Help") }
         }
     }
+}
+
+/** The last step of an open sign-up: the emailed code proves the address is theirs. The account keeps the password sent
+ * with it (someone else may have typed this address first). */
+@Composable
+private fun ConfirmEmail(api: Api, email: String, password: String, onBack: () -> Unit) {
+    val t = LocalTokens.current
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun run(work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        note = null
+        scope.launch {
+            try {
+                work()
+            } catch (e: ApiError) {
+                error = e.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    BackHandler(onBack = onBack)
+    Text("finode", style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(top = 32.dp))
+    Text("Enter the code we emailed to $email.", color = t.muted)
+    OutlinedTextField(
+        value = code,
+        onValueChange = { code = it },
+        label = { Text("Code") },
+        supportingText = { Text("No email? Look in spam. If you already have an account, sign in instead.") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    note?.let { Text(it, color = t.text) }
+    error?.let { Text(it, color = t.danger) }
+    Button(
+        onClick = { run { api.confirmSignUp(email, code, password) } },
+        enabled = !busy && code.isNotBlank(),
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+    ) { Text(if (busy) "One moment…" else "Confirm", style = MaterialTheme.typography.bodyLarge) }
+    TextButton(
+        onClick = {
+            run {
+                api.sendSignUpCode(email)
+                note = "A new code is on its way."
+            }
+        },
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Send a new code") }
+    TextButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Back") }
 }

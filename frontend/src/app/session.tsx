@@ -19,7 +19,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   if (session.isPending) return null;
   if (session.error instanceof ApiError && session.error.status === 401) {
-    const next = location.pathname + location.search;
+    const next = location.pathname + location.search + location.hash;
     return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;
   }
   // A failed refresh keeps the app on screen with the session it has (the offline banner says why); only a first load

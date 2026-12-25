@@ -11,8 +11,16 @@ from sqlmodel import Session, func, select
 from ..config import settings
 from ..models.profile import Profile
 from ..ratelimit import attempts, minutes
+from . import open_signup
 from .reset import PasswordRejectedError, ResetLinkInvalidError, reset_password, send_reset_email
-from .session import AuthUnavailableError, InvalidCredentialsError, SessionTokens, refresh_session, sign_in
+from .session import (
+    AuthUnavailableError,
+    EmailNotConfirmedError,
+    InvalidCredentialsError,
+    SessionTokens,
+    refresh_session,
+    sign_in,
+)
 from .signup import (
     EmailAlreadyRegisteredError,
     RateLimitedError,
@@ -31,6 +39,8 @@ class FlowError(Exception):
     retry_after: int | None = None
     # "link-invalid": a spent or expired reset link (the app sends the person to "forgot password").
     # "session-ended": a native app's refresh token no longer works (the app shows its sign-in again).
+    # "email-not-confirmed": the password is right but the code emailed at sign-up was never entered (the app asks for it).
+    # "code-invalid": that code is wrong or has expired.
     code: str | None = None
 
 
@@ -59,6 +69,14 @@ def password_sign_in(client: str, email: str, password: str) -> SessionTokens:
         for k in keys:
             attempts.hit(k)
         raise FlowError("Invalid email or password.", 401) from None
+    except EmailNotConfirmedError:
+        # Supabase says so only after the password matched, so this tells a stranger nothing.
+        attempts.hit(keys[0])
+        if not settings.signup_open:
+            raise FlowError("Invalid email or password.", 401) from None
+        raise FlowError(
+            "Enter the code we emailed you to finish signing up.", 403, code="email-not-confirmed"
+        ) from None
     except AuthUnavailableError:
         raise FlowError("Sign-in is currently unavailable. Please try again later.", 503) from None
     attempts.reset(keys[1])
@@ -81,6 +99,91 @@ def _is_full(db: Session) -> bool:
     return db.exec(select(func.count()).select_from(Profile)).one() >= settings.max_users
 
 
+def _check_new_account(db: Session, email: str, password: str, confirm_password: str, accepted: bool) -> None:
+    if settings.test_notice and not accepted:
+        raise FlowError("Please read the notice and tick the box to continue.", 400)
+    if _is_full(db):
+        whom = "try again later" if settings.signup_open else "ask the person who invited you"
+        raise FlowError(f"Registration is full for now: {whom}.", 403)
+    if not email or "@" not in email:
+        raise FlowError("Enter a valid email address.", 400)
+    _check_password(password, confirm_password)
+
+
+def _check_password(password: str, confirm_password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise FlowError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.", 400)
+    if password != confirm_password:
+        raise FlowError("Passwords do not match.", 400)
+
+
+def register_open(db: Session, client: str, email: str, password: str, confirm_password: str, accepted: bool) -> None:
+    """Start an account anyone may make: a code is emailed, and `confirm_register` finishes with it. The answer is the
+    same when the address already has an account."""
+    email = email.strip()
+    key = f"signup:ip:{client}"
+    wait = attempts.retry_after(key, settings.signup_attempts, _window())
+    if wait:
+        raise _too_many(wait)
+    attempts.hit(key)
+    _check_new_account(db, email, password, confirm_password, accepted)
+    try:
+        open_signup.start(email, password)
+    except SignupRejectedError as e:
+        raise FlowError(str(e), 400) from None
+    except RateLimitedError:
+        raise FlowError("Too many attempts. Please try again in a few minutes.", 429) from None
+    except AuthUnavailableError:
+        raise FlowError("Sign-up is currently unavailable. Please try again later.", 503) from None
+
+
+def send_code_again(client: str, email: str) -> None:
+    """Email a new sign-up code. Succeeds the same way whether or not an account is waiting for one."""
+    email = email.strip()
+    keys = [f"signup-code:ip:{client}", f"signup-code:email:{email.lower()}"]
+    wait = _wait(keys, settings.signup_attempts)
+    if wait:
+        raise _too_many(wait)
+    if not email or "@" not in email:
+        raise FlowError("Enter a valid email address.", 400)
+    for k in keys:
+        attempts.hit(k)
+    try:
+        open_signup.send_again(email)
+    except RateLimitedError:
+        raise FlowError("Wait a minute before asking for another code.", 429) from None
+    except AuthUnavailableError:
+        raise FlowError("Could not send the email right now. Please try again later.", 503) from None
+
+
+def confirm_register(client: str, email: str, code: str, password: str) -> SessionTokens:
+    """Finish an open sign-up with the emailed code: the account keeps the password sent here, and the person is in."""
+    email = email.strip()
+    keys = [f"signup-confirm:ip:{client}", f"signup-confirm:email:{email.lower()}"]
+    wait = _wait(keys, settings.login_attempts)
+    if wait:
+        raise _too_many(wait)
+    _check_password(password, password)
+    code = "".join(code.split())
+    invalid = FlowError("That code is wrong or has expired.", 400, code="code-invalid")
+    if not code:
+        raise invalid
+    for k in keys:
+        attempts.hit(k)
+    try:
+        tokens = open_signup.confirm(email, code, password)
+    except open_signup.CodeInvalidError:
+        raise invalid from None
+    except PasswordRejectedError as e:
+        raise FlowError(str(e), 400) from None
+    except RateLimitedError:
+        raise FlowError("Too many attempts. Please try again in a few minutes.", 429) from None
+    except AuthUnavailableError:
+        raise FlowError("Sign-up is currently unavailable. Please try again later.", 503) from None
+    attempts.reset(keys[1])
+    return tokens
+
+
 def register(
     db: Session,
     client: str,
@@ -101,16 +204,7 @@ def register(
     # The invite code is checked first so nothing reaches Supabase without it.
     if not invite_code_is_valid(invite_code):
         raise FlowError("Invalid invite code.", 403)
-    if settings.test_notice and not accepted:
-        raise FlowError("Please read the notice and tick the box to continue.", 400)
-    if _is_full(db):
-        raise FlowError("Registration is full for now: ask the person who invited you.", 403)
-    if not email or "@" not in email:
-        raise FlowError("Enter a valid email address.", 400)
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise FlowError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.", 400)
-    if password != confirm_password:
-        raise FlowError("Passwords do not match.", 400)
+    _check_new_account(db, email, password, confirm_password, accepted)
 
     try:
         create_user(email, password)
@@ -125,7 +219,7 @@ def register(
 
     try:
         return sign_in(email, password)
-    except InvalidCredentialsError, AuthUnavailableError:
+    except InvalidCredentialsError, EmailNotConfirmedError, AuthUnavailableError:
         return None
 
 

@@ -12,14 +12,34 @@ the Android Keystore.
 3. Run the `app` configuration.
 
 To use a real server, set `finodeApiUrl=https://your-server` in `~/.gradle/gradle.properties` (or pass
-`-PfinodeApiUrl=...`). Only https is allowed, except the emulator's own `10.0.2.2`.
+`-PfinodeApiUrl=...`). Only https is allowed, except the emulator's own `10.0.2.2` in a debug build.
+
+## A build for Google Play
+
+Make the upload key once and keep it, with its passwords, somewhere safe outside the repository:
+
+`keytool -genkeypair -v -keystore finode-upload.jks -alias finode -keyalg RSA -keysize 4096 -validity 10000`
+
+In `~/.gradle/gradle.properties` (never in this repository):
+
+```
+finodeApiUrl=https://your-server
+finodeKeyFile=/path/to/finode-upload.jks
+finodeKeyFilePassword=…
+finodeKeyAlias=finode
+finodeKeyPassword=…
+```
+
+Then `./gradlew bundleRelease -PfinodeVersionCode=2` (a higher number on every upload) writes
+`app/build/outputs/bundle/release/app-release.aab`. A release stops when the address is not https. It is shrunk by R8,
+which a debug build is not, so try it on a phone before it goes out: `./gradlew installRelease`.
 
 ## Checks
 
 `./gradlew testDebugUnitTest assembleDebug lintDebug`. The unit tests hold the money and date formatting to
 `backend/tests/format_cases.json`, the same cases the server and the web app answer, and the entry rules (which lines
-carry a category) to the server's. CI runs them in `.github/workflows/android.yml` and keeps the debug APK as an
-artifact.
+carry a category) to the server's. CI runs them in `.github/workflows/android.yml`, keeps the debug APK as an artifact,
+and makes the release bundle without a signature.
 
 ## What is here
 
@@ -27,6 +47,7 @@ artifact.
 |---|---|
 | `api/` | The API client (OkHttp + kotlinx.serialization), renewing the sign-in on a 401 |
 | `auth/TokenStore.kt` | The session sealed with a Keystore key, excluded from backups |
+| `lock/AppLock.kt` | The app lock: asks when finode opens (also when Android had ended it) and after a minute away, and keeps the books out of the recent apps |
 | `money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `books/` | The person's books on the phone and the pages worked out from them (see Offline) |
 | `entry/Kinds.kt` | What each kind of entry offers on each side |

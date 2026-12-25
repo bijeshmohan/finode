@@ -19,7 +19,7 @@ Where everything lives, and where to start reading. For how the pieces fit toget
 | `dependencies.py` | database session, repositories and services per request (`DBSession`, `Budget`, `Reports`, …) |
 | `auth/identity.py` | verifies Supabase JWTs for the JSON API and /mcp (`CurrentUser`, `require_authenticated_user`, `reject_app_token`); the app's cookie session and its write check (`require_cookie_session`, `check_app_request`) |
 | `auth/session.py` | the Supabase session: password sign-in, refresh, the HttpOnly cookies and the middleware that sends refreshed ones |
-| `auth/signup.py`, `auth/reset.py` | invite-only sign-up; forgotten passwords |
+| `auth/signup.py`, `auth/open_signup.py`, `auth/reset.py` | invite-only sign-up; open sign-up with an emailed code; forgotten passwords |
 | `auth/flows.py` | the sign-in rules (limits, checks, messages) behind `/api/auth` |
 | `auth/oauth.py` | talking to Supabase's OAuth server for the consent step |
 | `feedback.py` | the Send feedback mail link |

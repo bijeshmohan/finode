@@ -347,7 +347,8 @@ export interface paths {
         };
         /**
          * Options
-         * @description What the sign-in screens offer here: sign-up (invite only), forgotten password, the test notice.
+         * @description What the sign-in screens offer here: sign-up (by invite, or open to anyone), forgotten password, the test notice; and what the public Privacy
+         *     and Help pages say about who runs it.
          */
         get: operations["options_api_auth_options_get"];
         put?: never;
@@ -443,9 +444,50 @@ export interface paths {
         put?: never;
         /**
          * Sign Up
-         * @description Invite-only: 404 unless sign-up is set up on this server.
+         * @description 404 unless sign-up is set up on this server. With an invite code the person is signed in at once; where sign-up is
+         *     open to anyone, `check_email` says a code was emailed.
          */
         post: operations["sign_up_api_auth_sign_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-up/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Up Code
+         * @description Email a new sign-up code. The same answer whether or not an account is waiting for one.
+         */
+        post: operations["sign_up_code_api_auth_sign_up_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-up/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Up Confirm
+         * @description Finish an open sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`.
+         */
+        post: operations["sign_up_confirm_api_auth_sign_up_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -504,10 +546,50 @@ export interface paths {
         put?: never;
         /**
          * Token Sign Up
-         * @description A native app signs up: the same invite-only flow, rules, messages and rate limit as `/auth/sign-up`, answering
+         * @description A native app signs up: the same flow, rules, messages and rate limit as `/auth/sign-up`, answering
          *     the new session instead of setting cookies (404 unless sign-up is set up on this server).
          */
         post: operations["token_sign_up_api_auth_token_sign_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/token/sign-up/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token Sign Up Code
+         * @description `/auth/sign-up/code` for a native app.
+         */
+        post: operations["token_sign_up_code_api_auth_token_sign_up_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/token/sign-up/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token Sign Up Confirm
+         * @description A native app finishes an open sign-up with the emailed code: the new session, as `/auth/token` gives it.
+         */
+        post: operations["token_sign_up_confirm_api_auth_token_sign_up_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2721,10 +2803,18 @@ export interface components {
          * @description What the sign-in screens offer on this server.
          */
         AuthOptions: {
+            /** Can Delete Login */
+            can_delete_login: boolean;
+            /** Operator Name */
+            operator_name: string | null;
             /** Reset Enabled */
             reset_enabled: boolean;
             /** Signup Enabled */
             signup_enabled: boolean;
+            /** Signup Open */
+            signup_open: boolean;
+            /** Support Email */
+            support_email: string | null;
             /** Test Notice */
             test_notice: boolean;
         };
@@ -5485,8 +5575,45 @@ export interface components {
              */
             password: string;
         };
+        /**
+         * SignUpCode
+         * @description Asks for another sign-up code.
+         */
+        SignUpCode: {
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+        };
+        /**
+         * SignUpConfirm
+         * @description The code from the email. The account keeps the password sent here.
+         */
+        SignUpConfirm: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+        };
         /** SignUpResult */
         SignUpResult: {
+            /**
+             * Check Email
+             * @default false
+             */
+            check_email: boolean;
             /** Signed In */
             signed_in: boolean;
         };
@@ -5812,6 +5939,11 @@ export interface components {
          *     account was made but signing in failed, and the app asks them to sign in.
          */
         TokenSignUpResult: {
+            /**
+             * Check Email
+             * @default false
+             */
+            check_email: boolean;
             session?: components["schemas"]["TokenPair"] | null;
             /** Signed In */
             signed_in: boolean;
@@ -6980,6 +7112,70 @@ export interface operations {
             };
         };
     };
+    sign_up_code_api_auth_sign_up_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_up_confirm_api_auth_sign_up_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     token_api_auth_token_post: {
         parameters: {
             query?: never;
@@ -7066,6 +7262,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenSignUpResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_sign_up_code_api_auth_token_sign_up_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_sign_up_confirm_api_auth_token_sign_up_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
                 };
             };
             /** @description Validation Error */

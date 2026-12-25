@@ -54,7 +54,7 @@ def test_sign_up_is_hidden_until_it_is_set_up(client, monkeypatch):
 @pytest.mark.usefixtures("signup_on")
 def test_signing_up_signs_the_person_in(client, supabase):
     done = sign_up(client)
-    assert done.status_code == 201 and done.json() == {"signed_in": True}
+    assert done.status_code == 201 and done.json() == {"signed_in": True, "check_email": False}
     assert any(c.startswith(f"{ACCESS_COOKIE}=access-1") for c in done.headers.get_list("set-cookie"))
     assert supabase["create_user"] == ["new@example.com"] and supabase["sign_in"] == ["new@example.com"]
 
@@ -112,7 +112,9 @@ def test_when_signing_in_after_fails_the_account_is_still_made(client, supabase,
 
     monkeypatch.setattr(auth_flows, "sign_in", fail)
     made = sign_up(client)
-    assert made.status_code == 201 and made.json() == {"signed_in": False}, "the app asks to sign in"
+    assert made.status_code == 201 and made.json() == {"signed_in": False, "check_email": False}, (
+        "the app asks to sign in"
+    )
     assert "set-cookie" not in made.headers
 
 
@@ -169,6 +171,7 @@ def test_token_sign_up_answers_the_session_and_sets_no_cookie(client, supabase):
             "expires_in": 3600,
             "token_type": "bearer",
         },
+        "check_email": False,
     }
     assert "set-cookie" not in done.headers
     assert supabase["create_user"] == ["new@example.com"]
@@ -189,4 +192,4 @@ def test_token_sign_up_when_signing_in_after_fails(client, supabase, monkeypatch
 
     monkeypatch.setattr(auth_flows, "sign_in", fail)
     made = token_sign_up(client)
-    assert made.status_code == 201 and made.json() == {"signed_in": False, "session": None}
+    assert made.status_code == 201 and made.json() == {"signed_in": False, "session": None, "check_email": False}

@@ -1,0 +1,99 @@
+// The privacy policy. It says what finode really does: a change to what is kept, who else handles it or how long it
+// stays changes this page and its date (docs/developer/reference/data-and-ops.md).
+import { Link } from "react-router";
+
+import { WithOptions } from "../auth/options";
+import { Contact, LegalPage } from "./LegalPage";
+
+export function PrivacyPage() {
+  return (
+    <WithOptions>
+      {(options) => (
+        <LegalPage title="Privacy policy" updated="25 December 2026">
+          <p>
+            This policy covers the finode website and the finode apps for iPhone and Android.
+            {options.operator_name ? ` finode is run by ${options.operator_name}.` : ""} finode keeps what you record so
+            you can see your own money. It has no ads and no tracking, and your data is never sold.
+          </p>
+
+          <h2>What finode keeps</h2>
+          <ul>
+            <li>
+              <strong>Your sign-in:</strong> your email address, and your password in a scrambled form that nobody can
+              read back.
+            </li>
+            <li>
+              <strong>Your profile:</strong> your name if you give one, your currency and your settings.
+            </li>
+            <li>
+              <strong>Your books:</strong> the accounts, transactions, categories, envelopes, tags and notes you enter.
+              finode does not connect to your bank and never asks for bank passwords or card numbers.
+            </li>
+            <li>
+              <strong>People you add:</strong> the names and details you type to keep track of what you share, lend or
+              borrow. finode never reads your phone&apos;s contacts and does not contact them.
+            </li>
+            <li>
+              <strong>Technical records:</strong> the server may log the time and internet address of requests, to keep
+              finode running and to slow down password guessing.
+            </li>
+          </ul>
+
+          <h2>What it is used for</h2>
+          <p>Only to run finode for you: signing you in, showing your books, and keeping your devices in step.</p>
+
+          <h2>Who else handles it</h2>
+          <ul>
+            <li>
+              <strong>Supabase</strong> provides the database and the sign-in, and a hosting company runs the server. An
+              email service delivers the codes and links finode emails you. They handle the data only to provide those
+              services, and must protect it as this policy does.
+            </li>
+            <li>
+              <strong>AI assistants, only if you connect one.</strong> An assistant you connect can read or change your
+              books as far as you allowed. What it reads is then covered by that assistant&apos;s own policy. You can
+              disconnect it at any time in Settings.
+            </li>
+            <li>
+              <strong>Authorities,</strong> if the law requires it.
+            </li>
+          </ul>
+          <p>The people who run the server can technically reach the data. They look at it only to fix a problem.</p>
+
+          <h2>On your phone</h2>
+          <p>
+            The apps keep a copy of your books on the phone so they open quickly and work offline. The copy is left out
+            of phone backups, and signing out deletes it. Face ID, fingerprint and screen lock checks are done by your
+            phone; finode never sees them.
+          </p>
+
+          <h2>How long it is kept</h2>
+          <p>
+            Your data stays until you delete it. When you erase your books or delete your account, the data is removed
+            from finode straight away. Backup copies of the database are kept for a limited time, normally 14 days, and
+            then deleted.
+          </p>
+
+          <h2>Your choices</h2>
+          <p>
+            You can see and correct everything in the app, download all of it in Settings, and{" "}
+            <Link to="/delete-account">delete your account</Link>. You can also write to <Contact options={options} />{" "}
+            to ask about your data, withdraw your consent or make a complaint.
+          </p>
+
+          <h2>Security</h2>
+          <p>
+            Data travels over an encrypted connection, and each person can reach only their own books. No service can
+            promise perfect security, so use a password you use nowhere else.
+          </p>
+
+          <h2>Children</h2>
+          <p>finode is meant for adults, and is not for anyone under 18.</p>
+
+          <h2>Changes</h2>
+          <p>If this policy changes, the new version appears here with a new date.</p>
+        </LegalPage>
+      )}
+    </WithOptions>
+  );
+}

@@ -9,6 +9,8 @@ interface TextFieldProps {
   registration: UseFormRegisterReturn;
   type?: "email" | "password" | "text";
   autoComplete: string;
+  /** The keyboard a phone shows, where the type alone does not say. */
+  inputMode?: "numeric" | undefined;
   /** The field the screen starts in. */
   startHere?: boolean;
   error?: string | undefined;
@@ -19,6 +21,7 @@ export function TextField({
   registration,
   type = "text",
   autoComplete,
+  inputMode,
   startHere = false,
   error,
 }: TextFieldProps) {
@@ -29,6 +32,7 @@ export function TextField({
         className={styles.input}
         type={type}
         autoComplete={autoComplete}
+        inputMode={inputMode}
         // The first field of a sign-in screen.
         // eslint-disable-next-line jsx-a11y-x/no-autofocus
         autoFocus={startHere}

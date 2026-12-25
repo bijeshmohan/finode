@@ -9,8 +9,15 @@ class AuthOptions(BaseModel):
     """What the sign-in screens offer on this server."""
 
     signup_enabled: bool
+    # Anyone may sign up: no invite code, and a code is emailed that finishes it.
+    signup_open: bool
     reset_enabled: bool
     test_notice: bool
+    # Whether a person can remove their sign-in themselves (the Help pages say how to leave).
+    can_delete_login: bool
+    # Who runs this finode and where to write, for the public Privacy and Help pages; null when not set.
+    operator_name: str | None
+    support_email: str | None
 
 
 class SessionRead(BaseModel):
@@ -39,6 +46,22 @@ class SignUp(BaseModel):
 class SignUpResult(BaseModel):
     # False: the account was made but signing in failed; the app asks the person to sign in.
     signed_in: bool
+    # True: a code was emailed, and `/sign-up/confirm` finishes with it (open sign-up).
+    check_email: bool = False
+
+
+class SignUpCode(BaseModel):
+    """Asks for another sign-up code."""
+
+    email: str = ""
+
+
+class SignUpConfirm(BaseModel):
+    """The code from the email. The account keeps the password sent here."""
+
+    email: str = ""
+    code: str = ""
+    password: str = ""
 
 
 class ForgotPassword(BaseModel):
@@ -78,3 +101,5 @@ class TokenSignUpResult(BaseModel):
 
     signed_in: bool
     session: TokenPair | None = None
+    # True: a code was emailed, and `/auth/token/sign-up/confirm` finishes with it (open sign-up).
+    check_email: bool = False

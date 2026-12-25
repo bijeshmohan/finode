@@ -52,7 +52,7 @@ export async function data<T>(call: Promise<{ data?: T; error?: unknown; respons
 
 function goToSignIn(): void {
   if (window.location.pathname === "/sign-in") return;
-  const next = window.location.pathname + window.location.search;
+  const next = window.location.pathname + window.location.search + window.location.hash;
   window.location.assign(`/sign-in?next=${encodeURIComponent(next)}`);
 }
 

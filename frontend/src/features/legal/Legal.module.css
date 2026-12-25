@@ -1,0 +1,39 @@
+/* The public pages (Privacy, Help, Delete your account): plain words in one readable column, signed in or not. */
+.page {
+  min-height: 100dvh;
+  padding: max(var(--space-6), env(safe-area-inset-top)) var(--space-5) var(--space-12);
+}
+.column {
+  max-width: 40rem;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+.column h1 {
+  margin: var(--space-6) 0 var(--space-1);
+  font-size: var(--text-display);
+}
+.column h2 {
+  margin: var(--space-8) 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+.column li {
+  margin-bottom: var(--space-2);
+}
+.column a {
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 0.2em;
+}
+.updated {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-10);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}

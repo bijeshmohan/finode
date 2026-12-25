@@ -3,6 +3,7 @@ package app.finode.ui
 import app.finode.lock.AppLock
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import app.finode.remind.BillReminders
@@ -401,11 +402,13 @@ private fun SwitchRow(icon: String, label: String, line: String, on: Boolean, mo
 @Composable
 internal fun LockSetting() {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     if (!AppLock.available(context)) return
     var on by remember { mutableStateOf(AppLock.enabled(context)) }
     SwitchRow("key", "Lock finode", "Ask for your fingerprint, face or screen lock when finode opens", on, Modifier.padding(vertical = 12.dp)) {
         on = it
         AppLock.setEnabled(context, it)
+        activity?.let(AppLock::hideFromRecents)
     }
 }
 

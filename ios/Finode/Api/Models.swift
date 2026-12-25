@@ -870,6 +870,8 @@ struct Settle: Encodable { let direction: String; let amount: String; let accoun
 
 struct AuthOptions: Decodable {
     let signupEnabled: Bool
+    /// Anyone may sign up: no invite code, and a code is emailed that finishes it (nil from an older server).
+    var signupOpen: Bool?
     var resetEnabled: Bool = false
     let testNotice: Bool
 }
@@ -882,7 +884,14 @@ struct SignUpBody: Encodable {
     let accept: Bool
 }
 
-struct TokenSignUpResult: Decodable { let signedIn: Bool; let session: TokenPair? }
+struct TokenSignUpResult: Decodable { let signedIn: Bool; let session: TokenPair?; let checkEmail: Bool? }
+
+struct SignUpCodeBody: Encodable { let email: String }
+
+struct SignUpConfirmBody: Encodable { let email: String; let code: String; let password: String }
+
+/// What signing up came to.
+enum SignUpOutcome { case signedIn, signInNext, codeEmailed }
 
 /// The body of a call that sends nothing (`{}`).
 struct NoBody: Encodable {}

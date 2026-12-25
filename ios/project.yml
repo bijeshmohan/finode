@@ -17,6 +17,10 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    # The app's version and build, the widgets' too: the store wants both the same, and a higher build on every upload
+    # (CURRENT_PROJECT_VERSION=2 on xcodebuild's command line does it without a change here).
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   Finode:
     type: application
@@ -29,6 +33,17 @@ targets:
         buildPhase: resources
     dependencies:
       - target: FinodeWidgets
+    # A build for the store that talks to nobody's localhost: stopped here rather than found by a reviewer.
+    preBuildScripts:
+      - name: A release needs the server's https address
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$CONFIGURATION" = Release ]; then
+            case "$FINODE_API_URL" in
+              https://?*) ;;
+              *) echo "error: set FINODE_API_URL to the server's https address in ios/Local.xcconfig (see ios/README.md)"; exit 1 ;;
+            esac
+          fi
     # The app group the home screen widgets read from (Shared/WidgetSnapshot.swift); Xcode registers it on signing.
     entitlements:
       path: Finode/Finode.entitlements
@@ -37,8 +52,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID)
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_FILE: Finode/Info.plist
@@ -55,6 +68,8 @@ targets:
       path: FinodeWidgets/Info.plist
       properties:
         CFBundleDisplayName: finode
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         FinodeAppGroup: group.$(FINODE_BUNDLE_ID)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -65,8 +80,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).widgets
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: true
         CODE_SIGN_STYLE: Automatic

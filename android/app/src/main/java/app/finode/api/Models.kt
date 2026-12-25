@@ -19,6 +19,8 @@ data class SignInBody(val email: String, val password: String)
 @Serializable
 data class AuthOptions(
     @SerialName("signup_enabled") val signupEnabled: Boolean = false,
+    /** Anyone may sign up: no invite code, and a code is emailed that finishes it. */
+    @SerialName("signup_open") val signupOpen: Boolean = false,
     @SerialName("reset_enabled") val resetEnabled: Boolean = false,
     @SerialName("test_notice") val testNotice: Boolean = false,
 )
@@ -33,7 +35,20 @@ data class SignUpBody(
 )
 
 @Serializable
-data class TokenSignUpResult(@SerialName("signed_in") val signedIn: Boolean, val session: TokenPair? = null)
+data class TokenSignUpResult(
+    @SerialName("signed_in") val signedIn: Boolean,
+    val session: TokenPair? = null,
+    @SerialName("check_email") val checkEmail: Boolean = false,
+)
+
+@Serializable
+data class SignUpCodeBody(val email: String)
+
+@Serializable
+data class SignUpConfirmBody(val email: String, val code: String, val password: String)
+
+/** What signing up came to. */
+enum class SignUpOutcome { SignedIn, SignInNext, CodeEmailed }
 
 @Serializable
 data class RefreshBody(@SerialName("refresh_token") val refreshToken: String)

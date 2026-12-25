@@ -20,11 +20,24 @@ class InvalidCredentialsError(Exception): ...
 class AuthUnavailableError(Exception): ...
 
 
+class EmailNotConfirmedError(Exception):
+    """The password is right, but the code emailed at sign-up was never entered."""
+
+
 @dataclass(frozen=True)
 class SessionTokens:
     access_token: str
     refresh_token: str
     expires_in: int
+
+
+def error_code(response: httpx.Response) -> str | None:
+    """Supabase's own name for a refusal (`error_code`), when it gives one."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    return body.get("error_code") if isinstance(body, dict) else None
 
 
 def _token_request(grant_type: str, payload: dict) -> dict:
@@ -40,6 +53,8 @@ def _token_request(grant_type: str, payload: dict) -> dict:
         )
     except httpx.HTTPError:
         raise AuthUnavailableError("sign-in service is unreachable") from None
+    if response.status_code == 400 and error_code(response) == "email_not_confirmed":
+        raise EmailNotConfirmedError()
     if response.status_code in (400, 401, 403, 422):
         raise InvalidCredentialsError()
     if response.status_code != 200:

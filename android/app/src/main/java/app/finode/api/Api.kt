@@ -133,16 +133,35 @@ class Api(
 
         private fun retry(request: Request, access: String) =
             request.newBuilder().header("Authorization", "Bearer $access").build()
+    }
 
-        private fun refresh(refreshToken: String): TokenPair? {
-            val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refreshToken)).toRequestBody(jsonType)
-            val request = Request.Builder().url(url("/api/auth/token/refresh")).post(body).build()
-            // No network (IOException) is not a refused sign-in: it reaches the call as being offline, and the person
-            // stays signed in.
-            return plain.newCall(request).execute().use { r ->
-                if (!r.isSuccessful) null else json.decodeFromString(TokenPair.serializer(), r.body.string())
+    /** The renewed pair, or null when the server refuses the sign-in. No network (IOException) is not a refusal, nor is
+     * a server in trouble: both reach the call as being offline, and the person stays signed in. */
+    private fun refresh(refreshToken: String): TokenPair? {
+        val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refreshToken)).toRequestBody(jsonType)
+        val request = Request.Builder().url(url("/api/auth/token/refresh")).post(body).build()
+        return plain.newCall(request).execute().use { r ->
+            when {
+                r.isSuccessful -> json.decodeFromString(TokenPair.serializer(), r.body.string())
+                r.code == 401 -> null
+                else -> throw IOException("finode is having trouble (${r.code})")
             }
         }
+    }
+
+    /** After a page where the account can be deleted: signs out, leaving nothing on the phone, if the sign-in is gone. */
+    suspend fun leaveIfDeleted() = withContext(Dispatchers.IO) {
+        val gone = synchronized(this@Api) {
+            val current = tokens.load() ?: return@withContext
+            try {
+                val renewed = refresh(current.refreshToken)
+                if (renewed != null) tokens.save(renewed)
+                renewed == null
+            } catch (_: IOException) {
+                false
+            }
+        }
+        if (gone) signOut()
     }
 
     private fun signOutLocally(): Request? {
@@ -361,16 +380,28 @@ class Api(
         json.parseToJsonElement(claims).jsonObject.getValue("sub").jsonPrimitive.content
     }.getOrNull()
 
-    /** What the sign-in screen offers on this server (sign-up is invite-only and may be off). */
+    /** What the sign-in screen offers on this server (sign-up may be by invite, open or off). */
     suspend fun options(): AuthOptions =
         call(Request.Builder().url(url("/api/auth/options")).get().build(), plain, AuthOptions.serializer())
 
-    /** Signs up with an invite code. True when signed in straight away; false when the account was made but signing
-     * in failed, and the person signs in. */
-    suspend fun signUp(body: SignUpBody): Boolean {
+    /** Signs up. With an invite code the person is signed in straight away (or signs in next, when that failed); where
+     * sign-up is open a code is emailed, and [confirmSignUp] finishes with it. */
+    suspend fun signUp(body: SignUpBody): SignUpOutcome {
         val answer = post("/api/auth/token/sign-up", body.copy(email = body.email.trim()), SignUpBody.serializer(), TokenSignUpResult.serializer(), plain)
-        begin(answer.session ?: return false)
-        return true
+        if (answer.checkEmail) return SignUpOutcome.CodeEmailed
+        begin(answer.session ?: return SignUpOutcome.SignInNext)
+        return SignUpOutcome.SignedIn
+    }
+
+    /** Finishes an open sign-up with the emailed code. The account keeps the password sent here. */
+    suspend fun confirmSignUp(email: String, code: String, password: String) {
+        val body = SignUpConfirmBody(email.trim(), code, password)
+        begin(post("/api/auth/token/sign-up/confirm", body, SignUpConfirmBody.serializer(), TokenPair.serializer(), plain))
+    }
+
+    /** Emails a new sign-up code. */
+    suspend fun sendSignUpCode(email: String) {
+        post("/api/auth/token/sign-up/code", SignUpCodeBody(email.trim()), SignUpCodeBody.serializer(), JsonElement.serializer(), plain)
     }
 
     /** Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent). */
@@ -671,7 +702,7 @@ class Api(
     // ---- settings
 
     /** A page of finode on the web (the same address as the API), for what the app leaves to the web. */
-    fun web(path: String): String = base.newBuilder().encodedPath(path).build().toString()
+    fun web(path: String, row: String? = null): String = base.newBuilder().encodedPath(path).fragment(row).build().toString()
 
     suspend fun updateProfile(change: ProfileUpdate): ProfileRead {
         val payload = json.encodeToString(ProfileUpdate.serializer(), change).toRequestBody(jsonType)
