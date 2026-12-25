@@ -167,13 +167,21 @@ struct FormRows: View {
             Button { pick(part, row) } label: {
                 FormLine(label: first ? title : nil, several: several) {
                     if settled { mark(row, part) }
-                    Text(name)
+                    let words = Text(name)
                         .font(settled ? .body.weight(.semibold) : .body)
                         .foregroundStyle(settled ? Tokens.text : Tokens.faint)
                         .lineLimit(1)
                     if let holds {
-                        Text(holds.text).font(.footnote).foregroundStyle(holds.short ? Tokens.negative : Tokens.muted).fixedSize()
-                    } else if let day = row.postsOn {
+                        let left = Text(holds.text).font(.footnote).foregroundStyle(holds.short ? Tokens.negative : Tokens.muted).fixedSize()
+                        // Under the name where the two don't fit beside the amount: the name is never cut for it.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { words; left }
+                            VStack(alignment: .leading, spacing: 0) { words; left }
+                        }
+                    } else {
+                        words
+                    }
+                    if holds == nil, let day = row.postsOn {
                         Text("Posts \(shortDate(day, today: books.today))").font(.footnote).foregroundStyle(Tokens.muted).fixedSize()
                     }
                     Spacer(minLength: 0)

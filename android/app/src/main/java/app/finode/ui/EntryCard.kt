@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -224,7 +225,8 @@ private fun EntryLine(
     FormLine(title.takeIf { first }, several, listOfNotNull("$title: $name", holds, posts).joinToString(", "), onPick) {
         // Nothing stands before what is still open: its words say what goes there.
         if (settled) RowMark(category, part, option, groupOf(row.choice, groups), t.muted)
-        Row(Modifier.weight(1f).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // What it holds goes under the name where the two don't fit beside the amount: the name is never cut for it.
+        FlowRow(Modifier.weight(1f).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 name,
                 color = if (settled) t.text else t.faint,
@@ -232,10 +234,10 @@ private fun EntryLine(
                 fontWeight = if (settled) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.align(Alignment.CenterVertically),
             )
             (holds ?: posts)?.let {
-                Text(it, color = if (after?.short == true) t.negative else t.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Text(it, color = if (after?.short == true) t.negative else t.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
             }
         }
         when {
