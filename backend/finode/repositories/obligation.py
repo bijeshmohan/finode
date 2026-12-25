@@ -11,8 +11,6 @@ from sqlmodel import Session, col, func, select
 from ..models.contact import Dealing, Obligation, Request, Settlement
 from ..models.transaction import Transaction
 
-ZERO = Decimal(0)
-
 
 class ObligationRepository:
     def __init__(self, db: Session, uid: UUID):

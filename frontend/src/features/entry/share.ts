@@ -8,7 +8,7 @@ import type { EntryBody, EntryFormView } from "./queries";
 
 export type Method = "equal" | "exact" | "percentage" | "shares";
 
-export interface ExpensePerson {
+interface ExpensePerson {
   contactId: string;
   value: string;
 }

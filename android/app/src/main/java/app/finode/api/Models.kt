@@ -457,16 +457,6 @@ data class AccountView(
 )
 
 @Serializable
-data class CategoryBudget(
-    val assigned: String = "0",
-    val activity: String,
-    val available: String,
-    val of: String? = null,
-    val percent: Int = 0,
-    val over: Boolean = false,
-)
-
-@Serializable
 data class CategoryView(
     val id: String,
     @SerialName("built_in") val builtIn: Boolean = false,
@@ -480,7 +470,6 @@ data class CategoryView(
     val month: String,
     @SerialName("is_current") val isCurrent: Boolean = true,
     val total: String,
-    val budget: CategoryBudget? = null,
     val entries: List<RegisterRow> = emptyList(),
 )
 

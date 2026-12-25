@@ -8,7 +8,7 @@ finode's one UI is **the finode app**: React + TypeScript, built with Vite, in `
 |---|---|
 | Routes, the session, the layout, toasts, the offline banner | `frontend/src/app/` (`router.tsx`, `session.tsx`, `Layout.tsx`, `Offline.tsx`) |
 | The API client | `frontend/src/api/` (`schema.d.ts` generated from `openapi.json`; `client.ts`, `useApi()`; `messages.ts`) |
-| The shared parts | `frontend/src/components/` (`Row`, `Tile`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows) |
+| The shared parts | `frontend/src/components/` (`Row`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows) |
 | One folder per area | `frontend/src/features/` (`home`, `transactions`, `entry`, `accounts`, `categories`, `budget`, `todo`, `people`, `tags`, `settings`, `consent`, `auth`) |
 | Writing amounts and days | `frontend/src/lib/` (`money.ts`, `amount.ts`, `dates.ts`, `split.ts`) |
 | Colours, the base look, the font | `frontend/src/styles/` (`tokens.css`, `base.css`, `fonts/`) |
@@ -55,7 +55,7 @@ sequenceDiagram
 ## Conventions you will meet
 
 - **Phones first.** Text inputs at 16px or more so iOS does not zoom; our own chips and sheets over native pickers (except the month and date pickers laid over our chips), so iOS and Android look the same.
-- **Bento tiles.** Rows sit in soft rounded tiles (`components/Tile`): a tile per day in transaction lists, per group on Budgets, per section in Settings.
+- **Bento tiles.** Rows sit in soft rounded tiles: a tile per day in transaction lists, per group on Budgets, per section in Settings.
 - **Tokens only.** Colours come from `tokens.css`; both dark blocks define the same tokens (a test compares them). Green and red are for money in and out only.
 - **Amounts are strings** end to end, never `Number`. Typing cleans them (`lib/amount.ts`), writing groups them (lakhs and crores for INR), and the server checks again.
 - **Today is the server's** (`useToday()`, in `FINODE_TIMEZONE`), never the device's clock.

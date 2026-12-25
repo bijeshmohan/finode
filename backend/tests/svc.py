@@ -42,7 +42,7 @@ def uncategorised(session, kind, user=TEST_USER_ID):
         AccountRepository(session, user), TransactionRepository(session, user), ProfileRepository(session, user)
     ).ensure_roots()
     session.commit()
-    return CategoryRepository(session, user).uncategorised(kind)
+    return next(c for c in CategoryRepository(session, user).list() if c.system_key == f"uncategorised.{kind}")
 
 
 def signed_in(client):
@@ -85,7 +85,7 @@ def month(client, when=None):
 
     session, user = signed_in(client)
     day = date.fromisoformat(when) if isinstance(when, str) else when
-    return plain(services(session, user).budget.view(day))
+    return plain(services(session, user).budget.view_with_days(day)[0])
 
 
 def envelopes(client, as_of=None):

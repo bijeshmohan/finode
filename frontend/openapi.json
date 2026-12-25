@@ -1807,23 +1807,8 @@
         "title": "CategoriesView",
         "type": "object"
       },
-      "CategoriseRequest": {
-        "description": "The category an entry that waits for one takes (`POST /api/transactions/{transaction_id}/categorise`).",
-        "properties": {
-          "category_id": {
-            "format": "uuid",
-            "title": "Category Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "category_id"
-        ],
-        "title": "CategoriseRequest",
-        "type": "object"
-      },
       "CategoryBudgetRead": {
-        "description": "An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading).",
+        "description": "An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was\nspent (`activity`) of what there was to spend (`of`). Kept only for\n`CategoryView.budget`, which older apps read.",
         "properties": {
           "activity": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -1870,50 +1855,6 @@
           "over"
         ],
         "title": "CategoryBudgetRead",
-        "type": "object"
-      },
-      "CategoryChipRead": {
-        "properties": {
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "expense",
-              "income"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "tint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tint"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "icon"
-        ],
-        "title": "CategoryChipRead",
         "type": "object"
       },
       "CategoryCreate": {
@@ -8926,90 +8867,6 @@
         "title": "TagRename",
         "type": "object"
       },
-      "ToCategoriseView": {
-        "description": "The Categorise sheet: the entries that wait for a category, newest first, and every open category, most used\nfirst.",
-        "properties": {
-          "categories": {
-            "items": {
-              "$ref": "#/components/schemas/CategoryChipRead"
-            },
-            "title": "Categories",
-            "type": "array"
-          },
-          "entries": {
-            "items": {
-              "$ref": "#/components/schemas/WaitingEntryRead"
-            },
-            "title": "Entries",
-            "type": "array"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/WaitingSummaryRead"
-          }
-        },
-        "required": [
-          "summary",
-          "entries",
-          "categories"
-        ],
-        "title": "ToCategoriseView",
-        "type": "object"
-      },
-      "ToFileEntryRead": {
-        "description": "An entry whose money left the budget and is not all in envelopes: its row and what waits.",
-        "properties": {
-          "left": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Left",
-            "type": "string"
-          },
-          "row": {
-            "$ref": "#/components/schemas/RowRead"
-          }
-        },
-        "required": [
-          "row",
-          "left"
-        ],
-        "title": "ToFileEntryRead",
-        "type": "object"
-      },
-      "ToFileView": {
-        "description": "The entries that wait to be split across envelopes, newest first, and every open envelope.",
-        "properties": {
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
-          "entries": {
-            "items": {
-              "$ref": "#/components/schemas/ToFileEntryRead"
-            },
-            "title": "Entries",
-            "type": "array"
-          },
-          "envelopes": {
-            "items": {
-              "$ref": "#/components/schemas/EnvelopeRowRead"
-            },
-            "title": "Envelopes",
-            "type": "array"
-          },
-          "total": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Total",
-            "type": "string"
-          }
-        },
-        "required": [
-          "count",
-          "total",
-          "entries",
-          "envelopes"
-        ],
-        "title": "ToFileView",
-        "type": "object"
-      },
       "ToSortEntryRead": {
         "description": "An entry that waits to be sorted: its row, what of its money that left the budget is in no envelope, and what\nof its expense or income has no category (`kind` says which).",
         "properties": {
@@ -10341,43 +10198,6 @@
           "type"
         ],
         "title": "ValidationError",
-        "type": "object"
-      },
-      "WaitingEntryRead": {
-        "description": "An entry that waits for a category: its row, the kind of category it takes, what waits, and the categories its\npayee went to before (most used first).",
-        "properties": {
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "expense",
-              "income"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "row": {
-            "$ref": "#/components/schemas/RowRead"
-          },
-          "suggested": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Suggested",
-            "type": "array"
-          }
-        },
-        "required": [
-          "row",
-          "kind",
-          "amount",
-          "suggested"
-        ],
-        "title": "WaitingEntryRead",
         "type": "object"
       },
       "WaitingSummaryRead": {
@@ -16104,65 +15924,6 @@
         ]
       }
     },
-    "/api/transactions/{transaction_id}/categorise": {
-      "post": {
-        "description": "File an entry that was saved without a category: its lines waiting on Uncategorised (of the category's kind)\ntake the category. Answers what still waits. 404: no such entry or category of yours; 400: nothing of that kind\nwaits on it, the category is closed or built in, or the entry is a person's bill or loan.",
-        "operationId": "categorise_transaction_api_transactions__transaction_id__categorise_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "transaction_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Transaction Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CategoriseRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitingSummaryRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Categorise Transaction",
-        "tags": [
-          "transactions"
-        ]
-      }
-    },
     "/api/transactions/{transaction_id}/related": {
       "get": {
         "description": "The entries that are related to this one (refunds, reversals), oldest first.",
@@ -17497,60 +17258,6 @@
           }
         ],
         "summary": "Related Entries",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/to-categorise": {
-      "get": {
-        "description": "The Categorise sheet: the entries saved without a category, newest first (up to 50), each with the categories\nits payee went to before, and every open category, most used first.",
-        "operationId": "to_categorise_view_api_views_to_categorise_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToCategoriseView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "To Categorise View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/to-file": {
-      "get": {
-        "description": "The entries whose money left the budget and is not all in envelopes yet, newest first (up to 50), each with what\nwaits, and every open envelope with what is in it.",
-        "operationId": "to_file_view_api_views_to_file_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToFileView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "To File View",
         "tags": [
           "views"
         ]

@@ -1,7 +1,7 @@
 """What the Categories page and a category's own page show: the categories of one kind (expense or income) by name,
-each a name, an icon and a colour, with no figures (the Budgets page has them; the owner's choice, 2026-11-30, mock-ups
-https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx); for one category, its month, its entries and, for a spending one,
-its budget that month, set and moved from the page. The finode app's views (/api/views/categories) read from here."""
+each a name, an icon and a colour, with no figures (the owner's choice, 2026-11-30, mock-ups
+https://claude.ai/artifact/MeLHp64iAQwr8aXPwteqxx); for one category, its month and its entries. The finode
+app's views (/api/views/categories) read from here."""
 
 from __future__ import annotations
 
@@ -10,9 +10,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from ..schemas.budget import BudgetLine
 from ..schemas.category import CategoryRead
-from .budget import BudgetService
 from .category import CategoryService
 from .transaction_rows import RegisterRow, category_register_row
 
@@ -33,8 +31,6 @@ class CategoryPage:
     total: Decimal
     # What was labelled with it, newest first.
     entries: list[RegisterRow]
-    # Always none since envelopes are apart from categories (2026-12-19); goes with categories as accounts.
-    budget: BudgetLine | None
 
     @property
     def new_transaction_url(self) -> str | None:
@@ -44,9 +40,7 @@ class CategoryPage:
         return f"/transactions/new?category={self.category.id}&back=/categories/{self.category.id}"
 
 
-def category_page(
-    categories: CategoryService, budget: BudgetService, category: CategoryRead, when: date, end: date
-) -> CategoryPage:
+def category_page(categories: CategoryService, category: CategoryRead, when: date, end: date) -> CategoryPage:
     """A category's own page for one month (`end`: its last day counted, today in this month)."""
     entries = [e for e in categories.register(category.id) if when <= e.date <= end]
     earning = category.kind == "income"
@@ -54,7 +48,6 @@ def category_page(
         category=category,
         total=sum((e.change for e in entries), ZERO),
         entries=[category_register_row(e, earning) for e in reversed(entries)],
-        budget=None,
     )
 
 

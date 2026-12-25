@@ -35,7 +35,6 @@ from ..dependencies import (
 from ..formatting import grouping_for, money
 from ..repositories.transaction import SYSTEM_PAYEES
 from ..schemas.account import AccountType
-from ..schemas.budget import BudgetLine
 from ..schemas.category import CategoryKindName
 from ..schemas.entry import EntryForm, ExpenseShare
 from ..schemas.envelope import EnvelopeRead
@@ -51,8 +50,6 @@ from ..schemas.views import (
     ActivityRowRead,
     AppliedFilter,
     CategoriesView,
-    CategoryBudgetRead,
-    CategoryChipRead,
     CategoryFormView,
     CategoryRowRead,
     CategoryView,
@@ -96,17 +93,13 @@ from ..schemas.views import (
     SoonRead,
     SoonRowRead,
     StepRead,
-    ToCategoriseView,
     TodoBill,
     TodoView,
-    ToFileEntryRead,
-    ToFileView,
     ToSortEntryRead,
     ToSortView,
     TransactionDetails,
     TransactionsView,
     UpcomingRead,
-    WaitingEntryRead,
     WaitingSummaryRead,
     WatchRead,
     WorthRead,
@@ -683,20 +676,8 @@ def categories_view(categories: Categories, tab: str = "expense"):
     )
 
 
-def _category_budget(line: BudgetLine) -> CategoryBudgetRead:
-    r = budget_view.reading(line)
-    return CategoryBudgetRead(
-        assigned=line.assigned,
-        activity=line.activity,
-        available=line.available,
-        of=r.of,
-        percent=r.percent,
-        over=r.over,
-    )
-
-
 @router.get("/categories/{category_id}", response_model=CategoryView)
-def category_view(category_id: UUID, categories: Categories, budget: Budget, month: str = ""):
+def category_view(category_id: UUID, categories: Categories, month: str = ""):
     """A category's own page for a month: its figure, its entries newest first and, and the months it has
     figures in."""
     category = categories.read(category_id)
@@ -705,7 +686,7 @@ def category_view(category_id: UUID, categories: Categories, budget: Budget, mon
     today = local_today()
     when = parse_month(month, today) if category.kind == "income" else budget_view.parse_month(month)
     last = when.replace(day=calendar.monthrange(when.year, when.month)[1])
-    page = category_page(categories, budget, category, when, min(last, today))
+    page = category_page(categories, category, when, min(last, today))
     return CategoryView(
         id=category.id,
         name=category.name,
@@ -720,7 +701,7 @@ def category_view(category_id: UUID, categories: Categories, budget: Budget, mon
         can_delete=category.system_key is None and category.closed_on is None,
         new_transaction_url=page.new_transaction_url,
         entries=[register_read(r) for r in page.entries],
-        budget=_category_budget(page.budget) if page.budget else None,
+        budget=None,
     )
 
 
@@ -777,23 +758,6 @@ def category_form_view(categories: Categories, category_id: UUID | None = None, 
 
 def _waiting_summary(found: WaitingSummary) -> WaitingSummaryRead:
     return WaitingSummaryRead(count=found.count, spent=found.spent, earned=found.earned)
-
-
-@router.get("/to-categorise", response_model=ToCategoriseView)
-def to_categorise_view(accounts: Accounts, categories: Categories, categorise: Categorise):
-    """The Categorise sheet: the entries saved without a category, newest first (up to 50), each with the categories
-    its payee went to before, and every open category, most used first."""
-    found = categorise.waiting(_index(accounts, categories))
-    return ToCategoriseView(
-        summary=_waiting_summary(found.summary),
-        entries=[
-            WaitingEntryRead(row=row_read(w.row), kind=w.kind, amount=w.amount, suggested=w.suggested)
-            for w in found.entries
-        ],
-        categories=[
-            CategoryChipRead(id=c.id, name=c.name, kind=c.kind, icon=c.icon, tint=c.tint) for c in found.categories
-        ],
-    )
 
 
 # ---- the to-do bell, Coming up --------------------------------------------------------------------------
@@ -1094,23 +1058,6 @@ def to_sort_view(
         envelope_total=sum(unfiled.values(), ZERO),
         uncategorised=len(uncategorised),
         entries=[_to_sort_entry(r, unfiled, uncategorised) for r in rows],
-    )
-
-
-@router.get("/to-file", response_model=ToFileView)
-def to_file_view(accounts: Accounts, categories: Categories, transactions: Transactions, envelopes: Envelopes):
-    """The entries whose money left the budget and is not all in envelopes yet, newest first (up to 50), each with what
-    waits, and every open envelope with what is in it."""
-    waiting = envelopes.waiting()
-    loaded = transactions.read_many(list(waiting))
-    newest = sorted(loaded.values(), key=lambda t: (t.date, t.created), reverse=True)[:50]
-    rows = list_rows(newest, _index(accounts, categories), transactions)
-    data = envelopes.view()
-    return ToFileView(
-        count=len(waiting),
-        total=sum(waiting.values(), ZERO),
-        entries=[ToFileEntryRead(row=row_read(r), left=waiting[r.transaction.id]) for r in rows],
-        envelopes=[_envelope_row(e) for e in data.envelopes if not e.closed],
     )
 
 

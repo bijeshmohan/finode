@@ -9,7 +9,6 @@ from ..models.contact import Obligation
 from ..repositories.obligation import ObligationRepository
 from ..repositories.transaction import TransactionRepository
 from ..schemas.contact import ObligationRead
-from .contact_errors import ObligationNotFoundError
 
 ZERO = Decimal(0)
 
@@ -60,12 +59,6 @@ class ObligationService:
         if open_only:
             reads = [r for r in reads if r.outstanding_amount > 0]
         return sorted(reads, key=lambda r: (r.date, str(r.id)))
-
-    def read(self, obligation_id: UUID) -> ObligationRead:
-        row = self.ob.read(obligation_id)
-        if row is None:
-            raise ObligationNotFoundError
-        return self._reads([row])[0]
 
     def open_rows(
         self, contact_id: UUID, direction: str, lock: bool = False, outside: bool | None = False

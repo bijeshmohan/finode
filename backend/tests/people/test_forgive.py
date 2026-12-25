@@ -60,8 +60,8 @@ def test_forgiving_what_they_owe_is_spending(client, bank, alice):
         "Birthday",
     )
     assert balance(client, alice["receivable_account_id"]) == 100 and balance(client, bank["id"]) == 9500
-    waiting = client.get("/api/views/to-file").json()
-    assert waiting["count"] == 1 and float(waiting["total"]) == 400, "it left the budget: it waits to be filed"
+    waiting = client.get("/api/views/to-sort").json()
+    assert waiting["count"] == 1 and float(waiting["envelope_total"]) == 400, "it left the budget: it waits to be filed"
     filed = client.put(
         f"/api/envelopes/entries/{body['transaction_id']}",
         json={"parts": [{"envelope_id": presents["id"], "amount": "400"}]},

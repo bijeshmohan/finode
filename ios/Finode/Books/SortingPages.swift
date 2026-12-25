@@ -76,7 +76,7 @@ struct SortingPages {
             name: builtIn ? uncategorisedName : account.name,
             icon: builtIn ? EntryRows.uncategorised : account.icon ?? EntryRows.uncategorised, tint: builtIn ? nil : account.tint,
             kind: kind, month: picked.monthText,
-            total: amountText(found.map(\.change).total()), budget: nil,
+            total: amountText(found.map(\.change).total()),
             entries: found.map { registerRow($0.entry, $0.change, earning) })
     }
 

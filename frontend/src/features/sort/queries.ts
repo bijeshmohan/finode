@@ -10,7 +10,6 @@ import { VIEWS } from "../../api/views";
 
 export type CategorySplit = components["schemas"]["CategorySplitRead"];
 export type EnvelopeSplit = components["schemas"]["EnvelopeSplitRead"];
-export type ToSortView = components["schemas"]["ToSortView"];
 export type Category = components["schemas"]["CategoryRead"];
 
 /** The entries that still need an envelope or a category, newest first. */

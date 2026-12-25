@@ -156,7 +156,6 @@ def test_opening_balances_come_out_of_unallocated_and_wait_for_nothing(client, b
     assert (after["to_file"], after["to_file_total"]) == (0, "0.00")
     assert client.get("/api/views/envelopes").json()["to_sort"] == 0
     assert client.get("/api/views/to-sort").json()["entries"] == []
-    assert client.get("/api/views/to-file").json()["entries"] == []
     # Nor is it spending in the month; what is really spent from the same card still waits.
     assert record(client, debt, books["expenses"], "30").status_code == 201
     assert envelopes(client)["to_file_total"] == "30.00"

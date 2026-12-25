@@ -163,8 +163,7 @@
   font-size: var(--text-sm);
   color: var(--muted);
 }
-.primary,
-.secondary {
+.primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -179,11 +178,6 @@
 .primary {
   color: var(--on-accent);
   background: var(--accent);
-}
-.secondary {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--border);
 }
 .filterTitle {
   margin: 0 0 var(--space-2);

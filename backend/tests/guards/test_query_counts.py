@@ -48,9 +48,9 @@ ONE_ACCOUNT_CEILING = {"view": 8, "list": 14}
 PEOPLE_CEILING = {"list": 7, "one": 15}
 ONE_CATEGORY_CEILING = 10
 SCHEDULE_CEILING = {"todo": 2, "coming up": 4}
-# With entries waiting for a category: Envelopes reads what waits and which of them a person's bill owns (+2); the sheet
-# reads the entries, their postings and tags, the payees' past categories and how much each category is used.
-WAITING_CEILING = {"envelopes": 9, "to-categorise": 11}
+# With entries waiting for a category: Envelopes reads what waits and which of them a person's bill owns (+2); To sort
+# reads the entries, their postings and tags too.
+WAITING_CEILING = {"envelopes": 9, "to-sort": 11}
 
 from tests.books import category, fill, post_account  # noqa: E402
 from tests.conftest import TEST_USER_ID  # noqa: E402
@@ -437,11 +437,11 @@ def _as(user_id: UUID | None) -> None:
     """Sign the test client in as someone else (None: back to the usual person)."""
     if user_id is None:
         app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-            id=TEST_USER_ID, email="test@example.com", claims={}
+            id=TEST_USER_ID, email="test@example.com"
         )
     else:
         app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-            id=user_id, email="other@example.com", claims={}
+            id=user_id, email="other@example.com"
         )
 
 
@@ -603,8 +603,10 @@ def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monke
 
     grow(client, root_accounts, accounts=2, transactions=2)
     computed = []
-    real = BudgetService._compute
-    monkeypatch.setattr(BudgetService, "_compute", lambda self, *a, **k: computed.append(1) or real(self, *a, **k))
+    real = BudgetService.view_with_days
+    monkeypatch.setattr(
+        BudgetService, "view_with_days", lambda self, *a, **k: computed.append(1) or real(self, *a, **k)
+    )
     category = next(c["id"] for c in client.get("/api/categories/").json() if c["kind"] == "expense")
     for page, times in ((f"/api/views/categories/{category}", 0), ("/api/views/home", 1)):
         computed.clear()
@@ -639,7 +641,7 @@ def _waiting(client, bank_id: str, n: int, payee: str = "Shop") -> None:
 def test_entries_waiting_for_a_category_cost_the_same_however_many(client, root_accounts, count_queries):
     bank = post_account(client, {"name": "Waiting bank", "parent_id": root_accounts["Assets"], "balance": "999"}).json()
     _waiting(client, bank["id"], 2)
-    views = {"envelopes": "/api/views/envelopes", "to-categorise": "/api/views/to-categorise"}
+    views = {"envelopes": "/api/views/envelopes", "to-sort": "/api/views/to-sort"}
     first = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}
     _waiting(client, bank["id"], 20, payee="Other shop")
     second = {k: count_queries(lambda p=p: client.get(p)) for k, p in views.items()}

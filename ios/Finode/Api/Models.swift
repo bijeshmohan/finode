@@ -424,15 +424,6 @@ struct AccountView: Decodable {
     var nextOffset: Int
 }
 
-struct CategoryBudget: Decodable {
-    let assigned: String
-    let activity: String
-    let available: String
-    let of: String?
-    let percent: Int
-    let over: Bool
-}
-
 struct CategoryView: Decodable {
     let id: String
     let builtIn: Bool
@@ -445,7 +436,6 @@ struct CategoryView: Decodable {
     let kind: String
     let month: String
     let total: String
-    let budget: CategoryBudget?
     let entries: [RegisterRow]
 }
 

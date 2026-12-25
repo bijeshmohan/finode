@@ -85,8 +85,6 @@ LISTS = {
     ("GET", "/api/views/category-form"),
     ("GET", "/api/views/envelopes"),
     ("GET", "/api/views/todo"),
-    ("GET", "/api/views/to-categorise"),
-    ("GET", "/api/views/to-file"),
     ("GET", "/api/views/to-sort"),
     ("GET", "/api/views/coming-up"),
     ("GET", "/api/views/people"),
@@ -176,7 +174,7 @@ def test_every_route_is_covered():
 
 def as_user(user_id: UUID):
     email = "test@example.com" if user_id == TEST_USER_ID else "x@example.com"  # as in tests/conftest.py
-    user = CurrentUser(id=user_id, email=email, claims={})
+    user = CurrentUser(id=user_id, email=email)
     app.dependency_overrides[require_authenticated_user] = lambda: user
     app.dependency_overrides[require_cookie_session] = lambda: CookieSession(
         user=user, access_token="test-access-token"
@@ -311,7 +309,6 @@ def body_for(world: World, method: str, path: str) -> dict:
         ("POST", "/api/categories/{category_id}/merge"): {"json": {"into": bills}},
         ("POST", "/api/envelopes/{envelope_id}/merge"): {"json": {"into": world.b_envelope}},
         ("PATCH", "/api/categories/{category_id}"): {"json": {"name": "hacked"}},
-        ("POST", "/api/transactions/{transaction_id}/categorise"): {"json": {"category_id": bills}},
         ("PATCH", "/api/contacts/{contact_id}"): {"json": {"name": "hacked"}},
         ("PATCH", "/api/envelopes/{envelope_id}"): {"json": {"name": "hacked"}},
         ("PUT", "/api/envelopes/entries/{transaction_id}"): {"json": {"parts": []}},

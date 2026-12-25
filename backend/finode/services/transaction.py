@@ -325,10 +325,6 @@ class TransactionService:
             paths[account_id] = ":".join(reversed(chain))
         return paths
 
-    def validate(self, data: TransactionCreate) -> None:
-        """Raise what create would raise, without saving anything."""
-        self._resolve(data, on=data.date)
-
     def _check_related(self, related_id: UUID | None, transaction_id: UUID | None = None) -> None:
         """The entry this one is related to must be the person's own, and following the links must never lead back here."""
         if related_id is None:
@@ -707,10 +703,6 @@ class TransactionService:
         else:
             total = offset + len(found)  # nothing is left, so there is no need to count
         return self._to_reads(found), total
-
-    def tagged(self) -> builtins.list[TransactionRead]:
-        """Every entry that carries at least one tag, newest first, with its postings (three queries however many)."""
-        return self._to_reads(self.tr.tagged())
 
     def tags(self) -> builtins.list[TagRead]:
         """The person's tags, the most used first, each with how many entries carry it and its last day."""

@@ -77,7 +77,7 @@ struct SettingsScreen: View {
                 // No heading of its own: the first card starts right under the title, as on every page.
                 Section {
                     NavigationLink {
-                        NameForm(api: api, profile: p) { saved("Name saved") }
+                        NameForm(api: api, profile: p) { saved() }
                     } label: {
                         LabeledContent("Name", value: [p.firstName, p.lastName].compactMap { $0 }.joined(separator: " "))
                     }
@@ -85,7 +85,7 @@ struct SettingsScreen: View {
                 }
                 Section {
                     NavigationLink {
-                        CurrencyList(api: api, current: p.defaultCurrency) { saved("Currency changed") }
+                        CurrencyList(api: api, current: p.defaultCurrency) { saved() }
                     } label: {
                         LabeledContent("Currency", value: p.defaultCurrency ?? "")
                     }
@@ -94,7 +94,7 @@ struct SettingsScreen: View {
                     }
                     NavigationLink("Order of account types") {
                         TypeOrderList(api: api, start: p.accountTypeOrder.isEmpty ? defaultTypeOrder : p.accountTypeOrder) {
-                            saved("Order saved")
+                            saved()
                         }
                     }
                 } header: {
@@ -174,9 +174,9 @@ struct SettingsScreen: View {
         .sheet(item: $web, onDismiss: { Task { await api.leaveIfDeleted() } }) { WebSheet(page: $0).ignoresSafeArea() }
         .sheet(item: $outgoing) { file in ShareSheet(items: [file.url]) }
         .sheet(item: $incoming) { file in
-            IncomingSheet(api: api, file: file) { message in
+            IncomingSheet(api: api, file: file) {
                 incoming = nil
-                saved(message)
+                saved()
             }
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { result in
@@ -184,7 +184,7 @@ struct SettingsScreen: View {
         }
     }
 
-    private func saved(_ message: String) {
+    private func saved() {
         reread += 1
         reloadProfile.run()
         changed()
@@ -367,7 +367,7 @@ private struct TypeOrderList: View {
 private struct IncomingSheet: View {
     let api: Api
     let file: Incoming
-    let saved: (String) -> Void
+    let saved: () -> Void
     @State private var busy = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
@@ -400,11 +400,11 @@ private struct IncomingSheet: View {
                 if file.restore {
                     let s = try await api.restoreFile(name: file.name, file: file.data, dryRun: false)
                     if let first = s.errors.first { throw ApiError(message: first) }
-                    saved("Restored \(s.transactions) entries")
+                    saved()
                 } else {
                     let s = try await api.importFile(name: file.name, file: file.data, dryRun: false)
                     if let first = s.errors.first { throw ApiError(message: first) }
-                    saved("Imported \(s.transactions) entries")
+                    saved()
                 }
             } catch {
                 problem = error.localizedDescription

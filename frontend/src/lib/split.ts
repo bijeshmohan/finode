@@ -17,17 +17,13 @@ function sum(amounts: string[]): Big {
   return amounts.reduce((acc, text) => acc.plus(read(text) ?? 0), new Big(0));
 }
 
-/** The total less the rows that have an amount, with the currency's decimal places ("400.00", "-200.00", "667"). */
-export function left(total: string, amounts: string[], places: number): string {
-  return (read(total) ?? new Big(0)).minus(sum(amounts)).toFixed(places);
-}
-
 export interface Allocation {
   left: string;
   over: boolean;
   balanced: boolean;
 }
 
+/** The total less the rows that have an amount, with the currency's decimal places ("400.00", "-200.00", "667"). */
 export function allocation(total: string, amounts: string[], places: number): Allocation {
   const rest = (read(total) ?? new Big(0)).minus(sum(amounts));
   return { left: rest.toFixed(places), over: rest.lt(0), balanced: rest.eq(0) };
@@ -49,11 +45,6 @@ export function sameAmount(a: string, b: string): boolean {
 /** Whether a typed amount is more than nothing. */
 export function positive(amount: string): boolean {
   return read(amount)?.gt(0) ?? false;
-}
-
-/** Whether a typed amount is less than another (an empty one counts as nothing). */
-export function less(amount: string, than: string): boolean {
-  return (read(amount) ?? new Big(0)).lt(read(than) ?? 0);
 }
 
 /** A typed amount that is more than nothing, or null (an empty, unreadable, zero or negative one). */

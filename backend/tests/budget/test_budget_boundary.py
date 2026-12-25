@@ -47,7 +47,8 @@ def test_investment_and_loan_sit_under_their_own_parents(client, books):
 
 
 def _waiting(client):
-    return client.get("/api/views/to-categorise").json()["entries"]
+    entries = client.get("/api/views/to-sort").json()["entries"]
+    return [e for e in entries if e["category_left"] != "0.00"]
 
 
 def test_money_into_an_investment_is_a_transfer_that_waits_for_no_category(client, books):

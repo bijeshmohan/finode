@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from .account import AccountMonth, AccountType, CardBill, CardCycle
-from .category import CategoryKindName, CategorySplitRead
+from .category import CategorySplitRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
 from .envelope import EnvelopeLine, EnvelopePart, EnvelopeSplitRead
@@ -518,7 +518,8 @@ class CategoriesView(BaseModel):
 
 class CategoryBudgetRead(BaseModel):
     """An Expense category's budget in the month, as its page shows it: what is left (`available`), the bar, and what was
-    spent (`activity`) of what there was to spend (`of`), read as a Budgets row reads (services/budget_view.reading)."""
+    spent (`activity`) of what there was to spend (`of`). Kept only for
+    `CategoryView.budget`, which older apps read."""
 
     assigned: Decimal
     activity: Decimal
@@ -526,11 +527,6 @@ class CategoryBudgetRead(BaseModel):
     of: Decimal | None
     percent: int
     over: bool
-
-
-class CategoryRef(BaseModel):
-    id: UUID
-    name: str
 
 
 class CategoryView(BaseModel):
@@ -597,33 +593,6 @@ class WaitingSummaryRead(BaseModel):
     count: int
     spent: Decimal
     earned: Decimal
-
-
-class WaitingEntryRead(BaseModel):
-    """An entry that waits for a category: its row, the kind of category it takes, what waits, and the categories its
-    payee went to before (most used first)."""
-
-    row: RowRead
-    kind: CategoryKindName
-    amount: Decimal
-    suggested: list[UUID]
-
-
-class CategoryChipRead(BaseModel):
-    id: UUID
-    name: str
-    kind: CategoryKindName
-    icon: str
-    tint: str | None = None
-
-
-class ToCategoriseView(BaseModel):
-    """The Categorise sheet: the entries that wait for a category, newest first, and every open category, most used
-    first."""
-
-    summary: WaitingSummaryRead
-    entries: list[WaitingEntryRead]
-    categories: list[CategoryChipRead]
 
 
 class TodoBill(BaseModel):
@@ -858,22 +827,6 @@ class ToSortView(BaseModel):
     envelope_total: Decimal
     uncategorised: int
     entries: list[ToSortEntryRead]
-
-
-class ToFileEntryRead(BaseModel):
-    """An entry whose money left the budget and is not all in envelopes: its row and what waits."""
-
-    row: RowRead
-    left: Decimal
-
-
-class ToFileView(BaseModel):
-    """The entries that wait to be split across envelopes, newest first, and every open envelope."""
-
-    count: int
-    total: Decimal
-    entries: list[ToFileEntryRead]
-    envelopes: list[EnvelopeRowRead]
 
 
 class EnvelopeMonth(BaseModel):

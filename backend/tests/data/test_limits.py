@@ -185,9 +185,7 @@ def test_a_backup_bigger_than_the_limits_is_refused(client, session, root_accoun
 
     acct(client, "Bank", root_accounts["Assets"], balance="5")
     doc = client.get("/api/backup").json()
-    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(
-        id=UUID(int=99), email="n@x.com", claims={}
-    )
+    app.dependency_overrides[require_authenticated_user] = lambda: CurrentUser(id=UUID(int=99), email="n@x.com")
     monkeypatch.setattr(settings, "max_accounts", 2)
     refused = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
     assert refused.status_code == 400 and "bigger than your limits allow" in str(refused.json())

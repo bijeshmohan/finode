@@ -91,9 +91,6 @@ class CategoryRepository:
     def read(self, category_id: UUID) -> Category | None:
         return next((c for c in self.list() if c.id == category_id), None)
 
-    def by_system_key(self, key: str) -> Category | None:
-        return next((c for c in self.list() if c.system_key == key), None)
-
     def account(self, category_id: UUID) -> Account:
         """The account row of a category the person has (not a root), to change."""
         found = self.ar.read(category_id)
@@ -140,30 +137,9 @@ class CategoryRepository:
     def set_closed(self, category_ids: builtins.list[UUID], day: date | None) -> None:
         self.ar.set_closed(category_ids, day)
 
-    def uncategorised(self, kind: str) -> Category:
-        """The root of a kind, read as its Uncategorised."""
-        found = self.by_system_key(f"uncategorised.{kind}")
-        if found is None:
-            raise ValueError(f"no root for {kind} categories!")
-        return found
-
-    def target(self, account_id: UUID | None, category_id: UUID | None) -> UUID | None:
-        """The account a line that names (account, category) posts to, as clients still send it: a category on the
-        Expenses or Income root (or a line naming only the category) posts to the category's account. A category on
-        any other line is not kept (crossing the budget's edge needs none since 2026-12-19). Nothing is checked."""
-        if category_id is not None and category_id in self.ids() and (account_id is None or account_id in self.ids()):
-            return category_id
-        return account_id
-
     def present(self, account_id: UUID) -> tuple[UUID, UUID | None]:
         """A line's account as the API still shows it (until the apps read categories as accounts): a line on a
         category is on its root with the category named, a line on a root names the root (Uncategorised), any other
         line names no category."""
         found = self.read(account_id)
         return (found.root_id, found.id) if found is not None else (account_id, None)
-
-    def label(self, account_id: UUID) -> UUID | None:
-        """The category a line or a rule on `account_id` names as clients still read it: a category's id, none on a
-        root (not yet categorised) or any other account."""
-        found = self.read(account_id)
-        return found.id if found is not None and found.system_key is None else None

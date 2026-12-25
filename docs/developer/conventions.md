@@ -51,7 +51,7 @@ Habits the linter enforces: `raise ... from None` (or `from e`) inside `except`,
 1. Build what the screen shows on the server: a view in `backend/finode/routers/views.py` (`/api/views/…`) from a `services/*_view.py`, so rows, totals and words are worked out once.
 2. **Classify the route in `backend/tests/guards/test_isolation.py`** (`test_every_route_is_covered` fails until you do) and hold it under a ceiling in `backend/tests/guards/test_query_counts.py`.
 3. `npm run gen:api` in `frontend/`, then the screen in `frontend/src/features/<area>/` (its queries under the `["views"]` key), and its route in `src/app/router.tsx`.
-4. Reuse the shared parts in `src/components/` (`Row`, `Tile`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `EmptyState`); amounts are strings, formatted with `lib/money.ts`; today is `useToday()`.
+4. Reuse the shared parts in `src/components/` (`Row`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `EmptyState`); amounts are strings, formatted with `lib/money.ts`; today is `useToday()`.
 5. A form ends in one full-width primary button with no Cancel; a screen opened from several places takes `back` through `lib/safeNext.ts`. Destructive actions live on the screen or sheet, never on a row, and ask first.
 6. Vitest beside the component; a browser test (`backend/tests/e2e/`) for what needs a real browser.
 

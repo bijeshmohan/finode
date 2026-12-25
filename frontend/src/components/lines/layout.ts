@@ -8,7 +8,7 @@ import { chosen, isCategorySide, type Kind, KINDS, labelOf, type Side, withPerso
 import type { PickGroup } from "./queries";
 import { amountOf, drawn, type RowState } from "./rows";
 
-export type EntryRow = components["schemas"]["EntryRow"];
+type EntryRow = components["schemas"]["EntryRow"];
 type EnvelopePart = NonNullable<components["schemas"]["EntryForm"]["envelopes"]>[number];
 export type EnvelopeOption = components["schemas"]["EnvelopeOption"];
 export type Part = Side | "envelopes";
@@ -42,7 +42,7 @@ export interface PartRow extends RowState {
 }
 
 /** Whether the entry takes money out of the budget, brings it in, or does neither. */
-export type Way = "out" | "in" | null;
+type Way = "out" | "in" | null;
 
 export interface Layout {
   credit: PartRow[];

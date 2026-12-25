@@ -3,7 +3,7 @@
    and red for a real negative, and the only other colours are the soft tints of category tiles (2026-12-12, --tint-*), none
    of them that green or that red. Figures use the text face's tabular digits so they line up (2026-12-12). */
 :root {
-  --bar-h: 3px; /* every progress bar: Home, Budget, Categories */
+  --bar-h: 3px; /* every progress bar */
   --bg: #f4f5f2;
   --surface: #ffffff;
   --surface-2: #e9ebe6;

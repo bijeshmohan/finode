@@ -15,7 +15,6 @@ from ..schemas.contact import TransferCreate
 from ..schemas.entry import EntryForm, EntryRow, EntrySaved, ExpenseShare
 from ..schemas.transaction import PostingBase, PostingCreate, TransactionCreate, TransactionUpdate
 from .account import AccountService
-from .account_tree import build_tree
 from .category import CategoryService
 from .contact import ContactService
 from .entry_share import expense_create, income_create
@@ -150,10 +149,6 @@ class EntryService:
         self.transfers = transfers
         self.expenses = expenses
         self.incomes = incomes
-
-    def roots(self) -> dict[UUID, str]:
-        """Each account's top-level account (Assets, Expenses…), by id."""
-        return {n.account.id: r.account.name for r in build_tree(self.accounts.list()) for n in r.walk()}
 
     def category_places(self) -> dict[UUID, UUID]:
         """Where a line labelled with each category posts: the Expenses account for a spending one, Income for an

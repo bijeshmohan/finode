@@ -215,11 +215,6 @@
 .sectionHead h2 {
   margin: 0;
 }
-.more {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-1) 0 var(--space-4);
-}
 .secondary {
   min-height: var(--tap);
   padding: 0 var(--space-5);

@@ -311,9 +311,6 @@ class EnvelopeService:
     def has_budget_accounts(self) -> bool:
         return any(budgeted(a) for a in self.accounts.ar.list())
 
-    def started(self) -> bool:
-        return bool(self.er.fills())
-
     # ---- fills and moves -------------------------------------------------------------------------
 
     def _check_amount(self, amount: Decimal) -> None:

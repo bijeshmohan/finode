@@ -89,7 +89,6 @@ def supabase(monkeypatch: pytest.MonkeyPatch) -> dict:
 
     def details(authorization_id: str, token: str) -> oauth.AuthorizationDetails:
         return oauth.AuthorizationDetails(
-            authorization_id=authorization_id,
             client_id="client-1",
             client_name="Claude",
             client_uri="https://claude.ai",

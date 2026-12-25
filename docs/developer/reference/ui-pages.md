@@ -97,9 +97,9 @@ and Cover are form sheets (From and To pickers, an amount), the register sits in
 Assign and Move sheets are gone (2026-12-19). Android (`ui/Envelopes.kt`) draws the same, the envelopes as M3 Expressive split lists, the
 sheets as bottom sheets.
 
-## To categorise and Coming up (`features/budget`)
+## Coming up (`features/budget`)
 
-**N entries to categorise** (2026-12-13, `features/budget/Categorise`; on the Envelopes page since 2026-12-19, only when there are some, from `to_categorise` on the view): it opens the Categorise sheet, one entry at a time, newest first (`/api/views/to-categorise`), its payee's usual categories first ("Swiggy usually goes to Food"), then the rest of that kind by use; one tap files it (`POST /api/transactions/{transaction_id}/categorise`) and moves on, "Skip for now" leaves it. **Coming up** (`/budget/coming-up`, `ComingUpPage`): what is due to the budget's accounts, by day, opened from Home's "Next 7 days" (its way back is Home). The monthly Budgets page that was here (Ready to assign, Copy last month's amounts, ranked rows, Move money) went with classic envelopes on 2026-12-19 ([removed.md](removed.md)).
+**Coming up** (`/budget/coming-up`, `ComingUpPage`): what is due to the budget's accounts, by day, opened from Home's "Next 7 days" (its way back is Home). The monthly Budgets page that was here (Ready to assign, Copy last month's amounts, ranked rows, Move money) went with classic envelopes on 2026-12-19 ([removed.md](removed.md)).
 
 ## The bell (`features/todo`)
 

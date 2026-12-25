@@ -125,8 +125,8 @@ describe("tokens.css", () => {
 describe("the style sheets", () => {
   it("take every progress bar's thickness from one token", () => {
     expect(light.get("bar-h")).toBe("3px");
-    const budget = readFileSync("src/features/budget/Budget.module.css", "utf8");
-    expect(rule(budget, ".heroBar")).toContain("height: var(--bar-h)");
+    const envelopes = readFileSync("src/features/envelopes/Envelopes.module.css", "utf8");
+    expect(rule(envelopes, ".bar")).toContain("height: var(--bar-h)");
   });
 
   it("have no share bars and no chart colours", () => {

@@ -13,7 +13,6 @@ from finode.main import app
 
 def details(authorization_id: str, token: str, name: str = "Claude") -> oauth.AuthorizationDetails:
     return oauth.AuthorizationDetails(
-        authorization_id=authorization_id,
         client_id="client-1",
         client_name=name,
         client_uri="https://claude.ai",

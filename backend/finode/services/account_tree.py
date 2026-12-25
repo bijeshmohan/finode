@@ -82,11 +82,6 @@ def without_contacts(roots: list[Node]) -> list[Node]:
     return roots
 
 
-def roots_by_id(accounts: AccountService) -> dict[UUID, str]:
-    """Each account's top-level account (Assets, Expenses…), by id."""
-    return {n.account.id: r.account.name for r in build_tree(accounts.list()) for n in r.walk()}
-
-
 def person_labels(accounts: list[AccountRead]) -> tuple[dict[UUID, str], dict[UUID, str]]:
     """For each of the people's accounts (`Assets › Cash › Contacts › Anu`): the person it stands for (Anu), and what to
     call the account where one is named (Anu; "Anu (outside the budget)" for a Reserve or Loan one)."""

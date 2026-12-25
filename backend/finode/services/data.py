@@ -31,7 +31,7 @@ from ..schemas.data import ImportSummary
 from ..schemas.transaction import PostingCreate, TransactionCreate
 from ..tags import clean_names
 from .account import GROUP_POSTING_ROOT_NAMES, OPENING_BALANCES_ACCOUNT_NAME, AccountService
-from .account_types import BUDGET_KEYS, CONTACTS_NAME, TYPE_NAMES, TYPE_ROOTS, current_key
+from .account_types import CONTACTS_NAME, TYPE_NAMES, TYPE_ROOTS, current_key
 from .flatten import flat_category_names
 
 MAX_REPORTED_ERRORS = 20
@@ -67,9 +67,6 @@ TYPE_ALIASES = {
 TYPE_ROOT_OF = {name: TYPE_ROOTS[key] for key, name in TYPE_NAMES.items()}
 TYPE_KEY_OF = {name: key for key, name in TYPE_NAMES.items()}
 NOT_A_TYPE = "accounts go under Assets:Cash, Assets:Reserve, Liabilities:Credit or Liabilities:Loan"
-# A journal path's place against the budget: the types' own names (Cash and Credit inside, Reserve and Loan outside).
-INSIDE_NAMES = frozenset(TYPE_NAMES[k] for k in BUDGET_KEYS)
-OUTSIDE_NAMES = frozenset(TYPE_NAMES.values()) - INSIDE_NAMES
 PLACEHOLDER = UUID(int=1)  # stands in for account ids while validating transactions
 Key = tuple[str, ...]
 

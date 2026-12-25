@@ -225,7 +225,7 @@ def test_an_unknown_epoch_or_a_revision_ahead_starts_again(client, rich):
 def test_nothing_of_another_persons_is_in_the_feed(client, session, rich):
     mine = Phone(client)
     mine.pull()
-    other = CurrentUser(id=uuid4(), email=None, claims={})
+    other = CurrentUser(id=uuid4(), email=None)
     app.dependency_overrides[require_authenticated_user] = lambda: other
     theirs = Phone(client)
     # Even asking to continue from my place gives them only their own.
