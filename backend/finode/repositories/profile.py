@@ -9,6 +9,7 @@ from ..currencies import DEFAULT_CURRENCY
 from ..models.profile import Profile
 from ..schemas.profile import ProfileUpdate
 from .cache import remembered
+from .login_gone import LoginGoneError
 
 
 class ProfileRepository:
@@ -41,7 +42,7 @@ class ProfileRepository:
             self.db.rollback()
             profile = self.read()
             if profile is None:
-                raise
+                raise LoginGoneError from None
         self.db.refresh(profile)
         return profile
 

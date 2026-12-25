@@ -110,7 +110,7 @@ See [people.md](people.md): the list (All · Owe you · You owe, and Archived on
 
 ## Tags (`/tags`, `features/tags`)
 
-Plain rows on the page: the tag's name (no `#`) and how many entries carry it. A tag's sheet has its uses and last day, **View entries** (Transactions filtered by it), Rename, Merge into… and Delete.
+One card of one-line rows: the tag's name (no `#`) and how many entries carry it, quiet at the right, so a tag's row is no taller than a category's on any app (the owner's ask, 2026-12-25; it had a second line on the phones). When it was last used is on its sheet (web, Android). A tag's sheet has its uses and last day, **View entries** (Transactions filtered by it), Rename, Merge into… and Delete.
 
 ## Settings (`/settings`, `features/settings`)
 

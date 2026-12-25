@@ -125,7 +125,7 @@ private struct Tabs: View {
             // SF Symbols' own # ("number").
             Tab("Tags", systemImage: "number", value: AppTab.tags) {
                 Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    TagsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
+                    TagsScreen(api: api, changes: changes, changed: { changes += 1 })
                 }
             }
             // The role is what places a tab in its own glass circle beside the bar. It never stays selected: tapping it

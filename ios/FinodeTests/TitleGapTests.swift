@@ -55,7 +55,7 @@ final class TitleGapTests: XCTestCase {
         try await measure("Envelopes, nothing to do", words: true, EnvelopesScreen(api: api, books: books, changes: 0))
         try await measure("Accounts", AccountsScreen(api: api, books: books, changes: 0, changed: go))
         try await measure("Categories", CategoriesScreen(api: api, changes: 0, changed: go))
-        try await measure("Tags", TagsScreen(api: api, books: books, changes: 0, changed: go))
+        try await measure("Tags", TagsScreen(api: api, changes: 0, changed: go))
         try await measure("Transactions, upcoming", TransactionsScreen(api: api, books: books, changes: 0))
         var plain = month
         plain["upcoming"] = [Any]()
@@ -76,14 +76,18 @@ final class TitleGapTests: XCTestCase {
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
     }
 
-    /// A category's icon leaves its row as tall as a row with no icon (the owner's choice, 2026-12-24).
-    func testACategoryRowIsNoTallerThanAPlainOne() async throws {
+    /// A category's icon leaves its row as tall as a row with no icon (the owner's choice, 2026-12-24), and a tag's
+    /// count leaves its row so too (2026-12-25).
+    func testCategoryAndTagRowsAreNoTallerThanAPlainOne() async throws {
         try save("/api/views/categories?tab=income", XCTUnwrap(answers["/api/views/categories?tab=income"]))
+        try save("/api/tags/", XCTUnwrap(answers["/api/tags/"]))
         let plain = try await rowHeights(List { ForEach(0..<3) { ListRow(icon: nil, title: "Row \($0)") } }.pageList())
         let categories = try await rowHeights(CategoriesScreen(api: api(), changes: 0, changed: {}))
+        let tags = try await rowHeights(TagsScreen(api: api(), changes: 0, changed: {}))
         let height = try XCTUnwrap(plain.first)
         XCTAssertFalse(categories.isEmpty)
-        for row in categories { XCTAssertEqual(row, height, accuracy: 0.5) }
+        XCTAssertFalse(tags.isEmpty)
+        for row in categories + tags { XCTAssertEqual(row, height, accuracy: 0.5) }
     }
 
     // MARK: - Parts

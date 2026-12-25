@@ -78,7 +78,7 @@ final class TitleBarTests: XCTestCase {
     func testTagsTitleMovesToTheLeftOfTheBar() async throws {
         let tags = (1...40).map { #"{"tag": "tag-\#($0)", "uses": 1, "last_used": "2026-12-01"}"# }
         ViewCache().write("\(base)/api/tags/", Data("[\(tags.joined(separator: ","))]".utf8))
-        try await assertTitleCollapses("Tags", TagsScreen(api: api(), books: books, changes: 0, changed: {}))
+        try await assertTitleCollapses("Tags", TagsScreen(api: api(), changes: 0, changed: {}))
     }
 
     // MARK: - Parts

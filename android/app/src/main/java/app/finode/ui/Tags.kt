@@ -12,13 +12,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import app.finode.api.Api
 import app.finode.api.TagRead
 import app.finode.money.shortDate
 import androidx.compose.material3.MaterialTheme
 
-/** Tags: each with how many entries carry it; its sheet views the entries, renames (or merges) and deletes it. */
+/** Tags: each with how many entries carry it, on one line (the owner's ask, 2026-12-25); its sheet says when it was last used, views the entries, renames (or merges) and deletes it. */
 @Composable
 fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
     var chosen by remember { mutableStateOf<TagRead?>(null) }
@@ -40,27 +43,34 @@ fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
             }
             itemsIndexed(tags, key = { _, x -> x.tag }) { i, tag ->
                 ListPiece(i, tags.size) {
-                    ListRow(
-                        icon = null,
-                        title = tag.tag,
-                        line = "${tag.uses} ${if (tag.uses == 1) "entry" else "entries"} · last ${shortDate(tag.lastUsed, books.today)}",
+                    ListCell(
                         onClick = { chosen = tag },
-                    )
+                        trailing = {
+                            Text(
+                                "${tag.uses}",
+                                Modifier.semantics { contentDescription = entries(tag.uses) },
+                                color = LocalTokens.current.muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        },
+                    ) { Text(tag.tag, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
     }
-    chosen?.let { tag -> TagSheet(api, tag, { chosen = null }, open, done) }
+    chosen?.let { tag -> TagSheet(api, books, tag, { chosen = null }, open, done) }
 }
 
+private fun entries(uses: Int) = "$uses ${if (uses == 1) "entry" else "entries"}"
+
 @Composable
-private fun TagSheet(api: Api, tag: TagRead, onDismiss: () -> Unit, open: Open, done: Done) {
+private fun TagSheet(api: Api, books: Books, tag: TagRead, onDismiss: () -> Unit, open: Open, done: Done) {
     val t = LocalTokens.current
     val saving = rememberSaving()
     var name by remember { mutableStateOf(tag.tag) }
     var asking by remember { mutableStateOf(false) }
     ActionSheet(tag.tag, onDismiss) {
-        Text("${tag.uses} ${if (tag.uses == 1) "entry" else "entries"}", color = t.muted, style = MaterialTheme.typography.bodyMedium)
+        Text("${entries(tag.uses)} · last used ${shortDate(tag.lastUsed, books.today)}", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         ActionButtons(
             listOf(
                 GroupButton("View entries", primary = true) {
