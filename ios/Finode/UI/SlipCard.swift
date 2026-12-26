@@ -7,6 +7,8 @@ struct SlipCard: View {
     let books: Books
     let split: (SplitWhat) -> Void
     @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 68
+    /// A line of a list's text; the system's list leaves 15 points above and below it.
+    @ScaledMetric(relativeTo: .body) private var listLine: CGFloat = 22
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
@@ -14,8 +16,11 @@ struct SlipCard: View {
     var body: some View {
         let d = details
         let groups = slipGroups(d, today: books.today, money: money)
-        let long = groups.reduce(0) { $0 + $1.items.count } + (d.tags.isEmpty ? 0 : 1) >= longSlip
-        let height: CGFloat = long ? 34 : 44
+        let note = d.comment.flatMap { $0.isEmpty ? nil : $0 }
+        let by = slipBy(d)
+        let fit = SlipFit(items: groups.reduce(0) { $0 + $1.items.count } + (d.tags.isEmpty ? 0 : 1),
+                          words: (note == nil ? 0 : 1) + (d.source == nil ? 0 : 1) + by.count)
+        let height = self.height(fit)
         VStack(alignment: .leading, spacing: 0) {
             head
             VStack(spacing: 0) {
@@ -23,7 +28,7 @@ struct SlipCard: View {
                     fact(group.label, height: height) {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                                row(item, height: height)
+                                row(item, fit)
                             }
                             if group.label == "Category", let c = d.categories, !c.editable, let reason = c.reason {
                                 Text(reason).font(.footnote).foregroundStyle(Tokens.muted).padding(.bottom, 8)
@@ -50,9 +55,9 @@ struct SlipCard: View {
                         }
                     }
                 }
-                if let note = d.comment, !note.isEmpty { words("Note", note, height: height) }
-                if let source = d.source { words("Source", source, height: height) }
-                ForEach(slipBy(d), id: \.label) { words($0.label, $0.by, height: height) }
+                if let note { words("Note", note, fit) }
+                if let source = d.source { words("Source", source, fit) }
+                ForEach(by, id: \.label) { words($0.label, $0.by, fit) }
             }
             .padding(.top, 14)
         }
@@ -115,35 +120,43 @@ struct SlipCard: View {
         .accessibilityLabel(label)
     }
 
-    private func words(_ label: String, _ text: String, height: CGFloat) -> some View {
-        fact(label, height: height) {
+    private func height(_ fit: SlipFit) -> CGFloat {
+        switch fit {
+        case .list: listLine + 30
+        case .closer: 44
+        case .closest: 34
+        }
+    }
+
+    private func words(_ label: String, _ text: String, _ fit: SlipFit) -> some View {
+        fact(label, height: height(fit)) {
             Text(text)
-                .font(.subheadline)
+                .font(fit == .list ? .body : .subheadline)
                 .foregroundStyle(Tokens.text)
-                .padding(.vertical, 6)
-                .frame(minHeight: height)
+                .padding(.vertical, fit == .list ? 15 : 6)
+                .frame(minHeight: height(fit))
                 .textSelection(.enabled)
         }
     }
 
-    @ViewBuilder private func row(_ item: SlipItem, height: CGFloat) -> some View {
+    @ViewBuilder private func row(_ item: SlipItem, _ fit: SlipFit) -> some View {
         switch item.goal {
-        case .account(let id): NavigationLink(value: Page.account(id)) { inside(item, height) }.buttonStyle(.plain)
-        case .person(let id): NavigationLink(value: Page.person(id)) { inside(item, height) }.buttonStyle(.plain)
-        case .entry(let id): NavigationLink(value: Page.entry(id)) { inside(item, height) }.buttonStyle(.plain)
-        case .split(let what): Button { split(what) } label: { inside(item, height) }.buttonStyle(.plain)
-        case nil: inside(item, height)
+        case .account(let id): NavigationLink(value: Page.account(id)) { inside(item, fit) }.buttonStyle(.plain)
+        case .person(let id): NavigationLink(value: Page.person(id)) { inside(item, fit) }.buttonStyle(.plain)
+        case .entry(let id): NavigationLink(value: Page.entry(id)) { inside(item, fit) }.buttonStyle(.plain)
+        case .split(let what): Button { split(what) } label: { inside(item, fit) }.buttonStyle(.plain)
+        case nil: inside(item, fit)
         }
     }
 
-    private func inside(_ item: SlipItem, _ height: CGFloat) -> some View {
+    private func inside(_ item: SlipItem, _ fit: SlipFit) -> some View {
         HStack(spacing: 10) {
-            SlipMarkView(mark: item.mark, size: height < 44 ? 26 : 30)
-            name(item).font(.subheadline)
+            SlipMarkView(mark: item.mark, size: fit == .closest ? 26 : 30)
+            name(item, weight: fit == .list ? .regular : .medium).font(fit == .list ? .body : .subheadline)
             Spacer(minLength: 0)
             if let amount = item.amount {
                 Text(signedMoney(amount, books.grouping, books.currency, item.sign))
-                    .font(.figure(.subheadline))
+                    .font(.figure(fit == .list ? .callout : .subheadline))
                     .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
                     .lineLimit(1)
                     .fixedSize()
@@ -158,13 +171,13 @@ struct SlipCard: View {
                     .fixedSize()
             }
         }
-        .frame(minHeight: height)
+        .frame(minHeight: height(fit))
         .contentShape(Rectangle())
     }
 
     /// The name with its few quiet words after it, wrapping as one line of text.
-    private func name(_ item: SlipItem) -> Text {
-        let name: Text = Text(item.name).fontWeight(item.missing ? .regular : .medium).foregroundStyle(item.missing ? Tokens.muted : Tokens.text)
+    private func name(_ item: SlipItem, weight: Font.Weight) -> Text {
+        let name: Text = Text(item.name).fontWeight(item.missing ? .regular : weight).foregroundStyle(item.missing ? Tokens.muted : Tokens.text)
         guard let sub = item.sub else { return name }
         return Text("\(name)  \(Text(sub).font(.footnote).foregroundStyle(Tokens.muted))")
     }

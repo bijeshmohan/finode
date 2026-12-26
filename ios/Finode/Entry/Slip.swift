@@ -42,8 +42,18 @@ struct SlipGroup: Equatable, Identifiable {
     var id: String { label }
 }
 
-/// From this many rows the slip draws them closer together, so a long entry still fits the screen.
-let longSlip = 13
+/// How close together the slip's rows stand (the owner's choice, 2026-12-26: as tall as a list's rows, and closer only
+/// for an entry that would not fit the screen that way).
+enum SlipFit {
+    /// As in the lists: their height and their text.
+    case list
+    case closer, closest
+
+    /// `items`: the groups' rows and the tags' one. `words`: the note, the source and who added it.
+    init(items: Int, words: Int) {
+        self = items >= 13 ? .closest : items + words > 10 ? .closer : .list
+    }
+}
 
 private let openingIcon = "flag"
 

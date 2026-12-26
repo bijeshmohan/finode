@@ -40,7 +40,7 @@ The list starts with **25 entries, and the rest loads by itself as the page scro
 - **Tapping a category or an envelope opens its split editor.** What is missing reads **None yet** beside a dashed tile, with **Choose**. Money in that is in no envelope reads **Unallocated**, and so does an opening balance going out; a card's bill paid reads **Credit Dues**.
 - An account, a person, a tag and a related entry open their own pages.
 - **Edit** and a **…** menu (Repeat, Related, Delete; Delete asks first and is for good) sit at the top. What was done with a person has **Open** *name* instead, except a loan or a shared bill, which keep Edit.
-- From 13 rows on, the rows stand closer together. On a wide screen with a mouse the sheet is a panel beside the list. In a list, a related entry's pill opens the original, the row its own sheet.
+- **On the iPhone a row is as tall as a list's, with the same text** (52 point, 17 point names; the owner's choice, 2026-12-26, direction B of project files `transaction-page/rows/`), up to 10 rows, the note, the source and who added it included. A longer entry stands closer (44 point, smaller text) so that it still fits the screen (`SlipFit`). From 13 rows on, the rows stand closest together, on every app. On a wide screen with a mouse the sheet is a panel beside the list. In a list, a related entry's pill opens the original, the row its own sheet.
 
 ## Accounts (`/accounts`, `features/accounts`)
 
