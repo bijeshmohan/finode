@@ -29,7 +29,8 @@ FROM python:${PYTHON_VERSION}-slim AS runtime
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    FINODE_DATABASE_ECHO=false
+    FINODE_DATABASE_ECHO=false \
+    FINODE_LOG_FORMAT=json
 
 RUN groupadd --system --gid 10001 finode \
     && useradd --system --uid 10001 --gid finode --no-create-home --shell /usr/sbin/nologin finode
@@ -46,7 +47,7 @@ USER finode
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/auth/options', timeout=4)"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
 
 # Worker count comes from WEB_CONCURRENCY (read by uvicorn), defaulting to 1.
 CMD ["fastapi", "run", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

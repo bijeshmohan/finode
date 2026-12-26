@@ -5,6 +5,7 @@ The app and the API share one address, so a cookie request that changes anything
 carry `X-Finode: 1`: another site can send neither, so it cannot make the browser act for you.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -15,7 +16,10 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 
 from ..config import settings
+from ..observability.current import note_user
 from .session import ACCESS_COOKIE, REFRESH_COOKIE, AuthUnavailableError, InvalidCredentialsError, refresh_session
+
+logger = logging.getLogger(__name__)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 APP_HEADER = "X-Finode"
@@ -80,6 +84,12 @@ def verify_supabase_jwt(token: str) -> dict[str, Any]:
             issuer=f"{_supabase_url()}/auth/v1",
             options={"require": ["aud", "exp", "sub"]},
         )
+    except jwt.PyJWKClientConnectionError:
+        logger.error("Supabase's sign-in keys cannot be fetched: nobody can be recognised")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="invalid authentication token",
+        ) from None
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -156,7 +166,10 @@ def _token_from_cookies(request: Request) -> str | None:
     if refresh_token:
         try:
             tokens = refresh_session(refresh_token)
-        except InvalidCredentialsError, AuthUnavailableError:
+        except InvalidCredentialsError:
+            return None
+        except AuthUnavailableError as e:
+            logger.warning("a session could not be renewed: %s", e)
             return None
         request.state.refreshed_tokens = tokens
         return tokens.access_token
@@ -184,6 +197,7 @@ def _user(token: str) -> CurrentUser:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="invalid authentication token subject",
         ) from None
+    note_user(user_id)
     return CurrentUser(id=user_id, email=claims.get("email"))
 
 

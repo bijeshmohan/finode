@@ -3,10 +3,12 @@
 from typing import Annotated
 
 from fastapi import Depends, Request
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from sqlmodel import Session, create_engine
 
 from .auth.identity import CurrentUser, require_authenticated_user
 from .config import settings
+from .observability import telemetry
 from .repositories import (
     AccountRepository,
     EnvelopeRepository,
@@ -56,6 +58,11 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_size=settings.connections_per_process,
     max_overflow=0,
+    # An error's message would otherwise list the values being saved (payees, amounts), and go into the log.
+    hide_parameters=not settings.database_echo,
+)
+SQLAlchemyInstrumentor().instrument(
+    engine=engine, tracer_provider=telemetry.tracer_provider, meter_provider=telemetry.meter_provider
 )
 
 

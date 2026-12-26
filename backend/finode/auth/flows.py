@@ -4,6 +4,7 @@ Each flow either returns the new session (or nothing) or raises `FlowError` with
 status, and the seconds to wait when it is a rate limit.
 """
 
+import logging
 from dataclasses import dataclass
 
 from sqlmodel import Session, func, select
@@ -29,6 +30,8 @@ from .signup import (
     invite_code_is_valid,
 )
 
+logger = logging.getLogger(__name__)
+
 MIN_PASSWORD_LENGTH = 8
 
 
@@ -51,6 +54,12 @@ def _window() -> float:
 def _too_many(wait: int, what: str = "attempts") -> FlowError:
     n = minutes(wait)
     return FlowError(f"Too many {what}. Try again in {n} minute{'s' if n != 1 else ''}.", 429, retry_after=wait)
+
+
+def _unavailable(error: AuthUnavailableError, message: str) -> FlowError:
+    """What to tell the person; the log gets which part of the sign-in service failed (in finode's own words)."""
+    logger.error("the sign-in service failed: %s", error)
+    return FlowError(message, 503)
 
 
 def _wait(keys: list[str], limit: int) -> int | None:
@@ -77,8 +86,8 @@ def password_sign_in(client: str, email: str, password: str) -> SessionTokens:
         raise FlowError(
             "Enter the code we emailed you to finish signing up.", 403, code="email-not-confirmed"
         ) from None
-    except AuthUnavailableError:
-        raise FlowError("Sign-in is currently unavailable. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Sign-in is currently unavailable. Please try again later.") from None
     attempts.reset(keys[1])
     return tokens
 
@@ -89,8 +98,8 @@ def refresh_sign_in(refresh_token: str) -> SessionTokens:
         return refresh_session(refresh_token)
     except InvalidCredentialsError:
         raise FlowError("Your session has ended. Please sign in again.", 401, code="session-ended") from None
-    except AuthUnavailableError:
-        raise FlowError("Sign-in is currently unavailable. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Sign-in is currently unavailable. Please try again later.") from None
 
 
 def _is_full(db: Session) -> bool:
@@ -133,8 +142,8 @@ def register_open(db: Session, client: str, email: str, password: str, confirm_p
         raise FlowError(str(e), 400) from None
     except RateLimitedError:
         raise FlowError("Too many attempts. Please try again in a few minutes.", 429) from None
-    except AuthUnavailableError:
-        raise FlowError("Sign-up is currently unavailable. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Sign-up is currently unavailable. Please try again later.") from None
 
 
 def send_code_again(client: str, email: str) -> None:
@@ -152,8 +161,8 @@ def send_code_again(client: str, email: str) -> None:
         open_signup.send_again(email)
     except RateLimitedError:
         raise FlowError("Wait a minute before asking for another code.", 429) from None
-    except AuthUnavailableError:
-        raise FlowError("Could not send the email right now. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Could not send the email right now. Please try again later.") from None
 
 
 def confirm_register(client: str, email: str, code: str, password: str) -> SessionTokens:
@@ -178,8 +187,8 @@ def confirm_register(client: str, email: str, code: str, password: str) -> Sessi
         raise FlowError(str(e), 400) from None
     except RateLimitedError:
         raise FlowError("Too many attempts. Please try again in a few minutes.", 429) from None
-    except AuthUnavailableError:
-        raise FlowError("Sign-up is currently unavailable. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Sign-up is currently unavailable. Please try again later.") from None
     attempts.reset(keys[1])
     return tokens
 
@@ -214,12 +223,13 @@ def register(
         raise FlowError(str(e), 400) from None
     except RateLimitedError:
         raise FlowError("Too many attempts. Please try again later.", 429) from None
-    except AuthUnavailableError:
-        raise FlowError("Sign-up is currently unavailable. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Sign-up is currently unavailable. Please try again later.") from None
 
     try:
         return sign_in(email, password)
-    except InvalidCredentialsError, EmailNotConfirmedError, AuthUnavailableError:
+    except (InvalidCredentialsError, EmailNotConfirmedError, AuthUnavailableError) as e:
+        logger.warning("a new account was made but could not sign in: %s", type(e).__name__)
         return None
 
 
@@ -236,8 +246,8 @@ def request_reset(client: str, email: str) -> None:
         attempts.hit(k)
     try:
         send_reset_email(email)
-    except AuthUnavailableError:
-        raise FlowError("Could not send the email right now. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Could not send the email right now. Please try again later.") from None
 
 
 def finish_reset(client: str, token_hash: str, password: str, confirm_password: str) -> SessionTokens:
@@ -258,5 +268,5 @@ def finish_reset(client: str, token_hash: str, password: str, confirm_password: 
         ) from None
     except PasswordRejectedError as e:
         raise FlowError(str(e), 400) from None
-    except AuthUnavailableError:
-        raise FlowError("Could not change the password right now. Please try again later.", 503) from None
+    except AuthUnavailableError as e:
+        raise _unavailable(e, "Could not change the password right now. Please try again later.") from None

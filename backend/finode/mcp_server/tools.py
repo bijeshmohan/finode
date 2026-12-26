@@ -1,5 +1,6 @@
 """The tools assistants call. Each one goes through the same services as the JSON API."""
 
+import logging
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -20,6 +21,7 @@ from ..models.api_token import TokenScope
 from ..models.envelope import CREDIT, Envelope
 from ..models.transaction import PostingSide
 from ..models.utils import normalize_amount
+from ..observability.current import note
 from ..schemas import AccountCreate, AccountUpdate
 from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
@@ -49,6 +51,8 @@ from ..version import VERSION
 from .accounts import AccountIndex, Entry, Place, Places
 from .categories import CategoryIndex
 from .context import Services, services
+
+logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
 finode is the user's personal double-entry ledger.
@@ -204,6 +208,7 @@ def _tool_errors(fn: Callable) -> Callable:
 
     @wraps(fn)
     def wrapper(*args, **kwargs):
+        note(**{"gen_ai.tool.name": fn.__name__})
         try:
             return fn(*args, **kwargs)
         except ToolError:
@@ -214,6 +219,11 @@ def _tool_errors(fn: Callable) -> Callable:
             raise ToolError(str(e.args[0]) if e.args else "not found") from e
         except (ValueError, LookupError) as e:
             raise ToolError(str(e)) from e
+        except Exception:
+            # The MCP library answers the assistant with it, and nobody else would hear of it.
+            note(outcome="failed")
+            logger.exception("the tool %s failed", fn.__name__)
+            raise
 
     return wrapper
 

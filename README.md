@@ -133,7 +133,7 @@ the `app` service and every other path to the `web` service (the built app).
 Day-to-day:
 
 ```bash
-docker compose logs -f app            # follow application logs
+docker compose logs -f app            # follow application logs (what is in them: docs/developer/reference/observability.md)
 docker compose run --rm migrate       # run migrations on their own
 git pull && docker compose up -d --build   # deploy a new version
 ```

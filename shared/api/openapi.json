@@ -5156,6 +5156,20 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Health": {
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
       "HomeView": {
         "properties": {
           "days_left": {
@@ -14444,6 +14458,50 @@
         "summary": "Export",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "The server answers. The container's own check asks this one: a database that is away is not a reason to take the\nserver out of the proxy.",
+        "operationId": "alive_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Alive",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/health/ready": {
+      "get": {
+        "description": "The server answers and reaches its database (503 when it does not): what to watch from outside.",
+        "operationId": "ready_api_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "health"
         ]
       }
     },

@@ -54,6 +54,8 @@ PUBLIC = {
     ("HEAD", "/mcp"),
     ("POST", "/mcp"),  # bearer tokens, tested below
     ("GET", "/api/auth/options"),
+    ("GET", "/api/health"),
+    ("GET", "/api/health/ready"),
     ("POST", "/api/auth/sign-in"),
     ("POST", "/api/auth/sign-up"),
     ("POST", "/api/auth/sign-up/confirm"),
