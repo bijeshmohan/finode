@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { useToast } from "../../app/toast";
+import { useToast } from "../../hooks/toast";
 import { ColourPicker } from "../../components/ColourPicker";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
@@ -16,8 +16,8 @@ import look from "../../components/Page.module.css";
 import form from "../../components/Forms.module.css";
 import { useAddCategory } from "../../components/lines/queries";
 import { safeNext } from "../../lib/safeNext";
-import { useTabTitle } from "../../app/title";
-import { useGoBack } from "../../app/trail";
+import { useTabTitle } from "../../hooks/title";
+import { useGoBack } from "../../hooks/trail";
 import { type CategoryFormView, type CategoryUpdate, listOf, useCategoryChange, useCategoryForm } from "./queries";
 
 function FormBody({

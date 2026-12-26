@@ -2,10 +2,10 @@
 // that entry's date and amount. Tapping it opens the earlier entry's sheet, not the row's own.
 import type { KeyboardEvent, MouseEvent } from "react";
 
-import { Icon } from "../../components/Icon";
+import { Icon } from "../Icon";
 import { shortDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
-import { useGrouping } from "../../app/currency";
+import { useGrouping } from "../../hooks/currency";
 import styles from "./TransactionList.module.css";
 import type { Row } from "./queries";
 

@@ -3,10 +3,10 @@
 import { useState } from "react";
 
 import { messageOf } from "../../api/messages";
-import { useCurrencies, useProfile } from "../../app/currency";
-import { useAuthOptions } from "../../app/options";
-import { useSession } from "../../app/session";
-import { useToast } from "../../app/toast";
+import { useCurrencies, useProfile } from "../../hooks/currency";
+import { useAuthOptions } from "../../hooks/options";
+import { useSession } from "../../hooks/session";
+import { useToast } from "../../hooks/toast";
 import { TestNotice } from "../../components/TestNotice";
 import { chooseTheme, readTheme, type Theme } from "../../lib/theme";
 import { useLeaveSignedIn, useSignOut, useUpdateProfile } from "./queries";

@@ -6,9 +6,10 @@ finode's one UI is **the finode app**: React + TypeScript, built with Vite, in `
 
 | What | Where |
 |---|---|
-| Routes, the session, the layout, toasts, the offline banner | `frontend/src/app/` (`router.tsx`, `session.tsx`, `Layout.tsx`, `Offline.tsx`) |
+| Routes, the layout, the offline banner | `frontend/src/app/` (`router.tsx`, `Layout.tsx`, `Offline.tsx`) |
+| The session and today, the currency, toasts, going back | `frontend/src/hooks/` (`session.tsx`, `currency.ts`, `toast.tsx`, `trail.tsx`) |
 | The API client | `frontend/src/api/` (`schema.d.ts` generated from `shared/api/openapi.json`; `client.ts`, `useApi()`; `messages.ts`) |
-| The shared parts | `frontend/src/components/` (`Row`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows) |
+| The shared parts | `frontend/src/components/` (`Row`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows; `entries/`, the lists of entries and an entry's sheet) |
 | One folder per area | `frontend/src/features/` (`home`, `transactions`, `entry`, `accounts`, `categories`, `budget`, `todo`, `people`, `tags`, `settings`, `consent`, `auth`) |
 | Writing amounts and days | `frontend/src/lib/` (`money.ts`, `amount.ts`, `dates.ts`, `split.ts`) |
 | Colours, the base look, the font | `frontend/src/styles/` (`tokens.css`, `base.css`, `fonts/`) |

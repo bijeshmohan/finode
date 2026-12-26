@@ -8,12 +8,13 @@ import { z } from "zod";
 
 import { ApiError, data } from "../../api/client";
 import { useApi } from "../../api/context";
-import { AuthScreen } from "./AuthScreen";
+import { AuthScreen } from "../../components/AuthScreen";
 import { ConfirmEmail } from "./ConfirmEmail";
-import { CheckField, FormError, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
+import { FormError } from "../../components/FormError";
+import { CheckField, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
 import { messageOf } from "../../api/messages";
 import { MIN_PASSWORD_LENGTH, RULES } from "./rules";
-import { WithOptions } from "./options";
+import { WithOptions } from "../../components/WithOptions";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
 import { forgetPreviousSession } from "./session";
 import { TestNotice } from "../../components/TestNotice";

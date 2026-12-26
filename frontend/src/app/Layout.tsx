@@ -18,12 +18,12 @@ import { type EntryKind, KindSheet } from "../components/KindSheet";
 import { BarSlotProvider } from "../components/TopBar";
 import { TodoBell } from "../features/todo/TodoBell";
 import styles from "./Layout.module.css";
-import { useProfile } from "./currency";
-import { NewEntryProvider, useNewEntryUrl } from "./newEntry";
+import { useProfile } from "../hooks/currency";
+import { NewEntryProvider, useNewEntryUrl } from "../hooks/newEntry";
 import { type Motion, screenMotion } from "./screenMotion";
 import { Offline } from "./Offline";
-import { useSession } from "./session";
-import { TrailProvider } from "./trail";
+import { useSession } from "../hooks/session";
+import { TrailProvider } from "../hooks/trail";
 
 interface Page {
   to: string;

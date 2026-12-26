@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { entry } from "../accounts/fixtures";
+import { entry } from "../../test/accounts";
 import { calledPaths, renderApp, SIGNED_IN } from "../../test/render";
 import { categories, category, categoryForm, ids } from "./fixtures";
 

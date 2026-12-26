@@ -8,8 +8,8 @@ import { vi } from "vitest";
 import { makeClient } from "../api/client";
 import { ApiProvider } from "../api/context";
 import { routes } from "../app/router";
-import { SessionProvider } from "../app/session";
-import { ToastProvider } from "../app/toast";
+import { SessionProvider } from "../hooks/session";
+import { ToastProvider } from "../hooks/toast";
 
 /** An answer per path: [status, JSON body], an Error to fail as a lost connection does, "never" to keep it waiting, or
  * a function of the request's URL for answers that depend on the query (a promise of one, for an answer that comes

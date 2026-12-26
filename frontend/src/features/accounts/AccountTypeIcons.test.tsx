@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderApp, SIGNED_IN } from "../../test/render";
-import { account, accountForm, accounts, card, ids } from "./fixtures";
+import { account, accountForm, accounts, card, ids } from "../../test/accounts";
 
 const PAGE = `/api/views/accounts/${ids.hdfc}`;
 const drawn = (element: Element | null | undefined) =>

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { useCurrency, useGrouping } from "../../app/currency";
+import { useCurrency, useGrouping } from "../../hooks/currency";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
@@ -18,7 +18,8 @@ import styles from "./Envelopes.module.css";
 import { FillSheet } from "./FillSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
 import { rowFigure } from "./credit";
-import { type EnvelopeRow, type EnvelopesView, useEnvelopes } from "./queries";
+import { type EnvelopesView, useEnvelopes } from "../../api/envelopes";
+import type { EnvelopeRow } from "./queries";
 
 /** An amount with its sign before the currency. Red only for a real negative (a short envelope's balance); money
  * spent from an envelope stays plain ink, as in every list (pass `plain`). */

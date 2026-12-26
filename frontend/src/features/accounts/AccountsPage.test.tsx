@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderApp, SIGNED_IN } from "../../test/render";
 import type { AccountsView } from "./queries";
-import { accounts, card, ids } from "./fixtures";
+import { accounts, card, ids } from "../../test/accounts";
 
 /** The section a heading heads. */
 function sectionOf(heading: HTMLElement): HTMLElement {

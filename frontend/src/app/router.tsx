@@ -34,9 +34,9 @@ import { DeleteAccountPage } from "../features/legal/DeleteAccountPage";
 import { HelpPage } from "../features/legal/HelpPage";
 import { PrivacyPage } from "../features/legal/PrivacyPage";
 import { Layout } from "./Layout";
-import { SessionProvider } from "./session";
-import { TabTitle } from "./title";
-import { ToastProvider } from "./toast";
+import { SessionProvider } from "../hooks/session";
+import { TabTitle } from "../hooks/title";
+import { ToastProvider } from "../hooks/toast";
 
 /** An old address (/login, /signup), kept so bookmarks and mails still work. */
 function MovedTo({ path }: { path: string }) {

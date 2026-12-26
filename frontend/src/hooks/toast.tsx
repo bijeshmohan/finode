@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { useLocation, useNavigate } from "react-router";
 
 import { hapticSuccess } from "../lib/haptics";
-import styles from "./Layout.module.css";
+import styles from "./toast.module.css";
 
 const TOAST_LIFE_MS = 3000;
 

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import type { AuthOptions } from "../../app/options";
+import type { AuthOptions } from "../../hooks/options";
 import styles from "./Legal.module.css";
 
 export function LegalPage({ title, updated, children }: { title: string; updated?: string; children: ReactNode }) {

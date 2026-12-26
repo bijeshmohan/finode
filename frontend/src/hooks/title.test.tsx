@@ -2,9 +2,9 @@ import { waitFor } from "@testing-library/react";
 import type { RouteObject } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { account, ids } from "../features/accounts/fixtures";
+import { account, ids } from "../test/accounts";
 import { renderApp, SIGNED_IN } from "../test/render";
-import { routes } from "./router";
+import { routes } from "../app/router";
 import type { RouteHandle } from "./title";
 
 describe("the tab's title", () => {

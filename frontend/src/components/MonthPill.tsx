@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useToday } from "../app/session";
+import { useToday } from "../hooks/session";
 import { Icon } from "./Icon";
 import styles from "./MonthPill.module.css";
 import { Sheet } from "./Sheet";

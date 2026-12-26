@@ -4,11 +4,11 @@
 import { useState } from "react";
 
 import { messageOf } from "../../api/messages";
-import { usePlaces } from "../../app/currency";
-import { Chips } from "../../components/Chips";
-import { Icon } from "../../components/Icon";
-import { IconPicker } from "../../components/IconPicker";
-import { Sheet } from "../../components/Sheet";
+import { usePlaces } from "../../hooks/currency";
+import { Chips } from "../Chips";
+import { Icon } from "../Icon";
+import { IconPicker } from "../IconPicker";
+import { Sheet } from "../Sheet";
 import { tidyAmount } from "../../lib/amount";
 import styles from "./QuickAdd.module.css";
 import { type AccountTypeOption, useAddAccount, useAddCategory, useAddEnvelope } from "./queries";

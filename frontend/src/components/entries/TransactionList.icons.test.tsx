@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderInApp } from "../../test/render";
-import { row } from "./fixtures";
+import { row } from "../../test/transactions";
 import { TransactionList } from "./TransactionList";
 
 describe("TransactionList", () => {

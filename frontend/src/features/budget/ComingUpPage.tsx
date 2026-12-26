@@ -2,8 +2,8 @@
 // days, soonest first. A row opens its entry's edit screen and comes back here.
 // Each row's words and a day's total are the server's (services/pages/coming_up_view.py).
 
-import { useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
+import { useGrouping } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
 import { Figure } from "../../components/Figure";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
@@ -17,8 +17,8 @@ import { RowLine } from "../../components/RowLine";
 import { SignedAmount } from "../../components/SignedAmount";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
-import { KIND_SIGN } from "../transactions/TransactionList";
-import list from "../transactions/TransactionList.module.css";
+import { KIND_SIGN } from "../../components/entries/TransactionList";
+import list from "../../components/entries/TransactionList.module.css";
 import { useComingDays } from "./queries";
 
 export function ComingUpPage() {

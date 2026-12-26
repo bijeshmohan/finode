@@ -13,7 +13,7 @@ function rule(file: string, selector: string): string {
 
 describe("what was added automatically", () => {
   it("is violet on the sheet's tags and on who added it", () => {
-    expect(rule("src/features/transactions/Slip.module.css", ".tags a")).toContain("color: var(--auto)");
-    expect(rule("src/features/transactions/Slip.module.css", ".by")).toContain("color: var(--auto)");
+    expect(rule("src/components/entries/Slip.module.css", ".tags a")).toContain("color: var(--auto)");
+    expect(rule("src/components/entries/Slip.module.css", ".by")).toContain("color: var(--auto)");
   });
 });

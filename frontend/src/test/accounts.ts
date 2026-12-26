@@ -1,6 +1,6 @@
 // The Accounts views as the server answers them, for the tests.
-import type { components } from "../../api/schema";
-import type { AccountCardData, AccountsView, AccountView } from "./queries";
+import type { components } from "../api/schema";
+import type { AccountCardData, AccountsView, AccountView } from "../features/accounts/queries";
 
 export const ids = {
   banks: "00000000-0000-4000-8000-00000000ba01",

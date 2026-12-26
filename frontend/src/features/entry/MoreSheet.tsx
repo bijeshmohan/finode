@@ -1,7 +1,7 @@
 // What few entries need, from the "…" menu: the day an account posts its line, when it is not the entry's own (a card
 // that posts a day or two later), and the earlier entry this one belongs with (a refund, a reversal), already chosen.
 import { Sheet } from "../../components/Sheet";
-import type { Row } from "../transactions/queries";
+import type { Row } from "../../components/entries/queries";
 import { useRowName } from "./RelatedPicker";
 import styles from "./MoreSheet.module.css";
 

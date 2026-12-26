@@ -1,7 +1,7 @@
 // What an income's Split would do, as typed so far: the server's own figures, or
 // why it cannot be saved yet.
 import { messageOf } from "../../api/messages";
-import { useGrouping } from "../../app/currency";
+import { useGrouping } from "../../hooks/currency";
 import { formatMoney } from "../../lib/money";
 import { type SharePreviewAsk, useSharePreview } from "./queries";
 import styles from "./ShareEditor.module.css";

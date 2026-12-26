@@ -1,7 +1,7 @@
 // How to delete an account, for anyone, the app installed or not: Google Play asks for a public page that says so.
 import { Link } from "react-router";
 
-import { WithOptions } from "../auth/options";
+import { WithOptions } from "../../components/WithOptions";
 import { Contact, LegalPage } from "./LegalPage";
 
 export function DeleteAccountPage() {

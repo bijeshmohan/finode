@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { leaveTo } from "../../app/leave";
+import { leaveTo } from "../../hooks/leave";
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 
 const DETAILS = {
@@ -18,7 +18,7 @@ function open(more: Answers = {}, path = "/oauth/consent?authorization_id=auth-1
   return renderApp(path, { ...SIGNED_IN, "/api/oauth/consent/auth-1": [200, DETAILS], ...more });
 }
 
-vi.mock("../../app/leave", () => ({ leaveTo: vi.fn() }));
+vi.mock("../../hooks/leave", () => ({ leaveTo: vi.fn() }));
 
 function goes() {
   const leave = vi.mocked(leaveTo);

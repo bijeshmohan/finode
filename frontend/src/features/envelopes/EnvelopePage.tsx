@@ -6,8 +6,8 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
-import { useCurrency, useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
+import { useCurrency, useGrouping } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
 import { Figure } from "../../components/Figure";
 import form from "../../components/Forms.module.css";
 import { BackLink } from "../../components/BackLink";
@@ -24,8 +24,8 @@ import { formatMoney, signedMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
-import { TransactionSheet } from "../transactions/TransactionSheet";
-import { useOpenEntry } from "../transactions/useOpenEntry";
+import { TransactionSheet } from "../../components/entries/TransactionSheet";
+import { useOpenEntry } from "../../components/entries/useOpenEntry";
 import { creditLine } from "./credit";
 import { MergeSheet } from "./MergeSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";

@@ -5,8 +5,8 @@ import { Link } from "react-router";
 
 import { messageOf } from "../../api/messages";
 
-import { useCurrency, useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
+import { useCurrency, useGrouping } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { Sheet } from "../../components/Sheet";

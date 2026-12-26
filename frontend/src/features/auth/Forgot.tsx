@@ -8,11 +8,12 @@ import { z } from "zod";
 
 import { ApiError, data } from "../../api/client";
 import { useApi } from "../../api/context";
-import { AuthScreen } from "./AuthScreen";
-import { FormError, Notice, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
+import { AuthScreen } from "../../components/AuthScreen";
+import { FormError } from "../../components/FormError";
+import { Notice, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
 import { messageOf } from "../../api/messages";
 import { RULES } from "./rules";
-import { WithOptions } from "./options";
+import { WithOptions } from "../../components/WithOptions";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
 
 const form = z.object({ email: z.string().trim().includes("@", { error: RULES.email }) });

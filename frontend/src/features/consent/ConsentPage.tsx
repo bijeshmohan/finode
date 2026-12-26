@@ -8,7 +8,7 @@ import { useSearchParams } from "react-router";
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { messageOf } from "../../api/messages";
-import { leaveTo } from "../../app/leave";
+import { leaveTo } from "../../hooks/leave";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";

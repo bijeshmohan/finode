@@ -2,7 +2,7 @@
 // page. They appear only after a moment, so a quick load never flashes them, and shimmer gently (still with reduced
 // motion). Without a connection the data is not on its way: it says that instead.
 // Screen readers read "Loading" (not as a status: the toast region is the page's one live status).
-import { useOnline } from "../app/online";
+import { useOnline } from "../hooks/online";
 import { OfflineState } from "./OfflineState";
 import look from "./Page.module.css";
 import styles from "./Skeleton.module.css";

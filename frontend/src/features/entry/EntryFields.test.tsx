@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { fromMenu, pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
-import { row } from "../transactions/fixtures";
+import { row } from "../../test/transactions";
 import { EntryScreen } from "./EntryScreen";
 import { ids, view } from "./fixtures";
 import { cleanTag } from "../../lib/tags";

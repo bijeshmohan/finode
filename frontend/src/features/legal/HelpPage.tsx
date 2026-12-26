@@ -1,7 +1,7 @@
 // Help: how to reach whoever runs finode, and the questions people ask first. The app stores' support address.
 import { Link } from "react-router";
 
-import { WithOptions } from "../auth/options";
+import { WithOptions } from "../../components/WithOptions";
 import { Contact, LegalPage } from "./LegalPage";
 
 export function HelpPage() {

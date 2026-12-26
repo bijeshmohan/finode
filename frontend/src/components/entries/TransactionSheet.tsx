@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { Icon } from "../../components/Icon";
-import { Menu, menuStyles } from "../../components/Menu";
-import { Sheet } from "../../components/Sheet";
-import { type Splitting, SplitPanel } from "../sort/Parts";
+import { Icon } from "../Icon";
+import { Menu, menuStyles } from "../Menu";
+import { Sheet } from "../Sheet";
+import { type Splitting, SplitPanel } from "./SplitPanel";
 import { type Details, useDeleteTransaction, useTransactionDetails } from "./queries";
 import { Slip } from "./Slip";
 import styles from "./TransactionSheet.module.css";

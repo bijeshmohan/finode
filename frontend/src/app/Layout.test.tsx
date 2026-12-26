@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { account, ids } from "../features/accounts/fixtures";
+import { account, ids } from "../test/accounts";
 import { renderApp, SIGNED_IN } from "../test/render";
 
 describe("the layout", () => {

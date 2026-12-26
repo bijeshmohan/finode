@@ -4,7 +4,7 @@
 // help: no connection (the page opens by itself later), and a thing that is no longer there (`gone`).
 import { ApiError } from "../api/client";
 import { messageOf } from "../api/messages";
-import { useOnline } from "../app/online";
+import { useOnline } from "../hooks/online";
 import { EmptyAction, EmptyState } from "./EmptyState";
 import { OfflineState } from "./OfflineState";
 

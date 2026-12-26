@@ -5,10 +5,10 @@ import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { useGrouping } from "../../app/currency";
-import { useNewEntryHere } from "../../app/newEntry";
-import { useToday } from "../../app/session";
-import { useToast } from "../../app/toast";
+import { useGrouping } from "../../hooks/currency";
+import { useNewEntryHere } from "../../hooks/newEntry";
+import { useToday } from "../../hooks/session";
+import { useToast } from "../../hooks/toast";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
@@ -20,12 +20,12 @@ import { PeriodLine } from "../../components/PeriodLine";
 import look from "../../components/Page.module.css";
 import { formatMoney } from "../../lib/money";
 import { safeNext } from "../../lib/safeNext";
-import { RegisterList } from "../transactions/RegisterList";
-import { TransactionSheet } from "../transactions/TransactionSheet";
-import { useOpenEntry } from "../transactions/useOpenEntry";
+import { RegisterList } from "../../components/entries/RegisterList";
+import { TransactionSheet } from "../../components/entries/TransactionSheet";
+import { useOpenEntry } from "../../components/entries/useOpenEntry";
 import { type CategoryView, listOf, useCategory, useCategoryChange } from "./queries";
-import { useTabTitle } from "../../app/title";
-import { useGoBack } from "../../app/trail";
+import { useTabTitle } from "../../hooks/title";
+import { useGoBack } from "../../hooks/trail";
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

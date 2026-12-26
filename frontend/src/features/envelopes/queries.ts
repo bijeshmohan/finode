@@ -7,7 +7,6 @@ import { useApi } from "../../api/context";
 import type { components } from "../../api/schema";
 import { VIEWS } from "../../api/views";
 
-export type EnvelopesView = components["schemas"]["EnvelopesView"];
 export type EnvelopeView = components["schemas"]["EnvelopeView"];
 export type EnvelopeRow = components["schemas"]["EnvelopeRowRead"];
 export type EnvelopeLine = components["schemas"]["EnvelopeLine"];
@@ -15,14 +14,6 @@ export type MoveBody = components["schemas"]["EnvelopeMoveCreate"];
 export type EnvelopeInfo = components["schemas"]["EnvelopeInfo"];
 export type EnvelopeCreate = components["schemas"]["EnvelopeCreate"];
 export type EnvelopeUpdate = components["schemas"]["EnvelopeUpdate"];
-
-export function useEnvelopes() {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...VIEWS, "envelopes"],
-    queryFn: () => data(api.GET("/api/views/envelopes")),
-  });
-}
 
 /** An envelope's page in a month (`YYYY-MM`; empty for this one). */
 export function useEnvelope(envelopeId: string, month = "") {

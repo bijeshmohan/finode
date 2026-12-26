@@ -7,17 +7,17 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { components } from "../../api/schema";
-import { useSignedMoney } from "../../app/currency";
-import { useToday } from "../../app/session";
-import { CategoryIcon, IconTile, iconTint } from "../../components/CategoryIcon";
-import { Figure } from "../../components/Figure";
-import { Icon } from "../../components/Icon";
-import { type EntryKind, KIND_NAMES, KindDot } from "../../components/KindSheet";
-import { SignedAmount } from "../../components/SignedAmount";
+import { useSignedMoney } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
+import { CategoryIcon, IconTile, iconTint } from "../CategoryIcon";
+import { Figure } from "../Figure";
+import { Icon } from "../Icon";
+import { type EntryKind, KIND_NAMES, KindDot } from "../KindSheet";
+import { SignedAmount } from "../SignedAmount";
 import { dateChip, shortDate } from "../../lib/dates";
 import type { Sign } from "../../lib/money";
 import { positive, sameAmount } from "../../lib/split";
-import type { Splitting } from "../sort/Parts";
+import type { Splitting } from "./SplitPanel";
 import type { Details, Row } from "./queries";
 import styles from "./Slip.module.css";
 

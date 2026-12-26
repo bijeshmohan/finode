@@ -5,14 +5,14 @@
 import { useId, useState } from "react";
 
 import { messageOf } from "../../api/messages";
-import { useGrouping, usePlaces, useSignedMoney } from "../../app/currency";
-import { AmountField } from "../../components/AmountField";
-import { CategoryIconTile } from "../../components/CategoryIcon";
-import form from "../../components/Forms.module.css";
-import { Icon } from "../../components/Icon";
+import { useGrouping, usePlaces, useSignedMoney } from "../../hooks/currency";
+import { AmountField } from "../AmountField";
+import { CategoryIconTile } from "../CategoryIcon";
+import form from "../Forms.module.css";
+import { Icon } from "../Icon";
 import { allocation, positive } from "../../lib/split";
 import type { Part } from "./queries";
-import styles from "./Sort.module.css";
+import styles from "./Split.module.css";
 
 export interface Choice {
   id: string;

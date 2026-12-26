@@ -1,13 +1,13 @@
 // Entries dated ahead, in one card: closed, a line with what they come to; open, the list
 // with the date down the left. A row opens the entry's details.
-import { useGrouping } from "../../app/currency";
-import { Icon } from "../../components/Icon";
-import { RowLine } from "../../components/RowLine";
-import { SignedAmount } from "../../components/SignedAmount";
+import { useGrouping } from "../../hooks/currency";
+import { Icon } from "../Icon";
+import { RowLine } from "../RowLine";
+import { SignedAmount } from "../SignedAmount";
 import { formatMoney } from "../../lib/money";
 import type { TransactionsView } from "./queries";
 import { KIND_SIGN } from "./TransactionList";
-import styles from "./TransactionsPage.module.css";
+import styles from "./UpcomingCard.module.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

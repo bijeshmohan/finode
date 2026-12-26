@@ -2,7 +2,7 @@
 // over.
 import { useEffect, useRef, useState } from "react";
 
-import { usePlaces } from "../../app/currency";
+import { usePlaces } from "../../hooks/currency";
 import { cleanAmount, type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import styles from "./Lines.module.css";
 
