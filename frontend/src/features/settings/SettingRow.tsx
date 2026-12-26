@@ -64,3 +64,44 @@ export function SettingLink({ id, title, to }: { id: string; title: string; to: 
     </div>
   );
 }
+
+/** A setting that is on or off: the whole row turns its switch. */
+export function SettingSwitch({
+  id,
+  title,
+  line,
+  on,
+  onChange,
+}: {
+  id: string;
+  title: string;
+  line: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <div id={id} className={styles.setting}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-line`}
+        className={styles.head}
+        onClick={() => {
+          onChange(!on);
+        }}
+      >
+        <span>
+          <span id={`${id}-title`} className={styles.title}>
+            {title}
+          </span>
+          <span id={`${id}-line`} className={styles.tokenLine}>
+            {line}
+          </span>
+        </span>
+        <span className={styles.switch} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

@@ -3153,6 +3153,77 @@
         "title": "ContactUpdate",
         "type": "object"
       },
+      "CrashReport": {
+        "properties": {
+          "app": {
+            "enum": [
+              "web",
+              "ios",
+              "android"
+            ],
+            "title": "App",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[\\w .,()+/-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "error": {
+            "description": "The error's type, never its message",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[\\w$.<>:/@+()~-]+$",
+            "title": "Error",
+            "type": "string"
+          },
+          "places": {
+            "description": "Where in the code, innermost first",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[\\w$.<>:/@+()~-]+$",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Places",
+            "type": "array"
+          },
+          "system": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[\\w .,()+/-]+$",
+            "title": "System",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[\\w .,()+/-]+$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "version",
+          "system",
+          "error",
+          "places"
+        ],
+        "title": "CrashReport",
+        "type": "object"
+      },
       "CurrencyRead": {
         "properties": {
           "code": {
@@ -13605,6 +13676,46 @@
         "summary": "Record Transfer",
         "tags": [
           "contacts"
+        ]
+      }
+    },
+    "/api/crashes": {
+      "post": {
+        "description": "Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else.\nSigning in is asked for only so that nobody else can fill the log.",
+        "operationId": "report_crash_api_crashes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Crash",
+        "tags": [
+          "crashes"
         ]
       }
     },

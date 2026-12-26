@@ -368,3 +368,32 @@
 .up :global(.icon) {
   transform: rotate(180deg);
 }
+/* A setting's switch: the knob slides, the track fills when it is on. */
+.switch {
+  flex: none;
+  width: 3.125rem;
+  height: 1.875rem;
+  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  transition: background 0.15s;
+}
+.switch::before {
+  content: "";
+  display: block;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s;
+}
+.head[aria-checked="true"] .switch {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.head[aria-checked="true"] .switch::before {
+  background: var(--on-accent);
+  transform: translateX(1.25rem);
+}

@@ -22,6 +22,7 @@ from .routers import (
     auth,
     categories,
     contacts,
+    crashes,
     data,
     entries,
     envelopes,
@@ -99,6 +100,7 @@ for api_router in (
     profile,
     sync,
     views,
+    crashes,
 ):
     app.include_router(api_router.router, prefix="/api")
 app.include_router(assistants.router, prefix="/api")

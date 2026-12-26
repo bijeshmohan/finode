@@ -3,6 +3,7 @@
 import { Navigate, Outlet, type RouteObject, useLocation } from "react-router";
 
 import { EntryRoute } from "../features/entry/EntryRoute";
+import { CrashPage, PlainCrashPage } from "./CrashPage";
 import { NotFound } from "./NotFound";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { AccountForm } from "../features/accounts/AccountForm";
@@ -34,6 +35,7 @@ import { DeleteAccountPage } from "../features/legal/DeleteAccountPage";
 import { HelpPage } from "../features/legal/HelpPage";
 import { PrivacyPage } from "../features/legal/PrivacyPage";
 import { Layout } from "./Layout";
+import { CrashWatch } from "../hooks/crashes";
 import { SessionProvider } from "../hooks/session";
 import { TabTitle } from "../hooks/title";
 import { ToastProvider } from "../hooks/toast";
@@ -54,6 +56,7 @@ function Start() {
 function SignedIn() {
   return (
     <SessionProvider>
+      <CrashWatch />
       <Outlet />
     </SessionProvider>
   );
@@ -74,6 +77,7 @@ function WithToasts() {
 export const routes: RouteObject[] = [
   {
     element: <WithToasts />,
+    errorElement: <PlainCrashPage />,
     children: [
       { path: "/sign-in", element: <SignIn />, handle: { title: "Sign in" } },
       { path: "/login", element: <MovedTo path="/sign-in" /> },
@@ -90,49 +94,67 @@ export const routes: RouteObject[] = [
         children: [
           {
             element: <Layout />,
+            errorElement: <CrashPage />,
             children: [
-              { path: "/", element: <Start /> },
-              { path: "/transactions", element: <TransactionsPage />, handle: { title: "Transactions" } },
-              { path: "/transactions/new", element: <EntryRoute />, handle: { title: "New transaction" } },
               {
-                path: "/transactions/:transactionId/edit",
-                element: <EntryRoute />,
-                handle: { title: "Edit transaction" },
+                errorElement: <CrashPage />,
+                children: [
+                  { path: "/", element: <Start /> },
+                  { path: "/transactions", element: <TransactionsPage />, handle: { title: "Transactions" } },
+                  { path: "/transactions/new", element: <EntryRoute />, handle: { title: "New transaction" } },
+                  {
+                    path: "/transactions/:transactionId/edit",
+                    element: <EntryRoute />,
+                    handle: { title: "Edit transaction" },
+                  },
+                  { path: "/accounts", element: <AccountsPage />, handle: { title: "Accounts" } },
+                  { path: "/accounts/new", element: <AccountForm />, handle: { title: "Add account" } },
+                  { path: "/accounts/:accountId/edit", element: <AccountForm />, handle: { title: "Edit account" } },
+                  { path: "/envelopes", element: <EnvelopesPage />, handle: { title: "Envelopes" } },
+                  { path: "/envelopes/new", element: <EnvelopeForm />, handle: { title: "Add envelope" } },
+                  { path: "/envelopes/to-sort", element: <ToSortPage />, handle: { title: "To sort" } },
+                  { path: "/envelopes/:envelopeId", element: <EnvelopePage />, handle: { title: "Envelope" } },
+                  {
+                    path: "/envelopes/:envelopeId/edit",
+                    element: <EnvelopeForm />,
+                    handle: { title: "Edit envelope" },
+                  },
+                  // The monthly Budgets page and its Move money went with classic envelopes (2026-12-19): old links land on
+                  // the Envelopes page.
+                  { path: "/budget/coming-up", element: <ComingUpPage />, handle: { title: "Coming up" } },
+                  { path: "/tags", element: <TagsPage />, handle: { title: "Tags" } },
+                  { path: "/people", element: <PeoplePage />, handle: { title: "People" } },
+                  { path: "/people/new", element: <PersonForm />, handle: { title: "Add person" } },
+                  { path: "/people/:contactId", element: <PersonPage />, handle: { title: "People" } },
+                  { path: "/people/:contactId/edit", element: <PersonForm />, handle: { title: "Edit person" } },
+                  {
+                    path: "/people/:contactId/opening",
+                    element: <OpeningForm />,
+                    handle: { title: "Opening balance" },
+                  },
+                  { path: "/people/:contactId/forgive", element: <ForgiveForm />, handle: { title: "Forgive" } },
+                  {
+                    path: "/people/:contactId/opening/:transactionId/edit",
+                    element: <OpeningForm />,
+                    handle: { title: "Edit opening balance" },
+                  },
+                  // A group's page went with the groups of categories (2026-11-23): old links land on Envelopes.
+                  { path: "/categories", element: <CategoriesPage />, handle: { title: "Categories" } },
+                  { path: "/categories/new", element: <CategoryForm />, handle: { title: "Add category" } },
+                  { path: "/categories/:categoryId", element: <CategoryPage />, handle: { title: "Categories" } },
+                  {
+                    path: "/categories/:categoryId/edit",
+                    element: <CategoryForm />,
+                    handle: { title: "Edit category" },
+                  },
+                  { path: "/accounts/:accountId", element: <AccountPage />, handle: { title: "Accounts" } },
+                  { path: "/settings", element: <SettingsPage />, handle: { title: "Settings" } },
+                  { path: "/profile/data", element: <DataPage />, handle: { title: "Your data" } },
+                  { path: "/profile/assistants", element: <AssistantsPage />, handle: { title: "AI assistants" } },
+                  { path: "/oauth/consent", element: <ConsentPage />, handle: { title: "Connect an app" } },
+                  { path: "*", element: <NotFound />, handle: { title: "Page not found" } },
+                ],
               },
-              { path: "/accounts", element: <AccountsPage />, handle: { title: "Accounts" } },
-              { path: "/accounts/new", element: <AccountForm />, handle: { title: "Add account" } },
-              { path: "/accounts/:accountId/edit", element: <AccountForm />, handle: { title: "Edit account" } },
-              { path: "/envelopes", element: <EnvelopesPage />, handle: { title: "Envelopes" } },
-              { path: "/envelopes/new", element: <EnvelopeForm />, handle: { title: "Add envelope" } },
-              { path: "/envelopes/to-sort", element: <ToSortPage />, handle: { title: "To sort" } },
-              { path: "/envelopes/:envelopeId", element: <EnvelopePage />, handle: { title: "Envelope" } },
-              { path: "/envelopes/:envelopeId/edit", element: <EnvelopeForm />, handle: { title: "Edit envelope" } },
-              // The monthly Budgets page and its Move money went with classic envelopes (2026-12-19): old links land on
-              // the Envelopes page.
-              { path: "/budget/coming-up", element: <ComingUpPage />, handle: { title: "Coming up" } },
-              { path: "/tags", element: <TagsPage />, handle: { title: "Tags" } },
-              { path: "/people", element: <PeoplePage />, handle: { title: "People" } },
-              { path: "/people/new", element: <PersonForm />, handle: { title: "Add person" } },
-              { path: "/people/:contactId", element: <PersonPage />, handle: { title: "People" } },
-              { path: "/people/:contactId/edit", element: <PersonForm />, handle: { title: "Edit person" } },
-              { path: "/people/:contactId/opening", element: <OpeningForm />, handle: { title: "Opening balance" } },
-              { path: "/people/:contactId/forgive", element: <ForgiveForm />, handle: { title: "Forgive" } },
-              {
-                path: "/people/:contactId/opening/:transactionId/edit",
-                element: <OpeningForm />,
-                handle: { title: "Edit opening balance" },
-              },
-              // A group's page went with the groups of categories (2026-11-23): old links land on Envelopes.
-              { path: "/categories", element: <CategoriesPage />, handle: { title: "Categories" } },
-              { path: "/categories/new", element: <CategoryForm />, handle: { title: "Add category" } },
-              { path: "/categories/:categoryId", element: <CategoryPage />, handle: { title: "Categories" } },
-              { path: "/categories/:categoryId/edit", element: <CategoryForm />, handle: { title: "Edit category" } },
-              { path: "/accounts/:accountId", element: <AccountPage />, handle: { title: "Accounts" } },
-              { path: "/settings", element: <SettingsPage />, handle: { title: "Settings" } },
-              { path: "/profile/data", element: <DataPage />, handle: { title: "Your data" } },
-              { path: "/profile/assistants", element: <AssistantsPage />, handle: { title: "AI assistants" } },
-              { path: "/oauth/consent", element: <ConsentPage />, handle: { title: "Connect an app" } },
-              { path: "*", element: <NotFound />, handle: { title: "Page not found" } },
             ],
           },
         ],
