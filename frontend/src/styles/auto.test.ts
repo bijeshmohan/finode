@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-// Vitest runs from frontend/. What a rule or an assistant added is violet (--auto), wherever the sheet says so (list
-// rows have two lines and leave it to the sheet, the owner's choice, 2026-11-29).
+// Vitest runs from frontend/. The sheet's tags are violet (--auto).
 function rule(file: string, selector: string): string {
   const css = readFileSync(file, "utf8");
   const start = css.indexOf(`${selector} {`);
@@ -11,9 +10,8 @@ function rule(file: string, selector: string): string {
   return css.slice(start, css.indexOf("}", start));
 }
 
-describe("what was added automatically", () => {
-  it("is violet on the sheet's tags and on who added it", () => {
+describe("the sheet's tags", () => {
+  it("are violet", () => {
     expect(rule("src/components/entries/Slip.module.css", ".tags a")).toContain("color: var(--auto)");
-    expect(rule("src/components/entries/Slip.module.css", ".by")).toContain("color: var(--auto)");
   });
 });

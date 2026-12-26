@@ -17,9 +17,8 @@ struct SlipCard: View {
         let d = details
         let groups = slipGroups(d, today: books.today, money: money)
         let note = d.comment.flatMap { $0.isEmpty ? nil : $0 }
-        let by = slipBy(d)
         let fit = SlipFit(items: groups.reduce(0) { $0 + $1.items.count } + (d.tags.isEmpty ? 0 : 1),
-                          words: (note == nil ? 0 : 1) + (d.source == nil ? 0 : 1) + by.count)
+                          words: note == nil ? 0 : 1)
         let height = self.height(fit)
         VStack(alignment: .leading, spacing: 0) {
             head
@@ -56,8 +55,6 @@ struct SlipCard: View {
                     }
                 }
                 if let note { words("Note", note, fit) }
-                if let source = d.source { words("Source", source, fit) }
-                ForEach(by, id: \.label) { words($0.label, $0.by, fit) }
             }
             .padding(.top, 14)
         }

@@ -2,6 +2,14 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Source, Added and Changed on an entry's page (2026-12-26, put off for the first release)
+
+At the owner's request ("I don't think the bottom 3 rows are needed to be displayed for MVP"). Gone from the web, iOS and
+Android: the slip's last three rows, where an entry came from (`source`, with its link and reference on the web) and which
+assistant added or changed it. What stays: the columns (`source`, `external_id`, `source_url`, `created_via`,
+`updated_via`), the duplicate check on a source's reference, the backup, and the fields on `/api/views/transactions/{id}`
+and the phones' own details, so the rows can come back without a migration.
+
 ## Home (2026-12-23, put off for the first release)
 
 At the owner's request. The app opens on **Envelopes**, and the tabs are Envelopes, Accounts, Categories, Tags. Gone:

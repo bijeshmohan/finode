@@ -210,7 +210,8 @@ def test_a_split_entry_with_everything_on_it_fits_a_phone_without_scrolling(sign
     expect(slip.get_by_role("region", name="Envelope")).to_contain_text("None yet₹300Choose")
     expect(slip.get_by_role("region", name="Related")).to_contain_text("Big Bazaar")
     expect(slip.get_by_role("region", name="Tags")).to_contain_text("monthly")
-    expect(slip.get_by_text("msg-1042")).to_be_visible()
+    expect(slip.get_by_role("region", name="Note")).to_contain_text("Monthly stock-up")
+    expect(slip.get_by_role("region", name="Source")).to_have_count(0)
     fits = slip.evaluate("d => d.scrollHeight <= d.clientHeight && d.scrollWidth <= d.clientWidth")
     assert fits, "everything is seen without scrolling"
     for row_ in category.get_by_role("button").all():

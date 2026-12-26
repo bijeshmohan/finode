@@ -64,10 +64,6 @@ fun standing(p: SharedPerson, today: String, money: (String) -> String): String 
     return (if (payable) "you paid " else "paid ") + shortDate(day, today)
 }
 
-/** Who added or changed the entry when an assistant did, a label and its words each. */
-fun slipBy(d: TransactionDetails): List<Pair<String, String>> =
-    listOfNotNull(d.addedBy?.let { "Added" to "by $it" }, d.changedBy?.let { "Changed" to "by $it" })
-
 private fun accountItem(line: DetailLine, today: String): SlipItem {
     val icon = line.icon
     val mine = line.contactId == null && icon != null

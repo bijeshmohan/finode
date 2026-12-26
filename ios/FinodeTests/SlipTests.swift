@@ -69,18 +69,10 @@ final class SlipTests: XCTestCase {
                        ["Into: HDFC [800.00]; EPF [200.00]"])
     }
 
-    func testWhoAddedOrChangedItIsSaidOnlyForAnAssistant() {
-        var d = entry("transfer", [hdfc()], [food])
-        XCTAssertTrue(slipBy(d).isEmpty)
-        d.addedBy = "Claude"
-        d.changedBy = "Claude"
-        XCTAssertEqual(slipBy(d).map { "\($0.label) \($0.by)" }, ["Added by Claude", "Changed by Claude"])
-    }
-
     func testRowsStandCloserOnlyWhenAnEntryIsLong() {
         XCTAssertEqual(SlipFit(items: 3, words: 0), .list)
-        XCTAssertEqual(SlipFit(items: 8, words: 2), .list)
-        XCTAssertEqual(SlipFit(items: 9, words: 2), .closer)
+        XCTAssertEqual(SlipFit(items: 9, words: 1), .list)
+        XCTAssertEqual(SlipFit(items: 10, words: 1), .closer)
         XCTAssertEqual(SlipFit(items: 12, words: 0), .closer)
         XCTAssertEqual(SlipFit(items: 13, words: 0), .closest)
     }

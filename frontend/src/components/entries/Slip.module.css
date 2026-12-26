@@ -62,10 +62,6 @@
 .sum {
   text-align: right;
 }
-/* Who added it, in the violet of what came by itself. */
-.by {
-  color: var(--auto);
-}
 .figure {
   margin: 0;
   overflow: clip; /* the rolling digits' hidden column (components/Digits) must not add room to scroll */

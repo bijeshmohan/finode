@@ -312,30 +312,6 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
             <p className={styles.text}>{d.comment}</p>
           </Group>
         )}
-        {d.source && (
-          <Group label="Source">
-            <p className={styles.text}>
-              {d.source_url ? (
-                <a href={d.source_url} target="_blank" rel="noopener noreferrer">
-                  {d.source}
-                </a>
-              ) : (
-                d.source
-              )}
-              {d.external_id && <span className={styles.sub}> {d.external_id}</span>}
-            </p>
-          </Group>
-        )}
-        {d.added_by && (
-          <Group label="Added">
-            <p className={`${styles.text} ${styles.by}`}>by {d.added_by}</p>
-          </Group>
-        )}
-        {d.changed_by && (
-          <Group label="Changed">
-            <p className={`${styles.text} ${styles.by}`}>by {d.changed_by}</p>
-          </Group>
-        )}
       </div>
     </div>
   );

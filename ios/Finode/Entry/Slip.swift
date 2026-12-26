@@ -49,7 +49,7 @@ enum SlipFit {
     case list
     case closer, closest
 
-    /// `items`: the groups' rows and the tags' one. `words`: the note, the source and who added it.
+    /// `items`: the groups' rows and the tags' one. `words`: the note's one, when there is a note.
     init(items: Int, words: Int) {
         self = items >= 13 ? .closest : items + words > 10 ? .closer : .list
     }
@@ -70,11 +70,6 @@ func standing(_ p: SharedPerson, today: String, money: (String) -> String) -> St
     }
     guard let day = p.settledOn else { return "nothing owed" }
     return (payable ? "you paid " : "paid ") + shortDate(day, today: today)
-}
-
-/// Who added or changed the entry when an assistant did, a label and its words each.
-func slipBy(_ d: TransactionDetails) -> [(label: String, by: String)] {
-    [("Added", d.addedBy), ("Changed", d.changedBy)].compactMap { label, who in who.map { (label: label, by: "by \($0)") } }
 }
 
 /// The slip's groups in their order. `money` writes an amount with its currency.
