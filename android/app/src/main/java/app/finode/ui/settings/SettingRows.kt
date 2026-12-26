@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import app.finode.crash.CrashReports
 import app.finode.lock.AppLock
 import app.finode.remind.BillReminders
 import app.finode.ui.components.IconTile
@@ -93,4 +95,18 @@ internal fun BillReminderSetting() {
             BillReminders.setEnabled(context, wanted)
         }
     }
+}
+
+/** Crash reports: off until the person turns it on, here or when finode asks after its first crash. */
+@Composable
+internal fun CrashReportSetting() {
+    val context = LocalContext.current
+    val crashes by CrashReports.state.collectAsState()
+    SwitchRow(
+        "info",
+        "Send crash reports",
+        "Which part of the code failed, the app’s version and the phone’s model. Never what you entered, or who you are",
+        crashes.on,
+        Modifier.padding(top = 12.dp),
+    ) { CrashReports.choose(context, it) }
 }

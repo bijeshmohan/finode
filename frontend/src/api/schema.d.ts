@@ -1061,6 +1061,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crashes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Crash
+         * @description Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else.
+         *     Signing in is asked for only so that nobody else can fill the log.
+         */
+        post: operations["report_crash_api_crashes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-options": {
         parameters: {
             query?: never;
@@ -3485,6 +3506,30 @@ export interface components {
             notes?: string | null;
             /** Phone */
             phone?: string | null;
+        };
+        /** CrashReport */
+        CrashReport: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "web" | "ios" | "android";
+            /** Device */
+            device?: string | null;
+            /**
+             * Error
+             * @description The error's type, never its message
+             */
+            error: string;
+            /**
+             * Places
+             * @description Where in the code, innermost first
+             */
+            places: string[];
+            /** System */
+            system: string;
+            /** Version */
+            version: string;
         };
         /** CurrencyRead */
         CurrencyRead: {
@@ -8178,6 +8223,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TransferRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_crash_api_crashes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrashReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

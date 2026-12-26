@@ -17,3 +17,9 @@ def note(**facts: str) -> None:
     """Short words of finode's own ("refused", a tool's name): never what a person typed, nor a message about it."""
     if (known := current.get()) is not None:
         known.update(facts)
+
+
+def forget_user() -> None:
+    """For what is told without a name (a crash report): the request's line would give it one, by the trace id."""
+    if (known := current.get()) is not None:
+        known.pop("user.id", None)

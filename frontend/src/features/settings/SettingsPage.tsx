@@ -8,9 +8,10 @@ import { useAuthOptions } from "../../hooks/options";
 import { useSession } from "../../hooks/session";
 import { useToast } from "../../hooks/toast";
 import { TestNotice } from "../../components/TestNotice";
+import { chooseCrashReports, readCrashChoice } from "../../lib/crashes";
 import { chooseTheme, readTheme, type Theme } from "../../lib/theme";
 import { useLeaveSignedIn, useSignOut, useUpdateProfile } from "./queries";
-import { SettingLink, SettingRow } from "./SettingRow";
+import { SettingLink, SettingRow, SettingSwitch } from "./SettingRow";
 import styles from "./Settings.module.css";
 import { TypeOrderRow } from "./TypeOrderRow";
 import { InBar } from "../../components/TopBar";
@@ -161,6 +162,22 @@ function AppearanceRow() {
   );
 }
 
+function CrashReportsRow() {
+  const [on, setOn] = useState(() => readCrashChoice() === "on");
+  return (
+    <SettingSwitch
+      id="crash-reports"
+      title="Send crash reports"
+      line="Which part of the code failed, finode’s version and the browser. Never what you entered, or who you are."
+      on={on}
+      onChange={(wanted) => {
+        chooseCrashReports(wanted);
+        setOn(wanted);
+      }}
+    />
+  );
+}
+
 export function SettingsPage() {
   const session = useSession();
   const profile = useProfile();
@@ -192,6 +209,7 @@ export function SettingsPage() {
         <SettingLink id="data" title="Backup, export and import" to="/profile/data" />
         <SettingLink id="people" title="People" to="/people" />
         <SettingLink id="assistants" title="AI assistants" to="/profile/assistants" />
+        <CrashReportsRow />
       </div>
 
       <h2 className={styles.label}>About</h2>

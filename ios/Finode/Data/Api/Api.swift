@@ -595,6 +595,12 @@ actor Api {
 
     // MARK: Actions: each returns once the server has saved it; the pages then read the books again.
 
+    /// Says that finode crashed. On its own, apart from the books: it neither waits for what is still to be sent nor
+    /// has the pages read again.
+    func crashed(_ report: CrashReport) async throws {
+        _ = try await live(url("/api/crashes"), method: "POST", body: try Api.encoder.encode(report), contentType: "application/json", headers: [:])
+    }
+
     private func write<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws {
         let _: Empty = try await call(url(path), method: method, body: try Api.encoder.encode(body))
     }

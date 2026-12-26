@@ -1,6 +1,7 @@
 package app.finode
 
 import android.app.Application
+import app.finode.crash.CrashReports
 import app.finode.data.api.Api
 import app.finode.data.api.Outbox
 import app.finode.data.api.ViewCache
@@ -26,6 +27,7 @@ class FinodeApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReports.watch(this)
         BillReminders.sync(this)
         if (api.outbox?.items?.value?.isNotEmpty() == true) OutboxWorker.schedule(this)
     }

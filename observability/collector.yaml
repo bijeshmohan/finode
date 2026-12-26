@@ -56,7 +56,8 @@ processors:
         - >-
           keep_keys(log.attributes, ["logger", "http.request.method", "http.route", "http.response.status_code",
           "duration_ms", "outcome", "change", "gen_ai.tool.name", "error.type", "exception.stacktrace",
-          "db.response.status_code", "db.constraint", "db.collection.name", "bytes"])
+          "db.response.status_code", "db.constraint", "db.collection.name", "bytes", "client.app",
+          "client.version", "client.system", "client.device"])
 
 exporters:
   otlp_http:

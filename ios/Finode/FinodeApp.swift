@@ -22,6 +22,7 @@ final class AppModel: ObservableObject {
         api = Api(base: URL(string: address)!, outbox: outbox, changes: changes) { Task { @MainActor in ref.model?.signedIn = false } }
         signedIn = api.hasSession
         ref.model = self
+        CrashReports.shared.watch()
     }
 }
 

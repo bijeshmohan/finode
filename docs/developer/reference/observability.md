@@ -36,6 +36,28 @@ docker compose logs app --no-log-prefix | grep <trace id>
 
 The first lines of a start are the FastAPI command's own banner, not JSON. The `web` container logs only what failed, without the query string (a reset link's secret is there) or the visitor's address. The nightly backup says `backup ok` or, as an `ERROR`, `backup failed`. Traefik is set up outside this repository: if its access log is on, it has whole addresses in it.
 
+## Crash reports
+
+A crash on a phone or in the browser never reaches the server by itself. **An app tells of it only if the person allows it** (the owner's choice, 2026-12-26): **Send crash reports** in Settings, off by default and kept on that device alone. After the first crash finode asks once, and the answer sets the switch; whoever says no is not asked again. No library does this, since what a library collects counts as finode's own in both stores ([stores.md](stores.md)).
+
+| App | How it knows | When it asks and sends |
+|---|---|---|
+| iPhone | iOS says so (MetricKit, `Finode/Crashes/CrashReports.swift`) | when iOS hands the report over, usually as finode next opens |
+| Android | finode's own handler writes it down as it goes down (`crash/CrashReports.kt`). A crash in the system's own code, or a finode that hangs, is not seen | as finode next opens |
+| Web | a page that failed to draw (`app/CrashPage.tsx`), or an error nothing caught (`hooks/crashes.tsx`) | at once. Only a page that failed to draw asks |
+
+Each sends `POST /api/crashes`: the app and its version, the system's version (the browser's on the web), the phone's model, the error's type and the places in the code. **Never the error's message**, which can repeat what was typed: the apps leave it out, and the server refuses anything that does not look like code (`schemas/crash.py`). A report needs a sign-in, so that nobody else can fill the log, but neither its line nor its request's says whose it was (`current.forget_user`). It is one `ERROR` line, "an app stopped working", so the error alert tells of it. No table holds it: it is gone when the log is.
+
+```bash
+docker compose logs app --no-log-prefix | grep '"client.app"'
+```
+
+To turn the places into lines of code, use the same version of the app:
+
+- **iPhone:** `Finode@<build id>+<offset>`, for `atos` on the Mac that built it ([ios/README.md](../../../ios/README.md), "Reading a crash report").
+- **Android:** a release is shrunk, so `retrace` with that build's `mapping.txt` ([android/README.md](../../../android/README.md), "Reading a crash report").
+- **Web:** `name@/assets/index-….js:row:column`. Check out the commit that was deployed, run `npx vite build --sourcemap` in `frontend/`, and look the row and column up in the `.map` file.
+
 ## Health
 
 - `GET /api/health`: the server answers. Docker asks this one. It leaves the database out on purpose, since Traefik stops sending anything to an unhealthy container.

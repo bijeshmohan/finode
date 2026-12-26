@@ -28,7 +28,7 @@ struct SignedIn: View {
             switch load {
             case .loading: ProgressView()
             case .failed(let message): LoadError(message: message) { attempt += 1 }
-            case .loaded(let (books, who)): Tabs(api: api, books: books, who: who)
+            case .loaded(let (books, who)): Tabs(api: api, books: books, who: who).modifier(CrashQuestion(api: api))
             }
         }
         .environment(\.reloadProfile, ReloadProfile { attempt += 1 })

@@ -131,6 +131,7 @@ REFERENCES = {
 
 # Actions on the caller's own data (their whole account): they take no id, so B's use of them must leave A alone.
 OWN_DATA = {
+    ("POST", "/api/crashes"),  # kept nowhere but the log, without who sent it
     ("POST", "/api/erase"),
     ("POST", "/api/delete-account"),
 }

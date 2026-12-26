@@ -1070,3 +1070,16 @@ data class EnvelopeMoveBody(
 /** The Fill envelopes sheet: several envelopes at once from Unallocated, envelope id to amount. */
 @Serializable
 data class EnvelopeFillBody(val fills: Map<String, String>)
+
+/** finode crashed (`crash/CrashReports.kt`): what failed and where in the code, never the error's message. */
+@Serializable
+data class CrashReport(
+    val version: String,
+    val system: String,
+    val device: String,
+    val error: String,
+    val places: List<String>,
+) {
+    // Always sent: the app's own Json writes defaults, and the file it waits in needs none.
+    @SerialName("app") val app: String = "android"
+}

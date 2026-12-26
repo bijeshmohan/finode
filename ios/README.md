@@ -56,6 +56,19 @@ iPhone simulator). The unit tests hold the money and date formatting to `shared/
 cases the server, the web app and the Android app answer, and the entry rules to the
 server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 
+## Reading a crash report
+
+A report ([observability.md](../docs/developer/reference/observability.md), "Crash reports") gives each place as a
+program, its build's id and how far into it: `Finode@70B89F27-…+123456`. In Xcode's Organizer, show the archive of that
+version in Finder; its `dSYMs` folder has `Finode.app.dSYM`, and `dwarfdump --uuid` on it must print the same id. Then:
+
+```bash
+atos -arch arm64 -o Finode.app.dSYM/Contents/Resources/DWARF/Finode -l 0x100000000 $(printf '0x%x' $((0x100000000 + 123456)))
+```
+
+iOS makes no reports in the simulator, so trying it takes a real iPhone, with finode opened from its icon and not from
+Xcode.
+
 ## What is here
 
 | Path | What |
@@ -64,6 +77,7 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 | `Finode/Data/Auth/TokenStore.swift` | The session in the Keychain, this device only |
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `Finode/Data/Books/` | The person's books on the phone and the pages worked out from them (see Offline) |
+| `Finode/Crashes/` | What finode says of a crash, if the person allows it |
 | `Finode/UI/App/Lock.swift` | The app lock. Its screen has a window of its own, above sheets and full-screen pages, and covers the books in the app switcher while the lock is on |
 | `Finode/Entry/Kinds.swift` | What each kind of entry offers on each side |
 | `Finode/Entry/Card.swift` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
