@@ -33,6 +33,13 @@ class SlipTest {
     }
 
     @Test
+    fun whoAddedOrChangedItIsSaidOnlyForAnAssistant() {
+        val d = entry("transfer", listOf(hdfc), listOf(food))
+        assertEquals(emptyList<Pair<String, String>>(), slipBy(d))
+        assertEquals(listOf("Added" to "by Claude", "Changed" to "by Claude"), slipBy(d.copy(addedBy = "Claude", changedBy = "Claude")))
+    }
+
+    @Test
     fun aSplitExpenseSaysEachPartOnceAndWhatIsMissing() {
         val d = entry("expense", listOf(hdfc.copy(postedOn = "2026-12-24")), listOf(food, DetailLine("Uncategorised", "400.00"))).copy(
             categories = CategorySplit("expense", "1000.00", "600.00", "400.00", listOf(CategoryPart("f", "Food", "utensils", amount = "600.00"))),

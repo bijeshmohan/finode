@@ -31,7 +31,7 @@ There is also a ready-made prompt, `monthly_review`, which asks the assistant fo
 
 What it **cannot** do: delete accounts (other than folding one into another with a merge), change settings, make tokens, or reach another person's data. There are three access levels: **read only**, **read & write** (transactions and the budget; it can add accounts and categories but not change them) and **read, write & manage accounts** (also rename, move, close, reopen and merge accounts and categories, rename and merge envelopes, and rename, merge or delete tags; it never deletes an account or a category outright). A tool a connection may not use is listed but refuses, and the assistant tells you which level to allow. Account changes reorganise your whole history, so the last level is for assistants you trust; an entry a merge moves records the assistant's name.
 
-Anything an assistant records is marked on the transaction ("Added by Claude" in blue), and the entry's details sheet says who added it and who last changed it (the edit page says nothing about it).
+Anything an assistant records is marked on the transaction ("Added by Claude" in blue), and the entry's details sheet ends with who added it and who last changed it (the edit page says nothing about it).
 
 You can refer to accounts by their path (`Assets:Bank:HDFC`) or by a unique end (`HDFC`). Amounts are in your currency, as plain numbers.
 

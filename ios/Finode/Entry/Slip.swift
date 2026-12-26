@@ -62,10 +62,9 @@ func standing(_ p: SharedPerson, today: String, money: (String) -> String) -> St
     return (payable ? "you paid " : "paid ") + shortDate(day, today: today)
 }
 
-/// "Expense", with who added or changed it when an assistant did.
-func slipKind(_ d: TransactionDetails) -> String {
-    let kind = ["expense": "Expense", "income": "Income"][d.row.kind] ?? "Transfer"
-    return ([kind] + [d.addedBy.map { "added by \($0)" }, d.changedBy.map { "changed by \($0)" }].compactMap { $0 }).joined(separator: ", ")
+/// Who added or changed the entry when an assistant did, a label and its words each.
+func slipBy(_ d: TransactionDetails) -> [(label: String, by: String)] {
+    [("Added", d.addedBy), ("Changed", d.changedBy)].compactMap { label, who in who.map { (label: label, by: "by \($0)") } }
 }
 
 /// The slip's groups in their order. `money` writes an amount with its currency.

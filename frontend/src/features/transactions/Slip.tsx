@@ -1,6 +1,7 @@
 // Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
-// transaction-page/): when and what it was, its figure, then a group per fact with a quiet label at the left: the
-// accounts, Category, Envelope, With, Related, Tags, Note. A row says an amount only where it is not simply the whole.
+// transaction-page/): one line with its kind's mark, the payee over the day and the figure (2026-12-26, direction C
+// of transaction-page/top/), then a group per fact with a quiet label at the left: the accounts, Category, Envelope,
+// With, Related, Tags, Note, who added it. A row says an amount only where it is not simply the whole.
 // Category and Envelope open their split editor when tapped; what is missing there says so and offers Choose.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -11,6 +12,7 @@ import { useToday } from "../../app/session";
 import { CategoryIcon, IconTile, iconTint } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { Icon } from "../../components/Icon";
+import { type EntryKind, KIND_NAMES, KindDot } from "../../components/KindSheet";
 import { SignedAmount } from "../../components/SignedAmount";
 import { dateChip, shortDate } from "../../lib/dates";
 import type { Sign } from "../../lib/money";
@@ -22,7 +24,6 @@ import styles from "./Slip.module.css";
 type Line = Details["from_lines"][number];
 type Person = components["schemas"]["SharedWithRead"]["people"][number];
 
-const KINDS: Record<string, string> = { expense: "Expense", income: "Income", transfer: "Transfer" };
 const SIGNS: Record<string, Sign> = { expense: "−", income: "+" };
 /** The icon of the system account behind opening balances: it has no page of its own to open. */
 const OPENING = "flag";
@@ -257,26 +258,31 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
   if (row.kind === "income") groups.sort((a, b) => Number(b.label === "Into") - Number(a.label === "Into"));
 
   const rowCount = groups.reduce((n, group) => n + group.items.length, 0) + (d.tags.length > 0 ? 1 : 0);
-  const by = [d.added_by && `added by ${d.added_by}`, d.changed_by && `changed by ${d.changed_by}`].filter(Boolean);
+  const kind: EntryKind = row.kind === "expense" || row.kind === "income" ? row.kind : "transfer";
 
   return (
     <div className={styles.slip} data-long={rowCount >= LONG ? "" : undefined}>
-      <div className={styles.bar}>
-        <p className={styles.when}>
-          <span>{dateChip(row.date, today)}</span>
-          <span>
-            {KINDS[row.kind]}
-            {by.length > 0 && <span className={styles.by}>, {by.join(", ")}</span>}
-          </span>
-        </p>
-        {actions}
+      <div className={styles.bar}>{actions}</div>
+      <div className={styles.head}>
+        <div className={styles.who}>
+          <KindDot kind={kind} />
+          <div>
+            <h2 className={styles.title} title={row.title}>
+              {row.title}
+            </h2>
+            <p className={styles.day}>
+              <span className="sr-only">{KIND_NAMES[kind]}, </span>
+              {dateChip(row.date, today)}
+            </p>
+          </div>
+        </div>
+        <div className={styles.sum}>
+          <p className={row.kind === "income" ? `${styles.figure} ${styles.income}` : styles.figure}>
+            <Figure value={row.amount} sign={SIGNS[row.kind] ?? ""} />
+          </p>
+          {d.shared_with && <p className={styles.share}>Your share {cash(d.shared_with.your_share, "")}</p>}
+        </div>
       </div>
-      <h2 className={styles.title}>{row.title}</h2>
-      <p className={`${styles.figure} ${row.kind === "income" ? styles.income : ""}`.trim()}>
-        <Figure value={row.amount} sign={SIGNS[row.kind] ?? ""} />
-      </p>
-      {d.shared_with && <p className={styles.share}>Your share is {cash(d.shared_with.your_share, "")}</p>}
-
       <div className={styles.groups}>
         {groups.map(({ label, items, always = false }) => (
           <Group key={label} label={label}>
@@ -318,6 +324,16 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
               )}
               {d.external_id && <span className={styles.sub}> {d.external_id}</span>}
             </p>
+          </Group>
+        )}
+        {d.added_by && (
+          <Group label="Added">
+            <p className={`${styles.text} ${styles.by}`}>by {d.added_by}</p>
+          </Group>
+        )}
+        {d.changed_by && (
+          <Group label="Changed">
+            <p className={`${styles.text} ${styles.by}`}>by {d.changed_by}</p>
           </Group>
         )}
       </div>

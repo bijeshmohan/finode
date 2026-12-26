@@ -54,7 +54,7 @@ describe("TransactionSheet", () => {
         }),
       ],
     });
-    expect(await screen.findByText(/^Your share is .*1,000$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Your share .*1,000$/)).toBeInTheDocument();
     const people = screen.getByRole("region", { name: "With" });
     expect(within(people).getByRole("link", { name: /^Asha\s*owes you/ })).toHaveAttribute("href", "/people/a");
     expect(within(people).getByRole("link", { name: /Ravi/ })).toHaveTextContent(/paid 10 Nov/);
@@ -91,7 +91,7 @@ describe("TransactionSheet", () => {
     });
     expect(await screen.findByRole("heading", { name: "DMart" })).toBeInTheDocument();
     expect(screen.getByText("Today, 13 Nov")).toBeInTheDocument();
-    expect(screen.getByText("Expense")).toBeInTheDocument();
+    expect(screen.getByText("Expense,")).toBeInTheDocument();
     const from = screen.getByRole("region", { name: "From" });
     expect(within(from).getByRole("link")).toHaveTextContent(/^HDFCon 20 Nov$/);
     const category = screen.getByRole("region", { name: "Category" });
@@ -147,7 +147,7 @@ describe("TransactionSheet", () => {
 
   it("says who added an entry, as list rows no longer do", async () => {
     sheet({ [PATH]: [200, details({ added_by: "Claude" })] });
-    expect(await screen.findByText(", added by Claude")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Added" })).toHaveTextContent("by Claude");
   });
 
   it("asks before deleting, and does nothing when the answer is no", async () => {
