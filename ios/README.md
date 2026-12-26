@@ -60,15 +60,15 @@ server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 
 | Path | What |
 |---|---|
-| `Finode/Api/` | The API client (URLSession, Codable), renewing the sign-in on a 401 |
-| `Finode/Auth/TokenStore.swift` | The session in the Keychain, this device only |
+| `Finode/Data/Api/` | The API client (URLSession, Codable), renewing the sign-in on a 401 |
+| `Finode/Data/Auth/TokenStore.swift` | The session in the Keychain, this device only |
 | `Finode/Money/` | Amounts (signed, sign before the currency) and days in finode's words |
-| `Finode/Books/` | The person's books on the phone and the pages worked out from them (see Offline) |
-| `Finode/UI/Lock.swift` | The app lock. Its screen has a window of its own, above sheets and full-screen pages, and covers the books in the app switcher while the lock is on |
+| `Finode/Data/Books/` | The person's books on the phone and the pages worked out from them (see Offline) |
+| `Finode/UI/App/Lock.swift` | The app lock. Its screen has a window of its own, above sheets and full-screen pages, and covers the books in the app switcher while the lock is on |
 | `Finode/Entry/Kinds.swift` | What each kind of entry offers on each side |
 | `Finode/Entry/Card.swift` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
-| `Finode/UI/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add |
-| `Shared/WidgetSnapshot.swift` | What the widgets show, saved by the app (`UI/WidgetFeed.swift`) in the app group |
+| `Finode/UI/` | The screens, a folder for each area: `Accounts/`, `Categories/`, `Entry/` (Add and Edit), `Envelopes/`, `People/`, `Settings/`, `Tags/`, `Transactions/`; `App/` holds what is around them (sign-in, the tabs, the lock, To-do) and `Components/` what several of them draw with |
+| `Shared/WidgetSnapshot.swift` | What the widgets show, saved by the app (`UI/App/WidgetFeed.swift`) in the app group |
 | `FinodeWidgets/` | The widgets: Left to spend (home and lock screen) and Coming up |
 
 ## Widgets and shortcuts
@@ -79,15 +79,15 @@ app saves, already worded, each time it comes to the front and after every chang
 registers the app group when it signs, which a paid Apple developer account allows; with a free Apple ID, if Xcode
 refuses the App Groups capability, the app will not install until the widget target and both entitlements are taken
 out of `project.yml`. A long press on the icon offers New transaction, Transactions and Budgets
-(`UIApplicationShortcutItems` in `Info.plist`, `UI/QuickActions.swift`).
+(`UIApplicationShortcutItems` in `Info.plist`, `UI/App/QuickActions.swift`).
 
 ## Offline and opening instantly
 
-The phone apps work without a network, the same way on both (here `Finode/Api/Offline.swift`, `Finode/Api/Prefetch.swift`, `Finode/Api/BackgroundSend.swift`):
+The phone apps work without a network, the same way on both (here `Finode/Data/Api/Offline.swift`, `Finode/Data/Api/Prefetch.swift`, `Finode/Data/Api/BackgroundSend.swift`):
 
 - **The books on the phone.** Every page that shows the books (Envelopes and an envelope, To sort, Accounts and an
   account with its billing cycles and months, Categories and a category, Transactions and an entry, People and what was
-  done with them, Tags, Coming up, To-do) is worked out on the phone from its own copy of the books (`Finode/Books/`: `Copy.swift` brings it up to date, `SqliteShelf.swift` keeps it, `Ledger.swift` and the `…Pages.swift` files read it), so it needs no
+  done with them, Tags, Coming up, To-do) is worked out on the phone from its own copy of the books (`Finode/Data/Books/`: `Copy.swift` brings it up to date, `SqliteShelf.swift` keeps it, `Ledger.swift` and the `…Pages.swift` files read it), so it needs no
   network at all. The first start downloads the books from `GET /api/sync`; after that the app asks only for what changed: when it
   opens, comes back to the front, reads one of these pages (at most every 30 seconds) or saves something. What arrives
   is kept in one database transaction and checked against the server's totals; a copy that does not add up is
@@ -106,9 +106,9 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
 - **Saving on the phone first.** Recording, changing, deleting and sorting an entry, and moving money between
-  envelopes, are done to the books on the phone at once, online or not (`Finode/Books/Changes.swift`), and every page shows them.
-  Each is an action that waits in the same SQLite file (`Finode/Books/Waiting.swift`) and goes to `POST /api/sync` with its own
-  key, oldest first, right away or when the network returns (`Finode/Api/BackgroundSend.swift` finishes as the app is left, and asks iOS for another go later). A
+  envelopes, are done to the books on the phone at once, online or not (`Finode/Data/Books/Changes.swift`), and every page shows them.
+  Each is an action that waits in the same SQLite file (`Finode/Data/Books/Waiting.swift`) and goes to `POST /api/sync` with its own
+  key, oldest first, right away or when the network returns (`Finode/Data/Api/BackgroundSend.swift` finishes as the app is left, and asks iOS for another go later). A
   change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
   them, so nothing flickers and nothing is counted twice. `shared/examples/worked/changes.json` holds what each action
   does to what the server does.
@@ -120,7 +120,7 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   or leave it deleted. What was done after it to the same entry waits with it.
 - **Still the server's to do**: anything with a person on it, and adding or changing accounts, categories, envelopes,
   tags and settings. What waits on the phone is sent first, so they are done in order. A *new* entry with a person
-  recorded offline waits in the older queue (`Finode/Api/Offline.swift`, `POST /api/entries` with an `Idempotency-Key`), listed
+  recorded offline waits in the older queue (`Finode/Data/Api/Offline.swift`, `POST /api/entries` with an `Idempotency-Key`), listed
   under "Waiting to sync" on Transactions.
 - **Signing out** on purpose deletes the books, the saved screens and anything still waiting; it asks first while
   something has not reached the server. A sign-in that runs out keeps the books and what waits; they go when another

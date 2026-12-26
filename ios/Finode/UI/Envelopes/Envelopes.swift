@@ -309,12 +309,6 @@ struct EnvelopesScreen: View {
     }
 }
 
-/// An amount as a sheet starts it: the figure without its sign, or empty for nothing.
-private func startAmount(_ value: String) -> String {
-    let clean = cleanAmount(value.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: minus, with: ""), places: 2)
-    return clean.contains(where: { ("1"..."9").contains($0) }) ? clean : ""
-}
-
 // MARK: - One envelope
 
 /// One envelope's page, one month at a time (the owner's choice, 2026-12-25), chosen in the top bar and said under the
