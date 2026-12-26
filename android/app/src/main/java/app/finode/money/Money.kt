@@ -1,7 +1,7 @@
 package app.finode.money
 
 // Amounts in the app's words, worked on the string so no digit is lost to floating point. The cases live in
-// backend/tests/format_cases.json; the server and the web app answer them the same way.
+// shared/examples/format_cases.json; the server and the web app answer them the same way.
 
 const val MINUS = "−" // a true minus sign lines up with "+" and reads better than a hyphen
 

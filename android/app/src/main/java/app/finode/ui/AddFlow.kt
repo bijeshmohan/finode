@@ -91,7 +91,7 @@ import androidx.compose.ui.unit.dp
 import app.finode.entry.Kind
 import app.finode.money.formatMoney
 
-/** The kind's glyph in the + menu (components/icons.json). */
+/** The kind's glyph in the + menu (shared/icons/icons.json). */
 internal val Kind.glyph: String
     get() = when (this) {
         Kind.EXPENSE -> "money-out"

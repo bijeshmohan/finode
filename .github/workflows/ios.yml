@@ -3,9 +3,9 @@ name: iOS
 on:
   push:
     branches: [main, develop]
-    paths: ["ios/**", "backend/tests/format_cases.json", "backend/tests/worked/*.json", "frontend/src/components/category-icons.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["ios/**", "backend/tests/format_cases.json", "backend/tests/worked/*.json", "frontend/src/components/category-icons.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", ".github/workflows/ios.yml"]
 
 concurrency:
   group: ios-${{ github.ref }}

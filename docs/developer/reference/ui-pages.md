@@ -113,7 +113,7 @@ See [people.md](people.md): the list (All · Owe you · You owe, and Archived on
 
 ## Tags (`/tags`, `features/tags`)
 
-One card of one-line rows: the tag's name (no `#`) and how many entries carry it, quiet at the right, so a tag's row is no taller than a category's on any app (the owner's ask, 2026-12-25; it had a second line on the phones). When it was last used is on its sheet (web, Android). A tag's sheet has its uses and last day, **View entries** (Transactions filtered by it), Rename, Merge into… and Delete.
+One card of one-line rows: the tag's name (no `#`) and how many entries carry it, quiet at the right (before the iPhone's ›), so a tag's row is no taller than a category's on any app (the owner's ask, 2026-12-25; it had a second line on the phones). When it was last used is on its sheet (web, Android). A tag's sheet has its uses and last day, **View entries** (Transactions filtered by it), Rename, Merge into… and Delete.
 
 **A tag's own page** (the phones; the web opens Transactions filtered by it) is its entries for one month, its top bar as on an account's, a category's and an envelope's page (the owner's ask, 2026-12-25): the month, then **…** with **Filter**, **Rename or merge** and **Delete tag** (asked first). A renamed tag's page stays open under its new name; a deleted one goes back.
 

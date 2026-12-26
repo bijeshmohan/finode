@@ -7,7 +7,7 @@ finode's one UI is **the finode app**: React + TypeScript, built with Vite, in `
 | What | Where |
 |---|---|
 | Routes, the session, the layout, toasts, the offline banner | `frontend/src/app/` (`router.tsx`, `session.tsx`, `Layout.tsx`, `Offline.tsx`) |
-| The API client | `frontend/src/api/` (`schema.d.ts` generated from `openapi.json`; `client.ts`, `useApi()`; `messages.ts`) |
+| The API client | `frontend/src/api/` (`schema.d.ts` generated from `shared/api/openapi.json`; `client.ts`, `useApi()`; `messages.ts`) |
 | The shared parts | `frontend/src/components/` (`Row`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows) |
 | One folder per area | `frontend/src/features/` (`home`, `transactions`, `entry`, `accounts`, `categories`, `budget`, `todo`, `people`, `tags`, `settings`, `consent`, `auth`) |
 | Writing amounts and days | `frontend/src/lib/` (`money.ts`, `amount.ts`, `dates.ts`, `split.ts`) |

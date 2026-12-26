@@ -1,0 +1,13 @@
+# The image is built from the repository root (see Dockerfile), so everything is left out but what is named here: the
+# app's sources and the icons it shares with the phones. Never local data, .env, a developer's settings or what the
+# build makes itself.
+*
+!frontend/
+!shared/icons/
+frontend/node_modules/
+frontend/dist/
+frontend/**/*.log
+frontend/**/*.module.css.d.ts
+frontend/tsconfig.tsbuildinfo
+frontend/**/.env*
+frontend/Dockerfile*

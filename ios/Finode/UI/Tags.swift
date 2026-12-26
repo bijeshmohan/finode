@@ -18,9 +18,13 @@ struct TagsScreen: View {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(tags) { tag in
                     NavigationLink(value: Page.tag(tag.tag)) {
-                        ListRow(icon: nil, title: tag.tag)
+                        // Inside the link, so the › stays last: a `.badge` on the link was drawn after it (2026-12-26).
+                        LabeledContent {
+                            Text(tag.uses, format: .number).accessibilityLabel("\(tag.uses) \(tag.uses == 1 ? "entry" : "entries")")
+                        } label: {
+                            Text(tag.tag).foregroundStyle(Tokens.text).lineLimit(1)
+                        }
                     }
-                    .badge(Text(tag.uses, format: .number).accessibilityLabel("\(tag.uses) \(tag.uses == 1 ? "entry" : "entries")"))
                     .contextMenu {
                         Button("Rename or merge", systemImage: "pencil") { renaming = tag.tag }
                         Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = tag.tag }

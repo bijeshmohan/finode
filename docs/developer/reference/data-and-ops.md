@@ -60,7 +60,7 @@ to the address the request came in on (`auth.check_app_request`: the scheme and 
 `--proxy-headers`); there is no CORS. The moment the app and the API move to separate machines, one proxy in front of
 both keeps this single address.
 
-The app's image is `frontend/Dockerfile` (the `web` service), built from `frontend/` alone (`frontend/.dockerignore`):
+The app's image is `frontend/Dockerfile` (the `web` service), built from the repository root, of which only `frontend/` and `shared/icons/` go in (`frontend/Dockerfile.dockerignore`):
 Node builds the app, which names no address (it calls `/api` on its own origin), and nginx (`frontend/nginx.conf`)
 serves it. nginx answers every app address with `index.html` and sends it, the service worker and the manifest with
 `Cache-Control: no-cache`. Hashed `/assets/*` are kept a year (`immutable`). A missing asset is a 404, never the page,

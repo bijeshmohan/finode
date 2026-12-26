@@ -1,4 +1,4 @@
-"""Write the JSON API's OpenAPI schema to frontend/openapi.json, from which the React app's types are generated.
+"""Write the JSON API's OpenAPI schema to shared/api/openapi.json, from which the React app's types are generated.
 
 Run through `npm --prefix frontend run gen:api`; tests/api/test_openapi_file.py fails when the file is out of date.
 """
@@ -9,7 +9,7 @@ from typing import Any
 
 from finode.main import app
 
-TARGET = Path(__file__).resolve().parents[2] / "frontend" / "openapi.json"
+TARGET = Path(__file__).resolve().parents[2] / "shared" / "api" / "openapi.json"
 
 
 def schema() -> dict[str, Any]:

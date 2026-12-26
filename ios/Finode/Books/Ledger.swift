@@ -212,7 +212,7 @@ let openingBalancesName = "Opening Balances"
 let uncategorisedName = "Uncategorised"
 
 /// The person's books in memory, never changed once made: a sync makes new ones. The pages are worked out from here by
-/// the same rules as the server's (backend/finode/services), and backend/tests/worked holds both to the same answers.
+/// the same rules as the server's (backend/finode/services), and shared/examples/worked holds both to the same answers.
 final class Ledger: @unchecked Sendable {
     let accounts: [String: KeptAccount]
     let children: [String: [KeptAccount]]

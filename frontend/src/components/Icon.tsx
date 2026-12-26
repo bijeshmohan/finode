@@ -1,5 +1,5 @@
 // The stroke icons, drawn from icons.json (their one source; frontend/src/components/icons.test.ts keeps the markup plain SVG).
-import icons from "./icons.json";
+import icons from "@shared/icons/icons.json";
 
 export type IconName = keyof typeof icons;
 

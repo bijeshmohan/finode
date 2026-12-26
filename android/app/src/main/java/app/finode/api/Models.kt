@@ -3,7 +3,7 @@ package app.finode.api
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// The parts of the JSON API (frontend/openapi.json, docs/developer/api.md) this app reads and sends. Amounts are
+// The parts of the JSON API (shared/api/openapi.json, docs/developer/api.md) this app reads and sends. Amounts are
 // strings end to end, never Double. Unknown fields are ignored, so the server can add to a view without breaking the app.
 
 @Serializable

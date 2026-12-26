@@ -28,8 +28,8 @@ abstract class CopyIcons : DefaultTask() {
 
 val copyIcons = tasks.register<CopyIcons>("copyIcons") {
     icons.from(
-        rootProject.file("../frontend/src/components/icons.json"),
-        rootProject.file("../frontend/src/components/category-icons.json"),
+        rootProject.file("../shared/icons/icons.json"),
+        rootProject.file("../shared/icons/category-icons.json"),
     )
 }
 
@@ -93,9 +93,9 @@ android {
             // Say in the log what was expected and what came.
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             // The cases the web app and the server are held to: the Android app's formatting answers the same.
-            it.systemProperty("finode.formatCases", rootProject.file("../backend/tests/format_cases.json").absolutePath)
+            it.systemProperty("finode.formatCases", rootProject.file("../shared/examples/format_cases.json").absolutePath)
             // Books, and the server's own answer for every page on them.
-            it.systemProperty("finode.worked", rootProject.file("../backend/tests/worked").absolutePath)
+            it.systemProperty("finode.worked", rootProject.file("../shared/examples/worked").absolutePath)
         }
     }
 }

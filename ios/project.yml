@@ -29,7 +29,7 @@ targets:
       - Finode
       - Shared
       # The category icon set, from its one source in the web app (the icons a category can have).
-      - path: ../frontend/src/components/category-icons.json
+      - path: ../shared/icons/category-icons.json
         buildPhase: resources
     dependencies:
       - target: FinodeWidgets
