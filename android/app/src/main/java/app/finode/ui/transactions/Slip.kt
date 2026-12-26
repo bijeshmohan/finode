@@ -49,7 +49,6 @@ import app.finode.entry.LONG_SLIP
 import app.finode.entry.SlipGoal
 import app.finode.entry.SlipItem
 import app.finode.entry.SlipMark
-import app.finode.entry.slipBy
 import app.finode.entry.slipGroups
 import app.finode.money.Sign
 import app.finode.money.dateChip
@@ -101,8 +100,6 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
                     }
                 }
                 d.comment?.takeIf { it.isNotBlank() }?.let { Fact("Note", height) { Words(it, height) } }
-                d.source?.let { Fact("Source", height) { Words(it, height) } }
-                slipBy(d).forEach { (label, by) -> Fact(label, height) { Words(by, height) } }
             }
         }
     }

@@ -37,7 +37,7 @@ Some cards bill an entry in a later statement than its date (for example a tax l
 
 In the app: a row shows the note but not the tags. The details sheet and the edit form show them: the sheet has a **Tags** row; tap a tag to see that month's entries that carry it. The **Filter** sheet has a **Tag** row that opens a searchable list of your tags (how many entries, the last day, and what they come to when they all go one way); with a tag chosen, the line under the title adds up what the entries came to ("12 transactions · 43,200.00 spent"), and the ✕ removes the filter. **Settings › Your data › Tags** lists all your tags: tap one to **rename** it (a misspelling is fixed once, for every entry), **merge** it into another tag, or **delete** it (the entries stay, only the label goes). In the phone apps you can also do this from a tag's own page, in its **…** menu. A tag that no entry carries any more disappears by itself.
 
-**Where an entry came from.** An entry that an assistant recorded from a bank message or a mail can carry its source and reference; the details sheet then shows a quiet *Source* line (a link when there is one). A source's reference is used once, so the same message is never recorded twice.
+**Where an entry came from.** An entry that an assistant recorded from a bank message or a mail can carry its source and reference. The app keeps them but does not show them. A source's reference is used once, so the same message is never recorded twice.
 
 Open a transaction and tap **Repeat** (under Edit) to start a new one pre-filled with the same accounts, payee and note, dated today.
 
@@ -53,7 +53,7 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 
 - The **month** beside Filter (at the top right on the phones) picks the month: tap it, choose the year and then the month. **Back to this month** returns to the current one. Entries dated ahead wait in the *upcoming* card on the current month.
 - **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill.
-- **Tap a row** (on this page, and on an account's or a category's own page) to see everything about it on one sheet: the accounts, its categories, its envelopes with what each has left, who shared it, the entries related to it, its tags and its note. Only what the entry has is shown. When an assistant added it, its last row says so (*Added by Claude*).
+- **Tap a row** (on this page, and on an account's or a category's own page) to see everything about it on one sheet: the accounts, its categories, its envelopes with what each has left, who shared it, the entries related to it, its tags and its note. Only what the entry has is shown.
 - **Tap a category or an envelope** there to change it or split it. Where nothing is chosen yet it says *None yet*, with **Choose**.
 - **Edit** is at the top of the sheet; the **…** beside it has **Repeat**, **Related** and **Delete**.
 
@@ -74,6 +74,5 @@ Open a row and tap **Edit**.  **Delete** asks first, then removes the entry for 
 - Ordinary spending shows no minus sign, so a long list is not a column of signs. Income is `+` and green. Transfers are plain.
 - A real negative (an overdrawn account, an overspent category, a debt) keeps its `−` and red.
 - In **INR** amounts are grouped the Indian way (`12,34,567.00`), with `₹` in front of large figures. Other currencies are grouped in thousands.
-- Text coloured **blue** under a row (*Added by Claude*) was added automatically.
 
-> The details sheet keeps to what you came for (accounts, note, tags). **More** opens the related entries, where an entry came from and, for an assistant's work, who added or changed it.
+> The details sheet keeps to what you came for: accounts, categories, envelopes, people, related entries, tags and the note.

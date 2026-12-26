@@ -38,7 +38,7 @@ The decisions that look odd until you know the reason. Each entry says what was 
 ## No history
 
 **Decision.** finode keeps no history of what happened to a transaction or an account (2026-11-05). There are no history tables, no Undo, no Recently deleted pages and no change logs; deleting is for good and asks first.
-**Why.** The owner does not want to maintain any kind of history. What stays is *who* made or last changed an entry (`created_via`, `updated_via`), because lists and the details sheet mark what an assistant did.
+**Why.** The owner does not want to maintain any kind of history. What stays is *who* made or last changed an entry (`created_via`, `updated_via`), so that what an assistant did can be told apart (the apps have not shown it since 2026-12-26).
 
 ## The budget sits on top of the ledger
 

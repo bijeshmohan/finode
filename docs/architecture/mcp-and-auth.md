@@ -73,7 +73,7 @@ There are **three access levels** (`TokenScope`: `read`, `write`, `manage`; `man
 
 ### Origin
 
-Transactions record who made them (`created_via` / `updated_via`: `web` for the app, `api` for a request with its own bearer token, `import`, `mcp:<token name>`; `recurring` on entries from before 2026-12-22, when finode kept recurring transactions). The list marks entries made or changed by an assistant, and the details sheet says who added and last changed it.
+Transactions record who made them (`created_via` / `updated_via`: `web` for the app, `api` for a request with its own bearer token, `import`, `mcp:<token name>`; `recurring` on entries from before 2026-12-22, when finode kept recurring transactions). The API sends it (`added_by`, `changed_by` on an entry's view); the apps do not show it (2026-12-26).
 
 ## Phase 1: personal access tokens
 

@@ -145,9 +145,14 @@ describe("TransactionSheet", () => {
     expect(screen.queryByRole("region", { name: "Category" })).not.toBeInTheDocument();
   });
 
-  it("says who added an entry, as list rows no longer do", async () => {
-    sheet({ [PATH]: [200, details({ added_by: "Claude" })] });
-    expect(await screen.findByRole("region", { name: "Added" })).toHaveTextContent("by Claude");
+  it("ends with the note: where an entry came from and who added it are not shown", async () => {
+    sheet({
+      [PATH]: [200, details({ comment: "For Mum", source: "gmail", added_by: "Claude", changed_by: "Claude" })],
+    });
+    expect(await screen.findByRole("region", { name: "Note" })).toHaveTextContent("For Mum");
+    for (const name of ["Source", "Added", "Changed"]) {
+      expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("asks before deleting, and does nothing when the answer is no", async () => {
