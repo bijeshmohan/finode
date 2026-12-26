@@ -4,7 +4,7 @@
 // are the server's (`AccountView.month`).
 import type { ReactNode } from "react";
 
-import { useCurrency, useGrouping } from "../../app/currency";
+import { useCurrency, useGrouping } from "../../hooks/currency";
 import { Figure } from "../../components/Figure";
 import { formatMoney, signedMoney } from "../../lib/money";
 import { positive } from "../../lib/split";

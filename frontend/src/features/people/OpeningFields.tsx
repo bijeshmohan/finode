@@ -1,6 +1,6 @@
 // Who owes whom, the amount and since when: the opening balance's fields, on the person form and the opening balance
 // form.
-import { useGrouping, usePlaces } from "../../app/currency";
+import { useGrouping, usePlaces } from "../../hooks/currency";
 import { AmountField } from "../../components/AmountField";
 import form from "../../components/Forms.module.css";
 

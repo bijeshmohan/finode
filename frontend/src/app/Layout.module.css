@@ -247,41 +247,6 @@
   margin: calc(env(safe-area-inset-top) + var(--space-2)) var(--space-4) 0;
 }
 
-.toastRegion {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1.75rem);
-  z-index: 30;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.toast {
-  display: block;
-  width: max-content;
-  max-width: calc(100vw - 2rem);
-  padding: var(--space-2-5) var(--space-5);
-  color: var(--bg);
-  background: var(--text);
-  border-radius: 999px;
-  box-shadow: var(--shadow-lg);
-  font-weight: 500;
-  animation:
-    toast-in var(--motion) var(--ease-out),
-    toast-out var(--motion) ease-in 2.7s forwards; /* gone at 3s (toast.tsx) */
-}
-@keyframes toast-out {
-  to {
-    opacity: 0;
-    transform: translateY(var(--space-2));
-  }
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem);
-  }
-}
-
 /* Wide screens: a sidebar replaces the top bar and the tab bar, and the page is one calm column. */
 @media (min-width: 60rem) {
   .tabbar,
@@ -362,8 +327,5 @@
   :global(body):has(dialog[data-side-panel][open]) .main {
     margin-left: calc(var(--sidebar-w) + var(--space-8));
     max-width: 38rem;
-  }
-  .toastRegion {
-    bottom: 2rem;
   }
 }

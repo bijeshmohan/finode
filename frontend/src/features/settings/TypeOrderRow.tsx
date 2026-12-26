@@ -1,7 +1,7 @@
 // The order of the account types (Cash, Credit, Reserve, Loan): the Accounts page's rows, the pickers' headings and the assistants' list follow
 // it. Each move saves at once; a refusal shows the server's words and the order stays as it was.
 import { messageOf } from "../../api/messages";
-import { useProfile } from "../../app/currency";
+import { useProfile } from "../../hooks/currency";
 import { accountTypeIcons, CategoryIcon } from "../../components/CategoryIcon";
 import { Icon } from "../../components/Icon";
 import { useUpdateProfile } from "./queries";

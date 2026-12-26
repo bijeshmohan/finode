@@ -1,0 +1,121 @@
+/* The split editor that replaces an entry's details while splitting. */
+.part {
+  margin: var(--space-5) 0 0;
+}
+.note {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.editorHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.editorHead h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+.editorHead p {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: calc(-1 * var(--space-2));
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.editRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.editRow + .editRow {
+  border-top: 1px solid var(--border);
+}
+.editRow > :nth-last-child(2) {
+  flex: 0 0 8.5rem;
+}
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--space-3) 0 var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bare {
+  padding-left: var(--space-3);
+}
+.state {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ok {
+  color: var(--positive);
+}
+.over {
+  color: var(--negative);
+}
+.save {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cardText span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

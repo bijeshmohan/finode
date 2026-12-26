@@ -2,7 +2,7 @@
 // A negative line flips its sign, so every line is a positive number and the column adds up.
 import { type ReactNode, useId } from "react";
 
-import { useCurrency, useGrouping } from "../app/currency";
+import { useCurrency, useGrouping } from "../hooks/currency";
 import { Icon } from "./Icon";
 import { formatMoney, withCurrency } from "../lib/money";
 import styles from "./CalcInfo.module.css";

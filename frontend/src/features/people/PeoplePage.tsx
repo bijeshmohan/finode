@@ -3,7 +3,7 @@
 // (services/pages/people_view.py).
 import { Link, useSearchParams } from "react-router";
 
-import { useGrouping } from "../../app/currency";
+import { useGrouping } from "../../hooks/currency";
 import { Chips } from "../../components/Chips";
 import { Figure } from "../../components/Figure";
 import { BackLink } from "../../components/BackLink";

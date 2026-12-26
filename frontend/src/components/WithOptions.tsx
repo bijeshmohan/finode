@@ -1,10 +1,10 @@
 // A screen that depends on what the server offers (backend/finode/options.ts).
 import type { ReactNode } from "react";
 
-import { type AuthOptions, useAuthOptions } from "../../app/options";
+import { type AuthOptions, useAuthOptions } from "../hooks/options";
 import { AuthScreen } from "./AuthScreen";
-import { FormError } from "./fields";
-import { UNREACHABLE } from "../../api/messages";
+import { FormError } from "./FormError";
+import { UNREACHABLE } from "../api/messages";
 
 /** A screen that depends on what the server offers. If that cannot be learnt, it says so and offers to try again,
  * keeping the address (a reset link is not thrown away). */

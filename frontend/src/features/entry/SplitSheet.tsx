@@ -4,7 +4,7 @@
 import { useState } from "react";
 
 import { messageOf } from "../../api/messages";
-import { useSignedMoney } from "../../app/currency";
+import { useSignedMoney } from "../../hooks/currency";
 import lines from "../../components/lines/Lines.module.css";
 import { Sheet } from "../../components/Sheet";
 import { positive } from "../../lib/split";

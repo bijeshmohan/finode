@@ -6,9 +6,9 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { useTabTitle } from "../../app/title";
-import { useToast } from "../../app/toast";
-import { useGoBack } from "../../app/trail";
+import { useTabTitle } from "../../hooks/title";
+import { useToast } from "../../hooks/toast";
+import { useGoBack } from "../../hooks/trail";
 import form from "../../components/Forms.module.css";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";

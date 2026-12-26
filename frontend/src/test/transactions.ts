@@ -1,5 +1,5 @@
 // Rows and details as the view endpoints answer them, for the tests.
-import type { Details, Row } from "./queries";
+import type { Details, Row } from "../components/entries/queries";
 
 export function row(overrides: Partial<Row> = {}): Row {
   return {

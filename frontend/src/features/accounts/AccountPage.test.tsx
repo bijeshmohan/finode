@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { calledPaths, renderApp, SIGNED_IN } from "../../test/render";
 import { scrolling } from "../../test/scroll";
-import { account, entry, ids } from "./fixtures";
+import { account, entry, ids } from "../../test/accounts";
 
 const PAGE = `/api/views/accounts/${ids.hdfc}`;
 

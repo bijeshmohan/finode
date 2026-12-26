@@ -10,8 +10,9 @@ import { data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { messageOf } from "../../api/messages";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
-import { AuthScreen } from "./AuthScreen";
-import { FormError, Notice, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
+import { AuthScreen } from "../../components/AuthScreen";
+import { FormError } from "../../components/FormError";
+import { Notice, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
 import { forgetPreviousSession } from "./session";
 
 const form = z.object({ code: z.string().trim().min(1, { error: "Enter the code from the email." }) });

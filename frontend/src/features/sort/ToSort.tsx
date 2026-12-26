@@ -2,7 +2,7 @@
 // category (an expense or income on the root). The Envelopes page shows a line while any wait; the list says what each
 // entry still needs, and a row opens the entry's details, where both parts are split.
 
-import { useSignedMoney } from "../../app/currency";
+import { useSignedMoney } from "../../hooks/currency";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
@@ -13,8 +13,8 @@ import { InBar } from "../../components/TopBar";
 import { positive } from "../../lib/split";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
-import { TransactionSheet } from "../transactions/TransactionSheet";
-import { useOpenEntry } from "../transactions/useOpenEntry";
+import { TransactionSheet } from "../../components/entries/TransactionSheet";
+import { useOpenEntry } from "../../components/entries/useOpenEntry";
 import { useToSort } from "./queries";
 import styles from "./Sort.module.css";
 

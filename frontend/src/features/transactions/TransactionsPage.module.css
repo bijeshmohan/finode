@@ -1,5 +1,4 @@
-/* The Transactions page: .page-head, .tx-filterbar, .tx-applied, the Filter sheet, .upcoming,
-   .tx-end. */
+/* The Transactions page: .page-head, .tx-filterbar, .tx-applied, the Filter sheet, .tx-end. */
 .error {
   color: var(--danger);
   background: var(--danger-soft);
@@ -60,102 +59,6 @@
 }
 .muted {
   color: var(--muted);
-}
-.income {
-  color: var(--positive);
-}
-/* What is dated ahead, folded: a plain line between hairlines (look A, 2026-11-24), not a card. */
-.upcoming {
-  margin: 0 0 var(--space-4);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-base);
-}
-.upcoming > summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0;
-  font-size: var(--text-md);
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-.upcoming > summary::-webkit-details-marker {
-  display: none;
-}
-.upSub {
-  color: var(--muted);
-  font-weight: 400;
-}
-.caret {
-  display: inline-grid;
-  place-items: center;
-  width: 1rem;
-  color: var(--faint);
-  transform: rotate(-90deg);
-  transition: transform 0.12s;
-}
-.upcoming[open] .caret {
-  transform: none;
-}
-.upList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.upList li {
-  border-top: 1px solid var(--border);
-}
-.upRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2-5) 0;
-  color: inherit;
-  background: none;
-  border: 0;
-  font: inherit;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-}
-.upDate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 2.4rem;
-  flex: none;
-  line-height: 1.05;
-}
-.upDate b {
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-.upDate span {
-  font-size: var(--text-2xs);
-  color: var(--muted);
-  letter-spacing: 0.04em;
-}
-.upMain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.upTitle {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.upSubLine {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .end {
   margin: var(--space-2) 0 var(--space-4);

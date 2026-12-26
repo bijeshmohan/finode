@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
-import { accountForm, ids } from "./fixtures";
+import { accountForm, ids } from "../../test/accounts";
 
 const NEW = "00000000-0000-4000-8000-0000000000ff";
 const FORM = "/api/views/account-form";

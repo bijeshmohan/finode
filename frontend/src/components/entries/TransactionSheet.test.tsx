@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
-import { details, line, row } from "./fixtures";
+import { details, line, row } from "../../test/transactions";
 import { TransactionSheet } from "./TransactionSheet";
 
 const ID = "00000000-0000-4000-8000-000000000001";

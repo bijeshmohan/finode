@@ -1,5 +1,5 @@
 /* The Add screen's form: the amount and the payee, then a card with a labelled part for the accounts, the categories and the
-   envelopes (the labels and their order are the entry's own page's, features/transactions/Slip). */
+   envelopes (the labels and their order are the entry's own page's, components/entries/Slip). */
 .said {
   display: flex;
   flex-direction: column;

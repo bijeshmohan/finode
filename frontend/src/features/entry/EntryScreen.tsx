@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { messageOf } from "../../api/messages";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
-import { useGrouping, usePlaces } from "../../app/currency";
-import { useToast } from "../../app/toast";
-import { useGoBack } from "../../app/trail";
+import { useGrouping, usePlaces } from "../../hooks/currency";
+import { useToast } from "../../hooks/toast";
+import { useGoBack } from "../../hooks/trail";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { type EntryKind, KIND_NAMES, KindDot, KindSheet } from "../../components/KindSheet";
@@ -20,7 +20,7 @@ import { datesFrom, type RowState, startRows } from "../../components/lines/rows
 import { type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import { safeNext } from "../../lib/safeNext";
 import { allocation, personNote, positive, sumOf } from "../../lib/split";
-import { useDeleteTransaction } from "../transactions/queries";
+import { useDeleteTransaction } from "../../components/entries/queries";
 import styles from "../../components/lines/Form.module.css";
 import lineStyles from "../../components/lines/Lines.module.css";
 import { PayeeField } from "../../components/lines/PayeeField";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { useToast } from "../../app/toast";
+import { useToast } from "../../hooks/toast";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";

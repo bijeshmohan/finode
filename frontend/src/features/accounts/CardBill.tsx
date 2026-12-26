@@ -2,8 +2,8 @@
 // when, with Pay bill; or, without the days set, how to see it.
 import { Link } from "react-router";
 
-import { useCurrency, useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
+import { useCurrency, useGrouping } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
 import { shortDate } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { positive, sameAmount } from "../../lib/split";

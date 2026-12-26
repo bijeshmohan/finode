@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { renderApp, SIGNED_IN } from "../../test/render";
-import { account, entry, ids } from "./fixtures";
+import { account, entry, ids } from "../../test/accounts";
 import type { AccountView } from "./queries";
 
 // Today is 13 Nov 2026 (SIGNED_IN).

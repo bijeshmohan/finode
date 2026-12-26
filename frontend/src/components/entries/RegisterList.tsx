@@ -1,10 +1,10 @@
 // The entries on an account's or a category's own page, by day, newest first. How each row reads is the server's (services/pages/transaction_rows.RegisterRow): green and "+" for
 // money coming in, "−" for money going out, the running balance small beneath on an account.
-import { useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
+import { useGrouping } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
 import type { components } from "../../api/schema";
-import { Row } from "../../components/Row";
-import { SignedAmount } from "../../components/SignedAmount";
+import { Row } from "../Row";
+import { SignedAmount } from "../SignedAmount";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import styles from "./RegisterList.module.css";

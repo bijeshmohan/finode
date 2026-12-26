@@ -1,5 +1,5 @@
 // A day as a chip that names it ("Today, 14 Nov"), with the native date picker laid over it: the Add screen's date.
-import { useToday } from "../../app/session";
+import { useToday } from "../../hooks/session";
 import { dateChip } from "../../lib/dates";
 import { Icon } from "../Icon";
 import styles from "./DateChip.module.css";

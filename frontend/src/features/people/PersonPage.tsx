@@ -7,9 +7,9 @@ import { Link, useParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
 import { VIEWS } from "../../api/views";
-import { useGrouping } from "../../app/currency";
-import { useToday } from "../../app/session";
-import { useToast } from "../../app/toast";
+import { useGrouping } from "../../hooks/currency";
+import { useToday } from "../../hooks/session";
+import { useToast } from "../../hooks/toast";
 import { Figure } from "../../components/Figure";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
@@ -25,8 +25,8 @@ import { positive, sameAmount } from "../../lib/split";
 import { EntrySheet } from "./EntrySheet";
 import styles from "./People.module.css";
 import { type PersonAction, type PersonView, usePerson, usePersonAction } from "./queries";
-import { useTabTitle } from "../../app/title";
-import { useGoBack } from "../../app/trail";
+import { useTabTitle } from "../../hooks/title";
+import { useGoBack } from "../../hooks/trail";
 
 const SAID = {
   archived: "Person archived. Their history stays.",

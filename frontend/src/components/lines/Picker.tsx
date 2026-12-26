@@ -3,8 +3,8 @@
 // each shows its balance; the chosen one is bold and the other side's choice is greyed.
 import { type ReactNode, useState } from "react";
 
-import { useGrouping } from "../../app/currency";
-import { Sheet } from "../../components/Sheet";
+import { useGrouping } from "../../hooks/currency";
+import { Sheet } from "../Sheet";
 import { formatMoney } from "../../lib/money";
 import { CategoryIcon } from "../CategoryIcon";
 import styles from "./Picker.module.css";

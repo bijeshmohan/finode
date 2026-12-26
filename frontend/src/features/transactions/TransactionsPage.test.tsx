@@ -2,12 +2,12 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { details } from "./fixtures";
+import { details } from "../../test/transactions";
 
 import { renderApp, SIGNED_IN } from "../../test/render";
 import { scrolling } from "../../test/scroll";
-import { row } from "./fixtures";
-import type { TransactionsView } from "./queries";
+import { row } from "../../test/transactions";
+import type { TransactionsView } from "../../components/entries/queries";
 
 function page(overrides: Partial<TransactionsView> = {}): TransactionsView {
   return {

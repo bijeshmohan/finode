@@ -1,6 +1,6 @@
 // Splitting an entry's categories or envelopes from its details sheet (2026-12-20, the owner's rule: categories and
 // envelopes are unrelated): the editor for one of the two, which takes the place of the details while it is open.
-import { useSignedMoney } from "../../app/currency";
+import { useSignedMoney } from "../../hooks/currency";
 import {
   useCategoryChoices,
   useSaveCategories,
@@ -8,7 +8,7 @@ import {
   type CategorySplit,
   type EnvelopeSplit,
 } from "./queries";
-import { useEnvelopes } from "../envelopes/queries";
+import { useEnvelopes } from "../../api/envelopes";
 import { type Choice, Split } from "./Split";
 
 export type Splitting = "categories" | "envelopes";

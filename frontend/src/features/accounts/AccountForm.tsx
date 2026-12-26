@@ -6,9 +6,9 @@ import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { messageOf } from "../../api/messages";
-import { useGrouping, usePlaces, useSymbol } from "../../app/currency";
-import { useToast } from "../../app/toast";
-import { useGoBack } from "../../app/trail";
+import { useGrouping, usePlaces, useSymbol } from "../../hooks/currency";
+import { useToast } from "../../hooks/toast";
+import { useGoBack } from "../../hooks/trail";
 import { AmountField } from "../../components/AmountField";
 import { Chips } from "../../components/Chips";
 import { BackLink } from "../../components/BackLink";

@@ -2,7 +2,7 @@
 // stays changes this page and its date (docs/developer/reference/data-and-ops.md).
 import { Link } from "react-router";
 
-import { WithOptions } from "../auth/options";
+import { WithOptions } from "../../components/WithOptions";
 import { Contact, LegalPage } from "./LegalPage";
 
 export function PrivacyPage() {

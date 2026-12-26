@@ -4,8 +4,8 @@
 import { useState } from "react";
 
 import { messageOf } from "../../api/messages";
-import { useToday } from "../../app/session";
-import { useToast } from "../../app/toast";
+import { useToday } from "../../hooks/session";
+import { useToast } from "../../hooks/toast";
 import { CopyButton } from "./CopyButton";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
