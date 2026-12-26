@@ -41,6 +41,13 @@ which a debug build is not, so try it on a phone before it goes out: `./gradlew 
 carry a category) to the server's. CI runs them in `.github/workflows/android.yml`, keeps the debug APK as an artifact,
 and makes the release bundle without a signature.
 
+## Reading a crash report
+
+A release's report ([observability.md](../docs/developer/reference/observability.md), "Crash reports") names shrunk code.
+Keep `app/build/outputs/mapping/release/mapping.txt` of every build you upload (Google Play keeps the one inside the
+bundle too). Put the report's places in a file, one a line, each with `    at ` before it, and run
+`retrace mapping.txt places.txt` (Android SDK, `cmdline-tools`).
+
 ## What is here
 
 | Path | What |
@@ -48,6 +55,7 @@ and makes the release bundle without a signature.
 | `data/api/` | The API client (OkHttp + kotlinx.serialization), renewing the sign-in on a 401 |
 | `data/auth/TokenStore.kt` | The session sealed with a Keystore key, excluded from backups |
 | `lock/AppLock.kt` | The app lock: asks when finode opens (also when Android had ended it) and after a minute away, and keeps the books out of the recent apps |
+| `crash/CrashReports.kt` | What finode says of a crash, if the person allows it |
 | `money/` | Amounts (signed, sign before the currency) and days in finode's words |
 | `data/books/` | The person's books on the phone and the pages worked out from them (see Offline) |
 | `entry/Kinds.kt` | What each kind of entry offers on each side |

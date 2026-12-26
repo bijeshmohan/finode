@@ -8,7 +8,7 @@ Making a build for a store is in [ios/README.md](../../../ios/README.md) and [an
 
 | The change | What goes with it |
 |---|---|
-| Keeps something new about a person, keeps it longer, or sends it to anyone new (an AI service, crash reports, analytics, email) | The privacy policy and its date (`PrivacyPage.tsx`), both `PrivacyInfo.xcprivacy` files, and a line in the pull request saying that both stores' privacy forms change. Before anything goes to a third party, AI included, the app says what is sent and to whom, and the person agrees (Apple 5.1.2(i)) |
+| Keeps something new about a person, keeps it longer, or sends it to anyone new (an AI service, analytics, email), or sends more in a crash report ([observability.md](observability.md)) | The privacy policy and its date (`PrivacyPage.tsx`), both `PrivacyInfo.xcprivacy` files, and a line in the pull request saying that both stores' privacy forms change. Before anything goes to a third party, AI included, the app says what is sent and to whom, and the person agrees (Apple 5.1.2(i)) |
 | Adds a library to a phone app | What it collects counts as finode's own, on both stores' forms. Prefer none |
 | Asks for a permission (camera, microphone, contacts, photos, notifications) | Ask when the person uses the feature, never at launch. On the iPhone, a sentence in `project.yml` saying what it is for; on Android, only that permission in the manifest. The rest of the app works when the answer is no. Use the system's own picker instead where there is one (Apple 5.1.1(iii)) |
 | Uses one of Apple's listed APIs (saved settings, file dates, disk space, time since start, active keyboards) | Its reason in the `PrivacyInfo.xcprivacy` of the app or widget that uses it |

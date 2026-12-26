@@ -55,6 +55,7 @@ struct SettingsScreen: View {
     let changed: () -> Void
     @AppStorage("appLock") private var lockOn = false
     @AppStorage(BillReminders.key) private var remindersOn = false
+    @AppStorage(CrashReports.key) private var crashReportsOn = false
     @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.reloadProfile) private var reloadProfile
     @State private var web: WebPage?
@@ -122,6 +123,12 @@ struct SettingsScreen: View {
                         }
                 } footer: {
                     Text("A reminder at 9 in the morning on the two days before a card bill is due and on the day, and the morning after if it is overdue.")
+                }
+                Section {
+                    Toggle("Send crash reports", isOn: $crashReportsOn)
+                        .onChange(of: crashReportsOn) { _, on in CrashReports.shared.choose(on) }
+                } footer: {
+                    Text("If finode crashes, tells us which part of the code failed, with the app’s version and the phone’s model. Never what you entered, or who you are.")
                 }
                 Section {
                     Button("Export as CSV", systemImage: "tablecells") { share("/api/export", ["format": "csv"], "finode-\(books.today).csv") }

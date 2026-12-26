@@ -278,15 +278,22 @@ class Api(
         }
 
     /** A call answered with no body (204). */
-    private suspend fun send(request: Request) = inOrder {
-        withContext(Dispatchers.IO) {
-            val response = try {
-                client.newCall(request).execute()
-            } catch (_: IOException) {
-                throw unreachable()
-            }
-            response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
+    private suspend fun send(request: Request) = inOrder { tell(request) }
+
+    private suspend fun tell(request: Request) = withContext(Dispatchers.IO) {
+        val response = try {
+            client.newCall(request).execute()
+        } catch (_: IOException) {
+            throw unreachable()
         }
+        response.use { r -> if (!r.isSuccessful) throw refusal(r.code, r.body.string()) }
+    }
+
+    /** Says that finode crashed. On its own, apart from the books: it neither waits for what is still to be sent nor has
+     * the pages read again. */
+    suspend fun crashed(report: CrashReport) {
+        val payload = json.encodeToString(CrashReport.serializer(), report).toRequestBody(jsonType)
+        tell(Request.Builder().url(url("/api/crashes")).post(payload).build())
     }
 
     /** Something only the server does, after what was done on the phone before it: it may be about the same entry. */

@@ -40,10 +40,20 @@ export function PrivacyPage() {
               down password guessing. If finode uses a monitoring service, it gets these records without the account and
               the internet address.
             </li>
+            <li>
+              <strong>Crash reports, only if you allow them:</strong> when a finode app stops working, it can say which
+              part of the code failed, the app&apos;s version, the version of your phone&apos;s system or your browser,
+              and the phone&apos;s model. A report never says what you entered or who sent it, and is kept only in the
+              technical records. This is off until you turn it on, on each device, and you can turn it off at any time
+              in Settings.
+            </li>
           </ul>
 
           <h2>What it is used for</h2>
-          <p>Only to run finode for you: signing you in, showing your books, and keeping your devices in step.</p>
+          <p>
+            Only to run finode for you: signing you in, showing your books, keeping your devices in step, and fixing
+            what goes wrong.
+          </p>
 
           <h2>Who else handles it</h2>
           <ul>

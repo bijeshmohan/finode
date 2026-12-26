@@ -206,6 +206,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     }
 
     val online = rememberOnline()
+    CrashQuestion(api, online)
     var wasOffline by remember { mutableStateOf(false) }
     val waiting = rememberWaiting(api)
     val made = rememberChanges(api)

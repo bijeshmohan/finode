@@ -168,6 +168,7 @@ fun SettingsScreen(
                 }
                 LockSetting()
                 BillReminderSetting()
+                CrashReportSetting()
                 GroupHeading("Your data")
                 Group {
                     SettingRow("copy", "Export as CSV", "", first = true, last = false) {
