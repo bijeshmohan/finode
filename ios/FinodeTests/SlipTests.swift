@@ -76,4 +76,12 @@ final class SlipTests: XCTestCase {
         d.changedBy = "Claude"
         XCTAssertEqual(slipBy(d).map { "\($0.label) \($0.by)" }, ["Added by Claude", "Changed by Claude"])
     }
+
+    func testRowsStandCloserOnlyWhenAnEntryIsLong() {
+        XCTAssertEqual(SlipFit(items: 3, words: 0), .list)
+        XCTAssertEqual(SlipFit(items: 8, words: 2), .list)
+        XCTAssertEqual(SlipFit(items: 9, words: 2), .closer)
+        XCTAssertEqual(SlipFit(items: 12, words: 0), .closer)
+        XCTAssertEqual(SlipFit(items: 13, words: 0), .closest)
+    }
 }

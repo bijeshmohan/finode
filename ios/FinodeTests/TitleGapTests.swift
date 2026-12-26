@@ -76,6 +76,15 @@ final class TitleGapTests: XCTestCase {
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
     }
 
+    /// A row on an entry's page is as tall as one in the lists (the owner's choice, 2026-12-26), at larger text too.
+    func testAnEntrysRowsAreAsTallAsTheLists() async throws {
+        for size in [DynamicTypeSize.large, .xxxLarge] {
+            let plain = try await rowHeights(List { ForEach(0..<3) { ListRow(icon: nil, title: "Row \($0)") } }.pageList().dynamicTypeSize(size))
+            let row = slipHeight(categories: 3, size) - slipHeight(categories: 2, size)
+            XCTAssertEqual(row, try XCTUnwrap(plain.first), accuracy: 0.5, "\(size)")
+        }
+    }
+
     /// A category's icon leaves its row as tall as a row with no icon (the owner's choice, 2026-12-24), and a tag's
     /// count leaves its row so too (2026-12-25).
     func testCategoryAndTagRowsAreNoTallerThanAPlainOne() async throws {
@@ -91,6 +100,18 @@ final class TitleGapTests: XCTestCase {
     }
 
     // MARK: - Parts
+
+    /// How tall an entry's card is with this many categories.
+    private func slipHeight(categories: Int, _ size: DynamicTypeSize) -> CGFloat {
+        let parts = (0..<categories).map { CategoryPart(categoryId: "\($0)", name: "Food", icon: "utensils", amount: "10.00") }
+        let entry = TransactionDetails(
+            row: DetailRow(id: "e", title: "Shop", amount: "100.00", kind: "expense", date: today, icon: ""),
+            fromLabel: "From", fromLines: [], toLabel: "To", toLines: [], comment: nil, tags: [],
+            categories: CategorySplit(kind: "expense", total: "100.00", split: "100.00", left: "0.00", parts: parts, editable: true),
+            envelopes: nil, sharedWith: nil)
+        let host = UIHostingController(rootView: SlipCard(details: entry, books: books) { _ in }.dynamicTypeSize(size))
+        return host.sizeThatFits(in: CGSize(width: 362, height: 2000)).height
+    }
 
     private func rowHeights(_ page: some View) async throws -> [CGFloat] {
         let window = try await show(page)
