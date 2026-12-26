@@ -4,7 +4,7 @@ Revision ID: d1f3b5a7c9e2
 Revises: b9d1f3a5c7e0
 Create Date: 2026-12-20 08:00:00.000000
 
-The owner's rule (2026-12-19, docs/developer/categories-and-envelopes.md): Income and Expense categories are leaf
+The owner's rule (2026-12-19, docs/developer/reference/budget.md): Income and Expense categories are leaf
 accounts one level under the Income and Expenses roots, and envelopes stand apart from them (migration b9d1f3a5c7e0).
 
 Every category but the built-in Uncategorised becomes an account under its root with the **same id**, name, note,

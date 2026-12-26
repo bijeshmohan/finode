@@ -1,4 +1,4 @@
-"""Classic envelopes (docs/developer/envelopes.md): balances that carry forward, Unallocated, fills and moves, the
+"""Classic envelopes (docs/developer/reference/budget.md): balances that carry forward, Unallocated, fills and moves, the
 register, short envelopes that stay short until covered. Envelopes are apart from categories (2026-12-19): spending
 leaves one by an entry's envelope split."""
 

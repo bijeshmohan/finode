@@ -1,4 +1,4 @@
-// The To sort list: entries that still need a category or an envelope (docs/developer/categories-and-envelopes.md).
+// The To sort list: entries that still need a category or an envelope (docs/developer/reference/budget.md).
 import { useQuery } from "@tanstack/react-query";
 
 import { data } from "../../api/client";

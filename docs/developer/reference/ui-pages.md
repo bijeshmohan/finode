@@ -60,7 +60,7 @@ The list starts with **25 entries, and the rest loads by itself as the page scro
 
 ## Envelopes (`/envelopes`, `features/envelopes`; 2026-12-17)
 
-The tab once called Budgets ([envelopes.md](../envelopes.md); mock-ups in project files `envelopes-redesign/`,
+The tab once called Budgets ([budget.md](budget.md#how-the-budget-works); mock-ups in project files `envelopes-redesign/`,
 direction A, "Just the envelopes", the owner's choice, 2026-12-23). **Envelopes** (`/api/views/envelopes`) has **no
 hero**. One card at the top holds only **what needs the person**, a line each with its amount and one action, and is not
 there when nothing does: **Unallocated** while it is not zero, with **Fill** (a sheet with every envelope, an amount each

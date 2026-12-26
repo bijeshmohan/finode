@@ -11,7 +11,7 @@ two parents here; everyone else gets them the first time their accounts are read
 
 A settlement used to carry the category of a bill a friend paid on its line to "Due to X", so that the spending reached
 the budget when it was paid back. Inside the budget the bill itself counts on its own day, so those categories are taken
-off (past budgets shift once, as agreed: docs/developer/budget-boundary.md). Entries, amounts and ids do not change.
+off (past budgets shift once, as agreed: docs/developer/reference/budget.md). Entries, amounts and ids do not change.
 
 `party_transactions.purpose` may now also be `forgiven` (a debt let go, under a category).
 

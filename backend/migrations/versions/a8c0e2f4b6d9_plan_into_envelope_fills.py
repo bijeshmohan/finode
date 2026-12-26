@@ -4,7 +4,8 @@ Revision ID: a8c0e2f4b6d9
 Revises: f7a9c1e3b5d8
 Create Date: 2026-12-19 10:00:00.000000
 
-Classic envelopes (docs/developer/envelopes.md, the owner's choice 2026-12-17), step 4: every row of the monthly plan
+Classic envelopes (docs/developer/reference/budget.md,
+the owner's choice 2026-12-17), step 4: every row of the monthly plan
 (`budget_allocations`) becomes an envelope move dated the 1st of its month, as the envelopes already read it: a positive
 amount a fill from Unallocated, a negative one a take-back to Unallocated. Then the plan's table goes. The downgrade
 brings the table back with every move made here (each a fill or take-back on the 1st with no note) folded into its

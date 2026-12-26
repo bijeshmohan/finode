@@ -1,7 +1,7 @@
 """Income and Expense categories: what money was for (Groceries, Rent, Salary).
 
 A category is an account one level under the Expenses or Income root (2026-12-19,
-docs/developer/categories-and-envelopes.md); a line on it is categorised, a line on the root itself waits (read as
+docs/developer/reference/budget.md); a line on it is categorised, a line on the root itself waits (read as
 Uncategorised). Categories are one flat list under each root: a name is unique under its root (capitals aside)."""
 
 import builtins

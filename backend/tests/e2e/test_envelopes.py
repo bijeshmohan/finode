@@ -1,4 +1,4 @@
-"""Classic envelopes in a browser (docs/developer/envelopes.md): filling envelopes, a short envelope covered from
+"""Classic envelopes in a browser (docs/developer/reference/budget.md): filling envelopes, a short envelope covered from
 Unallocated, and an envelope's own page with its register."""
 
 import re

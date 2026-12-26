@@ -1,4 +1,4 @@
-"""Sorting an entry in a browser (2026-12-20, docs/developer/categories-and-envelopes.md): the To sort card on
+"""Sorting an entry in a browser (2026-12-20, docs/developer/reference/budget.md): the To sort card on
 Envelopes, the To sort list, and an entry's two parts, categories and envelopes, each split from its details."""
 
 import re

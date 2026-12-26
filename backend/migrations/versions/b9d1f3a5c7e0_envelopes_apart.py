@@ -4,7 +4,7 @@ Revision ID: b9d1f3a5c7e0
 Revises: a8c0e2f4b6d9
 Create Date: 2026-12-19 17:00:00.000000
 
-Categories and envelopes are two unrelated things (docs/developer/categories-and-envelopes.md, the owner's rule
+Categories and envelopes are two unrelated things (docs/developer/reference/budget.md, the owner's rule
 2026-12-19). Until now an envelope was a spending category, and what left it was every line in that category. Now:
 
 1. Every spending category but the built-in Uncategorised becomes an envelope with the same id, name, icon, colour and

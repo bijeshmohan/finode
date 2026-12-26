@@ -1,6 +1,6 @@
 # The budget
 
-finode uses **classic envelope budgeting** ([envelopes](../developer/envelopes.md), since 2026-12-19): each spending category is an envelope, kept in a ledger of the budget's own, whose balance carries forward. You fill envelopes from **Unallocated** (the money in your budget accounts that is in no envelope yet), move money between them, and spend from them. The budget sits **on top of the ledger without changing it**.
+finode uses **classic envelope budgeting** ([how the budget works](../developer/reference/budget.md#how-the-budget-works), since 2026-12-19): an envelope is a part of your money set aside for something, kept in a ledger of the budget's own, whose balance carries forward. You fill envelopes from **Unallocated** (the money in your budget accounts that is in no envelope yet), move money between them, and spend from them. The budget sits **on top of the ledger without changing it**.
 
 ## What is stored, and what is not
 

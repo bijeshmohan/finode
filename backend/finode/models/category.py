@@ -1,4 +1,4 @@
-"""Categories are accounts (2026-12-19, docs/developer/categories-and-envelopes.md): a leaf one level under the
+"""Categories are accounts (2026-12-19, docs/developer/reference/budget.md): a leaf one level under the
 Expenses or Income root, with an icon and a colour (`accounts.icon`, `accounts.tint`). This module names their two
 kinds and works out, in SQL, which category a line is on."""
 
