@@ -15,7 +15,7 @@ How to see whether finode is up, what is slow and what failed, without the log o
 - **An error is told by its type, its code path and, from the database, its code and constraint.** Its message is left out, because it can repeat what was typed (`logs.stack_of`). In the text log, for developing, it is there.
 - The database engine has `hide_parameters`, or SQLAlchemy would list the values being saved in the error itself.
 - **A span leaves the process with only the attributes named in `telemetry.MAY_LEAVE`**: a list of what may go, since a library can start recording something new in any version. FastAPI records the whole query string, for one.
-- **Who asked stays on the server.** `user.id` is on the request's log line and never on a trace. `client.address` is there only when a request was refused (401, 403, 429), to see somebody guessing. Whatever ships these logs anywhere else must drop both first: the privacy policy promises it, and the app stores want a person's permission before anything about them goes to another company ([stores.md](stores.md)).
+- **Who asked stays on the server.** `user.id` is on the request's log line and never on a trace. `client.address` is there only when a request was refused (401, 403, 429), to see somebody guessing. The collector drops both before anything goes on: the privacy policy promises it, and the app stores want a person's permission before anything about them goes to another company ([stores.md](stores.md)).
 
 A new log line uses `logging.getLogger(__name__)` with finode's own fixed words, plus facts through `extra`. An exception's text goes in only when finode wrote it and it holds no value, as in `auth/flows.py`.
 
@@ -42,6 +42,47 @@ The first lines of a start are the FastAPI command's own banner, not JSON. The `
 - `GET /api/health/ready`: it also reaches its database, else 503. Watch this one from outside.
 
 Neither needs a sign-in, and neither is logged or traced while it is well.
+
+## Turning it on
+
+Off, finode only writes its log. On, `compose.observe.yaml` adds a **collector** (OpenTelemetry's own, set up by `observability/collector.yaml`) that passes everything on to a service that takes OTLP. Written for Grafana Cloud's free plan; another service needs only another address, and its own dashboard.
+
+```mermaid
+flowchart LR
+  app[app] -- traces, metrics --> c[collector]
+  app & web & backup -- log lines, by Docker --> c
+  c -- asks every minute --> ready["/api/health/ready"]
+  c -- "without who asked" --> g[Grafana Cloud]
+```
+
+1. Make a free account at grafana.com. In its portal, open your stack, choose **Configure** on the **OpenTelemetry** tile and make a token. It shows an endpoint and a header, `Authorization=Basic …` (`Basic%20…` for Python: write a space instead).
+2. In the server's `.env`:
+   ```
+   COMPOSE_FILE=compose.yaml:compose.observe.yaml
+   OBSERVE_OTLP_ENDPOINT=<the endpoint, ending in /otlp>
+   OBSERVE_OTLP_AUTHORIZATION="Basic <the token>"
+   ```
+   then `docker compose up -d --build`.
+3. In Grafana, under **Administration › Service accounts**, make one with the role Admin and a token for it. Then, from any computer with this repository:
+   ```bash
+   GRAFANA_URL=https://<name>.grafana.net GRAFANA_TOKEN=<token> GRAFANA_ALERT_EMAIL=<you> scripts/grafana.sh
+   ```
+   It adds the dashboard and the alerts, and brings them up to date when run again. Delete the token afterwards.
+
+To turn it off, take the three lines out of `.env` and run `docker compose up -d --remove-orphans`.
+
+| Alert | When |
+|---|---|
+| finode is down | `/api/health/ready` has not answered for about four minutes, or the whole machine has gone quiet |
+| finode logged an error | any `ERROR` line in the last ten minutes: a request, a sign-in, a failed backup |
+| finode is slow | for ten minutes, one request in twenty takes over two seconds (and there were more than twenty) |
+| the server's disk is nearly full | over 85% for ten minutes |
+| no backup last night | no `backup ok` for 26 hours. It fires once on the first day, until the first night's backup |
+
+- **The collector has its own list of what may leave**, for log lines (`keep_keys`): a new fact on a log line reaches Grafana only once it is named there. A line that is not JSON never leaves, and neither does another library's message.
+- **It gets the lines from Docker's fluentd log driver, not from Docker's folder**, where every container's settings and secrets are. `docker compose logs` works as before, and a collector that is down does not hold finode up; the lines it misses are still in `docker compose logs`.
+- "Down" is seen from inside the server. A broken address, certificate or Traefik is not noticed.
+- Change the dashboard and the alerts in `observability/*.json`, not only in Grafana, or the next run of the script puts them back.
 
 ## Settings
 

@@ -37,7 +37,8 @@ export function PrivacyPage() {
               <strong>Technical records:</strong> the server logs each request: when it came, which kind it was, how
               long it took, whether it worked and which account made it, never what you entered. When a request is
               refused, such as a wrong password, it also logs the internet address. This keeps finode running and slows
-              down password guessing.
+              down password guessing. If finode uses a monitoring service, it gets these records without the account and
+              the internet address.
             </li>
           </ul>
 
