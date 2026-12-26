@@ -23,7 +23,7 @@
 	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>finode uses Face ID to unlock your books when you turn on Lock finode in Settings.</string>
-	<!-- What a long press on finode's icon offers (2026-12-12); UI/QuickActions.swift takes them. -->
+	<!-- What a long press on finode's icon offers (2026-12-12); UI/App/QuickActions.swift takes them. -->
 	<key>UIApplicationShortcutItems</key>
 	<array>
 		<dict>

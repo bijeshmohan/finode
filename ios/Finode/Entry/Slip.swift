@@ -2,7 +2,7 @@ import Foundation
 
 // Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
 // transaction-page/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
-// web's Slip.tsx and Android's Slip.kt do; UI/SlipCard.swift draws it.
+// web's Slip.tsx and Android's Slip.kt do; UI/Transactions/SlipCard.swift draws it.
 
 /// What leads a row.
 enum SlipMark: Equatable {

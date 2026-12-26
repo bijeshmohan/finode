@@ -1,6 +1,6 @@
 import Foundation
 
-// An entry's categories or envelopes, split from its own page (UI/Sort.swift): what is still to allocate; the server
+// An entry's categories or envelopes, split from its own page (UI/Transactions/Sort.swift): what is still to allocate; the server
 // checks the rest.
 
 /// One line of a split, as typed.
