@@ -13,7 +13,6 @@ from contextlib import contextmanager
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from finode.auth.identity import CookieSession, CurrentUser, require_authenticated_user, require_cookie_session
@@ -28,6 +27,7 @@ from tests.books import leg, post_account
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import line, rich  # noqa: F401  (a ledger that uses every feature)
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
+from tests.routes import every_route
 from tests.svc import envelopes, month, plain, report, services
 
 B_USER = UUID("00000000-0000-4000-8000-0000000000b2")
@@ -134,27 +134,11 @@ OWN_DATA = {
 }
 
 
-def routes() -> set[tuple[str, str]]:
-    found: set[tuple[str, str]] = set()
-
-    def walk(items, prefix=""):
-        for r in items:
-            inner = getattr(r, "routes", None)
-            if inner is not None and not isinstance(r, APIRoute):
-                walk(inner, prefix + getattr(r, "path", ""))
-                continue
-            for method in getattr(r, "methods", None) or []:
-                found.add((method, prefix + r.path))
-
-    walk(app.routes)
-    return found
-
-
 def test_every_route_is_covered():
     """A route nobody classified is a route nobody audited: say what it does with other people's data."""
     unclassified = sorted(
         (m, p)
-        for m, p in routes()
+        for m, p in every_route()
         if "{" not in p
         and (m, p) not in PUBLIC
         and (m, p) not in LISTS
@@ -165,7 +149,7 @@ def test_every_route_is_covered():
         f"classify these routes in tests/guards/test_isolation.py (PUBLIC, LISTS or REFERENCES) and make sure the audit "
         f"exercises them: {unclassified}"
     )
-    stale = sorted(x for x in PUBLIC | LISTS | REFERENCES | OWN_DATA if x not in routes())
+    stale = sorted((PUBLIC | LISTS | REFERENCES | OWN_DATA) - every_route())
     assert not stale, f"these audited routes no longer exist: {stale}"
 
 
@@ -283,7 +267,7 @@ BAD_ANSWERS = {400, 403, 404, 405, 409, 422}
 
 
 def id_routes() -> list[tuple[str, str]]:
-    return sorted((m, p) for m, p in routes() if "{" in p and (m, p) not in PUBLIC and m != "HEAD")
+    return sorted((m, p) for m, p in every_route() if "{" in p and (m, p) not in PUBLIC and m != "HEAD")
 
 
 def candidates(world: World, name: str) -> list[str]:
@@ -786,7 +770,7 @@ def test_nothing_answers_without_a_sign_in(session, world: World):
         with TestClient(app, follow_redirects=False) as anonymous:
             problems = []
             checked = 0
-            for method, template in sorted(routes()):
+            for method, template in sorted(every_route()):
                 if (method, template) in PUBLIC or method == "HEAD":
                     continue
                 url = template
