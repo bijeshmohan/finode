@@ -450,7 +450,16 @@
         "fieldConfig": {
           "defaults": {
             "unit": "s",
-            "displayName": "${__field.labels.http_route}"
+            "min": 0,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
           },
           "overrides": []
         },
@@ -458,10 +467,10 @@
         "options": {
           "orientation": "horizontal",
           "displayMode": "basic",
-          "namePlacement": "top",
+          "namePlacement": "left",
           "sizing": "manual",
-          "minVizHeight": 14,
-          "maxVizHeight": 14,
+          "minVizHeight": 20,
+          "maxVizHeight": 24,
           "text": {
             "titleSize": 14,
             "valueSize": 16
@@ -502,17 +511,26 @@
         "fieldConfig": {
           "defaults": {
             "decimals": 0,
-            "displayName": "${__field.labels.http_route}"
+            "min": 0,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
           },
           "overrides": []
         },
         "options": {
           "orientation": "horizontal",
           "displayMode": "basic",
-          "namePlacement": "top",
+          "namePlacement": "left",
           "sizing": "manual",
-          "minVizHeight": 14,
-          "maxVizHeight": 14,
+          "minVizHeight": 20,
+          "maxVizHeight": 24,
           "text": {
             "titleSize": 14,
             "valueSize": 16
