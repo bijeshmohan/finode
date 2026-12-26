@@ -6,10 +6,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import app.finode.lock.AppLock
-import app.finode.ui.App
-import app.finode.ui.FinodeTheme
-import app.finode.ui.Look
-import app.finode.ui.Shortcuts
+import app.finode.ui.app.App
+import app.finode.ui.app.Shortcuts
+import app.finode.ui.components.FinodeTheme
+import app.finode.ui.components.Look
 
 // A FragmentActivity, because the fingerprint and face prompt (androidx.biometric) needs one.
 class MainActivity : FragmentActivity() {

@@ -2,7 +2,7 @@ package app.finode.entry
 
 import java.math.BigDecimal
 
-// An entry's categories or envelopes, split from its own page (ui/Sort.kt): what is still to allocate; the server
+// An entry's categories or envelopes, split from its own page (ui/transactions/Sort.kt): what is still to allocate; the server
 // checks the rest.
 
 /** One line of a split, as typed. */

@@ -1,8 +1,8 @@
 package app.finode.entry
 
-import app.finode.api.Share
-import app.finode.api.SharePerson
-import app.finode.api.SharedPerson
+import app.finode.data.api.Share
+import app.finode.data.api.SharePerson
+import app.finode.data.api.SharedPerson
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

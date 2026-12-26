@@ -21,7 +21,7 @@ import androidx.work.WorkerParameters
 import app.finode.FinodeApplication
 import app.finode.MainActivity
 import app.finode.R
-import app.finode.api.ApiError
+import app.finode.data.api.ApiError
 import app.finode.money.formatMoney
 import app.finode.money.groupingFor
 import app.finode.money.withCurrency

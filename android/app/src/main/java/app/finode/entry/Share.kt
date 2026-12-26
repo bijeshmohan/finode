@@ -1,7 +1,7 @@
 package app.finode.entry
 
-import app.finode.api.Share
-import app.finode.api.SharePerson
+import app.finode.data.api.Share
+import app.finode.data.api.SharePerson
 
 // A bill or an income shared with people, as the Add screen builds it. The server works out every share and what is
 // owed; this only says what is still missing before it is asked. A bill is always one you paid (2026-12-22): who else

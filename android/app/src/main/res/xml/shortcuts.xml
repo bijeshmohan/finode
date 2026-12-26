@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What a long press on finode's icon offers (2026-12-12): each opens the app at that place (MainActivity reads the
-     intent's "open" extra; ui/Shortcuts.kt). -->
+     intent's "open" extra; ui/app/Shortcuts.kt). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="add"

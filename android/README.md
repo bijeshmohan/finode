@@ -45,22 +45,22 @@ and makes the release bundle without a signature.
 
 | Path | What |
 |---|---|
-| `api/` | The API client (OkHttp + kotlinx.serialization), renewing the sign-in on a 401 |
-| `auth/TokenStore.kt` | The session sealed with a Keystore key, excluded from backups |
+| `data/api/` | The API client (OkHttp + kotlinx.serialization), renewing the sign-in on a 401 |
+| `data/auth/TokenStore.kt` | The session sealed with a Keystore key, excluded from backups |
 | `lock/AppLock.kt` | The app lock: asks when finode opens (also when Android had ended it) and after a minute away, and keeps the books out of the recent apps |
 | `money/` | Amounts (signed, sign before the currency) and days in finode's words |
-| `books/` | The person's books on the phone and the pages worked out from them (see Offline) |
+| `data/books/` | The person's books on the phone and the pages worked out from them (see Offline) |
 | `entry/Kinds.kt` | What each kind of entry offers on each side |
 | `entry/Card.kt` | The Add screen's card worked out: its rows, what each comes to, what the envelopes can cover |
-| `ui/` | Sign-in, the tabs (Envelopes, Accounts, Categories, Tags), Transactions, Add; `PageStack.kt` holds the open pages and what a back swipe shows |
+| `ui/` | The screens, a package for each area: `accounts/`, `categories/`, `entry/` (Add and Edit), `envelopes/`, `people/`, `settings/`, `tags/`, `transactions/`; `app/` holds what is around them (sign-in, the tabs, the lock, To-do; `PageStack.kt` the open pages and what a back swipe shows) and `components/` what several of them draw with |
 
 ## Offline and opening instantly
 
-The phone apps work without a network, the same way on both (here `api/ViewCache.kt`, `api/Prefetch.kt`, `api/Outbox.kt`, `sync/OutboxWorker.kt`):
+The phone apps work without a network, the same way on both (here `data/api/ViewCache.kt`, `data/api/Prefetch.kt`, `data/api/Outbox.kt`, `data/sync/OutboxWorker.kt`):
 
 - **The books on the phone.** Every page that shows the books (Envelopes and an envelope, To sort, Accounts and an
   account with its billing cycles and months, Categories and a category, Transactions and an entry, People and what was
-  done with them, Tags, Coming up, To-do) is worked out on the phone from its own copy of the books (`books/`: `Copy.kt` brings it up to date, `SqliteShelf.kt` keeps it, `Ledger.kt` and the `…Pages.kt` files read it), so it needs no
+  done with them, Tags, Coming up, To-do) is worked out on the phone from its own copy of the books (`data/books/`: `Copy.kt` brings it up to date, `SqliteShelf.kt` keeps it, `Ledger.kt` and the `…Pages.kt` files read it), so it needs no
   network at all. The first start downloads the books from `GET /api/sync`; after that the app asks only for what changed: when it
   opens, comes back to the front, reads one of these pages (at most every 30 seconds) or saves something. What arrives
   is kept in one database transaction and checked against the server's totals; a copy that does not add up is
@@ -78,9 +78,9 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
   The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
 - **Saving on the phone first.** Recording, changing, deleting and sorting an entry, and moving money between
-  envelopes, are done to the books on the phone at once, online or not (`books/Changes.kt`), and every page shows them.
-  Each is an action that waits in the same SQLite file (`books/Waiting.kt`) and goes to `POST /api/sync` with its own
-  key, oldest first, right away or when the network returns (`sync/OutboxWorker.kt` sends while the app is closed). A
+  envelopes, are done to the books on the phone at once, online or not (`data/books/Changes.kt`), and every page shows them.
+  Each is an action that waits in the same SQLite file (`data/books/Waiting.kt`) and goes to `POST /api/sync` with its own
+  key, oldest first, right away or when the network returns (`data/sync/OutboxWorker.kt` sends while the app is closed). A
   change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
   them, so nothing flickers and nothing is counted twice. `shared/examples/worked/changes.json` holds what each action
   does to what the server does.
@@ -92,7 +92,7 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
   or leave it deleted. What was done after it to the same entry waits with it.
 - **Still the server's to do**: anything with a person on it, and adding or changing accounts, categories, envelopes,
   tags and settings. What waits on the phone is sent first, so they are done in order. A *new* entry with a person
-  recorded offline waits in the older queue (`api/Outbox.kt`, `POST /api/entries` with an `Idempotency-Key`), listed
+  recorded offline waits in the older queue (`data/api/Outbox.kt`, `POST /api/entries` with an `Idempotency-Key`), listed
   under "Waiting to sync" on Transactions.
 - **Signing out** on purpose deletes the books, the saved screens and anything still waiting; it asks first while
   something has not reached the server. A sign-in that runs out keeps the books and what waits; they go when another
@@ -107,7 +107,7 @@ Words and figures are set in Google Sans Flex (SIL Open Font License 1.1, https:
 bundled as `app/src/main/res/font/google_sans_flex.ttf`: `GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf` pinned with
 fontTools `varLib.instancer` to width 100, slant 0, roundness 0 and no optical size, weight 400-700 kept variable, then
 `pyftsubset --no-hinting` to the Latin range plus the rupee sign. Every text style takes tabular digits (`tnum`), so amounts
-line up (`ui/Theme.kt`).
+line up (`ui/components/Theme.kt`).
 
 ## Widgets and shortcuts
 
@@ -116,4 +116,4 @@ the month, the figure, the month's bar; tapping opens Budgets) and **Coming up**
 before the month ends; tapping opens Transactions). They draw a snapshot the app saves, already worded, at the start and
 after every change (`WidgetFeed.refresh`), so they never call the server themselves; signing out clears it. A long
 press on the icon offers New transaction, Transactions and Budgets (`res/xml/shortcuts.xml`; `MainActivity` hands the
-intent's `open` extra to `ui/Shortcuts.kt`).
+intent's `open` extra to `ui/app/Shortcuts.kt`).

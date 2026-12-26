@@ -1,7 +1,7 @@
 package app.finode.entry
 
-import app.finode.api.PickGroup
-import app.finode.api.PickOption
+import app.finode.data.api.PickGroup
+import app.finode.data.api.PickOption
 
 // What each kind of entry offers on each side, and what the sides are called.
 

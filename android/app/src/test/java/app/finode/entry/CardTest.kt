@@ -1,7 +1,7 @@
 package app.finode.entry
 
-import app.finode.api.PickGroup
-import app.finode.api.PickOption
+import app.finode.data.api.PickGroup
+import app.finode.data.api.PickOption
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
