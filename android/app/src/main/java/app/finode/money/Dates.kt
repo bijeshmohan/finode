@@ -5,7 +5,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 // Days in the app's words. `today` always comes from the server (/api/auth/session, in FINODE_TIMEZONE), never the
-// phone's clock. The cases live in backend/tests/format_cases.json.
+// phone's clock. The cases live in shared/examples/format_cases.json.
 
 private fun month(d: LocalDate) = d.month.getDisplayName(TextStyle.SHORT, Locale.UK).take(3)
 

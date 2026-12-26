@@ -5,7 +5,7 @@ import XCTest
 func workedExample(_ name: String) throws -> [String: Any] {
     let file = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("backend/tests/worked/\(name).json")
+        .appendingPathComponent("shared/examples/worked/\(name).json")
     return try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
 }
 
@@ -13,7 +13,7 @@ func workedRows(_ example: [String: Any]) -> [StoredRow] {
     (example["rows"] as! [String: [[String: Any]]]).flatMap { table, rows in rows.map { StoredRow(table: table, row: $0)! } }
 }
 
-/// backend/tests/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
+/// shared/examples/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
 /// from the same rows, must say exactly the same.
 final class WorkedPagesTests: XCTestCase {
     /// Compares one page with the server's answer to it, both as the app's own type.

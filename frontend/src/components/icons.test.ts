@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import categoryIcons from "./category-icons.json";
-import icons from "./icons.json";
+import categoryIcons from "@shared/icons/category-icons.json";
+import icons from "@shared/icons/icons.json";
 
 // icons.json is the icons' one source: components/Icon draws them, and TypeScript refuses a name it does not hold. The
 // markup is put into the page as it is, so it must be plain SVG drawing only; so must the category icons'

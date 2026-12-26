@@ -109,7 +109,7 @@ func newId() -> String { UUID().uuidString.lowercased() }
 
 extension Rows {
     /// The books once `action` is made, at `now`, on the day `today`: what the server will make of it, so the pages show
-    /// it before the server has it. backend/tests/worked/changes.json holds both to the same outcome. The phone checks
+    /// it before the server has it. shared/examples/worked/changes.json holds both to the same outcome. The phone checks
     /// what a form can get wrong; the server checks everything again. Throws `Refused` when the rules say no.
     func with(_ action: Action, now: Date, today: String) throws -> Rows {
         try Changing(rows: self, now: now, today: today).make(action)

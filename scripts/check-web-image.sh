@@ -11,7 +11,7 @@ NAME="finode-web-check-$$"
 
 cd "$(dirname "$0")/.."
 
-docker build -q -t "$IMAGE" frontend >/dev/null
+docker build -q -t "$IMAGE" -f frontend/Dockerfile . >/dev/null
 # Listens on this machine only, on a port Docker picks; restricted as the `web` service is in compose.yaml.
 docker run -d --rm --name "$NAME" -p 127.0.0.1::8080 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true "$IMAGE" >/dev/null

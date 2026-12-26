@@ -67,7 +67,7 @@ The answer is 200 with a `status`:
 
 ## Worked examples
 
-A phone that works its pages out itself must come to the server's figures to the last paisa, in Swift and in Kotlin. `backend/tests/worked/*.json` holds the three to the same answers: sets of books as `/api/sync` gives them, and what every page says of them.
+A phone that works its pages out itself must come to the server's figures to the last paisa, in Swift and in Kotlin. `shared/examples/worked/*.json` holds the three to the same answers: sets of books as `/api/sync` gives them, and what every page says of them.
 
 - Each file has `about`, `rows` (the books, by table, as a phone keeps them, without revisions), `totals`, and `days`: a day to take as today, and the `pages` read on it, each a `path` of the API and its `answer`. The later days read the same books when more of what is dated ahead has happened.
 - `new-person` is empty books, `cards` the billing cycles (a statement day some months lack, late posting, refunds, overpaying), `household` every feature, `many` half a year of entries with more than one page.

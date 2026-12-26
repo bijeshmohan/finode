@@ -223,6 +223,9 @@ backend/                 the API (Python, uv)
 ├── scripts/             export_openapi.py (the schema the app's types come from)
 ├── pyproject.toml, uv.lock, alembic.ini, Dockerfile
 frontend/                the app (React + TypeScript + Vite, npm; its own Dockerfile and nginx config)
+ios/                     the iPhone app (Swift + SwiftUI; ios/README.md)
+android/                 the Android app (Kotlin + Compose; android/README.md)
+shared/                  files several of them read: icons, the API's schema, worked examples (shared/README.md)
 docs/                    user guide, architecture, developer reference
 scripts/                 browser tests in Docker, the web image check, the nightly database dump
 compose.yaml, .env       production: the API, the app, migrations and backups behind Traefik

@@ -1,18 +1,16 @@
 """The category icons: the server's list (finode/category_icons.py) and the app's drawings
-(frontend/src/components/category-icons.json) name the same icons in the same groups."""
+(shared/icons/category-icons.json) name the same icons in the same groups."""
 
 import json
-from pathlib import Path
 
 import pytest
 
 from finode.category_icons import CHOOSABLE, DEFAULT, GROUPS, SYSTEM, UNCATEGORISED, check_icon
-
-ROOT = Path(__file__).resolve().parents[3]
+from tests.paths import SHARED
 
 
 def test_server_and_app_sets_are_the_same():
-    app = json.loads((ROOT / "frontend/src/components/category-icons.json").read_text())
+    app = json.loads((SHARED / "icons" / "category-icons.json").read_text())
     assert [(g["name"], tuple(g["icons"])) for g in app["groups"]] == list(GROUPS)
     assert set(app["system"]) == SYSTEM
     assert set(app["paths"]) == CHOOSABLE | SYSTEM
@@ -34,7 +32,7 @@ def test_check_icon():
 def test_every_account_type_has_a_drawn_icon():
     from finode.services.account_types import TYPE_ICONS, TYPE_KEYS
 
-    app = json.loads((ROOT / "frontend/src/components/category-icons.json").read_text())
+    app = json.loads((SHARED / "icons" / "category-icons.json").read_text())
     assert set(TYPE_ICONS) == set(TYPE_KEYS)
     assert TYPE_ICONS == {
         "assets.cash": "banknote",

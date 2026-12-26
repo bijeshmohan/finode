@@ -20,7 +20,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-// The web app's own stroke icons (frontend/src/components/icons.json) and the fixed category icon set
+// The web app's own stroke icons (shared/icons/icons.json) and the fixed category icon set
 // (category-icons.json), copied into the app's assets at build time, so the three apps draw the same marks.
 
 object IconBook {

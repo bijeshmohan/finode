@@ -1,7 +1,7 @@
 import XCTest
 @testable import Finode
 
-/// backend/tests/format_cases.json: the same answers as the server, the web app and the Android app. The simulator
+/// shared/examples/format_cases.json: the same answers as the server, the web app and the Android app. The simulator
 /// reads the repository's own copy.
 final class FormatCasesTests: XCTestCase {
     private var cases: [String: [[String?]]] = [:]
@@ -9,7 +9,7 @@ final class FormatCasesTests: XCTestCase {
     override func setUpWithError() throws {
         let file = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("backend/tests/format_cases.json")
+            .appendingPathComponent("shared/examples/format_cases.json")
         let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: [[Any]]]
         cases = raw.mapValues { list in list.map { row in row.map { $0 as? String } } }
     }

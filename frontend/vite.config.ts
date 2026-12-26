@@ -1,9 +1,15 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from "node:url";
+
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// What every app and the server share (shared/README.md): `@shared/…`, the same name as in tsconfig.json.
+const shared = fileURLToPath(new URL("../shared", import.meta.url));
+
 export default defineConfig({
+  resolve: { alias: { "@shared": shared } },
   plugins: [
     react(),
     // Installable to the home screen. The service worker caches the app's own files only, never /api: finode works
@@ -40,6 +46,8 @@ export default defineConfig({
   server: {
     // Development only: the API runs on `uv run fastapi dev`; in production Traefik sends /api to it on the same address.
     proxy: { "/api": "http://localhost:8000" },
+    // The dev server serves only what is under frontend/ unless told.
+    fs: { allow: [".", shared] },
   },
   test: {
     environment: "jsdom",

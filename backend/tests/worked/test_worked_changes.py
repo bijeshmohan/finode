@@ -1,4 +1,4 @@
-"""tests/worked/changes.json: what each change a person can make on a phone does to the books. A phone shows a change
+"""shared/examples/worked/changes.json: what each change a person can make on a phone does to the books. A phone shows a change
 before the server has it, so it must do to its own rows what the server will do to the real ones: one change after
 another on the `household` books, and after each what the entry or the move it named has become.
 
@@ -7,17 +7,17 @@ After a change to a rule: `make worked-examples`, and read the difference before
 import json
 import os
 from decimal import Decimal
-from pathlib import Path
 from uuid import UUID, uuid5
 
 import pytest
 
 from tests.data.test_backup import rich  # noqa: F401  (a ledger that uses every feature)
+from tests.paths import SHARED
 
 from .books import BOOKS
 from .clock import freeze
 
-FILE = Path(__file__).parent / "changes.json"
+FILE = SHARED / "examples" / "worked" / "changes.json"
 NAMES = UUID("6f0d2c1e-9b7a-4c55-8a51-2f4e6d8c0b13")
 
 

@@ -1,4 +1,4 @@
-// Amounts in the app's words, worked on the string so no digit is lost to floating point. backend/tests/format_cases.json holds
+// Amounts in the app's words, worked on the string so no digit is lost to floating point. shared/examples/format_cases.json holds
 // the cases, and the server's own sentences (backend/finode/formatting.py) to the same `money` answers.
 import { type Grouping, groupDigits } from "./amount";
 

@@ -19,7 +19,7 @@ A new entry starts at its amount, with the device's number pad up (2026-12-25). 
 
 ## Lakhs and crores
 
-For INR the whole part of an amount is grouped the Indian way (`12,34,567`), every other currency in thousands (`1,234,567`): `groupingFor` in the app, `formatting.grouping_for` on the server for the few sentences it words itself. `backend/tests/format_cases.json` holds both to the same answers. Only the rupee is grouped this way.
+For INR the whole part of an amount is grouped the Indian way (`12,34,567`), every other currency in thousands (`1,234,567`): `groupingFor` in the app, `formatting.grouping_for` on the server for the few sentences it words itself. `shared/examples/format_cases.json` holds both to the same answers. Only the rupee is grouped this way.
 
 ## The rupee sign and what was added automatically
 
@@ -74,7 +74,7 @@ Replaced the passbook look (2026-11-07) on the owner's pick of three directions 
 
 **Type** is Inter (OFL), self-hosted in `frontend/src/styles/fonts/` (`README.txt` says how the file was cut; about 50 KB): one variable face (weight 400–700, optical size) for text (`--font-sans`) and amounts (`--font-figure` is the same face). Every amount uses its **tabular digits** (`font-variant-numeric: tabular-nums`, also on `body`), so figures in a list still line up, without a typewriter face (the owner's choice, 2026-12-12, replacing IBM Plex Sans and Plex Mono). The big figures (Home, Budgets, Accounts, an account, the Add screen's amount) are 650 weight at `--text-hero` (2.75rem) with tracking −0.035em. That figure is the one loud thing on a screen; keep everything else quiet.
 
-**Decimals only when there are some** (the owner's choice, 2026-12-12): a whole amount reads `₹2,340`, one with paise `₹1,870.50` (always two places then, more for a coin's extra places). One rule for the server (`formatting.money`), the app (`lib/money.formatMoney`), iOS and Android, held together by `backend/tests/format_cases.json`.
+**Decimals only when there are some** (the owner's choice, 2026-12-12): a whole amount reads `₹2,340`, one with paise `₹1,870.50` (always two places then, more for a coin's extra places). One rule for the server (`formatting.money`), the app (`lib/money.formatMoney`), iOS and Android, held together by `shared/examples/format_cases.json`.
 
 **One type and spacing scale** (2026-12-12, step 7 of the premium design work): every `font-size` in a style sheet is one of the `--text-*` tokens in `tokens.css` (11, 12, 13, 14, 15, 16, 17, 20, 22, 28 and 44px; `--text-input` keeps fields at 16px or more for iOS), and every `gap`, `padding` and `margin` in rem is one of the `--space-*` tokens (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40, 48 and 64px). Only px hairlines, an `em` relative to a figure and widths centred on the viewport stand outside it. `styles/tokens.test.ts` fails on any other value: pick the nearest step rather than adding one.
 

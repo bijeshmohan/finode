@@ -2,7 +2,7 @@
 // backend/finode/category_icons.py, held equal by a test). Which icon a row leads with is the server's to say.
 import type { ReactNode } from "react";
 
-import set from "./category-icons.json";
+import set from "@shared/icons/category-icons.json";
 import styles from "./CategoryIcon.module.css";
 
 const paths: Record<string, string> = set.paths;
