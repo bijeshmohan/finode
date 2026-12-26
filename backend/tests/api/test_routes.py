@@ -4,17 +4,16 @@ the address is the finode app's, served by the web container (compose.yaml route
 import re
 
 from fastapi.testclient import TestClient
-from starlette.routing import Mount, Route
 
 from finode.main import app
 from tests.paths import BACKEND
+from tests.routes import every_route
 
 OWN = ("/api/", "/mcp", "/.well-known/", "/docs", "/redoc", "/openapi.json")
 
 
 def test_every_route_is_under_the_apis_own_addresses():
-    paths = [r.path for r in app.routes if isinstance(r, (Route, Mount))]
-    strays = [p for p in paths if p != "/api" and not p.startswith(OWN)]
+    strays = [p for _, p in every_route() if p != "/api" and not p.startswith(OWN)]
     assert strays == [], strays
 
 
