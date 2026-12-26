@@ -1,7 +1,7 @@
 import XCTest
 @testable import Finode
 
-/// backend/tests/worked/changes.json: what each change does to the books on the server. Made on the phone's own rows, one
+/// shared/examples/worked/changes.json: what each change does to the books on the server. Made on the phone's own rows, one
 /// after another, each must come to the same, and be refused in the same words.
 final class WorkedChangesTests: XCTestCase {
     private func sorted(_ all: [[String?]]) -> [[Any]] {

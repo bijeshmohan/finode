@@ -37,7 +37,7 @@ which a debug build is not, so try it on a phone before it goes out: `./gradlew 
 ## Checks
 
 `./gradlew testDebugUnitTest assembleDebug lintDebug`. The unit tests hold the money and date formatting to
-`backend/tests/format_cases.json`, the same cases the server and the web app answer, and the entry rules (which lines
+`shared/examples/format_cases.json`, the same cases the server and the web app answer, and the entry rules (which lines
 carry a category) to the server's. CI runs them in `.github/workflows/android.yml`, keeps the debug APK as an artifact,
 and makes the release bundle without a signature.
 
@@ -65,7 +65,7 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
   opens, comes back to the front, reads one of these pages (at most every 30 seconds) or saves something. What arrives
   is kept in one database transaction and checked against the server's totals; a copy that does not add up is
   downloaded again (`docs/developer/reference/sync.md`). The rules are the server's, written again here, and
-  `backend/tests/worked` holds both to the same answers: change one, change the other. Until the first download is
+  `shared/examples/worked` holds both to the same answers: change one, change the other. Until the first download is
   done, or with a server that has no feed, these pages come from the server like the rest.
 - **Reading, saved first.** What the server still answers (Home, the profile, the forms of an account, a category, an
   envelope and what is done with people; `GET` under `/api`) is kept on the phone, one file per address, in storage that
@@ -82,7 +82,7 @@ The phone apps work without a network, the same way on both (here `api/ViewCache
   Each is an action that waits in the same SQLite file (`books/Waiting.kt`) and goes to `POST /api/sync` with its own
   key, oldest first, right away or when the network returns (`sync/OutboxWorker.kt` sends while the app is closed). A
   change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
-  them, so nothing flickers and nothing is counted twice. `backend/tests/worked/changes.json` holds what each action
+  them, so nothing flickers and nothing is counted twice. `shared/examples/worked/changes.json` holds what each action
   does to what the server does.
 - **What a change is based on.** A form takes `Api.seen` before it reads the entry, and hands it back on saving: what
   someone else did meanwhile is a clash, never written over unseen, even when a sync brought it in while the form was

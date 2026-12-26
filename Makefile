@@ -40,7 +40,7 @@ typecheck:  ## pyrefly over backend/finode
 test:  ## the API's tests (the browser tests are skipped without a browser)
 	$(BACKEND) uv run pytest -q
 
-worked-examples:  ## write tests/worked/*.json again after a change to what a page answers
+worked-examples:  ## write shared/examples/worked/*.json again after a change to what a page answers
 	$(BACKEND) FINODE_WRITE_EXAMPLES=1 uv run pytest -q tests/worked
 
 test-browser:  ## the browser tests in Docker; FINODE_BROWSER=webkit for Safari's engine

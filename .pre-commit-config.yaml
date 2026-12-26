@@ -42,5 +42,5 @@ repos:
         name: frontend lint (eslint, prettier)
         entry: npm --prefix frontend run lint
         language: system
-        files: ^frontend/
+        files: ^(frontend|shared/icons)/
         pass_filenames: false

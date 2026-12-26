@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** backend/tests/format_cases.json: the same answers as the server and the web app. */
+/** shared/examples/format_cases.json: the same answers as the server and the web app. */
 class FormatCasesTest {
     private val cases = Json.parseToJsonElement(File(System.getProperty("finode.formatCases")!!).readText()).jsonObject
 

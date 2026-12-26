@@ -91,4 +91,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t finode backend
-      - run: docker build -t finode-web frontend
+      - run: docker build -t finode-web -f frontend/Dockerfile .

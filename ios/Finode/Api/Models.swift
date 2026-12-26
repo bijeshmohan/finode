@@ -1,6 +1,6 @@
 import Foundation
 
-// The parts of the JSON API (frontend/openapi.json, docs/developer/api.md) this app reads and sends. Keys are
+// The parts of the JSON API (shared/api/openapi.json, docs/developer/api.md) this app reads and sends. Keys are
 // snake_case on the wire (the coders convert them). Amounts are strings end to end, never Double. Fields the app does
 // not read are ignored, so the server can add to a view without breaking the app.
 

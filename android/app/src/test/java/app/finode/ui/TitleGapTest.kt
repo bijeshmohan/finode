@@ -52,7 +52,7 @@ import java.time.Duration
 
 /** Every page starts right under Material's large top app bar, whose title stands the same distance above its edge
  * (2026-12-24): each page is drawn from the worked examples'
- * answers (backend/tests/worked), and the gap is measured on the picture. The pictures are kept in the build's reports. */
+ * answers (shared/examples/worked), and the gap is measured on the picture. The pictures are kept in the build's reports. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -21,7 +21,7 @@ import java.io.File
 import java.net.URLDecoder
 import java.time.LocalDate
 
-/** backend/tests/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
+/** shared/examples/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
  * from the same rows, must say exactly the same. */
 class WorkedPagesTest {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

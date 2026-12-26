@@ -178,7 +178,7 @@ class Line(val row: LineRow, val entry: EntryRow) {
 class Leg(val move: MoveRow, val envelopeId: String, val amount: BigDecimal)
 
 /** The person's books in memory, never changed once made: a sync makes new ones. The pages are worked out from here by
- * the same rules as the server's (backend/finode/services), and backend/tests/worked holds both to the same answers. */
+ * the same rules as the server's (backend/finode/services), and shared/examples/worked holds both to the same answers. */
 class Ledger(rows: Rows) {
     val profile: ProfileRow = rows.profile
     val accounts: Map<String, AccountRow> = rows.accounts.associateBy { it.id }

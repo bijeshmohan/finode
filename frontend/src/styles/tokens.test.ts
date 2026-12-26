@@ -85,7 +85,7 @@ describe("tokens.css", () => {
   });
 
   it("gives every category tint a readable icon (4.5 : 1) in both themes, and every tint the category icons name", () => {
-    const icons = JSON.parse(readFileSync("src/components/category-icons.json", "utf8")) as {
+    const icons = JSON.parse(readFileSync("../shared/icons/category-icons.json", "utf8")) as {
       tints: Record<string, string>;
     };
     const hues = new Set(Object.values(icons.tints));

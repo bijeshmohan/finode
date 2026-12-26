@@ -56,7 +56,9 @@ services:
   web:
     image: finode-web:latest
     build:
-      context: frontend
+      # The repository root, for shared/; frontend/Dockerfile.dockerignore lets only the app and the icons in.
+      context: .
+      dockerfile: frontend/Dockerfile
     restart: unless-stopped
     # Static files only: nothing to write but nginx's own scratch space, no Linux capabilities, no way to gain any.
     read_only: true

@@ -19,7 +19,7 @@ import java.io.File
 import java.math.BigDecimal
 import java.time.Instant
 
-/** backend/tests/worked/changes.json: what each change does to the books on the server. Made on the phone's own rows, one
+/** shared/examples/worked/changes.json: what each change does to the books on the server. Made on the phone's own rows, one
  * after another, each must come to the same, and be refused in the same words. */
 class WorkedChangesTest {
     private val json = Json { ignoreUnknownKeys = true; classDiscriminator = "do" }

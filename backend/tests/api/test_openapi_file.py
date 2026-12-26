@@ -1,11 +1,11 @@
-"""The React app's API types are generated from frontend/openapi.json, which must match the API as it is now."""
+"""The React app's API types are generated from shared/api/openapi.json, which must match the API as it is now."""
 
 import json
 
 from scripts import export_openapi
-from tests.paths import FRONTEND
+from tests.paths import SHARED
 
-SCHEMA_FILE = FRONTEND / "openapi.json"
+SCHEMA_FILE = SHARED / "api" / "openapi.json"
 
 
 def test_the_frontend_schema_is_up_to_date():

@@ -52,7 +52,7 @@ makes the Release build without a signature and checks both files and the versio
 ## Checks
 
 `xcodebuild test -project Finode.xcodeproj -scheme Finode -destination 'platform=iOS Simulator,name=iPhone 17'` (any
-iPhone simulator). The unit tests hold the money and date formatting to `backend/tests/format_cases.json`, the same
+iPhone simulator). The unit tests hold the money and date formatting to `shared/examples/format_cases.json`, the same
 cases the server, the web app and the Android app answer, and the entry rules to the
 server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 
@@ -92,7 +92,7 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   opens, comes back to the front, reads one of these pages (at most every 30 seconds) or saves something. What arrives
   is kept in one database transaction and checked against the server's totals; a copy that does not add up is
   downloaded again (`docs/developer/reference/sync.md`). The rules are the server's, written again here, and
-  `backend/tests/worked` holds both to the same answers: change one, change the other. Until the first download is
+  `shared/examples/worked` holds both to the same answers: change one, change the other. Until the first download is
   done, or with a server that has no feed, these pages come from the server like the rest.
 - **Reading, saved first.** What the server still answers (Home, the profile, the forms of an account, a category, an envelope and what is done with people; `GET` under `/api`) is kept on the phone, one file per address, in
   storage that is not backed up. A screen opens at once on that copy and takes the server's answer when it comes
@@ -110,7 +110,7 @@ The phone apps work without a network, the same way on both (here `Finode/Api/Of
   Each is an action that waits in the same SQLite file (`Finode/Books/Waiting.swift`) and goes to `POST /api/sync` with its own
   key, oldest first, right away or when the network returns (`Finode/Api/BackgroundSend.swift` finishes as the app is left, and asks iOS for another go later). A
   change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
-  them, so nothing flickers and nothing is counted twice. `backend/tests/worked/changes.json` holds what each action
+  them, so nothing flickers and nothing is counted twice. `shared/examples/worked/changes.json` holds what each action
   does to what the server does.
 - **What a change is based on.** A form takes `Api.seen` before it reads the entry, and hands it back on saving: what
   someone else did meanwhile is a clash, never written over unseen, even when a sync brought it in while the form was

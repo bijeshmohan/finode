@@ -1,7 +1,7 @@
 import Foundation
 
 // Amounts in the app's words, worked on the string so no digit is lost to floating point. The cases live in
-// backend/tests/format_cases.json; the server, the web app and the Android app answer them the same way.
+// shared/examples/format_cases.json; the server, the web app and the Android app answer them the same way.
 
 let minus = "\u{2212}" // a true minus sign lines up with "+" and reads better than a hyphen
 

@@ -1,7 +1,7 @@
 """How an amount is written for a person: grouped the way their currency is written (lakhs and crores for rupees,
 thousands otherwise), with at least two decimals and a true minus sign. The views use it for the few sentences the
 server words itself (a hint such as "of 2,50,000.00"); the app formats every other amount itself (lib/money.ts), and
-tests/format_cases.json holds the two to the same answers."""
+shared/examples/format_cases.json holds the two to the same answers."""
 
 from decimal import Decimal
 

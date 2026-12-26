@@ -1,6 +1,6 @@
 """The icons a category can have: a fixed set, in the groups the app's picker shows them in.
 
-The drawings are the app's (frontend/src/components/category-icons.json, copied from Lucide); this is the list the
+The drawings are the app's (shared/icons/category-icons.json, copied from Lucide); this is the list the
 server checks names against. tests/guards/test_category_icon_set.py holds the two equal. The system marks lead rows that
 are not one category (a transfer, several categories…) and are never a category's own."""
 

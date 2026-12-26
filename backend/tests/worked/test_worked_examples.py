@@ -1,4 +1,4 @@
-"""tests/worked/*.json: sets of books as the change feed gives them, and what every page answers on them. The server is
+"""shared/examples/worked/*.json: sets of books as the change feed gives them, and what every page answers on them. The server is
 held to them here; the phones work the pages out themselves from the same rows and are held to the same answers.
 
 After a change to a rule or an answer: `make worked-examples`, and read the difference before you commit it."""
@@ -7,7 +7,6 @@ import json
 import os
 from datetime import date, datetime
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -19,12 +18,13 @@ from finode.models import SYNCED, Book
 from finode.repositories.sync import SyncRepository
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import rich  # noqa: F401  (a ledger that uses every feature)
+from tests.paths import SHARED
 
 from .books import BOOKS
 from .clock import freeze
 from .pages import pages
 
-HERE = Path(__file__).parent
+FOLDER = SHARED / "examples" / "worked"
 
 
 def _text(example: dict) -> str:
@@ -75,7 +75,7 @@ def test_the_server_answers_as_the_examples_say(name, frozen, client, session, r
     days = [{"today": today.isoformat(), "pages": read(today)} for today in example.read]
     text = _text({"about": example.about, "rows": rows, "totals": feed["totals"], "days": days})
 
-    file = HERE / f"{name}.json"
+    file = FOLDER / f"{name}.json"
     if os.environ.get("FINODE_WRITE_EXAMPLES"):
         file.write_text(text)
     # Line by line: comparing the whole text would take pytest minutes to explain.

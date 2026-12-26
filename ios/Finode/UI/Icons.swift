@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The fixed category icon set (frontend/src/components/category-icons.json), bundled from its one source so the web
+// The fixed category icon set (shared/icons/category-icons.json), bundled from its one source so the web
 // app and this one draw a category with the same mark. The app's own controls use SF Symbols, as iOS apps do.
 
 enum IconBook {
