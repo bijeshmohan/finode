@@ -1,0 +1,83 @@
+# The OpenTelemetry Collector (compose.observe.yaml): takes the traces and metrics the API sends and the logs of
+# finode's containers, takes out all that must stay on this server, and passes the rest on.
+# How it works: docs/developer/reference/observability.md
+
+receivers:
+  otlp:
+    protocols:
+      http: {endpoint: 0.0.0.0:4318}
+  # Docker's log driver of finode's own containers. Only their lines come in, so the collector needs no access to
+  # Docker's folder, where every container's settings and secrets are.
+  fluent_forward: {endpoint: 0.0.0.0:24224}
+  http_check:
+    collection_interval: 60s
+    targets:
+      - {endpoint: http://app:8000/api/health/ready, method: GET}
+  # The machine's own: a container sees its load and memory, and the disk it runs on.
+  host_metrics:
+    collection_interval: 60s
+    scrapers:
+      load:
+      memory:
+        metrics:
+          system.memory.utilization: {enabled: true}
+      filesystem:
+        include_virtual_filesystems: true
+        include_mount_points: {match_type: strict, mount_points: [/etc/hosts]}
+        metrics:
+          system.filesystem.utilization: {enabled: true}
+
+processors:
+  memory_limiter: {check_interval: 5s, limit_mib: 200, spike_limit_mib: 50}
+  # A line that is not JSON (a program's banner, a crash while starting) may hold anything, so it stays here.
+  filter/json:
+    error_mode: propagate
+    log_conditions:
+      - not IsString(log.body) or not IsMatch(log.body, "^\\{.*\\}\\s*$")
+  transform/logs:
+    error_mode: propagate
+    log_statements:
+      - statements:
+        - set(resource.attributes["service.name"], log.attributes["fluent.tag"])
+        - set(resource.attributes["service.namespace"], "finode")
+        - set(log.attributes, ParseJSON(log.body))
+        - set(log.time, Time(log.attributes["timestamp"], "%Y-%m-%dT%H:%M:%S.%f%z")) where IsMatch(log.attributes["timestamp"], "\\.\\d+[+-]")
+        - set(log.severity_text, log.attributes["severity"])
+        - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_text == "INFO"
+        - set(log.severity_number, SEVERITY_NUMBER_WARN) where log.severity_text == "WARNING"
+        - set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "ERROR"
+        - set(log.severity_number, SEVERITY_NUMBER_FATAL) where log.severity_text == "CRITICAL"
+        - set(log.trace_id.string, log.attributes["trace_id"]) where log.attributes["trace_id"] != nil
+        - set(log.span_id.string, log.attributes["span_id"]) where log.attributes["span_id"] != nil
+        # finode's own words and its server's. Another library's message may repeat what it was given.
+        - set(log.body, "a library said something, which is in the log on the server")
+        - set(log.body, log.attributes["message"]) where IsMatch(log.attributes["logger"], "^(finode|uvicorn|alembic)(\\.|$)")
+        # What may leave, never what may not: `user.id`, `client.address` and anything added later stay here.
+        - >-
+          keep_keys(log.attributes, ["logger", "http.request.method", "http.route", "http.response.status_code",
+          "duration_ms", "outcome", "change", "gen_ai.tool.name", "error.type", "exception.stacktrace",
+          "db.response.status_code", "db.constraint", "db.collection.name", "bytes"])
+
+exporters:
+  otlp_http:
+    endpoint: ${env:OBSERVE_OTLP_ENDPOINT}
+    headers: {Authorization: "${env:OBSERVE_OTLP_AUTHORIZATION}"}
+    sending_queue:
+      batch: {flush_timeout: 5s, min_size: 1000, sizer: items}
+
+service:
+  telemetry:
+    metrics: {level: none}
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http]
+    metrics:
+      receivers: [otlp, http_check, host_metrics]
+      processors: [memory_limiter]
+      exporters: [otlp_http]
+    logs:
+      receivers: [fluent_forward]
+      processors: [memory_limiter, filter/json, transform/logs]
+      exporters: [otlp_http]

@@ -1,0 +1,55 @@
+# Sends finode's logs, traces and metrics to an OpenTelemetry service such as Grafana Cloud, by way of a collector on
+# this server. Off until .env says (docs/developer/reference/observability.md, "Turning it on"):
+#   COMPOSE_FILE=compose.yaml:compose.observe.yaml
+#   OBSERVE_OTLP_ENDPOINT, OBSERVE_OTLP_AUTHORIZATION   where to, and what lets us in there
+
+# Docker hands each line to the collector and keeps its own copy, so `docker compose logs` works as before. A
+# collector that is down never holds finode up.
+x-options: &options
+  fluentd-address: 127.0.0.1:24224
+  fluentd-async: "true"
+  fluentd-sub-second-precision: "true"
+  cache-max-size: 10m
+  cache-max-file: "5"
+
+services:
+  app:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+    networks: [observe]
+    logging:
+      driver: fluentd
+      options: {<<: *options, tag: finode}
+
+  web:
+    logging:
+      driver: fluentd
+      options: {<<: *options, tag: finode-web}
+
+  backup:
+    logging:
+      driver: fluentd
+      options: {<<: *options, tag: finode-backup}
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    command: ["--config=/etc/collector.yaml"]
+    restart: unless-stopped
+    environment:
+      OBSERVE_OTLP_ENDPOINT: ${OBSERVE_OTLP_ENDPOINT:?set OBSERVE_OTLP_ENDPOINT in .env}
+      OBSERVE_OTLP_AUTHORIZATION: ${OBSERVE_OTLP_AUTHORIZATION:?set OBSERVE_OTLP_AUTHORIZATION in .env}
+    volumes:
+      - ./observability/collector.yaml:/etc/collector.yaml:ro
+    # This machine only: Docker itself sends the log lines here.
+    ports: ["127.0.0.1:24224:24224"]
+    networks: [observe]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "2"}
+
+networks:
+  observe:
