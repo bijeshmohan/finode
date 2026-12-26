@@ -1,4 +1,4 @@
-"""A month read through the envelopes (services/budget.py), for Home."""
+"""A month read through the envelopes (services/budget/budget.py), for Home."""
 
 from decimal import Decimal
 from uuid import UUID

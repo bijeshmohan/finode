@@ -1,4 +1,4 @@
-"""Each account type's icon (services/account_types.TYPE_ICONS) reaches every view that shows a type or an account."""
+"""Each account type's icon (services/ledger/account_types.TYPE_ICONS) reaches every view that shows a type or an account."""
 
 import pytest
 

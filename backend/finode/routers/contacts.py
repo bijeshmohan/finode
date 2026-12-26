@@ -34,9 +34,9 @@ from ..schemas.contact import (
     TransferCreate,
     TransferRead,
 )
-from ..services.account import SystemAccountError
-from ..services.people_view import add_person, reverse
-from ..services.validation import validation_message
+from ..services.entries.validation import validation_message
+from ..services.ledger.account import SystemAccountError
+from ..services.pages.people_view import add_person, reverse
 from .contact_utils import IdempotencyKey, refused
 
 router = APIRouter(prefix="/contacts", tags=["contacts"], dependencies=[Depends(require_authenticated_user)])

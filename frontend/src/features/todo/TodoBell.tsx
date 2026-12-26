@@ -1,5 +1,5 @@
 // The to-do bell: a count in the top bar and the sidebar, and a sheet of what needs a decision (a card bill due), each
-// with its fix; under them, the way to Coming up. What counts is the server's (services/todo.py).
+// with its fix; under them, the way to Coming up. What counts is the server's (services/pages/todo.py).
 import { useState } from "react";
 import { Link } from "react-router";
 

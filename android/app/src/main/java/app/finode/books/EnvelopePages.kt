@@ -13,7 +13,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** The Envelopes page, an envelope's own page and an entry's envelope split (services/envelope.py and
+/** The Envelopes page, an envelope's own page and an entry's envelope split (services/budget/envelope.py and
  * repositories/envelope.py). */
 class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
     /** A move of the person's. An empty side is Unallocated: from empty is a fill, to empty a take-back. */

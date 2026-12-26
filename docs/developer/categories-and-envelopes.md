@@ -81,7 +81,7 @@ that it is **its own thing**, no longer a spending category.
   The Add screen offers categories and envelopes, both optional and never derived from each other. What is not split
   waits: an outflow not fully in envelopes lowers Unallocated, and an income or expense line on a root waits to be
   categorised. Both are filed later from the entry and from the "to sort" card on Envelopes. `EntryForm.envelopes` is
-  saved in the same write as the entry (`services/envelope_split.py`): left out, a new entry waits and a change keeps its
+  saved in the same write as the entry (`services/ledger/envelope_split.py`): left out, a new entry waits and a change keeps its
   split; `[]` says none.
 - **Editing an entry** keeps its envelope split while it still fits. If an edit makes the outflow smaller than the
   split, the save is refused with a message ("the envelopes hold 1,000 but 800 leaves the budget"); the edit screen
@@ -134,8 +134,8 @@ back.
    no longer drive the budget. **Built (2026-12-19):** tables `envelopes` and `envelope_spends` (signed: positive
    spent from the envelope, negative given back), `envelope_moves` naming envelopes (migration `b9d1f3a5c7e0`: each
    spending category but Uncategorised became an envelope with its id, and each entry's spends are what its category
-   lines counted from the first fill on, mixed entries by `budget.mixed_shares`, so no balance moved);
-   `services/envelope_split.py` (the checks), `envelopes` on `POST`/`PATCH /api/transactions/` and the assistants'
+   lines counted from the first fill on, mixed entries by `mixed_shares`, so no balance moved);
+   `services/ledger/envelope_split.py` (the checks), `envelopes` on `POST`/`PATCH /api/transactions/` and the assistants'
    entry tools, `/api/envelopes/` (add, edit, close, reopen, delete), `/api/envelopes/entries/{transaction_id}` (read
    or set a split later), `/api/views/to-file` (replaced by `/api/views/to-sort` in step 5, removed 2026-12-25), MCP `create_envelope` and `set_envelope_split`; backup version 9
    (`envelopes`, each entry's split; an older file's split is worked out from its category lines). Home's Where it

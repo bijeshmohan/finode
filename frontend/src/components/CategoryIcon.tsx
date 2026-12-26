@@ -15,7 +15,7 @@ export function iconTint(name: string): string {
 }
 
 /** Each account type's icon, for the one screen that shows a type without a view naming it (Settings' order of
- * types); the server's copy is services/account_types.TYPE_ICONS, held equal by a test. */
+ * types); the server's copy is services/ledger/account_types.TYPE_ICONS, held equal by a test. */
 export const accountTypeIcons: Record<string, string> = set.types;
 
 /** The groups the icon picker shows, in order. */

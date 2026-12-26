@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Accounts page and an account's own page (services/accounts_view.py, AccountService.register_page).
+/// The Accounts page and an account's own page (services/pages/accounts_view.py, AccountService.register_page).
 struct AccountPages {
     let ledger: Ledger
     let today: CalendarDay

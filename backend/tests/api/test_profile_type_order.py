@@ -65,7 +65,7 @@ async def test_the_assistants_list_follows_the_order(session, client):
 
 
 def test_a_saved_order_from_before_the_new_types_gets_them_at_its_end():
-    from finode.services.account_types import type_order
+    from finode.services.ledger.account_types import type_order
 
     assert type_order("liabilities.cards,assets.cash") == [
         "liabilities.cards",

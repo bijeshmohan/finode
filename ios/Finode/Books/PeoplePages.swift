@@ -1,7 +1,7 @@
 import Foundation
 
-/// People: the list, a person's page and an entry done with them (services/people_view.py, services/contact.py and
-/// services/contact_summary.py). What is owed counts entries dated ahead too.
+/// People: the list, a person's page and an entry done with them (services/pages/people_view.py, services/people/contact.py and
+/// services/people/contact_summary.py). What is owed counts entries dated ahead too.
 struct PeoplePages {
     let ledger: Ledger
 

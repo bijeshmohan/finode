@@ -1,4 +1,4 @@
-// The entries on an account's or a category's own page, by day, newest first. How each row reads is the server's (services/transaction_rows.RegisterRow): green and "+" for
+// The entries on an account's or a category's own page, by day, newest first. How each row reads is the server's (services/pages/transaction_rows.RegisterRow): green and "+" for
 // money coming in, "−" for money going out, the running balance small beneath on an account.
 import { useGrouping } from "../../app/currency";
 import { useToday } from "../../app/session";

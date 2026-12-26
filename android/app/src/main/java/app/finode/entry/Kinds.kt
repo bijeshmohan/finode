@@ -11,7 +11,7 @@ enum class Kind(val key: String, val label: String) {
     TRANSFER("transfer", "Transfer"),
 }
 
-/** The pickers' headings (services/pickers.py): the budget's account types, the ones outside it, and the categories. */
+/** The pickers' headings (services/pages/pickers.py): the budget's account types, the ones outside it, and the categories. */
 val BUDGET_GROUPS = listOf("Cash", "Credit")
 val OUTSIDE_GROUPS = listOf("Reserve", "Loan")
 private val ACCOUNT_GROUPS = BUDGET_GROUPS + OUTSIDE_GROUPS

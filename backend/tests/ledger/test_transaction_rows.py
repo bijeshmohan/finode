@@ -1,11 +1,11 @@
-"""How a row of a list names itself (services/transaction_rows.py): the same on every list of the app."""
+"""How a row of a list names itself (services/pages/transaction_rows.py): the same on every list of the app."""
 
 from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 from finode.schemas.account import RegisterEntry
-from finode.services.transaction_rows import AccountIndex, account_register_row, category_register_row, to_row
+from finode.services.pages.transaction_rows import AccountIndex, account_register_row, category_register_row, to_row
 from tests.books import category, leg, post_account
 from tests.svc import services
 

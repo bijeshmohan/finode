@@ -289,7 +289,7 @@ def test_the_database_keeps_one_move_for_an_entry_and_one_leg_for_an_envelope(cl
 def test_erasing_the_books_takes_the_budget_and_the_next_book_starts_with_its_own(client, session, books):
     record(client, books["expenses"], books["bank"], "100", (books["food"], "60"))
     services(session)
-    from finode.services.erase import EraseService
+    from finode.services.data.erase import EraseService
     from tests.conftest import TEST_USER_ID
 
     EraseService(session, TEST_USER_ID).erase_books()

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Settlements
-from ..services.contact_errors import ConflictError
+from ..services.people.contact_errors import ConflictError
 
 router = APIRouter(prefix="/settlements", tags=["contacts"], dependencies=[Depends(require_authenticated_user)])
 

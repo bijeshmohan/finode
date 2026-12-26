@@ -12,7 +12,7 @@ from .utils import TimestampMixin
 
 # The types whose money is budgeted (Cash and Credit, a person's accounts of those types included); the others are recorded
 # and count towards what a person owns, never the budget. What crosses this edge is what the budget ledger records
-# (models/envelope.py). services/account_types.py has the rest about types.
+# (models/envelope.py). services/ledger/account_types.py has the rest about types.
 CREDIT_KEY = "liabilities.cards"
 BUDGET_KEYS: frozenset[str] = frozenset({"assets.cash", CREDIT_KEY})
 # The system account under Equity that opening balances and adjustments are posted against.
@@ -30,13 +30,13 @@ class Account(TimestampMixin, table=True):
             sqlite_where=text("parent_id IS NULL"),
             postgresql_where=text("parent_id IS NULL"),
         ),
-        # Which type an account is (services/account_types.py TYPE_KEYS); NULL for a root, a type's parent, a category
+        # Which type an account is (services/ledger/account_types.py TYPE_KEYS); NULL for a root, a type's parent, a category
         # and Opening Balances.
         CheckConstraint(
             "type IS NULL OR type IN ('assets.cash', 'liabilities.cards', 'assets.investment', 'liabilities.loan')",
             name="ck_accounts_type",
         ),
-        # A person has one account of each type (their type says what it stands for: services/contact.py).
+        # A person has one account of each type (their type says what it stands for: services/people/contact.py).
         CheckConstraint("contact_id IS NULL OR type IS NOT NULL", name="ck_accounts_contact_has_type"),
         Index(
             "uq_accounts_contact_type",
@@ -46,7 +46,7 @@ class Account(TimestampMixin, table=True):
             sqlite_where=text("contact_id IS NOT NULL"),
             postgresql_where=text("contact_id IS NOT NULL"),
         ),
-        # One parent account of each type per book (services/account_types.py; AccountService.type_parents).
+        # One parent account of each type per book (services/ledger/account_types.py; AccountService.type_parents).
         Index(
             "uq_accounts_book_system_key",
             "book_id",
@@ -61,7 +61,7 @@ class Account(TimestampMixin, table=True):
             ["parent_id", "book_id"], ["accounts.id", "accounts.book_id"], name="fk_accounts_parent_book"
         ),
         UniqueConstraint("id", "book_id", name="uq_accounts_id_book"),  # what those keys point at
-        # A card's bill days (see services/cards.py): 1 to 31, both or neither.
+        # A card's bill days (see services/ledger/cards.py): 1 to 31, both or neither.
         CheckConstraint("statement_day IS NULL OR statement_day BETWEEN 1 AND 31", name="ck_accounts_statement_day"),
         CheckConstraint("due_day IS NULL OR due_day BETWEEN 1 AND 31", name="ck_accounts_due_day"),
         CheckConstraint("(statement_day IS NULL) = (due_day IS NULL)", name="ck_accounts_bill_days_together"),
@@ -84,7 +84,7 @@ class Account(TimestampMixin, table=True):
     # The account's type: assets.cash (Cash), liabilities.cards (Credit), assets.investment (Reserve) or
     # liabilities.loan (Loan). Every account with a type sits under that type's parent (a person's one level further
     # down, under its Contacts); Cash and Credit are part of the budget, Reserve and Loan are not
-    # (services/account_types.in_budget).
+    # (services/ledger/account_types.in_budget).
     type: str | None = Field(default=None, max_length=40)
     # The person this account stands for (Assets › Cash › Contacts › Anu: what Anu owes you), or none for an account of
     # the owner's own. It follows the contact: only the contact services post to it, rename it or remove it.

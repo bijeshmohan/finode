@@ -1,4 +1,4 @@
-"""A bill or an income shared with people, saved from a form (services/entry_share.py through services/entry.py): what
+"""A bill or an income shared with people, saved from a form (services/entries/entry_share.py through services/entries/entry.py): what
 /api/entries records."""
 
 from decimal import Decimal
@@ -8,7 +8,7 @@ import pytest
 
 from finode.models.transaction import PostingSide
 from finode.schemas.entry import EntryForm, EntryRow, ExpenseShare, IncomePart, IncomeShare, PersonShare
-from finode.services.entry_share import expense_start, income_start
+from finode.services.entries.entry_share import expense_start, income_start
 from tests.books import category, post_account
 from tests.svc import entries, services
 

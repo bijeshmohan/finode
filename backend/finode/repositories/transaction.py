@@ -37,7 +37,7 @@ class NewEntry:
     data: TransactionCreate
     created_via: str | None = None
     updated_via: str | None = None
-    # How its money that crossed the budget's edge is split across envelopes, checked (services/envelope_split.py).
+    # How its money that crossed the budget's edge is split across envelopes, checked (services/ledger/envelope_split.py).
     parts: Parts = ()
     # The id a phone gave it while it was offline.
     id: UUID | None = None
@@ -131,7 +131,7 @@ class TransactionRepository:
         self, entries: Sequence[Sequence[tuple[UUID, PostingSide, Decimal]]]
     ) -> builtins.list[tuple[Decimal, Decimal]]:
         """What each entry's lines (account, side, amount) moved across the budget's edge (below zero money left the
-        budget, above zero it came in: services/envelope_split.py says it in words), and how much more is owed on
+        budget, above zero it came in: services/ledger/envelope_split.py says it in words), and how much more is owed on
         Credit accounts after it (below zero: less)."""
         budget, credit = self.er.budget_accounts(), self.er.credit_accounts()
 

@@ -1,5 +1,5 @@
 """/api/views/categories and /api/views/categories/{category_id}: what the finode app's Categories page and a category's
-page show (a category's for a month), worked out by services/categories_view.py."""
+page show (a category's for a month), worked out by services/pages/categories_view.py."""
 
 from datetime import date, timedelta
 from uuid import UUID

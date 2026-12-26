@@ -11,8 +11,8 @@ from finode.models import Posting
 from finode.schemas.account import AccountCreate, AccountUpdate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
-from finode.services.account_types import TYPE_KEYS, in_budget, type_key
-from finode.services.contact import ContactService
+from finode.services.ledger.account_types import TYPE_KEYS, in_budget, type_key
+from finode.services.people.contact import ContactService
 from tests.svc import services
 
 

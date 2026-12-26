@@ -308,7 +308,7 @@ const val OPENING_BALANCES = "Opening Balances"
 const val UNCATEGORISED_NAME = "Uncategorised"
 val CATEGORY_ROOTS = setOf("Expenses", "Income")
 
-/** services/account_types.py: the types, whether each is in the budget, its root and its icon. */
+/** services/ledger/account_types.py: the types, whether each is in the budget, its root and its icon. */
 val TYPE_NAMES = linkedMapOf(
     "assets.cash" to "Cash",
     "liabilities.cards" to "Credit",

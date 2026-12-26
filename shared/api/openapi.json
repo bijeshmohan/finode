@@ -4307,7 +4307,7 @@
         "type": "object"
       },
       "EnvelopeRowRead": {
-        "description": "One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second\nline, and how far its bar runs (what is left of the last fill).",
+        "description": "One envelope on the Envelopes page (services/budget/envelope.py): what is in it, its last fill or spend for the second\nline, and how far its bar runs (what is left of the last fill).",
         "properties": {
           "balance": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5762,7 +5762,7 @@
         "type": "object"
       },
       "LinePartRead": {
-        "description": "One piece of a row's second line (services/transaction_rows.LinePart): `joint` goes before it (\" \u00b7 \", \" to \",\n\" \u00b7 with \"), then the `icon` of the account type or person it names, if any, then `text` (\"HDFC Card (+1)\").",
+        "description": "One piece of a row's second line (services/pages/transaction_rows.LinePart): `joint` goes before it (\" \u00b7 \", \" to \",\n\" \u00b7 with \"), then the `icon` of the account type or person it names, if any, then `text` (\"HDFC Card (+1)\").",
         "properties": {
           "icon": {
             "anyOf": [
@@ -7435,7 +7435,7 @@
         "type": "object"
       },
       "RegisterRowRead": {
-        "description": "One entry on an account's or a category's own page (services/transaction_rows.RegisterRow).",
+        "description": "One entry on an account's or a category's own page (services/pages/transaction_rows.RegisterRow).",
         "properties": {
           "amount": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -7683,7 +7683,7 @@
         "type": "object"
       },
       "RowRead": {
-        "description": "One row of a list of transactions (services/transaction_rows.TransactionRow).",
+        "description": "One row of a list of transactions (services/pages/transaction_rows.TransactionRow).",
         "properties": {
           "amount": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -10201,7 +10201,7 @@
         "type": "object"
       },
       "WaitingSummaryRead": {
-        "description": "Entries saved without a category (services/categorise.py): how many, and what they spent and earned.",
+        "description": "Entries saved without a category (services/ledger/categorise.py): how many, and what they spent and earned.",
         "properties": {
           "count": {
             "title": "Count",
@@ -16477,7 +16477,7 @@
     },
     "/api/views/coming-up": {
       "get": {
-        "description": "What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`\n(where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and its\n`transaction_id`; a day's `total` when every row goes one way and there is more than one.",
+        "description": "What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`\n(where the money comes from and goes, services/pages/transaction_rows.row_line), `amount`, `income`, and its\n`transaction_id`; a day's `total` when every row goes one way and there is more than one.",
         "operationId": "coming_up_view_api_views_coming_up_get",
         "parameters": [
           {

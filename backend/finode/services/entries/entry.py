@@ -1,0 +1,356 @@
+"""Saving an entry from the Add screen, whatever it turns out to be: an ordinary entry (its rows' categories posting on
+Expenses or Income), money to or from a person (a loan, a borrowing, paying back what is owed), or an expense or income
+that names a person as a gift, or a bill or an income shared with people (the form's Split: entry_share turns it into
+what expense_sharing and income_sharing record). Editing first releases what the entry was (a loan, a shared bill,
+shared income), and rolls all of it back when the new version is refused. /api/entries saves through here."""
+
+from collections.abc import Iterable, Mapping
+from uuid import UUID
+
+from pydantic import ValidationError
+
+from ...clock import local_today
+from ...models.transaction import PostingSide
+from ...schemas.contact import TransferCreate
+from ...schemas.entry import EntryForm, EntryRow, EntrySaved, ExpenseShare
+from ...schemas.transaction import PostingBase, PostingCreate, TransactionCreate, TransactionUpdate
+from ..ledger.account import AccountService
+from ..ledger.category import CategoryService
+from ..ledger.transaction import TransactionService
+from ..people.contact import ContactService
+from ..people.expense_sharing import ExpenseSharingService
+from ..people.income_sharing import IncomeSharingService
+from ..people.transfer import TransferService
+from .entry_share import expense_create, income_create
+from .validation import validation_message
+
+ASSET_LIKE = ("Assets", "Liabilities")
+
+
+def root_of(roots: Mapping[UUID, str], account_id: UUID | None) -> str | None:
+    """The top-level account (Assets, Expenses…) of a line's account; none for a line that names only a category."""
+    return roots.get(account_id) if account_id is not None else None
+
+
+def infer_kind(postings: Iterable[PostingBase | PostingCreate], roots: Mapping[UUID, str]) -> str:
+    """What a set of postings is, for the form's Expense / Income / Transfer buttons: an expense is money from
+    assets or liabilities into expenses, income comes from income into them, a transfer is between them;
+    anything else (equity, refunds, mixed) is "other", which offers every account."""
+    credit = {root_of(roots, p.account_id) for p in postings if p.side == PostingSide.CREDIT}
+    debit = {root_of(roots, p.account_id) for p in postings if p.side == PostingSide.DEBIT}
+    if debit == {"Expenses"} and credit and credit <= set(ASSET_LIKE):
+        return "expense"
+    if credit == {"Income"} and debit and debit <= set(ASSET_LIKE):
+        return "income"
+    if credit and debit and credit <= set(ASSET_LIKE) and debit <= set(ASSET_LIKE):
+        return "transfer"
+    return "other"
+
+
+def named_person(person: UUID | None, kind: str) -> tuple[UUID | None, str]:
+    """The person an expense or income names as its payee (the `@` in the payee field), and which way the gift went."""
+    if person is None:
+        return None, "sent"
+    if kind not in ("expense", "income"):
+        raise ValueError("a person can be named on an expense or an income only: use a transfer to lend or borrow!")
+    return person, "sent" if kind == "expense" else "received"
+
+
+def no_envelopes(form: EntryForm, what: str) -> None:
+    """The form chooses envelopes for ordinary entries and bills; what people's entries need is filed from their page."""
+    if form.envelopes:
+        raise ValueError(f"envelopes are not chosen here for {what}: set them on the entry's page!")
+
+
+def person_transfer(people: set[UUID], rows: list[EntryRow], form: EntryForm) -> tuple[UUID, TransferCreate]:
+    """The loan or borrowing the form describes: one person and one of your accounts, one amount. A person on the To side
+    is money lent to them, on the From side money borrowed from them. Kept outside the budget (`form.outside`), the
+    person's row may carry the category of the crossing."""
+    mine = [r for r in rows if r.choice not in people]
+    theirs = [r for r in rows if r.choice in people]
+    if len(rows) != 2 or len(theirs) != 1 or len(mine) != 1 or theirs[0].side == mine[0].side:
+        raise ValueError("a person goes on one side, one of your accounts on the other, for one amount!")
+    person = theirs[0].choice
+    if person is None or mine[0].choice is None:
+        raise ValueError("a person goes on one side, one of your accounts on the other, for one amount!")
+    if theirs[0].amount != mine[0].amount:
+        raise ValueError("the amount to or from a person must be the same on both sides!")
+    sent = theirs[0].side == PostingSide.DEBIT  # the money goes to them
+    data: dict[str, object] = {
+        "direction": "sent" if sent else "received",
+        "purpose": "loan" if sent else "borrowing",
+        "amount": theirs[0].amount,
+        "account_id": mine[0].choice,
+        "description": (form.comment or "").strip() or None,
+        "outside": form.outside,
+    }
+    if form.outside:
+        data["category_id"] = theirs[0].category_id
+    elif theirs[0].category_id is not None:
+        raise ValueError("money lent or borrowed inside the budget is a transfer: it takes no category!")
+    if form.date:
+        data["date"] = form.date  # without one, the transfer is dated today
+    return person, TransferCreate.model_validate(data)
+
+
+def postings_of(
+    rows: list[EntryRow], places: Mapping[UUID, UUID], blank: Mapping[PostingSide, UUID] | None = None
+) -> list[PostingCreate]:
+    """The rows as postings: a row whose choice is a category (a key of `places`: category id -> the Expenses or Income
+    account it posts to) is a line on that account labelled with the category. A row with no choice (`blank`: side ->
+    the Expenses or Income account) is a line on Expenses (To) or Income (From) with no category."""
+    out = []
+    for row in rows:
+        if row.choice is None:
+            if blank is None:
+                raise ValueError("every posting needs an account!")
+            account_id, category_id = blank[row.side], None
+        else:
+            account_id = places.get(row.choice, row.choice)
+            category_id = row.choice if row.choice in places else row.category_id
+        out.append(
+            PostingCreate(
+                account_id=account_id,
+                side=row.side,
+                amount=row.amount,
+                category_id=category_id,
+                posted_on=row.posted_on,
+            )
+        )
+    return out
+
+
+def check_blank(rows: list[EntryRow], people: set[UUID]) -> None:
+    """A row may go without a category (2026-12-13, the owner's choice: recording and saying what it was for are two
+    steps). On an entry that touches the budget its line is saved as Uncategorised and waits on Budgets to be filed
+    (services/ledger/categorise.py); on money that stays outside the budget (on a Reserve or a Loan alone: interest added to a
+    loan) it has no category at all. An entry with a person on it (a loan, a gift) still says what it was for."""
+    if all(r.choice is not None for r in rows):
+        return
+    if any(r.choice in people for r in rows):
+        raise ValueError("say what it was for: pick a category. Money with a person always names one!")
+
+
+class EntryService:
+    def __init__(
+        self,
+        transactions: TransactionService,
+        accounts: AccountService,
+        categories: CategoryService,
+        contacts: ContactService,
+        transfers: TransferService,
+        expenses: ExpenseSharingService,
+        incomes: IncomeSharingService,
+    ):
+        self.transactions = transactions
+        self.accounts = accounts
+        self.categories = categories
+        self.contacts = contacts
+        self.transfers = transfers
+        self.expenses = expenses
+        self.incomes = incomes
+
+    def category_places(self) -> dict[UUID, UUID]:
+        """Where a line labelled with each category posts: the Expenses account for a spending one, Income for an
+        earning one."""
+        roots = {a.name: a.id for a in self.accounts.list() if a.parent_id is None}
+        return {
+            c.id: roots["Expenses" if c.kind == "expense" else "Income"]
+            for c in self.categories.list(include_closed=True)
+        }
+
+    def blank_places(self) -> dict[PostingSide, UUID]:
+        """Where a row with no category posts: Expenses on the To side, Income on the From side."""
+        roots = {a.name: a.id for a in self.accounts.list() if a.parent_id is None}
+        return {PostingSide.DEBIT: roots["Expenses"], PostingSide.CREDIT: roots["Income"]}
+
+    def check_blank(self, rows: list[EntryRow]) -> None:
+        check_blank(rows, self._people())
+
+    def postings(self, rows: list[EntryRow]) -> list[PostingCreate]:
+        self.check_blank(rows)
+        return postings_of(rows, self.category_places(), self.blank_places())
+
+    def _people(self) -> set[UUID]:
+        return {c.id for c in self.contacts.people()} if self.contacts.has_people() else set()
+
+    def with_people(self, form: EntryForm) -> bool:
+        """Whether the form names a person anywhere: a loan, a gift, a shared bill or income."""
+        if form.share is not None or form.payee_contact is not None:
+            return True
+        return bool(self._people() & {r.choice for r in form.rows})
+
+    def _shared_id(self, transaction_id: UUID | None) -> UUID:
+        if transaction_id is None:  # a confirmed bill always has its entry
+            raise ValueError("the shared bill has no entry!")
+        return transaction_id
+
+    def _create_shared(self, form: EntryForm, people: set[UUID], key: str | None) -> EntrySaved:
+        comment = (form.comment or "").strip() or None
+        if isinstance(form.share, ExpenseShare):
+            bill = self.expenses.create(
+                expense_create(form, form.share, people),
+                key=key,
+                comment=comment,
+                tags=form.tags,
+                related_id=form.related_id,
+                envelopes=form.envelopes,
+            )
+            return EntrySaved(transaction_id=self._shared_id(bill.transaction_id), recorded="expense-shared")
+        if form.share is None:
+            raise ValueError("nothing is shared!")
+        no_envelopes(form, "income shared with people")
+        income = self.incomes.create(
+            income_create(form, form.share, people),
+            key=key,
+            comment=comment,
+            tags=form.tags,
+            related_id=form.related_id,
+        )
+        return EntrySaved(transaction_id=income.transaction_id, recorded="income-shared")
+
+    def _replay(self, transaction_id: UUID) -> EntrySaved:
+        """What an entry saved earlier with the same key was recorded as, read back instead of saving it twice."""
+        purposes = {r.purpose for r in self.contacts.made_of(transaction_id)}
+        if "expense" in purposes:
+            return EntrySaved(transaction_id=transaction_id, recorded="expense-shared")
+        if "income" in purposes:
+            return EntrySaved(transaction_id=transaction_id, recorded="income-shared")
+        return EntrySaved(transaction_id=transaction_id, recorded="transfer" if purposes else "transaction")
+
+    def _update_shared(
+        self, transaction_id: UUID, form: EntryForm, people: set[UUID], purposes: set[str]
+    ) -> EntrySaved:
+        comment = (form.comment or "").strip() or None
+        if form.date is None:  # without one, the entry keeps its own (as an ordinary edit does)
+            entry = self.transactions.read(transaction_id)
+            if entry is None:
+                raise LookupError("transaction not found")
+            form = form.model_copy(update={"date": entry.date})
+        if isinstance(form.share, ExpenseShare):
+            self.release(transaction_id, purposes, "bill")
+            self.expenses.convert(
+                transaction_id,
+                expense_create(form, form.share, people),
+                comment,
+                form.tags,
+                form.related_id,
+                form.envelopes,
+            )
+            return EntrySaved(transaction_id=transaction_id, recorded="expense-shared")
+        if form.share is None:
+            raise ValueError("nothing is shared!")
+        no_envelopes(form, "income shared with people")
+        self.release(transaction_id, purposes, "income")
+        self.incomes.convert(
+            transaction_id, income_create(form, form.share, people), comment, form.tags, form.related_id
+        )
+        return EntrySaved(transaction_id=transaction_id, recorded="income-shared")
+
+    def create(self, form: EntryForm, key: str | None = None, transaction_id: UUID | None = None) -> EntrySaved:
+        """Record a new entry. Nothing is kept when any part of it is refused. `key` (the client's idempotency key, such
+        as a phone sending what it saved while offline) is remembered with the entry, in the same commit: the same key
+        again answers with that entry instead of a second one. `transaction_id` is the id a phone gave an ordinary
+        entry it saved in its own books first (services/sync/phone.py)."""
+        if key and (found := self.transfers.ob.request(key)) is not None:
+            return self._replay(found.transaction_id)
+        people = self._people()
+        try:
+            if form.share is not None:
+                return self._create_shared(form, people, key)
+            if people & {r.choice for r in form.rows}:
+                if form.tags or form.related_id:
+                    raise ValueError("tags and related entries are not available for money moved to or from a person!")
+                no_envelopes(form, "money moved to or from a person")
+                person, data = person_transfer(people, form.rows, form)
+                return EntrySaved(transaction_id=self.transfers.move(person, data, key), recorded="transfer")
+            gift, way = named_person(form.payee_contact, form.kind)
+            entry = self.transactions.create(
+                TransactionCreate(
+                    date=form.date or local_today(),
+                    payee=(form.payee or "").strip() or None,
+                    comment=(form.comment or "").strip() or None,
+                    postings=self.postings(form.rows),
+                    related_id=form.related_id,
+                    tags=form.tags,
+                    envelopes=form.envelopes or [],
+                ),
+                commit=False,
+                transaction_id=transaction_id,
+            )
+            if gift is not None:
+                self.transfers.name_gift(entry.id, gift, way)
+            self.transfers.remember(key, entry.id)
+            self.transactions.save()
+            return EntrySaved(transaction_id=entry.id, recorded="transaction")
+        except ValidationError as e:
+            self.transactions.discard()
+            raise ValueError(validation_message(e)) from None
+        except Exception:
+            self.transactions.discard()
+            raise
+
+    def release(self, transaction_id: UUID, purposes: set[str], keep: str) -> None:
+        """Before an entry made through people is saved as something else, what it was goes: a loan or borrowing, a bill
+        shared with people, or income shared with people. `keep` names what it is about to become when that replaces the
+        old records itself ("loan", "bill" or "income"). Anything else a person made is not edited here. The caller rolls
+        back if what follows fails."""
+        if not purposes:
+            return
+        if purposes == {"expense"}:
+            if keep != "bill":
+                self.expenses.detach(transaction_id)
+        elif purposes == {"income"}:
+            if keep != "income":
+                self.incomes.detach(transaction_id)
+        elif purposes <= {"loan", "borrowing"}:
+            if keep != "loan":
+                self.transfers.detach(transaction_id)
+        else:
+            raise ValueError(
+                "only a loan, a borrowing, or a bill or income shared with people can be changed here: use the "
+                "person's page!"
+            )
+
+    def update(self, transaction_id: UUID, form: EntryForm) -> EntrySaved:
+        """Change an entry into what the form now says, releasing what it was first; all of it or nothing."""
+        people = self._people()
+        purposes = {r.purpose for r in self.contacts.made_of(transaction_id)}
+        try:
+            if form.share is not None:
+                return self._update_shared(transaction_id, form, people, purposes)
+            if people & {r.choice for r in form.rows}:
+                # A person on one side of a transfer: the entry becomes (or stays) a loan or a borrowing, in place.
+                no_envelopes(form, "money moved to or from a person")
+                self.release(transaction_id, purposes, "loan")
+                person, loan = person_transfer(people, form.rows, form)
+                self.transfers.convert(transaction_id, person, loan, form.tags, form.related_id)
+                return EntrySaved(transaction_id=transaction_id, recorded="transfer")
+            self.release(transaction_id, purposes, "")  # edited back into an ordinary entry
+            gift, way = named_person(form.payee_contact, form.kind)
+            if gift is not None or self.transfers.gift_of(transaction_id) is not None:
+                self.transfers.name_gift(transaction_id, gift, way)  # saved with the entry below
+            changes: dict[str, object] = {
+                "payee": (form.payee or "").strip() or None,
+                "comment": (form.comment or "").strip() or None,
+                "postings": self.postings(form.rows),
+                "related_id": form.related_id,
+                "tags": form.tags,
+            }
+            if form.envelopes is not None:
+                changes["envelopes"] = form.envelopes
+            if form.date:
+                changes["date"] = form.date  # without one, the entry keeps its own
+            self.transactions.update(transaction_id, TransactionUpdate.model_validate(changes))
+            return EntrySaved(transaction_id=transaction_id, recorded="transaction")
+        except ValidationError as e:
+            self.transactions.discard()
+            raise ValueError(validation_message(e)) from None
+        except ValueError as e:
+            self.transactions.discard()
+            if "not found" in str(e) and f"'{transaction_id}'" in str(e):
+                raise LookupError("transaction not found") from None
+            raise
+        except Exception:
+            self.transactions.discard()
+            raise

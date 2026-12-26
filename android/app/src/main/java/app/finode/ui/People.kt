@@ -46,7 +46,7 @@ import java.time.LocalDate
 import androidx.compose.material3.MaterialTheme
 
 // People: who owes whom with each person, what is still open and what was done together. Every figure and line is the
-// server's (services/people_view.py); these screens only show it and send what the person chose.
+// server's (services/pages/people_view.py); these screens only show it and send what the person chose.
 
 private fun owesLine(net: String, name: String? = null): String = when (signOf(net)) {
     Sign.IN -> if (name != null) "$name owes you" else "Owes you"

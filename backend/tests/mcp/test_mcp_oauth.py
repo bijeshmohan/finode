@@ -11,7 +11,7 @@ from finode.config import settings
 from finode.main import app
 from finode.mcp_server import transport
 from finode.repositories.oauth_grant import OAuthGrantRepository
-from finode.services.oauth_grant import OAuthGrantService
+from finode.services.access.oauth_grant import OAuthGrantService
 from tests.books import post_account
 from tests.conftest import TEST_USER_ID
 from tests.mcputil import ToolFailed, mcp_client, payload, running_app

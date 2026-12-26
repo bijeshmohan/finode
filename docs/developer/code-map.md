@@ -6,8 +6,8 @@ Where everything lives, and where to start reading. For how the pieces fit toget
 
 1. `backend/finode/main.py` — what is wired together.
 2. `backend/finode/dependencies.py` — how a request becomes "this user" with services attached.
-3. `backend/finode/services/transaction.py` — the ledger rules (`_resolve` is the heart).
-4. `backend/finode/services/budget.py` — the budget arithmetic (`_compute`, `_roll`).
+3. `backend/finode/services/ledger/transaction.py` — the ledger rules (`_resolve` is the heart).
+4. `backend/finode/services/budget/budget.py` — the budget arithmetic (`_compute`, `_roll`).
 5. `backend/finode/routers/views.py` with `frontend/src/features/accounts/AccountsPage.tsx` — one screen end to end: the view the server builds and the app that shows it.
 
 ## `backend/finode/` at the top level
@@ -38,10 +38,25 @@ Where everything lives, and where to start reading. For how the pieces fit toget
 | `models/` | SQLModel tables: `book` (the set of books a ledger is kept in), `account`, `transaction` (+ `Posting`), `category` (budget categories), `contact` (contacts and their two accounts), `budget` (allocations), `tag` (tags and the entries that carry them), `profile`, `api_token`, `oauth_grant`, `auth` (mirror of Supabase `users`), `utils` (timestamps, the `Amount` column type) |
 | `schemas/` | Pydantic shapes per entity: `*Base`, `*Create`, `*Read`, `*Update` |
 | `repositories/` | tenant-scoped queries; `cache` remembers reads for one request (dropped on any write) |
-| `services/` | `account`, `cards` (a card's statement and due dates), `category`, `contact` (people with a "Due from" and a "Due to" account), `contact_errors`, `transfer`, `expense_sharing`, `income_sharing`, `splits`, `settlement`, `obligation`, `netting` (nobody is owed both ways), `contact_summary` (what is done with a person), `transaction`, `budget`, `coming_up` (entries dated ahead), `report`, `todo` (the to-do bell), `profile`, `data`, `backup`, `erase`, `api_token`, `oauth_grant`, `payee_suggestions` (the Add screen's payee chips), `transaction_rows` (how every list's rows read: title, second line, kind, the month's page, a transaction's details; shared by every view), `home` (Home's glance and first steps), `accounts_view` (the Accounts page and an account's page: kinds, each card's quiet line, the register; where the account form starts), `categories_view` (the Categories page and a category's page for a month; where the category form starts), `budget_view` (the month a spending category's page is asked for), `coming_up_view` (the Coming up list by day: each row's title and second line, a day's total when it adds up), `people_view` (the People list and a person's page: each person's quiet line, the open amounts and activity with what each is called, an entry's sheet; reversing an entry the way its kind is undone; a person added with an opening balance, all or nothing), `account_tree` (the accounts as a tree), `entry` (saving the Add screen: `/api/entries`), `entry_share` (the Add screen's Split: a bill or an income shared with people, and its starting values), `entry_form` (where the Add screen starts: blank, from an account, a repeat, an edit…), `pickers` (what the account and category pickers offer, and where a new account can go), `simple`, `validation` |
+| `services/` | the business rules, in groups (below) |
 | `routers/` | the JSON API (`/api`, all of it listed in [api.md](api.md)): `accounts`, `categories`, `contacts`, `transfers`, `settlements`, `shared_expenses`, `shared_incomes`, `transactions`, `tags`, `profile`, `budget`, `reports`, `todo`, `data` (also Erase and Delete my account), `auth` (sign-in for the finode app), `assistants` (tokens, connected apps, consent), `entries` (the Add screen's save), `views` (one screen of the finode app per call: Home, Transactions, a transaction's details, the Add screen and its related picker, Accounts, Categories, Budgets, the to-do bell, Coming up, People, a person and their entries, the opening balance form); `contact_utils` is what the people routes share (the retry header, how a refusal is answered) |
 | `mcp_server/` | `transport` (auth, rate limit), `tools`, `accounts` and `categories` (name lookup), `context` |
 | `ledger/` | journal format parser and writer (import and export) |
+
+### The groups of `services/`
+
+A group uses only the ones named here, never the other way round (`backend/tests/guards/test_service_groups.py`). A new service goes into the group it is about.
+
+| Group | What is in it | Uses |
+|---|---|---|
+| `ledger/` | `account`, `account_types`, `account_tree`, `category`, `categorise`, `transaction`, `cards` (a card's statement and due dates), `envelope_split` (how an entry's money that left the budget is split across envelopes), `splits` (sharing out an amount), `net_worth`, `report`, `profile`, `row_icon`, `simple` | nothing |
+| `budget/` | `envelope`, `budget` (a month read through the envelopes), `coming_up` (entries dated ahead) | `ledger` |
+| `people/` | `contact`, `contact_errors`, `contact_summary`, `transfer`, `expense_sharing`, `income_sharing`, `settlement`, `obligation`, `netting` (nobody is owed both ways) | `ledger` |
+| `pages/` | what each screen reads: `home`, `accounts_view`, `categories_view`, `budget_view`, `people_view`, `coming_up_view`, `transaction_rows` (how every list's rows read), `pickers`, `todo` (the to-do bell) | `ledger`, `budget`, `people` |
+| `entries/` | saving an entry from a form: `entry`, `entry_share`, `entry_form` (where the form starts), `payee_suggestions`, `validation` | `ledger`, `people`, `pages` |
+| `data/` | `backup`, `data` (import and export), `erase`, `cash_flow` and `flatten` (older files) | `ledger`, `people` |
+| `sync/` | `sync` (the change feed), `phone` (the changes a phone sends) | `ledger`, `budget`, `entries` |
+| `access/` | `api_token`, `oauth_grant` | nothing |
 
 ## Tests
 
@@ -85,9 +100,9 @@ Where everything lives, and where to start reading. For how the pieces fit toget
 
 | I want to… | Start at |
 |---|---|
-| change a ledger rule | `services/transaction.py::_resolve`, then add a test and keep `trial_balance().balanced` |
-| add or change what a category is, or how a line gets one | `services/category.py`, `repositories/category.py`, `TransactionRepository._line_categories`, `TransactionService._check_categories` |
-| change the budget arithmetic | `services/budget.py::_compute` / `_roll`, `backend/tests/budget/test_budget.py` |
+| change a ledger rule | `services/ledger/transaction.py::_resolve`, then add a test and keep `trial_balance().balanced` |
+| add or change what a category is, or how a line gets one | `services/ledger/category.py`, `repositories/category.py`, `TransactionRepository._line_categories`, `TransactionService._check_categories` |
+| change the budget arithmetic | `services/budget/budget.py::_compute` / `_roll`, `backend/tests/budget/test_budget.py` |
 | add a screen | a view in `routers/views.py` built by a `services/*_view.py`, classified in `backend/tests/guards/test_isolation.py` and held in `backend/tests/guards/test_query_counts.py`; `npm run gen:api`; a route in `frontend/src/app/router.tsx` and a folder in `frontend/src/features/` |
 | add an MCP tool | `mcp_server/tools.py` (add to `READ_TOOLS`, `WRITE_TOOLS` or `MANAGE_TOOLS`), update `INSTRUCTIONS` if a rule changed; a read tool also gets a call in `backend/tests/mcp/test_mcp_smoke.py` |
 | add a setting for people | a column on `profiles`, a migration, a field on `ProfileUpdate`, a row on `features/settings/SettingsPage.tsx` |

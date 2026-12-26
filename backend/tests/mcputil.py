@@ -13,7 +13,7 @@ from finode.main import app
 from finode.mcp_server import context
 from finode.repositories.api_token import ApiTokenRepository
 from finode.schemas.api_token import ApiTokenCreate
-from finode.services.api_token import ApiTokenService
+from finode.services.access.api_token import ApiTokenService
 
 
 def make_token(session: Session, user, name: str = "Claude", scope: str = "write") -> str:

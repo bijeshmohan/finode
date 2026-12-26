@@ -30,7 +30,7 @@ def test_check_icon():
 
 
 def test_every_account_type_has_a_drawn_icon():
-    from finode.services.account_types import TYPE_ICONS, TYPE_KEYS
+    from finode.services.ledger.account_types import TYPE_ICONS, TYPE_KEYS
 
     app = json.loads((SHARED / "icons" / "category-icons.json").read_text())
     assert set(TYPE_ICONS) == set(TYPE_KEYS)

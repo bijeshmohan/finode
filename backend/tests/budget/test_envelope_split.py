@@ -1,4 +1,4 @@
-"""An entry's envelope split (services/envelope_split.py): envelopes are apart from categories (the owner's rule,
+"""An entry's envelope split (services/ledger/envelope_split.py): envelopes are apart from categories (the owner's rule,
 2026-12-19), and money that leaves the budget's accounts is split across them by amount."""
 
 import pytest

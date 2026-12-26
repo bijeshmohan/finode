@@ -1,7 +1,7 @@
 import Foundation
 
-/// Categories, and the entries that wait for a category or an envelope (services/categorise.py and
-/// services/categories_view.py).
+/// Categories, and the entries that wait for a category or an envelope (services/ledger/categorise.py and
+/// services/pages/categories_view.py).
 struct SortingPages {
     let ledger: Ledger
     let today: CalendarDay

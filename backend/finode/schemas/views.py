@@ -21,7 +21,7 @@ Kind = Literal["expense", "income", "transfer"]
 
 
 class LinePartRead(BaseModel):
-    """One piece of a row's second line (services/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
+    """One piece of a row's second line (services/pages/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
     " · with "), then the `icon` of the account type or person it names, if any, then `text` ("HDFC Card (+1)")."""
 
     text: str
@@ -30,7 +30,7 @@ class LinePartRead(BaseModel):
 
 
 class RowRead(BaseModel):
-    """One row of a list of transactions (services/transaction_rows.TransactionRow)."""
+    """One row of a list of transactions (services/pages/transaction_rows.TransactionRow)."""
 
     id: UUID
     date: Date
@@ -43,7 +43,7 @@ class RowRead(BaseModel):
     # One account's opening balance: several on one day fold into one row.
     is_opening: bool
     related: RelatedRef | None
-    # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
+    # The icon the row leads with (services/ledger/row_icon.py; finode/category_icons.py).
     icon: str
     # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
     tint: str | None = None
@@ -75,7 +75,7 @@ class UpcomingRead(BaseModel):
     income: bool
     # Spending ("−"), earning ("+") or a move between accounts (no sign).
     kind: Kind
-    # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
+    # The icon the row leads with (services/ledger/row_icon.py; finode/category_icons.py).
     icon: str
     # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
     tint: str | None = None
@@ -395,7 +395,7 @@ class AccountCard(BaseModel):
     owed: bool
     closed: bool
     pinned: bool
-    # Its type's icon (services/account_types.TYPE_ICONS); null for an account with no type.
+    # Its type's icon (services/ledger/account_types.TYPE_ICONS); null for an account with no type.
     icon: str | None
     # Inside the budget (Cash, Credit): its type's icon is drawn blue; outside it (Reserve, Loan) grey (2026-12-14).
     in_budget: bool
@@ -438,7 +438,7 @@ class AccountsView(BaseModel):
 
 
 class RegisterRowRead(BaseModel):
-    """One entry on an account's or a category's own page (services/transaction_rows.RegisterRow)."""
+    """One entry on an account's or a category's own page (services/pages/transaction_rows.RegisterRow)."""
 
     id: UUID
     date: Date
@@ -588,7 +588,7 @@ class CategoryFormView(BaseModel):
 
 
 class WaitingSummaryRead(BaseModel):
-    """Entries saved without a category (services/categorise.py): how many, and what they spent and earned."""
+    """Entries saved without a category (services/ledger/categorise.py): how many, and what they spent and earned."""
 
     count: int
     spent: Decimal
@@ -621,7 +621,7 @@ class ComingRowRead(BaseModel):
     kind: Kind
     # The entry dated ahead.
     transaction_id: UUID
-    # The icon the row leads with (services/row_icon.py; finode/category_icons.py).
+    # The icon the row leads with (services/ledger/row_icon.py; finode/category_icons.py).
     icon: str
     # The colour the person picked for the category it leads with; null: the icon's own (category-icons.json).
     tint: str | None = None
@@ -766,7 +766,7 @@ class OpeningFormView(BaseModel):
 
 
 class EnvelopeRowRead(BaseModel):
-    """One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second
+    """One envelope on the Envelopes page (services/budget/envelope.py): what is in it, its last fill or spend for the second
     line, and how far its bar runs (what is left of the last fill)."""
 
     envelope_id: UUID
@@ -802,7 +802,7 @@ class EnvelopesView(BaseModel):
     # Credit account.
     credit: EnvelopeRowRead | None = None
     to_categorise: WaitingSummaryRead
-    # Entries whose money left the budget and is not all in envelopes yet, and how much waits (services/envelope.py).
+    # Entries whose money left the budget and is not all in envelopes yet, and how much waits (services/budget/envelope.py).
     to_file: int = 0
     to_file_total: Decimal = Decimal(0)
     # Entries to sort (2026-12-20): those not all in envelopes or with a part on no category, counted once.

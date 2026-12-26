@@ -22,9 +22,9 @@ from finode.repositories.api_token import ApiTokenRepository
 from finode.repositories.oauth_grant import OAuthGrantRepository
 from finode.routers import data as data_router
 from finode.schemas.api_token import ApiTokenCreate
-from finode.services.api_token import ApiTokenService
-from finode.services.erase import EraseService
-from finode.services.oauth_grant import OAuthGrantService
+from finode.services.access.api_token import ApiTokenService
+from finode.services.access.oauth_grant import OAuthGrantService
+from finode.services.data.erase import EraseService
 from tests.books import post_account
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import rich  # noqa: F401

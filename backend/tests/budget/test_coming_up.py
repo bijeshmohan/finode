@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from finode.services.budget import BudgetError
+from finode.services.budget.budget import BudgetError
 from tests.books import leg, post_account
 from tests.svc import envelopes, month, plain, services, signed_in
 
@@ -34,8 +34,8 @@ def entry(client, accounts, on, payee="Shop", amount="100", **extra):
 
 
 def coming_up(client):
-    """What is coming up (services/coming_up.py), as the Coming up screen and the to-do bell read it."""
-    from finode.services.coming_up import ComingUpService
+    """What is coming up (services/budget/coming_up.py), as the Coming up screen and the to-do bell read it."""
+    from finode.services.budget.coming_up import ComingUpService
 
     session, user = signed_in(client)
     s = services(session, user)
@@ -49,8 +49,8 @@ def coming(client, through=None):
 @pytest.fixture
 def fake_today(monkeypatch):
     """A day far ahead, so nothing real is due: the entries here are all dated after it."""
-    monkeypatch.setattr("finode.services.coming_up.local_today", lambda: FAKE_TODAY)
-    monkeypatch.setattr("finode.services.budget.local_today", lambda: FAKE_TODAY)
+    monkeypatch.setattr("finode.services.budget.coming_up.local_today", lambda: FAKE_TODAY)
+    monkeypatch.setattr("finode.services.budget.budget.local_today", lambda: FAKE_TODAY)
     return FAKE_TODAY
 
 
@@ -99,7 +99,7 @@ def test_money_in_is_marked_and_a_mixed_list_has_no_total(client, accounts, root
 
 
 def test_looking_more_than_a_year_ahead_is_refused(client, accounts, monkeypatch):
-    monkeypatch.setattr("finode.services.coming_up.local_today", lambda: date(2998, 1, 1))
+    monkeypatch.setattr("finode.services.budget.coming_up.local_today", lambda: date(2998, 1, 1))
     assert coming(client, through="2998-12-31")["through"] == "2998-12-31"
     with pytest.raises(BudgetError):
         coming(client, through="2999-01-05")

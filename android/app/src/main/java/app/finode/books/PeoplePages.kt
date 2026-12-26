@@ -12,8 +12,8 @@ import app.finode.money.groupingFor
 import app.finode.money.monthName
 import java.math.BigDecimal
 
-/** People: the list, a person's page and an entry done with them (services/people_view.py, services/contact.py and
- * services/contact_summary.py). What is owed counts entries dated ahead too. */
+/** People: the list, a person's page and an entry done with them (services/pages/people_view.py, services/people/contact.py and
+ * services/people/contact_summary.py). What is owed counts entries dated ahead too. */
 class PeoplePages(private val ledger: Ledger) {
     /** What a person owes and is owed, inside the budget and outside it. */
     internal inner class Person(val contact: ContactRow) {

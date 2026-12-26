@@ -1,5 +1,5 @@
 """JSON API for the finode app's screens (`/api/views`): one call answers what one screen shows, built from the
-server's own rows (services/transaction_rows.py), so the app works out nothing the server already knows."""
+server's own rows (services/pages/transaction_rows.py), so the app works out nothing the server already knows."""
 
 import calendar
 from collections.abc import Iterable
@@ -104,10 +104,14 @@ from ..schemas.views import (
     WatchRead,
     WorthRead,
 )
-from ..services import budget_view, cards
-from ..services import people_view as people_view_service
-from ..services.account_tree import Node, build_tree
-from ..services.account_types import (
+from ..services.budget.budget import BudgetError
+from ..services.budget.envelope import ZERO, EnvelopeError
+from ..services.entries.entry_form import EditStart, EntryStart, edit_start, new_start
+from ..services.entries.entry_share import expense_create, expense_start, income_create, income_start
+from ..services.entries.validation import validation_message
+from ..services.ledger import cards
+from ..services.ledger.account_tree import Node, build_tree
+from ..services.ledger.account_types import (
     BUDGET_KEYS,
     TYPE_ICONS,
     TYPE_KEYS,
@@ -115,7 +119,10 @@ from ..services.account_types import (
     TYPE_ROOTS,
     type_icon,
 )
-from ..services.accounts_view import (
+from ..services.ledger.categorise import WaitingSummary
+from ..services.pages import budget_view
+from ..services.pages import people_view as people_view_service
+from ..services.pages.accounts_view import (
     AccountForm,
     account_page,
     accounts_page,
@@ -123,20 +130,15 @@ from ..services.accounts_view import (
     month_span,
     new_account_form,
 )
-from ..services.budget import BudgetError
-from ..services.categories_view import TABS, categories_page, category_form, category_page
-from ..services.categorise import WaitingSummary
-from ..services.coming_up_view import coming_days
-from ..services.entry_form import EditStart, EntryStart, edit_start, new_start
-from ..services.entry_share import expense_create, expense_start, income_create, income_start
-from ..services.envelope import ZERO, EnvelopeError
-from ..services.home import greeting, home_view
-from ..services.pickers import (
+from ..services.pages.categories_view import TABS, categories_page, category_form, category_page
+from ..services.pages.coming_up_view import coming_days
+from ..services.pages.home import greeting, home_view
+from ..services.pages.pickers import (
     category_groups,
     people_group,
     posting_groups,
 )
-from ..services.transaction_rows import (
+from ..services.pages.transaction_rows import (
     PAGE_SIZE,
     AccountIndex,
     LinePart,
@@ -150,7 +152,6 @@ from ..services.transaction_rows import (
     to_row,
     transaction_details,
 )
-from ..services.validation import validation_message
 from .contact_utils import refused
 
 router = APIRouter(prefix="/views", tags=["views"], dependencies=[Depends(require_authenticated_user)])
@@ -787,7 +788,7 @@ def todo_view(todo: Todo):
 @router.get("/coming-up", response_model=ComingUpView)
 def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories, through: date | None = None):
     """What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`
-    (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and its
+    (where the money comes from and goes, services/pages/transaction_rows.row_line), `amount`, `income`, and its
     `transaction_id`; a day's `total` when every row goes one way and there is more than one."""
     try:
         found = coming_days(service, accounts, categories, through)

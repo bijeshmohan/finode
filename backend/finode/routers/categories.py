@@ -15,7 +15,7 @@ from ..schemas.category import (
     CategoryRead,
     CategoryUpdate,
 )
-from ..services.account import SystemAccountError
+from ..services.ledger.account import SystemAccountError
 
 router = APIRouter(
     prefix="/categories",

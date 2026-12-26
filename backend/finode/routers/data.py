@@ -14,8 +14,8 @@ from ..dependencies import Backup, Data, Erase
 from ..limits import upload_limit_bytes
 from ..schemas.backup import RestoreSummary
 from ..schemas.data import Confirmation, DataOptions, ImportSummary
-from ..services.backup import BackupService
-from ..services.data import DataService, ImportRejected
+from ..services.data.backup import BackupService
+from ..services.data.data import DataService, ImportRejected
 
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
@@ -68,7 +68,7 @@ def import_data(data: Data, file: UploadFile | None = File(default=None), dry_ru
 
 
 def backup_response(backup: BackupService) -> Response:
-    """Everything the user recorded as one JSON file (see services/backup.py)."""
+    """Everything the user recorded as one JSON file (see services/data/backup.py)."""
     body = json.dumps(backup.export(), indent=1, ensure_ascii=False).encode("utf-8")
     return Response(
         body,

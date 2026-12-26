@@ -5,7 +5,7 @@ import app.finode.api.TransactionRow
 import app.finode.api.UpcomingRow
 import java.math.BigDecimal
 
-/** How an entry reads in every list (services/transaction_rows.py and services/row_icon.py): what it is called, its
+/** How an entry reads in every list (services/pages/transaction_rows.py and services/ledger/row_icon.py): what it is called, its
  * second line, which way the money went, and the icon it leads with. */
 class EntryRows(private val ledger: Ledger) {
     /** What a list says of a line's account: its name, and the icon beside it. */

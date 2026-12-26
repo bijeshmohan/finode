@@ -37,7 +37,7 @@ A row can come twice (it changed again between two pages): the later one wins, a
 
 ## Sending changes: `POST /api/sync`
 
-One change a request, oldest first: `{epoch, key, action}`. An action is **what the person did, not the rows it made**, so it goes through the same services as everywhere else (`services/phone.py`).
+One change a request, oldest first: `{epoch, key, action}`. An action is **what the person did, not the rows it made**, so it goes through the same services as everywhere else (`services/sync/phone.py`).
 
 | `do` | |
 |---|---|

@@ -1,6 +1,6 @@
 import Foundation
 
-/// An entry's own page (services/transaction_rows.py transaction_details), and the small lists: Coming up, the to-do bell
+/// An entry's own page (services/pages/transaction_rows.py transaction_details), and the small lists: Coming up, the to-do bell
 /// and Tags.
 struct EntryPages {
     let ledger: Ledger

@@ -1,4 +1,4 @@
-"""Converting older books (a restore of a file from before the four types, services/cash_flow.py): investment and loan
+"""Converting older books (a restore of a file from before the four types, services/data/cash_flow.py): investment and loan
 accounts become categories, every kept account moves straight under its root with the type of the built-in group it
 sat in (or the one chosen for it), the groups go, and no type is ever guessed. The kept accounts' balances never move."""
 
@@ -13,10 +13,10 @@ from finode.schemas.account import AccountBase
 from finode.schemas.category import CategoryCreate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
-from finode.services.account_types import TYPE_KEYS, in_budget
-from finode.services.cash_flow import CashFlowConversion, ConversionRefused
-from finode.services.contact import ContactService
-from finode.services.transaction import TransactionService
+from finode.services.data.cash_flow import CashFlowConversion, ConversionRefused
+from finode.services.ledger.account_types import TYPE_KEYS, in_budget
+from finode.services.ledger.transaction import TransactionService
+from finode.services.people.contact import ContactService
 from tests.conftest import TEST_USER_ID
 from tests.svc import services
 

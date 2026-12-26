@@ -1,5 +1,5 @@
 """An entry may be saved with no category (2026-12-13): it waits as Uncategorised on To sort and is filed
-later from its own page (services/categorise.py, `PUT /api/transactions/{transaction_id}/categories`)."""
+later from its own page (services/ledger/categorise.py, `PUT /api/transactions/{transaction_id}/categories`)."""
 
 import pytest
 

@@ -76,7 +76,7 @@ describes what is built today and is updated step by step.
 ## Build order
 
 1. This page and AGENTS.md (docs only). Done (PR 128).
-2. **Built (2026-12-17):** `envelope_moves` (migration `f7a9c1e3b5d8`), `EnvelopeService` (`services/envelope.py`),
+2. **Built (2026-12-17):** `envelope_moves` (migration `f7a9c1e3b5d8`), `EnvelopeService` (`services/budget/envelope.py`),
    `/api/envelopes`, the assistant tools `get_envelopes`, `get_envelope`, `fill_envelope`, `move_envelope_money`
    (the old budget tools stay until step 3), backup (`envelope_moves`), category merge and delete. Until the apps move,
    each `budget_allocations` row counts as a fill (negative: a take-back) on the 1st of its month, so the Budgets page

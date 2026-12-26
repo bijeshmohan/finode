@@ -16,7 +16,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** An entry's own page (services/transaction_rows.py transaction_details), and the small lists: Coming up, the to-do
+/** An entry's own page (services/pages/transaction_rows.py transaction_details), and the small lists: Coming up, the to-do
  * bell and Tags. */
 class EntryPages(private val ledger: Ledger, private val today: LocalDate, private val sorting: SortingPages) {
     private val rows = EntryRows(ledger)

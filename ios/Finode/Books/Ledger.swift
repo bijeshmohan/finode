@@ -187,7 +187,7 @@ func amountValue(_ text: String) -> Decimal {
 /// Text in the order of its Unicode values, as the server and the Android app sort.
 func inOrder(_ a: String, _ b: String) -> Bool { a.unicodeScalars.lexicographicallyPrecedes(b.unicodeScalars) }
 
-/// The four account types (services/account_types.py): the name, the icon, whether it is owed and in the budget.
+/// The four account types (services/ledger/account_types.py): the name, the icon, whether it is owed and in the budget.
 enum AccountTypes {
     static let all = ["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
     static let names = ["assets.cash": "Cash", "liabilities.cards": "Credit", "assets.investment": "Reserve", "liabilities.loan": "Loan"]

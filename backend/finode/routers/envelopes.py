@@ -22,7 +22,7 @@ from ..schemas.envelope import (
     EnvelopeSplitWrite,
     EnvelopeUpdate,
 )
-from ..services.envelope import EnvelopeError
+from ..services.budget.envelope import EnvelopeError
 
 router = APIRouter(
     prefix="/envelopes",

@@ -17,7 +17,7 @@ Balances are **derived on demand** from the legs, never stored. An entry's move 
 
 ## The numbers
 
-`services/envelope.py` (`EnvelopeService`), counted to today (or any day):
+`services/budget/envelope.py` (`EnvelopeService`), counted to today (or any day):
 
 - **Cash**: money in the budget's accounts (Cash less what is owed on Credit, people's accounts under them included).
 - **An envelope's balance**: every fill and move into it, less moves out and take-backs, less what was spent from it, since budgeting started. Below zero it is **short**, and it stays short until money is moved in: there is no monthly reset.
@@ -36,7 +36,7 @@ flowchart LR
 - Spending **before the first fill** is shown but in no envelope: cash is the balance now and that spending already left it.
 - **Uncategorised** spending is in no envelope, so it lowers Unallocated until it is filed.
 
-`services/budget.py` (`BudgetService`) reads one month through the envelopes for `/api/views/home` (the phones' widgets) and a category's page: what was put into each envelope that month (*assigned*), spent from it (*activity*) and is in it at the month's end (*available*).
+`services/budget/budget.py` (`BudgetService`) reads one month through the envelopes for `/api/views/home` (the phones' widgets) and a category's page: what was put into each envelope that month (*assigned*), spent from it (*activity*) and is in it at the month's end (*available*).
 
 ## Budget accounts
 

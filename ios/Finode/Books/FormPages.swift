@@ -9,8 +9,8 @@ struct Said: Equatable {
     var date: String? = nil
 }
 
-/// Where the Add screen starts and what its pickers offer (services/entry_form.py, services/pickers.py), and the chips
-/// under the payee (services/payee_suggestions.py).
+/// Where the Add screen starts and what its pickers offer (services/entries/entry_form.py, services/pages/pickers.py), and the chips
+/// under the payee (services/entries/payee_suggestions.py).
 struct FormPages {
     let ledger: Ledger
     let today: CalendarDay

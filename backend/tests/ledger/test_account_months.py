@@ -9,7 +9,7 @@ from datetime import date
 import pytest
 
 from finode.clock import local_today
-from finode.services.accounts_view import account_page
+from finode.services.pages.accounts_view import account_page
 from tests.books import leg, post_account
 from tests.svc import services
 

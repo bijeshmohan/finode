@@ -1,4 +1,4 @@
-"""Saving an entry from a form (services/entry.py): what /api/entries records."""
+"""Saving an entry from a form (services/entries/entry.py): what /api/entries records."""
 
 from decimal import Decimal
 from uuid import UUID
