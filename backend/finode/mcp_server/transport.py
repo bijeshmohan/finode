@@ -16,6 +16,7 @@ from ..auth import oauth
 from ..auth.identity import verify_supabase_jwt
 from ..config import settings
 from ..models.api_token import TokenScope
+from ..observability.current import note_user
 from ..services.access.api_token import ApiTokenService, TokenOwner
 from ..services.access.oauth_grant import OAuthGrantService
 from . import context
@@ -122,6 +123,7 @@ class MCPEndpoint:
         if not _allow(owner.token_id):
             await _reply(send, 429, "too many requests: slow down", {"Retry-After": str(int(RATE_WINDOW_SECONDS))})
             return
+        note_user(owner.user_id)
         reset = context.current_owner.set(owner)
         try:
             await SERVERS[owner.scope].session_manager.handle_request(scope, receive, send)

@@ -1,6 +1,7 @@
 """JSON API for a person's data: export, import, backup, restore, Erase and Delete my account."""
 
 import json
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
@@ -16,6 +17,8 @@ from ..schemas.backup import RestoreSummary
 from ..schemas.data import Confirmation, DataOptions, ImportSummary
 from ..services.data.backup import BackupService
 from ..services.data.data import DataService, ImportRejected
+
+logger = logging.getLogger(__name__)
 
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
@@ -154,8 +157,9 @@ def delete_account(
             # to. Once it is gone the database takes no more rows for them.
             erase.erase_everything()
             delete_user(cookie.user.id)
-    except AuthUnavailableError:
+    except AuthUnavailableError as e:
         # The books are gone; the sign-in is not. Say so, and let them (or the admin) finish it.
+        logger.error("a person's data was erased but their sign-in is still there: %s", e)
         raise HTTPException(
             status_code=503,
             detail="Your data was erased, but removing your login failed. Try again, or ask the person who runs finode.",

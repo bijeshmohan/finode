@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Phone, Sync
+from ..observability.current import note
 from ..schemas.sync import SyncPage, SyncSend, SyncSent
 from ..services.sync.sync import PAGE
 
@@ -26,4 +27,6 @@ def changes(
 def send(sent: SyncSend, phone: Phone):
     """Make one change the person made on their phone. Sent again with the same `key`, it is made once and answers the
     same. The answer is 200 whatever became of it: `status` says whether it was made, refused, or overtaken."""
-    return phone.send(sent)
+    answer = phone.send(sent)
+    note(change=sent.action.do, outcome=answer.status)
+    return answer

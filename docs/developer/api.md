@@ -18,6 +18,8 @@ Every `POST` here needs the finode app's header and origin, except the native ap
 
 | Method | Path | What it does |
 |---|---|---|
+| `GET` | `/health` | The server answers: `{"status": "ok"}`. No sign-in needed. |
+| `GET` | `/health/ready` | It also reaches its database; 503 when it does not. No sign-in needed. |
 | `GET` | `/auth/options` | What the sign-in screens offer on this server: `signup_enabled`, `signup_open` (anyone, no invite code), `reset_enabled`, `test_notice`, `can_delete_login`; and who runs it (`operator_name`, `support_email`, null when not set) for the public Privacy and Help pages. No sign-in needed. |
 | `GET` | `/auth/session` | Who is signed in (`email`), `today` as finode counts it (`FINODE_TIMEZONE`), the feedback link and whether Delete my account can remove the login. |
 | `POST` | `/auth/sign-in` | `email`, `password`: sets the session cookies (204); 401 for a wrong password, 403 `code: email-not-confirmed` when the sign-up code was never entered, 429 after too many tries. |

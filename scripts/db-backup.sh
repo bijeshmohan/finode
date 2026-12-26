@@ -17,6 +17,12 @@ hour="${BACKUP_HOUR:-2}"
 # FINODE_DATABASE_URL is a SQLAlchemy URL (postgresql+psycopg://...); pg_dump wants postgresql://.
 url=$(printf '%s' "${FINODE_DATABASE_URL:?FINODE_DATABASE_URL is not set}" | sed -E 's#^([a-z]+)\+[a-z0-9]+://#\1://#')
 
+# One JSON object per line, like the API's log. $1 severity, $2 message, $3 more fields.
+say() {
+    printf '{"timestamp":"%s","severity":"%s","logger":"finode.backup","message":"%s"%s}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-}"
+}
+
 dump() {
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
     tmp="$dir/.finode-$stamp.sql.gz.partial"
@@ -25,11 +31,11 @@ dump() {
         && gzip -t "$tmp" \
         && [ "$(gzip -dc "$tmp" | grep -c '^CREATE TABLE public.transactions ')" -ge 1 ]; then
         mv "$tmp" "$out"
-        echo "backup ok: $out ($(wc -c < "$out") bytes)"
+        say INFO "backup ok" ",\"file\":\"$out\",\"bytes\":$(wc -c < "$out" | tr -d ' ')"
         find "$dir" -name 'finode-*.sql.gz' -mtime "+$keep" -delete
     else
         rm -f "$tmp"
-        echo "backup FAILED at $stamp" >&2
+        say ERROR "backup failed"
         return 1
     fi
 }

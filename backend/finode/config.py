@@ -1,6 +1,7 @@
 """All configuration: the `settings` instance, read from FINODE_* environment variables and an optional .env file."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +17,13 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./finode.db"
     # Every query with its values in the log (amounts, names): only while developing.
     database_echo: bool = False
+    # How the log is written: "json", an object per line with nothing a person typed (production: the image sets it), or
+    # "text", for reading while developing, errors in full.
+    log_format: Literal["json", "text"] = "text"
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
+    # Where OpenTelemetry's traces and metrics are sent (OTLP over HTTP; no FINODE_ prefix, it is the standard's own
+    # name). Nothing is sent while it is empty.
+    otlp_endpoint: str | None = Field(default=None, validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT")
     # Most database connections the whole server may hold, all its processes together. Supabase's session pooler hands
     # out 15 and refuses the next one; three are left for migrations and the nightly backup.
     database_connections: int = Field(default=12, ge=1)

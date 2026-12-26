@@ -9,7 +9,7 @@ export function PrivacyPage() {
   return (
     <WithOptions>
       {(options) => (
-        <LegalPage title="Privacy policy" updated="25 December 2026">
+        <LegalPage title="Privacy policy" updated="26 December 2026">
           <p>
             This policy covers the finode website and the finode apps for iPhone and Android.
             {options.operator_name ? ` finode is run by ${options.operator_name}.` : ""} finode keeps what you record so
@@ -34,8 +34,10 @@ export function PrivacyPage() {
               borrow. finode never reads your phone&apos;s contacts and does not contact them.
             </li>
             <li>
-              <strong>Technical records:</strong> the server may log the time and internet address of requests, to keep
-              finode running and to slow down password guessing.
+              <strong>Technical records:</strong> the server logs each request: when it came, which kind it was, how
+              long it took, whether it worked and which account made it, never what you entered. When a request is
+              refused, such as a wrong password, it also logs the internet address. This keeps finode running and slows
+              down password guessing.
             </li>
           </ul>
 

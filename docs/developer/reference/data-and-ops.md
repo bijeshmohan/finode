@@ -68,7 +68,7 @@ so a tab open across a redeploy is not handed HTML as a script. Every answer car
 `Referrer-Policy: same-origin` and the anti-framing headers below. A script at the top (`sw.js`, `workbox-<hash>.js`)
 is a 404 when missing, as under `/assets`; compressed answers carry `Vary: Accept-Encoding`. The image holds no
 settings and no secrets. It is `nginxinc/nginx-unprivileged`, so nginx runs as uid 101 on port 8080. Both images are
-pinned by tag and digest, and `HEALTHCHECK` asks for `/`. compose.yaml runs the container `read_only` with `/tmp` in
+pinned by tag and digest, and `HEALTHCHECK` asks for `/api/health`. compose.yaml runs the container `read_only` with `/tmp` in
 memory, `cap_drop: [ALL]` and `no-new-privileges`. `scripts/check-web-image.sh` runs it the same way and checks all of
 this, and that the bundle names no host of ours.
 

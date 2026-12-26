@@ -27,6 +27,7 @@ Where everything lives, and where to start reading. For how the pieces fit toget
 | `currencies.py` | the currency list with decimals and signs |
 | `formatting.py` | an amount in words for the few sentences the server writes (`money`, `grouping_for`, `group_digits`) |
 | `framing.py` | `NoFraming`: every answer forbids being shown in another site's frame |
+| `observability/` | the log (`logs.py`), its line per request (`requests.py`, `current.py`) and OpenTelemetry (`telemetry.py`); [observability](reference/observability.md) |
 | `limits.py`, `ratelimit.py` | per-person caps; slowing sign-in guessing |
 | `version.py` | the version from `pyproject.toml` |
 | `tags.py` | reading `#tags` out of a note (older backups, and the assistant's notice when a note holds one) |

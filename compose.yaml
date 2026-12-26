@@ -13,11 +13,17 @@
 
 name: finode
 
+# What each container logs, kept to 50 MB: Docker keeps everything by default, until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: "5"}
+
 x-finode: &finode
   image: finode:latest
   build:
     context: backend
   env_file: .env
+  logging: *logging
 
 services:
   migrate:
@@ -59,6 +65,7 @@ services:
       # The repository root, for shared/; frontend/Dockerfile.dockerignore lets only the app and the icons in.
       context: .
       dockerfile: frontend/Dockerfile
+    logging: *logging
     restart: unless-stopped
     # Static files only: nothing to write but nginx's own scratch space, no Linux capabilities, no way to gain any.
     read_only: true
@@ -81,6 +88,7 @@ services:
   backup:
     image: postgres:17-alpine
     env_file: .env
+    logging: *logging
     restart: unless-stopped
     user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
     entrypoint: ["/bin/sh", "/backup.sh"]
