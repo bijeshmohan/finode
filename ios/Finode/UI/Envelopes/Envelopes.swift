@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Classic envelopes (docs/developer/envelopes.md, approved 2026-12-17): an envelope is a spending category seen as an
-// account outside the ledger. What is in it carries on from month to month; a short envelope stays below zero until
+// Classic envelopes (docs/developer/reference/budget.md, approved 2026-12-17): an envelope is a part of the budget
+// seen as an account outside the ledger. What is in it carries on from month to month; a short envelope stays below zero until
 // money is moved in. Every figure is the server's (/api/views/envelopes, /api/views/envelope/{id}); the sheets send
 // what was typed and show the server's refusal in its own words.
 

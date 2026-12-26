@@ -54,7 +54,7 @@ The decisions that look odd until you know the reason. Each entry says what was 
 
 ## An overspent category starts the next month at zero
 
-**Superseded (2026-12-17, classic envelopes, [envelopes.md](envelopes.md)):** an overspent envelope now stays short, carrying its negative, until money is moved in; there is no monthly reset. Kept as history.
+**Superseded (2026-12-17, "Classic envelopes" below):** an overspent envelope now stays short, carrying its negative, until money is moved in; there is no monthly reset. Kept as history.
 
 **Decision.** The deficit is taken out of Ready to assign from then on (the YNAB way), instead of the category carrying a negative.
 **Why.** The money was spent from real cash, so the shortfall must come out of what is unassigned. A negative carry would hide it.
@@ -156,11 +156,23 @@ The owner froze new features on 2026-10-14 and defined the MVP on 2026-10-18: co
 **Why.** The owner is simplifying finode: the depth carried a group's own budget and screen, the "(other)" row, sub-accounts, type pages and their rules, for little use once every account is one of four types. A guessed type silently put money in the wrong place.
 **Cost.** Subcategories are gone for good (the owner flattened their own before the change; older files are flattened on the way in, a clashing name taking its group's name). The ledger export's paths lose the type (`Assets:HDFC`), so it carries a `; kind:` label instead, and an import of an account with neither the label nor the older `Assets:Bank Account:HDFC` path is refused rather than given a type.
 
-## Accounts and the budget boundary (2026-12-02, being built)
+## Accounts and the budget boundary (2026-12-02)
 
-**Decision.** finode grows from cash flow to a person's whole finances without making the budget harder. Four account types (Cash, Credit, Reserve, Loan), each a parent account; the type decides the budget (Cash and Credit inside, Reserve and Loan outside) and never changes; everything that crosses the boundary carries a category; contact accounts sit inside the budget under `Contacts`; net worth counts every account at what was paid. It replaces "Cash flow, not net worth" and, for accounts, "Flat accounts and categories" above once built. Step 2 (Cash and Credit as parent accounts, Bank Account and Prepaid Wallet folded into Cash) step 3 (Reserve and Loan outside the budget, a category on every crossing) step 4 (a person's accounts under `Contacts`, inside the budget; settling up a transfer; forgiving a debt spending or earning under a category) and step 5 (net worth at what was paid, the Accounts page's figure) are built. Their keys are singular (`assets.investment`, `liabilities.loan`) so they never meet the plural keys of the old built-in groups, which an old backup's restore still retires into categories. Detail and steps: [the budget boundary](budget-boundary.md).
+**Decision.** finode grows from cash flow to a person's whole finances without making the budget harder. Four account types (Cash, Credit, Reserve, Loan), each a parent account; the type decides the budget (Cash and Credit inside, Reserve and Loan outside) and never changes; everything that crosses the boundary carries a category; contact accounts sit inside the budget under `Contacts`; net worth counts every account at what was paid. It replaces "Cash flow, not net worth" and, for accounts, "Flat accounts and categories" above once built. Step 2 (Cash and Credit as parent accounts, Bank Account and Prepaid Wallet folded into Cash) step 3 (Reserve and Loan outside the budget, a category on every crossing) step 4 (a person's accounts under `Contacts`, inside the budget; settling up a transfer; forgiving a debt spending or earning under a category) and step 5 (net worth at what was paid, the Accounts page's figure) are built. Their keys are singular (`assets.investment`, `liabilities.loan`) so they never meet the plural keys of the old built-in groups, which an old backup's restore still retires into categories. Since 2026-12-19 crossing needs no category ("Categories and envelopes are two unrelated things" below). Detail: [how the budget works](reference/budget.md#how-the-budget-works).
 **Why.** The owner wants net worth, investments and loans ("power to the user") with less choice for the person: the type alone places an account, so no account ever moves across the boundary and past budgets never change because of one. A per-account, changeable in-budget choice was tried in discussion and dropped for that reason. YNAB settles the same question the same way (types fixed at creation, budget and tracking accounts).
 **Cost.** One level more in the account tree and new paths (`Assets:Cash:HDFC`) for the API and assistants; Bank Account, Cash and Prepaid Wallet fold into one type; moving contacts inside the budget moves spending a friend paid from the month it was paid back to the month of the bill; investments stay at cost.
+
+## Classic envelopes (2026-12-17)
+
+**Decision.** The budget is envelopes whose balances carry forward: money is put in from Unallocated on a day, moved between them and spent, with no monthly plan and no reset. A short envelope stays short until it is covered, and a card is spent from like cash. The monthly plan became fills on the 1st of each month.
+**Why.** The owner anchored the budget on classic envelope budgeting: an envelope should feel like an account, with a balance and a register, not like a column in a month.
+**Cost.** The budget no longer says what a month was planned to be, only what was put in and spent. Its screens, routes and tools for a month went ([removed.md](reference/removed.md)).
+
+## Categories and envelopes are two unrelated things (2026-12-19)
+
+**Decision.** A category is an account one level under Expenses or Income and says what money was for; an envelope is a part of the budget and says what paid. An entry may name several of each, with amounts, and neither is worked out from the other. It undoes "Categories are labels, not accounts" (2026-10-31) and "envelopes replace spending categories" (2026-12-17).
+**Why.** The owner's words: "Categories and Envelopes are 2 unrelated concepts, don't try to mix them!" A SIP has an envelope and no category, loan interest a category and no envelope. One thing doing both jobs needed a category on every transfer that left the budget.
+**Cost.** Two things to say about an entry instead of one, so both are optional and what is left waits under To sort. The API still writes a category as the root plus `category_id`, the shape the apps read.
 
 ## A ledger is kept in a book (2026-12-22)
 

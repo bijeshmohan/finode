@@ -1,5 +1,5 @@
-"""A month seen through the envelopes (docs/developer/envelopes.md): what was put into each envelope that month, what was
-spent from it and what is in it at the month's end, read from the budget ledger's moves for Home. Balances now, and
+"""A month seen through the envelopes (docs/developer/reference/budget.md): what was put into each envelope that month,
+what was spent from it and what is in it at the month's end, read from the budget ledger's moves for Home. Balances now, and
 Unallocated, are services/budget/envelope.py. Nothing here changes anything."""
 
 import calendar

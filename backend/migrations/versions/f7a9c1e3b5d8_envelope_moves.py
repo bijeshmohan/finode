@@ -4,7 +4,7 @@ Revision ID: f7a9c1e3b5d8
 Revises: e4a6c8b0d2f5
 Create Date: 2026-12-17 16:00:00.000000
 
-Classic envelopes (docs/developer/envelopes.md, the owner's choice 2026-12-17): money is put into an envelope (a
+Classic envelopes (docs/developer/reference/budget.md, the owner's choice 2026-12-17): money is put into an envelope (a
 spending category) on a day, moved between two, or taken back to Unallocated. Only the new table: the monthly plan
 (`budget_allocations`) stays until the apps move to envelopes, and is read as fills on the 1st of each month until then.
 """

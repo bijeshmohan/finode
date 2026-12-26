@@ -1,5 +1,5 @@
 """How an entry's money that crossed the budget's edge is split across envelopes
-(docs/developer/categories-and-envelopes.md).
+(docs/developer/reference/budget.md).
 
 The budget's accounts are Cash and Credit, a person's accounts of those types included (`account_types.in_budget`). What an entry moved
 across their edge is its **budget flow**: the sum of its lines on them, debits counted up and credits down. Below zero

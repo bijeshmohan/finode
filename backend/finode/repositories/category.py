@@ -1,7 +1,7 @@
 """Persistence for categories, always filtered by the user's id.
 
 A category is an account one level under the Expenses or Income root (the owner's rule, 2026-12-19,
-docs/developer/categories-and-envelopes.md): `Expenses:Groceries`, `Income:Salary`. Its kind is the root it sits
+docs/developer/reference/budget.md): `Expenses:Groceries`, `Income:Salary`. Its kind is the root it sits
 under. A line not yet categorised stays on the root itself; the rest of finode reads the root as the category
 "Uncategorised" of its kind (`system_key` `uncategorised.expense` / `uncategorised.income`), which cannot be renamed,
 closed, merged or deleted."""

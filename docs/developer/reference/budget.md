@@ -2,6 +2,70 @@
 
 A month read through the envelopes, categories, Coming up and the to-do bell. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## How the budget works
+
+The budget is classic envelope budgeting (the owner's choice, 2026-12-17). This section is the model; the ones after it
+say how it is kept and read. It gathers what three plans agreed step by step (the budget boundary, 2026-12-02; classic
+envelopes, 2026-12-17; categories as accounts and envelopes apart, 2026-12-19), all built; the plans themselves are in
+git history, and why it was chosen is in [decisions.md](../decisions.md).
+
+### What is inside
+
+**The type of an account decides, for good.** Cash and Credit are inside the budget, Reserve and Loan outside, people's
+accounts under each type included ([ledger.md](ledger.md), "The account types"). There is no in-budget choice, so no
+account ever moves across the edge and no past month changes because of one. An entry is one of three kinds:
+
+| Kind | For example | For the budget |
+|---|---|---|
+| Within the budget (Cash ↔ Credit, people's accounts there) | paying the card's bill, settling up | nothing |
+| Across the edge | spending, a SIP, an EMI; a salary, money borrowed or redeemed | what left is split across envelopes; what came in raises Unallocated |
+| Outside it (Reserve ↔ Loan, loan interest, a salary's EPF part) | interest added to a loan | never counted |
+
+An entry that crosses partly (a salary paid into the bank and EPF at once) counts only for what entered or left Cash and
+Credit (`envelope_split.mixed_shares`). Crossing the edge needs no category: a SIP is a transfer between two accounts.
+
+### Categories and envelopes are two unrelated things
+
+| | Category | Envelope |
+|---|---|---|
+| Answers | what was the money for, where did it come from | which part of the budget paid |
+| Lives | in the books: an account one level under a root, `Expenses:Groceries`, `Income:Salary` | in the budget's own ledger, filled and moved between |
+| On an entry | zero or more, each with an amount (its lines) | zero or more, each with an amount, only when money crosses the edge |
+| Read by | reports, a category's page, the export | balances, Unallocated, Left in envelopes |
+
+Neither is derived from the other, and nothing links them (the owner's rule, 2026-12-19). They are called Income
+categories and Expense categories, never earning or spending ones. What an entry leaves open waits, and nothing is refused
+for it: a line on the `Expenses` or `Income` root waits to be categorised, an outflow in no envelope lowers Unallocated
+and waits to be filed. Both can be said while recording (`EntryForm.envelopes`, saved with the entry: left out, a new
+entry waits and a changed one keeps its split; `[]` says none), later from the entry's page, or from **To sort**.
+
+- 1,000 at the shop from HDFC: categories Groceries 600 and Household 400; envelopes Food 700 and Home 300.
+- A SIP of 5,000 from HDFC into a fund: no category; envelope Savings 5,000.
+- A hospital bill of 1,00,000, 20,000 of it from HDFC and 80,000 from a deposit: Medical 1,00,000; 20,000 left the budget,
+  so Health 20,000.
+- A dinner of 1,000 paid from HDFC, 500 of it owed by Asha (her account under Cash is inside): 500 left the budget.
+
+### How an envelope behaves
+
+- **A balance carries forward for ever.** Nothing resets on the 1st. An envelope spent below zero stays short until money
+  is moved in, and spending on a card is treated as spending cash (the owner's simpler choice; YNAB's card rule is not
+  copied).
+- **Unallocated** is the money in the budget's accounts that is in no envelope yet. It can go below zero (more put into
+  envelopes than there is), and then shows red with **Take back**.
+- **A fill** moves money in from Unallocated, **a take-back** returns it, **a move** goes between two envelopes; each has
+  a day, and one dated ahead counts from its day. Taking out more than an envelope holds asks first (`allow_short`).
+- **A refund** raises Unallocated unless it names the envelopes it gives back to.
+- **Closing an envelope** sends what is left in it to Unallocated, as a take-back dated that day.
+- **Editing an entry** keeps its split while it fits; an edit that leaves the split bigger than what left the budget is
+  refused with both figures, and an entry that no longer crosses the edge drops it.
+
+### Known limits
+
+- A savings account is Cash, so an emergency fund in it needs an envelope. Keeping it out of the budget means a Reserve.
+- A loan's balance drifts unless an EMI is split into principal and interest, or is corrected to the lender's statement.
+- A house, a car or jewellery has no type, so net worth leaves it out, and Reserve accounts stay at what was paid, so it
+  shows no growth.
+
 ## The budget ledger (2026-12-22)
 
 The budget is a ledger of its own, in the same book as the accounts (the owner's rule; migration `f3b5d7c9e1a4`,
@@ -81,9 +145,7 @@ before the person confirms. Tests: `tests/budget/test_merge_envelopes.py`.
 
 ## A month read through the envelopes (2026-12-19)
 
-Classic envelopes ([envelopes.md](../envelopes.md), the owner's choice 2026-12-17) are the budget, apart from categories
-since 2026-12-19 ([categories-and-envelopes.md](../categories-and-envelopes.md)). Balances carry on for ever: nothing
-resets on the 1st, and a short envelope stays short until money is moved in (`services/budget/envelope.py`).
+Classic envelopes are the budget, apart from categories since 2026-12-19 (above; `services/budget/envelope.py`).
 
 **An entry's split** (its move's legs on the person's envelopes, `services/ledger/envelope_split.py`): an entry's budget flow is what its budget
 accounts (every Cash and Credit account, people's included, `account_types.in_budget`) gained or lost
@@ -106,7 +168,7 @@ per-day figures, Watch, Where it went) and changes nothing:
 - *unfiled*: what left the budget that month in no envelope; it counts in the month's activity, in no line, and
   shows last in Home's Where it went as "In no envelope".
 
-**Reserve and Loan** are outside the budget (step 3 of [the budget boundary](../budget-boundary.md)): an EMI, a SIP or
+**Reserve and Loan** are outside the budget: an EMI, a SIP or
 a deposit into one leaves the budget (labelled by the category on its Reserve or Loan line, and split across envelopes
 like any other money that leaves), and money coming out of one into Cash or Credit carries an earning category
 (Borrowed, Redeemed) and raises Unallocated. A person's Cash and Credit accounts are inside
@@ -141,7 +203,7 @@ Every category has an icon (`budget_categories.icon`, migration `b2d4f6a8c0e1`) 
 
 ## Budget categories (2026-10-29)
 
-**Since 2026-12-20 (migration `d1f3b5a7c9e2`) a category is an account** one level under Expenses or Income, and `budget_categories` is gone: what follows is the history, read it with [categories-and-envelopes.md](../categories-and-envelopes.md) (step 3) beside it. Kinds are `expense` and `income`, the built-in Uncategorised is the root itself, and crossing the budget's edge needs no category.
+**Since 2026-12-20 (migration `d1f3b5a7c9e2`) a category is an account** one level under Expenses or Income, and `budget_categories` is gone: what follows is the history, read it with "How the budget works" above beside it. Kinds are `expense` and `income`, the built-in Uncategorised is the root itself, and crossing the budget's edge needs no category.
 
 The budget used to plan against Expenses accounts, so an EMI or a SIP needed a made-up account (`Expenses:EMI:Loans`) to hang a plan on. A category is now its own thing, a label on the lines of an entry, apart from the books' account names. Built on `feature/budget-categories` in eight phases; plan and decisions in the owner's artifacts.
 

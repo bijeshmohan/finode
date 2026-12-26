@@ -1,6 +1,6 @@
 // Adding or editing an envelope: its name and a note (no icon and no colour: those are a
 // category's, the owner's rule, 2026-12-23). An edit sends only what changed. Since
-// 2026-12-19 an envelope is its own record, apart from categories (docs/developer/categories-and-envelopes.md).
+// 2026-12-19 an envelope is its own record, apart from categories (docs/developer/reference/budget.md).
 // Opened with `back` (Envelopes, an envelope's page) it goes back there; otherwise to Envelopes.
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";

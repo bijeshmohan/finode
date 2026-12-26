@@ -930,8 +930,8 @@ struct RestoreSummary: Decodable {
 
 // MARK: - Envelopes
 
-/// One envelope (classic envelopes, docs/developer/envelopes.md): a spending category seen as an account outside the
-/// ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of
+/// One envelope (classic envelopes, docs/developer/reference/budget.md): a part of the budget seen as an account
+/// outside the ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of
 /// the last fill, 0 to 100; none when never filled).
 struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     let envelopeId: String

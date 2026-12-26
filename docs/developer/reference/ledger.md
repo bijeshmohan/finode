@@ -20,7 +20,7 @@ created lazily on first access by `AccountService._ensure_roots` (a partial
 unique index on `(book_id, name)` where `parent_id IS NULL` keeps this race-safe).
 There is no stored type: an account's type is its root ancestor, and all
 non-root accounts require a `parent_id`. Roots cannot be renamed, moved, or
-deleted. An Expense or Income **category** is an account one level under the `Expenses` or `Income` root (since 2026-12-20, migration `d1f3b5a7c9e2`; see [categories-and-envelopes.md](../categories-and-envelopes.md)); a line on the root itself waits to be categorised.
+deleted. An Expense or Income **category** is an account one level under the `Expenses` or `Income` root (since 2026-12-20, migration `d1f3b5a7c9e2`; see [budget.md](budget.md#how-the-budget-works)); a line on the root itself waits to be categorised.
 
 `backend/finode/models/transaction.py` defines `Transaction` and `Posting`. A transaction
 contains at least two postings, every posting has a positive amount, and total
@@ -55,7 +55,7 @@ Everyone keeps their whole ledger in **one currency**: `profiles.currency` (an I
 
 ## The account types (2026-11-22; parents since 2026-12-02; Reserve and Loan since 2026-12-05)
 
-> **Being built (2026-12-02):** the agreed model ([the budget boundary](../budget-boundary.md)) lands step by step. Steps 2 to 4 are in: the four types are parent accounts, Reserve and Loan sit outside the budget, and a person's accounts sit under Contacts inside it. Net worth (step 5) is in too: `services/ledger/net_worth.py` sums the six parents finode makes (Cash, Reserve and Assets:Contacts, less Credit, Loan and Liabilities:Contacts) at what was paid, which equals Assets less Liabilities; the Accounts page's figure, `GET /api/reports/net-worth` and `get_net_worth`.
+> **The budget boundary (2026-12-02; [budget.md](budget.md#how-the-budget-works)):** the four types are parent accounts, Reserve and Loan sit outside the budget, and a person's accounts sit under Contacts inside it. Net worth: `services/ledger/net_worth.py` sums the six parents finode makes (Cash, Reserve and Assets:Contacts, less Credit, Loan and Liabilities:Contacts) at what was paid, which equals Assets less Liabilities; the Accounts page's figure, `GET /api/reports/net-worth` and `get_net_worth`.
 
 Every account a person adds is of a **type**, a column on the account (`accounts.type`; `services/ledger/account_types.py` `TYPE_KEYS`, `TYPE_NAMES`, `TYPE_ROOTS`): **Cash** (`assets.cash`: a bank account, cash, a prepaid wallet such as a meal card, FASTag, a gift card, a UPI or app wallet) and **Reserve** (`assets.investment`: a fund, shares, a deposit, PPF, EPF) under Assets, **Credit** (`liabilities.cards`: a credit card) and **Loan** (`liabilities.loan`: a home, car or personal loan) under Liabilities. **Each type is a parent account** that finode makes under its root, marked by `accounts.system_key` (its type's key; one per person, a partial unique index `uq_accounts_user_system_key`), and **every account of the type sits under it**: root › type › account, nothing deeper (`Assets:Cash:HDFC`, `Liabilities:Credit:Amex`). **The type decides the budget** (`account_types.BUDGET_KEYS`, `in_budget(account)`, `outside_type(account)`, `type_key(account)` read the column, which only the accounts a person adds carry; the parents have none): Cash and Credit are inside it, Reserve and Loan outside. There is no separate in-budget choice and no group of one's own.
 
