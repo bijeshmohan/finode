@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The home screen widgets' colours, from the app's tokens (ui/Theme.kt). -->
+    <!-- The home screen widgets' colours, from the app's tokens (ui/components/Theme.kt). -->
     <color name="widget_surface">#FFFFFF</color>
     <color name="widget_text">#16181D</color>
     <color name="widget_muted">#565B64</color>

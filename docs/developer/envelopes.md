@@ -84,7 +84,7 @@ describes what is built today and is updated step by step.
    Still to do on the server with step 3: the views, the migration of the plan, removing `/api/budget` months.
 3. Web, iOS and Android screens as in the mock-ups. **Web built (2026-12-17):** `features/envelopes`, the views
    `/api/views/envelopes` and `/api/views/envelope/{category_id}`, the tab renamed Envelopes. **iOS built (2026-12-19):** `ios/Finode/UI/Envelopes/Envelopes.swift`, the Envelopes tab in
-   Budgets' place (envelope symbol, quick action renamed). **Android built (2026-12-19):** `ui/Envelopes.kt`, the
+   Budgets' place (envelope symbol, quick action renamed). **Android built (2026-12-19):** `ui/envelopes/Envelopes.kt`, the
    Envelopes tab in Budgets' place (shortcut renamed).
 4. **Built (2026-12-19):** migration `a8c0e2f4b6d9` turns every `budget_allocations` row into a fill (a negative one
    a take-back) on the 1st of its month, noted "From the monthly budget", and drops the table (its downgrade folds

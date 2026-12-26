@@ -1,13 +1,13 @@
 package app.finode
 
 import android.app.Application
-import app.finode.api.Api
-import app.finode.api.Outbox
-import app.finode.api.ViewCache
-import app.finode.auth.TokenStore
-import app.finode.books.SqliteShelf
+import app.finode.data.api.Api
+import app.finode.data.api.Outbox
+import app.finode.data.api.ViewCache
+import app.finode.data.auth.TokenStore
+import app.finode.data.books.SqliteShelf
+import app.finode.data.sync.OutboxWorker
 import app.finode.remind.BillReminders
-import app.finode.sync.OutboxWorker
 import java.io.File
 
 /** One API client for the whole app, so a renewed sign-in is shared by every screen. */

@@ -10,8 +10,8 @@ import android.view.View
 import android.widget.RemoteViews
 import app.finode.MainActivity
 import app.finode.R
-import app.finode.api.Api
-import app.finode.api.ApiError
+import app.finode.data.api.Api
+import app.finode.data.api.ApiError
 import app.finode.money.Grouping
 import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
@@ -100,7 +100,7 @@ object WidgetFeed {
         }
     }
 
-    /** Opens finode at a place, as a long-press shortcut does (ui/Shortcuts.kt). */
+    /** Opens finode at a place, as a long-press shortcut does (ui/app/Shortcuts.kt). */
     fun opening(context: Context, place: String, code: Int): PendingIntent =
         PendingIntent.getActivity(
             context,

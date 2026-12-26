@@ -1,7 +1,7 @@
 package app.finode.entry
 
-import app.finode.api.EntryFormView
-import app.finode.api.FormRow
+import app.finode.data.api.EntryFormView
+import app.finode.data.api.FormRow
 
 // Where the Add screen starts: from what the server (or the phone's own books) says an entry is. An expense, an income
 // or a transfer is changed here whatever it is split into; a bill shared with people, an entry a person's page looks

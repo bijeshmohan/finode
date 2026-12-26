@@ -1,14 +1,14 @@
 package app.finode.entry
 
-import app.finode.api.CategoryPart
-import app.finode.api.CategorySplit
-import app.finode.api.DetailLine
-import app.finode.api.DetailRow
-import app.finode.api.EnvelopePart
-import app.finode.api.EnvelopeSplit
-import app.finode.api.SharedPerson
-import app.finode.api.SharedWith
-import app.finode.api.TransactionDetails
+import app.finode.data.api.CategoryPart
+import app.finode.data.api.CategorySplit
+import app.finode.data.api.DetailLine
+import app.finode.data.api.DetailRow
+import app.finode.data.api.EnvelopePart
+import app.finode.data.api.EnvelopeSplit
+import app.finode.data.api.SharedPerson
+import app.finode.data.api.SharedWith
+import app.finode.data.api.TransactionDetails
 import app.finode.money.Grouping
 import app.finode.money.formatMoney
 import org.junit.Assert.assertEquals

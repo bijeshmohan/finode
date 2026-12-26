@@ -1,8 +1,8 @@
 package app.finode.entry
 
-import app.finode.api.DetailLine
-import app.finode.api.SharedPerson
-import app.finode.api.TransactionDetails
+import app.finode.data.api.DetailLine
+import app.finode.data.api.SharedPerson
+import app.finode.data.api.TransactionDetails
 import app.finode.money.Sign
 import app.finode.money.shortDate
 import app.finode.money.signOf
@@ -10,7 +10,7 @@ import app.finode.money.signOfKind
 
 // Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
 // transaction-page/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
-// web's Slip.tsx and iOS's Slip.swift do; ui/Slip.kt draws it.
+// web's Slip.tsx and iOS's Slip.swift do; ui/transactions/Slip.kt draws it.
 
 /** What leads a row. */
 sealed interface SlipMark {

@@ -1,9 +1,9 @@
 package app.finode.entry
 
-import app.finode.api.EntryFormView
-import app.finode.api.EnvelopePartBody
-import app.finode.api.FormRow
-import app.finode.api.PickOption
+import app.finode.data.api.EntryFormView
+import app.finode.data.api.EnvelopePartBody
+import app.finode.data.api.FormRow
+import app.finode.data.api.PickOption
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
