@@ -599,7 +599,7 @@ def test_a_past_month_of_the_budgets_pages_asks_no_more_than_this_month(client, 
 
 
 def test_the_budgets_pages_work_out_the_budget_once(client, root_accounts, monkeypatch):
-    from finode.services.budget import BudgetService
+    from finode.services.budget.budget import BudgetService
 
     grow(client, root_accounts, accounts=2, transactions=2)
     computed = []

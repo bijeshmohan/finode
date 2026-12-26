@@ -146,7 +146,7 @@ class TransactionCreate(TransactionBase, ReferenceFields):
     related_id: UUID | None = None
     # Labels on the entry ("goa-trip"): each in its one form (no #, lower case), once, at most 10.
     tags: list[str] = Field(default_factory=list)
-    # How the money it moves across the budget's edge is split across envelopes (services/envelope_split.py); none:
+    # How the money it moves across the budget's edge is split across envelopes (services/ledger/envelope_split.py); none:
     # it waits to be filed.
     envelopes: list[EnvelopePart] = Field(default_factory=list)
 

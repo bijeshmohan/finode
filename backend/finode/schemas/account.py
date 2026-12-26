@@ -28,10 +28,10 @@ def clean_name(value: str) -> str:
 BillRounding = Literal["none", "nearest", "up"]
 
 
-# The account types (services/account_types.py TYPE_KEYS).
+# The account types (services/ledger/account_types.py TYPE_KEYS).
 AccountType = Literal["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
 # What a parent finode makes is for: a type, or the Contacts under it that holds people's accounts
-# (services/account_types.CONTACT_PARENTS).
+# (services/ledger/account_types.CONTACT_PARENTS).
 AccountKey = Literal[
     "assets.cash",
     "liabilities.cards",
@@ -136,9 +136,9 @@ class RegisterEntry(BaseModel):
     posted_on: Date | None = None
     # A group's register: the accounts of the group the entry touches (empty on an account's own).
     accounts: list[str] = []
-    # The icon the entry's row leads with (services/row_icon.py).
+    # The icon the entry's row leads with (services/ledger/row_icon.py).
     icon: str = "arrow-left-right"
-    # The colour picked for the category it leads with, if any (services/row_icon.row_tint).
+    # The colour picked for the category it leads with, if any (services/ledger/row_icon.row_tint).
     tint: str | None = None
     # Whether a line of the entry is spending or earning (its icon then shows the category, so the row's line skips it).
     categorised: bool = False

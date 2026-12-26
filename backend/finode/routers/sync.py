@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Phone, Sync
 from ..schemas.sync import SyncPage, SyncSend, SyncSent
-from ..services.sync import PAGE
+from ..services.sync.sync import PAGE
 
 router = APIRouter(prefix="/sync", tags=["sync"], dependencies=[Depends(require_authenticated_user)])
 

@@ -16,7 +16,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
-/** The Accounts page and an account's own page (services/accounts_view.py, AccountService.register_page). */
+/** The Accounts page and an account's own page (services/pages/accounts_view.py, AccountService.register_page). */
 class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
     private val rows = EntryRows(ledger)
     private val day = today.toString()

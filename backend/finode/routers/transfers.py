@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Transfers
 from ..schemas.contact import OpeningBalanceUpdate, TransferRead
-from ..services.contact_errors import ConflictError
+from ..services.people.contact_errors import ConflictError
 
 router = APIRouter(prefix="/transfers", tags=["contacts"], dependencies=[Depends(require_authenticated_user)])
 

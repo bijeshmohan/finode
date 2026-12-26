@@ -1,6 +1,6 @@
-"""Shared bills and shared income, saved straight through their services (services/expense_sharing.py,
-services/income_sharing.py) for the user a test client is signed in as. The app saves them through `/api/entries`
-(services/entry.py); these tests check the sharing rules themselves, so they call what the entry service calls. A
+"""Shared bills and shared income, saved straight through their services (services/people/expense_sharing.py,
+services/people/income_sharing.py) for the user a test client is signed in as. The app saves them through `/api/entries`
+(services/entries/entry.py); these tests check the sharing rules themselves, so they call what the entry service calls. A
 refusal comes back with the status a route gives it (routers/contact_utils.refused)."""
 
 from dataclasses import dataclass
@@ -17,7 +17,7 @@ from finode.routers.contact_utils import refused
 from finode.schemas.shared_expense import SharedExpenseCreate
 from finode.schemas.shared_income import SharedIncomeCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
-from finode.services.contact import PAYABLE, RECEIVABLE
+from finode.services.people.contact import PAYABLE, RECEIVABLE
 from tests.svc import entries, plain, signed_in
 
 

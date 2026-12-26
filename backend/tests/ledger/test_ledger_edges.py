@@ -68,7 +68,7 @@ def test_odd_months_in_the_address_never_break_a_page(client, expense_account, m
 
 
 def test_the_budget_refuses_a_month_it_cannot_work_with(client):
-    from finode.services.budget import BudgetError
+    from finode.services.budget.budget import BudgetError
 
     for when in ("9999-12-01", "0001-01-01"):
         with pytest.raises(BudgetError):

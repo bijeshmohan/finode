@@ -1,6 +1,6 @@
 import Foundation
 
-/// How an entry reads in every list (services/transaction_rows.py and services/row_icon.py): what it is called, its
+/// How an entry reads in every list (services/pages/transaction_rows.py and services/ledger/row_icon.py): what it is called, its
 /// second line, which way the money went, and the icon it leads with.
 struct EntryRows {
     let ledger: Ledger

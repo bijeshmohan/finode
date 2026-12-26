@@ -1,5 +1,5 @@
 // A list of transactions in day sections, newest first. How each row names itself is
-// the server's (services/transaction_rows.py); several opening balances on one day fold into one quiet row.
+// the server's (services/pages/transaction_rows.py); several opening balances on one day fold into one quiet row.
 import { useToday } from "../../app/session";
 import { useCurrency, useGrouping } from "../../app/currency";
 import { Icon } from "../../components/Icon";

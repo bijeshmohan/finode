@@ -1,5 +1,5 @@
 """/api/views/people, /api/views/people/{contact_id}, its entries and /api/views/opening-form: what the finode app's
-People pages show, worked out by services/people_view.py; a person added with an opening
+People pages show, worked out by services/pages/people_view.py; a person added with an opening
 balance all or nothing, and an entry reversed the way its kind is reversed."""
 
 from tests.books import category
@@ -78,7 +78,7 @@ def test_settled_and_even_read_as_the_page(client, bank):
 
 
 def test_a_persons_page_owed_both_ways(client, bank, session):
-    from finode.services.people_view import person_page  # noqa: F401  # the service the view reads
+    from finode.services.pages.people_view import person_page  # noqa: F401  # the service the view reads
 
     alice = person(client)
     loan = lend(client, alice, bank, amount="500")
@@ -97,7 +97,7 @@ def test_a_persons_page_owed_both_ways(client, bank, session):
 
 def test_open_rows_say_which_way_only_when_owed_both_ways(client, bank, monkeypatch):
     """Owed both ways happens only until it evens out; the page then says which way each open amount is."""
-    from finode.services import people_view
+    from finode.services.pages import people_view
 
     alice = person(client)
     lend(client, alice, bank, amount="500")

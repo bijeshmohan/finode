@@ -22,8 +22,8 @@ from finode.main import app
 from finode.repositories.api_token import ApiTokenRepository
 from finode.repositories.oauth_grant import OAuthGrantRepository
 from finode.schemas.api_token import ApiTokenCreate
-from finode.services.api_token import ApiTokenService
-from finode.services.oauth_grant import OAuthGrantService
+from finode.services.access.api_token import ApiTokenService
+from finode.services.access.oauth_grant import OAuthGrantService
 from tests.books import leg, post_account
 from tests.conftest import TEST_USER_ID
 from tests.data.test_backup import line, rich  # noqa: F401  (a ledger that uses every feature)

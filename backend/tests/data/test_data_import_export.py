@@ -6,7 +6,7 @@ from sqlmodel import Session
 
 from finode.repositories import AccountRepository, ProfileRepository, TransactionRepository
 from finode.services import AccountService, DataService, TransactionService
-from finode.services.data import ImportRejected
+from finode.services.data.data import ImportRejected
 from tests.books import leg, post_account
 from tests.svc import report
 

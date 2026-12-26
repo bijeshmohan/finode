@@ -1,5 +1,5 @@
 """The view endpoints (/api/views): what one screen of the React app shows, in one call, built from the server's
-own rows (services/transaction_rows.py)."""
+own rows (services/pages/transaction_rows.py)."""
 
 from datetime import timedelta
 from uuid import UUID
@@ -7,8 +7,8 @@ from uuid import UUID
 import pytest
 
 from finode.clock import local_today
-from finode.services.home import greeting
-from finode.services.transaction_rows import AccountIndex, to_row
+from finode.services.pages.home import greeting
+from finode.services.pages.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
 from tests.books import fill, leg, new_envelope, post_account, split
 from tests.guards.test_isolation import B_USER, signed_in_as
@@ -536,7 +536,7 @@ def test_the_insight_names_the_envelope_that_changed_most_since_last_month():
     from uuid import uuid4
 
     from finode.schemas.budget import BudgetLine
-    from finode.services.home import _insight
+    from finode.services.pages.home import _insight
 
     fuel, food, tea = uuid4(), uuid4(), uuid4()
     zero = {"assigned": 0, "activity": 0, "available": 0}

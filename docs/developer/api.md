@@ -140,7 +140,7 @@ A contact is a person you lend to, borrow from or share costs with. It is not an
 ## Entries
 
 What the finode app's Add screen saves: the entry as the person chose it, rows naming an account, a category or a person.
-The server decides what that records (`services/entry.py`). `/transactions` stays the
+The server decides what that records (`services/entries/entry.py`). `/transactions` stays the
 ledger's own, line by line, for scripts and tools.
 
 | Method | Path | What it does |
@@ -177,7 +177,7 @@ Classic envelopes ([envelopes.md](envelopes.md)), apart from categories since 20
 
 ## Reports
 
-The reports (trial balance, net worth, summary, breakdown: `services/report.py`) have no routes of their own since 2026-12-19, when the unused `/reports/…` were removed: the screens read them through their views (Accounts' net worth) and the assistants through their tools (`check_books`, `get_net_worth`, `get_overview`, `spending_breakdown`).
+The reports (trial balance, net worth, summary, breakdown: `services/ledger/report.py`) have no routes of their own since 2026-12-19, when the unused `/reports/…` were removed: the screens read them through their views (Accounts' net worth) and the assistants through their tools (`check_books`, `get_net_worth`, `get_overview`, `spending_breakdown`).
 
 ## Profile
 
@@ -211,10 +211,10 @@ For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md
 ## Views
 
 What one screen of the finode app shows, in one call. A view is built by the server's own services
-(`services/transaction_rows.py` and the `*_view.py` modules), so the app formats nothing the server already works out (a
+(`services/pages/transaction_rows.py` and the `*_view.py` modules), so the app formats nothing the server already works out (a
 row's name and second line, which way the money went, a month's totals); `backend/tests/guards/test_query_counts.py` holds each under a
 ceiling. Every row of entries (Transactions, upcoming, an account's entries, Coming up), every Budgets line, every
-Categories row and every category option in the pickers carries `icon`, the icon it leads with (`services/row_icon.py`;
+Categories row and every category option in the pickers carries `icon`, the icon it leads with (`services/ledger/row_icon.py`;
 a category's own entries carry none).
 Add a view only for a screen that would otherwise need several calls or would have to repeat a rule of the server.
 

@@ -8,7 +8,7 @@ enum Kind: String, CaseIterable, Identifiable {
     var label: String { rawValue.capitalized }
 }
 
-/// The pickers' headings (services/pickers.py): the budget's account types, the ones outside it, and the categories.
+/// The pickers' headings (services/pages/pickers.py): the budget's account types, the ones outside it, and the categories.
 let budgetGroups = ["Cash", "Credit"]
 let outsideGroups = ["Reserve", "Loan"]
 private let accountGroups = budgetGroups + outsideGroups

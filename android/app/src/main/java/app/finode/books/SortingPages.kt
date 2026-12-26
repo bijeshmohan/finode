@@ -13,8 +13,8 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Categories, and the entries that wait for a category or an envelope (services/categorise.py and
- * services/categories_view.py). */
+/** Categories, and the entries that wait for a category or an envelope (services/ledger/categorise.py and
+ * services/pages/categories_view.py). */
 class SortingPages(private val ledger: Ledger, private val today: LocalDate, private val envelopes: EnvelopePages) {
     private val rows = EntryRows(ledger)
 

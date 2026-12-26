@@ -1,5 +1,5 @@
 """A backup taken before the four types restores into them: its investments and loans become categories, the type
-accounts and groups go, and every account it keeps sits under its root with a type (services/cash_flow.py). An account
+accounts and groups go, and every account it keeps sits under its root with a type (services/data/cash_flow.py). An account
 the file gives no type is refused: finode never guesses one."""
 
 import json

@@ -1,9 +1,9 @@
-"""Flattening categories from an older file (services/flatten.py): every subcategory becomes a category, a group with
+"""Flattening categories from an older file (services/data/flatten.py): every subcategory becomes a category, a group with
 nothing of its own goes, one with something of its own stays, and a clashing name takes its old group's name."""
 
 from uuid import uuid4
 
-from finode.services.flatten import flat_category_names
+from finode.services.data.flatten import flat_category_names
 
 
 def _cat(name, kind="expense", parent=None):

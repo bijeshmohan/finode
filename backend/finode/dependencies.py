@@ -28,24 +28,24 @@ from .services import (
     ReportService,
     TransactionService,
 )
-from .services.api_token import ApiTokenService
-from .services.backup import BackupService
-from .services.categorise import CategoriseService
-from .services.category import CategoryService
-from .services.contact import ContactService
-from .services.contact_summary import ContactSummaryService
-from .services.entry import EntryService
-from .services.envelope import EnvelopeService
-from .services.erase import EraseService
-from .services.expense_sharing import ExpenseSharingService
-from .services.income_sharing import IncomeSharingService
-from .services.oauth_grant import OAuthGrantService
-from .services.obligation import ObligationService
-from .services.phone import PhoneService
-from .services.settlement import SettlementService
-from .services.sync import SyncService
-from .services.todo import TodoService
-from .services.transfer import TransferService
+from .services.access.api_token import ApiTokenService
+from .services.access.oauth_grant import OAuthGrantService
+from .services.budget.envelope import EnvelopeService
+from .services.data.backup import BackupService
+from .services.data.erase import EraseService
+from .services.entries.entry import EntryService
+from .services.ledger.categorise import CategoriseService
+from .services.ledger.category import CategoryService
+from .services.pages.todo import TodoService
+from .services.people.contact import ContactService
+from .services.people.contact_summary import ContactSummaryService
+from .services.people.expense_sharing import ExpenseSharingService
+from .services.people.income_sharing import IncomeSharingService
+from .services.people.obligation import ObligationService
+from .services.people.settlement import SettlementService
+from .services.people.transfer import TransferService
+from .services.sync.phone import PhoneService
+from .services.sync.sync import SyncService
 
 # pool_pre_ping: a pooled connection is checked before use and replaced if the database dropped it (a restart or
 # maintenance on the far side), instead of failing the next query. The pool never grows past this process's share of the

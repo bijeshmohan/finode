@@ -6,12 +6,12 @@ from types import SimpleNamespace
 from finode.repositories import AccountRepository, ProfileRepository, TransactionRepository
 from finode.repositories.category import CategoryRepository
 from finode.repositories.envelope import EnvelopeRepository
-from finode.services.account import AccountService
-from finode.services.budget import BudgetService
-from finode.services.category import CategoryService
-from finode.services.envelope import EnvelopeService
-from finode.services.report import ReportService
-from finode.services.transaction import TransactionService
+from finode.services.budget.budget import BudgetService
+from finode.services.budget.envelope import EnvelopeService
+from finode.services.ledger.account import AccountService
+from finode.services.ledger.category import CategoryService
+from finode.services.ledger.report import ReportService
+from finode.services.ledger.transaction import TransactionService
 
 from .conftest import TEST_USER_ID
 
@@ -55,7 +55,7 @@ def signed_in(client):
 
 
 def report(client, name, params=None):
-    """A report (services/report.py) as JSON, for whoever the client is signed in as: `trial-balance`, `net-worth`,
+    """A report (services/ledger/report.py) as JSON, for whoever the client is signed in as: `trial-balance`, `net-worth`,
     `summary` or `breakdown`, with the parameters the assistants' tools take (dates as text). The reports have no route
     of their own since 2026-12-19: the assistants and Home read them."""
     from datetime import date
@@ -79,7 +79,7 @@ def report(client, name, params=None):
 
 
 def month(client, when=None):
-    """A month read through the envelopes (services/budget.py) as JSON, for whoever the client is signed in as: what
+    """A month read through the envelopes (services/budget/budget.py) as JSON, for whoever the client is signed in as: what
     Home and a category's page read. `when` is any day of the month (text or a date); this month by default."""
     from datetime import date
 
@@ -89,7 +89,7 @@ def month(client, when=None):
 
 
 def envelopes(client, as_of=None):
-    """Every envelope and Unallocated (services/envelope.py) as JSON, counted to today or to `as_of` (text or a date),
+    """Every envelope and Unallocated (services/budget/envelope.py) as JSON, counted to today or to `as_of` (text or a date),
     for whoever the client is signed in as. The screens read the same through /api/views/envelopes."""
     from datetime import date
 
@@ -116,16 +116,16 @@ def plain(model):
 
 
 def entries(session, user=TEST_USER_ID, origin="web"):
-    """The service that saves an entry from a form (services/entry.py), wired as finode/dependencies.py wires it."""
+    """The service that saves an entry from a form (services/entries/entry.py), wired as finode/dependencies.py wires it."""
     from finode.repositories.obligation import ObligationRepository
     from finode.repositories.shared_expense import SharedExpenseRepository
-    from finode.services.contact import ContactService
-    from finode.services.entry import EntryService
-    from finode.services.expense_sharing import ExpenseSharingService
-    from finode.services.income_sharing import IncomeSharingService
-    from finode.services.obligation import ObligationService
-    from finode.services.settlement import SettlementService
-    from finode.services.transfer import TransferService
+    from finode.services.entries.entry import EntryService
+    from finode.services.people.contact import ContactService
+    from finode.services.people.expense_sharing import ExpenseSharingService
+    from finode.services.people.income_sharing import IncomeSharingService
+    from finode.services.people.obligation import ObligationService
+    from finode.services.people.settlement import SettlementService
+    from finode.services.people.transfer import TransferService
 
     ar, tr, pr = (
         AccountRepository(session, user),

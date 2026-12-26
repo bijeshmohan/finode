@@ -21,7 +21,7 @@ from ..schemas.account import (
     MergeResult,
     RegisterEntry,
 )
-from ..services.account import AccountInUseError, SystemAccountError
+from ..services.ledger.account import AccountInUseError, SystemAccountError
 
 router = APIRouter(
     prefix="/accounts",

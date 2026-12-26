@@ -12,7 +12,7 @@ from finode.models.api_token import ApiToken
 from finode.models.transaction import Transaction
 from finode.repositories.api_token import ApiTokenRepository
 from finode.schemas.api_token import ApiTokenCreate
-from finode.services.api_token import ApiTokenService, hash_secret
+from finode.services.access.api_token import ApiTokenService, hash_secret
 from tests.books import post_account
 from tests.conftest import TEST_USER_ID
 from tests.mcputil import ToolFailed, make_token, mcp_client, payload, running_app
@@ -158,7 +158,7 @@ def test_token_names_and_limits(session, monkeypatch):
         ApiTokenCreate(name="  ")
     with pytest.raises(ValueError):
         ApiTokenCreate(name="x", scope="admin")
-    monkeypatch.setattr("finode.services.api_token.MAX_ACTIVE_TOKENS", 1)
+    monkeypatch.setattr("finode.services.access.api_token.MAX_ACTIVE_TOKENS", 1)
     with pytest.raises(ValueError, match="at most 1"):
         service.create(ApiTokenCreate(name="Another"))
 

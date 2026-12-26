@@ -1,6 +1,6 @@
 import Foundation
 
-/// A card's bill and billing cycles, as services/cards.py and AccountService.bill_and_cycle work them out. A line counts
+/// A card's bill and billing cycles, as services/ledger/cards.py and AccountService.bill_and_cycle work them out. A line counts
 /// by the day the card posts it. Day 31 means the last day of a shorter month.
 enum Cards {
     private static let mostCycles = 120

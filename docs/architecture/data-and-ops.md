@@ -59,8 +59,8 @@ Main groups: database (`database_url`, `database_echo`, `database_connections`),
 | | Format | Rules |
 |---|---|---|
 | **Export** | plain-text ledger journal (`/export`, `/api/export`) or CSV | always allowed |
-| **Import** | the same journal format (`backend/finode/ledger/` parses it, `services/data.py` maps it to accounts and transactions) | only while you have no transactions; preview first; all-or-nothing; unsupported input (conversions, prices, include, …) is an error with its line number |
-| **Backup** | one JSON file, `finode-backup` version 6 (`services/backup.py`) | everything you recorded: settings, accounts, contacts, transactions, budget plan. Access tokens, connected apps and the audit history are deliberately left out |
+| **Import** | the same journal format (`backend/finode/ledger/` parses it, `services/data/data.py` maps it to accounts and transactions) | only while you have no transactions; preview first; all-or-nothing; unsupported input (conversions, prices, include, …) is an error with its line number |
+| **Backup** | one JSON file, `finode-backup` version 6 (`services/data/backup.py`) | everything you recorded: settings, accounts, contacts, transactions, budget plan. Access tokens, connected apps and the audit history are deliberately left out |
 | **Restore** | that file | only into an empty ledger; validated first; all-or-nothing; everything gets new ids |
 
 When you add a model or an account/budget flag, add it to the backup and to `backend/tests/data/test_backup.py`, or it will silently be missing from backups.
@@ -97,4 +97,4 @@ Per person, `settings.max_*` (0 = no limit) bound accounts, transactions in tota
 
 ## Erasing and leaving
 
-Profile › Your data offers **Erase my books** and **Delete my account**. `services/erase.py` walks *every table that has a `user_id` column*, children first, so a new table is erased without anyone remembering it. Erasing the books keeps `profiles`, `api_tokens` and `oauth_grants`.
+Profile › Your data offers **Erase my books** and **Delete my account**. `services/data/erase.py` walks *every table that has a `user_id` column*, children first, so a new table is erased without anyone remembering it. Erasing the books keeps `profiles`, `api_tokens` and `oauth_grants`.

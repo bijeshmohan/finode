@@ -6,7 +6,7 @@ import type { PickGroup } from "./queries";
 export type Kind = "expense" | "income" | "transfer" | "other";
 export type Side = "credit" | "debit";
 
-// The pickers' headings for the person's accounts: one per type (services/pickers.py), in the person's order. Cash and
+// The pickers' headings for the person's accounts: one per type (services/pages/pickers.py), in the person's order. Cash and
 // Credit are the budget's; Reserve and Loan are outside it. An expense can be paid from one (interest added to a loan)
 // and income paid into one (interest earned on a fund): it may take a category like any other (2026-12-19).
 export const ACCOUNT_GROUPS = ["Cash", "Credit"];

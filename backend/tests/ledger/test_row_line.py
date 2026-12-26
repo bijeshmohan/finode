@@ -1,4 +1,4 @@
-"""A list row's second line (services/transaction_rows.row_line; the owner's choice, 2026-11-29: option A of
+"""A list row's second line (services/pages/transaction_rows.row_line; the owner's choice, 2026-11-29: option A of
 https://claude.ai/artifact/7Vkxm7sDwkJMyfsx2415ug with https://claude.ai/artifact/PSDymjojSdZqDYMESHr6Qe): the account
 with its type's icon, then the category, never an arrow; of several accounts, people or categories, the one with the
 most money and "(+N)" for the rest."""
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from finode.services.transaction_rows import AccountIndex, LinePart, row_line
+from finode.services.pages.transaction_rows import AccountIndex, LinePart, row_line
 
 
 @dataclass

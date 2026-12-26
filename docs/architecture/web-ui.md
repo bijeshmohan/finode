@@ -48,7 +48,7 @@ sequenceDiagram
     Q-->>S: render (cached; shown at once next time)
 ```
 
-1. **A screen reads one view.** `/api/views/…` answers what one screen shows in one call, worked out by the server (`services/transaction_rows.py` and the `*_view.py` modules): what a row is called, its second line, which way the money went, a month's totals. The app does no ledger arithmetic; its only sum on money is what is left to allocate on the Add screen (`lib/split.ts`).
+1. **A screen reads one view.** `/api/views/…` answers what one screen shows in one call, worked out by the server (`services/pages/transaction_rows.py` and the `*_view.py` modules): what a row is called, its second line, which way the money went, a month's totals. The app does no ledger arithmetic; its only sum on money is what is left to allocate on the Add screen (`lib/split.ts`).
 2. **A change goes through the API** (`/api/entries`, `/api/envelopes/moves`, …) with `X-Finode: 1` from the app's own address; on success every cached view (key prefix `["views"]`) is refreshed, so no screen shows stale books.
 3. **A refusal** shows the server's own words beside the form, which is never cleared; a lost connection or a server failure says so in plain words (`api/messages.ts`).
 

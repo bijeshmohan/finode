@@ -15,8 +15,8 @@ import java.time.LocalDate
 /** A change made on this phone in a few words: what was done, and the entry as it would be. */
 data class Said(val what: String, val payee: String? = null, val amount: String? = null, val kind: String = "transfer", val date: String? = null)
 
-/** Where the Add screen starts and what its pickers offer (services/entry_form.py, services/pickers.py), and the chips
- * under the payee (services/payee_suggestions.py). */
+/** Where the Add screen starts and what its pickers offer (services/entries/entry_form.py, services/pages/pickers.py), and the chips
+ * under the payee (services/entries/payee_suggestions.py). */
 class FormPages(
     private val ledger: Ledger,
     private val today: LocalDate,

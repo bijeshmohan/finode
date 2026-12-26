@@ -16,8 +16,8 @@ from ..auth import oauth
 from ..auth.identity import verify_supabase_jwt
 from ..config import settings
 from ..models.api_token import TokenScope
-from ..services.api_token import ApiTokenService, TokenOwner
-from ..services.oauth_grant import OAuthGrantService
+from ..services.access.api_token import ApiTokenService, TokenOwner
+from ..services.access.oauth_grant import OAuthGrantService
 from . import context
 from .tools import build_server
 

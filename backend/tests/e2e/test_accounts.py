@@ -9,7 +9,7 @@ from playwright.sync_api import Locator, Page, expect
 
 from finode.clock import local_today
 from finode.models.account import Account
-from finode.services import cards as card_dates
+from finode.services.ledger import cards as card_dates
 
 from ..books import leg
 from .conftest import Api, new_entry

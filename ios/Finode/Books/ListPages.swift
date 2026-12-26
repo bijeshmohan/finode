@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Transactions page and its filters (services/transaction_rows.py month_list and filter_options).
+/// The Transactions page and its filters (services/pages/transaction_rows.py month_list and filter_options).
 struct ListPages {
     let ledger: Ledger
     let today: CalendarDay

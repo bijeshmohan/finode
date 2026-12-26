@@ -1,5 +1,5 @@
-"""A month seen through the envelopes (services/budget.py): what was put in and spent, what carries on, and what is left
-in no envelope (Unallocated, services/envelope.py). Money goes in by envelope fills (/api/envelopes/moves) and leaves by
+"""A month seen through the envelopes (services/budget/budget.py): what was put in and spent, what carries on, and what is left
+in no envelope (Unallocated, services/budget/envelope.py). Money goes in by envelope fills (/api/envelopes/moves) and leaves by
 an entry's envelope split; nothing resets on the 1st (classic envelopes, 2026-12-17; envelopes apart from categories,
 2026-12-19)."""
 

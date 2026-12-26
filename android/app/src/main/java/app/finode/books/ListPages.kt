@@ -11,7 +11,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** The Transactions page and its filters (services/transaction_rows.py month_list and filter_options). */
+/** The Transactions page and its filters (services/pages/transaction_rows.py month_list and filter_options). */
 class ListPages(private val ledger: Ledger, private val today: LocalDate) {
     private val rows = EntryRows(ledger)
 

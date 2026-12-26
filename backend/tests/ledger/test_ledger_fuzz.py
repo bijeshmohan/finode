@@ -220,7 +220,7 @@ def months_from_now(count: int) -> date:
 
 
 def budget_checks(session, s, label: str) -> None:
-    from finode.services.budget import month_end
+    from finode.services.budget.budget import month_end
 
     for offset in (-2, -1, 0, 1, 2):
         month = months_from_now(offset)

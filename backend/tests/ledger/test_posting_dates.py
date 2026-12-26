@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from finode.services import cards
+from finode.services.ledger import cards
 from tests.books import post_account
 from tests.conftest import TEST_USER_ID
 from tests.ledger.test_transaction_references import body

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Envelopes page, an envelope's own page and an entry's envelope split (services/envelope.py and
+/// The Envelopes page, an envelope's own page and an entry's envelope split (services/budget/envelope.py and
 /// repositories/envelope.py).
 struct EnvelopePages {
     /// A move of the person's. An empty side is Unallocated: from empty is a fill, to empty a take-back.

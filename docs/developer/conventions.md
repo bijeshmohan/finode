@@ -68,7 +68,7 @@ Write the function in `backend/finode/mcp_server/tools.py`, using `with services
 1. Change the model in `backend/finode/models/`.
 2. `uv run alembic revision --autogenerate -m "…"` and **read** the result. SQLite (tests) and Postgres (production) differ; use batch operations where needed.
 3. If existing data could break the change, make the migration refuse to run and change nothing, as the two-levels and single-currency migrations do.
-4. Add the field to the backup (`schemas/backup.py`, `services/backup.py`) and to `backend/tests/data/test_backup.py`.
+4. Add the field to the backup (`schemas/backup.py`, `services/data/backup.py`) and to `backend/tests/data/test_backup.py`.
 5. A new table with a `user` column is erased automatically by `EraseService`; a table without one will not be.
 6. A migration test (`backend/tests/migrations/test_migration_*.py`) for anything that moves data.
 7. **Take a backup before deploying a migration:** `docker compose run --rm -e BACKUP_ONCE=1 backup`.

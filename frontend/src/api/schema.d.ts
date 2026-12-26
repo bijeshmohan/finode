@@ -1921,7 +1921,7 @@ export interface paths {
         /**
          * Coming Up View
          * @description What is coming up after today, to the end of this month (or `through`), by day: each row's `title` and `line`
-         *     (where the money comes from and goes, services/transaction_rows.row_line), `amount`, `income`, and its
+         *     (where the money comes from and goes, services/pages/transaction_rows.row_line), `amount`, `income`, and its
          *     `transaction_id`; a day's `total` when every row goes one way and there is more than one.
          */
         get: operations["coming_up_view_api_views_coming_up_get"];
@@ -3861,7 +3861,7 @@ export interface components {
         };
         /**
          * EnvelopeRowRead
-         * @description One envelope on the Envelopes page (services/envelope.py): what is in it, its last fill or spend for the second
+         * @description One envelope on the Envelopes page (services/budget/envelope.py): what is in it, its last fill or spend for the second
          *     line, and how far its bar runs (what is left of the last fill).
          */
         EnvelopeRowRead: {
@@ -4435,7 +4435,7 @@ export interface components {
         };
         /**
          * LinePartRead
-         * @description One piece of a row's second line (services/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
+         * @description One piece of a row's second line (services/pages/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
          *     " · with "), then the `icon` of the account type or person it names, if any, then `text` ("HDFC Card (+1)").
          */
         LinePartRead: {
@@ -5097,7 +5097,7 @@ export interface components {
         };
         /**
          * RegisterRowRead
-         * @description One entry on an account's or a category's own page (services/transaction_rows.RegisterRow).
+         * @description One entry on an account's or a category's own page (services/pages/transaction_rows.RegisterRow).
          */
         RegisterRowRead: {
             /** Amount */
@@ -5238,7 +5238,7 @@ export interface components {
         };
         /**
          * RowRead
-         * @description One row of a list of transactions (services/transaction_rows.TransactionRow).
+         * @description One row of a list of transactions (services/pages/transaction_rows.TransactionRow).
          */
         RowRead: {
             /** Amount */
@@ -6167,7 +6167,7 @@ export interface components {
         };
         /**
          * WaitingSummaryRead
-         * @description Entries saved without a category (services/categorise.py): how many, and what they spent and earned.
+         * @description Entries saved without a category (services/ledger/categorise.py): how many, and what they spent and earned.
          */
         WaitingSummaryRead: {
             /** Count */

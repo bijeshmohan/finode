@@ -1,4 +1,4 @@
-"""The full-backup file: everything a user has recorded, in one JSON document (see services/backup.py)."""
+"""The full-backup file: everything a user has recorded, in one JSON document (see services/data/backup.py)."""
 
 from datetime import date as Date
 from datetime import datetime
@@ -17,7 +17,7 @@ VERSION = 10
 # Before version 5 a category was an Income or Expenses account: a restore turns those accounts into categories.
 # Version 6 adds contacts.
 # Version 7: accounts sit straight under their roots with a type (no type accounts), categories are one flat list; a
-# restore flattens an older file (services/cash_flow.py, services/flatten.py).
+# restore flattens an older file (services/data/cash_flow.py, services/data/flatten.py).
 # Version 9: envelopes are their own list, apart from categories, and each entry carries its envelope split; an older
 # file's spending categories become envelopes and its split is worked out from its category lines (2026-12-19).
 READS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
@@ -45,7 +45,7 @@ class BackupAccount(BaseModel):
     # Version 1 only: what the account held. Read to check it is the profile's currency, never written.
     commodity: str | None = Field(default=None, exclude=True)
     # Files from before the four types: whether the account was part of the budget. Read (a restore converts such a
-    # file, see services/cash_flow.py), never written: every account of a type is in the budget.
+    # file, see services/data/cash_flow.py), never written: every account of a type is in the budget.
     on_budget: bool | None = Field(default=None, exclude=True)
     closed_on: Day | None = None
     # A card's or loan's bill days (files from before have none).

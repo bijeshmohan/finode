@@ -4,8 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from finode.services.contact_errors import InvalidExpenseAllocationError
-from finode.services.splits import split
+from finode.services.ledger.splits import InvalidExpenseAllocationError, split
 
 
 def test_equal_shares_add_up_and_the_extra_units_go_to_the_first():

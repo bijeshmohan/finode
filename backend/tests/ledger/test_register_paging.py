@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import event
 
 from finode.clock import local_today
-from finode.services.account import REGISTER_PAGE
+from finode.services.ledger.account import REGISTER_PAGE
 from tests.books import post_account
 from tests.svc import plain, services
 

@@ -14,9 +14,9 @@ from ..repositories import (
     TransactionRepository,
 )
 from ..services import AccountService, ReportService, TransactionService
-from ..services.api_token import TokenOwner
-from ..services.category import CategoryService
-from ..services.envelope import EnvelopeService
+from ..services.access.api_token import TokenOwner
+from ..services.budget.envelope import EnvelopeService
+from ..services.ledger.category import CategoryService
 
 # Who is calling: set by the transport for each request after checking the token.
 current_owner: ContextVar[TokenOwner | None] = ContextVar("finode_mcp_owner", default=None)

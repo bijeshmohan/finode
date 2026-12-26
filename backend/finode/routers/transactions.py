@@ -21,8 +21,8 @@ from ..schemas.transaction import (
     TransactionRead,
     TransactionUpdate,
 )
-from ..services.payee_suggestions import suggest
-from ..services.transaction import InvalidPostingError
+from ..services.entries.payee_suggestions import suggest
+from ..services.ledger.transaction import InvalidPostingError
 
 router = APIRouter(
     prefix="/transactions",

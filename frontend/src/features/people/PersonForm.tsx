@@ -1,5 +1,5 @@
 // Adding or editing a person: the name and details; when adding, what they already owed (an opening
-// balance), saved with them or not at all (services/people_view.add_person).
+// balance), saved with them or not at all (services/pages/people_view.add_person).
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 

@@ -9,8 +9,8 @@ from datetime import date, timedelta
 import pytest
 
 from finode.clock import local_today
-from finode.services import cards
-from finode.services.accounts_view import account_page
+from finode.services.ledger import cards
+from finode.services.pages.accounts_view import account_page
 from tests.books import leg, post_account
 from tests.svc import services
 

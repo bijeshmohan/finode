@@ -1,7 +1,7 @@
 // The Add / Edit screen, a form (the owner's choice, 2026-12-25): what kind of entry, the amount with + Payee right under
 // it, a card with a labelled part for the accounts, the categories and the envelopes (components/lines/Lines), and a card
 // with the date and whatever else was said. What is not said yet waits in a quiet line under them. The server decides
-// what the choices record (services/entry.py); this screen only sends them.
+// what the choices record (services/entries/entry.py); this screen only sends them.
 import { useEffect, useRef, useState } from "react";
 
 import { messageOf } from "../../api/messages";

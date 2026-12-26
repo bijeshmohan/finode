@@ -1,4 +1,4 @@
-"""Which icon a row leads with (services/row_icon.py), and every view row that shows an entry or a category carrying it."""
+"""Which icon a row leads with (services/ledger/row_icon.py), and every view row that shows an entry or a category carrying it."""
 
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from finode.clock import local_today
-from finode.services.row_icon import row_icon, row_tint
+from finode.services.ledger.row_icon import row_icon, row_tint
 from tests.books import leg, new_envelope
 from tests.svc import uncategorised
 
@@ -154,8 +154,8 @@ def test_account_register_rows_carry_icons(client, books):
 
 
 def test_coming_up_rows_carry_icons(client, books, monkeypatch):
-    monkeypatch.setattr("finode.services.coming_up.local_today", lambda: AHEAD)
-    monkeypatch.setattr("finode.services.budget.local_today", lambda: AHEAD)
+    monkeypatch.setattr("finode.services.budget.coming_up.local_today", lambda: AHEAD)
+    monkeypatch.setattr("finode.services.budget.budget.local_today", lambda: AHEAD)
     body = {
         "date": "2999-11-04",
         "payee": "Feast",
@@ -261,8 +261,8 @@ def test_every_row_led_by_a_category_carries_its_colour(client, books, monkeypat
     }
     assert client.post("/api/transactions/", json=later).status_code == 201
     assert tints(client.get(f"/api/views/accounts/{books['hdfc']['id']}").json()["upcoming"])["Later"] == "violet"
-    monkeypatch.setattr("finode.services.coming_up.local_today", lambda: AHEAD)
-    monkeypatch.setattr("finode.services.budget.local_today", lambda: AHEAD)
+    monkeypatch.setattr("finode.services.budget.coming_up.local_today", lambda: AHEAD)
+    monkeypatch.setattr("finode.services.budget.budget.local_today", lambda: AHEAD)
     feast = {**later, "date": "2999-11-04", "payee": "Feast"}
     assert client.post("/api/transactions/", json=feast).status_code == 201
     days = client.get("/api/views/coming-up").json()["days"]

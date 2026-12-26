@@ -2,7 +2,7 @@
 (`account Assets:Cash:HDFC  ; kind: Cash`), the import reads that path, an older flat path with a label
 (`account Assets:HDFC  ; kind: Bank Account`) or an older type in the middle (`Assets:Bank Account:HDFC`), and refuses
 a new account that says none of them: finode never picks a type. Older journals' subcategories are flattened by the
-rules of services/flatten.py."""
+rules of services/data/flatten.py."""
 
 import pytest
 

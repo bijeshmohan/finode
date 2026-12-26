@@ -1,6 +1,6 @@
 // The Split of the Add screen as the person types it: amounts stay as typed
 // strings, and what is sent is only what was typed for the people ticked. The server works out every share and what is
-// owed (services/entry_share.py).
+// owed (services/entries/entry_share.py).
 import { type Grouping, groupAmount } from "../../lib/amount";
 import { ACCOUNT_GROUPS } from "../../components/lines/kinds";
 import type { PickGroup } from "../../components/lines/queries";

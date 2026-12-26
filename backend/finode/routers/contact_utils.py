@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import Header, HTTPException
 
-from ..services.contact_errors import ConflictError, NotFoundError
+from ..services.people.contact_errors import ConflictError, NotFoundError
 
 IdempotencyKey = Annotated[
     str | None,
