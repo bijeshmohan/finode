@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Everything about one entry on a single card: when and what it was, its figure, then a group per fact
-/// (Entry/Slip.swift). Category and Envelope open their split sheet when tapped.
+/// Everything about one entry on a single card: its kind's mark, the payee over the day and the figure on one line, then a
+/// group per fact (Entry/Slip.swift). Category and Envelope open their split sheet when tapped.
 struct SlipCard: View {
     let details: TransactionDetails
     let books: Books
     let split: (SplitWhat) -> Void
     @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 68
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
@@ -16,23 +17,7 @@ struct SlipCard: View {
         let long = groups.reduce(0) { $0 + $1.items.count } + (d.tags.isEmpty ? 0 : 1) >= longSlip
         let height: CGFloat = long ? 34 : 44
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(dateChip(d.row.date, today: books.today))
-                Spacer(minLength: 0)
-                Text(slipKind(d)).multilineTextAlignment(.trailing)
-            }
-            .font(.footnote)
-            .foregroundStyle(Tokens.muted)
-            Text(d.row.title)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Tokens.text)
-                .padding(.top, 6)
-                .accessibilityAddTraits(.isHeader)
-            HeroFigure(text: signedMoney(d.row.amount, books.grouping, books.currency, sign(ofKind: d.row.kind)),
-                       color: d.row.kind == "income" ? Tokens.positive : Tokens.text, size: 38)
-            if let shared = d.sharedWith {
-                Text("Your share is \(money(shared.yourShare))").font(.footnote).foregroundStyle(Tokens.muted)
-            }
+            head
             VStack(spacing: 0) {
                 ForEach(groups) { group in
                     fact(group.label, height: height) {
@@ -67,12 +52,50 @@ struct SlipCard: View {
                 }
                 if let note = d.comment, !note.isEmpty { words("Note", note, height: height) }
                 if let source = d.source { words("Source", source, height: height) }
+                ForEach(slipBy(d), id: \.label) { words($0.label, $0.by, height: height) }
             }
-            .padding(.top, 10)
+            .padding(.top, 14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+
+    /// The payee stays on one line and ends in "…" when it is long (the owner's choice, 2026-12-26: one line, and only what
+    /// iOS has; it has no rolling text). The figure is never cut: it takes its room first. At the accessibility text sizes
+    /// it goes under the payee, as Apple asks of a line that gets crowded.
+    private var head: some View {
+        let row = details.row
+        let kind = Kind(rawValue: row.kind) ?? .transfer
+        let day = dateChip(row.date, today: books.today)
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 12) {
+                KindDot(kind: kind, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Tokens.text)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(day)
+                        .font(.footnote)
+                        .foregroundStyle(Tokens.muted)
+                        .lineLimit(1)
+                        .accessibilityLabel("\(kind.label), \(day)")
+                }
+                .frame(minWidth: 64, maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 0) {
+                HeroFigure(text: signedMoney(row.amount, books.grouping, books.currency, sign(ofKind: row.kind)),
+                           color: kind == .income ? Tokens.positive : Tokens.text, size: 28)
+                if let shared = details.sharedWith {
+                    Text("Your share \(money(shared.yourShare))").font(.footnote).foregroundStyle(Tokens.muted).lineLimit(1)
+                }
+            }
+            .layoutPriority(1)
+        }
     }
 
     /// A group: a hairline, its label in the quiet column, its rows beside it.

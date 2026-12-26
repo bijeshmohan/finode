@@ -448,7 +448,8 @@ private func hex(_ value: UInt32) -> Color {
 }
 
 /// The round mark of each kind (2026-12-25, the owner's choice): Expense red, Income green, Transfer yellow, as the web's
-/// tokens.css draws them. It is the only place a kind's colour shows: the record page keeps the app's own colours.
+/// tokens.css draws them: on the record page and at the top of an entry's page (2026-12-26). It is the only place a kind's
+/// colour shows: both pages keep the app's own colours.
 struct KindDot: View {
     let kind: Kind
     var size: CGFloat = 24

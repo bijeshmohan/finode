@@ -126,7 +126,7 @@ def test_an_old_expense_is_shared_then_sorted_and_made_ordinary_again(signed_in_
 
     page.goto(f"/transactions?month=2026-10&open={entry['id']}")
     sheet = page.get_by_role("dialog", name="Transaction details")
-    expect(sheet.get_by_text(re.compile("^Your share is"))).to_contain_text("1,000")
+    expect(sheet.get_by_text(re.compile("^Your share"))).to_contain_text("1,000")
     expect(sheet.get_by_role("region", name="With").get_by_text("owes you")).to_have_count(2)
     expect(sheet.get_by_role("region", name="Category")).to_contain_text(re.compile("Groceries.*1,000"))
 

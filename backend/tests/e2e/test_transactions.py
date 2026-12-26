@@ -220,6 +220,30 @@ def test_a_split_entry_with_everything_on_it_fits_a_phone_without_scrolling(sign
     expect(slip.get_by_role("heading", name="Big Bazaar", exact=True)).to_be_visible()
 
 
+def test_a_long_payee_stays_on_one_line_beside_the_whole_figure(signed_in_page: Page, books, api: Api):
+    page = signed_in_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    long = "Sri Venkateswara Super Market Koramangla"
+    add(api, books, "Tea", "food", "checking", "20")
+    add(api, books, long, "food", "checking", "124500.75")
+    heights = []
+    for name in ("Tea", long):
+        page.goto("/transactions")
+        open_row(page, name)
+        title = sheet(page).get_by_role("heading", name=name)
+        mark = sheet(page).locator("[data-kind=expense]").bounding_box()
+        box = title.bounding_box()
+        assert mark and box
+        heights.append(box["height"])
+        assert mark["y"] < box["y"] + box["height"] / 2 < mark["y"] + mark["height"], "on the mark's line"
+    assert heights[0] == heights[1], "never a second line"
+    assert title.evaluate("e => e.scrollWidth > e.clientWidth"), "cut short, with ..."
+    figure = sheet(page).get_by_text("₹1,24,500.75").first
+    assert figure.evaluate("e => e.closest('p').scrollWidth <= e.closest('p').clientWidth"), "the figure is whole"
+    fits = sheet(page).evaluate("d => d.scrollWidth <= d.clientWidth")
+    assert fits, "nothing sticks out sideways"
+
+
 def test_the_pill_opens_the_original_and_the_row_opens_its_own_sheet(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     first = add(api, books, "Amazon", "food", "card", "4998")

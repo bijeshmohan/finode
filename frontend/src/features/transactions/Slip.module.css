@@ -1,4 +1,4 @@
-/* One entry on a single slip: a head (day, title, figure) and a group per fact, its label in a quiet column. */
+/* One entry on a single slip: a head (mark, payee and day, figure) and a group per fact, its label in a quiet column. */
 .slip {
   --tile: 1.875rem;
   --tile-icon: 1.125rem;
@@ -13,39 +13,64 @@
   width: var(--tile-icon);
   height: var(--tile-icon);
 }
-/* The bar's "…" menu opens under it (components/Menu). */
+/* Edit, "…" and close, on a line of their own; the "…" menu opens under it (components/Menu). */
 .bar {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  justify-content: flex-end;
 }
-.when {
+/* One line for every entry. Only a figure too wide to leave the payee any room goes under it. */
+.head {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+}
+.who {
+  display: flex;
+  flex: 1 1 9rem;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 0;
+}
+.who > div {
+  flex: 1;
+  min-width: 0;
+}
+.who [data-kind] {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+/* Never a second line: a long payee ends in "…" (its whole name is in the tooltip, and on Edit). */
+.title {
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+.sum {
+  text-align: right;
 }
 /* Who added it, in the violet of what came by itself. */
 .by {
   color: var(--auto);
 }
-.title {
-  margin: var(--space-1-5) 0 0;
-  font-size: var(--text-title);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
 .figure {
   margin: 0;
   overflow: clip; /* the rolling digits' hidden column (components/Digits) must not add room to scroll */
   font-family: var(--font-figure);
-  font-size: 2.375em;
+  font-size: var(--text-display);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -57,7 +82,7 @@
 .share {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
 }
 .groups {
   margin-top: var(--space-3);

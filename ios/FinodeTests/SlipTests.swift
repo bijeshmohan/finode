@@ -68,4 +68,12 @@ final class SlipTests: XCTestCase {
         XCTAssertEqual(said(entry("income", [DetailLine(name: "Salary", amount: "1000.00")], [hdfc("800.00"), epf])),
                        ["Into: HDFC [800.00]; EPF [200.00]"])
     }
+
+    func testWhoAddedOrChangedItIsSaidOnlyForAnAssistant() {
+        var d = entry("transfer", [hdfc()], [food])
+        XCTAssertTrue(slipBy(d).isEmpty)
+        d.addedBy = "Claude"
+        d.changedBy = "Claude"
+        XCTAssertEqual(slipBy(d).map { "\($0.label) \($0.by)" }, ["Added by Claude", "Changed by Claude"])
+    }
 }

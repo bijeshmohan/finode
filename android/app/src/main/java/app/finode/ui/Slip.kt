@@ -1,6 +1,8 @@
 package app.finode.ui
 
+import android.animation.ValueAnimator
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -27,23 +30,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.finode.api.TransactionDetails
+import app.finode.entry.Kind
 import app.finode.entry.LONG_SLIP
 import app.finode.entry.SlipGoal
 import app.finode.entry.SlipItem
 import app.finode.entry.SlipMark
+import app.finode.entry.slipBy
 import app.finode.entry.slipGroups
-import app.finode.entry.slipKind
 import app.finode.money.Sign
 import app.finode.money.dateChip
 import app.finode.money.formatMoney
@@ -52,8 +58,8 @@ import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 import androidx.compose.material3.MaterialTheme
 
-/** Everything about one entry on a single card: when and what it was, its figure, then a group per fact
- * (entry/Slip.kt). Category and Envelope open their split sheet when tapped. */
+/** Everything about one entry on a single card: its kind's mark, the payee over the day and the figure on one line, then a
+ * group per fact (entry/Slip.kt). Category and Envelope open their split sheet when tapped. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat) -> Unit) {
@@ -64,24 +70,8 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
     val height = if (long) 36.dp else 48.dp
     HeroCard {
         Column {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(dateChip(d.row.date, books.today), color = t.muted, style = MaterialTheme.typography.bodyMedium)
-                Text(slipKind(d), color = t.muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-            }
-            Text(
-                d.row.title,
-                color = t.text,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 6.dp).semantics { heading() },
-            )
-            HeroFigure(
-                signedMoney(d.row.amount, books.grouping, books.currency, signOfKind(d.row.kind)),
-                if (d.row.kind == "income") t.positive else t.text,
-                style = MaterialTheme.typography.displaySmall,
-            )
-            d.sharedWith?.let { Text("Your share is ${money(it.yourShare)}", color = t.muted, style = MaterialTheme.typography.bodyMedium) }
-            Column(Modifier.padding(top = 10.dp)) {
+            Head(d, books, money)
+            Column(Modifier.padding(top = 14.dp)) {
                 groups.forEach { group ->
                     Fact(group.label, height) {
                         group.items.forEach { SlipRow(it, books, height, open, split) }
@@ -102,8 +92,61 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
                 }
                 d.comment?.takeIf { it.isNotBlank() }?.let { Fact("Note", height) { Words(it, height) } }
                 d.source?.let { Fact("Source", height) { Words(it, height) } }
+                slipBy(d).forEach { (label, by) -> Fact(label, height) { Words(by, height) } }
             }
         }
+    }
+}
+
+/** The payee stays on one line; a long one rolls (the owner's choice, 2026-12-26), with Compose's own marquee as it comes.
+ * The figure keeps its room. At large text sizes it goes under the payee, where both have the width. */
+@Composable
+private fun Head(d: TransactionDetails, books: Books, money: (String) -> String) {
+    val row = d.row
+    val kind = Kind.entries.firstOrNull { it.key == row.kind } ?: Kind.TRANSFER
+    val figure = @Composable {
+        val t = LocalTokens.current
+        HeroFigure(
+            signedMoney(row.amount, books.grouping, books.currency, signOfKind(row.kind)),
+            if (kind == Kind.INCOME) t.positive else t.text,
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        d.sharedWith?.let { Text("Your share ${money(it.yourShare)}", color = t.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+    }
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            KindDot(kind, size = 44.dp)
+            Payee(row.title, dateChip(row.date, books.today), kind, Modifier.weight(1f))
+            if (!stacked) Column(Modifier.widthIn(max = 180.dp), horizontalAlignment = Alignment.End) { figure() }
+        }
+        if (stacked) Column { figure() }
+    }
+}
+
+@Composable
+private fun Payee(name: String, day: String, kind: Kind, modifier: Modifier) {
+    val t = LocalTokens.current
+    // The marquee does not stop by itself for "Remove animations", so the name then ends in "…" instead.
+    val rolls = ValueAnimator.areAnimatorsEnabled()
+    Column(modifier) {
+        Text(
+            name,
+            color = t.text,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = (if (rolls) Modifier.basicMarquee() else Modifier).semantics { heading() },
+        )
+        Text(
+            day,
+            color = t.muted,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { contentDescription = "${kind.label}, $day" },
+        )
     }
 }
 
