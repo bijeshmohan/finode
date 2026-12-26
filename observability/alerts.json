@@ -1,0 +1,267 @@
+{
+  "title": "finode",
+  "folderUid": "finode",
+  "interval": 60,
+  "rules": [
+    {
+      "uid": "finode-down",
+      "title": "finode is down",
+      "condition": "C",
+      "for": "2m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "finode"
+      },
+      "annotations": {
+        "summary": "finode is down",
+        "description": "The server or its database has not answered for four minutes, or the whole machine is off. On the server: docker compose ps, then docker compose logs app --tail 50."
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "${METRICS_UID}",
+          "model": {
+            "refId": "A",
+            "expr": "max(max_over_time(httpcheck_status{http_status_class=\"2xx\"}[150s])) or vector(0)",
+            "instant": true,
+            "range": false,
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "finode-errors",
+      "title": "finode logged an error",
+      "condition": "C",
+      "for": "0s",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "finode"
+      },
+      "annotations": {
+        "summary": "finode logged an error",
+        "description": "A request, a sign-in or the backup failed in the last ten minutes. The dashboard's Errors panel says which."
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "${LOGS_UID}",
+          "model": {
+            "refId": "A",
+            "expr": "sum(count_over_time({service_name=~\"finode.*\"} | severity_text=~\"ERROR|CRITICAL\" [10m])) or vector(0)",
+            "instant": true,
+            "range": false,
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "finode-slow",
+      "title": "finode is slow",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "finode"
+      },
+      "annotations": {
+        "summary": "finode is slow",
+        "description": "One request in twenty has taken more than two seconds for a while. The dashboard's Slowest requests panel says which."
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "${METRICS_UID}",
+          "model": {
+            "refId": "A",
+            "expr": "(histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"finode\"}[15m])))) and (sum(increase(http_server_request_duration_seconds_count{service_name=\"finode\"}[15m])) > 20)",
+            "instant": true,
+            "range": false,
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    2
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "finode-disk",
+      "title": "the server's disk is nearly full",
+      "condition": "C",
+      "for": "10m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "finode"
+      },
+      "annotations": {
+        "summary": "the server's disk is over 85% full",
+        "description": "When it is full, nothing can be backed up. On the server: df -h, then docker system df."
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "${METRICS_UID}",
+          "model": {
+            "refId": "A",
+            "expr": "max(system_filesystem_utilization_ratio{mountpoint=\"/etc/hosts\"})",
+            "instant": true,
+            "range": false,
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.85
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uid": "finode-backup",
+      "title": "no backup last night",
+      "condition": "C",
+      "for": "15m",
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "isPaused": false,
+      "notification_settings": {
+        "receiver": "finode"
+      },
+      "annotations": {
+        "summary": "no backup in 26 hours",
+        "description": "The nightly backup did not finish. On the server: docker compose logs backup --tail 20."
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "${LOGS_UID}",
+          "model": {
+            "refId": "A",
+            "expr": "sum(count_over_time({service_name=\"finode-backup\"} |= \"backup ok\" [26h])) or vector(0)",
+            "instant": true,
+            "range": false,
+            "queryType": "instant"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,563 @@
+{
+  "folderUid": "finode",
+  "overwrite": true,
+  "dashboard": {
+    "uid": "finode",
+    "title": "finode",
+    "tags": [
+      "finode"
+    ],
+    "timezone": "browser",
+    "schemaVersion": 41,
+    "refresh": "1m",
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": 1,
+        "type": "stat",
+        "title": "finode",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 4
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "max(max_over_time(httpcheck_status{http_status_class=\"2xx\"}[150s])) or vector(0)",
+            "instant": true,
+            "queryType": "instant"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {
+                "type": "value",
+                "options": {
+                  "0": {
+                    "text": "Down"
+                  },
+                  "1": {
+                    "text": "Up"
+                  }
+                }
+              }
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 1
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 2,
+        "type": "stat",
+        "title": "Errors, last 24 hours",
+        "datasource": {
+          "type": "loki",
+          "uid": "${LOGS_UID}"
+        },
+        "gridPos": {
+          "x": 4,
+          "y": 0,
+          "w": 5,
+          "h": 4
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "loki",
+              "uid": "${LOGS_UID}"
+            },
+            "expr": "sum(count_over_time({service_name=~\"finode.*\"} | severity_text=~\"ERROR|CRITICAL\" [24h])) or vector(0)",
+            "instant": true,
+            "queryType": "instant"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "red",
+                  "value": 1
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 3,
+        "type": "stat",
+        "title": "Backups, last 26 hours",
+        "datasource": {
+          "type": "loki",
+          "uid": "${LOGS_UID}"
+        },
+        "gridPos": {
+          "x": 9,
+          "y": 0,
+          "w": 5,
+          "h": 4
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "loki",
+              "uid": "${LOGS_UID}"
+            },
+            "expr": "sum(count_over_time({service_name=\"finode-backup\"} |= \"backup ok\" [26h])) or vector(0)",
+            "instant": true,
+            "queryType": "instant"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 1
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 4,
+        "type": "stat",
+        "title": "Disk used",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 14,
+          "y": 0,
+          "w": 5,
+          "h": 4
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "max(system_filesystem_utilization_ratio{mountpoint=\"/etc/hosts\"})",
+            "instant": true,
+            "queryType": "instant"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percentunit",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "orange",
+                  "value": 0.7
+                },
+                {
+                  "color": "red",
+                  "value": 0.85
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 5,
+        "type": "stat",
+        "title": "Memory used",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 19,
+          "y": 0,
+          "w": 5,
+          "h": 4
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "max(1 - system_memory_utilization_ratio{state=\"free\"} - ignoring(state) system_memory_utilization_ratio{state=\"cached\"})",
+            "instant": true,
+            "queryType": "instant"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percentunit",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "orange",
+                  "value": 0.8
+                },
+                {
+                  "color": "red",
+                  "value": 0.92
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 6,
+        "type": "timeseries",
+        "title": "Requests a minute",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 4,
+          "w": 12,
+          "h": 8
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "sum by (http_response_status_code) (rate(http_server_request_duration_seconds_count{service_name=\"finode\"}[5m])) * 60",
+            "legendFormat": "{{http_response_status_code}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "stacking": {
+                "mode": "normal"
+              },
+              "fillOpacity": 25
+            }
+          },
+          "overrides": []
+        }
+      },
+      {
+        "id": 7,
+        "type": "timeseries",
+        "title": "How long requests take",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 12,
+          "y": 4,
+          "w": 12,
+          "h": 8
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"finode\"}[5m])))",
+            "legendFormat": "19 in 20 within"
+          },
+          {
+            "refId": "B",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"finode\"}[5m])))",
+            "legendFormat": "half within"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s"
+          },
+          "overrides": []
+        }
+      },
+      {
+        "id": 8,
+        "type": "logs",
+        "title": "Errors",
+        "datasource": {
+          "type": "loki",
+          "uid": "${LOGS_UID}"
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 12,
+          "w": 24,
+          "h": 8
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "loki",
+              "uid": "${LOGS_UID}"
+            },
+            "expr": "{service_name=~\"finode.*\"} | severity_text=~\"ERROR|CRITICAL\""
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": []
+        },
+        "options": {
+          "showTime": true,
+          "enableLogDetails": true,
+          "wrapLogMessage": true,
+          "sortOrder": "Descending"
+        }
+      },
+      {
+        "id": 9,
+        "type": "bargauge",
+        "title": "Slowest requests",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 20,
+          "w": 12,
+          "h": 10
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "topk(10, histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"finode\"}[$__range]))) > 0)",
+            "instant": true,
+            "legendFormat": "{{http_route}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "displayName": "${__field.labels.http_route}"
+          },
+          "overrides": []
+        },
+        "description": "19 in 20 requests take less than this, over the time chosen above.",
+        "options": {
+          "orientation": "horizontal",
+          "displayMode": "basic",
+          "namePlacement": "top",
+          "sizing": "manual",
+          "minVizHeight": 14,
+          "maxVizHeight": 14,
+          "text": {
+            "titleSize": 14,
+            "valueSize": 16
+          },
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 10,
+        "type": "bargauge",
+        "title": "Most asked for",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${METRICS_UID}"
+        },
+        "gridPos": {
+          "x": 12,
+          "y": 20,
+          "w": 12,
+          "h": 10
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${METRICS_UID}"
+            },
+            "expr": "topk(10, sum by (http_route) (increase(http_server_request_duration_seconds_count{service_name=\"finode\"}[$__range])) > 0)",
+            "instant": true,
+            "legendFormat": "{{http_route}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "decimals": 0,
+            "displayName": "${__field.labels.http_route}"
+          },
+          "overrides": []
+        },
+        "options": {
+          "orientation": "horizontal",
+          "displayMode": "basic",
+          "namePlacement": "top",
+          "sizing": "manual",
+          "minVizHeight": 14,
+          "maxVizHeight": 14,
+          "text": {
+            "titleSize": 14,
+            "valueSize": 16
+          },
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      {
+        "id": 11,
+        "type": "logs",
+        "title": "Everything it logs",
+        "datasource": {
+          "type": "loki",
+          "uid": "${LOGS_UID}"
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 30,
+          "w": 24,
+          "h": 10
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {
+              "type": "loki",
+              "uid": "${LOGS_UID}"
+            },
+            "expr": "{service_name=~\"finode.*\"}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": []
+        },
+        "options": {
+          "showTime": true,
+          "enableLogDetails": true,
+          "sortOrder": "Descending"
+        }
+      }
+    ]
+  }
+}

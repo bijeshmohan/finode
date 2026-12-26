@@ -163,6 +163,12 @@ Off until you set `FINODE_PASSWORD_RESET=true`, because Supabase must be able to
 
 The link only opens a form; the token is spent when the new password is submitted, so mail scanners that open links cannot use it up. `/forgot` always answers the same whether or not the address has an account, and is rate limited (`FINODE_RESET_ATTEMPTS`).
 
+### Watching it
+
+finode can send its logs, traces and timings to Grafana Cloud (the free plan is enough), with a dashboard and emails when
+it is down, failing, slow, short of disk or without a backup. Off until you set it up:
+[Turning it on](docs/developer/reference/observability.md#turning-it-on).
+
 ### Backups
 
 The `backup` service dumps the database (the `public` schema: everyone's books,
