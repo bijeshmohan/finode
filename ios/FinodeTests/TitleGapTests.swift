@@ -90,7 +90,33 @@ final class TitleGapTests: XCTestCase {
         for row in categories + tags { XCTAssertEqual(row, height, accuracy: 0.5) }
     }
 
+    /// A tag's row ends in the ›, its count before it (the owner's ask, 2026-12-26): its end looks as a plain link's does.
+    func testATagsCountComesBeforeTheChevron() async throws {
+        try save("/api/tags/", XCTUnwrap(answers["/api/tags/"]))
+        let plain = try await rowEnd(List { ForEach(0..<3) { n in NavigationLink(value: n) { Text("Row \(n)") } } }.pageList())
+        let tags = try await rowEnd(TagsScreen(api: api(), changes: 0, changed: {}))
+        XCTAssertTrue(plain.contains { $0 < 230 }, "The plain link's › was not drawn")
+        XCTAssertEqual(plain.count, tags.count)
+        let apart = zip(plain, tags).filter { abs(Int($0) - Int($1)) > 24 }.count
+        XCTAssertLessThan(apart, plain.count / 100)
+    }
+
     // MARK: - Parts
+
+    /// The last 32 points of the first row, a band 20 points high around its middle, in greys.
+    private func rowEnd(_ page: some View) async throws -> [UInt8] {
+        let window = try await show(page)
+        let row = try XCTUnwrap(views(UICollectionViewCell.self, in: window).map { $0.convert($0.bounds, to: window) }.min { $0.minY < $1.minY })
+        let band = CGRect(x: (row.maxX - 32).rounded(), y: (row.midY - 10).rounded(), width: 32, height: 20)
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let scale = picture.scale
+        let image = try XCTUnwrap(picture.cgImage?.cropping(to: CGRect(x: band.minX * scale, y: band.minY * scale, width: band.width * scale, height: band.height * scale)))
+        var px = [UInt8](repeating: 0, count: image.width * image.height)
+        let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return px
+    }
 
     private func rowHeights(_ page: some View) async throws -> [CGFloat] {
         let window = try await show(page)
