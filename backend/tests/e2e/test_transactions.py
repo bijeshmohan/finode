@@ -239,7 +239,16 @@ def test_a_long_payee_stays_on_one_line_beside_the_whole_figure(signed_in_page: 
     assert heights[0] == heights[1], "never a second line"
     assert title.evaluate("e => e.scrollWidth > e.clientWidth"), "cut short, with ..."
     figure = sheet(page).get_by_text("₹1,24,500.75").first
-    assert figure.evaluate("e => e.closest('p').scrollWidth <= e.closest('p').clientWidth"), "the figure is whole"
+    # Measured in fractions of a pixel: scrollWidth and clientWidth are rounded, and each its own way.
+    hidden = figure.evaluate(
+        """e => {
+          const text = document.createRange();
+          text.selectNodeContents(e);
+          const [ink, box] = [text.getBoundingClientRect(), e.getBoundingClientRect()];
+          return Math.max(box.left - ink.left, ink.right - box.right);
+        }"""
+    )
+    assert hidden < 1, "the figure is whole"
     fits = sheet(page).evaluate("d => d.scrollWidth <= d.clientWidth")
     assert fits, "nothing sticks out sideways"
 
