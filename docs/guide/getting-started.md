@@ -38,7 +38,7 @@ On a phone, the bottom bar has four tabs with a **+** in the middle:
 
 The bar at the top says which page you are on, or, on a page you opened from another, has the way back. On a wide screen a sidebar replaces the tab bar and the **+** (it has a *New transaction* button). **Transactions** (the full list) has no tab: use *All transactions* on Accounts, or the sidebar. **Settings** is the round gear at the top right on phones and the link at the bottom of the sidebar on wide screens; your **Profile** (name, AI assistants, your data, sign out) is one tap from there.
 
-The iPhone and Android apps have **Transactions** in the bar in place of Tags. **≡** at the top left lists every place, **People** and **Tags** among them, with **Settings** at the foot; on the iPhone a swipe from the left edge opens it too.
+The iPhone and Android apps have **Transactions** in the bar in place of Tags. **≡** at the top left lists every place, **People** and **Tags** among them, with **Settings** (the gear) at the foot; on the iPhone a swipe from the left edge opens it too.
 
 ## 5. Your first expense
 

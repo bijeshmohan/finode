@@ -145,9 +145,12 @@ struct PlacesPanel: View {
                 ScrollView { places }
             }
             Spacer(minLength: 12)
-            Button(action: settings) { Label("Settings", systemImage: "gearshape") }
+            // The gear alone (the owner's choice, 2026-12-27).
+            Button(action: settings) { Image(systemName: "gearshape") }
                 .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .controlSize(.large)
+                .accessibilityLabel("Settings")
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }

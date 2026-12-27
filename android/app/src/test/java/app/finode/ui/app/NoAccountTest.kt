@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -81,8 +82,8 @@ class NoAccountTest {
         shows("Add your first account")
         shows("I already use finode")
         compose.onNodeWithContentDescription("Menu").performClick()
-        shows("Settings")
-        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Settings"), 10_000)
+        compose.onNodeWithContentDescription("Settings").performClick()
         shows("Your books are only on this phone. Back them up, or turn on sync.")
         shows("Not yet")
         compose.onNodeWithText("Sync").performClick()
@@ -116,8 +117,8 @@ class NoAccountTest {
         assertEquals("People is not in the bar", 0, places("People"))
         compose.onNodeWithContentDescription("Menu").performClick()
         shows("People")
-        for (name in listOf("Tabs", "More", "Tags", "Settings")) shows(name)
-        val foot = compose.onNodeWithText("Settings").fetchSemanticsNode().boundsInRoot
+        for (name in listOf("Tabs", "More", "Tags")) shows(name)
+        val foot = compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
         val last = compose.onNodeWithText("Tags").fetchSemanticsNode().boundsInRoot
         assertTrue("Settings is at the foot", foot.top > last.bottom + 100)
         compose.onNodeWithText("People").performClick()

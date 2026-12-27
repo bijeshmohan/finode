@@ -103,7 +103,16 @@ internal fun PlacesRail(state: WideNavigationRailState, current: Tab?, go: (Tab)
                 HorizontalDivider(Modifier.width(220.dp).padding(start = 36.dp, top = 12.dp))
                 Places("More", Tab.entries.filterNot { it.inBar })
             }
-            Item("Settings", false, { FinIcon("gear", tint = it) }, settings)
+            // The gear alone (the owner's choice, 2026-12-27), under the places' icons.
+            IconButton(
+                onClick = {
+                    settings()
+                    close()
+                },
+                modifier = Modifier.padding(start = 24.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = t.muted)
+            }
         }
     }
 }
