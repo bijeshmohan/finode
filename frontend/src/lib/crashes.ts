@@ -3,6 +3,7 @@
 // person typed, so only its type and the places in finode's own files are ever taken from it.
 import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
+import { appVersion } from "./version";
 
 export type CrashReport = components["schemas"]["CrashReport"];
 
@@ -61,14 +62,6 @@ function browser(agent: string): string {
   return "another browser";
 }
 
-/** finode's version on the web is the name of its built file, which changes with every build ("index-B1x2y3"). */
-function version(): string {
-  const entry = document
-    .querySelector<HTMLScriptElement>('script[type="module"][src^="/assets/"]')
-    ?.getAttribute("src");
-  return plain(entry?.replace(/^\/assets\/|\.js$/g, "") ?? "development").slice(0, 60);
-}
-
 /** What is told of an error; null when it is not finode's code that failed (an answer of the server, a lost connection,
  * something the browser or an extension threw). */
 export function describeCrash(error: unknown): CrashReport | null {
@@ -81,7 +74,7 @@ export function describeCrash(error: unknown): CrashReport | null {
   if (places.length === 0) return null;
   return {
     app: "web",
-    version: version(),
+    version: appVersion(),
     system: browser(navigator.userAgent),
     error: plain(error.name) || "Error",
     places,

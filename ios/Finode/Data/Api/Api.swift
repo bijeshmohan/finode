@@ -72,6 +72,8 @@ actor Api {
         var r = URLRequest(url: url, timeoutInterval: 30)
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "Accept")
+        // Which app and version asks, for the server's log.
+        r.setValue("ios/\(appVersion)", forHTTPHeaderField: "X-Finode-Client")
         if let body {
             r.httpBody = body
             r.setValue(contentType, forHTTPHeaderField: "Content-Type")

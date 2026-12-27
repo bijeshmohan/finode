@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import app.finode.data.api.ApiError
 import app.finode.data.api.CrashReport
+import app.finode.data.api.appVersion
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +44,12 @@ class CrashReportsTest {
         // The server takes only this shape (backend/finode/schemas/crash.py).
         assertTrue(report.places.all { Regex("[\\w$.<>:/@+()~-]{1,200}").matches(it) })
         assertTrue(report.places.size <= 60)
+    }
+
+    @Test
+    fun `the version is one the server's log takes`() {
+        // backend/finode/observability/requests.py, X-Finode-Client.
+        assertTrue(appVersion, Regex("[\\w.()+-][\\w .()+-]{0,59}").matches(appVersion))
     }
 
     @Test

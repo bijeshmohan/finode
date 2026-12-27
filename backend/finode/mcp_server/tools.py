@@ -22,6 +22,7 @@ from ..models.envelope import CREDIT, Envelope
 from ..models.transaction import PostingSide
 from ..models.utils import normalize_amount
 from ..observability.current import note
+from ..observability.refusals import note_refusal
 from ..schemas import AccountCreate, AccountUpdate
 from ..schemas.account import AccountType as AccountTypeKey
 from ..schemas.account import RegisterEntry
@@ -203,6 +204,11 @@ def text(value: Decimal | None) -> str | None:
     return None if value is None else format(normalize_amount(value), "f")
 
 
+def _note_why(error: Exception) -> None:
+    note(outcome="refused")
+    note_refusal(error)
+
+
 def _tool_errors(fn: Callable) -> Callable:
     """Turn the services' messages into tool errors the assistant can read and act on."""
 
@@ -211,13 +217,17 @@ def _tool_errors(fn: Callable) -> Callable:
         note(**{"gen_ai.tool.name": fn.__name__})
         try:
             return fn(*args, **kwargs)
-        except ToolError:
+        except ToolError as e:
+            _note_why(e)
             raise
         except ValidationError as e:
+            _note_why(e)
             raise ToolError(validation_message(e)) from e
         except KeyError as e:
+            _note_why(e)
             raise ToolError(str(e.args[0]) if e.args else "not found") from e
         except (ValueError, LookupError) as e:
+            _note_why(e)
             raise ToolError(str(e)) from e
         except Exception:
             # The MCP library answers the assistant with it, and nobody else would hear of it.

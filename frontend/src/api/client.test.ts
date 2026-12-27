@@ -25,6 +25,17 @@ describe("the API client", () => {
     expect(seen[0]?.url).toBe("https://api.example.com/api/profile/");
   });
 
+  it("says which app and version asks, in the shape the server's log takes", async () => {
+    const built = document.createElement("script");
+    built.type = "module";
+    built.setAttribute("src", "/assets/index-B1x_2y3.js");
+    document.head.append(built);
+    const { fetch, seen } = stubFetch(200, {});
+    await makeClient({ baseUrl: "http://localhost", fetch, onUnauthorized: vi.fn() }).GET("/api/profile/");
+    built.remove();
+    expect(seen[0]?.headers.get("X-Finode-Client")).toBe("web/index-B1x_2y3");
+  });
+
   it("a 401 calls onUnauthorized", async () => {
     const { fetch } = stubFetch(401, { detail: "missing authentication token" });
     const onUnauthorized = vi.fn();

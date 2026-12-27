@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 
 import anyio.to_thread
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.routing import Route
 
@@ -14,6 +16,7 @@ from .config import settings
 from .framing import NoFraming
 from .mcp_server import transport as mcp_transport
 from .observability import logs, telemetry
+from .observability.refusals import refused
 from .observability.requests import RequestLog, server_error
 from .repositories.login_gone import LoginGoneError
 from .routers import (
@@ -76,6 +79,8 @@ def protected_resource(request: Request):
 
 
 app.add_exception_handler(Exception, server_error)
+app.add_exception_handler(HTTPException, refused)
+app.add_exception_handler(RequestValidationError, refused)
 
 
 @app.exception_handler(LoginGoneError)

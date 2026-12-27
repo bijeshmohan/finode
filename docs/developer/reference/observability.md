@@ -29,9 +29,22 @@ A new log line uses `logging.getLogger(__name__)` with finode's own fixed words,
 
 Every line logged while a request is answered has its `trace_id`, and the answer carries it too (`X-Trace-ID`), so one failing screen can be followed from the browser to the query. Names are OpenTelemetry's where it has one. Some requests say more: `change` and `outcome` for a phone's change (`refused`, `clash`…), `gen_ai.tool.name` for an assistant's call. A route is written as its pattern; an address no route answers has none.
 
+**Which app asked** is `client.app` (`web`, `ios`, `android`) and `client.version`, from the `X-Finode-Client` header each app sends (`ios/1.0.0 (12)`; the web's version is the name of its built file). Anything of another shape is not written down.
+
+**Why something was refused** (`refusals.py`) is told by the rule's place in the code, never by the message the person got, which can repeat what they typed. It is read from the error itself, so a new rule needs nothing:
+
+| On the line | Says |
+|---|---|
+| `code.file.path`, `code.function.name`, `code.line.number` | the rule that said no, such as `finode/services/ledger/account.py`, `AccountService._check_name_free`, `518`. The line is that of the version that was running |
+| `error.type` | the kind of error. For what does not have the right shape (422), the kind of misfit (`missing`, `uuid_parsing`) |
+| `refused.field` | on a 422, the field at the top of what was sent (`body.rows`). No deeper: there a name can be one that was typed |
+
+The same is said of a phone's change that was refused (the answer is a 200, with `outcome` `refused`) and of an assistant's call.
+
 ```bash
 docker compose logs app --no-log-prefix | grep '"severity": "ERROR"'
 docker compose logs app --no-log-prefix | grep <trace id>
+docker compose logs app --no-log-prefix | grep '"code.function.name"'   # everything that was refused, and by which rule
 ```
 
 The first lines of a start are the FastAPI command's own banner, not JSON. The `web` container logs only what failed, without the query string (a reset link's secret is there) or the visitor's address. The nightly backup says `backup ok` or, as an `ERROR`, `backup failed`. Traefik is set up outside this repository: if its access log is on, it has whole addresses in it.

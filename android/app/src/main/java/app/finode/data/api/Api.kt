@@ -1,5 +1,6 @@
 package app.finode.data.api
 
+import app.finode.BuildConfig
 import app.finode.data.auth.TokenStore
 import app.finode.data.books.Action
 import app.finode.data.books.ChangeEntry
@@ -54,6 +55,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.Route
 
+/** The app's version and build, as the store and a person asking for help name them. */
+val appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
 /** Pages open on the copy the phone kept of them, then read the server behind it (2026-12-13: the apps should feel
  * instant). While this is in the coroutine's context, a read answers from the copy kept on the phone without asking
  * the server, and throws when there is none. It names itself as its key only once it exists: handed to a parent's
@@ -103,7 +107,10 @@ class Api(
     /** False once the person signs out or the refresh token stops working: the app shows its sign-in again. */
     val signedIn: StateFlow<Boolean> = signedInState
 
-    private val plain = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+    private val plain = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS)
+        // Which app and version asks, for the server's log.
+        .addInterceptor { it.proceed(it.request().newBuilder().header("X-Finode-Client", "android/$appVersion").build()) }
+        .build()
 
     private val client = plain.newBuilder()
         .addInterceptor { chain ->

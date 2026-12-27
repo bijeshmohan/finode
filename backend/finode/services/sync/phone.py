@@ -6,6 +6,7 @@ from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 
+from ...observability.refusals import note_refusal
 from ...repositories.merges import MergeRepository
 from ...repositories.sync import SyncRepository
 from ...schemas.category import CategoryPart
@@ -57,10 +58,12 @@ class PhoneService:
         try:
             with self.sr.receipted(sent.key):
                 self._make(self._followed(sent.action))
-        except IntegrityError:
+        except IntegrityError as e:
+            note_refusal(e)
             self.transactions.discard()
             return SyncSent(status="refused", reason="this was already saved: check it before saving it again!")
         except (ValueError, LookupError) as e:
+            note_refusal(e)
             self.transactions.discard()
             return SyncSent(status="refused", reason=str(e))
         made = self.sr.receipt(sent.key)
