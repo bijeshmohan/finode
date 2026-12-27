@@ -1,6 +1,6 @@
 # People: lending, borrowing, sharing a bill and settling up
 
-Open **Settings › Your data › People** (or **People** in the sidebar on a wide screen). A person is someone you lend to, borrow from or share costs with. Everything you do with them is kept on their page, and what they owe you (or you owe them) is always worked out from your books.
+Open **Settings › Your data › People** (or **People** in the sidebar on a wide screen). In the phone apps, tap **≡** at the top left, then **People**. A person is someone you lend to, borrow from or share costs with. Everything you do with them is kept on their page, and what they owe you (or you owe them) is always worked out from your books.
 
 ## Adding someone
 

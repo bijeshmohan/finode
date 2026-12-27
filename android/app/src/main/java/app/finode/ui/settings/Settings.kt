@@ -87,7 +87,7 @@ private data class Incoming(val restore: Boolean, val name: String, val bytes: B
 
 /**
  * Settings: sync, preferences (currency, look, order of account types), your data (backup, restore, import, export), the
- * person (their name, the people they deal with), the app lock, reminders and crash reports, and, once signed in, what
+ * person (their name), the app lock, reminders and crash reports, and, once signed in, what
  * stays on the web (AI assistants, erase, delete my account), which opens in the browser. All but what is on the web
  * works with no account and no network.
  */
@@ -195,8 +195,7 @@ fun SettingsScreen(
                 GroupLine("A backup is a file. Keep it in Google Drive or anywhere you like. Restore and import need empty books.")
                 GroupHeading("You")
                 Group {
-                    SettingRow("Name", listOfNotNull(p.firstName, p.lastName).joinToString(" ").ifEmpty { "Add" }, first = true, last = false) { sheet = SettingSheet.NAME }
-                    SettingRow("People", "", first = false, last = true) { open("people") }
+                    SettingRow("Name", listOfNotNull(p.firstName, p.lastName).joinToString(" ").ifEmpty { "Add" }, first = true, last = true) { sheet = SettingSheet.NAME }
                 }
                 LockSetting()
                 BillReminderSetting()

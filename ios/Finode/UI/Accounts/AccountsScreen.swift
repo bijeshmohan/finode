@@ -23,7 +23,6 @@ struct AccountsScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = NewAccountOf(type: "") } label: { Image(systemName: "plus") }.accessibilityLabel("New account")
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         .sheet(item: $adding) { NewAccountSheet(api: api, type: $0.type, done: changed) }
     }
@@ -85,8 +84,6 @@ struct AccountsScreen: View {
                     Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
                 }
             }
-            // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
-            NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
             ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
                 // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
                 // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.

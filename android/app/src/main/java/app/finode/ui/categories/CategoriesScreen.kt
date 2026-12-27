@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
  * only place it is changed or deleted (the owner's choices, 2026-12-24). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, done: Done) {
     val kinds = listOf("income" to "Income", "expense" to "Expense")
     val pager = rememberPagerState { kinds.size }
     val scope = rememberCoroutineScope()
@@ -54,7 +54,6 @@ fun CategoriesScreen(api: Api, changes: Int, modifier: Modifier, open: Open, ava
         "Categories",
         actions = {
             ActionButton("plus", "New category") { adding = true }
-            avatar()
         },
         tabs = { ground ->
             PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = ground) {

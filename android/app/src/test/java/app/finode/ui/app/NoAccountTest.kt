@@ -6,8 +6,10 @@ import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,7 +20,9 @@ import app.finode.data.books.SqliteShelf
 import app.finode.ui.components.FinodeTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -76,7 +80,9 @@ class NoAccountTest {
         open(api())
         shows("Add your first account")
         shows("I already use finode")
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        shows("Settings")
+        compose.onNodeWithText("Settings").performClick()
         shows("Your books are only on this phone. Back them up, or turn on sync.")
         shows("Not yet")
         compose.onNodeWithText("Sync").performClick()
@@ -97,5 +103,28 @@ class NoAccountTest {
         shows("Make your first envelope")
         compose.onNodeWithText("Accounts").performClick()
         shows("Axis")
+    }
+
+    /** The panel (2026-12-27) holds every place under its two headings; one that has no tab is a main page all the same. */
+    @Test
+    fun `the menu leads to every place`() {
+        open(api())
+        shows("Add your first account")
+        fun places(name: String) = compose.onAllNodesWithText(name).fetchSemanticsNodes().size
+        compose.onNodeWithText("Transactions").performClick()
+        shows("No transactions yet")
+        assertEquals("People is not in the bar", 0, places("People"))
+        compose.onNodeWithContentDescription("Menu").performClick()
+        shows("People")
+        for (name in listOf("Tabs", "More", "Tags", "Settings")) shows(name)
+        val foot = compose.onNodeWithText("Settings").fetchSemanticsNode().boundsInRoot
+        val last = compose.onNodeWithText("Tags").fetchSemanticsNode().boundsInRoot
+        assertTrue("Settings is at the foot", foot.top > last.bottom + 100)
+        compose.onNodeWithText("People").performClick()
+        shows("No people yet")
+        compose.waitUntilDoesNotExist(hasText("More"), 10_000)
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        for (tab in listOf("Envelopes", "Accounts", "Transactions", "Categories")) compose.onNodeWithText(tab).assertIsNotSelected()
     }
 }

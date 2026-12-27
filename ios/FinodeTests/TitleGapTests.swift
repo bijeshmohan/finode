@@ -40,7 +40,7 @@ final class TitleGapTests: XCTestCase {
             let found = answers.first { $0.key.hasPrefix(list) && !$0.key.contains("?") && ($0.value as? [String: Any])?["name"] as? String == name }
             return String(try XCTUnwrap(found, name).key.dropFirst(list.count))
         }
-        let who = Who(email: "asha@example.com", initial: "A")
+        let who = Who(email: "asha@example.com")
         let go: () -> Void = {}
         let entry = String(try XCTUnwrap(answers.keys.sorted().first { $0.hasPrefix("/api/views/transactions/") }).dropFirst("/api/views/transactions/".count))
         let envelope = String(try XCTUnwrap(answers.keys.sorted().first { $0.hasPrefix("/api/views/envelope/") }).dropFirst("/api/views/envelope/".count))
@@ -170,7 +170,7 @@ final class TitleGapTests: XCTestCase {
         window.overrideUserInterfaceStyle = .light
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
-            page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
+            page.toolbar { ToolbarItem(placement: .topBarLeading) { MenuButton() } }
         }.environmentObject(made).tint(Tokens.text))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))

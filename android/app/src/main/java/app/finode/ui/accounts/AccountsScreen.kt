@@ -66,7 +66,7 @@ private fun isNew(v: AccountsView) = v.kinds.all { it.cards.isEmpty() && signOf(
  * the four types stand there instead, each saying what it holds and opening the form on it (the owner's choice,
  * 2026-12-25). */
 @Composable
-fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, done: Done) {
     // The type a new account's form starts on; empty: none yet; null: no form.
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var showClosed by rememberSaveable { mutableStateOf(false) }
@@ -79,7 +79,6 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
             "Accounts",
             actions = {
                 ActionButton("plus", "New account") { adding = "" }
-                avatar()
             },
         ) {
             if (isNew(v)) {
@@ -127,12 +126,6 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                             Text(held + cards, color = t.muted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                }
-            }
-            // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
-            item(key = "transactions") {
-                ListPiece(0, 1, Modifier.padding(top = 12.dp)) {
-                    ListRow(icon = null, title = "All transactions", line = null, onClick = { open("transactions") })
                 }
             }
             v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->

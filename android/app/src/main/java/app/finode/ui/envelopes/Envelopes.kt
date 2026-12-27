@@ -235,7 +235,7 @@ fun creditRow(v: EnvelopesView): EnvelopeRowRead? = v.credit?.takeIf { !it.short
  * the person and is not there when nothing does; then every other envelope with what is in it, then Credit Dues while it
  * holds anything. A row opens the envelope's own page. */
 @Composable
-fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, done: Done) {
     var filling by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Moving?>(null) }
     // The name a new envelope's form starts with; empty: none yet; null: no form.
@@ -258,7 +258,6 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
             actions = {
                 ActionButton("plus", "New envelope") { adding = "" }
                 ActionButton("bell", "Coming up") { open("todo") }
-                avatar()
             },
         ) {
             val needs = envelopeNeeds(v)

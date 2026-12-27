@@ -82,7 +82,7 @@ import app.finode.ui.tags.RenameTagFields
  * own page: the month, then a menu that filters, renames (or merges) and deletes it (the owner's ask, 2026-12-25).
  */
 @Composable
-fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, tag: String? = null, done: Done = {}) {
+fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: (() -> Unit)?, tag: String? = null, done: Done = {}) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var filter by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(ListFilter(tag = tag)) }
@@ -250,7 +250,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
             deleting = false
             saving.run {
                 api.deleteTag(name)
-                onBack()
+                onBack?.invoke()
                 done("Tag deleted")
             }
         }

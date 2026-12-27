@@ -87,7 +87,7 @@ class CategoriesTabsTest {
         val api = Api(base, TokenStore(RuntimeEnvironment.getApplication()), cache)
         compose.setContent {
             view = LocalView.current
-            FinodeTheme { Box(Modifier.fillMaxSize().background(LocalTokens.current.bg)) { CategoriesScreen(api, 0, Modifier, {}, {}, {}) } }
+            FinodeTheme { Box(Modifier.fillMaxSize().background(LocalTokens.current.bg)) { CategoriesScreen(api, 0, Modifier, {}, {}) } }
         }
         compose.waitUntil(10_000) {
             listOf("income 1", "expense 1").all { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }

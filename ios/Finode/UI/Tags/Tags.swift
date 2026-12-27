@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tags, one of the main tabs (2026-12-23): each with how many entries carry it, on one line, so its row is as tall as a
+/// Tags, picked from the side panel (2026-12-27): each with how many entries carry it, on one line, so its row is as tall as a
 /// category's (the owner's ask, 2026-12-25). A row's menu views the entries, renames (or merges) and deletes it.
 struct TagsScreen: View {
     let api: Api

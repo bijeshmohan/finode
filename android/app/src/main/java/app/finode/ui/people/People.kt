@@ -89,7 +89,7 @@ private fun isZero(value: String) = value.none { it in '1'..'9' }
 
 /** People: what everyone owes and is owed, a filter, then each person; a new person from the title bar. */
 @Composable
-fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
+fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: (() -> Unit)?, done: Done) {
     var show by rememberSaveable { mutableStateOf("all") }
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding) PersonFormSheet(api, books, null, { adding = false }, done)
