@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -241,6 +242,8 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var addingAccount by rememberSaveable { mutableStateOf(false) }
     adding?.let { name -> EnvelopeFormSheet(api, { adding = null }, done, startName = name) }
+    // Until the phone has books of its own or is signed in: someone with a new phone may have theirs on the server.
+    val begun by produceState(true, changes) { value = api.begun() }
     if (addingAccount) NewAccountSheet(api, { addingAccount = false }, done)
     Loaded(changes, load = { api.envelopes() }, modifier = modifier) { v: EnvelopesView ->
         val t = LocalTokens.current
@@ -299,6 +302,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                         "Add your first account",
                         "Envelopes share out the money in your accounts. Start with your bank account or the cash you have.",
                         EmptyAction("Add account") { addingAccount = true },
+                        other = if (begun) null else EmptyAction("I already use finode") { open("sign-in") },
                     )
                 }
             } else if (v.rows.isEmpty() && v.short.isEmpty()) {

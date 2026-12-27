@@ -7,7 +7,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +23,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -43,12 +44,12 @@ import app.finode.data.api.ApiError
 import app.finode.data.api.ProfileRead
 import app.finode.data.api.ProfileUpdate
 import app.finode.data.api.appVersion
-import app.finode.ui.components.ActionButtons
+import app.finode.data.books.unsent
+import app.finode.ui.app.rememberOnline
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.Appearance
 import app.finode.ui.components.Books
 import app.finode.ui.components.Done
-import app.finode.ui.components.GroupButton
 import app.finode.ui.components.IconTile
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
@@ -64,6 +65,9 @@ import app.finode.ui.components.pieceShapes
 import app.finode.ui.components.rememberSaving
 import app.finode.ui.entry.FilledField
 import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,27 +80,29 @@ val TYPE_LABELS = mapOf(
     "liabilities.loan" to "Loan",
 )
 
-private enum class SettingSheet { NAME, CURRENCY, LOOK, ORDER }
+private enum class SettingSheet { NAME, CURRENCY, LOOK, ORDER, EXPORT }
 
 /** A file chosen to import or restore, with what the server says it would do. */
 private data class Incoming(val restore: Boolean, val name: String, val bytes: ByteArray, val summary: List<String>, val errors: List<String>)
 
 /**
- * Settings, as on the web: the person (name), preferences (currency, look, order of account types),
- * tags, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
- * delete my account), which opens in the browser.
+ * Settings: sync, preferences (currency, look, order of account types), your data (backup, restore, import, export), the
+ * person (their name, the people they deal with), the app lock, reminders and crash reports, and, once signed in, what
+ * stays on the web (AI assistants, erase, delete my account), which opens in the browser. All but what is on the web
+ * works with no account and no network.
  */
 @Composable
 fun SettingsScreen(
     api: Api,
     books: Books,
     email: String?,
+    signedIn: Boolean,
+    changes: Int,
     modifier: Modifier,
     open: Open,
     onBack: () -> Unit,
     onProfileChanged: () -> Unit,
     done: Done,
-    onSignOut: () -> Unit,
 ) {
     val t = LocalTokens.current
     val context = LocalContext.current
@@ -113,9 +119,13 @@ fun SettingsScreen(
         done(message)
     }
 
-    fun share(path: String, query: Map<String, String?>, mime: String) = saving.run {
-        val (name, bytes) = api.download(path, query)
+    val made by api.waiting.collectAsState()
+    val online = rememberOnline()
+    var backedUp by remember(changes) { mutableStateOf(LastBackup.of(context)) }
+    fun share(mime: String, file: suspend () -> Pair<String, ByteArray>, then: () -> Unit = {}) = saving.run {
+        val (name, bytes) = file()
         shareFile(context, name, bytes, mime)
+        then()
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -149,75 +159,68 @@ fun SettingsScreen(
         }
     }
 
-    Loaded(reread, load = { api.profile() }, modifier = modifier) { p: ProfileRead ->
+    Loaded(reread + changes, load = { api.profile() to api.ownBooks() }, modifier = modifier) { (p, own): Pair<ProfileRead, Boolean> ->
         Page(modifier, "Settings", onBack = onBack) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Group {
-                    val name = listOfNotNull(p.firstName, p.lastName).joinToString(" ")
-                    SettingRow("user", "Name", name.ifEmpty { "Add" }, first = true, last = false) { sheet = SettingSheet.NAME }
-                    SettingRow("link", "Signed in as", email ?: "", first = false, last = true)
+                    SettingRow("Sync", if (signedIn) "On" else if (own) "Off" else "Paused", first = true, last = true) { open("sync") }
                 }
+                GroupLine(syncLine(signedIn, own, email, made.unsent().size, made.count { it.stuck != null }, online))
                 GroupHeading("Preferences")
                 Group {
-                    SettingRow("tag", "Currency", p.currency ?: "", first = true, last = false) { sheet = SettingSheet.CURRENCY }
-                    SettingRow("gear", "Appearance", Look.appearance.label, first = false, last = false) { sheet = SettingSheet.LOOK }
-                    SettingRow("accounts", "Order of account types", "", first = false, last = true) { sheet = SettingSheet.ORDER }
+                    SettingRow("Currency", p.currency ?: "", first = true, last = false) { sheet = SettingSheet.CURRENCY }
+                    SettingRow("Appearance", Look.appearance.label, first = false, last = false) { sheet = SettingSheet.LOOK }
+                    SettingRow("Order of account types", "", first = false, last = true) { sheet = SettingSheet.ORDER }
                 }
-                Group(Modifier.padding(top = 12.dp)) {
-                    SettingRow("user", "People", "", first = true, last = true) { open("people") }
+                GroupHeading("Your data")
+                Group {
+                    SettingRow("Back up", "", first = true, last = false, line = backedUp?.let { "Last on ${longDay(it, books.today)}" } ?: "Not yet") {
+                        share("application/json", { api.backup() }) {
+                            LastBackup.now(context)
+                            backedUp = LastBackup.of(context)
+                        }
+                    }
+                    SettingRow("Restore a backup", "", first = false, last = false) {
+                        restoring = true
+                        picker.launch(arrayOf("application/json", "*/*"))
+                    }
+                    // Another program's file is read by the server.
+                    SettingRow("Import", "", first = false, last = false, line = if (signedIn) null else "Needs sync") {
+                        restoring = false
+                        if (signedIn) picker.launch(arrayOf("*/*")) else open("sync")
+                    }
+                    SettingRow("Export", "", first = false, last = true) { sheet = SettingSheet.EXPORT }
+                }
+                saving.problem?.let { GroupLine(it, t.danger) }
+                GroupLine("A backup is a file. Keep it in Google Drive or anywhere you like. Restore and import need empty books.")
+                GroupHeading("You")
+                Group {
+                    SettingRow("Name", listOfNotNull(p.firstName, p.lastName).joinToString(" ").ifEmpty { "Add" }, first = true, last = false) { sheet = SettingSheet.NAME }
+                    SettingRow("People", "", first = false, last = true) { open("people") }
                 }
                 LockSetting()
                 BillReminderSetting()
                 CrashReportSetting()
-                GroupHeading("Your data")
-                Group {
-                    SettingRow("copy", "Export as CSV", "", first = true, last = false) {
-                        share("/api/export", mapOf("format" to "csv"), "text/csv")
+                if (signedIn) {
+                    GroupHeading("On the web")
+                    Group {
+                        SettingRow("AI assistants", "", first = true, last = false) { web("/profile/assistants") }
+                        SettingRow("Delete your account", "", first = false, last = true) {
+                            deleting = true
+                            web("/profile/data", "delete-account")
+                        }
                     }
-                    SettingRow("copy", "Export as a ledger file", "", first = false, last = false) {
-                        share("/api/export", mapOf("format" to "ledger"), "text/plain")
-                    }
-                    SettingRow("key", "Back up everything", "", first = false, last = false) {
-                        share("/api/backup", emptyMap(), "application/json")
-                    }
-                    SettingRow("plus", "Import a file", "", first = false, last = false) {
-                        restoring = false
-                        picker.launch(arrayOf("*/*"))
-                    }
-                    SettingRow("repeat", "Restore a backup", "", first = false, last = true) {
-                        restoring = true
-                        picker.launch(arrayOf("application/json", "*/*"))
-                    }
+                    GroupLine(
+                        "These open finode in your browser, where you are asked to sign in. You can also erase your books there and keep " +
+                            "your account.",
+                    )
                 }
-                Text(
-                    "Import and restore need empty books. Sharing a file sends it where you choose.",
-                    color = t.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-                saving.problem?.let { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) }
-                GroupHeading("On the web")
-                Group {
-                    SettingRow("robot", "AI assistants", "", first = true, last = false) { web("/profile/assistants") }
-                    SettingRow("trash", "Delete your account", "", first = false, last = true) {
-                        deleting = true
-                        web("/profile/data", "delete-account")
-                    }
-                }
-                Text(
-                    "These open finode in your browser, where you are asked to sign in. You can also erase your books there and keep " +
-                        "your account.",
-                    color = t.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
                 GroupHeading("About")
                 Group {
-                    SettingRow("info", "Help", "", first = true, last = false) { web("/help") }
-                    SettingRow("user", "Privacy policy", "", first = false, last = false) { web("/privacy") }
-                    SettingRow("check", "Version", appVersion, first = false, last = true)
+                    SettingRow("Help", "", first = true, last = false) { web("/help") }
+                    SettingRow("Privacy policy", "", first = false, last = false) { web("/privacy") }
+                    SettingRow("Version", appVersion, first = false, last = true)
                 }
-                Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -226,6 +229,7 @@ fun SettingsScreen(
             SettingSheet.NAME -> NameSheet(api, p, { sheet = null }) { changed("Name saved") }
             SettingSheet.CURRENCY -> CurrencySheet(api, p, { sheet = null }) { changed("Currency changed") }
             SettingSheet.LOOK -> AppearanceSheet { sheet = null }
+            SettingSheet.EXPORT -> ExportSheet({ sheet = null }) { kind, mime -> share(mime, { api.export(kind) }) }
             SettingSheet.ORDER -> TypeOrderSheet(api, p, { sheet = null }) { changed("Order saved") }
             null -> {}
         }
@@ -234,9 +238,43 @@ fun SettingsScreen(
     incoming?.let { file -> IncomingSheet(api, file, { incoming = null }) { message -> incoming = null; changed(message) } }
 }
 
+/** The two files other programs read. */
 @Composable
-private fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { content() }
+private fun ExportSheet(onDismiss: () -> Unit, export: (kind: String, mime: String) -> Unit) {
+    ActionSheet("Export", onDismiss) {
+        Group(inset = false) {
+            SettingRow("Spreadsheet", "", first = true, last = false, line = "A CSV file") {
+                onDismiss()
+                export("csv", "text/csv")
+            }
+            SettingRow("Ledger file", "", first = false, last = true, line = "For ledger and hledger") {
+                onDismiss()
+                export("ledger", "text/plain")
+            }
+        }
+    }
+}
+
+/** "27 December", with the year when it is another one. */
+private fun longDay(day: String, today: String): String =
+    LocalDate.parse(day).format(DateTimeFormatter.ofPattern(if (day.take(4) == today.take(4)) "d MMMM" else "d MMMM yyyy", Locale.UK))
+
+/** When the person last made a backup file on this phone. */
+private object LastBackup {
+    private fun kept(context: Context) = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+    fun of(context: Context): String? = kept(context).getString("day", null)
+    fun now(context: Context) = kept(context).edit().putString("day", LocalDate.now().toString()).apply()
+}
+
+@Composable
+internal fun Group(modifier: Modifier = Modifier, inset: Boolean = true, content: @Composable () -> Unit) {
+    Column(modifier.padding(horizontal = if (inset) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { content() }
+}
+
+/** What a group of rows is about, under it. */
+@Composable
+internal fun GroupLine(text: String, color: Color = LocalTokens.current.muted) {
+    Text(text, color = color, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
 }
 
 @Composable

@@ -4,8 +4,9 @@ import json
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 
+from ..auth.flows import FlowError, password_sign_in
 from ..auth.identity import CookieSession, CurrentUser, require_authenticated_user, require_cookie_session
 from ..auth.session import AuthUnavailableError, clear_auth_cookies
 from ..auth.signup import delete_user
@@ -13,6 +14,7 @@ from ..clock import local_today
 from ..config import settings
 from ..dependencies import Backup, Data, Erase
 from ..limits import upload_limit_bytes
+from ..ratelimit import client_address
 from ..schemas.backup import RestoreSummary
 from ..schemas.data import Confirmation, DataOptions, ImportSummary
 from ..services.data.backup import BackupService
@@ -97,10 +99,25 @@ def backup(backup: Backup):
 
 
 @router.post("/restore", response_model=RestoreSummary)
-def restore(backup: Backup, file: UploadFile | None = File(default=None), dry_run: bool = False):
-    """Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen)."""
+def restore(
+    backup: Backup,
+    request: Request,
+    user: CurrentUser = Depends(require_authenticated_user),
+    file: UploadFile | None = File(default=None),
+    dry_run: bool = False,
+    password: str | None = Form(default=None, max_length=200),
+):
+    """Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen). With your `password`,
+    it takes the place of the books you have: a phone that starts to sync asks which ones to keep."""
+    if password is not None:  # a token alone must never erase the books
+        try:
+            password_sign_in(client_address(request), user.email or "", password)
+        except FlowError as e:
+            # Not 401: the sign-in this came with is fine, and a phone would try to renew it.
+            status = 403 if e.status_code == 401 else e.status_code
+            raise HTTPException(status_code=status, detail=e.message) from None
     try:
-        summary = backup.restore(read_backup(file), dry_run=dry_run)
+        summary = backup.restore(read_backup(file), dry_run=dry_run, replace=password is not None)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     if summary.errors:

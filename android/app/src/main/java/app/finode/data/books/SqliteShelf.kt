@@ -6,8 +6,7 @@ import kotlinx.serialization.json.Json
 
 /** The phone's copy of the books in a SQLite file: the rows as the server sent them, by table and key, and how far the
  * copy has come. One sync is one transaction, so a phone that stops half way still has the books as they were. The file
- * is in the app's own storage that is not backed up; a file that cannot be read is dropped and the books downloaded
- * again. What was done on this phone waits in the same file, so a sync drops a change in the very transaction that brings
+ * is in the app's own storage, and in the phone's own backup. What was done on this phone waits in the same file, so a sync drops a change in the very transaction that brings
  * its rows. */
 class SqliteShelf(private val file: File) : Shelf {
     private var open: SQLiteDatabase? = null

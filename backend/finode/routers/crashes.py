@@ -1,32 +1,35 @@
 """An app stopped working, and the person lets finode know (`docs/developer/reference/observability.md`)."""
 
 import logging
-from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 
-from ..auth.identity import require_authenticated_user
 from ..observability.current import forget_user
-from ..ratelimit import AttemptLimiter
+from ..ratelimit import AttemptLimiter, client_address
 from ..schemas.crash import CrashReport
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/crashes", tags=["crashes"])
 
-# An app that crashes each time it opens says so a few times, not all day.
+# An app that crashes each time it opens says so a few times, not all day; and nobody fills the log from many addresses.
 _A_DAY = 20
+_A_DAY_FROM_ALL = 1000
+_ALL = "everyone"
 _sent = AttemptLimiter()
 
 
 @router.post("", status_code=204, response_class=Response)
-def report_crash(report: CrashReport, user_id: UUID = Depends(require_authenticated_user)):
-    """Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else.
-    Signing in is asked for only so that nobody else can fill the log."""
+def report_crash(report: CrashReport, request: Request):
+    """Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else. It
+    needs no sign-in: the phone apps work without an account."""
     forget_user()
-    if _sent.retry_after(str(user_id), _A_DAY, 86_400) is not None:
+    address = client_address(request)
+    limits = ((address, _A_DAY), (_ALL, _A_DAY_FROM_ALL))
+    if any(_sent.retry_after(key, most, 86_400) is not None for key, most in limits):
         raise HTTPException(status_code=429, detail="enough crash reports for today")
-    _sent.hit(str(user_id))
+    for key, _ in limits:
+        _sent.hit(key)
     facts = {
         "client.app": report.app,
         "client.version": report.version,

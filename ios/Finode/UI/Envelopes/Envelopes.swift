@@ -177,6 +177,8 @@ struct EnvelopesScreen: View {
     @State private var adding: NewEnvelopeOf?
     /// Add account, before there is any account to budget with.
     @State private var addingAccount = false
+    /// Nothing was put in the books yet: someone who has them in an account may sign in instead.
+    @State private var fresh = false
 
     var body: some View {
         Loaded(key: "\(changes)-\(reread)", load: { try await api.envelopes() }) { (v: EnvelopesView) in
@@ -257,7 +259,11 @@ struct EnvelopesScreen: View {
         } else {
             EmptyPage(symbol: "envelope", title: "Add your first account",
                       text: "Envelopes share out the money in your accounts. Start with your bank account or the cash you have.") {
-                Button("Add account") { addingAccount = true }.buttonStyle(.inkProminent)
+                VStack(spacing: 14) {
+                    Button("Add account") { addingAccount = true }.buttonStyle(.inkProminent)
+                    if fresh { Button("I already use finode") { open(.signIn(new: false)) }.buttonStyle(.plain).fontWeight(.semibold) }
+                }
+                .task(id: changes) { fresh = await !api.begun() }
             }
         }
     }

@@ -51,6 +51,10 @@ final class WorkedChangesTests: XCTestCase {
         case .addEnvelope, .changeEnvelope: return envelope(action.id, legsOf: action.id)
         case .removeEnvelope(let id, _, let moveId): return envelope(id, legsOf: id, closing: moveId)
         case .mergeEnvelope(let id, let into): return envelope(id, legsOf: into)
+        case .settings:
+            let is_ = rows.profile
+            return ["profile": ["currency": is_.currency as Any? ?? NSNull(), "first_name": is_.firstName as Any? ?? NSNull(),
+                                "last_name": is_.lastName as Any? ?? NSNull(), "types": is_.accountTypeOrder as Any? ?? NSNull()]]
         case .renameTag, .deleteTag:
             let names = Dictionary(uniqueKeysWithValues: rows.tags.map { ($0.id, $0.name) })
             return ["on": sorted(rows.entryTags.map { [names[$0.tagId]!, $0.transactionId] }), "tags": names.values.sorted(by: inOrder)]

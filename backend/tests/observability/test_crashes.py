@@ -7,6 +7,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from finode.main import app
 from finode.observability.logs import JsonFormatter
 from finode.routers import crashes
 from tests.conftest import TEST_USER_ID
@@ -71,3 +72,8 @@ def test_what_reads_like_a_message_is_refused(client: TestClient, kept: Kept, sa
 def test_an_app_that_keeps_crashing_is_heard_twenty_times_a_day(client: TestClient, kept: Kept):
     answers = [client.post("/api/crashes", json=REPORT).status_code for _ in range(21)]
     assert answers == [204] * 20 + [429]
+
+
+def test_a_phone_with_no_account_can_say_so_too(kept: Kept):
+    with TestClient(app) as nobody:  # nothing stands in for signing in
+        assert nobody.post("/api/crashes", json=REPORT).status_code == 204

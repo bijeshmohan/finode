@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** shared/examples/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
@@ -103,6 +104,7 @@ class WorkedPagesTest {
             where == "views/opening-form" -> check(path, answer, pages.dealings.opening(asked.getValue("contact_id"), asked["transaction_id"])!!)
             where.startsWith("views/transactions/") -> check(path, answer, pages.entries.entry(last)!!)
             where == "views/coming-up" -> check(path, answer, pages.entries.comingUp())
+            where == "views/home" -> check(path, answer, pages.envelopes.glance())
             where == "views/todo" -> check(path, answer, pages.entries.todo())
             where == "tags/" -> check(path, answer, pages.entries.tags())
             where == "views/entry-form" -> check(path, answer, pages.forms.entry(asked["transaction_id"], asked - "transaction_id")!!)
@@ -113,7 +115,7 @@ class WorkedPagesTest {
             where == "categories/" -> check(path, open(answer), pages.forms.categories(asked.getValue("kind")))
             where == "transactions/payee-suggestions" -> check(path, answer, pages.forms.suggestions(asked["payee"].orEmpty(), peopleOnly = false))
             else -> {
-                assertTrue("$path is not compared", where in FROM_THE_SERVER)
+                fail("$path is not compared")
                 false
             }
         }
@@ -122,6 +124,10 @@ class WorkedPagesTest {
     private fun example(name: String) {
         val example = json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "$name.json").readText()).jsonObject
         val ledger = ledger(example)
+        val exports = example.getValue("exports").jsonObject.mapValues { (_, lines) -> lines.jsonArray.joinToString("\n") { it.jsonPrimitive.content } }
+        val made = Export(ledger, LocalDate.parse(exports.getValue("ledger").lineSequence().first().substringAfterLast(' ')))
+        assertEquals("$name.csv", "\uFEFF" + exports["csv"], made.csv())
+        assertEquals("$name.ledger", exports["ledger"], made.journal())
         var compared = 0
         for (day in example.getValue("days").jsonArray.map { it.jsonObject }) {
             val today = LocalDate.parse(day.getValue("today").jsonPrimitive.content)
@@ -130,11 +136,6 @@ class WorkedPagesTest {
             }
         }
         assertTrue("$name compared only $compared pages", compared >= 10)
-    }
-
-    private companion object {
-        /** What the phone still asks the server for: Home (the widgets). */
-        val FROM_THE_SERVER = setOf("views/home")
     }
 
     @Test

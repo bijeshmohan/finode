@@ -20,6 +20,7 @@ from .contact import (
 from .day import Day
 from .entry import EntryForm
 from .envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart, EnvelopeUpdate
+from .profile import ProfileUpdate
 
 
 class SyncTotals(BaseModel):
@@ -280,6 +281,13 @@ class LetGo(BaseModel):
     forgive: ForgiveCreate
 
 
+class ChangeSettings(BaseModel):
+    """Change the name, the currency or the order of the account types: only what is given."""
+
+    do: Literal["settings"]
+    change: ProfileUpdate
+
+
 Action = Annotated[
     Record
     | Change
@@ -310,7 +318,8 @@ Action = Annotated[
     | OpenBalance
     | ChangeOpening
     | Settle
-    | LetGo,
+    | LetGo
+    | ChangeSettings,
     Field(discriminator="do"),
 ]
 

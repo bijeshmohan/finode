@@ -1,5 +1,5 @@
-"""shared/examples/worked/*.json: sets of books as the change feed gives them, and what every page answers on them. The server is
-held to them here; the phones work the pages out themselves from the same rows and are held to the same answers.
+"""shared/examples/worked/*.json: sets of books as the change feed gives them, their backup file, the files they
+export, and what every page answers on them. The server is held to them here; the phones work the pages out themselves from the same rows and are held to the same answers.
 
 After a change to a rule or an answer: `make worked-examples`, and read the difference before you commit it."""
 
@@ -41,9 +41,20 @@ def _text(example: dict) -> str:
         f'  {{"today": "{day["today"]}", "pages": [\n' + ",\n".join(f"   {line(p)}" for p in day["pages"]) + "\n  ]}"
         for day in example["days"]
     )
+    backup = ",\n".join(
+        f'  "{part}": [\n' + ",\n".join(f"   {line(r)}" for r in held) + "\n  ]"
+        if isinstance(held, list) and held
+        else f'  "{part}": {line(held)}'
+        for part, held in example["backup"].items()
+    )
+    # Line by line too: joined by line ends, they are the file.
+    exports = ",\n".join(
+        f'  "{kind}": [\n' + ",\n".join(f"   {line(t)}" for t in text.split("\n")) + "\n  ]"
+        for kind, text in example["exports"].items()
+    )
     return (
         f'{{\n "about": {line(example["about"])},\n "rows": {{\n{rows}\n }},\n'
-        f' "totals": {line(example["totals"])},\n "days": [\n{days}\n ]\n}}\n'
+        f' "totals": {line(example["totals"])},\n "backup": {{\n{backup}\n }},\n "exports": {{\n{exports}\n }},\n "days": [\n{days}\n ]\n}}\n'
     )
 
 
@@ -73,7 +84,20 @@ def test_the_server_answers_as_the_examples_say(name, frozen, client, session, r
     differ = [(a, b) for a, b in zip(whole, read(example.read[0]), strict=True) if a != b]
     assert not differ, f"{len(differ)} pages need something the feed does not carry; the first: {differ[0]}"
     days = [{"today": today.isoformat(), "pages": read(today)} for today in example.read]
-    text = _text({"about": example.about, "rows": rows, "totals": feed["totals"], "days": days})
+    # The file a phone writes from the same rows. When it was made is no part of what is in it.
+    backup = client.get("/api/backup").json()
+    del backup["exported_at"]
+    exports = {kind: client.get(f"/api/export?format={kind}").content.decode("utf-8-sig") for kind in ("csv", "ledger")}
+    text = _text(
+        {
+            "about": example.about,
+            "rows": rows,
+            "totals": feed["totals"],
+            "backup": backup,
+            "exports": exports,
+            "days": days,
+        }
+    )
 
     file = FOLDER / f"{name}.json"
     if os.environ.get("FINODE_WRITE_EXAMPLES"):

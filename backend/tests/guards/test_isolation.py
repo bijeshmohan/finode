@@ -54,6 +54,7 @@ PUBLIC = {
     ("HEAD", "/mcp"),
     ("POST", "/mcp"),  # bearer tokens, tested below
     ("GET", "/api/auth/options"),
+    ("POST", "/api/crashes"),  # kept nowhere but the log, without who sent it
     ("GET", "/api/health"),
     ("GET", "/api/health/ready"),
     ("POST", "/api/auth/sign-in"),
@@ -131,7 +132,6 @@ REFERENCES = {
 
 # Actions on the caller's own data (their whole account): they take no id, so B's use of them must leave A alone.
 OWN_DATA = {
-    ("POST", "/api/crashes"),  # kept nowhere but the log, without who sent it
     ("POST", "/api/erase"),
     ("POST", "/api/delete-account"),
 }

@@ -281,9 +281,12 @@ func byDay<Row>(_ rows: [Row], date: (Row) -> String) -> [(day: String, rows: [R
 
 /// The avatar that opens Settings, on glass in the toolbar.
 struct Avatar: View {
-    let initial: String
+    /// A person's symbol for someone who gave no name.
+    let initial: String?
     var body: some View {
-        Text(initial).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).accessibilityLabel("Settings")
+        Group { if let initial { Text(initial).font(.body.weight(.semibold)) } else { Image(systemName: "person") } }
+            .foregroundStyle(Tokens.text)
+            .accessibilityLabel("Settings")
     }
 }
 
@@ -312,7 +315,7 @@ struct GoneError: View {
 }
 
 /// What a page or list shows when it has nothing to show (2026-12-25; ui-look.md, "Empty screens"): iOS's own view for
-/// it, with a symbol, a short title, one sentence and at most one button. The button is `.inkProminent` for a first step
+/// it, with a symbol, a short title, one sentence and at most one button (a second, plain one only where there are two ways to begin). The button is `.inkProminent` for a first step
 /// (it opens the form itself) and `.glass` when it only leads to where there is something; all done has none.
 struct EmptyPage<Actions: View>: View {
     let symbol: String

@@ -73,7 +73,8 @@ final class TitleGapTests: XCTestCase {
         try await measure("Category", words: true, CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
         try await measure("Envelope", EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
-        try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changed: go))
+        try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changes: 0, changed: go))
+        try await measure("Sync", SyncScreen(api: api, who: who).environment(\.synced, true))
     }
 
     /// A row on an entry's page is as tall as one in the lists (the owner's choice, 2026-12-26), at larger text too.
@@ -147,7 +148,7 @@ final class TitleGapTests: XCTestCase {
 
     private let made = Changes()
 
-    private func api() -> Api { Api(base: URL(string: base)!, changes: made, onSignedOut: {}) }
+    private func api() -> Api { Api(base: URL(string: base)!, changes: made, booksFile: noBooks(), onSession: { _ in }) }
 
     private func save(_ path: String, _ answer: Any) throws {
         ViewCache().write(base + path, try JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed))

@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// Lets the API tell the app it signed out, without holding the app alive.
+/// Lets the API tell the app that sync was turned on or off, without holding the app alive.
 private final class ModelRef: @unchecked Sendable {
     weak var model: AppModel?
 }
 
-/// The app's one API client and whether there is a session.
+/// The app's one API client and whether someone is signed in, so the books sync.
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var signedIn: Bool
+    @Published var synced: Bool
     let api: Api
     /// What was done to the books on this phone and is not back from the server yet.
     let changes = Changes()
@@ -16,8 +16,8 @@ final class AppModel: ObservableObject {
     init() {
         let address = Bundle.main.object(forInfoDictionaryKey: "FinodeAPIURL") as? String ?? "http://localhost:8000"
         let ref = ModelRef()
-        api = Api(base: URL(string: address)!, changes: changes) { Task { @MainActor in ref.model?.signedIn = false } }
-        signedIn = api.hasSession
+        api = Api(base: URL(string: address)!, changes: changes) { on in Task { @MainActor in ref.model?.synced = on } }
+        synced = api.hasSession
         ref.model = self
         CrashReports.shared.watch()
     }
@@ -34,17 +34,13 @@ struct FinodeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if model.signedIn {
-                    SignedIn(api: model.api)
-                        .environmentObject(model.changes)
-                        // The lock screen has a window of its own (LockWindow); this one hides the books in the moment
-                        // before that window stands, as finode opens.
-                        .overlay { if lock.locked { LockCover() } }
-                } else {
-                    SignInScreen(api: model.api) { model.signedIn = true }
-                }
-            }
+            // Nobody has to sign in: the phone keeps books of its own until sync is turned on.
+            OpenBooks(api: model.api)
+                .environmentObject(model.changes)
+                .environment(\.synced, model.synced)
+                // The lock screen has a window of its own (LockWindow); this one hides the books in the moment before
+                // that window stands, as finode opens.
+                .overlay { if lock.locked { LockCover() } }
             .tint(Tokens.text)
             // The look goes on the window itself, not through preferredColorScheme: SwiftUI does not always let go of
             // a scheme it was once given, so after Light or Dark, Automatic stayed in that look instead of following
@@ -54,7 +50,6 @@ struct FinodeApp: App {
             .onAppear { cover() }
             .onChange(of: lock.hidden) { cover() }
             .onChange(of: lock.locked) { cover() }
-            .onChange(of: model.signedIn) { cover() }
             .onChange(of: phase, initial: true) { _, now in
                 switch now {
                 case .background:
@@ -72,8 +67,7 @@ struct FinodeApp: App {
         .backgroundTask(.appRefresh(BackgroundSend.id)) { [api = model.api] in await BackgroundSend.run(api) }
     }
 
-    /// Nobody signed in: there are no books to hide.
     private func cover() {
-        lockWindow.update(lock, hidden: model.signedIn && lock.hidden, look: appearance)
+        lockWindow.update(lock, hidden: lock.hidden, look: appearance)
     }
 }

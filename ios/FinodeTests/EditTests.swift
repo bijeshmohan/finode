@@ -32,10 +32,33 @@ final class EditTests: XCTestCase {
                        .ready(EntryCard(total: "9", from: [CardRow(choice: "bank")], to: [CardRow(choice: "food", amount: "4")])))
     }
 
-    func testSharedPersonAndGeneralEntriesAreEditedElsewhere() {
+    func testPersonAndGeneralEntriesAreEditedElsewhere() {
         XCTAssertEqual(editStart(form("transfer", [], [], person: "asha")), .elsewhere("person"))
-        XCTAssertEqual(editStart(form("expense", [], [], mode: "split")), .elsewhere("shared"))
         XCTAssertEqual(editStart(form("other", [FormRow(choice: "a")], [FormRow(choice: "b")])), .elsewhere("other"))
+    }
+
+    /// Its category and envelope are of your own share, and stay as they are until the share changes.
+    func testASharedBillStartsWithWhoSharesItAndYourOwnShare() throws {
+        var shared = form("expense", [FormRow(choice: "bank", amount: "900.00")], [FormRow(choice: "food", amount: "200.00"), FormRow(choice: "emi", amount: "100.00")],
+                          total: "900.00", mode: "split", envelopes: [EnvelopePartBody(envelopeId: "fun", amount: "300.00")])
+        shared.expenseShare = Share(kind: "expense", method: "shares", selfValue: "1.00", people: [SharePerson(contactId: "asha", value: "2.500")])
+        guard case .ready(let card) = editStart(shared) else { return XCTFail("it is changed here") }
+        XCTAssertEqual(card.to.map(\.amount), ["200", ""])
+        XCTAssertEqual(card.envelopes.map(\.amount), [""])
+        let laid = layOut(card, cardGroups, bill: BillShare(mine: "300.00", owed: "600.00"))
+        XCTAssertTrue(laid.scaled.isEmpty)
+        XCTAssertEqual(laid.rows[.to]?.map(\.value), ["200", "100"])
+        XCTAssertEqual(startBill(shared), BillSplit(method: .shares, people: ["asha"], values: ["asha": "2.5"], mine: "1"))
+    }
+
+    func testSharedIncomeStartsWithEachOnesPart() {
+        var shared = form("income", [FormRow()], [FormRow()], total: "1000.00", mode: "split")
+        shared.incomeShare = Share(kind: "income", categoryId: "salary", accountId: "bank",
+                                   people: [SharePerson(contactId: "asha", theirs: "400.00"), SharePerson(contactId: "ravi", received: "100.00")])
+        let card = started(shared)
+        XCTAssertEqual(card.from.map(\.choice), ["salary"])
+        XCTAssertEqual(card.to.map(\.choice), ["bank"])
+        XCTAssertEqual(startIncome(shared), IncomeStart(people: ["asha", "ravi"], parts: ["asha": "400", "ravi": "0"], received: ["ravi": "100"]))
     }
 
     func testPayingABillStartsAsATransferToTheCardWithTheBill() {

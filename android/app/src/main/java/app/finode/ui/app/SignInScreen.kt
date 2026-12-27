@@ -1,7 +1,12 @@
 package app.finode.ui.app
 
+import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,11 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -44,20 +49,29 @@ import app.finode.data.api.ApiError
 import app.finode.data.api.AuthOptions
 import app.finode.data.api.SignUpBody
 import app.finode.data.api.SignUpOutcome
+import app.finode.data.api.TwoBooks
+import app.finode.data.books.BooksSize
 import app.finode.ui.components.Done
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.Look
+import app.finode.ui.components.Page
+import app.finode.ui.components.rememberSaving
+import java.io.File
+import java.io.IOException
+import java.text.NumberFormat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val MIN_PASSWORD = 8
+private const val SYNC_ON = "Sync is on"
 
-/** Sign in, or (where this server allows it) sign up: with an invite code, or with a code emailed to the person. The
- * server checks everything again. */
+/** Turns sync on: sign in, or (where this server allows it) sign up, with an invite code or with a code emailed to the
+ * person. The server checks everything again. When the phone and the account both have books, the person picks. */
 @Composable
-fun SignInScreen(api: Api) {
+fun SignInScreen(api: Api, new: Boolean, modifier: Modifier, onBack: () -> Unit, done: Done) {
     val t = LocalTokens.current
     var options by remember { mutableStateOf(AuthOptions()) }
-    var signingUp by rememberSaveable { mutableStateOf(false) }
+    var signingUp by rememberSaveable { mutableStateOf(new) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -68,6 +82,7 @@ fun SignInScreen(api: Api) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    var both by remember { mutableStateOf<TwoBooks?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -100,7 +115,7 @@ fun SignInScreen(api: Api) {
             try {
                 if (signingUp) {
                     when (api.signUp(SignUpBody(email, password, confirm, invite.trim(), accept))) {
-                        SignUpOutcome.SignedIn -> Unit
+                        SignUpOutcome.SignedIn -> done(SYNC_ON)
                         SignUpOutcome.CodeEmailed -> confirming = true
                         SignUpOutcome.SignInNext -> {
                             signingUp = false
@@ -108,7 +123,8 @@ fun SignInScreen(api: Api) {
                         }
                     }
                 } else {
-                    api.signIn(email, password)
+                    both = api.signIn(email, password)
+                    if (both == null) done(SYNC_ON)
                 }
             } catch (e: ApiError) {
                 // Signed up, but the emailed code was never entered.
@@ -119,114 +135,109 @@ fun SignInScreen(api: Api) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        if (confirming) {
-            ConfirmEmail(api, email.trim(), password) { confirming = false }
-            return@Column
-        }
-        Text("finode", style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(top = 32.dp))
-        Text(
-            when {
-                !signingUp -> "Sign in to your books"
-                options.signupOpen -> "Create your account"
-                else -> "Create your account. You need an invite code."
-            },
-            color = t.muted,
-        )
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text(if (signingUp) "Password ($MIN_PASSWORD characters or more)" else "Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (signingUp) ImeAction.Next else ImeAction.Done),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (signingUp) {
+    both?.let { TwoBooksDialog(api, it, { both = null }, done) }
+    Page(modifier, if (signingUp) "Create an account" else "Sign in", onBack = onBack) {
+        Column(
+            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (confirming) {
+                ConfirmEmail(api, email.trim(), password, { done(SYNC_ON) }) { confirming = false }
+                return@Column
+            }
+            if (signingUp && !options.signupOpen) Text("You need an invite code.", color = t.muted)
             OutlinedTextField(
-                value = confirm,
-                onValueChange = { confirm = it },
-                label = { Text("Confirm password") },
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("Email") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text(if (signingUp) "Password ($MIN_PASSWORD characters or more)" else "Password") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = if (options.signupOpen) ImeAction.Done else ImeAction.Next,
-                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (signingUp) ImeAction.Next else ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (!options.signupOpen) {
+            if (signingUp) {
                 OutlinedTextField(
-                    value = invite,
-                    onValueChange = { invite = it },
-                    label = { Text("Invite code") },
+                    value = confirm,
+                    onValueChange = { confirm = it },
+                    label = { Text("Confirm password") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = if (options.signupOpen) ImeAction.Done else ImeAction.Next,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
-            if (options.testNotice) {
-                Text(
-                    "This is a test. This is a test version run by a person, not a company. Your data is stored on a " +
-                        "server I can technically access, but I won't look at it unless you ask me to help with a problem. " +
-                        "Data may be reset. Nothing here is financial advice.",
-                    color = t.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(t.container).padding(14.dp),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = accept, onCheckedChange = { accept = it })
-                    Text("I understand this is a test and have read the notice above.", color = t.text, style = MaterialTheme.typography.bodyMedium)
+                if (!options.signupOpen) {
+                    OutlinedTextField(
+                        value = invite,
+                        onValueChange = { invite = it },
+                        label = { Text("Invite code") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (options.testNotice) {
+                    Text(
+                        "This is a test. This is a test version run by a person, not a company. Your data is stored on a " +
+                            "server I can technically access, but I won't look at it unless you ask me to help with a problem. " +
+                            "Data may be reset. Nothing here is financial advice.",
+                        color = t.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(t.container).padding(14.dp),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = accept, onCheckedChange = { accept = it })
+                        Text("I understand this is a test and have read the notice above.", color = t.text, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
-        }
-        note?.let { Text(it, color = t.text) }
-        error?.let { Text(it, color = t.danger) }
-        Button(
-            onClick = { submit() },
-            enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp),
-        ) {
-            Text(
-                when {
-                    busy && signingUp -> "Creating your account…"
-                    busy -> "Signing in…"
-                    signingUp -> "Create account"
-                    else -> "Sign in"
-                },
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        if (options.signupEnabled || signingUp) {
-            TextButton(
-                onClick = {
-                    signingUp = !signingUp
-                    error = null
-                    note = null
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (signingUp) "I have an account: sign in" else "New here? Create an account") }
-        }
-        val context = LocalContext.current
-        fun web(path: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path))))
-        // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
-        if (options.resetEnabled && !signingUp) {
-            TextButton(onClick = { web("/forgot") }, modifier = Modifier.fillMaxWidth()) { Text("Forgotten your password?") }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = { web("/privacy") }) { Text("Privacy policy") }
-            TextButton(onClick = { web("/help") }) { Text("Help") }
+            note?.let { Text(it, color = t.text) }
+            error?.let { Text(it, color = t.danger) }
+            Button(
+                onClick = { submit() },
+                enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp),
+            ) {
+                Text(
+                    when {
+                        busy && signingUp -> "Creating your account…"
+                        busy -> "Signing in…"
+                        signingUp -> "Create account"
+                        else -> "Sign in"
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            if (options.signupEnabled || signingUp) {
+                TextButton(
+                    onClick = {
+                        signingUp = !signingUp
+                        error = null
+                        note = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (signingUp) "I already have an account" else "Create an account") }
+            }
+            val context = LocalContext.current
+            fun web(path: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.web(path))))
+            // The reset link is emailed and opens finode on the web, so a forgotten password is handled there.
+            if (options.resetEnabled && !signingUp) {
+                TextButton(onClick = { web("/forgot") }, modifier = Modifier.fillMaxWidth()) { Text("Forgotten your password?") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { web("/privacy") }) { Text("Privacy policy") }
+                TextButton(onClick = { web("/help") }) { Text("Help") }
+            }
         }
     }
 }
@@ -234,7 +245,7 @@ fun SignInScreen(api: Api) {
 /** The last step of an open sign-up: the emailed code proves the address is theirs. The account keeps the password sent
  * with it (someone else may have typed this address first). */
 @Composable
-private fun ConfirmEmail(api: Api, email: String, password: String, onBack: () -> Unit) {
+private fun ConfirmEmail(api: Api, email: String, password: String, onSignedIn: () -> Unit, onBack: () -> Unit) {
     val t = LocalTokens.current
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -259,7 +270,6 @@ private fun ConfirmEmail(api: Api, email: String, password: String, onBack: () -
     }
 
     BackHandler(onBack = onBack)
-    Text("finode", style = MaterialTheme.typography.headlineLarge, color = t.text, modifier = Modifier.padding(top = 32.dp))
     Text("Enter the code we emailed to $email.", color = t.muted)
     OutlinedTextField(
         value = code,
@@ -273,7 +283,12 @@ private fun ConfirmEmail(api: Api, email: String, password: String, onBack: () -
     note?.let { Text(it, color = t.text) }
     error?.let { Text(it, color = t.danger) }
     Button(
-        onClick = { run { api.confirmSignUp(email, code, password) } },
+        onClick = {
+            run {
+                api.confirmSignUp(email, code, password)
+                onSignedIn()
+            }
+        },
         enabled = !busy && code.isNotBlank(),
         modifier = Modifier.fillMaxWidth().height(56.dp),
     ) { Text(if (busy) "One moment…" else "Confirm", style = MaterialTheme.typography.bodyLarge) }
@@ -288,4 +303,61 @@ private fun ConfirmEmail(api: Api, email: String, password: String, onBack: () -
         modifier = Modifier.fillMaxWidth(),
     ) { Text("Send a new code") }
     TextButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+}
+
+/** The phone and the account both have books, and they are not the same ones: the person picks, and the others are kept as
+ * a backup file in Downloads before anything is changed. */
+@Composable
+private fun TwoBooksDialog(api: Api, both: TwoBooks, onDismiss: () -> Unit, done: Done) {
+    val t = LocalTokens.current
+    val context = LocalContext.current
+    val saving = rememberSaving()
+    fun keep(phones: Boolean) = saving.run {
+        val (name, bytes) = api.leftBehind(phones)
+        withContext(Dispatchers.IO) { saveDownload(context, name, bytes) }
+        api.keep(phones)
+        done("Sync is on. The other books are in Downloads.")
+    }
+    fun cancel() {
+        if (saving.busy) return
+        api.keepNeither()
+        onDismiss()
+    }
+    fun says(size: BooksSize) = (if (size.accounts == 1) "1 account" else "${size.accounts} accounts") + " and " +
+        (if (size.entries == 1) "1 transaction" else "${NumberFormat.getIntegerInstance().format(size.entries)} transactions")
+    AlertDialog(
+        onDismissRequest = ::cancel,
+        title = { Text("Your account already has books") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("This phone has ${says(both.phone)}. Your account has ${says(both.account)}. finode saves a backup of the ones you don’t keep.")
+                saving.problem?.let { Text(it, color = t.danger) }
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { keep(phones = false) }, enabled = !saving.busy) { Text("Use my account’s") }
+                TextButton(onClick = { keep(phones = true) }, enabled = !saving.busy) { Text("Use this phone’s") }
+                TextButton(onClick = ::cancel, enabled = !saving.busy) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+/** Keeps a file where the person finds it: Downloads, or before Android 10 finode's own folder on the shared storage. */
+private fun saveDownload(context: Context, name: String, bytes: ByteArray) {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            }
+            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException()
+            context.contentResolver.openOutputStream(uri).use { (it ?: throw IOException()).write(bytes) }
+        } else {
+            File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw IOException(), name).writeBytes(bytes)
+        }
+    } catch (_: IOException) {
+        throw ApiError("finode couldn’t save the backup on this phone, so nothing was changed. Free some space, then try again.")
+    }
 }

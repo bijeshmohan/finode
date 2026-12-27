@@ -32,10 +32,11 @@ var appVersion: String {
 /// A file ready for the share sheet.
 private struct Outgoing: Identifiable {
     let url: URL
+    let sent: () -> Void
     var id: URL { url }
 }
 
-/// A file chosen to import or restore, with what the server says it would do.
+/// A file chosen to import or restore, with what it would do.
 private struct Incoming: Identifiable {
     let restore: Bool
     let name: String
@@ -45,19 +46,35 @@ private struct Incoming: Identifiable {
     var id: String { name }
 }
 
-/// Settings, as on the web: the person (name), preferences (currency, look, order of account types),
-/// people, the app lock, your data (export, backup, import, restore), and what stays on the web (AI assistants, erase,
-/// delete my account), which opens over the app.
+/// When the person last made a backup file on this phone.
+private enum LastBackup {
+    static let key = "lastBackup"
+
+    /// "27 December", with the year when it is another one.
+    static func line(_ day: String) -> String {
+        guard let date = Day(day) else { return "Not yet" }
+        let month = Calendar(identifier: .gregorian).monthSymbols[date.month - 1]
+        return "Last on \(date.day) \(month)" + (date.year == Day(local: Date()).year ? "" : " \(date.year)")
+    }
+}
+
+/// Settings: sync, preferences (currency, look, order of account types), your data (backup, restore, import, export), the
+/// person (their name, the people they deal with), the app lock, reminders and crash reports, and, once signed in, what
+/// stays on the web (AI assistants, erase, delete my account), which opens over the app. All but what is on the web works
+/// with no account and no network.
 struct SettingsScreen: View {
     let api: Api
     let books: Books
     let who: Who
+    let changes: Int
     let changed: () -> Void
     @AppStorage("appLock") private var lockOn = false
     @AppStorage(BillReminders.key) private var remindersOn = false
     @AppStorage(CrashReports.key) private var crashReportsOn = false
     @AppStorage("appearance") private var appearance = Appearance.auto
+    @AppStorage(LastBackup.key) private var backedUp = ""
     @Environment(\.reloadProfile) private var reloadProfile
+    @Environment(\.synced) private var synced
     @State private var web: WebPage?
     @State private var reread = 0
     @State private var outgoing: Outgoing?
@@ -66,22 +83,17 @@ struct SettingsScreen: View {
     @State private var restoring = false
     @State private var problem: String?
     @State private var busy = false
-    @State private var leaving = false
+    @StateObject private var online = Online()
     @EnvironmentObject private var made: Changes
-    /// What signing out would lose: the server does not have it yet.
-    private var unsaved: Int { made.unsent.count + made.stuck.count }
 
     var body: some View {
-        Loaded(key: "\(reread)", load: { try await api.profile() }) { (p: ProfileRead) in
+        Loaded(key: "\(reread)-\(changes)-\(synced)", load: { (try await api.profile(), await api.ownBooks()) }) { (p: ProfileRead, own: Bool) in
             List {
                 // No heading of its own: the first card starts right under the title, as on every page.
                 Section {
-                    NavigationLink {
-                        NameForm(api: api, profile: p) { saved() }
-                    } label: {
-                        LabeledContent("Name", value: [p.firstName, p.lastName].compactMap { $0 }.joined(separator: " "))
-                    }
-                    LabeledContent("Signed in as", value: who.email ?? "")
+                    NavigationLink(value: Page.sync) { LabeledContent("Sync", value: synced ? "On" : own ? "Off" : "Paused") }
+                } footer: {
+                    Text(syncLine(synced: synced, own: own, email: who.email, waiting: made.unsent.count, stuck: made.stuck.count, online: online.connected))
                 }
                 Section {
                     NavigationLink {
@@ -92,6 +104,7 @@ struct SettingsScreen: View {
                     Picker("Appearance", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.label).tag($0) }
                     }
+                    .pickerStyle(.navigationLink)
                     NavigationLink("Order of account types") {
                         TypeOrderList(api: api, start: p.accountTypeOrder.isEmpty ? defaultTypeOrder : p.accountTypeOrder) {
                             saved()
@@ -103,7 +116,34 @@ struct SettingsScreen: View {
                     Text("Changing the currency relabels every amount; nothing is converted.")
                 }
                 Section {
-                    NavigationLink(value: Page.people) { Label("People", systemImage: "person.2") }
+                    Button { share { try await api.backup() } then: { backedUp = Day(local: Date()).iso } } label: {
+                        SettingLine(name: "Back up", line: LastBackup.line(backedUp))
+                    }
+                    Button("Restore a backup") { restoring = true; choosing = true }
+                    // Another program's file is read by the server.
+                    if synced {
+                        Button("Import") { restoring = false; choosing = true }
+                    } else {
+                        NavigationLink(value: Page.sync) { SettingLine(name: "Import", line: "Needs sync") }
+                    }
+                    NavigationLink("Export") {
+                        ExportList { kind in share { try await api.export(kind) } }
+                    }
+                } header: {
+                    Text("Your data")
+                } footer: {
+                    Text(problem ?? "A backup is a file. Keep it in iCloud Drive or anywhere you like. Restore and import need empty books.")
+                        .foregroundStyle(problem == nil ? Tokens.muted : Tokens.danger)
+                }
+                .disabled(busy)
+                Section("You") {
+                    NavigationLink {
+                        NameForm(api: api, profile: p) { saved() }
+                    } label: {
+                        let name = [p.firstName, p.lastName].compactMap { $0 }.joined(separator: " ")
+                        LabeledContent("Name", value: name.isEmpty ? "Add" : name)
+                    }
+                    NavigationLink("People", value: Page.people)
                 }
                 if AppLock.available {
                     Section {
@@ -129,48 +169,22 @@ struct SettingsScreen: View {
                 } footer: {
                     Text("If finode crashes, tells us which part of the code failed, with the app’s version and the phone’s model. Never what you entered, or who you are.")
                 }
-                Section {
-                    Button("Export as CSV", systemImage: "tablecells") { share("/api/export", ["format": "csv"], "finode-\(books.today).csv") }
-                    Button("Export as a ledger file", systemImage: "doc.text") {
-                        share("/api/export", ["format": "ledger"], "finode-\(books.today).ledger")
+                if synced {
+                    Section {
+                        Button("AI assistants") { web = WebPage(url: api.web("/profile/assistants")) }
+                        Button("Delete your account", role: .destructive) {
+                            web = WebPage(url: api.web("/profile/data", row: "delete-account"))
+                        }
+                    } header: {
+                        Text("On the web")
+                    } footer: {
+                        Text("These open finode on the web, where you are asked to sign in. You can also erase your books there and keep your account.")
                     }
-                    Button("Back up everything", systemImage: "externaldrive") { share("/api/backup", [:], "finode-backup-\(books.today).json") }
-                    Button("Import a file", systemImage: "square.and.arrow.down") { restoring = false; choosing = true }
-                    Button("Restore a backup", systemImage: "arrow.counterclockwise") { restoring = true; choosing = true }
-                } header: {
-                    Text("Your data")
-                } footer: {
-                    Text(problem ?? "Import and restore need empty books. Sharing a file sends it where you choose.")
-                        .foregroundStyle(problem == nil ? Tokens.muted : Tokens.danger)
-                }
-                .disabled(busy)
-                Section {
-                    Button("AI assistants", systemImage: "sparkles") { web = WebPage(url: api.web("/profile/assistants")) }
-                    Button("Delete your account", systemImage: "trash", role: .destructive) {
-                        web = WebPage(url: api.web("/profile/data", row: "delete-account"))
-                    }
-                } header: {
-                    Text("On the web")
-                } footer: {
-                    Text("These open finode on the web, where you are asked to sign in. You can also erase your books there and keep your account.")
                 }
                 Section("About") {
-                    Button("Help", systemImage: "questionmark.circle") { web = WebPage(url: api.web("/help")) }
-                    Button("Privacy policy", systemImage: "hand.raised") { web = WebPage(url: api.web("/privacy")) }
+                    Button("Help") { web = WebPage(url: api.web("/help")) }
+                    Button("Privacy policy") { web = WebPage(url: api.web("/privacy")) }
                     LabeledContent("Version", value: appVersion)
-                }
-                Section {
-                    Button("Sign out", role: .destructive) {
-                        if unsaved > 0 { leaving = true } else { Task { await api.signOut() } }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .alert("Sign out without saving?", isPresented: $leaving) {
-                        Button("Sign out", role: .destructive) { Task { await api.signOut() } }
-                        Button("Stay", role: .cancel) {}
-                    } message: {
-                        Text(unsaved == 1 ? "1 change on this phone hasn't reached finode yet. Signing out loses it."
-                             : "\(unsaved) changes on this phone haven't reached finode yet. Signing out loses them.")
-                    }
                 }
             }
             .pageList()
@@ -178,7 +192,7 @@ struct SettingsScreen: View {
         .navigationTitle("Settings")
         .bigTitle()
         .sheet(item: $web, onDismiss: { Task { await api.leaveIfDeleted() } }) { WebSheet(page: $0).ignoresSafeArea() }
-        .sheet(item: $outgoing) { file in ShareSheet(items: [file.url]) }
+        .sheet(item: $outgoing) { file in ShareSheet(items: [file.url], sent: file.sent) }
         .sheet(item: $incoming) { file in
             IncomingSheet(api: api, file: file) {
                 incoming = nil
@@ -196,15 +210,16 @@ struct SettingsScreen: View {
         changed()
     }
 
-    private func share(_ path: String, _ query: [String: String?], _ name: String) {
+    /// Makes a file and offers the system's share sheet for it; `then` once it was sent or kept somewhere.
+    private func share(_ make: @escaping () async throws -> (name: String, file: Data), then: @escaping () -> Void = {}) {
         busy = true
         problem = nil
         Task {
             do {
-                let data = try await api.download(path, query)
+                let (name, data) = try await make()
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
                 try data.write(to: url)
-                outgoing = Outgoing(url: url)
+                outgoing = Outgoing(url: url, sent: then)
             } catch {
                 problem = error.localizedDescription
             }
@@ -212,7 +227,7 @@ struct SettingsScreen: View {
         }
     }
 
-    /// Reads the chosen file and asks the server what importing or restoring it would do.
+    /// Reads the chosen file and asks what importing or restoring it would do.
     private func check(_ url: URL, restore: Bool) {
         busy = true
         problem = nil
@@ -240,6 +255,38 @@ struct SettingsScreen: View {
             }
             busy = false
         }
+    }
+}
+
+/// A setting with a quiet line under its name.
+private struct SettingLine: View {
+    let name: String
+    let line: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).foregroundStyle(Tokens.text)
+            Text(line).font(.footnote).foregroundStyle(Tokens.muted)
+        }
+    }
+}
+
+/// The two files other programs read.
+private struct ExportList: View {
+    let export: (_ kind: String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            Button { go("csv") } label: { SettingLine(name: "Spreadsheet", line: "A CSV file") }
+            Button { go("ledger") } label: { SettingLine(name: "Ledger file", line: "For ledger and hledger") }
+        }
+        .contentMargins(.top, titleGap, for: .scrollContent)
+        .navigationTitle("Export")
+    }
+
+    private func go(_ kind: String) {
+        dismiss()
+        export(kind)
     }
 }
 
@@ -291,7 +338,7 @@ private struct CurrencyList: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(key: "currencies", load: { try await api.currencies() }) { (list: [CurrencyRead]) in
+        Loaded(key: "currencies", load: { try api.currencies() }) { (list: [CurrencyRead]) in
             List {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(list) { c in
@@ -423,8 +470,12 @@ private struct IncomingSheet: View {
 /// The system share sheet (Files, Drive, Mail…) for a file finode wrote.
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
+    /// The person sent it, or kept it somewhere.
+    var sent: () -> Void = {}
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, done, _, _ in if done { sent() } }
+        return sheet
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

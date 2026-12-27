@@ -97,6 +97,12 @@ struct Dealings {
         return tidy.isEmpty ? nil : tidy
     }
 
+    /// What holds the people's accounts of a type, made with the first person.
+    static func contactsParent(_ type: String, under typeId: String) -> KeptAccount {
+        KeptAccount(id: newId(), name: "Contacts", details: AccountTypes.owed(type) ? "What you owe people" : "What people owe you",
+                    parentId: typeId, systemKey: "\(type).contacts", billRounding: "none")
+    }
+
     private mutating func add(_ id: String, _ new: NewPerson) throws {
         let name = try Keeping.clean(new.name, most: Dealings.mostName)
         try check(name: name)
@@ -108,8 +114,7 @@ struct Dealings {
                 parent = there
             } else {
                 guard let above = rows.accounts.first(where: { $0.systemKey == type }) else { throw Refused("account not found!") }
-                parent = KeptAccount(id: newId(), name: "Contacts", details: AccountTypes.owed(type) ? "What you owe people" : "What people owe you",
-                                     parentId: above.id, systemKey: key, billRounding: "none")
+                parent = Dealings.contactsParent(type, under: above.id)
                 rows.accounts.append(parent)
             }
             rows.accounts.append(KeptAccount(id: newId(), name: name, parentId: parent.id, type: type, billRounding: "none", contactId: id))

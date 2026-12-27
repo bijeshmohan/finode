@@ -81,12 +81,6 @@ object WidgetFeed {
         redraw(context)
     }
 
-    /** Signing out: the widgets go back to "Open finode". */
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
-        redraw(context)
-    }
-
     fun redraw(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         for (kind in listOf(LeftToSpendWidget::class.java, ComingUpWidget::class.java)) {

@@ -16,6 +16,11 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<!-- finode's folder in the Files app: a backup of the books a person did not keep when turning sync on. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>FinodeAPIURL</key>
 	<string>$(FINODE_API_URL)</string>
 	<!-- Only the encryption iOS itself has (https, the Keychain, hashes), which needs no export papers. -->

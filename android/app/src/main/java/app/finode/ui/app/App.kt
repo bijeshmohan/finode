@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -16,7 +15,6 @@ import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,11 +66,14 @@ import app.finode.ui.envelopes.EnvelopesScreen
 import app.finode.ui.people.PeopleScreen
 import app.finode.ui.people.PersonScreen
 import app.finode.ui.settings.SettingsScreen
+import app.finode.ui.settings.SyncScreen
 import app.finode.ui.tags.TagsScreen
 import app.finode.ui.transactions.EntryScreen
 import app.finode.ui.transactions.ToSortScreen
 import app.finode.ui.transactions.TransactionsScreen
 import app.finode.widget.WidgetFeed
+import java.util.Currency
+import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -97,26 +98,27 @@ private fun TabIcon(tab: Tab, tint: Color) {
     }
 }
 
-/** Sign-in until there is a session; then the tabs, with the Add button on every screen. */
+/** The currency of the phone's region, for books that begin here; Settings changes it. */
+private suspend fun regionCurrency(api: Api): String {
+    val code = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull()
+    return code?.takeIf { api.currencies().any { c -> c.code == it } } ?: "USD"
+}
+
+/** The tabs over the person's books, with the Add button on every screen. Nobody has to sign in: the phone keeps books of
+ * its own until sync is turned on. */
 @Composable
 fun App(api: Api) {
-    val signedIn by api.signedIn.collectAsState()
-    if (!signedIn) {
-        val context = LocalContext.current
-        LaunchedEffect(Unit) { WidgetFeed.clear(context) } // signed out: the widgets go back to "Open finode"
-        SignInScreen(api)
-        return
-    }
     val locked by AppLock.locked.collectAsState()
     if (locked) {
         LockScreen()
         return
     }
+    val signedIn by api.signedIn.collectAsState()
     var books by remember { mutableStateOf<Books?>(null) }
-    var who by remember { mutableStateOf(Who(null, "·")) }
+    var who by remember { mutableStateOf(Who(null, null)) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
+    LaunchedEffect(attempt, signedIn) {
         error = null
         // Who is signed in and how they write money. A saved session's day may be days old: the phone's own date
         // stands in until the server answers.
@@ -124,10 +126,14 @@ fun App(api: Api) {
             val currency = profile.currency
             val today = if (saved) maxOf(session.today, java.time.LocalDate.now().toString()) else session.today
             books = Books(today, currency, groupingFor(currency))
-            who = Who(session.email, (profile.firstName ?: session.email)?.firstOrNull()?.uppercase() ?: "·")
+            who = Who(session.email, (profile.firstName ?: session.email)?.firstOrNull()?.uppercase())
         }
-        // The tabs open at once on what the phone kept from the last run, and take the server's answer when it comes
-        // (2026-12-13); the two are read side by side.
+        if (!api.open { regionCurrency(api) }) {
+            if (books == null) error = "Your books on this phone don’t open right now. Unlock the phone, then try again."
+            return@LaunchedEffect
+        }
+        // The tabs open at once on what the phone has, and take the server's answer when it comes (2026-12-13); the two
+        // are read side by side.
         if (books == null) {
             val session = savedCopy { api.session() }
             val profile = savedCopy { api.profile() }
@@ -153,19 +159,19 @@ fun App(api: Api) {
         }
         return
     }
-    Tabs(api, ready, who) { attempt++ }
+    Tabs(api, ready, who, signedIn) { attempt++ }
 }
 
 /** The Add page, from an empty page's button: on Expense, as holding the + does. */
 val RECORD = "new/${Kind.EXPENSE.name}"
 
-private data class Who(val email: String?, val initial: String)
+private data class Who(val email: String?, val initial: String?)
 
 // The navigation of the Android design (Material 3 Expressive): a short navigation bar with the four places, and the
 // Add button floating above it on every screen (the owner's choice, 2026-12-07: next to the bar, not in it).
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit) {
+private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileChanged: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
     // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
@@ -205,17 +211,17 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     }
 
     val online = rememberOnline()
+    val offline = signedIn && !online // a phone that does not sync is never "offline"
     CrashQuestion(api, online)
     var wasOffline by remember { mutableStateOf(false) }
     val made = rememberChanges(api)
     val unsent = made.unsent()
     val stuck = made.filter { it.stuck != null }
     var deciding by remember { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
     // What is done on the phone goes to the server right away; the background job stands by for when it can't. In its own
     // scope, so that doing the next thing does not cut off the sending of this one.
-    LaunchedEffect(online, unsent.size) {
-        if (online && unsent.isNotEmpty()) scope.launch { runCatching { api.sendWaiting() } }
+    LaunchedEffect(online, signedIn, unsent.size) {
+        if (online && signedIn && unsent.isNotEmpty()) scope.launch { runCatching { api.sendWaiting() } }
     }
     // Stuck, decided on, or all sent: the pages (and the widgets) read the books again.
     var before by remember { mutableStateOf(stuck.size to unsent.isEmpty()) }
@@ -225,19 +231,8 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         before = now
     }
     if (deciding) stuck.firstOrNull()?.let { StuckDialog(api, books, it) { deciding = false } }
-    if (leaving) {
-        AlertDialog(
-            onDismissRequest = { leaving = false },
-            title = { Text("Sign out without saving?") },
-            text = {
-                val count = unsent.size + stuck.size
-                Text(if (count == 1) "1 change on this phone hasn't reached finode yet. Signing out loses it." else "$count changes on this phone haven't reached finode yet. Signing out loses them.")
-            },
-            confirmButton = { TextButton(onClick = { api.signOut() }) { Text("Sign out", color = t.danger) } },
-            dismissButton = { TextButton(onClick = { leaving = false }) { Text("Stay") } },
-        )
-    }
-    LaunchedEffect(online) {
+    LaunchedEffect(online, signedIn) {
+        if (!signedIn) return@LaunchedEffect
         if (!online) {
             wasOffline = true
             return@LaunchedEffect
@@ -249,6 +244,12 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         }
         Prefetch.run(api)
         api.forgetOldCopies()
+    }
+    // Sync was turned on or off: the pages show the books there are now.
+    var synced by rememberSaveable { mutableStateOf(signedIn) }
+    LaunchedEffect(signedIn) {
+        if (signedIn != synced) changes++
+        synced = signedIn
     }
     // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -266,10 +267,10 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
 
     Scaffold(
         containerColor = t.bg,
-        topBar = { if (!online) OfflineBar(unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
+        topBar = { if (offline) OfflineBar(unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (page != "settings" && !bare) {
+            if (pageRoute !in ALONE && !bare) {
                 // The menu keeps its own 16dp to the screen's edges, which the slot has too.
                 key(stack, tab) { AddMenu(Modifier.offset(x = 16.dp, y = 16.dp), onPick = startAdd) }
             }
@@ -293,7 +294,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         },
     ) { padding ->
         // The bar over the pages has the status bar behind it; else a page's own top bar runs up behind the clock.
-        val barred = !online || stuck.isNotEmpty()
+        val barred = offline || stuck.isNotEmpty()
         val inside = PaddingValues(top = if (barred) padding.calculateTopPadding() else 0.dp, bottom = padding.calculateBottomPadding())
         val modifier = Modifier.padding(inside).consumeWindowInsets(padding.takeIf { barred } ?: inside)
         val full = Modifier.padding(padding).consumeWindowInsets(padding)
@@ -323,7 +324,13 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             val id = place.substringAfterLast("|").substringAfter("/", "")
             when (route) {
                 "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-                "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty()) api.signOut() else leaving = true })
+                "settings" -> SettingsScreen(api, books, who.email, signedIn, changes, modifier, open, back, onProfileChanged, done)
+                "sync" -> SyncScreen(api, who.email, signedIn, unsent.size, stuck.size, online, modifier, open, back, done)
+                // "sign-in", or "sign-in/up" to begin with a new account. Both end where they began: at the tab.
+                "sign-in" -> SignInScreen(api, id == "up", modifier, back) { message ->
+                    stack = ""
+                    done(message)
+                }
                 "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id, done = done)
                 "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open) { saved("Deleted") } }
                 // The pick from the + menu.
@@ -353,6 +360,9 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
         )
     }
 }
+
+/** The pages the + is not over: there is nothing to record from them. */
+private val ALONE = setOf("settings", "sync", "sign-in")
 
 /** "pay=1&amount=2" as the entry form's query. */
 internal fun askOf(query: String): Map<String, String> =

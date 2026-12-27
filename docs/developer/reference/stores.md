@@ -12,8 +12,9 @@ Making a build for a store is in [ios/README.md](../../../ios/README.md) and [an
 | Adds a library to a phone app | What it collects counts as finode's own, on both stores' forms. Prefer none |
 | Asks for a permission (camera, microphone, contacts, photos, notifications) | Ask when the person uses the feature, never at launch. On the iPhone, a sentence in `project.yml` saying what it is for; on Android, only that permission in the manifest. The rest of the app works when the answer is no. Use the system's own picker instead where there is one (Apple 5.1.1(iii)) |
 | Uses one of Apple's listed APIs (saved settings, file dates, disk space, time since start, active keyboards) | Its reason in the `PrivacyInfo.xcprivacy` of the app or widget that uses it |
-| Touches sign-up, sign-in, Settings or the public pages | These stay: Delete my account within reach inside both apps, and `/privacy`, `/help` and `/delete-account` open without signing in |
+| Touches sign-up, sign-in, Settings or the public pages | These stay: Delete my account within reach inside both apps, and `/privacy`, `/help` and `/delete-account` open without signing in. Both apps work without an account (Apple 5.1.1(v)): an account is asked for only to sync |
 | Adds signing in with Google or another company | Apple then asks for a second way that keeps the person's email private, such as Sign in with Apple (4.8) |
+| Keeps a new file on the phone | Whether the phone's own backup (iCloud, Google) takes it: the books are in, the sign-in and what can be read again are not. The privacy policy says so |
 | Charges for something, or hints at paying | Ask the owner first: anything unlocked inside the iPhone app has to be sold through Apple (3.1.1), and Google has rules of its own |
 | Shows notifications or widgets | finode works without them, the person turns them on themselves (as with bill reminders), and none advertises anything (Apple 4.5.4) |
 | Shows a web page inside an app, or leaves a screen half built | Features are native, not a web page in a frame (4.2), and nothing says "coming soon" or leads nowhere (2.1) |

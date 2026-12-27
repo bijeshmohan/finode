@@ -192,6 +192,10 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("the name of another tag: the two become one", {"do": "rename_tag", "tag": "big-shop", "name": "food"}),
         ("deleting a tag", {"do": "delete_tag", "tag": "food"}),
         *_people_steps(rows, record, change, sort),
+        ("one's own name, typed with spaces", {"do": "settings", "change": {"first_name": " Asha ", "last_name": "K"}}),
+        ("without a last name", {"do": "settings", "change": {"last_name": " "}}),
+        ("another currency", {"do": "settings", "change": {"default_currency": "USD"}}),
+        ("the types in another order", {"do": "settings", "change": {"account_type_order": ["assets.cash", "liabilities.loan", "liabilities.cards", "assets.investment"]}}),
     ]  # fmt: skip
 
 
@@ -416,6 +420,12 @@ def _after(rows: dict[str, list[dict]], action: dict) -> dict:
     do = action["do"]
     if do.endswith("_person"):
         return {}
+    if do == "settings":
+        (is_,) = rows["profiles"]
+        return {
+            "profile": {k: is_[k] for k in ("currency", "first_name", "last_name")}
+            | {"types": is_["account_type_order"]}
+        }
     if do in ("rename_tag", "delete_tag"):
         tags = {t["id"]: t["name"] for t in rows["tags"]}
         on = sorted([tags[x["tag_id"]], x["transaction_id"]] for x in rows["transaction_tags"])

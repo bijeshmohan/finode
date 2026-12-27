@@ -72,6 +72,10 @@ struct Keeping {
             changed.tags.removeAll { $0.id == tag.id }
             changed.entryTags.removeAll { $0.tagId == tag.id }
             return changed
+        case .settings(let change):
+            var changed = rows
+            try changed.profile.take(change)
+            return changed
         }
     }
 

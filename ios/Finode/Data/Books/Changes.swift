@@ -383,7 +383,7 @@ struct Changing {
 
     // MARK: Its envelopes
 
-    private typealias Part = (id: String, amount: Decimal)
+    typealias Part = (id: String, amount: Decimal)
 
     private func total(_ lines: [KeptLine], _ types: Set<String>) -> Decimal {
         lines.filter { accounts[$0.accountId]?.type.map(types.contains) == true }
@@ -441,19 +441,24 @@ struct Changing {
         return flow < 0 ? merged : merged.map { ($0.id, -$0.amount) }
     }
 
-    /// Writes the entry's move in the budget: what it added to what is owed on Credit goes to Credit Dues, what left Cash
-    /// to Outflow, what reached it comes from Inflow, the split says which envelopes paid, and the rest is Unallocated's.
+    /// What an entry moves in the budget: what it added to what is owed on Credit goes to Credit Dues, what left Cash to
+    /// Outflow, what reached it comes from Inflow, the split says which envelopes paid, and the rest is Unallocated's.
+    func legs(_ lines: [KeptLine], _ parts: [Part]) throws -> [Part] {
+        let owed = -total(lines, ["liabilities.cards"])
+        let cash = flow(lines) + owed
+        var legs: [Part] = [(try own(cash < 0 ? "outflow" : "inflow"), -cash), (try own("credit"), owed)] + parts.map { ($0.id, -$0.amount) }
+        legs.append((try own("unallocated"), -legs.map(\.amount).total()))
+        return legs.filter { $0.amount != 0 }
+    }
+
+    /// Writes the entry's move in the budget.
     private func post(_ rows: Rows, _ entry: KeptEntry, _ lines: [KeptLine], _ parts: [Part]) throws -> Rows {
         var changed = rows
         let old = rows.moves.filter { $0.transactionId == entry.id }
         let gone = Set(old.map(\.id))
         changed.moves.removeAll { gone.contains($0.id) }
         changed.legs.removeAll { gone.contains($0.moveId) }
-        let owed = -total(lines, ["liabilities.cards"])
-        let cash = flow(lines) + owed
-        var legs: [Part] = [(try own(cash < 0 ? "outflow" : "inflow"), -cash), (try own("credit"), owed)] + parts.map { ($0.id, -$0.amount) }
-        legs.append((try own("unallocated"), -legs.map(\.amount).total()))
-        legs.removeAll { $0.amount == 0 }
+        let legs = try legs(lines, parts)
         if legs.isEmpty { return changed }
         var move = old.first ?? KeptMove(id: newId(), transactionId: entry.id, date: entry.date, note: nil, created: moment(0))
         move.date = entry.date

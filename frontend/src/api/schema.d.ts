@@ -1072,8 +1072,8 @@ export interface paths {
         put?: never;
         /**
          * Report Crash
-         * @description Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else.
-         *     Signing in is asked for only so that nobody else can fill the log.
+         * @description Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else. It
+         *     needs no sign-in: the phone apps work without an account.
          */
         post: operations["report_crash_api_crashes_post"];
         delete?: never;
@@ -1504,7 +1504,8 @@ export interface paths {
         put?: never;
         /**
          * Restore
-         * @description Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen).
+         * @description Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen). With your `password`,
+         *     it takes the place of the books you have: a phone that starts to sync asks which ones to keep.
          */
         post: operations["restore_api_restore_post"];
         delete?: never;
@@ -2959,6 +2960,8 @@ export interface components {
         Body_restore_api_restore_post: {
             /** File */
             file?: string | null;
+            /** Password */
+            password?: string | null;
         };
         /**
          * CardBill
@@ -3418,6 +3421,18 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * ChangeSettings
+         * @description Change the name, the currency or the order of the account types: only what is given.
+         */
+        ChangeSettings: {
+            change: components["schemas"]["ProfileUpdate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "settings";
         };
         /** CloseAccount */
         CloseAccount: {
@@ -6198,7 +6213,7 @@ export interface components {
          */
         SyncSend: {
             /** Action */
-            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"] | components["schemas"]["AddPerson"] | components["schemas"]["ChangePerson"] | components["schemas"]["ArchivePerson"] | components["schemas"]["RestorePerson"] | components["schemas"]["RemovePerson"] | components["schemas"]["OpenBalance"] | components["schemas"]["ChangeOpening"] | components["schemas"]["Settle"] | components["schemas"]["LetGo"];
+            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"] | components["schemas"]["AddPerson"] | components["schemas"]["ChangePerson"] | components["schemas"]["ArchivePerson"] | components["schemas"]["RestorePerson"] | components["schemas"]["RemovePerson"] | components["schemas"]["OpenBalance"] | components["schemas"]["ChangeOpening"] | components["schemas"]["Settle"] | components["schemas"]["LetGo"] | components["schemas"]["ChangeSettings"];
             /** Epoch */
             epoch: string;
             /** Key */

@@ -1,6 +1,8 @@
 package app.finode.data.books
 
 import app.finode.data.api.ApiError
+import app.finode.data.api.ProfileRead
+import app.finode.data.api.RestoreSummary
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -13,6 +15,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** A page of the server's change feed, `GET /api/sync` (docs/developer/reference/sync.md). */
@@ -141,8 +144,111 @@ class Copy(
         return state
     }
 
+    /** Whether the books are this phone's own: nothing is sent, and nothing waits. */
+    val own: Boolean get() = current()?.mark?.epoch == OWN
+
+    /** Starts books that only this phone has. False when it has some already, or can't open what it has: books that
+     * can't be read are never written over, since they may be nowhere else. */
+    @Synchronized
+    fun begin(currency: String): Boolean {
+        if (current() != null || !opened) return false
+        val none = try {
+            shelf.read() == null
+        } catch (_: Exception) {
+            false
+        }
+        return none && start(newBooks(currency))
+    }
+
+    /** Everything in the books, as the backup file's text; null when the phone has none. */
+    fun backup(): String? = current()?.shown?.value?.backup(Instant.ofEpochMilli(clock()))?.text()
+
+    /** Opens a backup file's books on this phone, in place of its own while those are still empty. False when they are
+     * not, or the server has the books.
+     *
+     * @throws Refused when the file is not a backup, or is damaged. */
+    @Synchronized
+    fun restore(text: String): Boolean {
+        val now = current()
+        if (!opened || (now != null && (now.mark.epoch != OWN || now.shown.value.begun()))) return false
+        return start(Backup.read(text).rows(Instant.ofEpochMilli(clock())))
+    }
+
+    /** What a backup file holds, for the person to see before they open it.
+     *
+     * @throws Refused when the file is not a backup, or is damaged. */
+    fun inBackup(text: String): RestoreSummary {
+        val file = Backup.read(text)
+        val rows = file.rows(Instant.ofEpochMilli(clock()))
+        return RestoreSummary(
+            accounts = rows.size()?.accounts ?: 0,
+            categories = file.categories.size,
+            contacts = file.contacts.size,
+            transactions = rows.entries.size,
+            tags = rows.tags.size,
+            dateFrom = rows.entries.minOfOrNull { it.date },
+        )
+    }
+
+    private fun start(rows: Rows): Boolean {
+        val day = phoneDay().toString()
+        return keepOwn(rows, State(Mark(OWN, 0, day, day), Tables(), lazy { Rows() }, lazy { Ledger(Rows()) }))
+    }
+
+    /** Whose books these are, as the server knows them; null for the phone's own. */
+    val owner: String? get() = if (own) null else shelf.owner
+
+    /** How much the person has put in the books; null for nothing yet, or no books. */
+    val size: BooksSize? get() = current()?.shown?.value?.size()
+
+    /** Whether [other] holds the same books, whatever each calls its rows: one was made from the other's backup. */
+    fun sameAs(other: Copy): Boolean = current()?.shown?.value?.likeness() == other.current()?.shown?.value?.likeness()
+
+    /** Puts the server's books of [who], as they were just downloaded, in place of the phone's. */
+    @Synchronized
+    fun take(books: Stored, who: String?) {
+        leave()
+        shelf.write(Change(books.mark, startOver = true, books.rows, emptyList()), emptyList())
+        shelf.owner = who
+        opened = true
+        state = state(books.mark, Tables.of(books.rows), emptyList())
+        touch()
+    }
+
+    /** Keeps the books on this phone alone from now on, as they are shown: the server's stay as they are. */
+    @Synchronized
+    fun part(): Boolean {
+        val from = current() ?: return false
+        if (from.mark.epoch == OWN) return true
+        val rows = from.shown.value
+        leave()
+        start(rows)
+        shelf.owner = null
+        return true
+    }
+
+    /** What a sync under way still brings, and what was sent before, no longer counts. */
+    private fun leave() {
+        visit++
+        arrived = emptyList()
+        arrivedFrom = null
+        made.clear()
+        queue.value = emptyList()
+        distrusted = false
+    }
+
+    /** Keeps the phone's own books as they are now: only the rows that changed are written. */
+    private fun keepOwn(rows: Rows, from: State): Boolean {
+        val (changed, gone) = from.tables.changesTo(rows)
+        val change = Change(from.mark.copy(revision = from.mark.revision + 1), startOver = from.mark.revision == 0L, changed, gone)
+        shelf.write(change, emptyList())
+        state = state(change.mark, from.tables.with(change), emptyList())
+        return true
+    }
+
     /** The server's day; once the phone's day has moved on since the last sync, whichever is later. */
     private fun today(mark: Mark): LocalDate {
+        if (mark.epoch == OWN) return phoneDay()
         val told = LocalDate.parse(mark.today)
         val now = phoneDay()
         return if (now.toString() == mark.phoneDay) told else maxOf(told, now)
@@ -193,7 +299,8 @@ class Copy(
                 today = today,
             )
         }
-        added.fold(from.shown.value) { rows, one -> rows.with(one.action, Instant.parse(one.made), today) }
+        val rows = added.fold(from.shown.value) { rows, one -> rows.with(one.action, Instant.parse(one.made), today) }
+        if (from.mark.epoch == OWN) return keepOwn(rows, from)
         wait(actions.fold(queue.value) { left, action -> left.without(action.id) } + added)
         return true
     }
@@ -236,7 +343,7 @@ class Copy(
         val whose = visit
         val asked = touched.get()
         val fresh = current() != null && seen >= asked && clock() - syncedAt < FRESH_MS && queue.value.unsent().isEmpty()
-        if (distrusted || !opened || (!force && fresh)) return@withLock
+        if (distrusted || !opened || own || (!force && fresh)) return@withLock
         send(whose)
         val from = current()
         // A copy that does not come to the server's totals is thrown away and the books downloaded again.
@@ -332,15 +439,6 @@ class Copy(
         shelf.clear()
     }
 
-    /** Someone signed in ([who] is their id). Their own books, and what still waits to be sent, are kept from before the
-     * sign-in ran out; anyone else's go. */
-    @Synchronized
-    fun signedIn(who: String?) {
-        if (who == null || shelf.owner != who) forget()
-        shelf.owner = who
-        touch()
-    }
-
     /** Says whose the books are, where a sign-in from before they were kept did not. */
     @Synchronized
     fun belongTo(who: String?) {
@@ -387,20 +485,41 @@ class Copy(
     }
 }
 
+/** A shelf that only passes the server's books on: they are read whole before anything on the phone is changed. */
+internal class Passing : Shelf {
+    var stored: Stored? = null
+        private set
+    override var owner: String? = null
+    override fun read(): Stored? = null
+    override fun waiting(): List<Waiting> = emptyList()
+    override fun write(change: Change?, waiting: List<Waiting>) {
+        if (change != null) stored = Stored(change.mark, change.rows)
+    }
+    override fun drop() {
+        stored = null
+    }
+    override fun clear() = drop()
+}
+
 /** The pages the phone works out itself. */
-class Pages(ledger: Ledger, val today: LocalDate) {
-    val accounts = AccountPages(ledger, today)
-    val lists = ListPages(ledger, today)
-    val envelopes = EnvelopePages(ledger, today)
-    val sorting = SortingPages(ledger, today, envelopes)
-    val people = PeoplePages(ledger)
-    val entries = EntryPages(ledger, today, sorting)
-    val forms = FormPages(ledger, today, lists, people, entries)
-    val books = BookForms(ledger, today)
-    val dealings = PeopleForms(ledger, today, people, forms)
+class Pages(private val kept: Ledger, val today: LocalDate) {
+    val accounts = AccountPages(kept, today)
+    val lists = ListPages(kept, today)
+    val envelopes = EnvelopePages(kept, today)
+    val sorting = SortingPages(kept, today, envelopes)
+    val people = PeoplePages(kept)
+    val entries = EntryPages(kept, today, sorting)
+    val forms = FormPages(kept, today, lists, people, entries)
+    val books = BookForms(kept, today)
+    val dealings = PeopleForms(kept, today, people, forms)
+
+    internal val export get() = Export(kept, today)
+
+    /** The person's own settings, as the server tells them. */
+    val profile = with(kept.profile) { ProfileRead(currency, firstName, lastName, kept.typeOrder) }
 
     /** What the entries that put a balance right are posted against: a new name for it when the books have none yet. */
-    val openingBalances: String = ledger.openingBalances ?: newId()
+    val openingBalances: String = kept.openingBalances ?: newId()
 }
 
 /** The rows the pages read, by table and key. Never changed once made. */
@@ -438,6 +557,46 @@ internal class Tables(private val tables: Map<String, Map<String, Any>> = emptyM
         }
         return Tables(next)
     }
+
+    /** What makes these books into [rows]: the rows that are new or changed, and the ones that are gone. */
+    fun changesTo(rows: Rows): Pair<List<StoredRow>, List<Pair<String, String>>> {
+        val changed = mutableListOf<StoredRow>()
+        val gone = mutableListOf<Pair<String, String>>()
+        for ((table, now) in rows.byTable()) {
+            val before = tables[table].orEmpty()
+            val had = before.values.toHashSet()
+            val new = now.filter { it !in had }.map { stored(table, it) }
+            val stay = now.toHashSet()
+            val keys = new.mapTo(HashSet()) { it.key }
+            changed += new
+            before.forEach { (key, row) -> if (row !in stay && key !in keys) gone += table to key }
+        }
+        return changed to gone
+    }
+
+    private fun stored(table: String, row: Any): StoredRow {
+        @Suppress("UNCHECKED_CAST")
+        val written = json.encodeToJsonElement(READ.getValue(table) as KSerializer<Any>, row).jsonObject
+        return StoredRow(table, Copy.keyOf(table, written), written.toString())
+    }
+
+    private fun Rows.byTable(): Map<String, List<Any>> = mapOf(
+        "profiles" to listOf(profile),
+        "accounts" to accounts,
+        "transactions" to entries,
+        "postings" to lines,
+        "tags" to tags,
+        "transaction_tags" to entryTags,
+        "envelopes" to envelopes,
+        "moves" to moves,
+        "legs" to legs,
+        "contacts" to contacts,
+        "dealings" to dealings,
+        "obligations" to obligations,
+        "settlements" to settlements,
+        "splits" to splits,
+        "shares" to shares,
+    )
 
     /** Whether every account and envelope comes to what the server says, to the last paisa. */
     fun comeTo(totals: SyncTotals): Boolean =

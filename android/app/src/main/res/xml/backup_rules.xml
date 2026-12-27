@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: only the books (FinodeApplication). data_extraction_rules.xml says the same to newer ones. -->
+<full-backup-content>
+    <include domain="file" path="books/" />
+</full-backup-content>

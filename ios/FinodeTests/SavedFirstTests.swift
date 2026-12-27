@@ -1,6 +1,11 @@
 import XCTest
 @testable import Finode
 
+/// A place for books that has none yet. The app the tests run in has opened its own, and every page would show those.
+func noBooks() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/books.db")
+}
+
 /// Pages open on the phone's copy at once (2026-12-13): `savedCopy` answers from the copy without the server.
 @MainActor
 final class SavedFirstTests: XCTestCase {
@@ -8,7 +13,7 @@ final class SavedFirstTests: XCTestCase {
     private let base = URL(string: "http://127.0.0.1:9")!
 
     private func api() -> Api {
-        Api(base: base, changes: Changes(), onSignedOut: {})
+        Api(base: base, changes: Changes(), booksFile: noBooks(), onSession: { _ in })
     }
 
     override func tearDown() {

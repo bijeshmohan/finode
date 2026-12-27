@@ -7,6 +7,8 @@ import app.finode.data.api.EnvelopeRowRead
 import app.finode.data.api.EnvelopeSplit
 import app.finode.data.api.EnvelopeView
 import app.finode.data.api.EnvelopesView
+import app.finode.data.api.Glance
+import app.finode.data.api.HomeView
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -58,21 +60,51 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
         legs.filter { it.envelopeId == system[CREDIT] && it.move.entryId != null }.total()
     }
 
-    /** Entries since budgeting started whose money left the budget and is not all in envelopes: what is left of each.
-     * The part against Opening Balances is no spending, so it waits for no envelope. */
-    val waiting: Map<String, BigDecimal> by lazy {
-        val started = fills.firstOrNull()?.move?.date ?: return@lazy emptyMap()
+    /** What left the budget in no envelope: of each entry the day, and how much. The part against Opening Balances is no spending, so it waits for no envelope. */
+    private val unfiled: Map<String, Pair<String, BigDecimal>> by lazy {
         val edge = setOf(system[INFLOW], system[OUTFLOW], system[CREDIT]) // together, what crossed the budget's edge
-        val found = linkedMapOf<String, BigDecimal>()
+        val found = linkedMapOf<String, Pair<String, BigDecimal>>()
         for ((entryId, of) in legs.filter { it.move.entryId != null }.groupBy { it.move.entryId!! }) {
-            if (of.first().move.date < started || of.filter { it.envelopeId in edge }.total().signum() <= 0) continue
+            if (of.filter { it.envelopeId in edge }.total().signum() <= 0) continue
             val taken = of.lastOrNull { it.envelopeId == system[UNALLOCATED] && it.amount.signum() < 0 } ?: continue
             val opening = ledger.linesOf(entryId).filter { it.accountId == ledger.openingBalances }
                 .fold(ZERO) { sum, l -> if (l.debit) sum + l.amount else sum - l.amount }
             val left = taken.amount.negate() - opening.max(ZERO)
-            if (left.signum() > 0) found[entryId] = left
+            if (left.signum() > 0) found[entryId] = of.first().move.date to left
         }
         found
+    }
+
+    /** Entries since budgeting started that are not all in envelopes: what is left of each. */
+    val waiting: Map<String, BigDecimal> by lazy {
+        val started = fills.firstOrNull()?.move?.date ?: return@lazy emptyMap()
+        unfiled.filterValues { it.first >= started }.mapValues { it.value.second }
+    }
+
+    /** This month at a glance, for the widgets (services/pages/home.py): what is left in envelopes, a short one counting
+     * nothing, out of that and what the month spent. */
+    fun glance(): HomeView {
+        val month = YearMonth.from(today)
+        val first = month.atDay(1).toString()
+        val spent = own.flatMap { spends[it.id].orEmpty() }.filter { it.date >= first }.fold(ZERO) { sum, s -> sum + s.amount } +
+            unfiled.values.filter { it.first >= first }.fold(ZERO) { sum, (_, amount) -> sum + amount }
+        val left = own.map { balance(it.id) }.filter { it.signum() > 0 }.fold(ZERO, BigDecimal::add)
+        val of = spent + left
+        val part = if (of.signum() > 0) spent.divide(of, MathContext(28, RoundingMode.HALF_EVEN)) else ZERO
+        val expenses = ledger.rows.lines.asSequence().filter { ledger.root(it.accountId) == "Expenses" }
+            .filter { line -> ledger.entriesById[line.entryId]?.let { it.date >= first && it.date <= today.toString() } == true }
+            .fold(ZERO) { sum, line -> BigDecimal(line.amount).let { if (line.debit) sum + it else sum - it } }
+        return HomeView(
+            month = month.toString(),
+            spent = expenses.toPlainString(),
+            glance = Glance(
+                hasBudget = fills.isNotEmpty(),
+                left = left.toPlainString(),
+                spent = spent.toPlainString(),
+                of = of.toPlainString(),
+                percent = part.max(BigDecimal.ZERO).min(BigDecimal.ONE).multiply(BigDecimal(100)).toInt(),
+            ),
+        )
     }
 
     private fun read(envelope: EnvelopeRow): Read {

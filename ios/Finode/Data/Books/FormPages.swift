@@ -102,7 +102,30 @@ struct FormPages {
         form.outside = !party.isEmpty && lines.contains { line in
             theirs(line) && ledger.accounts[line.accountId]?.type.map(AccountTypes.budget.contains) != true
         }
+        if bill { form.expenseShare = billShare(entry.id) }
+        if income { form.incomeShare = incomeShare(entry.id, lines) }
         return form
+    }
+
+    /// How a bill is shared, as it was typed: nothing for an equal split.
+    private func billShare(_ entryId: String) -> Share {
+        let shares = ledger.shares(of: entryId), method = ledger.split(of: entryId)?.splitMethod ?? "equal"
+        func typed(_ share: KeptShare?) -> String? { method == "equal" ? nil : share?.shareValue }
+        return Share(kind: "expense", method: method, selfValue: typed(shares.first { $0.contactId == nil }),
+                     people: shares.compactMap { one in one.contactId.map { SharePerson(contactId: $0, value: typed(one)) } })
+    }
+
+    /// Whose an income is: each one's part, or what they received of it.
+    private func incomeShare(_ entryId: String, _ lines: [Line]) -> Share {
+        let owed = ledger.obligations.filter { $0.sourceTransactionId == entryId }.sorted { ($0.created, $0.id) < ($1.created, $1.id) }
+        var people: [SharePerson] = []
+        for one in owed.filter({ $0.direction == "payable" }) + owed.filter({ $0.direction == "receivable" }) {
+            let at = people.firstIndex { $0.contactId == one.contactId } ?? people.endIndex
+            if at == people.endIndex { people.append(SharePerson(contactId: one.contactId)) }
+            if one.direction == "payable" { people[at].theirs = one.originalAmount } else { people[at].received = one.originalAmount }
+        }
+        return Share(kind: "income", categoryId: lines.first { !$0.debit && ledger.isCategory($0) && ledger.accounts[$0.accountId]?.parentId != nil }?.accountId,
+                     accountId: lines.first { $0.debit && ledger.accounts[$0.accountId]?.contactId == nil }?.accountId, people: people)
     }
 
     /// Whether someone else paid towards a bill (one recorded before 2026-12-22): they owe less than their share.
@@ -164,6 +187,7 @@ struct FormPages {
         if ask["mode"] == "split" {
             form.mode = "split"
             form.kind = "expense"
+            form.expenseShare = Share(kind: "expense", method: "equal", people: ask["with"].map { [SharePerson(contactId: $0)] } ?? [])
         }
         if let id = ask["related"] {
             guard let entry = related(id) else { return nil }
@@ -259,6 +283,7 @@ struct FormPages {
             case .mergeEnvelope(let id, let into): return Said(what: "Merged envelopes", payee: "\(envelope(id)) into \(envelope(into))")
             case .renameTag(let tag, let name): return Said(what: "Renamed tag", payee: "\(tag) to \(name)")
             case .deleteTag(let tag): return Said(what: "Deleted tag", payee: tag)
+            case .settings: return Said(what: "Changed settings")
             }
         case .people(let action):
             switch action {

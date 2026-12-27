@@ -23,6 +23,40 @@
   ]
  },
  "totals": {"accounts":{},"envelopes":{}},
+ "backup": {
+  "format": "finode-backup",
+  "version": 10,
+  "profile": {"account_type_order":["assets.cash","liabilities.cards","assets.investment","liabilities.loan"],"default_currency":"INR","first_name":null,"last_name":null},
+  "book": {"name":"My book"},
+  "accounts": [
+   {"bill_rounding":"none","closed_on":null,"details":"System root account for Assets","due_day":null,"id":"589d3c57-f08b-440b-b969-69a58042be4c","name":"Assets","parent_id":null,"statement_day":null,"type":null},
+   {"bill_rounding":"none","closed_on":null,"details":"System root account for Expenses","due_day":null,"id":"39a50582-a2b2-430a-9462-7813b00b7dd8","name":"Expenses","parent_id":null,"statement_day":null,"type":null},
+   {"bill_rounding":"none","closed_on":null,"details":"System root account for Equity","due_day":null,"id":"b3e3fd7d-7abc-42f2-a7bd-91edd909e884","name":"Equity","parent_id":null,"statement_day":null,"type":null},
+   {"bill_rounding":"none","closed_on":null,"details":"System root account for Income","due_day":null,"id":"0d6914dd-a62e-4d83-9e52-a4884a691e08","name":"Income","parent_id":null,"statement_day":null,"type":null},
+   {"bill_rounding":"none","closed_on":null,"details":"System root account for Liabilities","due_day":null,"id":"fec015a2-272d-444a-9084-be57517461c0","name":"Liabilities","parent_id":null,"statement_day":null,"type":null}
+  ],
+  "categories": [],
+  "contacts": [],
+  "party_transactions": [],
+  "obligations": [],
+  "settlements": [],
+  "shared_expenses": [],
+  "transactions": [],
+  "allocations": [],
+  "envelopes": [],
+  "credit_envelope_id": "0bbe6183-afa4-4d07-8b9f-37b55307b4f8",
+  "envelope_moves": []
+ },
+ "exports": {
+  "csv": [
+   "date,payee,note,tags,account,category,debit,credit\r",
+   ""
+  ],
+  "ledger": [
+   "; finode export, 2026-03-05",
+   ""
+  ]
+ },
  "days": [
   {"today": "2026-03-05", "pages": [
    {"answer":{"has_closed":false,"in_accounts":"0.00","in_budget":"0.00","kinds":[{"all_closed":false,"cards":[],"icon":"banknote","in_budget":true,"name":"Cash","owed":false,"people":"0.00","total":"0.00","type":"assets.cash"},{"all_closed":false,"cards":[],"icon":"credit-card","in_budget":true,"name":"Credit","owed":true,"people":"0.00","total":"0.00","type":"liabilities.cards"},{"all_closed":false,"cards":[],"icon":"trending-up","in_budget":false,"name":"Reserve","owed":false,"people":"0.00","total":"0.00","type":"assets.investment"},{"all_closed":false,"cards":[],"icon":"landmark","in_budget":false,"name":"Loan","owed":true,"people":"0.00","total":"0.00","type":"liabilities.loan"}],"net_worth":"0.00","net_worth_lines":[{"amount":"0.00","key":"assets.cash","name":"Cash","owed":false},{"amount":"0.00","key":"assets.investment","name":"Reserve","owed":false},{"amount":"0.00","key":"liabilities.cards","name":"Credit","owed":true},{"amount":"0.00","key":"liabilities.loan","name":"Loan","owed":true}],"outside_budget":"0.00","owed_on_cards":"0.00"},"path":"/api/views/accounts"},

@@ -22,7 +22,7 @@ struct ProfileRead: Decodable {
 }
 
 /// A change to the profile: only what is set is sent (a blank name clears it).
-struct ProfileUpdate: Encodable {
+struct ProfileUpdate: Codable, Equatable {
     var firstName: String? = nil
     var lastName: String? = nil
     var defaultCurrency: String? = nil
@@ -164,6 +164,9 @@ struct EntryFormView: Decodable {
     /// The envelopes it can come from, A to Z, and the ones it starts with (an edited or repeated entry's).
     var envelopes: [PickOption]? = nil
     var envelopeRows: [EnvelopePartBody]? = nil
+    /// How a bill or an income is shared, for its kind (`mode` split).
+    var expenseShare: Share? = Share(kind: "expense", method: "equal", people: [])
+    var incomeShare: Share? = Share(kind: "income", people: [])
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
