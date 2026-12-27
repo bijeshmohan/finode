@@ -277,6 +277,7 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
             lines = lines.asReversed(),
             others = rows.filter { it.id != envelopeId && !it.closed }.map { it.row },
             credit = credit.takeUnless { finodes },
+            nearest = if (within.isEmpty()) nearestDay(register.map { it.date }, span.start, span.endInclusive, today.toString()) else null,
         )
     }
 

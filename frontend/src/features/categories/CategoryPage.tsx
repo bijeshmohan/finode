@@ -10,12 +10,14 @@ import { useNewEntryHere } from "../../hooks/newEntry";
 import { useToday } from "../../hooks/session";
 import { useToast } from "../../hooks/toast";
 import { BackLink } from "../../components/BackLink";
+import { EmptyMonth } from "../../components/EmptyPeriod";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu, MenuNote, menuStyles } from "../../components/Menu";
-import { MonthPill, monthLabel } from "../../components/MonthPill";
+import { MonthPill } from "../../components/MonthPill";
 import { PeriodLine } from "../../components/PeriodLine";
 import look from "../../components/Page.module.css";
 import { formatMoney } from "../../lib/money";
@@ -148,6 +150,9 @@ export function CategoryPage() {
     );
   const earning = view.kind === "income";
   const leave = back ? safeNext(back) : listOf(view.kind);
+  // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
+  const unused = view.entries.length === 0 && view.nearest == null;
+  const address = (month: string) => `?${new URLSearchParams(back ? { month, back } : { month }).toString()}`;
   const leaveName = leave.startsWith("/categories") ? "Categories" : "Back";
 
   return (
@@ -173,20 +178,22 @@ export function CategoryPage() {
             </div>
           </div>
         </div>
-        <PeriodLine
-          count={view.entries.length}
-          noun="transaction"
-          more={`${formatMoney(view.total, grouping)} ${earning ? "earned" : "spent"}`}
-        >
-          <MonthPill
-            month={view.month}
-            // What was spent or earned is never ahead.
-            max={today.slice(0, 7)}
-            onChange={(m) => {
-              setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
-            }}
-          />
-        </PeriodLine>
+        {!unused && (
+          <PeriodLine
+            count={view.entries.length}
+            noun="transaction"
+            more={`${formatMoney(view.total, grouping)} ${earning ? "earned" : "spent"}`}
+          >
+            <MonthPill
+              month={view.month}
+              // What was spent or earned is never ahead.
+              max={today.slice(0, 7)}
+              onChange={(m) => {
+                setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
+              }}
+            />
+          </PeriodLine>
+        )}
         {view.closed_on && (
           <p className={look.muted}>
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.
@@ -201,10 +208,23 @@ export function CategoryPage() {
 
       {view.entries.length > 0 ? (
         <RegisterList rows={view.entries} onOpen={openEntry} />
+      ) : view.nearest != null ? (
+        <EmptyMonth month={view.month} nearest={view.nearest} address={address} />
       ) : (
-        <div className={look.empty}>
-          <p>Nothing in {monthLabel(view.month, today.slice(0, 7))}.</p>
-        </div>
+        <EmptyState
+          icon={{ category: view.icon }}
+          title="No transactions yet"
+          action={
+            view.new_transaction_url &&
+            !view.built_in && (
+              <EmptyAction to={view.new_transaction_url}>Record an {earning ? "income" : "expense"}</EmptyAction>
+            )
+          }
+        >
+          {view.built_in
+            ? `${earning ? "Income" : "Spending"} with no category shows here, month by month.`
+            : `What you ${earning ? "earn as" : "spend on"} ${view.name} shows here, month by month.`}
+        </EmptyState>
       )}
       {openId && <TransactionSheet id={openId} onClose={closeEntry} onOpen={openEntry} />}
     </>

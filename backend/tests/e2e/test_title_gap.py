@@ -56,6 +56,10 @@ def pages(api: Api, filled) -> dict[str, str]:
         tags=["goa"],
         postings=[leg({"id": filled["roots"]["Expenses"]}, "debit", "5"), leg(filled["checking"], "credit", "5")],
     )
+    # A card and an envelope never used have no card on their page (2026-12-27).
+    spent = [leg(filled["food"], "debit", "7"), leg(filled["card"], "credit", "7")]
+    api.post("/transactions/", date=local_today().isoformat(), payee="Lunch", postings=spent)
+    api.post("/envelopes/moves", to_envelope_id=filled["groceries_envelope"]["id"], amount="20")
     return {
         "envelopes": "/envelopes",
         "accounts": "/accounts",

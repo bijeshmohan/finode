@@ -1,7 +1,10 @@
 package app.finode.ui.components
 
 import app.finode.data.api.AppliedFilter
+import app.finode.data.api.CardCycle
+import app.finode.data.api.CycleChoice
 import app.finode.data.api.TransactionsView
+import app.finode.data.books.nearestDay
 import app.finode.ui.transactions.EmptyWay
 import app.finode.ui.transactions.emptyMonth
 import org.junit.Assert.assertEquals
@@ -25,6 +28,43 @@ class EmptyScreensTest {
         val early = empty("2025-03", nearest = "2025-08-02")
         assertEquals("Nothing in March 2025", early.title)
         assertEquals("Your first transaction was on 2 August 2025.", early.text)
+    }
+
+    /** An account's, a category's or an envelope's month, and a card's cycle, with nothing in it (2026-12-27). */
+    @Test
+    fun `a page's quiet month says when the nearest was`() {
+        assertEquals(EmptyPeriod("Nothing in December", "The last transaction was on 25 November.", "November"), quietMonth("2026-12", "2026-11-25", today))
+        assertEquals(
+            EmptyPeriod("Nothing in September", "The last one before it was on 2 August 2025.", "August 2025"),
+            quietMonth("2026-09", "2025-08-02", today, "entry"),
+        )
+        assertEquals("The first entry was on 2 August 2025.", quietMonth("2025-03", "2025-08-02", today, "entry").text)
+    }
+
+    @Test
+    fun `a card's quiet cycle leads to the cycle of the nearest day`() {
+        val before = CycleChoice("2026-10-16", "2026-11-15", current = false, spent = "10.00")
+        fun cycle(cycles: List<CycleChoice>) = CardCycle("2026-12-16", "2027-01-15", current = true, latestStatement = false, spent = "0.00", paid = "0.00", cycles = cycles)
+        val quiet = quietCycle(cycle(listOf(before)), "2026-11-02", today)
+        assertEquals("Nothing in this cycle yet", quiet.title)
+        assertEquals("The last transaction was on 2 November.", quiet.text)
+        assertEquals(cycleLabel("2026-10-16", "2026-11-15", false, today), quiet.there)
+        assertNull(quietCycle(cycle(emptyList()), "2026-11-02", today).there)
+    }
+
+    @Test
+    fun `the nearest day is before the stretch, else after it up to today`() {
+        val days = listOf("2020-03-09", "2020-03-21", "2020-07-02", "2030-01-01")
+        assertEquals("2020-03-21", nearestDay(days, "2020-05-01", "2020-05-31", today))
+        assertEquals("2020-03-09", nearestDay(days, "2020-01-01", "2020-01-31", today))
+        assertNull(nearestDay(days, "2020-03-01", "2020-03-31", today))
+        assertNull(nearestDay(listOf("2030-01-01"), "2020-05-01", "2020-05-31", today))
+    }
+
+    @Test
+    fun `an empty stretch is named alone under the title`() {
+        assertEquals("December", periodLine("December", 0, "entry", "entries", null))
+        assertEquals("December · 2 entries · closed", periodLine("December", 2, "entry", "entries", "closed"))
     }
 
     @Test

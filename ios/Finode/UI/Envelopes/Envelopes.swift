@@ -348,38 +348,48 @@ struct EnvelopeScreen: View {
             // A short Credit Dues is not below zero: it holds less than is owed.
             let below = sign(of: m.closing) == .outgoing || (m.current && me.short)
             let own = v.system ?? false
+            // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
+            let unused = v.lines.isEmpty && v.nearest == nil && sign(of: me.balance) == .none
             List {
-                HeroCard {
-                    Text(own && m.current ? creditLine(me, money: { plainMoney($0, books) }) : "In this envelope")
-                        .font(.subheadline).foregroundStyle(Tokens.muted)
-                    HeroFigure(text: balanceText(m.closing, books), color: below ? Tokens.negative : Tokens.text)
-                    Text((m.current ? "Today" : "At the month's end") + " · started at " + balanceText(m.opening, books))
-                        .font(.footnote).foregroundStyle(Tokens.muted)
-                    fact(own ? "Kept" : "Filled", m.filled)
-                    fact(own ? "Repaid" : "Spent", m.spent)
-                    if sign(of: m.movedOut) != .none { fact("Moved out", m.movedOut) }
-                    // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
-                    if !v.closed && m.current {
-                        let fill = own && me.short ? "Cover" : "Fill"
-                        HStack(spacing: 10) {
-                            Button {
-                                moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
-                                                amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
-                            } label: { Label(fill, systemImage: "plus").frame(maxWidth: .infinity) }
-                                .buttonStyle(.inkProminent)
-                            Button {
-                                moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
-                            } label: { Label("Move", systemImage: "arrow.right").frame(maxWidth: .infinity) }
-                                .buttonStyle(.glass)
+                if !unused {
+                    HeroCard {
+                        Text(own && m.current ? creditLine(me, money: { plainMoney($0, books) }) : "In this envelope")
+                            .font(.subheadline).foregroundStyle(Tokens.muted)
+                        HeroFigure(text: balanceText(m.closing, books), color: below ? Tokens.negative : Tokens.text)
+                        Text((m.current ? "Today" : "At the month's end") + " · started at " + balanceText(m.opening, books))
+                            .font(.footnote).foregroundStyle(Tokens.muted)
+                        fact(own ? "Kept" : "Filled", m.filled)
+                        fact(own ? "Repaid" : "Spent", m.spent)
+                        if sign(of: m.movedOut) != .none { fact("Moved out", m.movedOut) }
+                        // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
+                        if !v.closed && m.current {
+                            let fill = own && me.short ? "Cover" : "Fill"
+                            HStack(spacing: 10) {
+                                Button {
+                                    moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
+                                                    amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
+                                } label: { Label(fill, systemImage: "plus").frame(maxWidth: .infinity) }
+                                    .buttonStyle(.inkProminent)
+                                Button {
+                                    moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
+                                } label: { Label("Move", systemImage: "arrow.right").frame(maxWidth: .infinity) }
+                                    .buttonStyle(.glass)
+                            }
+                            .controlSize(.large)
+                            .padding(.top, 6)
                         }
-                        .controlSize(.large)
-                        .padding(.top, 6)
                     }
                 }
-                if v.lines.isEmpty {
-                    // Nothing in or out up to this month: an envelope just made.
-                    Text(m.current && sign(of: m.opening) == .none ? "Nothing has gone in or out of this envelope yet."
-                        : "Nothing in \(monthLabel(m.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted)
+                if v.lines.isEmpty && !unused {
+                    if let near = v.nearest {
+                        EmptyPeriodPage(says: EmptyPeriod(month: m.month, nearest: near, today: books.today, noun: "entry")) {
+                            month = String(near.prefix(7))
+                        }
+                        .underCard()
+                    } else {
+                        // Only something dated in a month to come.
+                        Text("Nothing in \(monthLabel(m.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted)
+                    }
                 }
                 let numbered = v.lines.enumerated().map { NumberedLine(id: $0.offset, line: $0.element) }
                 ForEach(byDay(numbered, date: { $0.line.date }), id: \.day) { day in
@@ -391,18 +401,38 @@ struct EnvelopeScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(unused) {
+                if own {
+                    EmptyPage(symbol: "envelope", title: "Nothing owed on credit",
+                              text: "When you spend on a credit card, the money for its bill is kept here until you pay it.")
+                } else {
+                    EmptyPage(symbol: "envelope", title: "This envelope is empty",
+                              text: v.closed ? "It was closed before anything went in or out."
+                                  : "Fill it to set money aside for \(me.name). What you spend from it shows here.") {
+                        if !v.closed {
+                            Button("Fill envelope") {
+                                moving = Moving(title: "Fill \(me.name)", from: unallocated, to: me.envelopeId, amount: "")
+                            }
+                            .buttonStyle(.inkProminent)
+                        }
+                    }
+                }
+            }
             // Another month starts at its top, not as far down as the last one was read.
             .id(m.month)
             .navigationTitle(me.name)
-            .navigationSubtitle(periodLine(monthLabel(m.month, thisMonth: thisMonth), v.lines.count, "entry", "entries", v.closed ? "closed" : ""))
+            .navigationSubtitle(unused ? (v.closed ? "closed" : "")
+                : periodLine(monthLabel(m.month, thisMonth: thisMonth), v.lines.count, "entry", "entries", v.closed ? "closed" : ""))
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    MonthButton(month: m.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                if !unused {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        MonthButton(month: m.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                    }
                 }
                 // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from
                 // categories (2026-12-19). finode's own has no menu.
                 if !own {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    if !unused { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Edit envelope", systemImage: "pencil") { editing = true }

@@ -493,6 +493,9 @@ class AccountView(BaseModel):
     entries: list[RegisterRowRead]
     has_more: bool
     next_offset: int
+    # For a month or a cycle with nothing in it: the nearest day the account has an entry on (in a cycle, the day the
+    # card posts it), the latest before it or else the earliest after; null with entries, or when it never had one.
+    nearest: Date | None = None
 
 
 class CategoryRowRead(BaseModel):
@@ -544,6 +547,9 @@ class CategoryView(BaseModel):
     # Where the bar's "+" starts an entry on this page (for this category, coming back here); none once it is closed.
     new_transaction_url: str | None
     entries: list[RegisterRowRead]
+    # For a month with nothing in it: the nearest day, up to today, that has an entry, the latest before the month or
+    # else the earliest after; null with entries, or when the category never had one.
+    nearest: Date | None = None
     # Always none since the monthly budget went (2026-12-19); kept so older apps still read the page.
     budget: CategoryBudgetRead | None
 
@@ -851,6 +857,9 @@ class EnvelopeView(BaseModel):
     # finode's own (Credit Dues): money moves in and out of it, but it is never renamed, closed, merged or deleted.
     system: bool = False
     lines: list[EnvelopeLine]
+    # For a month with nothing in it: the nearest day, up to today, the envelope has a line on, the latest before the
+    # month or else the earliest after; null with lines, or when nothing ever went in or out.
+    nearest: Date | None = None
     # Every other open envelope, for the Move sheet (with what is in each).
     others: list[EnvelopeRowRead]
     # Credit Dues, for the Move sheet of the person's envelopes (none on its own page, or without it).

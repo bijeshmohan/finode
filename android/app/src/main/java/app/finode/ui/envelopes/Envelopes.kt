@@ -82,7 +82,9 @@ import app.finode.ui.components.SaveButton
 import app.finode.ui.components.SheetData
 import app.finode.ui.components.byDay
 import app.finode.ui.components.emptyPage
+import app.finode.ui.components.emptyPeriod
 import app.finode.ui.components.periodLine
+import app.finode.ui.components.quietMonth
 import app.finode.ui.components.rememberSaving
 import app.finode.ui.components.startAmount
 
@@ -363,6 +365,8 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         val shown = v.month
         val thisMonth = books.today.substring(0, 7)
         // A short Credit Dues is not below zero: it holds less than is owed.
+        // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
+        val unused = v.lines.isEmpty() && v.nearest == null && signOf(me.balance) == Sign.NONE
         val below = signOf(shown.closing) == Sign.OUT || (shown.current && me.short)
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others + listOfNotNull(v.credit)), { moving = null }, done)
@@ -396,10 +400,11 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         PageList(
             modifier,
             me.name,
-            sub = periodLine(monthLabel(shown.month, thisMonth), v.lines.size, "entry", "entries", if (v.closed) "closed" else null),
+            sub = if (unused) (if (v.closed) "closed" else null)
+            else periodLine(monthLabel(shown.month, thisMonth), v.lines.size, "entry", "entries", if (v.closed) "closed" else null),
             onBack = onBack,
             actions = {
-                MonthChip(shown.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
+                if (!unused) MonthChip(shown.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                 if (!v.system) Box {
                     ActionButton("more", "More") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -413,7 +418,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             },
         ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
-            item {
+            if (!unused) item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         Text(if (v.system && shown.current) creditLine(me, books) else "In this envelope", color = t.muted, style = MaterialTheme.typography.bodyLarge)
@@ -448,15 +453,27 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 }
             }
             if (v.lines.isEmpty()) {
-                item {
-                    Text(
-                        // Nothing in or out up to this month: an envelope just made.
-                        if (shown.current && signOf(shown.opening) == Sign.NONE) "Nothing has gone in or out of this envelope yet."
-                        else "Nothing in ${monthLabel(shown.month, thisMonth)}.",
-                        color = t.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                    )
+                val near = v.nearest
+                when {
+                    near != null -> emptyPeriod(quietMonth(shown.month, near, books.today, "entry")) {
+                        month = near.substring(0, 7).takeIf { it != thisMonth }
+                    }
+                    !unused -> item {
+                        // Only something dated in a month to come.
+                        Text("Nothing in ${monthLabel(shown.month, thisMonth)}.", color = t.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+                    }
+                    v.system -> emptyPage {
+                        EmptyPage("mail", "Nothing owed on credit", "When you spend on a credit card, the money for its bill is kept here until you pay it.")
+                    }
+                    else -> emptyPage {
+                        EmptyPage(
+                            "mail",
+                            "This envelope is empty",
+                            if (v.closed) "It was closed before anything went in or out."
+                            else "Fill it to set money aside for ${me.name}. What you spend from it shows here.",
+                            if (v.closed) null else EmptyAction("Fill envelope") { moving = Moving("Fill ${me.name}", UNALLOCATED, me.envelopeId, "") },
+                        )
+                    }
                 }
             }
             byDay(numbered, books, date = { it.second.date }, key = { "line-${it.first}" }) { (_, line) ->

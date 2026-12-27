@@ -21,13 +21,43 @@ struct AccountScreen: View {
     @State private var asking = false
     @State private var choosingMonth = false
     @State private var paying: String?
+    @State private var recording = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
-    /// The stretch the page shows, said as having nothing.
-    private func nothing(_ v: AccountView) -> String {
-        if let cycle = v.cycle { return cycle.current ? "Nothing in this cycle yet." : "Nothing in this cycle." }
-        return v.month.map { "Nothing in \(monthLabel($0.month, thisMonth: thisMonth))." } ?? "No transactions yet."
+    /// Never had an entry: no month to choose and no ₹0 card, only what will show here (2026-12-27).
+    private func unused(_ v: AccountView) -> Bool {
+        (v.cycle != nil || v.month != nil) && v.entries.isEmpty && v.nearest == nil && v.upcoming.isEmpty
+    }
+
+    /// An account that has nothing to list at all.
+    private func first(_ v: AccountView) -> some View {
+        EmptyPage(symbol: TypeSymbol.name(ofType: v.sub), title: "No transactions yet",
+                  text: "Money in and out of \(v.name) shows here, with the balance after each transaction.") {
+            if v.canEdit && v.badge != "closed" {
+                Button("Record a transaction") { recording = true }.buttonStyle(.inkProminent)
+            }
+        }
+    }
+
+    /// Under the card, while the month or the cycle has nothing.
+    @ViewBuilder private func quiet(_ v: AccountView) -> some View {
+        if let near = v.nearest, let c = v.cycle {
+            EmptyPeriodPage(says: EmptyPeriod(cycle: c, nearest: near, today: books.today)) {
+                let there = EmptyPeriod.cycle(of: near, in: c)
+                (cycle, shown) = (there?.current == true ? nil : there?.end, 0)
+            }
+            .underCard()
+        } else if let near = v.nearest, let m = v.month {
+            EmptyPeriodPage(says: EmptyPeriod(month: m.month, nearest: near, today: books.today)) {
+                (month, shown) = (String(near.prefix(7)), 0)
+            }
+            .underCard()
+        } else if v.cycle != nil || v.month != nil {
+            first(v).underCard()
+        } else {
+            Text("No transactions yet.").foregroundStyle(Tokens.muted)
+        }
     }
 
     private var thisMonth: String { String(books.today.prefix(7)) }
@@ -37,6 +67,7 @@ struct AccountScreen: View {
         let period = v.cycle.map { cycleLabel($0.start, $0.end, current: $0.current, today: books.today) }
             ?? v.month.map { monthLabel($0.month, thisMonth: thisMonth) }
         let closed = v.badge == "closed" ? "closed" : ""
+        if unused(v) { return closed }
         guard let period else { return [v.sub, closed].filter { !$0.isEmpty }.joined(separator: " · ") }
         return periodLine(period, v.total, "transaction", "transactions", closed)
     }
@@ -46,10 +77,15 @@ struct AccountScreen: View {
                load: { try await read() }) { (v: AccountView) in
             let early = v.hasMore ? LoadsMore.early(v.entries) : nil
             let more = { shown = v.nextOffset + AccountPages.page }
+            let unused = unused(v)
             List {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 // What the account is for stands under the card, so that the card starts right under the title.
-                HeroCard(notes: [v.details].compactMap { $0 }) { hero(v) }
+                if !unused {
+                    HeroCard(notes: [v.details].compactMap { $0 }) { hero(v) }
+                } else if let details = v.details {
+                    Text(details).font(.footnote).foregroundStyle(Tokens.muted).onPaper()
+                }
                 if !v.upcoming.isEmpty {
                     Section {
                         ForEach(v.upcoming) { u in
@@ -64,7 +100,7 @@ struct AccountScreen: View {
                         TotalHeader(text: "Coming up", total: v.upcomingTotal.map(money))
                     }
                 }
-                if v.entries.isEmpty { Text(nothing(v)).foregroundStyle(Tokens.muted) }
+                if v.entries.isEmpty && !unused { quiet(v) }
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
                         ForEach(day.rows) { r in
@@ -80,12 +116,13 @@ struct AccountScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(unused) { first(v) }
             // Another month or cycle starts at its top, not as far down as the last one was read.
             .id(v.cycle?.end ?? v.month?.month ?? "")
             .navigationTitle(v.name)
             .navigationSubtitle(subtitle(v))
             .toolbar {
-                if v.cycle != nil || v.month != nil {
+                if (v.cycle != nil || v.month != nil) && !unused {
                     ToolbarItem(placement: .topBarTrailing) {
                         if let c = v.cycle {
                             CycleButton(cycle: c, today: books.today, money: money) { (cycle, shown) = ($0, 0) }
@@ -131,6 +168,13 @@ struct AccountScreen: View {
         }
         .bigTitle()
         .sheet(isPresented: $editing) { AccountSheet(api: api, accountId: id) { reread += 1; changed() } }
+        .sheet(isPresented: $recording) {
+            AddScreen(api: api, books: books, ask: ["account": id]) {
+                recording = false
+                reread += 1
+                changed()
+            }
+        }
         .sheet(item: Binding(get: { paying.map { Paying(amount: $0) } }, set: { paying = $0?.amount })) { pay in
             AddScreen(api: api, books: books, ask: ["pay": id, "amount": pay.amount]) {
                 paying = nil

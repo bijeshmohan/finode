@@ -21,6 +21,45 @@ final class EmptyScreensTests: XCTestCase {
         XCTAssertEqual(early.text, "Your first transaction was on 2 August 2025.")
     }
 
+    /// An account's, a category's or an envelope's month, and a card's cycle, with nothing in it (2026-12-27).
+    func testAPagesQuietMonthSaysWhenTheNearestWas() {
+        let now = EmptyPeriod(month: "2026-12", nearest: "2026-11-25", today: today)
+        XCTAssertEqual(now.title, "Nothing in December")
+        XCTAssertEqual(now.text, "The last transaction was on 25 November.")
+        XCTAssertEqual(now.there, "November")
+        let past = EmptyPeriod(month: "2026-09", nearest: "2025-08-02", today: today, noun: "entry")
+        XCTAssertEqual(past.text, "The last one before it was on 2 August 2025.")
+        XCTAssertEqual(past.there, "August 2025")
+        XCTAssertEqual(EmptyPeriod(month: "2025-03", nearest: "2025-08-02", today: today, noun: "entry").text,
+                       "The first entry was on 2 August 2025.")
+    }
+
+    func testACardsQuietCycleLeadsToTheCycleOfTheNearestDay() {
+        let before = CycleChoice(start: "2026-10-16", end: "2026-11-15", current: false, spent: "10.00", statementBalance: "10.00")
+        func cycle(_ cycles: [CycleChoice]) -> CardCycle {
+            CardCycle(start: "2026-12-16", end: "2027-01-15", current: true, latestStatement: false, spent: "0.00", paid: "0.00",
+                      statementBalance: nil, dueDate: nil, previous: nil, next: nil, cycles: cycles)
+        }
+        let quiet = EmptyPeriod(cycle: cycle([before]), nearest: "2026-11-02", today: today)
+        XCTAssertEqual(quiet.title, "Nothing in this cycle yet")
+        XCTAssertEqual(quiet.text, "The last transaction was on 2 November.")
+        XCTAssertEqual(quiet.there, cycleLabel("2026-10-16", "2026-11-15", current: false, today: today))
+        XCTAssertNil(EmptyPeriod(cycle: cycle([]), nearest: "2026-11-02", today: today).there)
+    }
+
+    func testTheNearestDayIsBeforeTheStretchElseAfterItUpToToday() {
+        let days = ["2020-03-09", "2020-03-21", "2020-07-02", "2030-01-01"]
+        XCTAssertEqual(nearestDay(days, "2020-05-01", "2020-05-31", today: today), "2020-03-21")
+        XCTAssertEqual(nearestDay(days, "2020-01-01", "2020-01-31", today: today), "2020-03-09")
+        XCTAssertNil(nearestDay(days, "2020-03-01", "2020-03-31", today: today))
+        XCTAssertNil(nearestDay(["2030-01-01"], "2020-05-01", "2020-05-31", today: today))
+    }
+
+    func testAnEmptyStretchIsNamedAloneUnderTheTitle() {
+        XCTAssertEqual(periodLine("December", 0, "entry", "entries", ""), "December")
+        XCTAssertEqual(periodLine("December", 2, "entry", "entries", "closed"), "December · 2 entries · closed")
+    }
+
     func testNothingRecordedAtAllAsksForTheFirst() {
         let none = EmptyMonth(month("2026-12"), today: today)
         XCTAssertEqual(none.title, "No transactions yet")

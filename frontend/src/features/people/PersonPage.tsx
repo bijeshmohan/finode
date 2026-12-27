@@ -12,6 +12,7 @@ import { useToday } from "../../hooks/session";
 import { useToast } from "../../hooks/toast";
 import { Figure } from "../../components/Figure";
 import { BackLink } from "../../components/BackLink";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -172,6 +173,8 @@ export function PersonPage() {
   // Who owes whom on one side of the budget's edge, for the hero's line.
   const sideSays = (net: string, where: string) =>
     sameAmount(net, "0") ? null : `${positive(net) ? "Owes you" : "You owe"} ${money(net.replace("-", ""))} ${where}`;
+  // Nothing was ever recorded with them: no ₹0 card, only what the page is for and its three ways to begin (2026-12-27).
+  const unused = view.activity.length === 0 && view.open.length === 0 && settled && !owesInside && !owesOutside;
   const details = [view.phone, view.email].filter(Boolean).join(" · ");
 
   return (
@@ -202,24 +205,26 @@ export function PersonPage() {
             {error}
           </p>
         )}
-        <div className={look.heroCard}>
-          <p className={look.muted}>
-            {settled ? "All settled up" : owesYou ? `${view.name} owes you` : `You owe ${view.name}`}
-          </p>
-          <p className={look.heroBalance} data-testid="person-figure">
-            <Figure value={view.net.replace("-", "")} />
-          </p>
-          {owesOutside && (
-            <p className={look.muted} data-testid="person-sides">
-              {[sideSays(view.inside_net, "inside the budget"), sideSays(view.outside_net, "outside the budget")]
-                .filter(Boolean)
-                .join(" · ")}
+        {!unused && (
+          <div className={look.heroCard}>
+            <p className={look.muted}>
+              {settled ? "All settled up" : owesYou ? `${view.name} owes you` : `You owe ${view.name}`}
             </p>
-          )}
-        </div>
+            <p className={look.heroBalance} data-testid="person-figure">
+              <Figure value={view.net.replace("-", "")} />
+            </p>
+            {owesOutside && (
+              <p className={look.muted} data-testid="person-sides">
+                {[sideSays(view.inside_net, "inside the budget"), sideSays(view.outside_net, "outside the budget")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+          </div>
+        )}
       </header>
 
-      {!view.archived && (
+      {!view.archived && !unused && (
         <div className={styles.shortHands}>
           <Link to={`/transactions/new?mode=split&with=${view.id}${go}`}>Expense</Link>
           <Link to={`/transactions/new?move=lend&with=${view.id}${go}`}>Lend</Link>
@@ -266,9 +271,11 @@ export function PersonPage() {
         </>
       )}
 
-      <div className={look.sectionHead}>
-        <h2>Activity</h2>
-      </div>
+      {!unused && (
+        <div className={look.sectionHead}>
+          <h2>Activity</h2>
+        </div>
+      )}
       {view.activity.length > 0 ? (
         <>
           <div className={rows.tile} data-list-card="">
@@ -301,6 +308,28 @@ export function PersonPage() {
             </p>
           )}
         </>
+      ) : unused ? (
+        <EmptyState
+          icon="user"
+          title={`Nothing with ${view.name} yet`}
+          action={
+            !view.archived && (
+              <div className={styles.first}>
+                <EmptyAction to={`/transactions/new?mode=split&with=${view.id}${go}`}>Expense</EmptyAction>
+                <EmptyAction to={`/transactions/new?move=lend&with=${view.id}${go}`} quiet>
+                  Lend
+                </EmptyAction>
+                <EmptyAction to={`/transactions/new?move=borrow&with=${view.id}${go}`} quiet>
+                  Borrow
+                </EmptyAction>
+              </div>
+            )
+          }
+        >
+          {view.archived
+            ? "They were archived before anything was recorded."
+            : "Share an expense, or note what you lend or borrow, to see who owes whom."}
+        </EmptyState>
       ) : (
         <div className={look.empty}>
           <p>Nothing yet with {view.name}.</p>

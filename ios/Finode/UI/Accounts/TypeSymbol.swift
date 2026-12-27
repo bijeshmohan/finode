@@ -24,6 +24,16 @@ struct TypeSymbol: View {
         }
     }
 
+    /// The same by the type's name, as an account's page says it ("Reserve").
+    static func name(ofType type: String) -> String {
+        switch type {
+        case "Credit": "creditcard"
+        case "Reserve": "chart.line.uptrend.xyaxis"
+        case "Loan": "building.columns"
+        default: "banknote"
+        }
+    }
+
     var body: some View {
         Image(systemName: TypeSymbol.name(for: icon))
             .foregroundStyle(BudgetColour.of(inBudget))

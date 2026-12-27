@@ -11,6 +11,8 @@ import { useToday } from "../../hooks/session";
 import { Figure } from "../../components/Figure";
 import form from "../../components/Forms.module.css";
 import { BackLink } from "../../components/BackLink";
+import { EmptyMonth } from "../../components/EmptyPeriod";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import { MonthPill, monthLabel } from "../../components/MonthPill";
@@ -83,79 +85,114 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
     [view.system ? "Repaid" : "Spent", month.spent],
     ...(sameAmount(month.moved_out, "0") ? [] : [["Moved out", month.moved_out] as [string, string]]),
   ];
-  // Nothing in or out up to this month: an envelope just made.
-  const unused = days.length === 0 && month.current && sameAmount(month.opening, "0");
+  // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
+  const unused = days.length === 0 && view.nearest == null && sameAmount(me.balance, "0");
   return (
     <>
       <div className={look.nameRow}>
         <h1>{me.name}</h1>
       </div>
-      <PeriodLine count={view.lines.length} noun="entry" plural="entries">
-        <MonthPill
-          month={month.month}
-          max={thisMonth}
-          onChange={(chosen) => {
-            onMonth(chosen === thisMonth ? null : chosen);
-          }}
-        />
-      </PeriodLine>
-      <section className={`${look.heroCard} ${styles.month}`} aria-label="Balance">
-        <div className={look.heroTop}>
-          <span>{view.system && month.current ? creditLine(me, money) : "In this envelope"}</span>
-        </div>
-        <p
-          className={`${look.heroBalance} ${month.closing.startsWith("-") ? styles.below : ""}`.trim()}
-          data-testid="envelope-figure"
-        >
-          <Figure value={month.closing} />
-        </p>
-        <p className={styles.started}>
-          {month.current ? "Today" : "At the month's end"} · started at{" "}
-          {signedMoney(month.opening, grouping, code, month.opening.startsWith("-") ? "−" : "")}
-        </p>
-        <dl className={styles.facts}>
-          {facts.map(([label, amount]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{money(amount)}</dd>
-            </div>
-          ))}
-        </dl>
-        {view.system && me.short && month.current && (
-          <span className={look.heroNote}>
-            <Money value={`-${me.to_cover}`} /> to cover
-          </span>
-        )}
-        {!view.closed && month.current && (
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={form.primary}
-              onClick={() => {
-                setMoving("fill");
-              }}
-            >
-              <Icon name="plus" /> {view.system && me.short ? "Cover" : "Fill"}
-            </button>
-            <button
-              type="button"
-              className={look.secondary}
-              onClick={() => {
-                setMoving("move");
-              }}
-            >
-              Move
-            </button>
-          </div>
-        )}
-      </section>
-      {days.length === 0 && (
-        <p className={look.muted}>
-          {unused
-            ? "Nothing has gone in or out of this envelope yet."
-            : `Nothing in ${monthLabel(month.month, thisMonth)}.`}
-        </p>
+      {!unused && (
+        <PeriodLine count={view.lines.length} noun="entry" plural="entries">
+          <MonthPill
+            month={month.month}
+            max={thisMonth}
+            onChange={(chosen) => {
+              onMonth(chosen === thisMonth ? null : chosen);
+            }}
+          />
+        </PeriodLine>
       )}
+      {!unused && (
+        <section className={`${look.heroCard} ${styles.month}`} aria-label="Balance">
+          <div className={look.heroTop}>
+            <span>{view.system && month.current ? creditLine(me, money) : "In this envelope"}</span>
+          </div>
+          <p
+            className={`${look.heroBalance} ${month.closing.startsWith("-") ? styles.below : ""}`.trim()}
+            data-testid="envelope-figure"
+          >
+            <Figure value={month.closing} />
+          </p>
+          <p className={styles.started}>
+            {month.current ? "Today" : "At the month's end"} · started at{" "}
+            {signedMoney(month.opening, grouping, code, month.opening.startsWith("-") ? "−" : "")}
+          </p>
+          <dl className={styles.facts}>
+            {facts.map(([label, amount]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{money(amount)}</dd>
+              </div>
+            ))}
+          </dl>
+          {view.system && me.short && month.current && (
+            <span className={look.heroNote}>
+              <Money value={`-${me.to_cover}`} /> to cover
+            </span>
+          )}
+          {!view.closed && month.current && (
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={form.primary}
+                onClick={() => {
+                  setMoving("fill");
+                }}
+              >
+                <Icon name="plus" /> {view.system && me.short ? "Cover" : "Fill"}
+              </button>
+              <button
+                type="button"
+                className={look.secondary}
+                onClick={() => {
+                  setMoving("move");
+                }}
+              >
+                Move
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {days.length === 0 && view.nearest != null && (
+        <EmptyMonth
+          month={month.month}
+          nearest={view.nearest}
+          noun="entry"
+          address={(m) => (m === thisMonth ? "?" : `?month=${m}`)}
+          under
+        />
+      )}
+      {!unused && days.length === 0 && view.nearest == null && (
+        <p className={look.muted}>Nothing in {monthLabel(month.month, thisMonth)}.</p>
+      )}
+      {unused &&
+        (view.system ? (
+          <EmptyState icon="mail" title="Nothing owed on credit">
+            When you spend on a credit card, the money for its bill is kept here until you pay it.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon="mail"
+            title="This envelope is empty"
+            action={
+              !view.closed && (
+                <EmptyAction
+                  onClick={() => {
+                    setMoving("fill");
+                  }}
+                >
+                  Fill envelope
+                </EmptyAction>
+              )
+            }
+          >
+            {view.closed
+              ? "It was closed before anything went in or out."
+              : `Fill it to set money aside for ${me.name}. What you spend from it shows here.`}
+          </EmptyState>
+        ))}
       {days.map(({ day, lines }) => (
         <section key={day}>
           <h2 className={styles.section}>{friendlyDate(day, today)}</h2>

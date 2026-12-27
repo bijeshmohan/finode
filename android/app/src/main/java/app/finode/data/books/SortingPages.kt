@@ -102,6 +102,7 @@ class SortingPages(private val ledger: Ledger, private val today: LocalDate, pri
             isCurrent = picked == now,
             total = found.fold(ZERO) { sum, (_, change) -> sum + change }.toPlainString(),
             entries = found.map { (entry, change) -> registerRow(entry, change, earning) },
+            nearest = nearestDay(ledger.linesOn(categoryId).map { it.entry.date }, first, last, today.toString()),
         )
     }
 

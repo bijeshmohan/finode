@@ -453,6 +453,9 @@ data class AccountView(
     val entries: List<RegisterRow> = emptyList(),
     @SerialName("has_more") val hasMore: Boolean = false,
     @SerialName("next_offset") val nextOffset: Int = 0,
+    /** For a month or a cycle with nothing in it: the nearest day that has an entry, before it if there is one; null when there never
+     * was one (2026-12-27). */
+    val nearest: String? = null,
 )
 
 @Serializable
@@ -470,6 +473,9 @@ data class CategoryView(
     @SerialName("is_current") val isCurrent: Boolean = true,
     val total: String,
     val entries: List<RegisterRow> = emptyList(),
+    /** For a month with nothing in it: the nearest day that has an entry, before it if there is one; null when there never
+     * was one (2026-12-27). */
+    val nearest: String? = null,
 )
 
 @Serializable
@@ -1050,6 +1056,9 @@ data class EnvelopeView(
     val others: List<EnvelopeRowRead> = emptyList(),
     /** Credit Dues, for this envelope's Move sheet (none on its own page). */
     val credit: EnvelopeRowRead? = null,
+    /** For a month with nothing in it: the nearest day that has an entry, before it if there is one; null when there never
+     * was one (2026-12-27). */
+    val nearest: String? = null,
 )
 
 /** Money into an envelope from Unallocated (no from), between two, or back to Unallocated (no to). Taking more than an

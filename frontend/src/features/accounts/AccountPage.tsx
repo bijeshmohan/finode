@@ -12,6 +12,8 @@ import { useToast } from "../../hooks/toast";
 import { CategoryIconTile } from "../../components/CategoryIcon";
 import { Figure } from "../../components/Figure";
 import { BackLink } from "../../components/BackLink";
+import { EmptyMonth, EmptyPeriod } from "../../components/EmptyPeriod";
+import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
@@ -34,7 +36,7 @@ import { useTabTitle } from "../../hooks/title";
 import { useGoBack } from "../../hooks/trail";
 import { useToday } from "../../hooks/session";
 import { cycleLabel, CyclePill } from "../../components/CyclePill";
-import { MonthPill, monthLabel } from "../../components/MonthPill";
+import { MonthPill } from "../../components/MonthPill";
 import { PeriodLine } from "../../components/PeriodLine";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -167,6 +169,10 @@ export function AccountPage() {
   const thisMonth = today.slice(0, 7);
   const { month, cycle } = view;
   const byPeriod = month !== null || cycle !== null;
+  // Never had an entry: no month to choose and no ₹0 card, only what will show here (2026-12-27).
+  const unused = byPeriod && entries.length === 0 && view.nearest == null && view.upcoming.length === 0;
+  const near = view.nearest ?? null;
+  const cycleThere = near === null ? undefined : cycle?.cycles.find((c) => c.start <= near && near <= c.end);
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);
   };
@@ -205,7 +211,7 @@ export function AccountPage() {
             {!byPeriod && <p className={look.sub}>{view.sub}</p>}
           </div>
         </div>
-        {month && (
+        {month && !unused && (
           <PeriodLine count={view.total} noun="transaction">
             <MonthPill
               month={month.month}
@@ -217,7 +223,7 @@ export function AccountPage() {
             />
           </PeriodLine>
         )}
-        {cycle && (
+        {cycle && !unused && (
           <PeriodLine count={view.total} noun="transaction">
             <CyclePill
               end={cycle.end}
@@ -234,7 +240,7 @@ export function AccountPage() {
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
           </p>
         )}
-        {month ? (
+        {unused ? null : month ? (
           <AccountMonth month={month}>{month.current && <CardBill view={view} />}</AccountMonth>
         ) : cycle ? (
           <CardCycle view={view} cycle={cycle} />
@@ -285,18 +291,32 @@ export function AccountPage() {
           <RegisterList rows={entries} onOpen={openEntry} />
           <LoadsMore list={pages} />
         </>
+      ) : near !== null && cycle ? (
+        <EmptyPeriod
+          title={cycle.current ? "Nothing in this cycle yet" : "Nothing in this cycle"}
+          nearest={near}
+          start={cycle.start}
+          current={cycle.current}
+          there={cycleThere ? { name: cycleLabel(cycleThere, today), to: `?cycle=${cycleThere.end}` } : null}
+          under
+        />
+      ) : near !== null && month ? (
+        <EmptyMonth month={month.month} nearest={near} address={(m) => `?month=${m}`} under />
+      ) : byPeriod ? (
+        <EmptyState
+          icon={view.icon ? { category: view.icon } : "list"}
+          title="No transactions yet"
+          compact={!unused}
+          action={
+            view.new_transaction_url && <EmptyAction to={view.new_transaction_url}>Record a transaction</EmptyAction>
+          }
+        >
+          Money in and out of {view.name} shows here, with the balance after each transaction.
+        </EmptyState>
       ) : (
         <div className={look.empty}>
-          <p>
-            {cycle
-              ? cycle.current
-                ? "Nothing in this cycle yet."
-                : "Nothing in this cycle."
-              : month
-                ? `Nothing in ${monthLabel(month.month, thisMonth)}.`
-                : "No transactions yet."}
-          </p>
-          {view.new_transaction_url && (cycle ?? month)?.current !== false && (
+          <p>No transactions yet.</p>
+          {view.new_transaction_url && (
             <Link className={look.button} to={view.new_transaction_url}>
               Record a transaction
             </Link>

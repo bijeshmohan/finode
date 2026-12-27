@@ -26,6 +26,8 @@ import app.finode.money.withCurrency
 import app.finode.ui.components.ActionButton
 import app.finode.ui.components.Books
 import app.finode.ui.components.Done
+import app.finode.ui.components.EmptyAction
+import app.finode.ui.components.EmptyPage
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.MonthChip
@@ -33,7 +35,10 @@ import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.RegisterRowView
 import app.finode.ui.components.byDay
+import app.finode.ui.components.emptyPage
+import app.finode.ui.components.emptyPeriod
 import app.finode.ui.components.periodLine
+import app.finode.ui.components.quietMonth
 import app.finode.ui.components.rememberSaving
 
 /** A category's page, like a tag's list (the owner's choice, 2026-12-25): the month in the top bar, how much is in it and
@@ -68,9 +73,12 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             )
         }
         val thisMonth = books.today.substring(0, 7)
-        val sub = periodLine(
+        // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
+        val unused = v.entries.isEmpty() && v.nearest == null
+        val earning = v.kind == "income"
+        val sub = if (unused) (if (v.closedOn != null) "closed" else null) else periodLine(
             monthLabel(v.month, thisMonth), v.entries.size, "transaction", "transactions",
-            "${withCurrency(formatMoney(v.total, books.grouping), books.currency)} ${if (v.kind == "income") "earned" else "spent"}",
+            if (v.entries.isEmpty()) null else "${withCurrency(formatMoney(v.total, books.grouping), books.currency)} ${if (earning) "earned" else "spent"}",
             if (v.closedOn != null) "closed" else null,
         )
         PageList(
@@ -80,7 +88,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             onBack = onBack,
             actions = {
                 // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
-                MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
+                if (!unused) MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
                 // The built-in Uncategorised has no menu.
                 if (!v.builtIn) Box {
                     ActionButton("more", "More") { menu = true }
@@ -108,7 +116,22 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 }
             }
             if (v.entries.isEmpty()) {
-                item { Text("Nothing in ${monthLabel(v.month, thisMonth)}.", color = t.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                val near = v.nearest
+                val alone = v.closedOn == null
+                if (near != null) {
+                    emptyPeriod(quietMonth(v.month, near, books.today), alone) { month = near.substring(0, 7) }
+                } else {
+                    emptyPage(alone) {
+                        EmptyPage(
+                            v.icon,
+                            "No transactions yet",
+                            if (v.builtIn) "${if (earning) "Income" else "Spending"} with no category shows here, month by month."
+                            else "What you ${if (earning) "earn as" else "spend on"} ${v.name} shows here, month by month.",
+                            if (v.builtIn || v.closedOn != null) null
+                            else EmptyAction(if (earning) "Record an income" else "Record an expense") { open("add/category=${v.id}") },
+                        )
+                    }
+                }
             }
             byDay(v.entries, books, date = { it.date }, key = { it.id }, first = v.closedOn == null) { r -> RegisterRowView(r, books, open, showBalance = false) }
         }

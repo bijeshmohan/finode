@@ -51,7 +51,7 @@ describe("a bank account's page, one month at a time", () => {
   it("a month with nothing in reads a plain 0.00, with no + and no green", async () => {
     renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
-      [PAGE]: [200, account({ month: { ...NOV, money_in: "0.00" } })],
+      [PAGE]: [200, account({ month: { ...NOV, money_in: "0.00" }, nearest: "2026-10-04" })],
     });
     expect(await screen.findByText("November")).toBeInTheDocument();
     expect(hero()).toHaveTextContent(/Money in\s*0Money out/);
@@ -69,6 +69,31 @@ describe("a bank account's page, one month at a time", () => {
     await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
     expect(screen.getByRole("button", { name: "December 2026" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Rent/ })).toBeInTheDocument();
+  });
+
+  it("a quiet month keeps the card and leads to the nearest month with something in it", async () => {
+    renderApp(`/accounts/${ids.hdfc}`, {
+      ...SIGNED_IN,
+      [PAGE]: (url: URL) => [
+        200,
+        url.searchParams.get("month") === "2026-10"
+          ? BY_MONTH["2026-10"]
+          : account({ balance: "920.00", month: NOV, nearest: "2026-10-04" }),
+      ],
+    });
+    expect(await screen.findByRole("heading", { name: "Nothing in November" })).toBeInTheDocument();
+    expect(screen.getByText("The last transaction was on 4 October.")).toBeInTheDocument();
+    expect(hero()).toHaveTextContent("920");
+    await userEvent.click(screen.getByRole("link", { name: "Go to October" }));
+    expect(await screen.findByRole("button", { name: /Groceries/ })).toBeInTheDocument();
+  });
+
+  it("an account never used shows no card and no month, only the first step", async () => {
+    renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account({ month: NOV, balance: "0.00" })] });
+    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Record a transaction" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Balance" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /choose a month/ })).not.toBeInTheDocument();
   });
 
   it("goes back to a past month: where it ended, its own entries, and back again", async () => {
@@ -92,12 +117,12 @@ describe("a bank account's page, one month at a time", () => {
   it("a loan says what was added and repaid, and owes with a minus", async () => {
     renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
-      [PAGE]: [200, account({ name: "Car loan", sub: "Loan", month: { ...NOV, owed: true } })],
+      [PAGE]: [200, account({ name: "Car loan", sub: "Loan", month: { ...NOV, owed: true }, nearest: "2026-10-04" })],
     });
     expect(await screen.findByText("Repaid")).toBeInTheDocument();
     expect(hero()).toHaveTextContent("−920");
     expect(hero()).toHaveTextContent("started at −1,270");
     expect(hero()).toHaveTextContent(/Added\s*50Repaid\s*400/);
-    expect(screen.getByTestId("summary")).toHaveTextContent("No transactions");
+    expect(screen.getByTestId("summary")).toBeEmptyDOMElement();
   });
 });

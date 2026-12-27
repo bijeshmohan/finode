@@ -328,7 +328,7 @@ def chip(page: Page, name: str):
     return page.get_by_role("radiogroup", name="Kind of account").get_by_role("radio", name=name, exact=True)
 
 
-def test_the_days_are_asked_only_for_credit(signed_in_page: Page, books):
+def test_the_days_are_asked_only_for_credit(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     page.goto("/accounts/new")
     days = page.get_by_label("Statement day")
@@ -344,6 +344,12 @@ def test_the_days_are_asked_only_for_credit(signed_in_page: Page, books):
     page.get_by_label("Payment due day").fill("28")
     page.get_by_role("button", name="Add account").click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
+    expect(page.get_by_role("heading", name="No transactions yet")).to_be_visible()
+    # The bill's card waits for the first entry (2026-12-27).
+    amex = next(a for a in api.get("/accounts/") if a["name"] == "Amex")
+    spent = [leg(books["food"], "debit", "40"), leg(amex, "credit", "40")]
+    api.post("/transactions/", date=local_today().isoformat(), payee="Lunch", postings=spent)
+    page.reload()
     expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("Statement on")
 
 

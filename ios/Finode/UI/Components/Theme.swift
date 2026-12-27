@@ -314,11 +314,17 @@ struct EmptyPage<Actions: View>: View {
     let symbol: String
     let title: String
     let text: String
+    /// A category's own icon, from finode's set, in the symbol's place.
+    var icon: String? = nil
     @ViewBuilder let actions: Actions
 
     var body: some View {
         ContentUnavailableView {
-            Label(title, systemImage: symbol)
+            Label {
+                Text(title)
+            } icon: {
+                if let icon { FinIcon(name: icon, size: 46, color: Tokens.muted) } else { Image(systemName: symbol) }
+            }
         } description: {
             Text(text)
         } actions: {
@@ -328,8 +334,8 @@ struct EmptyPage<Actions: View>: View {
 }
 
 extension EmptyPage where Actions == EmptyView {
-    init(symbol: String, title: String, text: String) {
-        self.init(symbol: symbol, title: title, text: text) { EmptyView() }
+    init(symbol: String, title: String, text: String, icon: String? = nil) {
+        self.init(symbol: symbol, title: title, text: text, icon: icon) { EmptyView() }
     }
 }
 

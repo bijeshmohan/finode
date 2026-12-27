@@ -148,5 +148,6 @@ def test_a_categorys_month_pill_goes_straight_to_that_month(signed_in_page: Page
     sheet.get_by_role("button", name="2026", exact=True).click()
     sheet.get_by_role("button", name="February 2026", exact=True).click()
     page.wait_for_url(re.compile(r"month=2026-02"))
-    expect(page.get_by_text("Nothing in February.")).to_be_visible()
-    expect(page.get_by_test_id("summary")).to_have_text("No transactions")
+    expect(page.get_by_role("heading", name="Nothing in February")).to_be_visible()
+    page.get_by_role("link", name=re.compile("^Go to ")).click()
+    expect(page.get_by_test_id("summary")).to_contain_text("1 transaction")

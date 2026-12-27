@@ -26,6 +26,16 @@
   text-decoration: none;
   white-space: nowrap;
 }
+/* The three ways to begin with someone new. */
+.first {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-2);
+}
+.first a {
+  padding: 0 var(--space-4);
+}
 /* A row that opens a sheet: the shared row's look on a button. */
 .rowButton {
   width: 100%;

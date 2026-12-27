@@ -1,5 +1,5 @@
 // The line under the name of an account, a category or an envelope (the owner's choice, 2026-12-25: as a tag's list has
-// it): how much the page lists, and at the right the month (or a card's billing cycle) that chooses it.
+// it): how much the page lists (nothing when it is empty: the page says that itself), and at the right the month (or a card's billing cycle) that chooses it.
 import type { ReactNode } from "react";
 
 import styles from "./PeriodLine.module.css";
@@ -23,9 +23,7 @@ export function PeriodLine({
   return (
     <div className={styles.line}>
       <span className={styles.summary} data-testid="summary">
-        {count === 0 ? (
-          `No ${plural}`
-        ) : (
+        {count > 0 && (
           <>
             <b>{count}</b> {count === 1 ? noun : plural}
             {more && ` · ${more}`}

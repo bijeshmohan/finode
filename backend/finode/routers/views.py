@@ -110,6 +110,7 @@ from ..services.entries.entry_form import EditStart, EntryStart, edit_start, new
 from ..services.entries.entry_share import expense_create, expense_start, income_create, income_start
 from ..services.entries.validation import validation_message
 from ..services.ledger import cards
+from ..services.ledger.account import nearest
 from ..services.ledger.account_tree import Node, build_tree
 from ..services.ledger.account_types import (
     BUDGET_KEYS,
@@ -647,6 +648,7 @@ def account_view(
         entries=[register_read(r) for r in page.entries],
         has_more=page.has_more,
         next_offset=page.next_offset,
+        nearest=page.nearest,
     )
 
 
@@ -683,7 +685,7 @@ def category_view(category_id: UUID, categories: Categories, month: str = ""):
     today = local_today()
     when = parse_month(month, today) if category.kind == "income" else budget_view.parse_month(month)
     last = when.replace(day=calendar.monthrange(when.year, when.month)[1])
-    page = category_page(categories, category, when, min(last, today))
+    page = category_page(categories, category, when, min(last, today), today)
     return CategoryView(
         id=category.id,
         name=category.name,
@@ -698,6 +700,7 @@ def category_view(category_id: UUID, categories: Categories, month: str = ""):
         can_delete=category.system_key is None and category.closed_on is None,
         new_transaction_url=page.new_transaction_url,
         entries=[register_read(r) for r in page.entries],
+        nearest=page.nearest,
         budget=None,
     )
 
@@ -1093,6 +1096,7 @@ def envelope_view(envelope_id: UUID, envelopes: Envelopes, month: str = ""):
         closed=detail.envelope.closed,
         system=detail.system,
         lines=lines,
+        nearest=None if lines else nearest((line.date for line in detail.lines if line.date <= today), first, last),
         others=others,
         credit=credit,
     )

@@ -4,6 +4,8 @@ import re
 
 from playwright.sync_api import Page, expect
 
+from .conftest import Api
+
 
 def test_signed_out_lands_on_sign_in(page: Page):
     page.goto("/accounts")
@@ -73,9 +75,10 @@ SIGN = """(el) => {
 }"""
 
 
-def test_the_rupee_sign_sits_apart_from_the_figure(signed_in_page: Page, books):
+def test_the_rupee_sign_sits_apart_from_the_figure(signed_in_page: Page, api: Api, books):
     """Smaller (0.62 of the digits), muted and raised in front of the digits."""
     page = signed_in_page
+    api.post("/envelopes/moves", to_envelope_id=books["groceries_envelope"]["id"], amount="20")
     page.goto(f"/envelopes/{books['groceries_envelope']['id']}")
     sign = page.get_by_test_id("envelope-figure").get_by_text("₹", exact=True).first
     measured = sign.evaluate(SIGN)

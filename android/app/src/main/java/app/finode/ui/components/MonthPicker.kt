@@ -72,9 +72,10 @@ private fun PeriodChip(text: String, description: String, onClick: () -> Unit) {
     }
 }
 
-/** "December · 7 transactions · ₹7,250 spent": the quiet line under the title of a page that shows a month or a cycle. */
+/** "December · 7 transactions · ₹7,250 spent": the quiet line under the title of a page that shows a month or a cycle.
+ * With nothing in it only "December": the page itself says so. */
 fun periodLine(period: String, count: Int, one: String, many: String, vararg more: String?): String =
-    (listOf("$period · $count ${if (count == 1) one else many}") + more.filterNotNull()).joinToString(" · ")
+    (listOf(period, if (count == 0) null else "$count ${if (count == 1) one else many}") + more).filterNotNull().joinToString(" · ")
 
 /** The month in a tonal chip; tapping it opens the month sheet. `max` is the last month that can be chosen
  * ("YYYY-MM"), null for none. `onPick` gets the month chosen, never the one already shown. */

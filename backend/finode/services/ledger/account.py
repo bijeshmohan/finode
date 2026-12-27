@@ -2,7 +2,7 @@
 Income), balances derived from postings, closing, reopening, deleting, merging, pinning and the account register."""
 
 import builtins
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -75,6 +75,17 @@ class RegisterPage:
     opening: Decimal = Decimal("0.00")
     money_in: Decimal = Decimal("0.00")
     money_out: Decimal = Decimal("0.00")
+    # With a span that has no entries: the nearest day that has one (`nearest`).
+    nearest: date | None = None
+
+
+def nearest(days: Iterable[date], first: date, last: date) -> date | None:
+    """Of the days that have an entry, the one nearest to a stretch that has none: the latest before `first`, or else
+    the earliest after `last`. None when there is no day at all, or the stretch has one."""
+    known = set(days)
+    if any(first <= day <= last for day in known):
+        return None
+    return max((d for d in known if d < first), default=None) or min(known, default=None)
 
 
 @dataclass(frozen=True)
@@ -1023,8 +1034,10 @@ class AccountService:
         history = [transaction_id for transaction_id in reversed(ordered) if when[transaction_id][0] <= today]
         ahead = [transaction_id for transaction_id in ordered if when[transaction_id][0] > today]
         opening = money_in = money_out = Decimal("0.00")
+        near = None
         if span is not None:
             day_of = posts if by_posting else {t: when[t][0] for t in when}
+            near = nearest((day_of[t] for t in history), *span)
             opening = sum((changes[t] for t in history if day_of[t] < span[0]), Decimal("0.00"))
             history = [t for t in history if span[0] <= day_of[t] <= span[1]]
             money_in = sum((changes[t] for t in history if changes[t] > 0), Decimal("0.00"))
@@ -1078,6 +1091,7 @@ class AccountService:
             opening=opening,
             money_in=money_in,
             money_out=money_out,
+            nearest=near,
         )
 
     def update(self, account_id: UUID, data: AccountUpdate, dated: Dated | None = None) -> AccountRead | None:

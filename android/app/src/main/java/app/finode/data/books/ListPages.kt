@@ -11,6 +11,14 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** Of the days that have an entry, the one nearest to a stretch that has none: the latest before it, or else the earliest
+ * after it, up to [today] (null: any day). Null when the stretch has one (services/ledger/account.py nearest). */
+fun nearestDay(days: List<String>, first: String, last: String, today: String? = null): String? {
+    val known = if (today == null) days else days.filter { it <= today }
+    if (known.any { it in first..last }) return null
+    return known.filter { it < first }.maxOrNull() ?: known.minOrNull()
+}
+
 /** The Transactions page and its filters (services/pages/transaction_rows.py month_list and filter_options). */
 class ListPages(private val ledger: Ledger, private val today: LocalDate) {
     private val rows = EntryRows(ledger)
@@ -45,15 +53,8 @@ class ListPages(private val ledger: Ledger, private val today: LocalDate) {
                 val spent = on.filter { it.kind == "expense" }
                 if (on.size > 1 && spent.isNotEmpty()) DayTotal(date, spent.total { it.amount }) else null
             },
-            nearest = if (found.isEmpty() && !narrowing(filter) && text.isBlank() && kind.isNullOrEmpty()) nearest(first, last) else null,
+            nearest = if (found.isEmpty() && !narrowing(filter) && text.isBlank() && kind.isNullOrEmpty()) nearestDay(ledger.entries.map { it.date }, first, last, day) else null,
         )
-    }
-
-    /** The day of the entry nearest to a stretch of days that has none: the latest before it, or else the earliest after
-     * it, up to today. */
-    private fun nearest(first: String, last: String): String? {
-        val days = ledger.entries.map { it.date }
-        return days.filter { it < first }.maxOrNull() ?: days.filter { it > last && it <= today.toString() }.minOrNull()
     }
 
     private fun <T> List<T>.total(amount: (T) -> String): String =

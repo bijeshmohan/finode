@@ -11,8 +11,9 @@ func monthLabel(_ month: String, thisMonth: String) -> String {
 }
 
 /// "December · 7 transactions · ₹7,250 spent": the quiet line under the title of a page that shows a month or a cycle.
+/// With nothing in it only "December": the page itself says so.
 func periodLine(_ period: String, _ count: Int, _ one: String, _ many: String, _ more: String...) -> String {
-    (["\(period) · \(count) \(count == 1 ? one : many)"] + more.filter { !$0.isEmpty }).joined(separator: " · ")
+    ([period, count == 0 ? "" : "\(count) \(count == 1 ? one : many)"] + more).filter { !$0.isEmpty }.joined(separator: " · ")
 }
 
 /// The month in the top bar, in the bar's own glass; tapping it asks for the month wheel (`monthSheet`).

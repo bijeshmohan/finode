@@ -149,6 +149,8 @@ class AccountPage:
     # How many entries up to today the page has in all (its cycle's or its month's).
     total: int
     can_set_days: bool
+    # For a month or a cycle with nothing in it: the nearest day the account has an entry on.
+    nearest: date | None
     # Part of a group's balance that was posted to the group itself.
     direct: Decimal | None
     # A group's open accounts, as cards (name and balance, nothing under them: the owner's choice, 2026-12-15).
@@ -254,6 +256,7 @@ def account_page(
         month=shown_month,
         total=page.total,
         can_set_days=can_set_days,
+        nearest=page.nearest,
         direct=node.account.balance - sum((c.account.balance for c in node.children), Decimal("0.00"))
         if node.postable and node.children
         else None,

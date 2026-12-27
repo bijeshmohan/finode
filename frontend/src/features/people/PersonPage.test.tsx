@@ -231,6 +231,14 @@ describe("a person's page", () => {
     open(person({ activity: [], open: [] }));
     expect(await screen.findByText("Nothing yet with Alice.")).toBeInTheDocument();
   });
+
+  it("someone nothing was recorded with: the three ways to begin, once, and no empty card", async () => {
+    open(person({ activity: [], open: [], receivable: "0", payable: "0", net: "0" }));
+    expect(await screen.findByRole("heading", { name: "Nothing with Alice yet" })).toBeInTheDocument();
+    for (const name of ["Expense", "Lend", "Borrow"])
+      expect(within(screen.getByRole("main")).getAllByRole("link", { name })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
+  });
 });
 
 describe("an entry's sheet", () => {

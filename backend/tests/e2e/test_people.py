@@ -45,7 +45,7 @@ def test_lend_from_a_persons_page(signed_in_page: Page, api: Api, books):
     who = alice_of(api)
     page.goto(f"/people/{who['id']}")
     expect(page.locator("main h1")).to_have_text("Alice")
-    expect(page.get_by_text("All settled up")).to_be_visible()
+    expect(page.get_by_role("heading", name="Nothing with Alice yet")).to_be_visible()
     page.get_by_role("link", name="Lend", exact=True).click()
     page.wait_for_url("**/transactions/new**")
     page.get_by_label("Amount", exact=True).fill("500")
@@ -134,7 +134,7 @@ def test_reversing_an_entry_asks_first(signed_in_page: Page, api: Api, books):
     page.once("dialog", lambda dialog: dialog.accept())
     sheet.get_by_role("button", name="Reverse").click()
     expect(sheet).to_have_count(0)
-    expect(page.get_by_text("All settled up")).to_be_visible()
+    expect(page.get_by_role("heading", name="Nothing with Alice yet")).to_be_visible()
     expect(page.get_by_text("Reversed. It is as if it never happened.")).to_be_visible()
     assert api.get(f"/accounts/{books['checking']['id']}")["balance"] == "5000.00", "the money lent came back"
 
@@ -236,7 +236,7 @@ def test_add_a_person_from_the_empty_list(signed_in_page: Page, books):
     page.get_by_role("button", name="Add person").click()
     page.wait_for_url(re.compile(r"/people/[0-9a-f-]{36}$"))
     expect(page.locator("main h1")).to_have_text("Alice")
-    expect(page.get_by_text("All settled up")).to_be_visible()
+    expect(page.get_by_role("heading", name="Nothing with Alice yet")).to_be_visible()
     expect(page.get_by_text("Person added")).to_be_visible()
 
 

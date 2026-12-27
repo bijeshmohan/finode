@@ -54,12 +54,14 @@ What a screen says when it has nothing to show (the owner's choice after an audi
 | **All done** | "Nothing needs you", "Everything is sorted" | None; the sentence says what comes next ("Next is the Visa bill, ₹710 on 4 January.", `next_bill`) |
 | **Can't show it** | offline, could not be read, gone | Try again only when trying again can work |
 
-- **Two exceptions with a second, quiet action** on the phones (2026-12-27): the empty Envelopes page has "I already use finode" under its button, for someone whose books are in an account, and the Sync page has a second way in or out.
+- **An account, a category, an envelope and a person that were never used** (the owner's choice, 2026-12-27; mock-ups in the project files, `empty-pages/`) have no ₹0 card and no month to choose, because there is nothing yet to show or to choose from: the page says what will show there, with the first step ("Record an expense", "Record a transaction", "Fill envelope"). A category leads with its own icon, an account with its type's; an envelope has none of its own, so it takes the envelope symbol. A closed one, the built-in Uncategorised and Credit Dues ("Nothing owed on credit") have no button.
+- **A month, or a card's billing cycle, with nothing in it** on those pages says when the nearest entry was and leads there ("The last transaction was on 25 November.", Go to November; `nearest` in the page's view, worked out alike by the phones' own books). An account and an envelope keep their card above it, since the balance still matters; the line under the title is only the month. Shared parts: `components/EmptyPeriod` on the web, `EmptyPeriod` on both phones.
+- **Exceptions with more than one action**: a person never dealt with has Expense, Lend and Borrow (2026-12-27), the same three as under their card later. On the phones (2026-12-27) the empty Envelopes page has "I already use finode" under its button, for someone whose books are in an account, and the Sync page has a second way in or out.
 - The sentence is true for this person now: a month with nothing never says "No transactions yet" when there are some.
 - The words are the same on every app. Never "Oops", never a drawing, never a ₹0 card over nothing (People before the first person has no total and no filter).
 - **Before the first account, Accounts shows the four types**, each with what it holds, opening the form on it (the owner's choice, 2026-12-25), instead of a net worth of zero. It comes back only when no account is left, closed ones and people's included.
 - **Before the first envelope**, four names to start from (Groceries, Rent, Eating out, Travel; the owner's choice, 2026-12-25). An idea fills in the name in the form and nothing else, and saves nothing by itself.
-- **A section of a page that has other content keeps one short line** ("Nothing in December."), with no symbol; so does a list in a sheet ("No match for “x”.").
+- **Any other section of a page that has other content keeps one short line** ("No accounts yet."), with no symbol; so does a list in a sheet ("No match for “x”.").
 
 ## The hero card and plain lists (2026-11-24)
 
