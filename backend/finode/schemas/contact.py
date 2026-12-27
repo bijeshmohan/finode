@@ -43,15 +43,18 @@ class ContactBase(BaseModel):
         return _tidy(value)
 
 
-class ContactCreate(ContactBase):
+class ContactNew(ContactBase):
     name: str = Field(max_length=MAX_NAME)
-    # What they already owed, recorded with them (both or neither; see people_view.add_person).
-    opening: OpeningBalanceCreate | None = None
 
     @field_validator("name")
     @classmethod
     def _clean_name(cls, value: str) -> str:
         return clean_contact_name(value)
+
+
+class ContactCreate(ContactNew):
+    # What they already owed, recorded with them (both or neither; see people_view.add_person).
+    opening: OpeningBalanceCreate | None = None
 
 
 class ContactUpdate(ContactBase):

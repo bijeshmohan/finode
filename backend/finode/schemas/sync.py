@@ -9,6 +9,14 @@ from pydantic import BaseModel, Field
 
 from .account import AccountCreate, AccountUpdate
 from .category import CategoryCreate, CategoryPart, CategoryUpdate
+from .contact import (
+    ContactNew,
+    ContactUpdate,
+    ForgiveCreate,
+    OpeningBalanceCreate,
+    OpeningBalanceUpdate,
+    SettlementCreate,
+)
 from .day import Day
 from .entry import EntryForm
 from .envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart, EnvelopeUpdate
@@ -45,7 +53,8 @@ class SyncPage(BaseModel):
 
 
 class Record(BaseModel):
-    """Record a new entry, under the id the phone gave it."""
+    """Record a new entry, under the id the phone gave it: an ordinary one, money to or from a person, or a bill or an
+    income shared with people."""
 
     do: Literal["record"]
     id: UUID
@@ -62,6 +71,8 @@ class Change(BaseModel):
 
 
 class Delete(BaseModel):
+    """Delete an entry, or undo what was done with a person."""
+
     do: Literal["delete"]
     id: UUID
     based_on: int = Field(ge=0)
@@ -201,6 +212,74 @@ class DeleteTag(BaseModel):
     tag: str = Field(max_length=100)
 
 
+class AddPerson(BaseModel):
+    """Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it."""
+
+    do: Literal["add_person"]
+    id: UUID
+    person: ContactNew
+
+
+class ChangePerson(BaseModel):
+    """Change what `change` names of a person; an empty email, phone or note clears it."""
+
+    do: Literal["change_person"]
+    id: UUID
+    change: ContactUpdate
+
+
+class ArchivePerson(BaseModel):
+    do: Literal["archive_person"]
+    id: UUID
+
+
+class RestorePerson(BaseModel):
+    do: Literal["restore_person"]
+    id: UUID
+
+
+class RemovePerson(BaseModel):
+    """Delete a person nothing was ever done with, or archive one with history."""
+
+    do: Literal["remove_person"]
+    id: UUID
+
+
+class OpenBalance(BaseModel):
+    """What a person already owed, or was owed, before finode: the entry `id` (`opening_id`: see `AddAccount`)."""
+
+    do: Literal["open_balance"]
+    id: UUID
+    person_id: UUID
+    opening_id: UUID | None = None
+    opening: OpeningBalanceCreate
+
+
+class ChangeOpening(BaseModel):
+    do: Literal["change_opening"]
+    id: UUID
+    based_on: int = Field(ge=0)
+    change: OpeningBalanceUpdate
+
+
+class Settle(BaseModel):
+    """Pay back what is owed, or be paid back, oldest first: the entry `id`."""
+
+    do: Literal["settle"]
+    id: UUID
+    person_id: UUID
+    settlement: SettlementCreate
+
+
+class LetGo(BaseModel):
+    """Forgive what is owed, either way: the entry `id`."""
+
+    do: Literal["forgive"]
+    id: UUID
+    person_id: UUID
+    forgive: ForgiveCreate
+
+
 Action = Annotated[
     Record
     | Change
@@ -222,7 +301,16 @@ Action = Annotated[
     | RemoveEnvelope
     | MergeEnvelope
     | RenameTag
-    | DeleteTag,
+    | DeleteTag
+    | AddPerson
+    | ChangePerson
+    | ArchivePerson
+    | RestorePerson
+    | RemovePerson
+    | OpenBalance
+    | ChangeOpening
+    | Settle
+    | LetGo,
     Field(discriminator="do"),
 ]
 

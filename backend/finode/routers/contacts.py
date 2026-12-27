@@ -271,7 +271,7 @@ def reverse_entry(
     if item is None:
         raise HTTPException(status_code=404, detail="entry not found!")
     try:
-        reverse(item, settlements, incomes, expenses, transfers)
+        reverse(item.purpose, transaction_id, settlements, incomes, expenses, transfers)
     except ValueError as e:
         raise refused(e) from None
     return Response(status_code=204)

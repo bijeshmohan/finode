@@ -100,7 +100,10 @@ class TransferService:
             )
         return [other, mine] if sent else [mine, other]
 
-    def record(self, contact_id: UUID, data: TransferCreate, key: str | None = None) -> TransferRead:
+    def record(
+        self, contact_id: UUID, data: TransferCreate, key: str | None = None, transaction_id: UUID | None = None
+    ) -> TransferRead:
+        """`transaction_id` is the id a phone already gave the entry."""
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, contact_id, data)
         contact = self.contacts.active(contact_id)
@@ -119,6 +122,7 @@ class TransferService:
                     postings=self._postings(contact.id, data, account_id),
                 ),
                 commit=False,
+                transaction_id=transaction_id,
             )
             self.ob.add_party(contact.id, entry.id, data.purpose, data.direction)
             obligation_id = None
@@ -143,7 +147,9 @@ class TransferService:
         if data.category_id is not None and data.purpose != "gift" and not data.outside:
             raise InvalidTransferPurposeError("only a gift has a category: a loan is not spending or income!")
 
-    def move(self, contact_id: UUID, data: TransferCreate, key: str | None = None) -> UUID:
+    def move(
+        self, contact_id: UUID, data: TransferCreate, key: str | None = None, transaction_id: UUID | None = None
+    ) -> UUID:
         """Money that went to or came from a person, as the "+" screen records it. Money coming from someone who owes you
         pays that back first (and going to someone you owe pays what you owe first); only the rest, or all of it when
         nothing is owed that way, is a new borrowing (from them) or loan (to them). Returns the entry's id."""
@@ -155,7 +161,7 @@ class TransferService:
             Decimal(0),
         )
         if owed <= 0:
-            return self.record(contact_id, data, key).id
+            return self.record(contact_id, data, key, transaction_id).id
         return self.settlements.record(
             contact_id,
             SettlementCreate(
@@ -169,6 +175,7 @@ class TransferService:
                 category_id=data.category_id,
             ),
             key,
+            transaction_id,
         ).id
 
     def name_gift(self, transaction_id: UUID, contact_id: UUID | None, direction: str) -> None:
@@ -186,10 +193,18 @@ class TransferService:
         found = [r for r in self.ob.party_rows(transaction_id=transaction_id) if r.purpose == "gift"]
         return found[0].contact_id if found else None
 
-    def opening_balance(self, contact_id: UUID, data: OpeningBalanceCreate, key: str | None = None) -> TransferRead:
+    def opening_balance(
+        self,
+        contact_id: UUID,
+        data: OpeningBalanceCreate,
+        key: str | None = None,
+        transaction_id: UUID | None = None,
+        opening_id: UUID | None = None,
+    ) -> TransferRead:
         """What the person already owed before finode: against the system's Opening Balances account, so none of your own
         accounts move. They owe you (debit Assets:Cash:Contacts:X) or you owe them (credit Liabilities:Credit:Contacts:X);
-        `outside` puts it on their Outside accounts instead, so it stays out of the budget."""
+        `outside` puts it on their Outside accounts instead, so it stays out of the budget. `transaction_id`
+        and `opening_id` are what a phone already calls the entry and Opening Balances."""
         if key and (found := self.ob.request(key)) is not None:
             same = self.read(found.transaction_id)
             if (same.contact_id, same.purpose, same.amount, same.date, same.outside) != (
@@ -203,7 +218,7 @@ class TransferService:
             return same
         contact = self.contacts.active(contact_id)
         ids = self.contacts.account_ids(contact.id)
-        opening = self.accounts.opening_balances_account().id
+        opening = self.accounts.opening_balances_account(opening_id).id
         receivable = data.direction == "receivable"
         mine, theirs = (
             (ids[role(RECEIVABLE, data.outside)], opening)
@@ -222,6 +237,7 @@ class TransferService:
                     ],
                 ),
                 commit=False,
+                transaction_id=transaction_id,
             )
             self.ob.add_party(contact.id, entry.id, "opening", "sent" if receivable else "received")
             made = self.ob.add_obligation(

@@ -173,10 +173,9 @@ def test_what_the_rules_refuse_leaves_nothing_behind(client, books):
     for action, words in (
         ({"do": "record", "id": str(uuid4()), "form": unbalanced}, ""),
         ({"do": "record", "id": str(uuid4()), "form": {**spend(books), "date": None}}, "day"),
-        ({"do": "record", "id": str(uuid4()), "form": lend}, "online"),
-        ({"do": "record", "id": str(uuid4()), "form": spend(books, payee_contact=asha)}, "online"),
+        ({"do": "record", "id": str(uuid4()), "form": {**lend, "tags": ["trip"]}}, "tags"),
+        ({"do": "record", "id": entry, "form": lend}, "already"),
         ({"do": "record", "id": entry, "form": spend(books)}, "already"),
-        ({"do": "change", "id": entry, "based_on": revision, "form": lend}, "online"),
         ({"do": "envelopes", "id": entry, "based_on": revision, "parts": too_much}, ""),
         ({"do": "move", "id": str(uuid4()), "move": taken}, "short"),
         ({"do": "move", "id": str(uuid4()), "move": {**taken, "date": None}}, "day"),
@@ -188,19 +187,6 @@ def test_what_the_rules_refuse_leaves_nothing_behind(client, books):
         assert send(client, phone, action, key)["status"] == "refused"
     phone.pull()
     assert phone.tables == before
-
-
-def test_an_entry_with_a_person_on_it_is_changed_online(client, books):
-    asha = client.post("/api/contacts/", json={"name": "Asha"}).json()["id"]
-    lent = client.post(
-        f"/api/contacts/{asha}/transfers",
-        json={"direction": "sent", "purpose": "loan", "amount": "50", "account_id": books["hdfc"]},
-    )
-    assert lent.status_code == 201, lent.text
-    phone = pulled(client)
-    entry = next(d["transaction_id"] for d in phone.tables["dealings"].values())
-    for action in ({"do": "change", "form": spend(books)}, {"do": "delete"}, {"do": "categories", "parts": []}):
-        assert send(client, phone, {**action, "id": entry, "based_on": phone.revision})["status"] == "refused", action
 
 
 def test_books_erased_since_are_not_written_to(client, books):

@@ -17,6 +17,7 @@ from ...schemas.transaction import PostingBase, PostingCreate, TransactionCreate
 from ..ledger.account import AccountService
 from ..ledger.category import CategoryService
 from ..ledger.transaction import TransactionService
+from ..pages.people_view import reverse
 from ..people.contact import ContactService
 from ..people.expense_sharing import ExpenseSharingService
 from ..people.income_sharing import IncomeSharingService
@@ -174,18 +175,14 @@ class EntryService:
     def _people(self) -> set[UUID]:
         return {c.id for c in self.contacts.people()} if self.contacts.has_people() else set()
 
-    def with_people(self, form: EntryForm) -> bool:
-        """Whether the form names a person anywhere: a loan, a gift, a shared bill or income."""
-        if form.share is not None or form.payee_contact is not None:
-            return True
-        return bool(self._people() & {r.choice for r in form.rows})
-
     def _shared_id(self, transaction_id: UUID | None) -> UUID:
         if transaction_id is None:  # a confirmed bill always has its entry
             raise ValueError("the shared bill has no entry!")
         return transaction_id
 
-    def _create_shared(self, form: EntryForm, people: set[UUID], key: str | None) -> EntrySaved:
+    def _create_shared(
+        self, form: EntryForm, people: set[UUID], key: str | None, transaction_id: UUID | None
+    ) -> EntrySaved:
         comment = (form.comment or "").strip() or None
         if isinstance(form.share, ExpenseShare):
             bill = self.expenses.create(
@@ -195,6 +192,7 @@ class EntryService:
                 tags=form.tags,
                 related_id=form.related_id,
                 envelopes=form.envelopes,
+                transaction_id=transaction_id,
             )
             return EntrySaved(transaction_id=self._shared_id(bill.transaction_id), recorded="expense-shared")
         if form.share is None:
@@ -206,6 +204,7 @@ class EntryService:
             comment=comment,
             tags=form.tags,
             related_id=form.related_id,
+            transaction_id=transaction_id,
         )
         return EntrySaved(transaction_id=income.transaction_id, recorded="income-shared")
 
@@ -250,20 +249,21 @@ class EntryService:
     def create(self, form: EntryForm, key: str | None = None, transaction_id: UUID | None = None) -> EntrySaved:
         """Record a new entry. Nothing is kept when any part of it is refused. `key` (the client's idempotency key, such
         as a phone sending what it saved while offline) is remembered with the entry, in the same commit: the same key
-        again answers with that entry instead of a second one. `transaction_id` is the id a phone gave an ordinary
-        entry it saved in its own books first (services/sync/phone.py)."""
+        again answers with that entry instead of a second one. `transaction_id` is the id a phone gave an entry it
+        saved in its own books first (services/sync/phone.py)."""
         if key and (found := self.transfers.ob.request(key)) is not None:
             return self._replay(found.transaction_id)
         people = self._people()
         try:
             if form.share is not None:
-                return self._create_shared(form, people, key)
+                return self._create_shared(form, people, key, transaction_id)
             if people & {r.choice for r in form.rows}:
                 if form.tags or form.related_id:
                     raise ValueError("tags and related entries are not available for money moved to or from a person!")
                 no_envelopes(form, "money moved to or from a person")
                 person, data = person_transfer(people, form.rows, form)
-                return EntrySaved(transaction_id=self.transfers.move(person, data, key), recorded="transfer")
+                made = self.transfers.move(person, data, key, transaction_id)
+                return EntrySaved(transaction_id=made, recorded="transfer")
             gift, way = named_person(form.payee_contact, form.kind)
             entry = self.transactions.create(
                 TransactionCreate(
@@ -289,6 +289,17 @@ class EntryService:
         except Exception:
             self.transactions.discard()
             raise
+
+    def delete(self, transaction_id: UUID) -> bool:
+        """Delete an entry for good, or undo what was done with a person the way its kind is undone. False when it is not
+        there."""
+        done = self.contacts.made_of(transaction_id)
+        if not done:
+            return self.transactions.delete(transaction_id) is not None
+        reverse(
+            done[0].purpose, transaction_id, self.transfers.settlements, self.incomes, self.expenses, self.transfers
+        )
+        return True
 
     def release(self, transaction_id: UUID, purposes: set[str], keep: str) -> None:
         """Before an entry made through people is saved as something else, what it was goes: a loan or borrowing, a bill

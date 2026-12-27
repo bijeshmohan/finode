@@ -11,7 +11,7 @@ import builtins
 from datetime import date
 from decimal import Decimal
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from ...config import settings
 from ...limits import ensure_room
@@ -20,7 +20,7 @@ from ...models.utils import utc_now
 from ...repositories.contact import ContactRepository
 from ...repositories.obligation import ObligationRepository
 from ...repositories.shared_expense import SharedExpenseRepository
-from ...schemas.contact import ContactCreate, ContactDeleteResult, ContactRead, ContactUpdate
+from ...schemas.contact import ContactDeleteResult, ContactNew, ContactRead, ContactUpdate
 from ..ledger.account import AccountService
 from ..ledger.account_types import outside_type
 from .contact_errors import (
@@ -195,12 +195,28 @@ class ContactService:
             if other.id != exclude and other.name.casefold() == wanted:
                 raise ValueError(f"you already have a contact called '{other.name}'!")
 
-    def create(self, data: ContactCreate) -> ContactRead:
+    def has(self, contact_id: UUID) -> bool:
+        return self.cr.read(contact_id) is not None
+
+    def same(self, name: str) -> UUID | None:
+        """The person of the same name (capitals aside), if there is one and they are not archived."""
+        wanted = name.casefold()
+        return next((c.id for c in self.cr.list() if c.archived_at is None and c.name.casefold() == wanted), None)
+
+    def create(self, data: ContactNew, contact_id: UUID | None = None) -> ContactRead:
+        """`contact_id` is the id a phone already gave them."""
         ensure_room(len(self.cr.list()), settings.max_contacts, "contacts")
         self._check_name_free(data.name)
         try:
             contact = self.cr.add(
-                Contact(user_id=self.ar.uid, name=data.name, email=data.email, phone=data.phone, notes=data.notes)
+                Contact(
+                    id=contact_id or uuid4(),
+                    user_id=self.ar.uid,
+                    name=data.name,
+                    email=data.email,
+                    phone=data.phone,
+                    notes=data.notes,
+                )
             )
             self.accounts.create_contact_accounts(contact.id, contact.name)
             self.db.commit()

@@ -242,7 +242,8 @@ def entry_sheet(
 
 
 def reverse(
-    item: ActivityRead,
+    purpose: str,
+    transaction_id: UUID,
     settlements: SettlementService,
     incomes: IncomeSharingService,
     expenses: ExpenseSharingService,
@@ -250,19 +251,19 @@ def reverse(
 ) -> None:
     """Undo an entry done with a person, for good, the way its kind is undone. ValueError (or the services' own
     conflict) when it cannot be: something was paid back against it."""
-    if item.purpose in ("settlement", "forgiven"):
-        settlements.reverse(item.transaction_id)
-    elif item.purpose == "income":
-        incomes.cancel(item.transaction_id)
-    elif item.purpose == "expense":
-        expense = expenses.of_entry(item.transaction_id)
+    if purpose in ("settlement", "forgiven"):
+        settlements.reverse(transaction_id)
+    elif purpose == "income":
+        incomes.cancel(transaction_id)
+    elif purpose == "expense":
+        expense = expenses.of_entry(transaction_id)
         if expense is None:
             raise ValueError("shared expense not found!")
         expenses.cancel(expense.id)
-    elif item.purpose == "netoff":
+    elif purpose == "netoff":
         raise ValueError("an evened-out entry goes by itself when one of the two is undone!")
     else:
-        transfers.reverse(item.transaction_id)
+        transfers.reverse(transaction_id)
 
 
 def add_person(contacts: ContactService, transfers: TransferService, data: ContactCreate) -> ContactRead:

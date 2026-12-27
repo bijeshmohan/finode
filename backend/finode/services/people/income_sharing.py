@@ -176,9 +176,10 @@ class IncomeSharingService:
         related_id: UUID | None,
         onto: UUID | None,
         key: str | None,
+        named: UUID | None = None,
     ) -> UUID:
         """Record the entry and everything about it (the caller commits). With `onto`, an entry that already exists
-        becomes the shared income, in place (it keeps its id)."""
+        becomes the shared income, in place (it keeps its id); `named` is the id a new one gets."""
         mine = self._check(data)
         lines = self._lines(data, mine)
         if onto is None:
@@ -192,6 +193,7 @@ class IncomeSharingService:
                     related_id=related_id,
                 ),
                 commit=False,
+                transaction_id=named,
             )
         else:
             changed = self.transactions.update(
@@ -228,14 +230,16 @@ class IncomeSharingService:
         comment: str | None = None,
         tags: builtins.list[str] | None = None,
         related_id: UUID | None = None,
+        transaction_id: UUID | None = None,
     ) -> SharedIncomeRead:
+        """`transaction_id` is the id a phone already gave the entry."""
         if key and (found := self.ob.request(key)) is not None:
             same = self.read(found.transaction_id)
             if (same.description, same.total_amount, same.date) != (data.description, data.total_amount, data.date):
                 raise DuplicateRequestError("this idempotency key was already used for a different request!")
             return same
         try:
-            made = self._save(data, comment, tags or [], related_id, None, key)
+            made = self._save(data, comment, tags or [], related_id, None, key, transaction_id)
             self.db.commit()
         except Exception:
             self.db.rollback()

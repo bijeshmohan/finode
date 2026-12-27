@@ -17,7 +17,7 @@ USES: dict[str, set[str]] = {
     "pages": {"ledger", "budget", "people"},
     "entries": {"ledger", "people", "pages"},
     "data": {"ledger", "people"},
-    "sync": {"ledger", "budget", "entries"},
+    "sync": {"ledger", "budget", "people", "entries"},
     "access": set(),
 }
 

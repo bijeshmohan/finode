@@ -2742,6 +2742,23 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * AddPerson
+         * @description Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it.
+         */
+        AddPerson: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "add_person";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            person: components["schemas"]["ContactNew"];
+        };
         /** AllocationIn */
         AllocationIn: {
             /** Amount */
@@ -2835,6 +2852,19 @@ export interface components {
             label: string;
             /** Name */
             name: string;
+        };
+        /** ArchivePerson */
+        ArchivePerson: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "archive_person";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** AssistantsRead */
         AssistantsRead: {
@@ -3356,6 +3386,39 @@ export interface components {
              */
             id: string;
         };
+        /** ChangeOpening */
+        ChangeOpening: {
+            /** Based On */
+            based_on: number;
+            change: components["schemas"]["OpeningBalanceUpdate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change_opening";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * ChangePerson
+         * @description Change what `change` names of a person; an empty email, phone or note clears it.
+         */
+        ChangePerson: {
+            change: components["schemas"]["ContactUpdate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change_person";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** CloseAccount */
         CloseAccount: {
             /**
@@ -3542,6 +3605,17 @@ export interface components {
              */
             outcome: "deleted" | "archived";
         };
+        /** ContactNew */
+        ContactNew: {
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
         /** ContactRead */
         ContactRead: {
             /** Archived */
@@ -3715,7 +3789,10 @@ export interface components {
             /** Spent */
             spent: string;
         };
-        /** Delete */
+        /**
+         * Delete
+         * @description Delete an entry, or undo what was done with a person.
+         */
         Delete: {
             /** Based On */
             based_on: number;
@@ -4675,6 +4752,28 @@ export interface components {
             type: "assets.cash" | "liabilities.cards" | "assets.investment" | "liabilities.loan";
         };
         /**
+         * LetGo
+         * @description Forgive what is owed, either way: the entry `id`.
+         */
+        LetGo: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "forgive";
+            forgive: components["schemas"]["ForgiveCreate"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+        };
+        /**
          * LinePartRead
          * @description One piece of a row's second line (services/pages/transaction_rows.LinePart): `joint` goes before it (" · ", " to ",
          *     " · with "), then the `icon` of the account type or person it names, if any, then `text` ("HDFC Card (+1)").
@@ -4832,6 +4931,30 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "partially_settled" | "settled";
+        };
+        /**
+         * OpenBalance
+         * @description What a person already owed, or was owed, before finode: the entry `id` (`opening_id`: see `AddAccount`).
+         */
+        OpenBalance: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "open_balance";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            opening: components["schemas"]["OpeningBalanceCreate"];
+            /** Opening Id */
+            opening_id?: string | null;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
         };
         /** OpenRowRead */
         OpenRowRead: {
@@ -5296,7 +5419,8 @@ export interface components {
         };
         /**
          * Record
-         * @description Record a new entry, under the id the phone gave it.
+         * @description Record a new entry, under the id the phone gave it: an ordinary one, money to or from a person, or a bill or an
+         *     income shared with people.
          */
         Record: {
             /**
@@ -5454,6 +5578,22 @@ export interface components {
             move_id: string;
         };
         /**
+         * RemovePerson
+         * @description Delete a person nothing was ever done with, or archive one with history.
+         */
+        RemovePerson: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "remove_person";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
          * RenameTag
          * @description Tags go by their names: one made on a phone has another id there. Naming another tag makes the two one.
          */
@@ -5511,6 +5651,19 @@ export interface components {
              * @default
              */
             token_hash: string;
+        };
+        /** RestorePerson */
+        RestorePerson: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "restore_person";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * RestoreSummary
@@ -5636,6 +5789,28 @@ export interface components {
              * Format: date
              */
             today: string;
+        };
+        /**
+         * Settle
+         * @description Pay back what is owed, or be paid back, oldest first: the entry `id`.
+         */
+        Settle: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "settle";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            settlement: components["schemas"]["SettlementCreate"];
         };
         /**
          * SettlementCreate
@@ -6023,7 +6198,7 @@ export interface components {
          */
         SyncSend: {
             /** Action */
-            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"];
+            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"] | components["schemas"]["AddPerson"] | components["schemas"]["ChangePerson"] | components["schemas"]["ArchivePerson"] | components["schemas"]["RestorePerson"] | components["schemas"]["RemovePerson"] | components["schemas"]["OpenBalance"] | components["schemas"]["ChangeOpening"] | components["schemas"]["Settle"] | components["schemas"]["LetGo"];
             /** Epoch */
             epoch: string;
             /** Key */

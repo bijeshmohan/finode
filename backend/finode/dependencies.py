@@ -314,6 +314,7 @@ def get_phone_service(
     envelopes: EnvelopeService = Depends(get_envelope_service),
     accounts: AccountService = Depends(get_account_service),
     categories: CategoryService = Depends(get_category_service),
+    contacts: ContactService = Depends(get_contact_service),
 ) -> PhoneService:
     return PhoneService(
         SyncRepository(db, user.id),
@@ -324,6 +325,7 @@ def get_phone_service(
         envelopes,
         accounts,
         categories,
+        contacts,
     )
 
 

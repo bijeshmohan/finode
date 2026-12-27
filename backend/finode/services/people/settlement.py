@@ -26,6 +26,7 @@ from uuid import UUID
 
 from ...models.contact import Dealing, Obligation, Settlement
 from ...models.transaction import PostingSide
+from ...models.utils import normalize_amount
 from ...repositories.obligation import ObligationRepository
 from ...repositories.shared_expense import SharedExpenseRepository
 from ...schemas.contact import (
@@ -149,7 +150,7 @@ class SettlementService:
     def _check_excess(self, data: SettlementCreate, plan: _Plan) -> None:
         if plan.excess > 0 and data.excess_as is None:
             raise InvalidSettlementAllocationError(
-                f"{plan.excess:f} more than is owed: say what the rest is (excess_as: "
+                f"{normalize_amount(plan.excess):f} more than is owed: say what the rest is (excess_as: "
                 f"{', '.join(EXCESS_USES[data.direction])}) or settle less!"
             )
         if plan.excess == 0 and data.excess_as is not None:
@@ -244,7 +245,10 @@ class SettlementService:
 
     # ---- recording ---------------------------------------------------------------------------------
 
-    def record(self, contact_id: UUID, data: SettlementCreate, key: str | None = None) -> SettlementRead:
+    def record(
+        self, contact_id: UUID, data: SettlementCreate, key: str | None = None, transaction_id: UUID | None = None
+    ) -> SettlementRead:
+        """`transaction_id` is the id a phone already gave the entry."""
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, contact_id, data)
         contact = self.contacts.active(contact_id)
@@ -260,6 +264,7 @@ class SettlementService:
                     postings=self._postings(contact.id, data, plan, account_id),
                 ),
                 commit=False,
+                transaction_id=transaction_id,
             )
             self.ob.add_party(contact.id, entry.id, "settlement", data.direction)
             for a in plan.allocations:
@@ -276,7 +281,9 @@ class SettlementService:
             raise
         return self.read(entry.id)
 
-    def forgive(self, contact_id: UUID, data: ForgiveCreate, key: str | None = None) -> UUID:
+    def forgive(
+        self, contact_id: UUID, data: ForgiveCreate, key: str | None = None, transaction_id: UUID | None = None
+    ) -> UUID:
         """Let go of what the person owes you (`receivable`) or be let off what you owe them (`payable`), oldest first
         and never beyond what is owed. Returns the entry's id."""
         if key and (found := self.ob.request(key)) is not None:
@@ -328,6 +335,7 @@ class SettlementService:
             entry = self.transactions.create(
                 TransactionCreate(date=data.date, payee=contact.name, comment=data.description, postings=lines),
                 commit=False,
+                transaction_id=transaction_id,
             )
             self.ob.add_party(contact.id, entry.id, "forgiven", "sent" if receivable else "received")
             for a in plan.allocations:
