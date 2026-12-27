@@ -1688,6 +1688,18 @@
               }
             ],
             "title": "File"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           }
         },
         "title": "Body_restore_api_restore_post",
@@ -2733,6 +2745,25 @@
           "change"
         ],
         "title": "ChangePerson",
+        "type": "object"
+      },
+      "ChangeSettings": {
+        "description": "Change the name, the currency or the order of the account types: only what is given.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/ProfileUpdate"
+          },
+          "do": {
+            "const": "settings",
+            "title": "Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "change"
+        ],
+        "title": "ChangeSettings",
         "type": "object"
       },
       "CloseAccount": {
@@ -9494,6 +9525,7 @@
                 "reopen_account": "#/components/schemas/ReopenAccount",
                 "reopen_category": "#/components/schemas/ReopenCategory",
                 "restore_person": "#/components/schemas/RestorePerson",
+                "settings": "#/components/schemas/ChangeSettings",
                 "settle": "#/components/schemas/Settle"
               },
               "propertyName": "do"
@@ -9588,6 +9620,9 @@
               },
               {
                 "$ref": "#/components/schemas/LetGo"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeSettings"
               }
             ],
             "title": "Action"
@@ -14464,7 +14499,7 @@
     },
     "/api/crashes": {
       "post": {
-        "description": "Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else.\nSigning in is asked for only so that nobody else can fill the log.",
+        "description": "Say that an app stopped working. It goes into the server's log, without who sent it, and is kept nowhere else. It\nneeds no sign-in: the phone apps work without an account.",
         "operationId": "report_crash_api_crashes_post",
         "requestBody": {
           "content": {
@@ -14491,11 +14526,6 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "Report Crash",
         "tags": [
           "crashes"
@@ -15663,7 +15693,7 @@
     },
     "/api/restore": {
       "post": {
-        "description": "Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen).",
+        "description": "Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen). With your `password`,\nit takes the place of the books you have: a phone that starts to sync asks which ones to keep.",
         "operationId": "restore_api_restore_post",
         "parameters": [
           {

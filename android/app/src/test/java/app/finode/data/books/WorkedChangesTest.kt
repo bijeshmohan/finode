@@ -79,6 +79,15 @@ class WorkedChangesTest {
         }
         val names = rows.tags.associate { it.id to it.name }
         when (action) {
+            is ChangeSettings -> {
+                put("profile", buildJsonObject {
+                    put("currency", text(rows.profile.currency))
+                    put("first_name", text(rows.profile.firstName))
+                    put("last_name", text(rows.profile.lastName))
+                    put("types", text(rows.profile.accountTypeOrder))
+                })
+                return@buildJsonObject
+            }
             is AddPerson, is ChangePerson, is ArchivePerson, is RestorePerson, is RemovePerson -> return@buildJsonObject
             else -> {}
         }

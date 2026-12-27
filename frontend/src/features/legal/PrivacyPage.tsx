@@ -75,9 +75,11 @@ export function PrivacyPage() {
 
           <h2>On your phone</h2>
           <p>
-            The apps keep a copy of your books on the phone so they open quickly and work offline. The copy is left out
-            of phone backups, and signing out deletes it. Face ID, fingerprint and screen lock checks are done by your
-            phone; finode never sees them.
+            The phone apps work without an account. Your books are then only on your phone, and nothing you enter is
+            sent to finode. When you turn on sync, the phone keeps a copy and finode&apos;s server has your books too.
+            Turning sync off leaves your books on the phone and in your account. If your phone makes backups with Apple
+            or Google, your books are in them; your sign-in is not. Removing the app deletes what it keeps on the phone.
+            Face ID, fingerprint and screen lock checks are done by your phone; finode never sees them.
           </p>
 
           <h2>How long it is kept</h2>

@@ -42,7 +42,7 @@ A gift to or from a person is an ordinary expense or income. Tap **+ Payee**, ty
 
 A transfer has no With row of this kind: people are simply listed with your accounts on it (see above).
 
-A shared bill or income can be changed later: open it on the web, change it and save. It keeps its date, tags and related link. None of this works once a share has been paid back. **Expense** on a person's page opens the same screen with that person ticked.
+A shared bill or income can be changed later: open it, tap **Edit**, change it and save. It keeps its date, tags and related link. None of this works once a share has been paid back. **Expense** on a person's page opens the same screen with that person ticked.
 
 ## How a shared bill is worked out
 

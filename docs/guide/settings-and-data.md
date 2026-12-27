@@ -23,6 +23,12 @@ There is no separate Profile page: the header of Settings is you (tap it to chan
 - **Erase my books**: removes every account, transaction and budget but keeps your profile, tokens and connections. You type your email to confirm.
 - **Delete my account**: removes everything including your sign-in (offered only when the installation allows it).
 
+### On a phone without an account
+
+The phone apps keep your books on the phone. **Settings › Back up** saves them as a file, which you can keep in iCloud Drive, Google Drive or anywhere else; **Restore a backup** reads it into empty books. The phone's own backup (iCloud or Google) holds your books too, when it is turned on.
+
+**Settings › Sync** puts the same books on your other phones and on the web. If your account already has other books, finode asks which to keep and saves the others as a backup file first. **Turn off sync** keeps your books on the phone and in your account; from then on they are apart. Import, AI assistants and deleting your account need sync.
+
 Keep a backup file safe from time to time, especially before experiments.
 
 ## If you are running finode yourself

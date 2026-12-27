@@ -64,26 +64,17 @@ bundle too). Put the report's places in a file, one a line, each with `    at ` 
 
 ## Offline and opening instantly
 
-The phone apps work without a network, the same way on both (here `data/api/ViewCache.kt`, `data/api/Prefetch.kt`, `data/sync/SendWorker.kt`):
+The phone apps work without a network, the same way on both (here `data/api/Prefetch.kt`, `data/sync/SendWorker.kt`):
 
 - **The books on the phone.** Every page that shows the books (Envelopes and an envelope, To sort, Accounts and an
   account with its billing cycles and months, Categories and a category, Transactions and an entry, People and what was
   done with them, Tags, Coming up, To-do) is worked out on the phone from its own copy of the books (`data/books/`: `Copy.kt` brings it up to date, `SqliteShelf.kt` keeps it, `Ledger.kt` and the `…Pages.kt` files read it), so it needs no
-  network at all. The first start downloads the books from `GET /api/sync`; after that the app asks only for what changed: when it
+  network at all. **Without an account the books are only here** (`docs/developer/reference/sync.md`, "Books that only the
+  phone has"). With sync on they are downloaded once from `GET /api/sync`; after that the app asks only for what changed: when it
   opens, comes back to the front, reads one of these pages (at most every 30 seconds) or saves something. What arrives
   is kept in one database transaction and checked against the server's totals; a copy that does not add up is
   downloaded again (`docs/developer/reference/sync.md`). The rules are the server's, written again here, and
-  `shared/examples/worked` holds both to the same answers: change one, change the other. Until the first download is
-  done, or with a server that has no feed, these pages come from the server like the rest.
-- **Reading, saved first.** What the server still answers (Home and the profile; `GET` under `/api`) is kept on the phone, one file per address, in storage that
-  is not backed up. A screen opens at once on that copy and takes the server's answer when it comes; an error shows
-  only when there is nothing else to show. The app starts the same way: the saved session and profile open the tabs,
-  and the server's replace them.
-- **Reading ahead.** Online (on start, on coming back to the front, after any change), the app brings the books up to
-  date and reads what the server still answers: Home (the widgets' figure) and the profile.
-  Saved answers the server has not given again for a month are cleared away.
-  The session's day may be old in a copy, so the phone's own
-  date stands in until the server answers.
+  `shared/examples/worked` holds both to the same answers: change one, change the other.
 - **Saving on the phone first.** Recording, changing, deleting and sorting an entry, moving money between envelopes,
   adding, changing, closing or merging accounts, categories, envelopes and tags, and everything done with people (who they
   are, lending, borrowing, sharing, settling up, forgiving) are done to the books on the phone at once, online or not (`data/books/Changes.kt`, `Keeping.kt`, `Dealings.kt`), and every page shows them.
@@ -99,14 +90,15 @@ The phone apps work without a network, the same way on both (here `data/api/View
   (they show the server's books) and a bar over them asks: try again or discard; keep mine or the other; save it again
   or leave it deleted. What was done after it to the same entry waits with it, and so does what was
   done with an account, a category, an envelope or a person that could not be added.
-- **Still the server's to do**: the settings, import and restore. What waits on the phone is sent first, so they are done in
-  order.
-- **Signing out** on purpose deletes the books, the saved screens and anything still waiting; it asks first while
-  something has not reached the server. A sign-in that runs out keeps the books and what waits; they go when another
-  person signs in. Being offline never signs anyone out.
+- **Turning sync on and off** (`Joining` in `data/api/Api.kt`, `ui/settings/SyncScreen.kt`): signing in compares the account's books with
+  the phone's, and asks which to keep only when both have some. Turning it off keeps the books on the phone. A sign-in
+  that runs out pauses sync: the books stay in use and what is done waits. Being offline never signs anyone out.
+- **On the phone too**: Back up, Restore and Export (`Backup.kt`, `Export.kt`), and the settings. Import is the server's,
+  and needs sync.
+- **The phone's own backup** takes the books and what waits, never the sign-in.
 
-The money rules (account types, the budget's edge, categories) are the server's: the app shows what the views say and
-the server refuses anything else.
+The money rules (account types, the budget's edge, categories) are the server's, written again on the phone and held to
+the same answers by `shared/examples/worked`; the server refuses anything else.
 
 ## Type
 
@@ -121,6 +113,6 @@ line up (`ui/components/Theme.kt`).
 Two home screen widgets (`widget/Widgets.kt`, plain `RemoteViews`, no extra library): **Left to spend** (the label,
 the month, the figure, the month's bar; tapping opens Budgets) and **Coming up** (the next three payments
 before the month ends; tapping opens Transactions). They draw a snapshot the app saves, already worded, at the start and
-after every change (`WidgetFeed.refresh`), so they never call the server themselves; signing out clears it. A long
+after every change (`WidgetFeed.refresh`), so they never call the server themselves. A long
 press on the icon offers New transaction, Transactions and Budgets (`res/xml/shortcuts.xml`; `MainActivity` hands the
 intent's `open` extra to `ui/app/Shortcuts.kt`).

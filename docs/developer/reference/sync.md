@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the settings and the widgets' Home still come from the server. What the person does to an entry, an account, a category, an envelope, a tag or with a person is done to the phone's copy first and sent from there ("Sending changes" below).
+The iOS and Android apps keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). **Sync is a choice**: without it the books are only on the phone ("Books that only the phone has" below). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"), the settings and the widgets' figures included. What the person does to an entry, an account, a category, an envelope, a tag, the settings or with a person is done to the phone's copy first and sent from there ("Sending changes" below).
 
 ## What the server records
 
@@ -59,6 +59,7 @@ One change a request, oldest first: `{epoch, key, action}`. An action is **what 
 | `change_opening` | What the person changed of one: `id`, `based_on`, `change` |
 | `settle`, `forgive` | What is owed is paid back or let go, as the entry `id`: the `person_id` and the `settlement` or `forgive`, never more than is owed |
 | `rename_tag`, `delete_tag` | The `tag` by its name, and its new `name` |
+| `settings` | What the person changed of their name, currency or the order of the account types (`change`, as `PATCH /api/profile/` takes it) |
 
 The answer is 200 with a `status`:
 
@@ -82,6 +83,25 @@ The answer is 200 with a `status`:
 - **People are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details never clash, like an account's.
 - **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason, and a change to an entry the merge itself moved is a `clash` like any other: the person's choice to have theirs follows the merge too.
 - An account, category or envelope closed or deleted since is a refusal, with its reason.
+
+## Books that only the phone has
+
+The phone apps open without signing in (the owner's choice, 2026-12-27; mock-ups in project files `no-sign-in/`). Until the person turns sync on, their books are only on the phone, in the same database.
+
+| The phone's books | `epoch` | What a change does |
+|---|---|---|
+| Its own, no account | `own` | Goes straight into the rows. Nothing waits and nothing is sent |
+| The account's, signed in | The server's | Is done to the copy and sent, as above |
+| The account's, but the sign-in ran out ("Paused") | The server's | Is done to the copy and waits. It goes once the same person signs in again |
+
+- **Turning sync on** (Settings › Sync, "I already use finode" on the empty Envelopes page) is signing in or making an account. The phone downloads the account's books beside its own (`Joining`) and compares them:
+  - the account has nothing: the phone's books go up as a backup file (`POST /api/restore`), and are then read back;
+  - the phone has nothing, or both have the same: the account's are taken;
+  - both have books of their own: the person picks which to keep. The others are first saved as a backup file on the phone. The phone's take the place of the account's only with the password (`POST /api/restore` with `password`), since a token alone never erases anything.
+- If any of it fails, nothing has changed on the phone and it is not signed in.
+- **Turning sync off** signs the phone out and keeps the books on both sides. From then on they are two.
+- **The phones' own backups** (iCloud, Google) hold the books and what waits to be sent; the sign-in stays out of them. A phone set up from one opens on its books, Paused if they were an account's.
+- **Back up, Restore and Export** are done on the phone (`Backup`, `Export`), in the format of the server's `/api/backup`. Import needs sync: the server reads the ledger file.
 
 ## Worked examples
 

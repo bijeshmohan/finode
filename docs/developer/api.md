@@ -197,7 +197,7 @@ The reports (trial balance, net worth, summary, breakdown: `services/ledger/repo
 | `GET` | `/export` |  |
 | `POST` | `/import` |  |
 | `GET` | `/backup` | A complete backup: settings, accounts, transactions and the budget. |
-| `POST` | `/restore` | Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen). |
+| `POST` | `/restore` | Restore a backup into an empty ledger, all or nothing (`dry_run` shows what would happen). With the form field `password`, the person's own, it takes the place of the books they have, in one commit (403 when the password is wrong): a phone that starts to sync asks which books to keep. |
 | `GET` | `/data-options` | What the data page offers: `can_import`, `can_restore` (both need empty books), `confirm_word` (what Erase and Delete ask you to type), `can_delete_login`. Signed in to the finode app only. |
 | `POST` | `/erase` | Erase my books: everything you recorded goes, the profile and sign-in stay. `confirm` must be your email (or `DELETE`); signed in to the finode app only, never a bearer token. |
 | `POST` | `/delete-account` | Delete my account: everything, then the sign-in (503 when the server cannot remove logins). Same `confirm` and the same rule; clears the session cookies. |
@@ -209,7 +209,7 @@ For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/sync` | What changed after revision `?after=` of `?epoch=`, a page at a time (`?limit=`, at most 2000 changes, or one revision if it is larger): rows, deleted keys, and on the last page the totals to check against. Everything when neither is given |
-| `POST` | `/sync` | Make one change the person made on their phone: `epoch`, the phone's own `key` for it, and the `action` (`do`: `record`, `change`, `delete`, `categories`, `envelopes` or `move` for entries and money in envelopes; `add_…`, `change_…`, `remove_…` and the like for accounts, categories, envelopes, tags and people, `settle` and `forgive`, all listed in [reference/sync.md](reference/sync.md#sending-changes-post-apisync)). The same key is made once. Answers 200 with a `status`: `done` (the `revision`, and where the books stood `before`), `refused` (and the `reason`), `clash`, `gone` or `reset` |
+| `POST` | `/sync` | Make one change the person made on their phone: `epoch`, the phone's own `key` for it, and the `action` (`do`: `record`, `change`, `delete`, `categories`, `envelopes` or `move` for entries and money in envelopes; `add_…`, `change_…`, `remove_…` and the like for accounts, categories, envelopes, tags and people, `settle` and `forgive`, `settings` for the name, currency and order of types, all listed in [reference/sync.md](reference/sync.md#sending-changes-post-apisync)). The same key is made once. Answers 200 with a `status`: `done` (the `revision`, and where the books stood `before`), `refused` (and the `reason`), `clash`, `gone` or `reset` |
 
 ## Crash reports
 
