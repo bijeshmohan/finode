@@ -17,24 +17,22 @@ struct CategoriesScreen: View {
     var body: some View {
         Loaded(key: "\(tab)-\(changes)", load: { try await api.categories(tab: tab) }) { (v: CategoriesView) in
             List {
-                // Plain: it is part of the page, and glass is for what floats over one. It stands at the top of its row,
-                // which iOS makes taller than the switch, so that the page starts where every other does.
-                Section {
-                    Picker("Kind of category", selection: $tab) {
-                        Text("Income").tag("income")
-                        Text("Expense").tag("expense")
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(minHeight: 52, alignment: .top)
-                    .onPaper()
-                }
-                .listSectionSpacing(0)
                 Section {
                     ForEach(v.rows) { c in
                         NavigationLink(value: Page.category(c.id)) {
                             ListRow(icon: c.icon.isEmpty ? nil : c.icon, title: c.name, tint: c.tint, compact: true)
                         }
                     }
+                } header: {
+                    // Plain: it is part of the page, and glass is for what floats over one. The section's header, not a
+                    // row: iOS cuts a section's rows to the shape of a card, which took the switch's upper corners off.
+                    Picker("Kind of category", selection: $tab) {
+                        Text("Income").tag("income")
+                        Text("Expense").tag("expense")
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.bottom, 20)
+                    .listRowInsets(EdgeInsets())
                 }
             }
             .pageList()

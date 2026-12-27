@@ -111,6 +111,14 @@ final class TitleGapTests: XCTestCase {
         XCTAssertLessThan(apart, plain.count / 100)
     }
 
+    /// The switch on Categories is drawn whole (2026-12-27): as a row at the top of its section, iOS had cut its upper
+    /// corners to the shape of a card. Its ends are the same above and below, so each half mirrors the other.
+    func testTheCategoriesSwitchKeepsItsCorners() async throws {
+        try save("/api/views/categories?tab=income", XCTUnwrap(answers["/api/views/categories?tab=income"]))
+        let window = try await show(CategoriesScreen(api: api(), changes: 0, changed: {}), .dark)
+        XCTAssertLessThan(try unevenEnds(in: window), 0.01)
+    }
+
     // MARK: - Parts
 
     /// How tall an entry's card is with this many categories.
@@ -131,13 +139,36 @@ final class TitleGapTests: XCTestCase {
         let row = try XCTUnwrap(views(UICollectionViewCell.self, in: window).map { $0.convert($0.bounds, to: window) }.min { $0.minY < $1.minY })
         let band = CGRect(x: (row.maxX - 32).rounded(), y: (row.midY - 10).rounded(), width: 32, height: 20)
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        return try greys(picture, band).0
+    }
+
+    /// How much of the segmented control's two ends differs from its own mirror image, top to bottom: 0 to 1.
+    private func unevenEnds(in window: UIWindow) throws -> Double {
+        let control = try XCTUnwrap(views(UISegmentedControl.self, in: window).first)
+        let frame = control.convert(control.bounds, to: window)
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let end = frame.height / 2
+        var (uneven, all) = (0, 0)
+        for x in [frame.minX, frame.maxX - end] {
+            let (px, width) = try greys(picture, CGRect(x: x, y: frame.minY, width: end, height: frame.height))
+            let height = px.count / width
+            for y in 0..<(height / 2) {
+                for x in 0..<width where abs(Int(px[y * width + x]) - Int(px[(height - 1 - y) * width + x])) > 24 { uneven += 1 }
+            }
+            all += width * (height / 2)
+        }
+        return Double(uneven) / Double(all)
+    }
+
+    /// Part of a picture in greys, row by row, and how many pixels a row has.
+    private func greys(_ picture: UIImage, _ part: CGRect) throws -> ([UInt8], Int) {
         let scale = picture.scale
-        let image = try XCTUnwrap(picture.cgImage?.cropping(to: CGRect(x: band.minX * scale, y: band.minY * scale, width: band.width * scale, height: band.height * scale)))
+        let image = try XCTUnwrap(picture.cgImage?.cropping(to: CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale)))
         var px = [UInt8](repeating: 0, count: image.width * image.height)
         let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
                                               space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return px
+        return (px, image.width)
     }
 
     private func rowHeights(_ page: some View) async throws -> [CGFloat] {
@@ -163,11 +194,11 @@ final class TitleGapTests: XCTestCase {
     }
 
     /// A page in a real window, given time to settle.
-    private func show(_ page: some View) async throws -> UIWindow {
+    private func show(_ page: some View, _ style: UIUserInterfaceStyle = .light) async throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
         let window = UIWindow(windowScene: scene)
-        window.overrideUserInterfaceStyle = .light
+        window.overrideUserInterfaceStyle = style
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
             page.toolbar { ToolbarItem(placement: .topBarLeading) { MenuButton() } }
