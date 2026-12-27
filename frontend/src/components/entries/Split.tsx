@@ -97,8 +97,9 @@ export function Split({
       </p>
     </div>
   );
-  // No envelope to file it in: the first one is made here, and takes the whole of it.
-  if (what === "envelopes" && choices.length === 0 && rows.length === 0)
+  // No envelope to file it in: the first one is made here, and takes the whole of it. While its form is open this stays,
+  // though the envelopes are read again with the new one in them: the form still has to say which it made.
+  if (what === "envelopes" && (making || (choices.length === 0 && rows.length === 0)))
     return (
       <>
         {head}
