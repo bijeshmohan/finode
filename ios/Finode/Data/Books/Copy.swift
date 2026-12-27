@@ -126,6 +126,7 @@ struct BookPages: Sendable {
     var people: PeoplePages { PeoplePages(ledger: ledger) }
     var entries: EntryPages { EntryPages(ledger: ledger, today: today, sorting: sorting) }
     var forms: FormPages { FormPages(ledger: ledger, today: today, lists: lists, people: people, entries: entries) }
+    var dealings: PeopleForms { PeopleForms(ledger: ledger, today: today, people: people, forms: forms) }
     var books: BookForms { BookForms(ledger: ledger, today: today.iso) }
     /// What the entries that put a balance right are posted against: a new name for it when the books have none yet.
     var openingBalances: String { ledger.openingBalances ?? newId() }

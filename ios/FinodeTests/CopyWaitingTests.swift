@@ -108,6 +108,18 @@ final class CopyWaitingTests: XCTestCase {
                   rows: [EntryRow(choice: account("Food"), side: "debit", amount: amount), EntryRow(choice: account(from), side: "credit", amount: amount)])
     }
 
+    private func lent(_ to: String, _ amount: String) -> EntryForm {
+        EntryForm(kind: "transfer", date: "2026-09-10", payee: nil, comment: nil,
+                  rows: [EntryRow(choice: to, side: "debit", amount: amount), EntryRow(choice: account("HDFC"), side: "credit", amount: amount)])
+    }
+
+    /// A bill paid from HDFC and halved with someone.
+    private func shared(_ with: String, _ amount: String) -> EntryForm {
+        EntryForm(kind: "expense", date: "2026-09-10", payee: "Dinner", comment: nil,
+                  rows: [EntryRow(choice: account("HDFC"), side: "credit", amount: amount)], total: amount,
+                  share: Share(kind: "expense", method: "equal", people: [SharePerson(contactId: with)]))
+    }
+
     private func into(_ name: String, _ amount: String) -> MoveForm { MoveForm(date: "2026-09-10", toEnvelopeId: envelope(name), amount: amount) }
 
     func testAnEntryMadeWithNoNetworkIsThereAtOnceAndSurvivesTheAppClosing() async throws {
@@ -314,6 +326,70 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(fresh, "60.00")
     }
 
+    /// Someone new, money lent, a bill shared and what is owed settled in part, all before the server has heard of any.
+    func testEverythingDoneWithAPersonWorksWithNoNetwork() async throws {
+        let phone = await phone()
+        let (gita, loan, bill) = (newId(), newId(), newId())
+        phone.wire.cut = true
+        try await phone.make(.people(.add(id: gita, person: NewPerson(name: "Gita", phone: "98"))),
+                             .people(.open(id: newId(), personId: gita, openingId: "unused",
+                                           opening: OpeningBalance(direction: "payable", amount: "30", date: "2026-09-01"))))
+        try await phone.make(.record(id: loan, form: lent(gita, "100")))
+        try await phone.make(.record(id: bill, form: shared(gita, "50.01")))
+        let paid = Settlement(direction: "received", amount: "20", date: "2026-09-10", accountId: account("HDFC"))
+        try await phone.make(.people(.settle(id: newId(), personId: gita, settlement: paid)))
+        try await phone.make(.people(.change(id: gita, change: PersonChange(name: "Gita K", phone: ""))))
+        let failed = await phone.sync()
+        XCTAssertFalse(failed)
+        await phone.restart()
+        // 100 lent and 25 of the bill, less the 30 owed to her (evened out) and the 20 she paid back.
+        let pages = await phone.copy.pages(), person = try XCTUnwrap(pages?.people.person(gita))
+        XCTAssertEqual(person.net, "75.00")
+        XCTAssertEqual(person.name, "Gita K")
+        XCTAssertNil(person.phone)
+        XCTAssertEqual(pages?.dealings.forgive(gita, outside: false)?.owed, "75.00")
+        do {
+            try await phone.make(.delete(id: loan, basedOn: 0))
+            XCTFail("part of it was paid back")
+        } catch is Refused {}
+        try await phone.make(.delete(id: bill, basedOn: 0))
+        let less = await phone.copy.pages()?.people.person(gita)?.net
+        XCTAssertEqual(less, "50.00")
+
+        phone.wire.cut = false
+        await phone.sync()
+        let left = await phone.waiting(), fresh = await self.phone().copy.pages()?.people.person(gita)?.net
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(fresh, "50.00")
+    }
+
+    /// What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet.
+    func testSharingSaysEachPartBeforeAnythingIsSaved() async throws {
+        let phone = await phone()
+        let (gita, bala) = (newId(), newId())
+        try await phone.make(.people(.add(id: gita, person: NewPerson(name: "Gita"))), .people(.add(id: bala, person: NewPerson(name: "Bala"))))
+        let books = await phone.copy.pages(), dealings = try XCTUnwrap(books).dealings
+        func ask(_ total: String, _ share: Share) throws -> SharePreview {
+            try dealings.share(SharePreviewAsk(total: total, date: "2026-09-10", payee: "", share: share))
+        }
+        let both = [SharePerson(contactId: gita), SharePerson(contactId: bala)]
+        let bill = try XCTUnwrap(ask("100", Share(kind: "expense", method: "equal", people: both)).expense)
+        XCTAssertEqual(bill.shares.map { "\($0.name) \($0.shareAmount)" }, ["You 33.34", "Gita 33.33", "Bala 33.33"])
+        XCTAssertEqual(bill.othersOwe, "66.66")
+        let parts = [SharePerson(contactId: gita, theirs: "200"), SharePerson(contactId: bala, received: "300")]
+        let income = try XCTUnwrap(ask("900", Share(kind: "income", accountId: account("HDFC"), people: parts)).income)
+        XCTAssertEqual(income.yourIncome, "700.00")
+        XCTAssertEqual(income.theirs.map { "\($0.name) \($0.amount)" }, ["Gita 200.00"])
+        XCTAssertEqual(income.receivedBy.map { "\($0.name) \($0.amount)" }, ["Bala 300.00"])
+        func why(_ total: String, _ share: Share) -> String? {
+            do { _ = try ask(total, share) } catch { return (error as? Refused)?.message }
+            return nil
+        }
+        XCTAssertEqual(why("100", Share(kind: "expense", method: "equal", people: [])), "choose who shares it!")
+        let typed = Share(kind: "expense", method: "percentage", selfValue: "40", people: [SharePerson(contactId: gita, value: "50")])
+        XCTAssertEqual(why("100", typed), "the percentages add up to 90, not 100!")
+    }
+
     /// Its name was taken on the web meanwhile: what was spent from it is not sent on its own, to be refused for want of
     /// the account, but waits for the person's choice too.
     func testWhatWasDoneWithAnAccountThatCouldNotBeAddedWaitsWithIt() async throws {
@@ -453,11 +529,14 @@ final class CopyWaitingTests: XCTestCase {
             var entries: [String] = []
             var envelopes = [envelope("Shop")]
             var made = 0, dropped = 0
+            let gita = newId()
+            try books.make(.people(.add(id: gita, person: NewPerson(name: "Gita"))))
             func some() -> Action? {
                 let id = entries.randomElement(using: &dice)
                 let amount = "\(1 + dice.upTo(89)).\(10 + dice.upTo(89))"
                 let from = Bool.random(using: &dice) ? "HDFC" : "Visa"
-                switch dice.upTo(12) {
+                let kind = dice.upTo(15)
+                switch kind {
                 case 0, 1:
                     entries.append(newId())
                     return .record(id: entries.last!, form: spent(amount, "New \(made)", from: from))
@@ -472,6 +551,12 @@ final class CopyWaitingTests: XCTestCase {
                 case 8: return .move(id: newId(), move: MoveForm(date: "2026-09-10", toEnvelopeId: envelopes.randomElement(using: &dice), amount: amount))
                 case 9: return .books(.mergeEnvelope(id: envelopes.randomElement(using: &dice)!, into: envelopes.randomElement(using: &dice)!))
                 case 10: return .books(.changeEnvelope(id: envelopes.randomElement(using: &dice)!, change: CategoryUpdate(name: "Renamed \(made)")))
+                case 12, 13, 14:
+                    entries.append(newId())
+                    if kind == 12 { return .record(id: entries.last!, form: lent(gita, amount)) }
+                    if kind == 13 { return .record(id: entries.last!, form: shared(gita, amount)) }
+                    let paid = Settlement(direction: "received", amount: "1", date: "2026-09-10", accountId: account("HDFC"))
+                    return .people(.settle(id: entries.last!, personId: gita, settlement: paid))
                 default: return .books(.removeEnvelope(id: envelopes.randomElement(using: &dice)!, date: "2026-09-10", moveId: newId()))
                 }
             }

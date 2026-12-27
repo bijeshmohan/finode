@@ -11,12 +11,14 @@ enum Action: Equatable {
     case envelopes(id: String, basedOn: Int, parts: [EnvelopePartBody])
     case move(id: String, move: MoveForm)
     case books(BooksAction)
+    case people(PeopleAction)
 
-    /// What this is about: an entry, a move between envelopes, an account, a category, an envelope or a tag.
+    /// What this is about: an entry, a move between envelopes, an account, a category, an envelope, a tag or a person.
     var id: String {
         switch self {
         case .record(let id, _), .change(let id, _, _), .delete(let id, _), .categories(let id, _, _), .envelopes(let id, _, _), .move(let id, _): return id
         case .books(let action): return action.id
+        case .people(let action): return action.id
         }
     }
 
@@ -25,27 +27,30 @@ enum Action: Equatable {
         switch self {
         case .record, .move: return true
         case .books(let action): return action.adds
+        case .people(let action): return action.adds
         default: return false
         }
     }
 
-    /// What else it names: accounts, categories, envelopes, another entry.
+    /// What else it names: accounts, categories, envelopes, people, another entry.
     var names: [String] {
         switch self {
         case .record(_, let form), .change(_, _, let form):
-            return form.rows.flatMap { [$0.choice, $0.categoryId].compactMap { $0 } } + (form.envelopes ?? []).map(\.envelopeId) + [form.relatedId].compactMap { $0 }
+            return form.names
         case .delete: return []
         case .categories(_, _, let parts): return parts.map(\.categoryId)
         case .envelopes(_, _, let parts): return parts.map(\.envelopeId)
         case .move(_, let move): return [move.fromEnvelopeId, move.toEnvelopeId].compactMap { $0 }
         case .books(.mergeEnvelope(_, let into)): return [into]
         case .books: return []
+        case .people(let action): return action.names
         }
     }
 
     /// Nil for what is new, which nobody else can have changed, and for what never clashes.
     var basedOn: Int? {
         switch self {
+        case .people(let action): return action.basedOn
         case .record, .move, .books: return nil
         case .change(_, let revision, _), .delete(_, let revision), .categories(_, let revision, _), .envelopes(_, let revision, _): return revision
         }
@@ -53,7 +58,8 @@ enum Action: Equatable {
 
     func based(on revision: Int) -> Action {
         switch self {
-        case .record, .move, .books: return self
+        case .people(.changeOpening(let id, _, let change)): return .people(.changeOpening(id: id, basedOn: revision, change: change))
+        case .record, .move, .books, .people: return self
         case .change(let id, _, let form): return .change(id: id, basedOn: revision, form: form)
         case .delete(let id, _): return .delete(id: id, basedOn: revision)
         case .categories(let id, _, let parts): return .categories(id: id, basedOn: revision, parts: parts)
@@ -80,7 +86,7 @@ extension Action: Codable {
         let box = try decoder.container(keyedBy: Keys.self)
         let what = try box.decode(String.self, forKey: .what)
         guard Action.onEntries.contains(what) else {
-            self = .books(try BooksAction(from: decoder))
+            self = PeopleAction.known.contains(what) ? .people(try PeopleAction(from: decoder)) : .books(try BooksAction(from: decoder))
             return
         }
         let id = try box.decode(String.self, forKey: .id)
@@ -98,6 +104,7 @@ extension Action: Codable {
 
     func encode(to encoder: Encoder) throws {
         if case .books(let action) = self { return try action.encode(to: encoder) }
+        if case .people(let action) = self { return try action.encode(to: encoder) }
         var box = encoder.container(keyedBy: Keys.self)
         try box.encode(id, forKey: .id)
         try box.encodeIfPresent(basedOn, forKey: .basedOn)
@@ -118,22 +125,25 @@ extension Action: Codable {
         case .move(_, let move):
             try box.encode("move", forKey: .what)
             try box.encode(move, forKey: .move)
-        case .books: break
+        case .books, .people: break
         }
     }
 }
 
-/// The rules say no, in the server's words. `needsServer`: the phone does not do this by itself, it goes to the server
-/// while the person waits.
+private extension EntryForm {
+    /// The accounts, categories, envelopes, people and entry it names.
+    var names: [String] {
+        var all = rows.flatMap { [$0.choice, $0.categoryId] } + [relatedId, payeeContact, share?.categoryId, share?.accountId]
+        all += (envelopes ?? []).map(\.envelopeId)
+        all += (share?.people ?? []).map(\.contactId)
+        return all.compactMap { $0 }
+    }
+}
+
+/// The rules say no, in the server's words.
 struct Refused: Error, Equatable {
     let message: String
-    var needsServer = false
     init(_ message: String) { self.message = message }
-    static let online: Refused = {
-        var refusal = Refused("an entry with a person on it can only be saved while you are online!")
-        refusal.needsServer = true
-        return refusal
-    }()
 }
 
 /// An id made on the phone, written as the server writes them.
@@ -164,14 +174,20 @@ struct Changing {
     }
 
     func make(_ action: Action) throws -> Rows {
+        var people = Dealings(rows: rows, now: now, today: today)
         switch action {
         case .record(let id, let form):
             if rows.entries.contains(where: { $0.id == id }) { throw Refused("this was already saved: check it before saving it again!") }
+            if people.concerns(form) { return try people.record(id, form) }
             let blank = KeptEntry(id: id, date: form.date, payee: nil, comment: nil, relatedId: nil, createdVia: nil, updatedVia: nil,
                                   source: nil, created: moment(0))
-            return try write(try entry(blank, form), form)
-        case .change(let id, _, let form): return try write(try entry(try the(id), form), form)
-        case .delete(let id, _): return try delete(try the(id).id)
+            return try ordinary(blank, form)
+        case .change(let id, _, let form): 
+            let entry = try the(id)
+            return people.concerns(id) || people.concerns(form) ? try people.change(entry, form) : try ordinary(entry, form)
+        case .delete(let id, _): 
+            _ = try the(id)
+            return people.concerns(id) ? try people.delete(id) : erased(id)
         case .categories(let id, _, let parts): return try sortCategories(try the(id), parts)
         case .envelopes(let id, _, let parts):
             let entry = try the(id)
@@ -179,6 +195,7 @@ struct Changing {
             return try post(rows, entry, lines, try checked(lines, parts))
         case .move(let id, let form): return try move(id, form)
         case .books(let action): return try Keeping(rows: rows, now: now, today: today).make(action)
+        case .people(let action): return try people.make(action)
         }
     }
 
@@ -211,31 +228,26 @@ struct Changing {
         rows.lines.filter { $0.transactionId == id }.sorted { inOrder($0.created + $0.id, $1.created + $1.id) }
     }
 
-    func value(_ text: String) -> Decimal? { text.contains { !"0123456789.-".contains($0) } ? nil : Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) }
+    static func value(_ text: String) -> Decimal? { text.contains { !"0123456789.-".contains($0) } ? nil : Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) }
 
     /// An amount in a refusal, as the server words it.
-    private func plain(_ value: Decimal) -> String {
+    static func plain(_ value: Decimal) -> String {
         NSDecimalNumber(decimal: value).description(withLocale: Locale(identifier: "en_US_POSIX"))
     }
 
     // MARK: An entry
 
-    private func entry(_ before: KeptEntry, _ form: EntryForm) throws -> KeptEntry {
-        let people = Set(rows.contacts.map(\.id))
-        if owned(before.id) || form.share != nil || form.payeeContact != nil
-            || form.rows.contains(where: { $0.categoryId != nil || $0.choice.map(people.contains) == true }) { throw Refused.online }
+    /// Writes an entry as its form says it: its rows are accounts and categories, no people.
+    func ordinary(_ before: KeptEntry, _ form: EntryForm) throws -> Rows {
         var entry = before
         entry.date = form.date
         entry.payee = filled((form.payee ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " "))
         entry.comment = filled((form.comment ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
         entry.relatedId = form.relatedId
-        return entry
+        return try write(entry, form)
     }
 
     private func filled(_ text: String) -> String? { text.isEmpty ? nil : text }
-
-    /// Whether what was done with a person is built on the entry; a gift only names them.
-    private func owned(_ id: String) -> Bool { rows.dealings.contains { $0.transactionId == id && $0.purpose != "gift" } }
 
     private func write(_ entry: KeptEntry, _ form: EntryForm) throws -> Rows {
         let lines = try kept(entry.id, form.rows, before: lines(of: entry.id))
@@ -259,7 +271,7 @@ struct Changing {
     private func kept(_ entryId: String, _ form: [EntryRow], before: [KeptLine]) throws -> [KeptLine] {
         if form.count < 2 { throw Refused("transactions must contain at least two postings!") }
         let amounts = try form.map { row -> Decimal in
-            guard let amount = value(row.amount), amount > 0 else { throw Refused("amount must be positive!") }
+            guard let amount = Changing.value(row.amount), amount > 0 else { throw Refused("amount must be positive!") }
             return amount
         }
         func total(_ side: String) -> Decimal { zip(form, amounts).filter { $0.0.side == side }.map(\.1).total() }
@@ -301,8 +313,8 @@ struct Changing {
 
     private func isCategory(_ account: KeptAccount) -> Bool { account.parentId != nil && Ledger.isCategoryRoot(rootName(account)) }
 
-    private func delete(_ id: String) throws -> Rows {
-        if owned(id) { throw Refused.online }
+    /// The books without an entry.
+    func erased(_ id: String) -> Rows {
         let moves = Set(rows.moves.filter { $0.transactionId == id }.map(\.id))
         var changed = rows
         changed.entries.removeAll { $0.id == id }
@@ -356,7 +368,7 @@ struct Changing {
             }
         }
         let total = sorted.map { amountValue($0.amount) }.total(), held = parts.map { amountValue($0.amount) }.total()
-        if held > total { throw Refused("the categories hold \(plain(held)) but the entry is \(plain(total))!") }
+        if held > total { throw Refused("the categories hold \(Changing.plain(held)) but the entry is \(Changing.plain(total))!") }
         let posted = sorted.compactMap(\.postedOn).first
         var split = parts.map { EntryRow(choice: $0.categoryId, side: side, amount: $0.amount, postedOn: posted) }
         if total > held { split.append(EntryRow(choice: try root(name), side: side, amount: amountText(total - held), postedOn: posted)) }
@@ -388,12 +400,23 @@ struct Changing {
             .map { ($0.envelopeId, -amountValue($0.amount)) }
     }
 
+    /// An entry's split cut down in proportion to what crosses now, when that is less than its envelopes hold: sharing a
+    /// bill leaves only the person's own share to pay for. Nil when it still fits, or there is none.
+    func shrunk(_ entryId: String, _ form: [EntryRow]) -> [EnvelopePartBody]? {
+        let spent = spends(entryId)
+        let flow = flow(form.map { KeptLine(id: "", transactionId: entryId, accountId: $0.choice ?? "", side: $0.side, amount: $0.amount, postedOn: nil, created: "") })
+        let held = spent.map(\.amount).total()
+        if flow == 0 || (flow < 0) != (held > 0) || abs(held) <= abs(flow) { return nil }
+        let parts = shared(abs(flow), spent.map { abs($0.amount) }, places: Currencies.places(rows.profile.currency))
+        return zip(spent, parts).filter { $0.1 > 0 }.map { EnvelopePartBody(envelopeId: $0.0.id, amount: amountText($0.1)) }
+    }
+
     /// Whether a split must go because no money crosses the edge any more, or it crosses the other way.
     private func letsGo(_ lines: [KeptLine], _ spent: [Part]) throws -> Bool {
         let flow = flow(lines), held = spent.map(\.amount).total()
         if flow == 0 || (flow < 0) != (held > 0) { return true }
         if abs(held) > abs(flow) {
-            throw Refused("the envelopes hold \(plain(abs(held))) of this entry but only \(plain(abs(flow))) \(flow < 0 ? "leaves" : "comes into") "
+            throw Refused("the envelopes hold \(Changing.plain(abs(held))) of this entry but only \(Changing.plain(abs(flow))) \(flow < 0 ? "leaves" : "comes into") "
                 + "the budget now: change the envelope split too!")
         }
         return false
@@ -413,7 +436,7 @@ struct Changing {
         }
         let total = merged.map(\.amount).total()
         if total > abs(flow) {
-            throw Refused("the envelopes hold \(plain(total)) but only \(plain(abs(flow))) \(flow < 0 ? "leaves" : "comes into") the budget in this entry!")
+            throw Refused("the envelopes hold \(Changing.plain(total)) but only \(Changing.plain(abs(flow))) \(flow < 0 ? "leaves" : "comes into") the budget in this entry!")
         }
         return flow < 0 ? merged : merged.map { ($0.id, -$0.amount) }
     }
@@ -450,7 +473,7 @@ struct Changing {
             guard let envelope = envelopes[end], envelope.systemKey == nil || envelope.systemKey == "credit" else { throw Refused("envelope not found!") }
             if envelope.closedOn != nil, end == to { throw Refused("'\(envelope.name)' is closed: reopen it to put money in!") }
         }
-        guard let amount = value(form.amount), amount > 0 else { throw Refused("the amount must be positive!") }
+        guard let amount = Changing.value(form.amount), amount > 0 else { throw Refused("the amount must be positive!") }
         if let from, form.allowShort != true {
             let held = spare(from, max(form.date, today))
             if amount > held {

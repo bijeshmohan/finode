@@ -156,7 +156,7 @@ struct BillSplitSheet: View {
         typing = valued && split.people.contains(id) ? id : nil
     }
 
-    /// The shares as the server works them out, once there is enough to ask about.
+    /// The shares, once there is enough to ask about.
     private func ask() async {
         preview = nil
         note = nil

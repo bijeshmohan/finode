@@ -46,7 +46,6 @@ struct SignedIn: View {
                 async let session = api.sessionOrSaved()
                 async let profile = api.profile()
                 let ((s, saved), p) = (try await session, try await profile)
-                api.outbox.claim(s.email)
                 load = .loaded(signedIn(s, p, saved: saved))
             } catch {
                 if case .loaded = load { return }
@@ -92,7 +91,6 @@ private struct Tabs: View {
     @State private var askingKind = false
     @State private var picked: Kind?
     @State private var adding: Kind?
-    @EnvironmentObject private var outbox: Outbox
     /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
@@ -176,7 +174,7 @@ private struct Tabs: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if !online.connected {
-                OfflineBar(waiting: outbox.items.count + made.unsent.count)
+                OfflineBar(waiting: made.unsent.count)
             } else if !made.stuck.isEmpty {
                 StuckBar(api: api, books: books, stuck: made.stuck)
             }
@@ -198,11 +196,10 @@ private struct Tabs: View {
         .onChange(of: online.connected) { _, up in
             if up { changes += 1 } // back online: read the books again
         }
-        // Online (at the start, back online, or back in front): send what was saved offline, then bring the
-        // books on the phone up to date.
+        // Online (at the start, back online, or back in front): bring the books on the phone up to date, what was
+        // done here first.
         .task(id: "\(online.connected)-\(phase == .active)") {
             guard online.connected, phase == .active else { return }
-            await outbox.sync(api: api)
             await Prefetch.run(api)
             await api.forgetOldCopies()
         }
@@ -210,10 +207,6 @@ private struct Tabs: View {
         .task(id: phase == .active) {
             guard phase == .active, await api.hasBooks() else { return }
             if (try? await api.refreshBooks()) == true { changes += 1 }
-        }
-        // An entry the server now has: the lists read the books again.
-        .onChange(of: outbox.items.count) { before, now in
-            if now < before { changes += 1 }
         }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
         // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.

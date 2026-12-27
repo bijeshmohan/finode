@@ -144,11 +144,10 @@ final class TitleGapTests: XCTestCase {
         return views(UICollectionViewCell.self, in: window).filter { views(UISegmentedControl.self, in: $0).isEmpty }.map(\.bounds.height)
     }
 
-    private let outbox = Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json"))
 
     private let made = Changes()
 
-    private func api() -> Api { Api(base: URL(string: base)!, outbox: outbox, changes: made, onSignedOut: {}) }
+    private func api() -> Api { Api(base: URL(string: base)!, changes: made, onSignedOut: {}) }
 
     private func save(_ path: String, _ answer: Any) throws {
         ViewCache().write(base + path, try JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed))
@@ -171,7 +170,7 @@ final class TitleGapTests: XCTestCase {
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
             page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
-        }.environmentObject(outbox).environmentObject(made).tint(Tokens.text))
+        }.environmentObject(made).tint(Tokens.text))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
         return window

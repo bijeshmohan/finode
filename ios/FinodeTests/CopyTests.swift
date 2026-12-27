@@ -117,6 +117,12 @@ final class Server: @unchecked Sendable {
         differ("transaction_tags", before.entryTags, after.entryTags)
         differ("moves", before.moves, after.moves)
         differ("legs", before.legs, after.legs)
+        differ("contacts", before.contacts, after.contacts)
+        differ("dealings", before.dealings, after.dealings)
+        differ("obligations", before.obligations, after.obligations)
+        differ("settlements", before.settlements, after.settlements)
+        differ("splits", before.splits, after.splits)
+        differ("shares", before.shares, after.shares)
     }
 
     private func differ<Kept: Encodable>(_ table: String, _ before: [Kept], _ after: [Kept]) {
@@ -154,6 +160,10 @@ final class Server: @unchecked Sendable {
             case .deleteAccount, .removeCategory, .removeEnvelope, .mergeEnvelope, .deleteTag: return SyncSent(status: "done", revision: latest)
             default: return SyncSent(status: "gone", revision: latest)
             }
+        }
+        if case .people(let action) = change.action, !action.adds, action.basedOn == nil, !books().contacts.contains(where: { $0.id == action.id }) {
+            if case .remove = action { return SyncSent(status: "done", revision: latest) }
+            return SyncSent(status: "gone", revision: latest)
         }
         let before = latest
         do { try make(change.action) } catch let refusal as Refused { return SyncSent(status: "refused", reason: refusal.message) }

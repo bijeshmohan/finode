@@ -340,11 +340,18 @@ private struct PersonFormSheet: View {
         var body = ContactWrite(name: name.trimmingCharacters(in: .whitespaces), phone: phone.trimmingCharacters(in: .whitespaces),
                                 email: email.trimmingCharacters(in: .whitespaces), notes: notes.trimmingCharacters(in: .whitespacesAndNewlines))
         if let person {
-            try await api.updatePerson(person.id, body)
+            try await api.updatePerson(person.id, changed(person, body))
         } else {
             if !isZero(amount) { body.opening = OpeningBalance(direction: direction, amount: amount, date: Day(local: since).iso) }
             try await api.addPerson(body)
         }
+    }
+
+    /// What the form says that the person did not: an empty detail clears it.
+    private func changed(_ person: PersonView, _ form: ContactWrite) -> PersonChange {
+        func new(_ now: String?, _ before: String?) -> String? { now == before ?? "" ? nil : now }
+        return PersonChange(name: new(form.name, person.name), email: new(form.email, person.email), phone: new(form.phone, person.phone),
+                            notes: new(form.notes, person.notes))
     }
 }
 
@@ -355,12 +362,17 @@ private struct OpeningSheet: View {
     let contactId: String
     let transactionId: String?
     let done: () -> Void
+    /// What the phone had of it as the form was read.
+    @State private var seen: String?
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "opening-\(contactId)-\(transactionId ?? "")", fresh: true, load: { try await api.openingForm(contactId, transactionId: transactionId) }) {
+            Loaded(key: "opening-\(contactId)-\(transactionId ?? "")", fresh: true, load: {
+                if let transactionId { seen = await api.seen(transactionId) }
+                return try await api.openingForm(contactId, transactionId: transactionId)
+            }) {
                 (form: OpeningFormView) in
-                OpeningFields(api: api, books: books, contactId: contactId, transactionId: transactionId, form: form, done: done)
+                OpeningFields(api: api, books: books, contactId: contactId, transactionId: transactionId, seen: seen, form: form, done: done)
             }
         }
     }
@@ -371,6 +383,7 @@ private struct OpeningFields: View {
     let books: Books
     let contactId: String
     let transactionId: String?
+    let seen: String?
     let form: OpeningFormView
     let done: () -> Void
     @State private var direction = "receivable"
@@ -385,12 +398,15 @@ private struct OpeningFields: View {
     var body: some View {
         ActionForm(title: transactionId == nil ? "Opening balance" : "Edit opening balance", button: "Save",
                    check: { isZero(amount) ? "Enter an amount" : nil }, save: {
-            let body = OpeningBalance(direction: direction, amount: amount, date: Day(local: since).iso,
-                                      description: note.trimmingCharacters(in: .whitespacesAndNewlines), outside: outside)
+            let date = Day(local: since).iso, text = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if let transactionId {
-                try await api.updateOpening(transactionId, body)
+                let change = OpeningChange(direction: direction == form.direction ? nil : direction,
+                                           amount: amount == cleanAmount(form.amount ?? "", places: 2) ? nil : amount,
+                                           date: date == form.date ? nil : date, description: text == form.description ? nil : text)
+                try await api.updateOpening(transactionId, change, seen: seen)
             } else {
-                try await api.addOpening(contactId, body)
+                let opening = OpeningBalance(direction: direction, amount: amount, date: date, description: text, outside: outside)
+                try await api.addOpening(contactId, opening)
             }
         }, done: done) {
             Section {
@@ -522,10 +538,15 @@ private struct PersonEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var asking = false
     @State private var problem: String?
+    /// What the phone had of it as the page was read.
+    @State private var seen: String?
 
     var body: some View {
         ActionSheet {
-            Loaded(key: "person-entry-\(contactId)-\(transactionId)", load: { try await api.personEntry(contactId, transactionId) }) {
+            Loaded(key: "person-entry-\(contactId)-\(transactionId)", load: {
+                seen = await api.seen(transactionId)
+                return try await api.personEntry(contactId, transactionId)
+            }) {
                 (e: PersonEntryView) in
                 Form {
                     Section {
@@ -544,7 +565,7 @@ private struct PersonEntrySheet: View {
                 .navigationTitle("Entry")
                 .navigationBarTitleDisplayMode(.inline)
                 .alert("Reverse this entry?", isPresented: $asking) {
-                    Button("Reverse", role: .destructive) { run { try await api.reverseEntry(contactId, e.transactionId) } }
+                    Button("Reverse", role: .destructive) { run { try await api.reverseEntry(contactId, e.transactionId, seen: seen) } }
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text("\(e.title) is undone: what it moved goes back. This can't be undone.")
