@@ -84,7 +84,6 @@ def household(client) -> None:
     bank, loan, alice = accounts["HDFC"], accounts["Home Loan"], people["Alice"]
     order = ["liabilities.cards", "assets.cash", "liabilities.loan", "assets.investment"]
     ok(client.patch("/api/profile/", json={"account_type_order": order}))
-    ok(client.patch(f"/api/accounts/{bank['id']}", json={"pinned": True}))
     # Interest: outside the budget, on no category, and on one.
     entry(client, "2026-09-07", "812.35", {"id": accounts["Expenses"]["id"]}, loan, payee="Interest")
     entry(client, "2026-09-08", "90", categories["EMI"], loan, payee="Late fee")

@@ -388,37 +388,16 @@ def test_the_order_of_the_types_survives_a_backup_and_an_older_file_starts_in_th
         as_user(TEST_USER_ID)
 
 
-def test_a_pinned_account_survives_a_backup_and_a_file_without_pins_restores(client, rich):
-    doc = client.get("/api/backup").json()
-    pinned = next(
-        a
-        for a in doc["accounts"]
-        if a["parent_id"]
-        and not a["closed_on"]
-        and client.patch(f"/api/accounts/{a['id']}", json={"pinned": True}).status_code == 200
-    )
-    doc = client.get("/api/backup").json()
-    assert [a["name"] for a in doc["accounts"] if a["pinned"]] == [pinned["name"]]
-    try:
-        as_user(OTHER)
-        assert (
-            client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")}).status_code
-            == 200
-        )
-        assert [a["name"] for a in client.get("/api/accounts/").json() if a["pinned"]] == [pinned["name"]]
-    finally:
-        as_user(TEST_USER_ID)
-
-
-def test_a_backup_from_before_pins_restores_with_none_pinned(client, rich):
+def test_a_backup_from_when_accounts_could_be_pinned_restores_without_the_pins(client, rich):
     doc = client.get("/api/backup").json()
     for account in doc["accounts"]:
-        del account["pinned"]
+        assert "pinned" not in account
+        account["pinned"] = True
     try:
         as_user(OTHER)
         done = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
         assert done.status_code == 200
-        assert not any(a["pinned"] for a in client.get("/api/accounts/").json())
+        assert not any("pinned" in a for a in client.get("/api/accounts/").json())
     finally:
         as_user(TEST_USER_ID)
 

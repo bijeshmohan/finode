@@ -1,6 +1,6 @@
 // The Accounts page (every amount signed, +₹ held and −₹ owed: the owner's choice, 2026-12-07): net worth as its figure (every account at what was paid, people's included; the "i" shows the
-// sum) with a key under it (Budget by a blue dot, Savings and loans by a grey one), then the pinned accounts, then a
-// list per type (Cash, Credit, Reserve, Loan, in the person's order), each under its heading, led by the type's icon
+// sum) with a key under it (Budget by a blue dot, Savings and loans by a grey one), then a list
+// per type (Cash, Credit, Reserve, Loan, in the person's order), each under its heading, led by the type's icon
 // in blue or grey, with its total (the owner's choice, 2026-12-14); what people owe you or you owe them counts in it, as one
 // People row (2026-12-22). Closed accounts wait
 // behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
@@ -35,7 +35,7 @@ const TYPE_SAYS: Record<string, string> = {
 
 /** No account at all, closed ones and people's included. */
 function isNew(page: AccountsView): boolean {
-  return page.pinned.length === 0 && page.kinds.every((k) => k.cards.length === 0 && sameAmount(k.people, "0"));
+  return page.kinds.every((k) => k.cards.length === 0 && sameAmount(k.people, "0"));
 }
 
 /** Before the first account: the four types, each opening the form on it, instead of a page of zeros (the owner's
@@ -133,14 +133,6 @@ export function AccountsPage() {
             </li>
           </ul>
 
-          {page.pinned.length > 0 && (
-            <section className={styles.kind}>
-              <div className={styles.kindHead}>
-                <h2>Pinned</h2>
-              </div>
-              <AccountRows cards={page.pinned} withIcons />
-            </section>
-          )}
           {page.kinds
             .filter((k) => showClosed || !k.all_closed)
             .map((k) => (

@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { calledPaths, renderApp, SIGNED_IN } from "../../test/render";
+import { renderApp, SIGNED_IN } from "../../test/render";
 import { scrolling } from "../../test/scroll";
 import { account, entry, ids } from "../../test/accounts";
 
@@ -61,36 +61,13 @@ describe("an account's page", () => {
     );
   });
 
-  it("pins it from the … menu in the top bar", async () => {
-    const { fetch } = renderApp(`/accounts/${ids.hdfc}`, {
-      ...SIGNED_IN,
-      [PAGE]: [200, account()],
-      [`/api/accounts/${ids.hdfc}`]: [200, {}],
-    });
-    const bar = await screen.findByRole("banner", { name: "Top bar" });
-    await userEvent.click(await within(bar).findByLabelText("More actions"));
-    await userEvent.click(within(bar).getByRole("button", { name: "Pin to top" }));
-    await waitFor(() => {
-      expect(calledPaths(fetch)).toContain(`/api/accounts/${ids.hdfc}`);
-    });
-    expect(await screen.findByText("Pinned")).toBeInTheDocument(); // the toast
-  });
-
-  it("a pinned account offers Unpin", async () => {
-    renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account({ pinned: true })] });
-    expect(await screen.findByRole("button", { name: "Unpin" })).toBeInTheDocument();
-  });
-
   it("closing asks first, then goes back to the Accounts page", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const { router } = renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
       [PAGE]: [200, account({ balance: "0" })],
       [`/api/accounts/${ids.hdfc}/close`]: [200, {}],
-      "/api/views/accounts": [
-        200,
-        { net_worth: "0", has_budget_accounts: false, pinned: [], kinds: [], has_closed: false },
-      ],
+      "/api/views/accounts": [200, { net_worth: "0", has_budget_accounts: false, kinds: [], has_closed: false }],
     });
     await userEvent.click(await screen.findByLabelText("More actions"));
     expect(screen.getByText(/Done with HDFC\? Closing it removes it from your lists and pickers/)).toBeInTheDocument();

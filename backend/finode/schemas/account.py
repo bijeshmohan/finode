@@ -94,8 +94,6 @@ class AccountRead(AccountBase):
     balance: Decimal  # a sum: no digit limits, see schemas/budget.py
     # The day it was closed (no more postings; its history stays), or null while it is open.
     closed_on: Date | None = None
-    # True when the person pinned the account: it is also listed in the Pinned row at the top of the Accounts page.
-    pinned: bool = False
     # True for a person's accounts (under a type's Contacts): they follow the contact and only its page uses them.
     contact_account: bool = False
     created: datetime
@@ -110,8 +108,6 @@ class AccountUpdate(BaseModel):
         decimal_places=8,
         max_digits=24,
     )
-    # Pin an open asset or liability account that is not a group, or unpin one.
-    pinned: bool | None = None
     statement_day: int | None = Field(default=None, ge=1, le=31)
     due_day: int | None = Field(default=None, ge=1, le=31)
     bill_rounding: BillRounding | None = None

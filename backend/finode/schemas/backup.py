@@ -55,8 +55,6 @@ class BackupAccount(BaseModel):
     payment_category_id: UUID | None = Field(
         default=None, exclude=True
     )  # a setting that was removed: read, never written
-    # Whether the account is pinned to the top of the Accounts page (older files may carry it too, or leave it out).
-    pinned: bool = False
     # Which type the account is (null for a root, Opening Balances, a person's two accounts). The file names its
     # root as its parent; a restore puts it under its type's parent. Files of 2026-11-23 to 2026-12-02 may name a type
     # that folded into Cash (assets.bank, assets.wallet): it is read as Cash.

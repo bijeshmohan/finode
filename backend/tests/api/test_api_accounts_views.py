@@ -104,12 +104,9 @@ def test_a_card_with_a_bill_to_pay_says_nothing_about_it_on_the_list(client, tre
     assert "note" not in cards_of(view(client))["Visa"]
 
 
-def test_pinned_never_holds_a_closed_account(client, tree):
-    for name in ("hdfc", "old"):
-        client.patch(f"/api/accounts/{tree[name]}", json={"pinned": True})
+def test_a_closed_account_is_listed_and_marked(client, tree):
     assert client.post(f"/api/accounts/{tree['old']}/close").status_code == 200
     seen = view(client)
-    assert [c["name"] for c in seen["pinned"]] == ["HDFC"]
     assert seen["has_closed"] is True and cards_of(seen)["Old Savings"]["closed"] is True
 
 
@@ -127,7 +124,7 @@ def test_an_accounts_page_view(client, tree):
     transfer(client, tree["hdfc"], tree["rent"], "5", local_today() + timedelta(days=3))
     seen = view(client, f"/api/views/accounts/{tree['hdfc']}")
     assert (seen["name"], seen["sub"], seen["balance"]) == ("HDFC", "Cash", "4930.00")
-    assert seen["can_pin"] is True and seen["can_edit"] is True and seen["is_group"] is False
+    assert seen["can_edit"] is True and seen["is_group"] is False
     assert seen["balance_after"] == "4925.00" and [u["amount"] for u in seen["upcoming"]] == ["5.00"]
     rows = seen["entries"]
     assert sorted((r["title"], r["amount"], r["inflow"]) for r in rows) == [

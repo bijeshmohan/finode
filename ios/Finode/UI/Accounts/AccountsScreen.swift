@@ -87,10 +87,6 @@ struct AccountsScreen: View {
             }
             // Transactions has no tab: this is the way to it (2026-12-23, when Home was put off).
             NavigationLink(value: Page.transactions) { ListRow(icon: nil, title: "All transactions", line: nil) }
-            if !v.pinned.isEmpty {
-                Section("Pinned") { ForEach(v.pinned) { accountRow($0, symbol: true) } }
-                    .headerProminence(.increased)
-            }
             ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
                 // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
                 // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
@@ -125,16 +121,11 @@ struct AccountsScreen: View {
         .sheet(isPresented: $explaining) { NetWorthSheet(v: v, books: books) }
     }
 
-    /// An account's row: its name, its quiet line and its balance; on Pinned, where types mix, led by its type's symbol.
-    private func accountRow(_ card: AccountCard, symbol: Bool = false) -> some View {
+    /// An account's row: its name and its balance.
+    private func accountRow(_ card: AccountCard) -> some View {
         NavigationLink(value: Page.account(card.id)) {
-            HStack(spacing: 12) {
-                if symbol, let icon = card.icon {
-                    TypeSymbol(icon: icon, inBudget: card.inBudget ?? true).frame(width: 26)
-                }
-                ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: nil,
-                        figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
-            }
+            ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: nil,
+                    figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
         }
     }
 
@@ -163,7 +154,7 @@ private let typeSays = [
 
 extension AccountsView {
     /// No account at all, closed ones and people's included.
-    var isNew: Bool { pinned.isEmpty && kinds.allSatisfy { $0.cards.isEmpty && sign(of: $0.people ?? "0") == .none } }
+    var isNew: Bool { kinds.allSatisfy { $0.cards.isEmpty && sign(of: $0.people ?? "0") == .none } }
 }
 
 /// A line of the key under net worth: a small dot in its colour, then what it stands for and its total.

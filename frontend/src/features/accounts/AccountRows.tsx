@@ -22,12 +22,10 @@ export function budgetTint(inBudget: boolean): string {
   return inBudget ? "blue" : "slate";
 }
 
-function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boolean }) {
+function AccountRow({ card }: { card: AccountCardData }) {
   return (
     <Row
       to={`/accounts/${card.id}`}
-      icon={withIcon ? (card.icon ?? undefined) : undefined}
-      tint={budgetTint(card.in_budget)}
       bare
       title={
         <>
@@ -46,23 +44,21 @@ function AccountRow({ card, withIcon }: { card: AccountCardData; withIcon: boole
 }
 
 /** Under its type's heading an account is just its name and balance: the type's icon is on the heading, once (the
- * owner's choice, 2026-12-14). Where types mix (Pinned) each row leads with its type's bare icon, `withIcons`.
+ * owner's choice, 2026-12-14).
  * `people`: what people owe you (or you owe them) on accounts of this type, one last row that opens People, so that the
  * rows add up to the type's total (the owner's choice, 2026-12-22). */
 export function AccountRows({
   cards,
-  withIcons = false,
   people,
 }: {
   cards: AccountCardData[];
-  withIcons?: boolean;
   people?: { amount: string; owed: boolean } | undefined;
 }) {
   return (
     <ul className={styles.list} data-list-card="">
       {cards.map((c) => (
         <li key={c.id}>
-          <AccountRow card={c} withIcon={withIcons} />
+          <AccountRow card={c} />
         </li>
       ))}
       {people && (

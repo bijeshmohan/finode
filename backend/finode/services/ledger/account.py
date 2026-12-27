@@ -350,7 +350,6 @@ class AccountService:
             statement_day=account.statement_day,
             due_day=account.due_day,
             bill_rounding=cast(BillRounding, account.bill_rounding),
-            pinned=account.pinned,
             contact_account=account.contact_id is not None,
             created=account.created,
             updated=account.updated,
@@ -471,25 +470,6 @@ class AccountService:
         self.ar.set_closed([i for i in ids if by_id[i].closed_on is not None], None)
         self.ar.db.commit()
         return self._to_read(self._read(account_id), self._ensure_roots())
-
-    def _check_pin(self, account: Account, pinned: bool | None, all_accounts: builtins.list[Account]) -> None:
-        """Pinning is for an open asset or liability account that holds entries: not a group, a root, a contact's account
-        or the system's. Taking a pin off is always allowed."""
-        if pinned is None:
-            raise ValueError("pinned must be true or false!")
-        if not pinned:
-            return
-        by_id = {a.id: a for a in all_accounts}
-        if (
-            account.parent_id is None
-            or self.is_opening_balances(account, all_accounts)
-            or self.is_type_parent(account)
-            or account.id in self.ar.contact_account_ids()
-            or self._get_root_name(account, by_id) not in ("Assets", "Liabilities")
-        ):
-            raise ValueError("only an account can be pinned, not a root!")
-        if account.closed_on is not None:
-            raise ValueError(f"'{account.name}' is closed: reopen it to pin it!")
 
     def _check_name_free(
         self, name: str, parent_id: UUID | None, all_accounts: builtins.list[Account], exclude: UUID | None = None
@@ -1086,9 +1066,6 @@ class AccountService:
             if (statement_day is None) != (due_day is None):
                 raise ValueError("give both the statement day and the due day, or neither!")
             self._check_bill_days(account.type, statement_day, due_day)
-
-        if "pinned" in data.model_fields_set:
-            self._check_pin(account, data.pinned, all_accounts)
 
         if account.closed_on is not None and "balance" in data.model_fields_set and data.balance is not None:
             raise ValueError(f"'{account.name}' is closed: reopen it to change its balance!")

@@ -60,7 +60,7 @@ private val TYPE_SAYS = mapOf(
 )
 
 /** No account at all, closed ones and people's included. */
-private fun isNew(v: AccountsView) = v.pinned.isEmpty() && v.kinds.all { it.cards.isEmpty() && signOf(it.people ?: "0") == Sign.NONE }
+private fun isNew(v: AccountsView) = v.kinds.all { it.cards.isEmpty() && signOf(it.people ?: "0") == Sign.NONE }
 
 /** Accounts: net worth as the hero, then the accounts under their types in the person's order. Before the first account
  * the four types stand there instead, each saying what it holds and opening the form on it (the owner's choice,
@@ -135,12 +135,6 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     ListRow(icon = null, title = "All transactions", line = null, onClick = { open("transactions") })
                 }
             }
-            if (v.pinned.isNotEmpty()) {
-                item(key = "pinned") { SectionHeading("Pinned", Modifier.padding(horizontal = 16.dp)) }
-                itemsIndexed(v.pinned, key = { _, x -> "p-" + x.id }) { i, card ->
-                    ListPiece(i, v.pinned.size) { AccountRow(card, books, withIcon = true) { open("account/${card.id}") } }
-                }
-            }
             v.kinds.filter { showClosed || !it.allClosed }.forEach { kind ->
                 item(key = "k-${kind.type}") {
                     // The type's Material Symbol leads its heading, once, blue for the budget's types and grey for the
@@ -209,11 +203,9 @@ private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) 
 }
 
 @Composable
-private fun AccountRow(card: AccountCard, books: Books, withIcon: Boolean = false, onClick: () -> Unit) {
-    val icon = card.icon
+private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
     ListRow(
         icon = null,
-        leading = if (withIcon && icon != null) ({ TypeIcon(icon, card.inBudget ?: true) }) else null,
         title = card.name + if (card.closed) " · closed" else "",
         line = null, // name and balance only: a card's bill is on its own page (the owner's choice, 2026-12-15)
         figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),

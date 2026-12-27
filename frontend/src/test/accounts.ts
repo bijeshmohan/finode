@@ -17,7 +17,6 @@ export function card(over: Partial<AccountCardData> = {}): AccountCardData {
     balance: "5000.00",
     owed: false,
     closed: false,
-    pinned: false,
     icon: "banknote",
     in_budget: true,
     ...over,
@@ -37,7 +36,6 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
     owed_on_cards: "300.00",
     in_budget: "4700.00",
     outside_budget: "50000.00",
-    pinned: [],
     kinds: [
       {
         name: "Cash",
@@ -96,8 +94,6 @@ export function account(over: Partial<AccountView> = {}): AccountView {
     is_group: false,
     has_children: false,
     cards: [],
-    can_pin: true,
-    pinned: false,
     can_edit: true,
     postable: true,
     new_transaction_url: `/transactions/new?account=${ids.hdfc}&back=/accounts/${ids.hdfc}`,
