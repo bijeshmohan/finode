@@ -82,6 +82,11 @@ def test_a_phone_names_its_entry_and_may_go_on_changing_it(client, books):
     assert UUID(entry).hex not in phone.tables["transactions"]
 
 
+def again(sent: dict) -> dict:
+    """What the same change is answered when it is sent once more: the same, but for where the books stood before it."""
+    return {**sent, "before": None}
+
+
 @pytest.mark.parametrize("deleted", [False, True])
 def test_a_change_sent_twice_is_made_once(client, books, deleted):
     phone = pulled(client)
@@ -89,12 +94,12 @@ def test_a_change_sent_twice_is_made_once(client, books, deleted):
     first = send(client, phone, action, "the-same-key")
     if deleted:  # even when the entry is gone since: it is not recorded again
         client.delete(f"/api/transactions/{action['id']}")
-    assert send(client, phone, action, "the-same-key") == first
+    assert send(client, phone, action, "the-same-key") == again(first)
     phone.pull()
     assert (UUID(action["id"]).hex in phone.tables["transactions"]) != deleted
     move = {"do": "move", "id": str(uuid4()), "move": {"date": str(local_today()), "to_envelope_id": books["rent"]}}
     move["move"]["amount"] = "40"
-    assert send(client, phone, move, "a-move-key") == send(client, phone, move, "a-move-key")
+    assert send(client, phone, move, "a-move-key")["revision"] == send(client, phone, move, "a-move-key")["revision"]
     phone.pull()
     assert (
         sum(Decimal(leg["amount"]) for leg in phone.tables["legs"].values() if leg["envelope_id"] == books["rent"])
@@ -393,3 +398,160 @@ def test_two_phones_and_the_web_end_with_the_same_books(client, books, seed):
     assert recorded == made
     assert {row["id"] for row in fresh.tables["moves"].values() if row["transaction_id"] is None} == moved
     assert lost and made, "the history was too quiet to prove anything"
+
+
+# ---- accounts, categories, envelopes and tags --------------------------------------------------------------------------
+
+
+def account_action(do: str, which: str, day=None, **extra) -> dict:
+    day = str(day or local_today())
+    return {"do": do, "id": which, "date": day, "entry_id": str(uuid4()), **extra}
+
+
+NEW = {
+    "account": lambda name: account_action("add_account", str(uuid4()), account={"name": name, "type": "assets.cash"}),
+    "category": lambda name: {
+        "do": "add_category",
+        "id": str(uuid4()),
+        "category": {"name": name, "kind": "expense", "icon": "gift"},
+    },
+    "envelope": lambda name: {"do": "add_envelope", "id": str(uuid4()), "envelope": {"name": name}},
+}
+
+
+def test_an_entry_goes_on_what_the_phone_added_before_it(client, books):
+    phone = pulled(client)
+    days_ago = local_today() - timedelta(days=3)
+    bank = account_action("add_account", str(uuid4()), days_ago, account={"name": "Axis", "type": "assets.cash"})
+    bank["account"]["balance"] = "900"
+    pets, vet = NEW["envelope"]("Pets"), NEW["category"]("Vet")
+    for action in (bank, pets, vet):
+        assert send(client, phone, action)["status"] == "done"
+    paid = [{"envelope_id": pets["id"], "amount": "40"}]
+    record(client, phone, {**books, "food": vet["id"], "hdfc": bank["id"]}, amount="40", envelopes=paid)
+    phone.pull()
+    opened = phone.tables["transactions"][UUID(bank["entry_id"]).hex]
+    assert (opened["date"], opened["payee"]) == (str(days_ago), "Opening balance")
+    assert Decimal(client.get(f"/api/accounts/{bank['id']}").json()["balance"]) == 860
+    assert Decimal(client.get(f"/api/views/envelope/{pets['id']}").json()["envelope"]["balance"]) == -40
+
+
+@pytest.mark.parametrize("what", NEW)
+def test_the_same_one_added_on_two_phones_is_one(client, session, books, what):
+    first, second = pulled(client), pulled(client)
+    mine, theirs = NEW[what]("Travel"), NEW[what]("TRAVEL")
+    assert send(client, first, mine)["status"] == "done"
+    assert send(client, second, theirs)["status"] == "done"
+    second.pull()
+    table = second.tables["envelopes" if what == "envelope" else "accounts"]
+    assert UUID(mine["id"]).hex in table and UUID(theirs["id"]).hex not in table
+    # What the second phone went on to do with its own goes to the one there is.
+    use = {
+        "account": {**books, "hdfc": theirs["id"]},
+        "category": {**books, "food": theirs["id"]},
+        "envelope": books,
+    }[what]
+    paid = {"envelopes": [{"envelope_id": theirs["id"], "amount": "5"}]} if what == "envelope" else {}
+    record(client, second, use, amount="5", **paid)
+    second.pull()
+    rows, column = ("legs", "envelope_id") if what == "envelope" else ("postings", "account_id")
+    assert [r for r in second.tables[rows].values() if r[column] == mine["id"]]
+    # Its own later changes to it are not made to the one that was there before.
+    gone = {"date": str(local_today()), "entry_id": str(uuid4()), "move_id": str(uuid4()), "change": {"name": "Trips"}}
+    assert send(client, second, {**gone, "do": f"change_{what}", "id": theirs["id"]})["status"] == "gone"
+    removing = "delete_account" if what == "account" else f"remove_{what}"
+    assert send(client, second, {**gone, "do": removing, "id": theirs["id"]})["status"] == "done"
+    second.pull()
+    assert table[UUID(mine["id"]).hex]["name"] == "Travel"
+    assert services(session).reports.trial_balance().balanced
+
+
+def test_a_second_account_with_money_in_it_is_the_persons_to_sort_out(client, books):
+    phone = pulled(client)
+    again = account_action("add_account", str(uuid4()), account={"name": "HDFC", "type": "assets.cash", "balance": "5"})
+    sent = send(client, phone, again)
+    assert (sent["status"], sent["reason"]) == ("refused", "Assets already has an account called 'HDFC'!")
+
+
+def test_a_balance_is_what_the_phone_said_on_its_day(client, books):
+    """Sent two days later, with an entry made in between: the account held 4,000 then, so it holds 3,900 now."""
+    phone = pulled(client)
+    then = local_today() - timedelta(days=2)
+    opening = next(t for t in client.get("/api/transactions/").json() if t["payee"] == "Opening balance")
+    client.patch(f"/api/transactions/{opening['id']}", json={"date": str(then - timedelta(days=5))})
+    record(client, phone, books)
+    change = account_action("change_account", books["hdfc"], then, change={"balance": "4000"})
+    assert send(client, phone, change)["status"] == "done"
+    assert Decimal(client.get(f"/api/accounts/{books['hdfc']}").json()["balance"]) == 3900
+
+
+def test_only_what_the_person_changed_is_changed(client, books):
+    phone = pulled(client)
+    client.patch(f"/api/accounts/{books['hdfc']}", json={"details": "from the web"})
+    assert (
+        send(client, phone, account_action("change_account", books["hdfc"], change={"name": "Bank"}))["status"]
+        == "done"
+    )
+    account = client.get(f"/api/accounts/{books['hdfc']}").json()
+    assert (account["name"], account["details"]) == ("Bank", "from the web")
+
+
+def test_what_was_deleted_elsewhere_is_gone(client, books):
+    phone = pulled(client)
+    nothing = str(uuid4())
+    day = {"date": str(local_today()), "entry_id": str(uuid4()), "move_id": str(uuid4())}
+    for do, expected in {
+        "change_account": "gone",
+        "close_account": "gone",
+        "reopen_account": "gone",
+        "delete_account": "done",
+        "change_category": "gone",
+        "reopen_category": "gone",
+        "remove_category": "done",
+        "change_envelope": "gone",
+        "remove_envelope": "done",
+        "merge_envelope": "done",
+    }.items():
+        action = {"do": do, "id": nothing, "change": {"name": "X"}, "into": books["rent"], **day}
+        assert send(client, phone, action)["status"] == expected, do
+    assert send(client, phone, {"do": "rename_tag", "tag": "none", "name": "some"})["status"] == "gone"
+    assert send(client, phone, {"do": "delete_tag", "tag": "none"})["status"] == "done"
+
+
+def test_each_of_these_is_one_commit_with_its_receipt(client, books, monkeypatch):
+    phone = pulled(client)
+    record(client, phone, books, tags=["trip"])
+    account, category_, envelope = (NEW[what]("New") for what in NEW)
+    account["account"]["balance"] = "10"
+    twins = [NEW["category"]("new"), NEW["envelope"]("new")]
+    day = {"date": str(local_today()), "entry_id": str(uuid4()), "move_id": str(uuid4())}
+    commits = []
+    commit = Session.commit
+    monkeypatch.setattr(Session, "commit", lambda self: (commits.append(1), commit(self))[1])
+    for action in (
+        account,
+        category_,
+        envelope,
+        *twins,
+        {"do": "change_account", "id": account["id"], "change": {"name": "Newer", "balance": "0"}},
+        {"do": "close_account", "id": account["id"]},
+        {"do": "reopen_account", "id": account["id"]},
+        {"do": "change_category", "id": category_["id"], "change": {"tint": "blue"}},
+        {"do": "remove_category", "id": books["food"]},
+        {"do": "reopen_category", "id": books["food"]},
+        {"do": "remove_category", "id": category_["id"]},
+        {"do": "delete_account", "id": books["cash"]},
+        {"do": "move", "id": str(uuid4()), "move": {"to_envelope_id": envelope["id"], "amount": "5", **day}},
+        {"do": "change_envelope", "id": envelope["id"], "change": {"name": "Newer"}},
+        {"do": "merge_envelope", "id": envelope["id"], "into": books["rent"]},
+        {"do": "remove_envelope", "id": books["rent"]},
+        {"do": "remove_envelope", "id": books["treats"]},
+        {"do": "rename_tag", "tag": "trip", "name": "goa"},
+        {"do": "delete_tag", "tag": "goa"},
+    ):
+        commits.clear()
+        key = str(uuid4())
+        sent = send(client, phone, {**day, "entry_id": str(uuid4()), **action}, key)
+        assert sent["status"] == "done", (action, sent)
+        assert len(commits) == 1, action
+        assert send(client, phone, {**day, "entry_id": str(uuid4()), **action}, key) == again(sent), "made twice"

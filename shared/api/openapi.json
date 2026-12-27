@@ -1060,6 +1060,91 @@
         "title": "ActivityRowRead",
         "type": "object"
       },
+      "AddAccount": {
+        "description": "Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountCreate"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "do": {
+            "const": "add_account",
+            "title": "Do",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "date",
+          "entry_id",
+          "account"
+        ],
+        "title": "AddAccount",
+        "type": "object"
+      },
+      "AddCategory": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/CategoryCreate"
+          },
+          "do": {
+            "const": "add_category",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "category"
+        ],
+        "title": "AddCategory",
+        "type": "object"
+      },
+      "AddEnvelope": {
+        "properties": {
+          "do": {
+            "const": "add_envelope",
+            "title": "Do",
+            "type": "string"
+          },
+          "envelope": {
+            "$ref": "#/components/schemas/EnvelopeCreate"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "envelope"
+        ],
+        "title": "AddEnvelope",
+        "type": "object"
+      },
       "AllocationIn": {
         "properties": {
           "amount": {
@@ -2436,6 +2521,122 @@
         "title": "Change",
         "type": "object"
       },
+      "ChangeAccount": {
+        "description": "Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that\nday, as the entry `entry_id`.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/AccountUpdate"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "do": {
+            "const": "change_account",
+            "title": "Do",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "date",
+          "entry_id",
+          "change"
+        ],
+        "title": "ChangeAccount",
+        "type": "object"
+      },
+      "ChangeCategory": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/CategoryUpdate"
+          },
+          "do": {
+            "const": "change_category",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "own_tint": {
+            "default": false,
+            "title": "Own Tint",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "change"
+        ],
+        "title": "ChangeCategory",
+        "type": "object"
+      },
+      "ChangeEnvelope": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/EnvelopeUpdate"
+          },
+          "do": {
+            "const": "change_envelope",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "change"
+        ],
+        "title": "ChangeEnvelope",
+        "type": "object"
+      },
+      "CloseAccount": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "do": {
+            "const": "close_account",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "date"
+        ],
+        "title": "CloseAccount",
+        "type": "object"
+      },
       "ClosedAccount": {
         "description": "An account that was closed: the outermost of its closed branch.",
         "properties": {
@@ -3338,6 +3539,46 @@
           "based_on"
         ],
         "title": "Delete",
+        "type": "object"
+      },
+      "DeleteAccount": {
+        "properties": {
+          "do": {
+            "const": "delete_account",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "DeleteAccount",
+        "type": "object"
+      },
+      "DeleteTag": {
+        "properties": {
+          "do": {
+            "const": "delete_tag",
+            "title": "Do",
+            "type": "string"
+          },
+          "tag": {
+            "maxLength": 100,
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "tag"
+        ],
+        "title": "DeleteTag",
         "type": "object"
       },
       "EntryForm": {
@@ -5913,6 +6154,32 @@
         "title": "LineRead",
         "type": "object"
       },
+      "MergeEnvelope": {
+        "properties": {
+          "do": {
+            "const": "merge_envelope",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "into": {
+            "format": "uuid",
+            "title": "Into",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "into"
+        ],
+        "title": "MergeEnvelope",
+        "type": "object"
+      },
       "MergeRequest": {
         "properties": {
           "into": {
@@ -7602,6 +7869,133 @@
         "title": "RelatedRef",
         "type": "object"
       },
+      "RemoveCategory": {
+        "description": "Delete an unused category, or close one with history, as of `date`.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "do": {
+            "const": "remove_category",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "date"
+        ],
+        "title": "RemoveCategory",
+        "type": "object"
+      },
+      "RemoveEnvelope": {
+        "description": "Delete an envelope nothing went through, or close one with history: what is in it goes back to Unallocated on\n`date`, as the move `move_id`.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "do": {
+            "const": "remove_envelope",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "move_id": {
+            "format": "uuid",
+            "title": "Move Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "date",
+          "move_id"
+        ],
+        "title": "RemoveEnvelope",
+        "type": "object"
+      },
+      "RenameTag": {
+        "description": "Tags go by their names: one made on a phone has another id there. Naming another tag makes the two one.",
+        "properties": {
+          "do": {
+            "const": "rename_tag",
+            "title": "Do",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "tag": {
+            "maxLength": 100,
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "tag",
+          "name"
+        ],
+        "title": "RenameTag",
+        "type": "object"
+      },
+      "ReopenAccount": {
+        "properties": {
+          "do": {
+            "const": "reopen_account",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "ReopenAccount",
+        "type": "object"
+      },
+      "ReopenCategory": {
+        "properties": {
+          "do": {
+            "const": "reopen_category",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "ReopenCategory",
+        "type": "object"
+      },
       "ResetPassword": {
         "properties": {
           "confirm_password": {
@@ -8750,12 +9144,27 @@
           "action": {
             "discriminator": {
               "mapping": {
+                "add_account": "#/components/schemas/AddAccount",
+                "add_category": "#/components/schemas/AddCategory",
+                "add_envelope": "#/components/schemas/AddEnvelope",
                 "categories": "#/components/schemas/SortCategories",
                 "change": "#/components/schemas/Change",
+                "change_account": "#/components/schemas/ChangeAccount",
+                "change_category": "#/components/schemas/ChangeCategory",
+                "change_envelope": "#/components/schemas/ChangeEnvelope",
+                "close_account": "#/components/schemas/CloseAccount",
                 "delete": "#/components/schemas/Delete",
+                "delete_account": "#/components/schemas/DeleteAccount",
+                "delete_tag": "#/components/schemas/DeleteTag",
                 "envelopes": "#/components/schemas/SortEnvelopes",
+                "merge_envelope": "#/components/schemas/MergeEnvelope",
                 "move": "#/components/schemas/MoveMoney",
-                "record": "#/components/schemas/Record"
+                "record": "#/components/schemas/Record",
+                "remove_category": "#/components/schemas/RemoveCategory",
+                "remove_envelope": "#/components/schemas/RemoveEnvelope",
+                "rename_tag": "#/components/schemas/RenameTag",
+                "reopen_account": "#/components/schemas/ReopenAccount",
+                "reopen_category": "#/components/schemas/ReopenCategory"
               },
               "propertyName": "do"
             },
@@ -8777,6 +9186,51 @@
               },
               {
                 "$ref": "#/components/schemas/MoveMoney"
+              },
+              {
+                "$ref": "#/components/schemas/AddAccount"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeAccount"
+              },
+              {
+                "$ref": "#/components/schemas/CloseAccount"
+              },
+              {
+                "$ref": "#/components/schemas/ReopenAccount"
+              },
+              {
+                "$ref": "#/components/schemas/DeleteAccount"
+              },
+              {
+                "$ref": "#/components/schemas/AddCategory"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeCategory"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveCategory"
+              },
+              {
+                "$ref": "#/components/schemas/ReopenCategory"
+              },
+              {
+                "$ref": "#/components/schemas/AddEnvelope"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeEnvelope"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveEnvelope"
+              },
+              {
+                "$ref": "#/components/schemas/MergeEnvelope"
+              },
+              {
+                "$ref": "#/components/schemas/RenameTag"
+              },
+              {
+                "$ref": "#/components/schemas/DeleteTag"
               }
             ],
             "title": "Action"
@@ -8802,8 +9256,19 @@
         "type": "object"
       },
       "SyncSent": {
-        "description": "What became of it. Only `done` changed anything.\n\n- `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.\n- `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.\n- `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.\n- `gone`: the entry was deleted somewhere else.\n- `reset`: the books were erased since: download them again.",
+        "description": "What became of it. Only `done` changed anything.\n\n- `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.\n- `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.\n- `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.\n- `gone`: what it changes (an entry, an account\u2026) was deleted or merged away somewhere else.\n- `reset`: the books were erased since: download them again.",
         "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
           "reason": {
             "anyOf": [
               {
