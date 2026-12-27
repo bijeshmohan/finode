@@ -87,7 +87,7 @@ final class SidePanelTests: XCTestCase {
 
     // MARK: - Parts
 
-    private func tabBar(at: Whereabouts = Whereabouts(), menu: Bool = false, quick: QuickActions = QuickActions()) async throws -> UITabBar {
+    private func tabBar(at: Whereabouts = Whereabouts(), menu: Bool = false, quick: QuickActions? = nil) async throws -> UITabBar {
         let made = Changes()
         let api = Api(base: URL(string: "http://127.0.0.1:9")!, changes: made, booksFile: noBooks(), onSession: { _ in })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -95,7 +95,7 @@ final class SidePanelTests: XCTestCase {
         window.overrideUserInterfaceStyle = .light
         self.window = window
         window.rootViewController = UIHostingController(rootView:
-            Tabs(api: api, books: Books(today: "2026-12-27", currency: "INR"), who: Who(email: nil), at: at, menu: menu, quick: quick)
+            Tabs(api: api, books: Books(today: "2026-12-27", currency: "INR"), who: Who(email: nil), at: at, menu: menu, quick: quick ?? QuickActions())
                 .environmentObject(made).tint(Tokens.text))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
