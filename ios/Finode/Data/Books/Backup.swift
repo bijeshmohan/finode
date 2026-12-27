@@ -290,7 +290,7 @@ extension Backup {
         rows.contacts = contacts.map { KeptContact(id: $0.id, name: $0.name, email: $0.email, phone: $0.phone, notes: $0.notes, archivedAt: $0.archivedAt) }
 
         let accounts = Set(rows.accounts.map(\.id)), held = Set(rows.envelopes.map(\.id))
-        let contacts = Set(contacts.map(\.id)), owed = Set(obligations.map(\.id)), there = Set(transactions.map(\.id))
+        let contactIds = Set(contacts.map(\.id)), owed = Set(obligations.map(\.id)), there = Set(transactions.map(\.id))
         func known(_ id: String, _ ids: Set<String>) throws -> String { try need(ids.contains(id) ? id : nil) }
         func envelope(_ id: String?) throws -> String {
             guard let id else { return try need(finodes["unallocated"]) }
@@ -330,11 +330,11 @@ extension Backup {
             move(nil, one.date, one.note, [(try envelope(one.fromEnvelopeId), -amount), (try envelope(one.toEnvelopeId), amount)])
         }
         rows.dealings = try partyTransactions.map {
-            KeptDealing(id: newId(), contactId: try known($0.contact, contacts), transactionId: try known($0.transaction, there),
+            KeptDealing(id: newId(), contactId: try known($0.contact, contactIds), transactionId: try known($0.transaction, there),
                         purpose: $0.purpose, direction: $0.direction, created: next())
         }
         rows.obligations = try obligations.map {
-            KeptObligation(id: $0.id, contactId: try known($0.contact, contacts), sourceTransactionId: try known($0.transaction, there),
+            KeptObligation(id: $0.id, contactId: try known($0.contact, contactIds), sourceTransactionId: try known($0.transaction, there),
                            sourceType: $0.sourceType, direction: $0.direction, outside: $0.outside,
                            originalAmount: amountText(try number($0.amount)), created: next())
         }
@@ -346,7 +346,7 @@ extension Backup {
             rows.splits.append(KeptSplit(id: split.id, transactionId: try split.transaction.map { try known($0, there) }, description: split.description,
                                          date: split.date, totalAmount: split.totalAmount, splitMethod: split.splitMethod))
             rows.shares += try split.shares.map {
-                KeptShare(id: newId(), splitId: split.id, contactId: try $0.contact.map { try known($0, contacts) }, isSelf: $0.isSelf,
+                KeptShare(id: newId(), splitId: split.id, contactId: try $0.contact.map { try known($0, contactIds) }, isSelf: $0.isSelf,
                           shareAmount: $0.shareAmount, shareValue: $0.shareValue, created: next())
             }
         }
@@ -361,8 +361,8 @@ extension Backup {
         var roots: [String: String] = [:]
         for account in accounts where account.parentId == nil { roots[account.id] = try root(account.name) }
 
-        let contacts = Set(contacts.flatMap { [$0.receivableAccount, $0.payableAccount, $0.receivableOutsideAccount, $0.payableOutsideAccount] })
-        for account in accounts where !contacts.contains(account.id) {
+        let theirs = Set(contacts.flatMap { [$0.receivableAccount, $0.payableAccount, $0.receivableOutsideAccount, $0.payableOutsideAccount] })
+        for account in accounts where !theirs.contains(account.id) {
             guard let above = account.parentId else { continue }
             rows.accounts.append(KeptAccount(
                 id: account.id, name: account.name, details: account.details, parentId: try account.type.map(parent) ?? need(roots[above]),
